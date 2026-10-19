@@ -1,0 +1,83 @@
+using System.Reflection;
+using FluentValidation;
+using HQSCare.Application.Common.Behaviours;
+using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Common.Logging;
+using HQSCare.Application.Common.Models;
+using HQSCare.Application.Common.Validation;
+using HQSCare.Domain.Common;
+using MediatR;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
+
+namespace HQSCare.Application;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddApplication(this IServiceCollection services)
+    {
+        var assembly = typeof(AssemblyMarker).Assembly;
+
+        services.AddOptions<AutoMapperLicenseOptions>();
+        services.AddAutoMapper(
+            (serviceProvider, cfg) => cfg.LicenseKey =
+                serviceProvider.GetRequiredService<IOptions<AutoMapperLicenseOptions>>().Value.LicenseKey,
+            assembly);
+        services.AddValidatorsFromAssembly(assembly);
+
+        services.AddSingleton<IValidateOptions<RequestLoggingOptions>, RequestLoggingOptionsValidator>();
+        services.AddOptions<RequestLoggingOptions>().ValidateOnStart();
+
+        services.AddSingleton<IValidateOptions<TokenOptions>, TokenOptionsValidator>();
+        services.AddOptions<TokenOptions>().ValidateOnStart();
+
+        services.AddScoped<ISecurityLogCollector, SecurityLogCollector>();
+
+        services.AddMediatR(cfg =>
+        {
+            cfg.RegisterServicesFromAssembly(assembly);
+            cfg.AddBehavior(typeof(IPipelineBehavior<,>), typeof(UnhandledExceptionBehaviour<,>));
+            cfg.AddBehavior(typeof(IPipelineBehavior<,>), typeof(LoggingBehaviour<,>));
+            cfg.AddBehavior(typeof(IPipelineBehavior<,>), typeof(PerformanceBehaviour<,>));
+            cfg.AddBehavior(typeof(IPipelineBehavior<,>), typeof(ValidationBehaviour<,>));
+            cfg.AddBehavior(typeof(IPipelineBehavior<,>), typeof(UnitOfWorkBehaviour<,>));
+        });
+
+        RegisterResultFailureFactories(services, assembly);
+
+        return services;
+    }
+
+    private static void RegisterResultFailureFactories(IServiceCollection services, Assembly assembly)
+    {
+        services.TryAddTransient<IResultFailureFactory<Result>, ResultFailureFactory>();
+
+        // Automatically discover and register failure factories for all Result<TValue> response types in the assembly
+        var requestInterfaceType = typeof(IRequest<>);
+
+        var responseTypes = assembly.GetTypes()
+            .Where(t => !t.IsAbstract && !t.IsInterface)
+            .SelectMany(t => t.GetInterfaces())
+            .Where(i => i.IsGenericType && i.GetGenericTypeDefinition() == requestInterfaceType)
+            .Select(i => i.GetGenericArguments()[0])
+            .Distinct();
+
+        foreach (var responseType in responseTypes)
+        {
+            if (responseType == typeof(Result))
+            {
+                continue;
+            }
+
+            if (responseType.IsGenericType && responseType.GetGenericTypeDefinition() == typeof(Result<>))
+            {
+                var valueType = responseType.GetGenericArguments()[0];
+                var serviceType = typeof(IResultFailureFactory<>).MakeGenericType(responseType);
+                var implementationType = typeof(TypedResultFailureFactory<>).MakeGenericType(valueType);
+
+                services.TryAddTransient(serviceType, implementationType);
+            }
+        }
+    }
+}

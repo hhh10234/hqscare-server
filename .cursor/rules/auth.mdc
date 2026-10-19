@@ -1,0 +1,11 @@
+---
+description: Xác thực JWT, ICurrentUser, kiểm tra quyền sở hữu
+globs:
+  - "src/Api/**/*.cs"
+  - "src/Application/Features/**/*.cs"
+  - "src/Infrastructure/Services/**/*.cs"
+alwaysApply: false
+---
+
+Quy tắc nằm ở `.rules/auth.md`: đọc và làm theo file đó. File này chỉ để Cursor tự gắn quy tắc theo `globs`;
+không chép nội dung quy tắc vào đây, để chỉ có một nguồn.

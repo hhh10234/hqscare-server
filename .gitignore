@@ -1,0 +1,57 @@
+# Build output và intermediate compilation files (.NET / MSBuild)
+bin/
+obj/
+
+# Cấu hình cá nhân và cache của Visual Studio
+.vs/
+*.user
+*.suo
+
+# Kết quả chạy test và artifact sinh ra trong quá trình kiểm thử
+TestResults/
+
+# File log ứng dụng (Serilog ghi cục bộ, không commit log)
+src/Api/logs/
+
+# File OpenAPI trung gian do MSBuild / dotnet-getdocument sinh ra trước khi sao chép sang openapi.json
+src/Api/HQSCare.Api.json
+
+# File rác hệ điều hành
+Thumbs.db
+ehthumbs.db
+[Dd]esktop.ini
+.DS_Store
+
+# Thư mục và file cấu hình của JetBrains Rider / IntelliJ
+.idea/
+*.sln.iml
+
+# File tạm và swap của trình soạn thảo
+*.swp
+*~
+
+# Cấu hình và dữ liệu nhạy cảm chỉ dùng trên máy local
+.env
+.env.*
+!.env.example
+secrets.json
+*.pfx
+*.p12
+*.key
+/src/Api/appsettings.Development.json
+/src/Api/appsettings.SandboxCaA.json
+
+# Hồ sơ thực thi local; SPEC, ADR và template plan vẫn được theo dõi
+/.sdd/evidence/
+/.sdd/snapshots/
+/.sdd/sandboxes/
+/.sdd/plans/*
+!/.sdd/plans/_template.md
+
+# State và quyền cá nhân; không bỏ qua toàn bộ .claude
+/.claude/.state/
+/.claude/settings.local.json
+
+# Công cụ thử nghiệm local chưa thuộc baseline sản phẩm
+/tools/sandbox-ca-a/
+/tools/test-gateway/

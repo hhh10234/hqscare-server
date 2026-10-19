@@ -1,0 +1,261 @@
+using System.Net;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using HQSCare.Api.IntegrationTests.Common;
+using NUnit.Framework;
+
+namespace HQSCare.Api.IntegrationTests.Endpoints;
+
+[TestFixture]
+public class OpenApiContractIntegrationTests
+{
+    private static readonly Regex OperationIdRegex = new("^[A-Za-z0-9]+_[A-Za-z0-9]+$", RegexOptions.Compiled);
+
+    private static readonly Dictionary<string, string> ExpectedOperationIds = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["get /api/account/me"] = "Account_GetMyProfile",
+        ["put /api/account/me"] = "Account_UpdateProfile",
+        ["post /api/account/change-password"] = "Account_ChangePassword",
+        ["post /api/auth/register"] = "Auth_Register",
+        ["post /api/auth/login"] = "Auth_Login",
+        ["post /api/auth/refresh-token"] = "Auth_RefreshToken",
+        ["post /api/auth/logout"] = "Auth_Logout",
+        ["get /api/users"] = "Users_GetUsers",
+        ["get /api/users/{id}"] = "Users_GetUserById",
+        ["delete /api/users/{id}"] = "Users_DeleteUser",
+        ["put /api/users/{id}/status"] = "Users_UpdateStatus"
+    };
+
+    private CustomWebApplicationFactory _factory = null!;
+    private HttpClient _client = null!;
+
+    [OneTimeSetUp]
+    public void OneTimeSetUp()
+    {
+        _factory = new CustomWebApplicationFactory();
+    }
+
+    [SetUp]
+    public void SetUp()
+    {
+        _client = _factory.CreateClient();
+    }
+
+    [TearDown]
+    public void TearDown()
+    {
+        _client.Dispose();
+    }
+
+    [OneTimeTearDown]
+    public void OneTimeTearDown()
+    {
+        _factory.Dispose();
+    }
+
+    private async Task<JsonDocument> GetOpenApiDocumentAsync()
+    {
+        var response = await _client.GetAsync("/openapi/v1.json");
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var content = await response.Content.ReadAsStringAsync();
+        return JsonDocument.Parse(content);
+    }
+
+    [Test]
+    public async Task ProblemDetailsSchema_ShouldContainExtendedProperties()
+    {
+        using var doc = await GetOpenApiDocumentAsync();
+        var schemas = doc.RootElement.GetProperty("components").GetProperty("schemas");
+
+        Assert.That(schemas.TryGetProperty("ProblemDetails", out var pdSchema), Is.True, "ProblemDetails schema must exist in components.schemas");
+        var properties = pdSchema.GetProperty("properties");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(properties.TryGetProperty("errorCode", out var errorCodeProp), Is.True, "ProblemDetails must declare 'errorCode'");
+            Assert.That(errorCodeProp.GetProperty("type").GetString(), Is.EqualTo("string"));
+
+            Assert.That(properties.TryGetProperty("traceId", out var traceIdProp), Is.True, "ProblemDetails must declare 'traceId'");
+            Assert.That(traceIdProp.GetProperty("type").GetString(), Is.EqualTo("string"));
+
+            Assert.That(properties.TryGetProperty("errors", out var errorsProp), Is.True, "ProblemDetails must declare 'errors'");
+            Assert.That(errorsProp.GetProperty("type").GetString(), Is.EqualTo("object"));
+            Assert.That(errorsProp.TryGetProperty("additionalProperties", out var errorsAddProps), Is.True, "errors must declare 'additionalProperties'");
+            Assert.That(errorsAddProps.GetProperty("type").GetString(), Is.EqualTo("array"));
+            Assert.That(errorsAddProps.TryGetProperty("items", out var errorsItems), Is.True, "errors.additionalProperties must declare 'items'");
+            Assert.That(errorsItems.GetProperty("type").GetString(), Is.EqualTo("string"));
+
+            Assert.That(properties.TryGetProperty("validationErrors", out var valErrorsProp), Is.True, "ProblemDetails must declare 'validationErrors'");
+            Assert.That(valErrorsProp.GetProperty("type").GetString(), Is.EqualTo("array"));
+            Assert.That(valErrorsProp.TryGetProperty("items", out var valErrorsItems), Is.True, "validationErrors must declare 'items'");
+            Assert.That(valErrorsItems.GetProperty("type").GetString(), Is.EqualTo("object"));
+            Assert.That(valErrorsItems.TryGetProperty("properties", out var valItemProps), Is.True, "validationErrors.items must declare 'properties'");
+
+            Assert.That(valItemProps.TryGetProperty("field", out var fieldProp), Is.True, "validationErrors.items must declare 'field'");
+            Assert.That(fieldProp.GetProperty("type").GetString(), Is.EqualTo("string"));
+
+            Assert.That(valItemProps.TryGetProperty("code", out var codeProp), Is.True, "validationErrors.items must declare 'code'");
+            Assert.That(codeProp.GetProperty("type").GetString(), Is.EqualTo("string"));
+
+            Assert.That(valItemProps.TryGetProperty("message", out var messageProp), Is.True, "validationErrors.items must declare 'message'");
+            Assert.That(messageProp.GetProperty("type").GetString(), Is.EqualTo("string"));
+        });
+    }
+
+    [Test]
+    public async Task ErrorResponses_ShouldDeclareOnlyProblemJsonMediaTypeAndProblemDetailsSchema()
+    {
+        using var doc = await GetOpenApiDocumentAsync();
+        var violations = OpenApiContractValidator.GetErrorResponseViolations(doc.RootElement);
+        var count = OpenApiContractValidator.GetErrorResponseCount(doc.RootElement);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(violations, Is.Empty, "Error responses must strictly follow RFC 9457 ProblemDetails schema and media type");
+            Assert.That(count, Is.GreaterThan(0), "There must be at least one 4xx/5xx response evaluated");
+        });
+    }
+
+    [Test]
+    public async Task RequestBody_ShouldDeclareOnlyApplicationJson()
+    {
+        using var doc = await GetOpenApiDocumentAsync();
+        var violations = OpenApiContractValidator.GetRequestBodyViolations(doc.RootElement);
+        var count = OpenApiContractValidator.GetRequestBodyCount(doc.RootElement);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(violations, Is.Empty, "Request bodies must declare exactly application/json with valid schema and required: true");
+            Assert.That(count, Is.EqualTo(7), "Exactly 7 operations must declare requestBody per contract matrix");
+        });
+    }
+
+    [Test]
+    public async Task SuccessResponsesWithBody_ShouldDeclareOnlyApplicationJson()
+    {
+        using var doc = await GetOpenApiDocumentAsync();
+        var violations = OpenApiContractValidator.GetSuccessResponseViolations(doc.RootElement);
+        var count = OpenApiContractValidator.GetSuccessResponseWithBodyCount(doc.RootElement);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(violations, Is.Empty, "2xx success responses with body must declare application/json, and empty responses must not declare content");
+            Assert.That(count, Is.EqualTo(6), "Exactly 6 operations must declare success response with body per contract matrix");
+        });
+    }
+
+    [Test]
+    public async Task AllOperations_ShouldMatchExpectedContractMatrix()
+    {
+        using var doc = await GetOpenApiDocumentAsync();
+        var operationViolations = OpenApiContractValidator.GetOperationViolations(doc.RootElement);
+        var statusCodeViolations = OpenApiContractValidator.GetSuccessStatusCodeViolations(doc.RootElement);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(operationViolations, Is.Empty, "OpenAPI operations must match the expected contract matrix bidirectionally");
+            Assert.That(statusCodeViolations, Is.Empty, "OpenAPI operations must declare exact success status codes per contract matrix");
+        });
+    }
+
+    [Test]
+    public async Task AllOperations_ShouldHaveUniqueOperationIdMatchingControllerActionPattern()
+    {
+        using var doc = await GetOpenApiDocumentAsync();
+        var paths = doc.RootElement.GetProperty("paths");
+
+        var actualOperationIds = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var path in paths.EnumerateObject())
+        {
+            foreach (var operation in path.Value.EnumerateObject())
+            {
+                var key = $"{operation.Name} {path.Name}";
+                Assert.That(operation.Value.TryGetProperty("operationId", out var opIdProp), Is.True, $"{key} must have operationId");
+                var opId = opIdProp.GetString();
+                Assert.That(string.IsNullOrEmpty(opId), Is.False, $"{key} operationId must not be empty");
+                Assert.That(OperationIdRegex.IsMatch(opId!), Is.True, $"operationId '{opId}' must match {{Controller}}_{{Action}}");
+                actualOperationIds[key] = opId!;
+            }
+        }
+
+        Assert.That(actualOperationIds, Has.Count.EqualTo(ExpectedOperationIds.Count));
+        Assert.That(actualOperationIds.Values.Distinct().Count(), Is.EqualTo(ExpectedOperationIds.Count), "All operationIds must be unique across the API");
+        Assert.That(ExpectedOperationIds.Keys, Is.EquivalentTo(OpenApiContractValidator.ContractMatrix.Keys),
+            "ExpectedOperationIds must match ContractMatrix keys exactly");
+
+        Assert.Multiple(() =>
+        {
+            foreach (var (key, expectedOpId) in ExpectedOperationIds)
+            {
+                Assert.That(actualOperationIds.TryGetValue(key, out var actualOpId), Is.True, $"Operation '{key}' must exist in openapi.json");
+                Assert.That(actualOpId, Is.EqualTo(expectedOpId), $"Operation '{key}' must have operationId '{expectedOpId}'");
+            }
+        });
+    }
+
+    [Test]
+    public async Task IntegerSchemas_ShouldNotContainStringType()
+    {
+        using var doc = await GetOpenApiDocumentAsync();
+        var root = doc.RootElement;
+
+        var integerSchemasWithOtherTypes = new List<string>();
+
+        if (root.TryGetProperty("components", out var components) &&
+            components.TryGetProperty("schemas", out var schemas))
+        {
+            foreach (var schema in schemas.EnumerateObject())
+            {
+                CheckSchemaForIntegerString(schema.Name, schema.Value, integerSchemasWithOtherTypes);
+
+                if (schema.Value.TryGetProperty("properties", out var properties))
+                {
+                    foreach (var prop in properties.EnumerateObject())
+                    {
+                        CheckSchemaForIntegerString($"{schema.Name}.{prop.Name}", prop.Value, integerSchemasWithOtherTypes);
+                    }
+                }
+            }
+        }
+
+        if (root.TryGetProperty("paths", out var paths))
+        {
+            foreach (var path in paths.EnumerateObject())
+            {
+                foreach (var operation in path.Value.EnumerateObject())
+                {
+                    if (operation.Value.TryGetProperty("parameters", out var parameters))
+                    {
+                        foreach (var param in parameters.EnumerateArray())
+                        {
+                            var paramName = param.GetProperty("name").GetString() ?? "unknown";
+                            if (param.TryGetProperty("schema", out var paramSchema))
+                            {
+                                CheckSchemaForIntegerString($"Param {paramName}", paramSchema, integerSchemasWithOtherTypes);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Assert.That(integerSchemasWithOtherTypes, Is.Empty, $"Found integer schemas containing string: {string.Join(", ", integerSchemasWithOtherTypes)}");
+    }
+
+    private static void CheckSchemaForIntegerString(string location, JsonElement schema, List<string> violations)
+    {
+        if (!schema.TryGetProperty("type", out var typeProp))
+        {
+            return;
+        }
+
+        if (typeProp.ValueKind == JsonValueKind.Array)
+        {
+            var types = typeProp.EnumerateArray().Select(t => t.GetString()).ToList();
+            if (types.Contains("integer") && types.Contains("string"))
+            {
+                violations.Add($"{location} (types: {string.Join("/", types)})");
+            }
+        }
+    }
+}

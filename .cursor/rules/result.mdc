@@ -1,0 +1,14 @@
+---
+description: Result pattern, Error catalog, map Result sang HTTP
+globs:
+  - "src/Domain/**/*.cs"
+  - "src/Application/Features/**/*.cs"
+  - "src/Api/Controllers/**/*.cs"
+  - "src/Api/Extensions/**/*.cs"
+  - "src/Api/Errors/**/*.cs"
+  - "src/Application/Common/Validation/**/*.cs"
+alwaysApply: false
+---
+
+Quy tắc nằm ở `.rules/result.md`: đọc và làm theo file đó. File này chỉ để Cursor tự gắn quy tắc theo `globs`;
+không chép nội dung quy tắc vào đây, để chỉ có một nguồn.

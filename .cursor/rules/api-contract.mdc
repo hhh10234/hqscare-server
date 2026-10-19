@@ -1,0 +1,12 @@
+---
+description: Hợp đồng API với repo Frontend — shape response, ProblemDetails, changelog
+globs:
+  - "src/Api/**/*.cs"
+  - "**/*Dto.cs"
+  - "**/*Response.cs"
+  - "**/*Request.cs"
+alwaysApply: false
+---
+
+Quy tắc nằm ở `.rules/api-contract.md`: đọc và làm theo file đó. File này chỉ để Cursor tự gắn quy tắc theo `globs`;
+không chép nội dung quy tắc vào đây, để chỉ có một nguồn.

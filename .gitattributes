@@ -1,0 +1,19 @@
+# Quy tắc mặc định: xử lý text tự động và chuẩn hoá xuống dòng CRLF khớp với .editorconfig
+* text=auto eol=crlf
+
+# Ngoại lệ cho file hợp đồng OpenAPI: generator sinh với LF, giữ nguyên LF để bảo toàn SHA-256
+src/Api/openapi.json text eol=lf
+
+# File bằng chứng thực thi trong .sdd/evidence: giữ nguyên từng byte, không chuyển đổi xuống dòng
+.sdd/evidence/** -text
+
+# Các định dạng file nhị phân thường gặp
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.zip binary
+*.dll binary
+*.exe binary

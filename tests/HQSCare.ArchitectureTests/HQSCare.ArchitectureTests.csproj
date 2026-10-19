@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>HQSCare.ArchitectureTests</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Domain\HQSCare.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Application\HQSCare.Application.csproj" />
+    <ProjectReference Include="..\..\src\Infrastructure\HQSCare.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Api\HQSCare.Api.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="NUnit" />
+    <PackageReference Include="NUnit3TestAdapter" />
+    <PackageReference Include="NUnit.Analyzers" />
+    <PackageReference Include="NetArchTest.Rules" />
+  </ItemGroup>
+</Project>

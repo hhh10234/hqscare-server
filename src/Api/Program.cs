@@ -1,0 +1,122 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using HQSCare.Api;
+using HQSCare.Api.ForwardedHeaders;
+using HQSCare.Application;
+using HQSCare.Infrastructure;
+using HQSCare.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
+using Serilog;
+
+Log.Logger = new LoggerConfiguration()
+    .WriteTo.Console(formatProvider: CultureInfo.InvariantCulture)
+    .CreateBootstrapLogger();
+
+try
+{
+    var isDocumentGenerationRun = AppDomain.CurrentDomain.FriendlyName.Contains("getdocument", StringComparison.OrdinalIgnoreCase)
+        || Environment.GetCommandLineArgs().Any(arg => arg.Contains("getdocument", StringComparison.OrdinalIgnoreCase));
+
+    var builder = WebApplication.CreateBuilder(args);
+
+    if (isDocumentGenerationRun && string.IsNullOrWhiteSpace(builder.Configuration["Jwt:Key"]))
+    {
+        builder.Configuration["Jwt:Key"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+    }
+
+    builder.Host.UseSerilog((context, services, configuration) => configuration
+        .ReadFrom.Configuration(context.Configuration)
+        .ReadFrom.Services(services)
+        .Enrich.FromLogContext());
+
+    builder.Services.AddApplication();
+    builder.Services.AddInfrastructure(builder.Configuration, builder.Environment);
+    builder.Services.AddPresentation(builder.Configuration);
+
+    var app = builder.Build();
+
+    var knownProxiesOptions = app.Services.GetRequiredService<IOptions<KnownProxiesOptions>>().Value;
+    if (knownProxiesOptions.KnownProxies.Count > 0)
+    {
+        app.UseForwardedHeaders();
+    }
+
+    app.UseSerilogRequestLogging();
+
+    app.UseExceptionHandler();
+    app.UseStatusCodePages(async statusCodeContext =>
+    {
+        var httpContext = statusCodeContext.HttpContext;
+        var options = httpContext.RequestServices.GetRequiredService<IOptions<ProblemDetailsOptions>>().Value;
+
+        var problemDetails = new ProblemDetails
+        {
+            Status = httpContext.Response.StatusCode
+        };
+
+        var problemContext = new ProblemDetailsContext
+        {
+            HttpContext = httpContext,
+            ProblemDetails = problemDetails
+        };
+
+        options.CustomizeProblemDetails?.Invoke(problemContext);
+
+        await Results.Problem(problemContext.ProblemDetails).ExecuteAsync(httpContext);
+    });
+
+    if (!app.Environment.IsDevelopment())
+    {
+        app.UseHsts();
+    }
+
+    if (app.Environment.IsDevelopment())
+    {
+        app.MapOpenApi();
+        app.UseSwaggerUI(c =>
+        {
+            c.SwaggerEndpoint("/openapi/v1.json", "HQSCare API v1");
+            c.RoutePrefix = "swagger";
+        });
+    }
+
+    app.UseHttpsRedirection();
+    app.UseCors("FrontendPolicy");
+
+    app.UseRateLimiter();
+
+    app.UseAuthentication();
+    app.UseAuthorization();
+
+    app.MapControllers();
+
+    if (!isDocumentGenerationRun)
+    {
+        app.Services.GetRequiredService<IStartupValidator>().Validate();
+
+        DatabaseConfigurationValidator.ValidateDefaultConnection(app.Configuration);
+
+        _ = app.Services.GetRequiredService<StackExchange.Redis.IConnectionMultiplexer>();
+
+        using var scope = app.Services.CreateScope();
+        var initialiser = scope.ServiceProvider.GetRequiredService<ApplicationDbContextInitialiser>();
+        await initialiser.InitialiseAsync();
+    }
+
+    await app.RunAsync();
+}
+catch (Exception ex) when (ex is not HostAbortedException)
+{
+    Log.Fatal(ex, "Host terminated unexpectedly");
+    throw;
+}
+finally
+{
+    await Log.CloseAndFlushAsync();
+}
+
+public partial class Program
+{
+    protected Program() { }
+}

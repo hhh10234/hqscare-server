@@ -1,0 +1,12 @@
+---
+description: Thời gian & múi giờ — lưu UTC, người dùng ở UTC+7
+globs:
+  - "src/**/*Configuration.cs"
+  - "src/Infrastructure/Persistence/**/*.cs"
+  - "src/Application/Features/**/*.cs"
+  - "src/Domain/Entities/**/*.cs"
+alwaysApply: false
+---
+
+Quy tắc nằm ở `.rules/datetime.md`: đọc và làm theo file đó. File này chỉ để Cursor tự gắn quy tắc theo `globs`;
+không chép nội dung quy tắc vào đây, để chỉ có một nguồn.

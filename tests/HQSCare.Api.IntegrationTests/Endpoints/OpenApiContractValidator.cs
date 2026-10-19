@@ -1,0 +1,515 @@
+using System.Globalization;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace HQSCare.Api.IntegrationTests.Endpoints;
+
+public sealed record ExpectedOperationContract(
+    string Method,
+    string Path,
+    bool HasRequestBody,
+    int ExpectedSuccessStatusCode,
+    bool SuccessHasBody
+);
+
+internal static class OpenApiContractValidator
+{
+    public static readonly HashSet<string> HttpMethods = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "get", "put", "post", "delete", "patch", "head", "options", "trace"
+    };
+
+    public static readonly IReadOnlyDictionary<string, ExpectedOperationContract> ContractMatrix =
+        new Dictionary<string, ExpectedOperationContract>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["get /api/account/me"] = new("get", "/api/account/me", false, 200, true),
+            ["put /api/account/me"] = new("put", "/api/account/me", true, 200, false),
+            ["post /api/account/change-password"] = new("post", "/api/account/change-password", true, 200, false),
+            ["post /api/auth/register"] = new("post", "/api/auth/register", true, 201, true),
+            ["post /api/auth/login"] = new("post", "/api/auth/login", true, 200, true),
+            ["post /api/auth/refresh-token"] = new("post", "/api/auth/refresh-token", true, 200, true),
+            ["post /api/auth/logout"] = new("post", "/api/auth/logout", true, 200, false),
+            ["get /api/users"] = new("get", "/api/users", false, 200, true),
+            ["get /api/users/{id}"] = new("get", "/api/users/{id}", false, 200, true),
+            ["delete /api/users/{id}"] = new("delete", "/api/users/{id}", false, 200, false),
+            ["put /api/users/{id}/status"] = new("put", "/api/users/{id}/status", true, 200, false),
+        };
+
+    // --- Detector v1 Implementation ---
+
+    public static IReadOnlyList<string> GetOperationViolations(
+        JsonElement root,
+        IReadOnlyDictionary<string, ExpectedOperationContract>? matrix = null)
+    {
+        var targetMatrix = matrix ?? ContractMatrix;
+        var violations = new List<string>();
+        if (!root.TryGetProperty("paths", out var paths))
+        {
+            violations.Add("Root does not contain 'paths' property");
+            return violations;
+        }
+
+        var docOperations = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var path in paths.EnumerateObject())
+        {
+            foreach (var property in path.Value.EnumerateObject())
+            {
+                if (!HttpMethods.Contains(property.Name))
+                {
+                    // Ignore path-level metadata like 'parameters', 'summary', 'description', 'servers'
+                    continue;
+                }
+
+                var operationKey = $"{property.Name.ToLowerInvariant()} {path.Name}";
+                docOperations.Add(operationKey);
+
+                if (!targetMatrix.ContainsKey(operationKey))
+                {
+                    violations.Add($"{operationKey}: exists in OpenAPI document but is missing from contract matrix.");
+                }
+            }
+        }
+
+        foreach (var matrixKey in targetMatrix.Keys)
+        {
+            if (!docOperations.Contains(matrixKey))
+            {
+                violations.Add($"{matrixKey}: defined in contract matrix but missing from OpenAPI document.");
+            }
+        }
+
+        return violations;
+    }
+
+    public static IReadOnlyList<string> GetSuccessStatusCodeViolations(
+        JsonElement root,
+        IReadOnlyDictionary<string, ExpectedOperationContract>? matrix = null)
+    {
+        var targetMatrix = matrix ?? ContractMatrix;
+        var violations = new List<string>();
+        if (!root.TryGetProperty("paths", out var paths))
+        {
+            return violations;
+        }
+
+        foreach (var path in paths.EnumerateObject())
+        {
+            foreach (var operation in path.Value.EnumerateObject())
+            {
+                if (!HttpMethods.Contains(operation.Name))
+                {
+                    continue;
+                }
+
+                var operationKey = $"{operation.Name.ToLowerInvariant()} {path.Name}";
+                if (!targetMatrix.TryGetValue(operationKey, out var contract))
+                {
+                    continue;
+                }
+
+                if (!operation.Value.TryGetProperty("responses", out var responses))
+                {
+                    violations.Add($"{operation.Name} {path.Name}: operation must declare 'responses' object.");
+                    continue;
+                }
+
+                var successCodes = responses.EnumerateObject()
+                    .Where(r => Regex.IsMatch(r.Name, "^2\\d\\d$"))
+                    .Select(r => r.Name)
+                    .ToList();
+
+                var expectedCodeStr = contract.ExpectedSuccessStatusCode.ToString(CultureInfo.InvariantCulture);
+                if (!successCodes.Contains(expectedCodeStr))
+                {
+                    violations.Add($"{operation.Name} {path.Name}: missing expected success response HTTP {contract.ExpectedSuccessStatusCode}.");
+                }
+
+                foreach (var code in successCodes)
+                {
+                    if (code != expectedCodeStr)
+                    {
+                        violations.Add($"{operation.Name} {path.Name}: unexpected 2xx response HTTP {code} (only HTTP {contract.ExpectedSuccessStatusCode} is allowed).");
+                    }
+                }
+            }
+        }
+
+        return violations;
+    }
+
+    public static IReadOnlyList<string> GetErrorResponseViolations(JsonElement root)
+    {
+        var violations = new List<string>();
+        if (!root.TryGetProperty("paths", out var paths))
+        {
+            return violations;
+        }
+
+        foreach (var path in paths.EnumerateObject())
+        {
+            foreach (var operation in path.Value.EnumerateObject())
+            {
+                if (!HttpMethods.Contains(operation.Name))
+                {
+                    continue;
+                }
+
+                if (!operation.Value.TryGetProperty("responses", out var responses))
+                {
+                    continue;
+                }
+
+                foreach (var response in responses.EnumerateObject())
+                {
+                    var statusCode = response.Name;
+                    if (!Regex.IsMatch(statusCode, "^[45]\\d\\d$"))
+                    {
+                        continue;
+                    }
+
+                    if (!response.Value.TryGetProperty("content", out var content))
+                    {
+                        violations.Add($"{path.Name} {operation.Name} response {statusCode}: must declare content object.");
+                        continue;
+                    }
+
+                    var mediaTypes = content.EnumerateObject().Select(c => c.Name).ToList();
+                    if (mediaTypes.Count != 1)
+                    {
+                        violations.Add($"{path.Name} {operation.Name} response {statusCode} must have exactly 1 media type");
+                    }
+                    else if (mediaTypes[0] != "application/problem+json")
+                    {
+                        violations.Add($"{path.Name} {operation.Name} response {statusCode} media type must be application/problem+json");
+                    }
+                    else
+                    {
+                        var mediaTypeObj = content.GetProperty("application/problem+json");
+                        if (!mediaTypeObj.TryGetProperty("schema", out var schema))
+                        {
+                            violations.Add($"{path.Name} {operation.Name} response {statusCode} must declare schema");
+                        }
+                        else if (!schema.TryGetProperty("$ref", out var refProp))
+                        {
+                            violations.Add($"{path.Name} {operation.Name} response {statusCode} schema must declare $ref");
+                        }
+                        else if (refProp.GetString() != "#/components/schemas/ProblemDetails")
+                        {
+                            violations.Add($"{path.Name} {operation.Name} response {statusCode} schema $ref must be #/components/schemas/ProblemDetails");
+                        }
+                    }
+                }
+            }
+        }
+
+        return violations;
+    }
+
+    public static IReadOnlyList<string> GetRequestBodyViolations(
+        JsonElement root,
+        IReadOnlyDictionary<string, ExpectedOperationContract>? matrix = null)
+    {
+        var targetMatrix = matrix ?? ContractMatrix;
+        var violations = new List<string>();
+        if (!root.TryGetProperty("paths", out var paths))
+        {
+            return violations;
+        }
+
+        foreach (var path in paths.EnumerateObject())
+        {
+            foreach (var operation in path.Value.EnumerateObject())
+            {
+                if (!HttpMethods.Contains(operation.Name))
+                {
+                    continue;
+                }
+
+                var operationKey = $"{operation.Name.ToLowerInvariant()} {path.Name}";
+                targetMatrix.TryGetValue(operationKey, out var contract);
+
+                var hasRequestBodyProp = operation.Value.TryGetProperty("requestBody", out var requestBody);
+
+                if (contract is not null && !contract.HasRequestBody)
+                {
+                    if (hasRequestBodyProp)
+                    {
+                        violations.Add($"{path.Name} {operation.Name}: requestBody must not be declared (contract specifies no request body).");
+                    }
+                    continue;
+                }
+
+                if (contract is not null && contract.HasRequestBody)
+                {
+                    if (!hasRequestBodyProp)
+                    {
+                        violations.Add($"{path.Name} {operation.Name}: requestBody is required by contract matrix but missing.");
+                        continue;
+                    }
+
+                    if (!requestBody.TryGetProperty("required", out var requiredProp) || requiredProp.ValueKind != JsonValueKind.True)
+                    {
+                        violations.Add($"{path.Name} {operation.Name}: requestBody must have 'required: true'.");
+                    }
+
+                    if (!requestBody.TryGetProperty("content", out var content))
+                    {
+                        violations.Add($"{path.Name} {operation.Name} requestBody: must declare content object.");
+                        continue;
+                    }
+
+                    var mediaTypes = content.EnumerateObject().Select(c => c.Name).ToList();
+                    if (mediaTypes.Count != 1)
+                    {
+                        violations.Add($"{path.Name} {operation.Name} requestBody must declare exactly 1 media type");
+                    }
+                    else if (mediaTypes[0] != "application/json")
+                    {
+                        violations.Add($"{path.Name} {operation.Name} requestBody media type must be application/json");
+                    }
+                    else
+                    {
+                        var mediaTypeObj = content.GetProperty("application/json");
+                        if (!mediaTypeObj.TryGetProperty("schema", out _))
+                        {
+                            violations.Add($"{path.Name} {operation.Name} requestBody must declare schema");
+                        }
+                    }
+                }
+                else if (hasRequestBodyProp)
+                {
+                    // For operations evaluated without a contract or when matrix is omitted
+                    if (!requestBody.TryGetProperty("content", out var content))
+                    {
+                        continue;
+                    }
+
+                    var mediaTypes = content.EnumerateObject().Select(c => c.Name).ToList();
+                    if (mediaTypes.Count != 1)
+                    {
+                        violations.Add($"{path.Name} {operation.Name} requestBody must declare exactly 1 media type");
+                    }
+                    else if (mediaTypes[0] != "application/json")
+                    {
+                        violations.Add($"{path.Name} {operation.Name} requestBody media type must be application/json");
+                    }
+                    else
+                    {
+                        var mediaTypeObj = content.GetProperty("application/json");
+                        if (!mediaTypeObj.TryGetProperty("schema", out _))
+                        {
+                            violations.Add($"{path.Name} {operation.Name} requestBody must declare schema");
+                        }
+                    }
+                }
+            }
+        }
+
+        return violations;
+    }
+
+    public static IReadOnlyList<string> GetSuccessResponseViolations(
+        JsonElement root,
+        IReadOnlyDictionary<string, ExpectedOperationContract>? matrix = null)
+    {
+        var targetMatrix = matrix ?? ContractMatrix;
+        var violations = new List<string>();
+        if (!root.TryGetProperty("paths", out var paths))
+        {
+            return violations;
+        }
+
+        foreach (var path in paths.EnumerateObject())
+        {
+            foreach (var operation in path.Value.EnumerateObject())
+            {
+                if (!HttpMethods.Contains(operation.Name))
+                {
+                    continue;
+                }
+
+                var operationKey = $"{operation.Name.ToLowerInvariant()} {path.Name}";
+                targetMatrix.TryGetValue(operationKey, out var contract);
+
+                if (!operation.Value.TryGetProperty("responses", out var responses))
+                {
+                    continue;
+                }
+
+                if (contract is not null)
+                {
+                    var expectedCodeStr = contract.ExpectedSuccessStatusCode.ToString(CultureInfo.InvariantCulture);
+                    if (responses.TryGetProperty(expectedCodeStr, out var expectedResponse))
+                    {
+                        var hasContent = expectedResponse.TryGetProperty("content", out var content);
+                        if (contract.SuccessHasBody)
+                        {
+                            if (!hasContent)
+                            {
+                                violations.Add($"{path.Name} {operation.Name} response {expectedCodeStr}: must declare content object.");
+                            }
+                            else
+                            {
+                                var mediaTypes = content.EnumerateObject().Select(c => c.Name).ToList();
+                                if (mediaTypes.Count != 1)
+                                {
+                                    violations.Add($"{path.Name} {operation.Name} response {expectedCodeStr} must declare exactly 1 media type");
+                                }
+                                else if (mediaTypes[0] != "application/json")
+                                {
+                                    violations.Add($"{path.Name} {operation.Name} response {expectedCodeStr} media type must be application/json");
+                                }
+                                else
+                                {
+                                    var mediaTypeObj = content.GetProperty("application/json");
+                                    if (!mediaTypeObj.TryGetProperty("schema", out _))
+                                    {
+                                        violations.Add($"{path.Name} {operation.Name} response {expectedCodeStr} must declare schema");
+                                    }
+                                }
+                            }
+                        }
+                        else
+                        {
+                            if (hasContent)
+                            {
+                                violations.Add($"{path.Name} {operation.Name} response {expectedCodeStr}: must not declare content (expected empty body per contract).");
+                            }
+                        }
+                    }
+                }
+                else
+                {
+                    // Fallback when no contract in matrix
+                    foreach (var response in responses.EnumerateObject())
+                    {
+                        var statusCode = response.Name;
+                        if (!Regex.IsMatch(statusCode, "^2\\d\\d$") ||
+                            !response.Value.TryGetProperty("content", out var content))
+                        {
+                            continue;
+                        }
+
+                        var mediaTypes = content.EnumerateObject().Select(c => c.Name).ToList();
+                        if (mediaTypes.Count != 1)
+                        {
+                            violations.Add($"{path.Name} {operation.Name} response {statusCode} must declare exactly 1 media type");
+                        }
+                        else if (mediaTypes[0] != "application/json")
+                        {
+                            violations.Add($"{path.Name} {operation.Name} response {statusCode} media type must be application/json");
+                        }
+                        else
+                        {
+                            var mediaTypeObj = content.GetProperty("application/json");
+                            if (!mediaTypeObj.TryGetProperty("schema", out _))
+                            {
+                                violations.Add($"{path.Name} {operation.Name} response {statusCode} must declare schema");
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        return violations;
+    }
+
+    public static int GetErrorResponseCount(JsonElement root)
+    {
+        if (!root.TryGetProperty("paths", out var paths))
+        {
+            return 0;
+        }
+
+        var count = 0;
+        foreach (var path in paths.EnumerateObject())
+        {
+            foreach (var operation in path.Value.EnumerateObject())
+            {
+                if (!HttpMethods.Contains(operation.Name))
+                {
+                    continue;
+                }
+
+                if (!operation.Value.TryGetProperty("responses", out var responses))
+                {
+                    continue;
+                }
+
+                foreach (var response in responses.EnumerateObject())
+                {
+                    if (Regex.IsMatch(response.Name, "^[45]\\d\\d$"))
+                    {
+                        count++;
+                    }
+                }
+            }
+        }
+
+        return count;
+    }
+
+    public static int GetRequestBodyCount(JsonElement root)
+    {
+        if (!root.TryGetProperty("paths", out var paths))
+        {
+            return 0;
+        }
+
+        var count = 0;
+        foreach (var path in paths.EnumerateObject())
+        {
+            foreach (var operation in path.Value.EnumerateObject())
+            {
+                if (!HttpMethods.Contains(operation.Name))
+                {
+                    continue;
+                }
+
+                if (operation.Value.TryGetProperty("requestBody", out _))
+                {
+                    count++;
+                }
+            }
+        }
+
+        return count;
+    }
+
+    public static int GetSuccessResponseWithBodyCount(JsonElement root)
+    {
+        if (!root.TryGetProperty("paths", out var paths))
+        {
+            return 0;
+        }
+
+        var count = 0;
+        foreach (var path in paths.EnumerateObject())
+        {
+            foreach (var operation in path.Value.EnumerateObject())
+            {
+                if (!HttpMethods.Contains(operation.Name))
+                {
+                    continue;
+                }
+
+                if (!operation.Value.TryGetProperty("responses", out var responses))
+                {
+                    continue;
+                }
+
+                foreach (var response in responses.EnumerateObject())
+                {
+                    if (Regex.IsMatch(response.Name, "^2\\d\\d$") && response.Value.TryGetProperty("content", out _))
+                    {
+                        count++;
+                    }
+                }
+            }
+        }
+
+        return count;
+    }
+}

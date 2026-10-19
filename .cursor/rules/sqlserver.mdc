@@ -1,0 +1,11 @@
+---
+description: Quy tắc EF Core và SQL Server
+globs:
+  - "src/Infrastructure/Persistence/**/*.cs"
+  - "**/*Configuration.cs"
+  - "**/*DbContext.cs"
+alwaysApply: false
+---
+
+Quy tắc nằm ở `.rules/sqlserver.md`: đọc và làm theo file đó. File này chỉ để Cursor tự gắn quy tắc theo `globs`;
+không chép nội dung quy tắc vào đây, để chỉ có một nguồn.

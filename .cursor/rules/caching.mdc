@@ -1,0 +1,12 @@
+---
+description: Redis, caching, OTP và idempotency
+globs:
+  - "src/Infrastructure/Caching/**/*.cs"
+  - "src/Infrastructure/Security/Redis*.cs"
+  - "src/Application/Common/Interfaces/ICacheService.cs"
+  - "src/Application/Features/**/Queries/**/*.cs"
+alwaysApply: false
+---
+
+Quy tắc nằm ở `.rules/caching.md`: đọc và làm theo file đó. File này chỉ để Cursor tự gắn quy tắc theo `globs`;
+không chép nội dung quy tắc vào đây, để chỉ có một nguồn.

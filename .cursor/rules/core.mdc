@@ -1,0 +1,10 @@
+---
+description: Rule nền tảng của dự án — stack, kiến trúc, cấm kỵ
+alwaysApply: true
+---
+
+Đọc và tuân thủ `AGENTS.md` ở thư mục gốc: đó là nguồn sự thật duy nhất. Ngữ cảnh và quyết định kiến trúc:
+`CLAUDE.md`. Luật chung hai repo: `CONSTITUTION.md`.
+
+Bảng "ĐỌC GÌ TRƯỚC KHI LÀM GÌ" trong `AGENTS.md` cho biết file `.rules/` nào cần đọc cho từng loại task. Các file
+khác trong `.cursor/rules/` chỉ trỏ về `.rules/`; không chép nội dung quy tắc vào đây, để chỉ có một nguồn.

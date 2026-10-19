@@ -1,0 +1,133 @@
+using HQSCare.Domain.Common;
+using HQSCare.Domain.Constants;
+
+namespace HQSCare.Domain.Entities;
+
+public sealed class User : BaseAuditableEntity, ISoftDeletable
+{
+    private readonly List<RefreshToken> _refreshTokens = [];
+
+    private User()
+    {
+    }
+
+    private User(
+        Guid id,
+        string email,
+        string passwordHash,
+        string fullName,
+        string? phoneNumber,
+        string role)
+        : base(id)
+    {
+        Email = email;
+        PasswordHash = passwordHash;
+        FullName = fullName;
+        PhoneNumber = phoneNumber;
+        Role = role;
+        IsActive = true;
+    }
+
+    public const int MaxEmailLength = 256;
+    public const int MaxFullNameLength = 100;
+    public const int MaxPhoneNumberLength = 20;
+    public const int MaxRoleLength = 50;
+
+    public string Email { get; private set; } = string.Empty;
+
+    public string PasswordHash { get; private set; } = string.Empty;
+
+    public string FullName { get; private set; } = string.Empty;
+
+    public string? PhoneNumber { get; private set; }
+
+    public string Role { get; private set; } = Roles.Customer;
+
+    public bool IsActive { get; private set; }
+
+    public bool IsDeleted { get; private set; }
+
+    public DateTimeOffset? DeletedAt { get; private set; }
+
+    public Guid? DeletedBy { get; private set; }
+
+    public byte[] RowVersion { get; private set; } = [];
+
+    public IReadOnlyCollection<RefreshToken> RefreshTokens => _refreshTokens.AsReadOnly();
+
+    public static string NormalizeEmail(string email) => email.Trim().ToLowerInvariant();
+
+    private static string? NormalizePhoneNumber(string? phoneNumber) =>
+        string.IsNullOrWhiteSpace(phoneNumber) ? null : phoneNumber.Trim();
+
+    public static User Create(
+        string email,
+        string passwordHash,
+        string fullName,
+        string? phoneNumber = null,
+        string role = Roles.Customer)
+    {
+        return new User(
+            Guid.NewGuid(),
+            NormalizeEmail(email),
+            passwordHash,
+            fullName.Trim(),
+            NormalizePhoneNumber(phoneNumber),
+            role);
+    }
+
+    public void UpdateProfile(string fullName, string? phoneNumber)
+    {
+        FullName = fullName.Trim();
+        PhoneNumber = NormalizePhoneNumber(phoneNumber);
+    }
+
+    public void ChangePassword(string newPasswordHash, DateTimeOffset utcNow)
+    {
+        PasswordHash = newPasswordHash;
+        RevokeAllRefreshTokens(utcNow);
+    }
+
+    public void RehashPassword(string newPasswordHash)
+    {
+        PasswordHash = newPasswordHash;
+    }
+
+    public void Activate()
+    {
+        IsActive = true;
+    }
+
+    public void Deactivate(DateTimeOffset utcNow)
+    {
+        IsActive = false;
+        RevokeAllRefreshTokens(utcNow);
+    }
+
+    public void SoftDelete(Guid deletedBy, DateTimeOffset deletedAt)
+    {
+        IsDeleted = true;
+        DeletedBy = deletedBy;
+        DeletedAt = deletedAt;
+        IsActive = false;
+        RevokeAllRefreshTokens(deletedAt);
+    }
+
+    public void AddRefreshToken(RefreshToken refreshToken)
+    {
+        _refreshTokens.Add(refreshToken);
+    }
+
+    public void RemoveExpiredRefreshTokens(DateTimeOffset utcNow)
+    {
+        _refreshTokens.RemoveAll(t => t.IsExpired(utcNow));
+    }
+
+    public void RevokeAllRefreshTokens(DateTimeOffset utcNow)
+    {
+        foreach (var token in _refreshTokens.Where(t => !t.IsRevoked))
+        {
+            token.Revoke(utcNow);
+        }
+    }
+}

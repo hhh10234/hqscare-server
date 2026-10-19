@@ -1,0 +1,128 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = crlf
+insert_final_newline = true
+indent_style = space
+indent_size = 4
+trim_trailing_whitespace = true
+
+[*.{json,yml,yaml,md}]
+indent_size = 2
+
+[*.cs]
+
+# ─────────────────────────────────────────────────────────────
+#  CÚ PHÁP HIỆN ĐẠI — bắt buộc
+# ─────────────────────────────────────────────────────────────
+
+# Primary constructor (C# 12+) — xem AGENTS.md về giới hạn áp dụng
+dotnet_diagnostic.IDE0290.severity = warning
+
+# File-scoped namespace: namespace Foo;  thay vì  namespace Foo { }
+csharp_style_namespace_declarations = file_scoped:error
+dotnet_diagnostic.IDE0161.severity = error
+
+# Vị trí using: đặt ngoài namespace để IDE0005 bắt được using thừa và không che global using
+csharp_using_directive_placement = outside_namespace:error
+dotnet_diagnostic.IDE0065.severity = error
+
+# Collection expression:  [] thay vì new List<T>()
+dotnet_diagnostic.IDE0300.severity = warning
+dotnet_diagnostic.IDE0301.severity = warning
+
+csharp_style_prefer_primary_constructors = true:warning
+csharp_prefer_braces = true:warning
+csharp_style_var_when_type_is_apparent = true:suggestion
+csharp_style_expression_bodied_methods = when_on_single_line:suggestion
+csharp_style_prefer_pattern_matching = true:suggestion
+csharp_style_throw_expression = true:suggestion
+dotnet_style_prefer_conditional_expression_over_assignment = true:suggestion
+
+# ─────────────────────────────────────────────────────────────
+#  CODE THỪA & KHÔNG DÙNG (Task C-1)
+# ─────────────────────────────────────────────────────────────
+
+# Using thừa
+dotnet_diagnostic.IDE0005.severity = warning
+
+# Private member không dùng
+dotnet_diagnostic.IDE0051.severity = warning
+
+# Private member không đọc
+dotnet_diagnostic.IDE0052.severity = warning
+
+# Parameter không dùng
+dotnet_diagnostic.IDE0060.severity = warning
+
+# ─────────────────────────────────────────────────────────────
+#  CƯỠNG CHẾ RULE ĐÃ VIẾT TRONG AGENTS.md
+#  Biến rule văn xuôi thành lỗi biên dịch
+# ─────────────────────────────────────────────────────────────
+
+# CancellationToken phải được truyền tiếp (AGENTS.md "LUÔN ÁP DỤNG")
+dotnet_diagnostic.CA2016.severity = error
+
+# Cấm .Result / .Wait() trong method async
+dotnet_diagnostic.CA1849.severity = error
+
+# Cấm async void
+dotnet_diagnostic.VSTHRD100.severity = error
+
+# So sánh chuỗi phải chỉ định StringComparison — tránh lỗi tiếng Việt có dấu
+dotnet_diagnostic.CA1310.severity = warning
+dotnet_diagnostic.CA1862.severity = warning
+
+# Log template phải tĩnh — chặn $"..." trong LogInformation (.rules/logging.md)
+dotnet_diagnostic.CA2254.severity = error
+
+# ConfigureAwait không cần trong ASP.NET Core
+dotnet_diagnostic.CA2007.severity = none
+
+# LoggerMessage delegate — quá nghiêm với đồ án
+dotnet_diagnostic.CA1848.severity = none
+
+# ─────────────────────────────────────────────────────────────
+#  ĐẶT TÊN
+# ─────────────────────────────────────────────────────────────
+
+# private field: _camelCase
+dotnet_naming_rule.private_field_underscore.severity = warning
+dotnet_naming_rule.private_field_underscore.symbols = private_fields
+dotnet_naming_rule.private_field_underscore.style = underscore_camel
+dotnet_naming_symbols.private_fields.applicable_kinds = field
+dotnet_naming_symbols.private_fields.applicable_accessibilities = private
+dotnet_naming_style.underscore_camel.required_prefix = _
+dotnet_naming_style.underscore_camel.capitalization = camel_case
+
+# interface: IFoo
+dotnet_naming_rule.interface_prefix.severity = error
+dotnet_naming_rule.interface_prefix.symbols = interfaces
+dotnet_naming_rule.interface_prefix.style = i_prefix
+dotnet_naming_symbols.interfaces.applicable_kinds = interface
+dotnet_naming_style.i_prefix.required_prefix = I
+dotnet_naming_style.i_prefix.capitalization = pascal_case
+
+# ─────────────────────────────────────────────────────────────
+#  TEST — nới lỏng một số rule
+# ─────────────────────────────────────────────────────────────
+
+[tests/**/*.cs]
+dotnet_diagnostic.CA1062.severity = none
+dotnet_diagnostic.CA2007.severity = none
+
+# Test method tiếng Anh có dấu gạch dưới: CreateOrder_WhenCartIsEmpty_ReturnsFailure
+dotnet_naming_rule.test_methods.severity = none
+
+# ─────────────────────────────────────────────────────────────
+#  MIGRATIONS — Auto-generated EF Core code
+# ─────────────────────────────────────────────────────────────
+
+[**/Migrations/**.cs]
+generated_code = true
+csharp_style_namespace_declarations = false:none
+dotnet_diagnostic.IDE0161.severity = none
+dotnet_diagnostic.IDE0065.severity = none
+dotnet_diagnostic.IDE0058.severity = none
+dotnet_diagnostic.CA1861.severity = none

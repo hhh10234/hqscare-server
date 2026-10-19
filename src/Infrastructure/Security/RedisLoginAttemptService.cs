@@ -1,0 +1,122 @@
+using System.Security.Cryptography;
+using System.Text;
+using HQSCare.Application.Common.Interfaces;
+using HQSCare.Domain.Entities;
+using Microsoft.Extensions.Options;
+using StackExchange.Redis;
+
+namespace HQSCare.Infrastructure.Security;
+
+internal sealed class RedisLoginAttemptService(
+    IConnectionMultiplexer multiplexer,
+    IOptions<RedisOptions> redisOptions,
+    IOptions<LockoutOptions> lockoutOptions,
+    TimeProvider timeProvider)
+    : ILoginAttemptService
+{
+    public int LockoutMinutes => lockoutOptions.Value.LockoutMinutes;
+
+    private const string RecordFailureLuaScript = @"
+local existingLockout = redis.call('GET', KEYS[2])
+if existingLockout then
+    return {2, existingLockout}
+end
+
+local current = redis.call('INCR', KEYS[1])
+if current == 1 then
+    redis.call('EXPIRE', KEYS[1], ARGV[2])
+end
+
+if current >= tonumber(ARGV[1]) then
+    redis.call('SET', KEYS[2], ARGV[4], 'EX', ARGV[3])
+    redis.call('DEL', KEYS[1])
+    return {1, ARGV[4]}
+end
+
+return {0}";
+
+    public async Task<bool> IsLockedOutAsync(string normalizedEmail, CancellationToken ct = default)
+    {
+        var db = multiplexer.GetDatabase();
+        var emailHash = ComputeEmailHash(normalizedEmail);
+        var lockoutKey = GetLockoutKey(emailHash);
+
+        return await db.KeyExistsAsync(lockoutKey);
+    }
+
+    public async Task<LoginFailureResult> RecordFailureAsync(string normalizedEmail, CancellationToken ct = default)
+    {
+        var db = multiplexer.GetDatabase();
+        var emailHash = ComputeEmailHash(normalizedEmail);
+        var failKey = GetFailKey(emailHash);
+        var lockoutKey = GetLockoutKey(emailHash);
+
+        var options = lockoutOptions.Value;
+        var failureWindowSeconds = options.FailureWindowMinutes * 60;
+        var lockoutDurationSeconds = options.LockoutMinutes * 60;
+
+        var utcNow = timeProvider.GetUtcNow();
+        var lockoutEnd = utcNow.AddSeconds(lockoutDurationSeconds);
+        var lockoutEndUnixMs = lockoutEnd.ToUnixTimeMilliseconds();
+
+        var result = await db.ScriptEvaluateAsync(
+            RecordFailureLuaScript,
+            keys: [failKey, lockoutKey],
+            values: [
+                options.MaxFailedAttempts,
+                failureWindowSeconds,
+                lockoutDurationSeconds,
+                lockoutEndUnixMs
+            ]);
+
+        var results = (RedisResult[]?)result;
+        if (results is null || results.Length == 0)
+        {
+            return LoginFailureResult.Counted();
+        }
+
+        var code = (long)results[0];
+        if (code == 1)
+        {
+            if (results.Length > 1 && long.TryParse(results[1].ToString(), out var unixMs))
+            {
+                return LoginFailureResult.LockedNow(DateTimeOffset.FromUnixTimeMilliseconds(unixMs));
+            }
+
+            return LoginFailureResult.LockedNow(lockoutEnd);
+        }
+
+        if (code == 2)
+        {
+            if (results.Length > 1 && long.TryParse(results[1].ToString(), out var unixMs))
+            {
+                return LoginFailureResult.AlreadyLocked(DateTimeOffset.FromUnixTimeMilliseconds(unixMs));
+            }
+
+            return LoginFailureResult.AlreadyLocked(lockoutEnd);
+        }
+
+        return LoginFailureResult.Counted();
+    }
+
+    public async Task ResetAsync(string normalizedEmail, CancellationToken ct = default)
+    {
+        var db = multiplexer.GetDatabase();
+        var emailHash = ComputeEmailHash(normalizedEmail);
+        var failKey = GetFailKey(emailHash);
+
+        await db.KeyDeleteAsync(failKey);
+    }
+
+    private static string ComputeEmailHash(string normalizedEmail)
+    {
+        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(User.NormalizeEmail(normalizedEmail)));
+        return Convert.ToHexString(bytes);
+    }
+
+    private string GetFailKey(string emailHash) =>
+        $"{redisOptions.Value.KeyPrefix}:auth:login-fail:{emailHash}";
+
+    private string GetLockoutKey(string emailHash) =>
+        $"{redisOptions.Value.KeyPrefix}:auth:lockout:{emailHash}";
+}

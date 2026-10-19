@@ -1,0 +1,11 @@
+---
+description: CQRS, MediatR, và quy tắc truy cập dữ liệu
+globs:
+  - "src/Application/**/*.cs"
+  - "src/Domain/Repositories/**/*.cs"
+  - "src/Infrastructure/Persistence/Repositories/**/*.cs"
+alwaysApply: false
+---
+
+Quy tắc nằm ở `.rules/cqrs.md`: đọc và làm theo file đó. File này chỉ để Cursor tự gắn quy tắc theo `globs`;
+không chép nội dung quy tắc vào đây, để chỉ có một nguồn.

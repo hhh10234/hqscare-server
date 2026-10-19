@@ -1,0 +1,8 @@
+---
+description: Quy tắc viết test — dự án dùng NUnit, không phải xUnit
+globs: ["tests/**/*.cs"]
+alwaysApply: false
+---
+
+Quy tắc nằm ở `.rules/nunit.md`: đọc và làm theo file đó. File này chỉ để Cursor tự gắn quy tắc theo `globs`;
+không chép nội dung quy tắc vào đây, để chỉ có một nguồn.

@@ -1,0 +1,3 @@
+# Per-machine hook state (build-dirty marker)
+.state/
+settings.local.json

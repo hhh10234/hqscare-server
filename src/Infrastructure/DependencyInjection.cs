@@ -1,0 +1,115 @@
+using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Features.Users;
+using HQSCare.Domain.Repositories;
+using HQSCare.Infrastructure.Authentication;
+using HQSCare.Infrastructure.Persistence;
+using HQSCare.Infrastructure.Persistence.Interceptors;
+using HQSCare.Infrastructure.Persistence.Repositories;
+using HQSCare.Infrastructure.Security;
+using HQSCare.Infrastructure.Services;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
+using StackExchange.Redis;
+
+namespace HQSCare.Infrastructure;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddInfrastructure(
+        this IServiceCollection services,
+        IConfiguration configuration,
+        IHostEnvironment? environment = null)
+    {
+        services.TryAddSingleton(TimeProvider.System);
+
+        services.AddHttpContextAccessor();
+        services.AddScoped<ICurrentUser, CurrentUser>();
+        services.AddScoped<IClientIpProvider, ClientIpProvider>();
+
+        services.AddScoped<AuditableEntityInterceptor>();
+        services.AddScoped<DispatchDomainEventsInterceptor>();
+        services.AddScoped<SoftDeleteGuardInterceptor>();
+
+        services.AddDbContext<ApplicationDbContext>((sp, options) =>
+        {
+            var auditableInterceptor = sp.GetRequiredService<AuditableEntityInterceptor>();
+            var domainEventsInterceptor = sp.GetRequiredService<DispatchDomainEventsInterceptor>();
+            var softDeleteGuardInterceptor = sp.GetRequiredService<SoftDeleteGuardInterceptor>();
+
+            var config = sp.GetRequiredService<IConfiguration>();
+            var connectionString = config.GetConnectionString("DefaultConnection");
+
+            options.UseSqlServer(connectionString ?? string.Empty, sqlOptions =>
+            {
+                sqlOptions.MigrationsAssembly(typeof(ApplicationDbContext).Assembly.FullName);
+            })
+            .AddInterceptors(auditableInterceptor, domainEventsInterceptor, softDeleteGuardInterceptor);
+        });
+
+        services.AddScoped<IUnitOfWork, UnitOfWork>();
+
+        services.AddSingleton<IPasswordHasher, PasswordHasher>();
+        services.AddSingleton<IDummyHashProvider, DummyHashProvider>();
+        services.AddSingleton<IJwtTokenGenerator, JwtTokenGenerator>();
+        services.AddJwtAuthentication(configuration);
+
+        services.AddScoped<UserRepository>();
+        services.AddScoped<IUserRepository>(sp => sp.GetRequiredService<UserRepository>());
+        services.AddScoped<IUserQueries>(sp => sp.GetRequiredService<UserRepository>());
+
+        services.AddScoped<ApplicationDbContextInitialiser>();
+
+        services.AddSingleton<IConnectionMultiplexer>(sp =>
+        {
+            var config = sp.GetRequiredService<IConfiguration>();
+            var redisConnectionString = config.GetConnectionString("Redis")
+                ?? config["Redis:ConnectionString"];
+
+            if (string.IsNullOrWhiteSpace(redisConnectionString))
+            {
+                throw new InvalidOperationException(
+                    "Redis connection string is missing. Configure 'ConnectionStrings:Redis' or refer to 'docs/redis-setup.md'.");
+            }
+
+            var redisConfigOptions = ConfigurationOptions.Parse(redisConnectionString);
+            redisConfigOptions.AbortOnConnectFail = true;
+            redisConfigOptions.ConnectTimeout = 5000;
+            var endpoints = string.Join(", ", redisConfigOptions.EndPoints);
+
+            try
+            {
+                return ConnectionMultiplexer.Connect(redisConfigOptions);
+            }
+            catch (Exception ex)
+            {
+                throw new InvalidOperationException(
+                    $"Failed to connect to Redis at '{endpoints}'. Ensure Redis is running or refer to 'docs/redis-setup.md'.", ex);
+            }
+        });
+
+        services.Configure<RedisOptions>(options =>
+        {
+            configuration.GetSection(RedisOptions.SectionName).Bind(options);
+            if (string.IsNullOrWhiteSpace(options.KeyPrefix))
+            {
+                var envName = environment?.EnvironmentName ?? "Development";
+                options.KeyPrefix = $"hqscare:{envName}";
+            }
+        });
+
+        services.Configure<LockoutOptions>(configuration.GetSection(LockoutOptions.SectionName));
+        services.AddSingleton<IValidateOptions<LockoutOptions>, LockoutOptionsValidator>();
+        services.AddOptions<LockoutOptions>().ValidateOnStart();
+
+        services.Configure<SeedAdminOptions>(configuration.GetSection(SeedAdminOptions.SectionName));
+
+        services.AddScoped<ILoginAttemptService, RedisLoginAttemptService>();
+        services.AddScoped<ITokenRevocationService, RedisTokenRevocationService>();
+
+        return services;
+    }
+}

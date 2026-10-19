@@ -1,0 +1,11 @@
+---
+description: Serilog & structured logging
+globs:
+  - "src/Application/Common/Behaviours/**/*.cs"
+  - "src/Api/**/*.cs"
+  - "src/Infrastructure/**/*.cs"
+alwaysApply: false
+---
+
+Quy tắc nằm ở `.rules/logging.md`: đọc và làm theo file đó. File này chỉ để Cursor tự gắn quy tắc theo `globs`;
+không chép nội dung quy tắc vào đây, để chỉ có một nguồn.

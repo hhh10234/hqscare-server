@@ -28,15 +28,15 @@ internal sealed class LoginCommandHandler(
 {
     public async Task<Result<AuthResponseDto>> Handle(LoginCommand request, CancellationToken cancellationToken)
     {
-        var normalizedEmail = User.NormalizeEmail(request.Email);
+        var normalizedUsername = User.NormalizeUsername(request.Username);
 
-        if (await loginAttemptService.IsLockedOutAsync(normalizedEmail, cancellationToken))
+        if (await loginAttemptService.IsLockedOutAsync(normalizedUsername, cancellationToken))
         {
-            SecurityLogMessages.LoginRejectedLockedOut(logger, EmailMasker.Mask(normalizedEmail), clientIpProvider.ClientIp);
+            SecurityLogMessages.LoginRejectedLockedOut(logger, IdentifierMasker.Mask(normalizedUsername), clientIpProvider.ClientIp);
             return Result.Failure<AuthResponseDto>(UserErrors.AccountLockedTemporarily(loginAttemptService.LockoutMinutes));
         }
 
-        var user = await userRepository.GetByEmailAsync(normalizedEmail, cancellationToken);
+        var user = await userRepository.GetByUsernameAsync(normalizedUsername, cancellationToken);
         var passwordCheckResult = user is not null
             ? passwordHasher.VerifyHashedPassword(user.PasswordHash, request.Password)
             : passwordHasher.VerifyHashedPassword(dummyHashProvider.DummyHash, request.Password);
@@ -45,18 +45,18 @@ internal sealed class LoginCommandHandler(
 
         if (!isPasswordValid || user is null)
         {
-            var failure = await loginAttemptService.RecordFailureAsync(normalizedEmail, cancellationToken);
+            var failure = await loginAttemptService.RecordFailureAsync(normalizedUsername, cancellationToken);
             switch (failure.Outcome)
             {
                 case LoginFailureOutcome.LockedNow:
-                    SecurityLogMessages.LoginLockedOut(logger, EmailMasker.Mask(normalizedEmail), failure.LockoutEnd, clientIpProvider.ClientIp);
+                    SecurityLogMessages.LoginLockedOut(logger, IdentifierMasker.Mask(normalizedUsername), failure.LockoutEnd, clientIpProvider.ClientIp);
                     return Result.Failure<AuthResponseDto>(UserErrors.AccountLockedTemporarily(loginAttemptService.LockoutMinutes));
                 case LoginFailureOutcome.AlreadyLocked:
-                    SecurityLogMessages.LoginRejectedLockedOut(logger, EmailMasker.Mask(normalizedEmail), clientIpProvider.ClientIp);
+                    SecurityLogMessages.LoginRejectedLockedOut(logger, IdentifierMasker.Mask(normalizedUsername), clientIpProvider.ClientIp);
                     return Result.Failure<AuthResponseDto>(UserErrors.AccountLockedTemporarily(loginAttemptService.LockoutMinutes));
                 case LoginFailureOutcome.Counted:
                 default:
-                    SecurityLogMessages.LoginFailed(logger, EmailMasker.Mask(normalizedEmail), clientIpProvider.ClientIp);
+                    SecurityLogMessages.LoginFailed(logger, IdentifierMasker.Mask(normalizedUsername), clientIpProvider.ClientIp);
                     return Result.Failure<AuthResponseDto>(UserErrors.InvalidCredentials);
             }
         }
@@ -67,7 +67,7 @@ internal sealed class LoginCommandHandler(
             return Result.Failure<AuthResponseDto>(UserErrors.AccountLocked);
         }
 
-        await loginAttemptService.ResetAsync(normalizedEmail, cancellationToken);
+        await loginAttemptService.ResetAsync(normalizedUsername, cancellationToken);
 
         if (passwordCheckResult == PasswordCheckResult.SuccessRehashNeeded)
         {

@@ -26,13 +26,22 @@ public static class UserErrors
         Error.Conflict("User.EmailAlreadyExists", "A user with this email address already exists.");
 
     [ErrorMetadata(
-        Description = "Invalid email or password.",
-        Conditions = "Authentication failed due to incorrect email or password combination.",
+        Description = "A user with this username already exists.",
+        Conditions = "Account creation attempt with a username that is already registered in the system.",
+        Distinctions = "Distinct from User.EmailAlreadyExists and Common.UniqueConstraintViolation.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error UsernameAlreadyExists =
+        Error.Conflict("User.UsernameAlreadyExists", "A user with this username already exists.");
+
+    [ErrorMetadata(
+        Description = "Invalid username or password.",
+        Conditions = "Authentication failed due to incorrect username or password combination.",
         Distinctions = "Distinct from User.AccountLocked and User.AccountLockedTemporarily (credentials invalid vs account restricted). Does not disclose which part was incorrect.",
         DefaultHttpStatus = 401,
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error InvalidCredentials =
-        Error.Unauthorized("User.InvalidCredentials", "Invalid email or password.");
+        Error.Unauthorized("User.InvalidCredentials", "Invalid username or password.");
 
     [ErrorMetadata(
         Description = "This account has been deactivated or locked by an administrator.",

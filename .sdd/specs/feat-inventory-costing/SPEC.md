@@ -1,0 +1,369 @@
+# SPEC — Kho Vật Tư & Quản Lý Chi Phí Vận Hành (Inventory & Operational Expenses - feat-inventory-costing)
+
+> Version: 1.0.0 (APPROVED) | Owner: Backend Team | Ngày: 2026-10-23  
+> Status: APPROVED — Đặc tả kỹ thuật chính thức cho phân hệ Kho vật tư và Chi phí vận hành trực tiếp (Đợt 3 / Batch 3) đã được Navigator và Người dùng phê duyệt nghiệm thu (`BE-domain-batch3-decision-sync-acceptance-2026-10-23.md`).
+
+---
+
+> ℹ️ **Phạm vi tài liệu:** Đây là bản đặc tả kỹ thuật cấp phân hệ (SPEC) chính thức cho phạm vi **Domain & Persistence** của 3 thực thể: `InventoryItem` (Aggregate Root), `InventoryMovement` (Child Entity) và `OperationalExpense` (Aggregate Root). Các phần về API Endpoints, MediatR CQRS, DTOs, Mapping và điều phối quy trình công việc ngoài vườn (Task Orchestration / CareTasks) được hoãn (deferred) cho các feature spec độc lập tiếp theo. Các quyết định kỹ thuật Q4 (thuật toán WAC prospective) và Q5 (phân tầng Amount, loại bỏ ExpenseDate <= today) đã được Người dùng và Navigator phê duyệt chính thức ngày 2026-10-23.
+
+---
+
+## 1. Bối cảnh & Mục tiêu
+
+- **Bối cảnh:** Phân hệ quản lý kho vật tư và chi phí vận hành tại Vườn thành viên HQSCare (`MemberOrchard`) giải quyết bài toán theo dõi vật tư nông nghiệp thực tế và chi phí phát sinh trực tiếp tại vườn, phục vụ kiểm soát chất lượng canh tác và minh bạch chi phí (tuân thủ `GBR-04`, `GBR-81`, `GBR-82`, `GBR-83`, `GBR-84`, `GBR-86`, `GBR-87`, `GBR-88`, `GBR-91`, `GBR-93`, `GBR-94`, `GBR-95`, `GBR-96`, `GBR-98`, `GBR-99`, `GBR-101`, `GBR-102`, `GBR-118`, và các use case `UC-068`, `UC-069`, `UC-070`, `UC-071`, `UC-072`, `UC-073`, `UC-074`, `UC-075`).
+- **Kế thừa nền tảng đã nghiệm thu:** Kế thừa đầy đủ Master Data đã nghiệm thu tại Đợt 1 (`Units`, `InputProducts`, `MemberOrchards`, `Attachments`, `ChangeHistories`) và Phân cấp không gian vườn tại Đợt 2 (`Zones`).
+- **Mục tiêu phân hệ Đợt 3:**
+  1. Thiết lập mô hình dữ liệu và các ràng buộc toàn vẹn cho Kho vật tư tại vườn (`InventoryItems`):
+     - Phân định rõ hai nhóm: Vật tư tiêu hao (`ConsumableMaterial` - phân bón, thuốc BVTV, giá thể) và Công cụ dụng cụ tái sử dụng (`ReusableTool` - kéo cắt cành, bình phun, bao lưới, máy móc nhỏ) theo GBR-82.
+     - Tích hợp với danh mục dùng chung cấp HTX (`InputProducts`) hoặc tạo vật tư nội bộ riêng của vườn (`GBR-83`).
+     - Quy đổi đơn vị mua vào (`PurchasePackage`) sang đơn vị lưu kho (`StockUnitId`) với hệ số quy đổi `ConversionFactor` (GBR-84).
+     - **Cho phép tồn kho thực tế tạm thời âm (`OnHandQuantity < 0`)** theo GBR-91 để đảm bảo việc tiêu hao phân bón, thuốc BVTV ngoài vườn không bị đình trệ khi chưa kịp ghi nhận phiếu nhập kho; tuyệt đối không đặt CHECK constraint `OnHandQuantity >= 0`.
+     - Quản lý công cụ dụng cụ theo đầy đủ 5 pool trạng thái số lượng (`Available`, `Reserved` [In Use], `Damaged`, `Lost`, `Retired`) theo GBR-98, không theo dõi số serial từng chiếc.
+     - Lưu vết tuần tự mọi biến động kho bằng thực thể con `InventoryMovements` với lý do (`Reason`) bắt buộc khi điều chỉnh tồn kho (`GBR-95`).
+  2. Thiết lập mô hình ghi nhận chi phí vận hành trực tiếp đơn giản tại vườn (`OperationalExpenses` per GBR-101, GBR-102):
+     - Ghi nhận chi phí tiền mặt phát sinh bảo mật nội bộ theo vườn (`MemberOrchardId`).
+     - Cho phép liên kết tới vùng canh tác `Zones` (Đợt 2) và thiết lập sẵn cấu trúc cột cho các liên kết mùa vụ `CropSeasons` (Đợt 4) và công việc chăm sóc `CareTasks` (Đợt 5).
+  3. Chuẩn bị nền tảng sẵn sàng cho các đợt tiếp theo: Cung cấp `InventoryItem` để `CareAction.DefaultInventoryItemId` (Đợt 4 per Quyết định 10) và `TaskResource.InventoryItemId` (Đợt 5) trực tiếp trỏ khóa ngoại mà không phát sinh vòng phụ thuộc.
+
+---
+
+## 2. Actor & Quyền
+
+| Actor | Quyền hạn được phép trong nghiệp vụ |
+| --- | --- |
+| **Chủ vườn (`OrchardOwner`)** | - Quản lý danh mục vật tư và công cụ của chính vườn mình sở hữu (`MemberOrchard.OwnerId == currentUser.Id`).<br>- Ghi nhận nhập kho vật tư (`UC-069`), mua công cụ mới (`UC-070`), kiểm kê điều chỉnh tồn kho (`UC-071`), chuyển đổi trạng thái công cụ (`UC-072`).<br>- Ghi nhận và theo dõi các khoản chi phí vận hành trực tiếp của vườn (`UC-074`, `UC-075`). Dữ liệu chi phí mang tính riêng tư nội bộ của vườn (`GBR-102`). |
+| **Đại diện Hợp tác xã (`CooperativeRepresentative`)** | - Quản lý Danh mục vật tư dùng chung cấp HTX (`InputProducts` thuộc Đợt 1).<br>- Xem số liệu tồn kho tổng hợp khi được cấp quyền (Read-only per GBR-81).<br>- **Giới hạn nghiêm ngặt:** KHÔNG có quyền truy cập trực tiếp hay can thiệp vào các khoản chi phí vận hành nội bộ của vườn thành viên (`GBR-102`). |
+
+**Actor KHÔNG thuộc phạm vi:**
+- Người dùng chưa đăng nhập (Anonymous): Không được xem hay chỉnh sửa bất kỳ dữ liệu kho hay chi phí nào.
+- Lao động thời vụ (`TemporaryWorker`): Thao tác theo nhiệm vụ chăm sóc/thu hoạch (Đợt 5), không quản lý cấu hình kho hay chi phí.
+- **Ranh giới thực thi:** Tại phạm vi Đợt 3 (Domain & Persistence), quyền hạn actor được phân định ở ranh giới nghiệp vụ; việc phân quyền qua API Controllers/JWT claims được hoãn (deferred) cho feature SPEC độc lập tiếp theo.
+
+---
+
+## 3. Yêu cầu chức năng (EARS)
+
+### Luôn đúng (Ubiquitous)
+
+- THE hệ thống SHALL ràng buộc mỗi bản ghi `InventoryItem` và `OperationalExpense` thuộc sở hữu trực tiếp của một Vườn thành viên (`MemberOrchardId`) với khóa ngoại `DeleteBehavior.Restrict` (`GBR-04`, `GBR-81`, `GBR-101`).
+- THE hệ thống SHALL phân loại vật tư kho thành đúng 2 nhóm thông qua thuộc tính `ItemType`: `'ConsumableMaterial'` hoặc `'ReusableTool'` (`GBR-82`).
+- THE hệ thống SHALL ràng buộc `StockUnitId` trỏ tới danh mục Đơn vị tính (`Units`) hợp lệ với `DeleteBehavior.Restrict`; `StockUnitId` là bất biến sau khi vật tư đã phát sinh bất kỳ bản ghi biến động kho nào (`GBR-84`, `UC-068:866`).
+- THE hệ thống SHALL hỗ trợ tích hợp với Danh mục vật tư dùng chung cấp HTX thông qua khóa ngoại nullable `InputProductId` trỏ tới `InputProducts` (`DeleteBehavior.Restrict`); khi `InputProductId` mang giá trị non-null, cặp `(MemberOrchardId, InputProductId)` phải là duy nhất trong toàn hệ thống thông qua Filtered Unique Index `UQ_InventoryItem_Orchard_Product` (`GBR-83`, `UC-068`).
+- THE hệ thống SHALL cho phép `InputProductId` mang giá trị `null` đối với các vật tư do vườn tự mua tại địa phương (`UC-068`).
+- THE hệ thống SHALL ràng buộc hệ số quy đổi đơn vị `ConversionFactor > 0` (`decimal(18,4)`, DEFAULT 1.0) theo GBR-84 và ADR-019.
+- THE hệ thống SHALL cho phép số lượng tồn kho thực tế `OnHandQuantity` nhận giá trị âm tạm thời (`OnHandQuantity < 0`) để đảm bảo không cản trở công việc thực địa khi phiếu nhập kho chưa kịp lập (`GBR-91`); **tuyệt đối KHÔNG ĐẶT CHECK constraint `OnHandQuantity >= 0`** trên cơ sở dữ liệu.
+- THE hệ thống SHALL quản lý công cụ dụng cụ tái sử dụng (`ReusableTool`) theo đúng 5 pool trạng thái số lượng: `AvailableQuantity`, `ReservedQuantity` (pool Reserved / In Use), `DamagedQuantity`, `LostQuantity`, `RetiredQuantity` (`decimal(18,4)`, đều có CHECK constraint `>= 0` trên cơ sở dữ liệu) theo GBR-98 (dòng 102) và `UC-072:913`.
+- THE hệ thống SHALL phân định rõ cơ chế lưu trữ cột DB `AvailableQuantity` (CHECK `>= 0`): Cột này chỉ lưu trữ số lượng cho `ReusableTool`; đối với `ConsumableMaterial`, cột này luôn lưu giá trị 0. Độ khả dụng của vật tư tiêu hao là thuộc tính tính toán in-memory `MaterialAvailableQuantity = OnHandQuantity - ReservedQuantity` (`[NotMapped]`, được `Ignore` khỏi EF mapping), cho phép nhận giá trị âm theo GBR-87, GBR-91 mà không vi phạm CHECK constraint của DB.
+- THE hệ thống SHALL sử dụng thuộc tính `ReservedQuantity` làm đại lượng dùng chung: Đối với `ConsumableMaterial` là số lượng giữ chỗ phục vụ nhiệm vụ chăm sóc (`GBR-87`); đối với `ReusableTool` là pool trạng thái công cụ đang được mượn sử dụng (`Reserved` [In Use] per GBR-98 dòng 102 và UC-072:913).
+- THE hệ thống SHALL ràng buộc `InventoryMovement` là Thực thể con (Child Entity) thuộc Aggregate Root `InventoryItem` (`ON DELETE RESTRICT`); mọi biến động kho bắt buộc phải được khởi tạo và kiểm soát thông qua các phương thức của `InventoryItem` (Q2 đã chốt per Plan 4.9:609).
+- THE hệ thống SHALL sử dụng `RowVersion` (`rowversion` / `byte[]`) làm concurrency token trên cả hai Aggregate Root: `InventoryItems` và `OperationalExpenses`.
+- THE hệ thống SHALL phân tầng kỹ thuật đối với số tiền chi phí `OperationalExpense.Amount` (`decimal(18,2)` tính bằng VND per ADR-019): Tầng Domain validation bắt buộc `Amount > 0` theo `UC-075:950 alt 4.2`; tầng cơ sở dữ liệu duy trì CHECK constraint `[Amount] >= 0` theo Data Dictionary Mục 4.9:628 (Q5 đã chốt theo quyết định người dùng ngày 2026-10-23, không áp dụng ràng buộc `ExpenseDate <= today` do nguồn chưa yêu cầu).
+- THE hệ thống SHALL áp dụng phương án hoãn khóa ngoại (Phương án A - Deferred FKs per Q1) cho `OperationalExpenses`:
+  - Khóa ngoại `RelatedZoneId` trỏ `Zones(Id)` với `DeleteBehavior.SetNull` (Zones đã nghiệm thu ở Đợt 2).
+  - Các cột `RelatedCropSeasonId` và `RelatedCareTaskId` được tạo dưới dạng Guid nullable, có index, nhưng chưa tạo foreign key constraint vật lý trên SQL Server trong Đợt 3 (do bảng đích thuộc Đợt 4 và 5).
+  - Áp dụng chính sách chặn ID mồ côi (Orphan Prevention Policy) tại Domain: Chỉ cho phép khởi tạo chi phí trong Đợt 3 với `RelatedCropSeasonId = null` và `RelatedCareTaskId = null`; từ chối fail-closed nếu nhận Guid non-null (`OperationalExpenseErrors.DeferredTargetNotSupported`).
+- THE hệ thống SHALL giao trách nhiệm xác thực tính cùng vườn (`zone.MemberOrchardId == expense.MemberOrchardId`) cho tầng Application / Domain Service trước khi lưu (`GBR-04`, `UC-075 step 4.3`).
+
+### Theo sự kiện (Event-driven)
+
+- WHEN tạo mới một bản ghi vật tư hoặc công cụ (`UC-068`), THE hệ thống SHALL yêu cầu tên vật tư không rỗng, `ItemType` hợp lệ, `StockUnitId` hợp lệ, `ConversionFactor > 0`, khởi tạo trạng thái `Active`, và các giá trị tồn kho ban đầu bằng 0 (hoặc WAC = null nếu chưa có giá mua per GBR-94).
+- WHEN ghi nhận nhập kho vật tư tiêu hao (`RecordStockReceipt` per `UC-069:877–878`), THE hệ thống SHALL:
+  - Tiếp nhận thông tin nhập kho gồm số lượng theo quy cách đóng gói (`PackageQuantity > 0`) và giá mỗi gói/bao (`PackagePrice > 0`).
+  - Quy đổi số lượng đóng gói sang số lượng theo đơn vị lưu kho: `stockQuantity = PackageQuantity * ConversionFactor` (`ConversionFactor > 0` per GBR-84), và quy đổi đơn giá sang đơn vị lưu kho: `unitPriceInStockUnit = PackagePrice / ConversionFactor`.
+  - Cập nhật đơn giá vốn bình quân gia quyền `WeightedAverageCost` theo nguyên tắc prospective (GBR-118, Q4 đã chốt theo quyết định người dùng 2026-10-23) dựa trên trạng thái tồn kho và giá vốn cơ sở TRƯỚC KHI NHẬP (`previousOnHand = OnHandQuantity`, `previousWAC = WeightedAverageCost`):
+    - Khi `previousOnHand <= 0` (tồn kho trước khi nhập âm hoặc bằng 0): Gán trực tiếp `newWAC = unitPriceInStockUnit` (không hồi tố task cũ).
+    - Khi `previousOnHand > 0` và `previousWAC == null` (tồn kho trước khi nhập dương nhưng chưa có giá vốn per GBR-94, GBR-96): Lô hàng có giá đầu tiên gán `newWAC = unitPriceInStockUnit`, tuyệt đối không ngầm coi null = 0 và không hồi tố task cũ.
+    - Khi `previousOnHand > 0` và `previousWAC != null`: Áp dụng công thức bình quân gia quyền tiêu chuẩn:
+      $$\text{newWAC} = \frac{(\text{previousOnHand} \times \text{previousWAC}) + (\text{stockQuantity} \times \text{unitPriceInStockUnit})}{\text{previousOnHand} + \text{stockQuantity}}$$
+    - Điểm làm tròn: Giữ nguyên độ chính xác `decimal` trong các phép tính trung gian, chỉ làm tròn ở bước cuối cùng về 4 chữ số thập phân (`decimal(18,4)`) bằng phương pháp Banker's rounding (`MidpointRounding.ToEven`) theo ADR-019.
+  - Tăng số lượng tồn kho thực tế theo đơn vị lưu kho: `OnHandQuantity += stockQuantity`.
+  - Sinh một bản ghi con `InventoryMovement` với `MovementType = 'Receipt'`, ghi nhận thời điểm UTC, `Quantity = stockQuantity` (số lượng theo đơn vị lưu kho per `conceptual:527`), `PackageQuantity`, `UnitPrice = unitPriceInStockUnit` (đơn vị giá theo stock-unit), tổng tiền `Amount = PackageQuantity * PackagePrice` (bằng `stockQuantity * unitPriceInStockUnit`, làm tròn về 2 chữ số `decimal(18,2)` VND), và nguồn phát sinh `SourceType`.
+- WHEN ghi nhận mua mới công cụ dụng cụ (`RecordToolPurchase` per `UC-070`), THE hệ thống SHALL:
+  - Yêu cầu số lượng mua là số nguyên dương (`int > 0`, `UC-070:890`).
+  - Tăng số lượng công cụ khả dụng `AvailableQuantity += Quantity`.
+  - Theo dõi chi phí mua công cụ riêng biệt theo GBR-99, không trộn lẫn vào đơn giá vốn WAC của vật tư tiêu hao.
+  - Sinh một bản ghi con `InventoryMovement` với `MovementType = 'ToolPurchase'`.
+- WHEN ghi nhận kiểm kê điều chỉnh tồn kho (`AdjustStock` per `UC-071`), THE hệ thống SHALL:
+  - Yêu cầu bắt buộc nhập lý do điều chỉnh `Reason` không rỗng (`GBR-95`).
+  - Yêu cầu số lượng kiểm kê thực tế ngoài thực địa không âm (`physicalQuantity >= 0` per `UC-071:902`).
+  - Tính toán độ lệch delta (`delta = physicalQuantity - OnHandQuantity`), cập nhật `OnHandQuantity = physicalQuantity`.
+  - Sinh một bản ghi con `InventoryMovement` với `MovementType = 'Adjustment'` lưu trữ delta, lý do và thời điểm UTC.
+- WHEN ghi nhận chuyển đổi trạng thái công cụ dụng cụ (`UpdateToolStatus` per `UC-072`), THE hệ thống SHALL:
+  - Yêu cầu số lượng công cụ chuyển đổi là số nguyên dương (`int > 0`, `UC-072:914`).
+  - Xác thực số lượng trong pool nguồn đủ đáp ứng (`sourcePool >= quantity`).
+  - Thực hiện khấu trừ pool nguồn và cộng vào pool đích tương ứng theo ma trận chuyển trạng thái hợp lệ.
+  - Sinh một bản ghi con `InventoryMovement` với `MovementType = 'ToolStatusChange'` lưu vết `FromToolStatus` và `ToToolStatus`.
+- WHEN ghi nhận xuất tiêu hao vật tư (`ConsumeMaterial` theo `GBR-91`, `GBR-90` và tích hợp công việc chăm sóc được hoãn), THE hệ thống SHALL giảm `OnHandQuantity -= Quantity`, cho phép `OnHandQuantity` nhận giá trị âm nếu phát sinh thiếu hụt thực địa (`GBR-91`), và sinh bản ghi con `InventoryMovement` với `MovementType = 'Consumption'`.
+- WHEN chuyển trạng thái vật tư hoặc công cụ sang ngừng sử dụng (`RetireItem` per `UC-068 step 3.2`), THE hệ thống SHALL cập nhật `Status = 'Retired'`, bảo toàn nguyên vẹn toàn bộ lịch sử các bản ghi `InventoryMovements` đã phát sinh (`conceptual:520`).
+- WHEN ghi nhận một khoản chi phí vận hành trực tiếp (`OperationalExpense` per `UC-075`), THE hệ thống SHALL:
+  - Bắt buộc số tiền chi phí `Amount > 0` ở tầng Domain validation (`UC-075:950 alt 4.2`; Q5 đã chốt, không áp dụng ràng buộc `ExpenseDate <= today`).
+  - Yêu cầu phân loại chi phí `Category` không rỗng và thuộc danh mục hợp lệ (`'Transport'`, `'ExternalService'`, `'EquipmentRental'`, `'Other'`).
+  - Yêu cầu `RelatedCropSeasonId = null` và `RelatedCareTaskId = null` trong phạm vi Đợt 3 theo chính sách chặn ID mồ côi (Q1).
+
+### Theo trạng thái (State-driven)
+
+- WHILE vật tư hoặc công cụ đang ở trạng thái `Retired`, thông tin trạng thái ngừng hoạt động được ghi nhận (`Status = 'Retired'`) và toàn bộ lịch sử biến động kho `InventoryMovements` cùng dữ liệu audit được bảo toàn nguyên vẹn (`conceptual:520`, `UC-068 step 3.2`). Các chính sách chi tiết về giới hạn giao dịch sau khi ngừng sử dụng sẽ tuân thủ theo workflow cụ thể khi được phê duyệt.
+- WHILE một vật tư đã có ít nhất một bản ghi `InventoryMovement` phát sinh, THE hệ thống SHALL ngăn chặn hành vi thay đổi `StockUnitId` nhằm bảo đảm tính nhất quán đo lường (`UC-068:866`).
+
+### Xử lý lỗi & edge case (Unwanted)
+
+- WHERE `ConversionFactor <= 0`, THE hệ thống SHALL từ chối thao tác (chặn bởi Domain invariant và CHECK `CK_InventoryItems_ConversionFactor`).
+- WHERE nhập kho vật tư có số lượng đóng gói hoặc đơn giá không lớn hơn 0 (`PackageQuantity <= 0` hoặc `PackagePrice <= 0`), THE hệ thống SHALL từ chối thao tác (`UC-069:878`).
+- WHERE mua công cụ hoặc chuyển đổi trạng thái công cụ có số lượng không phải số nguyên dương (`quantity <= 0` hoặc có phần thập phân), THE hệ thống SHALL từ chối thao tác (`UC-070:890`, `UC-072:914`).
+- WHERE chuyển đổi trạng thái công cụ mà số lượng yêu cầu chuyển lớn hơn số lượng hiện có trong pool nguồn, THE hệ thống SHALL từ chối thao tác và giữ nguyên các pool số lượng.
+- WHERE điều chỉnh kho (`Adjustment`) mà lý do `Reason` bị bỏ trống hoặc chỉ chứa khoảng trắng, THE hệ thống SHALL từ chối thao tác (`GBR-95`).
+- WHERE số lượng kiểm kê thực tế `physicalQuantity < 0`, THE hệ thống SHALL từ chối thao tác (`UC-071:902`).
+- WHERE chèn vật tư trùng lặp cặp `(MemberOrchardId, InputProductId)` với `InputProductId` non-null, THE hệ thống SHALL bị chặn bởi Filtered Unique Index `UQ_InventoryItem_Orchard_Product` (`GBR-83`).
+- WHERE ghi nhận chi phí có số tiền không dương (`Amount <= 0`), THE hệ thống SHALL từ chối ở tầng Domain validation với mã lỗi nghiệp vụ tương ứng (`UC-075:950 alt 4.2`; Q5 đã chốt theo quyết định người dùng 2026-10-23).
+- WHERE ghi nhận chi phí có phân loại `Category` rỗng, THE hệ thống SHALL từ chối thao tác.
+- WHERE ghi nhận chi phí truyền `RelatedCropSeasonId` hoặc `RelatedCareTaskId` mang giá trị Guid non-null trong Đợt 3, THE hệ thống SHALL từ chối fail-closed với mã lỗi nghiệp vụ `OperationalExpenseErrors.DeferredTargetNotSupported`.
+- WHERE ghi nhận chi phí có `RelatedZoneId` không thuộc cùng `MemberOrchardId` của chi phí, THE hệ thống SHALL bị từ chối ở tầng Application / Domain Service (`GBR-04`, `UC-075 step 4.3`).
+- WHERE có thao tác xóa Vườn thành viên (`MemberOrchard`) hoặc Đơn vị tính (`Unit`) mà đang có vật tư hoặc chi phí tham chiếu, THE hệ thống SHALL từ chối thao tác xóa do ràng buộc `DeleteBehavior.Restrict` trên SQL Server.
+
+---
+
+## 4. Yêu cầu phi chức năng
+
+- **Độ chính xác số học (ADR-019):**
+  - Số lượng vật tư, số lượng đóng gói, đơn giá nhập, hệ số quy đổi: `decimal(18,4)`.
+  - Tổng số tiền chi phí (`Amount`): `decimal(18,2)` tính bằng VND.
+- **Toàn vẹn đồng thời (Concurrency):**
+  - Sử dụng `RowVersion` (`rowversion` / `byte[]`) trên cả 2 bảng `InventoryItems` và `OperationalExpenses` để kiểm soát tranh chấp đồng thời lạc quan (Optimistic Concurrency).
+- **Chuẩn hóa ngày giờ & Không phụ thuộc đồng hồ hệ thống (ADR-010):**
+  - `MovementDate` lưu kiểu `datetimeoffset` UTC.
+  - `ExpenseDate` lưu kiểu `date` (SQL Server) / `DateOnly` (C#).
+  - Không gọi trực tiếp `DateTime.Now` / `DateTime.UtcNow` trong mã nguồn (tuân thủ cảnh báo cấm `RS0030` theo `BannedSymbols.txt`).
+- **Audit & Lưu vết lịch sử biến động (ADR-021):**
+  - Mọi giao dịch kho bắt buộc lưu vết tuần tự vào bảng con `InventoryMovements`.
+  - Ghi nhận chủ động biến động dữ liệu `ChangeHistories` trong cùng database transaction của Unit of Work khi cập nhật kho hoặc chi phí. Không dùng cờ xoá mềm `IsDeleted` (GBR-11, Quyết định 5).
+- **Quy trình sinh Migration Ngoại tuyến (Offline Scaffolding):**
+  - Kế thừa hạ tầng `ApplicationDbContextFactory` tại `src/Api/Design/ApplicationDbContextFactory.cs` (thiết kế mã nguồn không truyền connection string) để sinh migration hoàn toàn ngoại tuyến khi được cấp quyền triển khai; không yêu cầu đo đạc socket thực nghiệm.
+
+---
+
+## 5. Dữ liệu
+
+```
+[MemberOrchard] (1) ──────────< RESTRICT >────────── (0..*) [InventoryItem]
+[Unit] (1) ───────────────────< RESTRICT >────────── (0..*) [InventoryItem]
+[InputProduct] (0..1) ────────< RESTRICT >────────── (0..*) [InventoryItem]
+                                                                │ (1)
+                                                                │
+                                                                < RESTRICT >
+                                                                │
+                                                                ▼ (0..*)
+                                                        [InventoryMovement]
+
+[MemberOrchard] (1) ──────────< RESTRICT >────────── (0..*) [OperationalExpense]
+[Zone] (0..1) ────────────────< SET NULL >────────── (0..*) [OperationalExpense]
+[CropSeason] (0..1) ──────────< SET NULL (Hoãn Batch 4) >── [OperationalExpense]
+[CareTask] (0..1) ────────────< SET NULL (Hoãn Batch 5) >── [OperationalExpense]
+```
+
+### 5.1. Bảng `InventoryItems` (Vật tư và Dụng cụ tồn kho)
+- `Id`: `uniqueidentifier`, PK, NOT NULL
+- `MemberOrchardId`: `uniqueidentifier`, FK trỏ `MemberOrchards(Id)`, NOT NULL, `ON DELETE RESTRICT` (`GBR-04`, `GBR-81`)
+- `ItemType`: `varchar(30)`, NOT NULL, CHK `[ItemType] IN ('ConsumableMaterial', 'ReusableTool')` (`GBR-82`)
+- `ItemName`: `nvarchar(150)`, NOT NULL
+- `StockUnitId`: `uniqueidentifier`, FK trỏ `Units(Id)`, NOT NULL, `ON DELETE RESTRICT` (`GBR-84`, bất biến sau khi có movements)
+- `InputProductId`: `uniqueidentifier`, FK trỏ `InputProducts(Id)`, NULLABLE, `ON DELETE RESTRICT` (`GBR-83`)
+- `PurchasePackage`: `nvarchar(100)`, NULLABLE
+- `ConversionFactor`: `decimal(18,4)`, NOT NULL, DEFAULT 1.0, CHK `[ConversionFactor] > 0` (ADR-019)
+- `OnHandQuantity`: `decimal(18,4)`, NOT NULL, DEFAULT 0 (**Cho phép âm per GBR-91; KHÔNG CÓ CHECK OnHand >= 0**)
+- `ReservedQuantity`: `decimal(18,4)`, NOT NULL, DEFAULT 0, CHK `[ReservedQuantity] >= 0` (Dùng chung: Giữ chỗ Material per GBR-87; Pool Reserved Tool per GBR-98)
+- `AvailableQuantity`: `decimal(18,4)`, NOT NULL, DEFAULT 0, CHK `[AvailableQuantity] >= 0` (Cột vật lý lưu pool Tool; Material luôn giữ 0)
+- `DamagedQuantity`: `decimal(18,4)`, NOT NULL, DEFAULT 0, CHK `[DamagedQuantity] >= 0` (GBR-98)
+- `LostQuantity`: `decimal(18,4)`, NOT NULL, DEFAULT 0, CHK `[LostQuantity] >= 0` (GBR-98)
+- `RetiredQuantity`: `decimal(18,4)`, NOT NULL, DEFAULT 0, CHK `[RetiredQuantity] >= 0` (GBR-98)
+- `WeightedAverageCost`: `decimal(18,4)`, NULLABLE, CHK `[WeightedAverageCost] IS NULL OR [WeightedAverageCost] >= 0` (ADR-019, GBR-93, GBR-94; tính prospective theo thuật toán Q4 đã được phê duyệt ngày 2026-10-23)
+- `Status`: `varchar(20)`, NOT NULL, DEFAULT 'Active', CHK `[Status] IN ('Active', 'Retired')` (`conceptual:520`)
+- `RowVersion`: `rowversion`, NOT NULL
+- **Thuộc tính tính toán In-Memory (Domain Getter, `[NotMapped]`):**
+  - `MaterialAvailableQuantity = OnHandQuantity - ReservedQuantity` (dành riêng cho Material per GBR-87). Được `builder.Ignore(...)` hoàn toàn khỏi EF model mapping; cho phép trả về giá trị âm khi `OnHandQuantity` âm mà không vi phạm CHECK constraint của DB.
+- **Ràng buộc & Chỉ mục:**
+  - `PK_InventoryItems` trên `(Id)`.
+  - Filtered Unique Index: `UQ_InventoryItem_Orchard_Product` trên `(MemberOrchardId, InputProductId)` WHERE `[InputProductId] IS NOT NULL` (`GBR-83`).
+  - Index `IX_InventoryItems_MemberOrchardId` trên `(MemberOrchardId)`.
+  - Index `IX_InventoryItems_StockUnitId` trên `(StockUnitId)`.
+  - Index `IX_InventoryItems_InputProductId` trên `(InputProductId)`.
+
+### 5.2. Bảng `InventoryMovements` (Lịch sử biến động kho)
+- `Id`: `uniqueidentifier`, PK, NOT NULL
+- `InventoryItemId`: `uniqueidentifier`, FK trỏ `InventoryItems(Id)`, NOT NULL, `ON DELETE RESTRICT` (Child Entity)
+- `MovementType`: `varchar(30)`, NOT NULL, CHK `[MovementType] IN ('Receipt', 'ToolPurchase', 'Reservation', 'Release', 'Consumption', 'Return', 'Adjustment', 'ToolStatusChange')`
+- `MovementDate`: `datetimeoffset`, NOT NULL (UTC)
+- `Quantity`: `decimal(18,4)`, NOT NULL (Lưu trữ theo đơn vị lưu kho `StockUnitId` per `conceptual:527`; đối với Receipt: `Quantity = PackageQuantity * ConversionFactor > 0` per UC-069:877–878; đối với Tool: số nguyên dương `int > 0` per UC-070, UC-072; ADR-019)
+- `PackageQuantity`: `decimal(18,4)`, NULLABLE (Số lượng đóng gói ban đầu khi nhập kho per `conceptual:527`, UC-069)
+- `UnitPrice`: `decimal(18,4)`, NULLABLE, CHK `[UnitPrice] IS NULL OR [UnitPrice] >= 0` (Đơn giá theo đơn vị lưu kho sau quy đổi: `UnitPrice = PackagePrice / ConversionFactor`; ADR-019; `UnitPrice > 0` đối với receipt per UC-069)
+- `Amount`: `decimal(18,2)`, NULLABLE, CHK `[Amount] IS NULL OR [Amount] >= 0` (Tổng thành tiền giao dịch = `PackageQuantity * PackagePrice` = `Quantity * UnitPrice`; ADR-019)
+- `SourceType`: `varchar(50)`, NOT NULL (`'PrivatePurchase'`, `'CooperativeHandover'`, `'TaskUsage'`, `'StockCorrection'`)
+- `SourceReferenceId`: `uniqueidentifier`, NULLABLE
+- `FromToolStatus`: `varchar(30)`, NULLABLE
+- `ToToolStatus`: `varchar(30)`, NULLABLE
+- `Reason`: `nvarchar(500)`, NULLABLE (Bắt buộc nhập khi `MovementType = 'Adjustment'` per GBR-95)
+- `Note`: `nvarchar(500)`, NULLABLE
+- **Ràng buộc & Chỉ mục:**
+  - `PK_InventoryMovements` trên `(Id)`.
+  - FK `FK_InventoryMovements_InventoryItems_InventoryItemId` với `DeleteBehavior.Restrict`.
+  - Index `IX_InventoryMovements_InventoryItemId` trên `(InventoryItemId)`.
+  - Index `IX_InventoryMovements_MovementDate` trên `(MovementDate)`.
+
+### 5.3. Bảng `OperationalExpenses` (Chi phí vận hành trực tiếp)
+- `Id`: `uniqueidentifier`, PK, NOT NULL
+- `MemberOrchardId`: `uniqueidentifier`, FK trỏ `MemberOrchards(Id)`, NOT NULL, `ON DELETE RESTRICT` (`GBR-04`, `GBR-102`)
+- `ExpenseDate`: `date`, NOT NULL (`conceptual:536`; không áp dụng ràng buộc `ExpenseDate <= today` theo quyết định người dùng 2026-10-23 do nguồn chưa yêu cầu)
+- `Amount`: `decimal(18,2)`, NOT NULL, CHK `[Amount] >= 0` (theo Data Dictionary 4.9:628; tầng Domain validation bắt buộc `Amount > 0` theo UC-075:950 alt 4.2; Q5 đã chốt theo quyết định người dùng 2026-10-23)
+- `Category`: `nvarchar(100)`, NOT NULL (`'Transport'`, `'ExternalService'`, `'EquipmentRental'`, `'Other'`)
+- `Note`: `nvarchar(500)`, NULLABLE
+- `RelatedZoneId`: `uniqueidentifier`, FK trỏ `Zones(Id)`, NULLABLE, `ON DELETE SET NULL` (`GBR-101`)
+- `RelatedCropSeasonId`: `uniqueidentifier`, NULLABLE (Tạo cột nullable và index ở Đợt 3; hoãn FK sang Đợt 4 per Q1)
+- `RelatedCareTaskId`: `uniqueidentifier`, NULLABLE (Tạo cột nullable và index ở Đợt 3; hoãn FK sang Đợt 5 per Q1)
+- `RowVersion`: `rowversion`, NOT NULL
+- **Ràng buộc & Chỉ mục:**
+  - `PK_OperationalExpenses` trên `(Id)`.
+  - FK `FK_OperationalExpenses_MemberOrchards_MemberOrchardId` (`ON DELETE RESTRICT`).
+  - FK `FK_OperationalExpenses_Zones_RelatedZoneId` (`ON DELETE SET NULL`).
+  - Index `IX_OperationalExpenses_MemberOrchardId` trên `(MemberOrchardId)`.
+  - Index `IX_OperationalExpenses_RelatedZoneId` trên `(RelatedZoneId)`.
+  - Index `IX_OperationalExpenses_ExpenseDate` trên `(ExpenseDate)`.
+  - Index `IX_OperationalExpenses_RelatedCropSeasonId` trên `(RelatedCropSeasonId)`.
+  - Index `IX_OperationalExpenses_RelatedCareTaskId` trên `(RelatedCareTaskId)`.
+
+---
+
+## 6. Sơ đồ trạng thái
+
+### 6.1. Vòng đời Vật tư / Công cụ (`InventoryItem.Status`)
+
+```text
+[Active] ────────── RetireItem (UC-068 step 3.2) ──────────► [Retired]
+```
+
+**Chuyển trạng thái HỢP LỆ:**
+- `Active → Retired`: Khi vật tư hoặc công cụ chuyển sang trạng thái ngừng hoạt động (`conceptual:520`, `UC-068 step 3.2`). Toàn bộ lịch sử các bản ghi `InventoryMovements` và dữ liệu audit phát sinh trước đó được bảo toàn nguyên vẹn (`conceptual:520`, `GBR-04`).
+
+**Ghi chú ranh giới:**
+- Không tự tiện đặt ra quy tắc cấm tuyệt đối (blanket ban) đối với mọi giao dịch phát sinh sau khi ngừng hoạt động (ví dụ: thu hồi công cụ đang mượn `Reserved / In Use` hoặc kiểm kê xử lý chênh lệch) hoặc quy định bắt buộc tạo bản ghi mới thay thế khi chưa có quy trình nghiệp vụ (retirement workflow) được người dùng phê duyệt.
+
+### 6.2. Pool Số lượng Công cụ Dụng cụ (`ReusableTool` Status Pools per GBR-98, UC-072)
+
+```text
+                 ┌────────────────────────────────────────────────────────┐
+                 │                                                        ▼
+[Available] ◄────┴────► [Reserved (In Use)] ─────────────► [Damaged] ──► [Repaired] ──► [Available]
+     │                                                         │
+     ├─────────────────────────────────────────────────────────┼───────► [Retired]
+     ▼                                                         ▼
+  [Lost] ───────────────────────────────────────────────► [Retired]
+```
+
+**Luồng chuyển đổi hợp lệ giữa các pool (UC-072:913–914):**
+- Mua mới: `+ AvailableQuantity` (`UC-070`).
+- Xuất mượn: `AvailableQuantity → ReservedQuantity` (In Use).
+- Trả công cụ: `ReservedQuantity → AvailableQuantity`.
+- Báo hỏng: `AvailableQuantity` hoặc `ReservedQuantity → DamagedQuantity`.
+- Sửa chữa xong: `DamagedQuantity → AvailableQuantity`.
+- Báo mất: `AvailableQuantity` hoặc `ReservedQuantity → LostQuantity`.
+- Thanh lý / Loại bỏ: `DamagedQuantity` hoặc `LostQuantity` hoặc `AvailableQuantity → RetiredQuantity`.
+
+**Ràng buộc bất biến:**
+- Mỗi lần chuyển trạng thái, số lượng chuyển đổi bắt buộc là số nguyên dương (`int > 0`, `UC-072:914`).
+- Số lượng chuyển đổi không được vượt quá số lượng hiện có trong pool nguồn.
+
+---
+
+## 7. Tiêu chí nghiệm thu
+
+### 7.1. Kiểm thử Đơn vị Nghiệp vụ Domain (`HQSCare.Domain.UnitTests`)
+
+- [ ] `InventoryItem_CreateConsumableMaterial_ShouldInitializeCorrectly`: Khởi tạo vật tư tiêu hao thành công với `StockUnitId`, `ConversionFactor > 0`, `Status = Active`, `OnHandQuantity = 0`, `WAC = null`.
+- [ ] `InventoryItem_CreateReusableTool_ShouldInitializeWithZeroPools`: Khởi tạo công cụ thành công với 5 pool số lượng bằng 0.
+- [ ] `InventoryItem_StockUnitId_CannotChangeAfterMovements`: Báo lỗi nghiệp vụ khi cố gắng sửa `StockUnitId` sau khi đã phát sinh `InventoryMovement`.
+- [ ] `InventoryItem_RecordStockReceipt_ConvertPackageToStockQuantity`: Ghi nhận nhập kho thành công từ số lượng đóng gói và giá gói (`PackageQuantity > 0`, `PackagePrice > 0`), quy đổi chính xác sang số lượng đơn vị lưu kho (`OnHandQuantity += PackageQuantity * ConversionFactor`), gán `UnitPrice` theo stock-unit và `Amount` thành tiền nhất quán, sinh bản ghi `Receipt` movement tương ứng (`UC-069:877–878`, `conceptual:527`).
+- [ ] `InventoryItem_RecordStockReceipt_RejectNonPositive`: Báo lỗi nghiệp vụ khi nhập kho với `PackageQuantity <= 0` hoặc `PackagePrice <= 0` (`UC-069:878`).
+- [ ] `InventoryItem_RecordStockReceipt_WAC_WhenOnHandZeroOrNegative_AssignsDirectly`: Khi tồn kho âm hoặc bằng 0 (`OnHandQuantity <= 0`), nhập kho có giá gán thẳng `newWAC = unitPriceInStockUnit` (prospective per GBR-118; Q4 đã duyệt).
+- [ ] `InventoryItem_RecordStockReceipt_WAC_WhenOnHandPositiveAndWACNull_SetsBaseline`: Khi tồn kho dương nhưng chưa có giá (`OnHandQuantity > 0` và `WAC == null`), lô nhập kho có giá đầu tiên thiết lập `newWAC = unitPriceInStockUnit` cho toàn bộ số lượng tồn kho (GBR-94; Q4 đã duyệt, không ngầm coi null = 0).
+- [ ] `InventoryItem_RecordStockReceipt_WAC_WhenOnHandPositiveAndWACExists_CalculatesWeightedAverage`: Khi tồn kho dương và đã có giá (`OnHandQuantity > 0` và `WAC != null`), tính đúng công thức bình quân gia quyền prospective, giữ độ chính xác decimal trung gian và làm tròn Banker's rounding 4 chữ số thập phân (`MidpointRounding.ToEven`) per ADR-019.
+- [ ] `InventoryItem_RecordToolPurchase_PositiveInteger`: Mua công cụ thành công với số lượng nguyên dương (`int > 0`), tăng `AvailableQuantity`, không ảnh hưởng tới WAC hay OnHand của Material.
+- [ ] `InventoryItem_RecordToolPurchase_RejectNonPositiveOrDecimal`: Báo lỗi khi mua công cụ với số lượng `<= 0` hoặc có phần thập phân.
+- [ ] `InventoryItem_AdjustStock_RequiresNonEmptyReason`: Báo lỗi nghiệp vụ khi điều chỉnh kho mà lý do `Reason` rỗng hoặc toàn khoảng trắng (GBR-95).
+- [ ] `InventoryItem_AdjustStock_RejectNegativePhysicalCount`: Báo lỗi khi số lượng kiểm kê thực tế `physicalQuantity < 0` (UC-071:902).
+- [ ] `InventoryItem_AdjustStock_UpdateOnHandAndCreateMovement`: Cập nhật `OnHandQuantity = physicalQuantity`, sinh `Adjustment` movement với delta chính xác.
+- [ ] `InventoryItem_ConsumeMaterial_AllowNegativeOnHand`: Cho phép tiêu hao vật tư dẫn tới `OnHandQuantity < 0` (GBR-91).
+- [ ] `InventoryItem_MaterialAvailableQuantity_CalculatesCorrectlyEvenWhenNegative`: Thuộc tính getter `MaterialAvailableQuantity` trả về đúng giá trị âm `(OnHand - Reserved)` mà không lỗi.
+- [ ] `InventoryItem_UpdateToolStatus_ValidTransition`: Chuyển đổi số lượng thành công giữa các pool hợp lệ khi pool nguồn đủ số lượng.
+- [ ] `InventoryItem_UpdateToolStatus_InsufficientSourcePool`: Báo lỗi khi pool nguồn không đủ số lượng chuyển đổi.
+- [ ] `InventoryItem_RetireItem_PreservesMovementHistory`: Chuyển trạng thái sang `Retired` thành công và bảo toàn nguyên vẹn danh sách `Movements`.
+- [ ] `OperationalExpense_Create_ValidParameters`: Khởi tạo chi phí thành công với số tiền `Amount > 0` và phân loại `Category` hợp lệ (UC-075:950 alt 4.2; Q5 đã duyệt).
+- [ ] `OperationalExpense_Create_RejectNonPositiveAmount`: Báo lỗi nghiệp vụ khi khởi tạo chi phí với `Amount <= 0` (tầng Domain validation bắt buộc `Amount > 0` per UC-075:950 alt 4.2; Q5 đã duyệt).
+- [ ] `OperationalExpense_Create_RejectEmptyCategory`: Báo lỗi khi `Category` rỗng hoặc khoảng trắng.
+- [ ] `OperationalExpense_Create_RejectNonNullableDeferredFksInPhase3`: Báo lỗi `OperationalExpenseErrors.DeferredTargetNotSupported` khi truyền `RelatedCropSeasonId` hoặc `RelatedCareTaskId` khác null trong Đợt 3.
+
+### 7.2. Kiểm thử Kiểm trúc & Metadata Ngoại tuyến (`HQSCare.ArchitectureTests`)
+
+- [ ] `InventoryModelMetadata_CheckConstraints_ConfiguredCorrectly`: Dựng `IDesignTimeModel` kiểm chứng đủ 13 ràng buộc CHECK constraints trên 3 bảng (`InventoryItems`, `InventoryMovements`, `OperationalExpenses`).
+- [ ] `InventoryModelMetadata_NoCheckConstraintOnNegativeOnHand`: Kiểm chứng xác nhận **KHÔNG CÓ** CHECK constraint `OnHandQuantity >= 0` trên bảng `InventoryItems`.
+- [ ] `InventoryModelMetadata_FilteredUniqueIndex_UQ_InventoryItem_Orchard_Product`: Kiểm chứng Filtered Unique Index có điều kiện filter `[InputProductId] IS NOT NULL`.
+- [ ] `InventoryModelMetadata_MaterialAvailableQuantity_IsIgnored`: Kiểm chứng thuộc tính `MaterialAvailableQuantity` được `Ignore` khỏi EF model mapping.
+- [ ] `InventoryModelMetadata_DecimalPrecisions_MatchADR019`: Kiểm chứng precision (18,4) cho số lượng/đơn giá và (18,2) cho Amount tiền tệ.
+- [ ] `OpenApiErrorCatalogIntegrity_ReflectsNewDomainErrorsAdditively`: Kiểm chứng bộ phát hiện reflection phát hiện đầy đủ mã lỗi mới của `InventoryItemErrors` và `OperationalExpenseErrors`, đồng bộ với việc bổ sung vào extension `x-error-catalog` của OpenAPI document và ghi nhận `API-CHANGELOG.md` khi triển khai chính thức.
+
+### 7.3. Kiểm thử Tích hợp Cơ sở Dữ liệu (`HQSCare.Api.IntegrationTests`)
+
+- [ ] `RoundTrip_InventoryItem_And_Movements_ShouldPersistAndReloadCorrectly`: Lưu và nạp lại thành công chuỗi dữ liệu `InventoryItem` cùng các `InventoryMovements`.
+- [ ] `FilteredUniqueIndex_UQ_InventoryItem_Orchard_Product_EnforcesUniqueness`: Chặn chèn bản ghi thứ 2 có cùng `(MemberOrchardId, InputProductId)` khi `InputProductId` non-null; cho phép nhiều bản ghi có `InputProductId = null` trong cùng vườn.
+- [ ] `NegativeOnHandQuantity_ShouldPersistSuccessfullyInDatabase`: Chèn và cập nhật `OnHandQuantity = -15.5m` vào SQL Server thành công mà không bị CHECK constraint hay trigger chặn (GBR-91).
+- [ ] `ToolStatusPools_EnforcesNonNegativeCheckConstraints`: Chèn số âm vào bất kỳ pool nào của tool (ví dụ `DamagedQuantity = -1`) bị SQL Server chặn với vi phạm CHECK constraint (SQL 547).
+- [ ] `OperationalExpense_PersistsWithZoneFK_And_NullDeferredFKs`: Chèn chi phí liên kết `RelatedZoneId` thành công; xác nhận cascade action `SET NULL` khi xóa Zone; chèn chi phí với `RelatedCropSeasonId = null` và `RelatedCareTaskId = null` thành công.
+- [ ] `RestrictDelete_MemberOrchard_And_Unit_WithInventory_ShouldFail`: SQL Server từ chối xóa `MemberOrchard` hoặc `Unit` khi đang có `InventoryItem` liên kết.
+
+---
+
+## 8. Ngoài phạm vi (Out of Scope)
+
+- **KHÔNG xây dựng API Endpoints / REST Routes** (`/api/inventory`, `/api/expenses`) trong Đợt 3 — Lý do: Phạm vi Đợt 3 chỉ tập trung vào Domain & Persistence schema; API/CQRS sẽ được mở qua feature SPEC độc lập tiếp theo.
+- **KHÔNG tạo MediatR Commands/Queries, DTOs hay AutoMapper profiles** cho các use case `UC-068` đến `UC-077` — Lý do: Tách biệt ranh giới theo kế hoạch phân kỳ của dự án.
+- **KHÔNG triển khai tích hợp tự động đồng bộ kho từ bàn giao vật tư HTX** (`FE-01 InputHandover` / `GBR-85`) — Lý do: Nghiệp vụ bàn giao vật tư cấp HTX thuộc phân hệ quản lý HTX ở các đợt sau.
+- **KHÔNG triển khai logic tự động giữ chỗ (Reservation) và xuất kho tự động khi nghiệm thu công việc** (`FE-04 CareTask` / `GBR-90`) — Lý do: Công việc chăm sóc `CareTasks` thuộc Đợt 5.
+- **KHÔNG xây dựng các báo cáo tổng hợp chi phí** (`GBR-103`) và tiêu hao vật tư (`GBR-104`) — Lý do: Thuộc về phân hệ báo cáo / phân tích sau khi đã có dữ liệu vận hành.
+- **KHÔNG tạo bảng rỗng (stub tables) hay mở trước schema cho `CropSeasons` và `CareTasks`** — Lý do: Vi phạm nguyên tắc phân kỳ độc lập; khóa ngoại hoãn đã được giải quyết qua Phương án A (Deferred FKs).
+- **KHÔNG đặt CHECK constraint `OnHandQuantity >= 0`** trên cơ sở dữ liệu — Lý do: Vi phạm trực tiếp quy tắc nghiệp vụ cốt lõi GBR-91.
+- **KHÔNG map thuộc tính `MaterialAvailableQuantity` vào cột cơ sở dữ liệu** — Lý do: Tránh xung đột với CHECK constraint `>= 0` của cột vật lý `AvailableQuantity` khi tồn kho âm.
+
+---
+
+## 9. Câu hỏi kỹ thuật & Quyết định đã phê duyệt
+
+> ⚠️ **Lưu ý:** SPEC này đang ở trạng thái **DRAFT** chờ Navigator thẩm định bản đồng bộ quyết định. Các câu hỏi kỹ thuật Q4 và Q5 đã được Người dùng phê duyệt chính thức ngày 2026-10-23 theo Duyệt mới nhất và đã được đồng bộ vào thân đặc tả.
+
+### [x] Q4: Thuật toán tính toán đơn giá vốn bình quân gia quyền prospective (`WeightedAverageCost`) — [ĐÃ PHÊ DUYỆT 2026-10-23]
+
+- **Bối cảnh & Căn cứ:** GBR-118 (nguyên tắc prospective, không hồi tố task cũ), GBR-94 (vật tư chưa có giá mua thì WAC = null, không ngầm coi null = 0), GBR-96 (điều chỉnh kiểm kê tăng dùng WAC hiện tại, không biến thành purchase receipt).
+- **Quyết định đã phê duyệt:**
+  1. *Trường hợp 1 (`OnHandQuantity <= 0`):* Khi nhập kho có giá, gán trực tiếp `newWAC = unitPriceInStockUnit`.
+  2. *Trường hợp 2 (`OnHandQuantity > 0` và `WAC == null`):* Lô hàng nhập kho có giá đầu tiên thiết lập đơn giá vốn cơ sở cho toàn bộ tồn kho: `newWAC = unitPriceInStockUnit`. Tuyệt đối không ngầm coi null = 0 và không hồi tố task cũ.
+  3. *Trường hợp 3 (`OnHandQuantity > 0` và `WAC != null`):* Áp dụng công thức bình quân gia quyền tiêu chuẩn:
+     $$\text{newWAC} = \frac{(\text{OnHandQuantity} \times \text{WAC}) + (\text{stockQuantity} \times \text{unitPriceInStockUnit})}{\text{OnHandQuantity} + \text{stockQuantity}}$$
+  4. *Quy đổi đơn vị đóng gói:* `unitPriceInStockUnit = PackagePrice / ConversionFactor` (với `ConversionFactor > 0` per GBR-84).
+  5. *Độ chính xác & Điểm làm tròn:* Phép tính trung gian giữ nguyên độ chính xác `decimal`, chỉ làm tròn ở bước cuối cùng về 4 chữ số thập phân (`decimal(18,4)`) bằng phương pháp Banker's rounding (`MidpointRounding.ToEven`) theo ADR-019; tổng giá trị giao dịch `Amount` làm tròn về 2 chữ số (`decimal(18,2)`).
+- **Tình trạng:** Đã đồng bộ đầy đủ vào Mục 3, Mục 5.1 và Mục 7.1.
+
+### [x] Q5: Phân tầng số tiền `Amount` và loại bỏ ràng buộc `ExpenseDate <= today` của `OperationalExpense` — [ĐÃ PHÊ DUYỆT 2026-10-23]
+
+- **Bối cảnh & Căn cứ:** `UC-075:950 alt 4.2` yêu cầu Domain validation `Amount > 0`, trong khi Data Dictionary Mục 4.9:628 quy định `CHK [Amount] >= 0`. `ExpenseDate <= today` không có trong quy định của UC-075.
+- **Quyết định đã phê duyệt:**
+  1. *Phân tầng Amount:* Tầng Domain validation áp dụng quy tắc chặt chẽ `Amount > 0` theo UC-075:950; tầng cơ sở dữ liệu giữ nguyên CHECK constraint `[Amount] >= 0` theo Data Dictionary Mục 4.9:628 (không tự ý nâng CHECK DB).
+  2. *Bác bỏ ràng buộc ExpenseDate <= today:* Loại bỏ hoàn toàn đề xuất ràng buộc này do yêu cầu nghiệp vụ hiện hành trong UC-075 chưa quy định.
+- **Tình trạng:** Đã đồng bộ đầy đủ vào Mục 3, Mục 5.3 và Mục 7.1.
+
+---
+
+## Tình trạng phê duyệt & Hoàn tất đặc tả
+
+- [x] Đã chạy AI review / Navigator review: Kiểm tra tính nhất quán logic, ranh giới schema, ma trận phân quyền và các edge case (`BE-domain-batch3-decision-sync-acceptance-2026-10-23.md`).
+- [x] Navigator và Người dùng đã phê duyệt dứt điểm hai đề xuất Q4 (Thuật toán WAC) và Q5 (Amount & ExpenseDate).
+- [x] Không còn Câu hỏi chưa giải quyết tại Mục 9.
+- [x] Navigator thẩm định và phê duyệt bản SPEC DRAFT đã đồng bộ quyết định.
+- [x] Không còn từ ngữ mơ hồ, không có mã lỗi hoặc schema giả định.
+- [x] Đổi Status → **APPROVED**, tăng version lên 1.0.0 chính thức bước vào triển khai mã nguồn ngoại tuyến.

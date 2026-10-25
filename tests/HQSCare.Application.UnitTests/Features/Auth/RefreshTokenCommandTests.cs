@@ -49,7 +49,7 @@ public class RefreshTokenCommandTests
     public async Task RefreshToken_WhenTokenRevoked_DetectsReuseRevokesAllTokensAndReturnsRefreshTokenReused()
     {
         // Arrange
-        var user = User.Create("user@hqscare.com", "hash", "User");
+        var user = User.Create("test_user", "user@hqscare.com", "hash", "User");
         var rawToken = "stolen_token";
         var tokenHash = _jwtTokenGenerator.HashRefreshToken(rawToken);
 
@@ -80,7 +80,7 @@ public class RefreshTokenCommandTests
     public async Task RefreshToken_WhenTokenValid_RotatesTokensAndReturnsNewTokens()
     {
         // Arrange
-        var user = User.Create("user@hqscare.com", "hash", "User");
+        var user = User.Create("test_user", "user@hqscare.com", "hash", "User");
         var rawToken = "valid_token";
         var tokenHash = _jwtTokenGenerator.HashRefreshToken(rawToken);
 
@@ -108,7 +108,7 @@ public class RefreshTokenCommandTests
     public async Task RefreshToken_WhenUserHasExpiredTokens_CleansUpExpiredTokensAndKeepsNonExpiredTokens()
     {
         // Arrange
-        var user = User.Create("user@hqscare.com", "hash", "User");
+        var user = User.Create("test_user", "user@hqscare.com", "hash", "User");
         var rawToken = "active_token";
         var tokenHash = _jwtTokenGenerator.HashRefreshToken(rawToken);
 
@@ -147,7 +147,7 @@ public class RefreshTokenCommandTests
     public async Task RefreshToken_WhenTokenRevoked_LogsRefreshTokenReusedImmediately()
     {
         // Arrange
-        var user = User.Create("user@hqscare.com", "hash", "User");
+        var user = User.Create("test_user", "user@hqscare.com", "hash", "User");
         var rawToken = "stolen_token";
         var tokenHash = _jwtTokenGenerator.HashRefreshToken(rawToken);
 
@@ -189,7 +189,7 @@ public class RefreshTokenCommandTests
         Assert.That(_logger.Entries, Is.Empty, "Token not found must not log security event.");
 
         // Branch 2: Token valid
-        var user = User.Create("valid@hqscare.com", "hash", "User");
+        var user = User.Create("valid_user", "valid@hqscare.com", "hash", "User");
         var rawToken = "valid_token";
         var tokenHash = _jwtTokenGenerator.HashRefreshToken(rawToken);
         var validToken = RefreshToken.Create(user.Id, tokenHash, _now.AddDays(7), _now, sessionId: Guid.NewGuid());
@@ -205,7 +205,7 @@ public class RefreshTokenCommandTests
     public async Task RefreshToken_WhenTokenRevokedInDbAndSessionRevoked_DetectsReuseRevokesAllTokensAndReturnsRefreshTokenReused()
     {
         // Arrange: (a) token already revoked in DB AND session revoked in Redis -> reuse detection runs first
-        var user = User.Create("user@hqscare.com", "hash", "User");
+        var user = User.Create("test_user", "user@hqscare.com", "hash", "User");
         var rawToken = "stolen_token";
         var tokenHash = _jwtTokenGenerator.HashRefreshToken(rawToken);
         var sessionId = Guid.NewGuid();
@@ -235,7 +235,7 @@ public class RefreshTokenCommandTests
     public async Task RefreshToken_WhenTokenNotRevokedInDbAndSessionRevoked_ReturnsInvalidRefreshTokenWithoutRevokingAll()
     {
         // Arrange: (b) token active in DB, but session revoked in Redis -> rejected without revoking whole family
-        var user = User.Create("user@hqscare.com", "hash", "User");
+        var user = User.Create("test_user", "user@hqscare.com", "hash", "User");
         var rawToken = "session_revoked_token";
         var tokenHash = _jwtTokenGenerator.HashRefreshToken(rawToken);
         var sessionId = Guid.NewGuid();
@@ -264,7 +264,7 @@ public class RefreshTokenCommandTests
     public async Task RefreshToken_WhenSuccessful_PreservesSessionIdFromOldTokenForNewRefreshTokenAndAccessToken()
     {
         // Arrange: (c) token rotation preserves old sessionId
-        var user = User.Create("user@hqscare.com", "hash", "User");
+        var user = User.Create("test_user", "user@hqscare.com", "hash", "User");
         var rawToken = "active_token";
         var tokenHash = _jwtTokenGenerator.HashRefreshToken(rawToken);
         var expectedSessionId = Guid.NewGuid();

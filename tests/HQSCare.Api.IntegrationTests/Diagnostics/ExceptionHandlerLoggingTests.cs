@@ -18,10 +18,12 @@ public class ExceptionHandlerLoggingTests
     private sealed class CrashingUserRepository : IUserRepository
     {
         public Task<User?> GetByIdAsync(Guid id, CancellationToken ct = default) => throw new NotImplementedException();
-        public Task<User?> GetByEmailAsync(string email, CancellationToken ct = default) =>
+        public Task<User?> GetByUsernameAsync(string normalizedUsername, CancellationToken ct = default) =>
             throw new InvalidOperationException("Simulated repository failure");
+        public Task<User?> GetByEmailAsync(string email, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<User?> GetByRefreshTokenHashAsync(string tokenHash, CancellationToken ct = default) => throw new NotImplementedException();
-        public Task<bool> ExistsByEmailAsync(string email, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<bool> ExistsByUsernameAsync(string normalizedUsername, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<bool> ExistsByEmailAsync(string normalizedEmail, CancellationToken ct = default) => throw new NotImplementedException();
         public Task AddAsync(User user, CancellationToken ct = default) => throw new NotImplementedException();
     }
 
@@ -45,7 +47,7 @@ public class ExceptionHandlerLoggingTests
 
         var loginPayload = new
         {
-            Email = "crash_test@hqscare.com",
+            Username = "crash_test",
             Password = "Password123!"
         };
 

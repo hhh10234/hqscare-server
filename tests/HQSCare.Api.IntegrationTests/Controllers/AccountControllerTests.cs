@@ -5,6 +5,7 @@ using System.Text.Json;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Features.Auth.DTOs;
 using HQSCare.Application.Features.Users.DTOs;
+using HQSCare.Domain.Constants;
 using NUnit.Framework;
 
 namespace HQSCare.Api.IntegrationTests.Controllers;
@@ -44,23 +45,24 @@ public class AccountControllerTests
     [Test]
     public async Task GetMyProfile_WhenCustomer_ReturnsOwnProfile()
     {
-        // Arrange: Register and login as a customer with specific details
-        var email = $"cust_profile_{Guid.NewGuid():N}@hqscare.com";
+        // Arrange: Seed and login as an orchard owner with specific details
+        var unique = Guid.NewGuid().ToString("N")[..8];
+        var username = $"cust_profile_{unique}";
+        var email = $"cust_profile_{unique}@hqscare.com";
         var password = "CustomerPassword123!";
         var fullName = "Dedicated Customer User";
         var phoneNumber = "0912345678";
 
-        var regRequest = new
-        {
-            Email = email,
-            Password = password,
-            FullName = fullName,
-            PhoneNumber = phoneNumber
-        };
-        var regResponse = await _client.PostAsJsonAsync("/api/auth/register", regRequest);
-        Assert.That(regResponse.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        await TestAuthHelpers.SeedUserAsync(
+            _factory,
+            username,
+            email,
+            password,
+            fullName: fullName,
+            phoneNumber: phoneNumber,
+            role: Roles.OrchardOwner);
 
-        var loginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Email = email, Password = password });
+        var loginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = password });
         var authData = await loginResponse.Content.ReadFromJsonAsync<AuthResponseDto>(JsonOptions);
         Assert.That(authData, Is.Not.Null);
 
@@ -76,10 +78,11 @@ public class AccountControllerTests
         Assert.Multiple(() =>
         {
             Assert.That(profile, Is.Not.Null);
-            Assert.That(profile!.Email, Is.EqualTo(email));
+            Assert.That(profile!.Username, Is.EqualTo(username));
+            Assert.That(profile.Email, Is.EqualTo(email));
             Assert.That(profile.FullName, Is.EqualTo(fullName));
             Assert.That(profile.PhoneNumber, Is.EqualTo(phoneNumber));
-            Assert.That(profile.Role, Is.EqualTo("Customer"));
+            Assert.That(profile.Role, Is.EqualTo(Roles.OrchardOwner));
         });
     }
 
@@ -87,7 +90,7 @@ public class AccountControllerTests
     public async Task UpdateProfile_WhenValid_UpdatesProfile()
     {
         // Arrange
-        var (token, _, _) = await _client.CreateAndLoginCustomerAsync();
+        var (token, _, _, _) = await _client.CreateAndLoginCustomerAsync(_factory);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         var updateRequest = new
@@ -116,7 +119,7 @@ public class AccountControllerTests
     public async Task ChangePassword_WhenValid_UpdatesPasswordAndAllowsLoginWithNewPassword()
     {
         // Arrange
-        var (token, email, oldPassword) = await _client.CreateAndLoginCustomerAsync();
+        var (token, username, email, oldPassword) = await _client.CreateAndLoginCustomerAsync(_factory);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         var newPassword = "BrandNewPassword123!";
@@ -132,11 +135,11 @@ public class AccountControllerTests
 
         // Assert: Login with old password fails
         _client.DefaultRequestHeaders.Authorization = null;
-        var oldLoginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Email = email, Password = oldPassword });
+        var oldLoginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = oldPassword });
         Assert.That(oldLoginResponse.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
 
         // Assert: Login with new password succeeds
-        var newLoginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Email = email, Password = newPassword });
+        var newLoginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = newPassword });
         Assert.That(newLoginResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
     }
 
@@ -144,7 +147,7 @@ public class AccountControllerTests
     public async Task ChangePassword_WhenCurrentPasswordWrong_ReturnsBadRequest()
     {
         // Arrange
-        var (token, _, _) = await _client.CreateAndLoginCustomerAsync();
+        var (token, _, _, _) = await _client.CreateAndLoginCustomerAsync(_factory);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         var changePasswordRequest = new
@@ -169,24 +172,23 @@ public class AccountControllerTests
 
     [TestCase("")]
     [TestCase("   ")]
-    public async Task Register_WithBlankPhoneNumber_StoresNullAndReturnsNullInProfile(string blankPhone)
+    public async Task SeedUser_WithBlankPhoneNumber_StoresNullAndReturnsNullInProfile(string blankPhone)
     {
         // Arrange
-        var email = $"blank_phone_reg_{Guid.NewGuid():N}@hqscare.com";
+        var unique = Guid.NewGuid().ToString("N")[..8];
+        var username = $"blank_phone_{unique}";
+        var email = $"blank_phone_{unique}@hqscare.com";
         var password = "ValidPassword123!";
-        var regRequest = new
-        {
-            Email = email,
-            Password = password,
-            FullName = "Blank Phone User",
-            PhoneNumber = blankPhone
-        };
 
-        // Act
-        var regResponse = await _client.PostAsJsonAsync("/api/auth/register", regRequest);
-        Assert.That(regResponse.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        await TestAuthHelpers.SeedUserAsync(
+            _factory,
+            username,
+            email,
+            password,
+            fullName: "Blank Phone User",
+            phoneNumber: blankPhone);
 
-        var loginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Email = email, Password = password });
+        var loginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = password });
         var authData = await loginResponse.Content.ReadFromJsonAsync<AuthResponseDto>(JsonOptions);
         Assert.That(authData, Is.Not.Null);
 
@@ -209,7 +211,7 @@ public class AccountControllerTests
     public async Task UpdateProfile_WithBlankPhoneNumber_StoresNullAndReturnsNullInProfile(string blankPhone)
     {
         // Arrange
-        var (token, _, _) = await _client.CreateAndLoginCustomerAsync();
+        var (token, _, _, _) = await _client.CreateAndLoginCustomerAsync(_factory);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         var updateRequest = new

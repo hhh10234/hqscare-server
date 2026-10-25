@@ -43,7 +43,7 @@ public class TraceIdIntegrationTests
         var expectedTraceId = "4bf92f3577b34da6a3ce929d0e0e4736";
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/login")
         {
-            Content = JsonContent.Create(new { Email = "nonexistent@hqscare.com", Password = "WrongPassword123!" })
+            Content = JsonContent.Create(new { Username = "nonexistent", Password = "WrongPassword123!" })
         };
         request.Headers.Add("traceparent", $"00-{expectedTraceId}-00f067aa0ba902b7-01");
 

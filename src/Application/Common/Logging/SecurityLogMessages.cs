@@ -8,22 +8,22 @@ public static partial class SecurityLogMessages
         EventId = 9001,
         EventName = "LoginFailed",
         Level = LogLevel.Warning,
-        Message = "Login failed for email {MaskedEmail} from client IP {ClientIp}.")]
-    public static partial void LoginFailed(ILogger logger, string maskedEmail, string clientIp);
+        Message = "Login failed for identifier {MaskedIdentifier} from client IP {ClientIp}.")]
+    public static partial void LoginFailed(ILogger logger, string maskedIdentifier, string clientIp);
 
     [LoggerMessage(
         EventId = 9002,
         EventName = "LoginLockedOut",
         Level = LogLevel.Warning,
-        Message = "Account locked out for email {MaskedEmail} until {LockoutEnd} from client IP {ClientIp}.")]
-    public static partial void LoginLockedOut(ILogger logger, string maskedEmail, DateTimeOffset lockoutEnd, string clientIp);
+        Message = "Account locked out for identifier {MaskedIdentifier} until {LockoutEnd} from client IP {ClientIp}.")]
+    public static partial void LoginLockedOut(ILogger logger, string maskedIdentifier, DateTimeOffset lockoutEnd, string clientIp);
 
     [LoggerMessage(
         EventId = 9003,
         EventName = "LoginRejectedLockedOut",
         Level = LogLevel.Warning,
-        Message = "Login rejected for locked out email {MaskedEmail} from client IP {ClientIp}.")]
-    public static partial void LoginRejectedLockedOut(ILogger logger, string maskedEmail, string clientIp);
+        Message = "Login rejected for locked out identifier {MaskedIdentifier} from client IP {ClientIp}.")]
+    public static partial void LoginRejectedLockedOut(ILogger logger, string maskedIdentifier, string clientIp);
 
     [LoggerMessage(
         EventId = 9004,

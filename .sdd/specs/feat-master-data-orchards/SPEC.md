@@ -1,0 +1,205 @@
+# SPEC — Danh mục Dùng chung & Quản lý Vườn Thành viên (Master Data & Member Orchards)
+
+> Version: 1.1 | Owner: Hoàng Huy Hoàng | Ngày: 2026-10-21
+> Status: **APPROVED** — Bản v1.0 được người dùng phê duyệt 2026-10-20 (theo Phụ lục 15.2 kế hoạch T-20261020-domain-model-persistence); Delta v1.1 được Navigator phê duyệt ngày 2026-10-21 theo Mục 15.8 kế hoạch T-20261020-domain-model-persistence.
+
+## Lịch sử sửa đổi
+
+| Phiên bản | Ngày | Người sửa / Vai trò | Căn cứ duyệt & Nội dung thay đổi |
+| --- | --- | --- | --- |
+| 1.0 | 2026-10-20 | Hoàng Huy Hoàng | Phê duyệt ban đầu: Người dùng duyệt theo Phụ lục 15.2 kế hoạch T-20261020-domain-model-persistence. |
+| 1.1 | 2026-10-21 | Writer hồ sơ được chỉ định | Navigator duyệt ngày 2026-10-21 theo Mục 15.8 kế hoạch T-20261020-domain-model-persistence: Áp dụng 4 delta M2 (chuẩn hoá schema InputProducts theo 4.2 và trạng thái Active/Inactive, chuẩn hoá Notifications, tách biệt ranh giới khi đăng ký vườn UC-010 và mã lỗi geometry/SRID per UC-033, cập nhật ApproximateArea decimal(18,4) NULL đơn vị m² giữ nguyên). |
+
+---
+
+## 1. Bối cảnh & Mục tiêu
+
+Cung cấp nền tảng quản lý danh mục nông nghiệp chuẩn hóa cấp Hợp tác xã (HTX) và quản lý mạng lưới Vườn thành viên độc lập, thiết lập cơ sở dữ liệu và ranh giới không gian cho toàn bộ các phân hệ vận hành, mùa vụ, kho vật tư và tiêu thụ của nền tảng HQSCare (tuân thủ GBR-01, GBR-02, GBR-03, GBR-04, GBR-11, GBR-12, GBR-34, UC-006, UC-008, UC-009, UC-010, UC-011, UC-012, UC-013, UC-067).
+
+*(Lưu ý chuẩn hóa: GBR-10 là quy tắc quên mật khẩu, không phải mã vườn; mã vườn duy nhất toàn HTX được quy định tại UC-010. UC-014 là Tạo chiến dịch gom mua vật tư, thuộc Đợt 8 FE-01 Input Coordination, không thuộc Đợt 1)*.
+
+---
+
+## 2. Actor & Quyền
+
+| Actor | Quyền hạn được phép |
+| --- | --- |
+| **Đại diện Hợp tác xã (`CooperativeRepresentative`)** | - Toàn quyền Thêm/Sửa/Đóng các danh mục dùng chung cấp HTX: Loại quả (`FruitTypes`), Giống cây (`Varieties`), Đơn vị tính (`Units`), Danh mục Sản phẩm Vật tư chuẩn HTX (`InputProducts` per `UC-067`).<br>- Đăng ký Vườn thành viên mới (`UC-010`).<br>- Cập nhật thông tin hành chính/pháp lý của Vườn thành viên (`UC-011`).<br>- Tạo tài khoản Chủ vườn và liên kết với Vườn thành viên (`UC-006`).<br>- **Giới hạn nghiêm ngặt:** KHÔNG được chỉnh sửa ranh giới không gian (Boundary Polygon) hay dữ liệu vận hành nội bộ của vườn (`UC-011` bước 4 mục 3, `UC-033`, `GBR-03`). |
+| **Chủ vườn (`OrchardOwner`)** | - Xem danh mục dùng chung cấp HTX (Read-only).<br>- Toàn quyền sở hữu, cập nhật dữ liệu vận hành, cây trồng và ranh giới không gian đa giác của chính vườn mình sở hữu (`MemberOrchard.OwnerId == currentUser.Id`). |
+| **Lao động thời vụ (`TemporaryWorker`)** | Tác nghiệp theo từng công việc thông qua mã QR / Invitation Token; không có tài khoản quản lý hệ thống. |
+
+**Actor KHÔNG thuộc phạm vi:**
+- Người dùng chưa đăng nhập (Anonymous) không được xem hay chỉnh sửa bất kỳ dữ liệu nào của phân hệ.
+- Đại diện HTX không được can thiệp vào kho nội bộ hay ranh giới thửa đất của Vườn thành viên.
+
+---
+
+## 3. Yêu cầu chức năng (EARS)
+
+### Luôn đúng (Ubiquitous)
+- THE hệ thống SHALL quản lý các danh mục nông nghiệp dùng chung cấp HTX bao gồm: `FruitType`, `Variety`, `Unit`, và `InputProduct`.
+- THE hệ thống SHALL quản lý danh mục `InputProducts` đại diện cho các sản phẩm vật tư tiêu hao chuẩn hóa cấp HTX (phân bón, thuốc BVTV per UC-067); dụng cụ lao động (Tool) phải được quản lý riêng tại kho vườn (`InventoryItems` per UC-068, GBR-82).
+- THE hệ thống SHALL quản lý Vườn thành viên (`MemberOrchards`) theo máy trạng thái `Active` / `Inactive` (GBR-11, Quyết định 5); không áp dụng bộ lọc xoá mềm `IsDeleted`.
+- THE hệ thống SHALL lưu trữ ranh giới không gian Vườn thành viên (`BoundaryPolygon`) dưới kiểu dữ liệu hình học đa giác chuẩn GIS (SQL Server `geometry`, SRID 4326 theo ADR-020).
+- THE hệ thống SHALL ràng buộc `OwnerId` trên `MemberOrchards` là khoá ngoại (FK) nullable trỏ tới `Users(Id)` kèm Filtered Unique Index `WHERE [OwnerId] IS NOT NULL`, đảm bảo mỗi Chủ vườn chỉ sở hữu tối đa 1 vườn (GBR-12).
+- THE hệ thống SHALL quản lý Tệp đính kèm (`Attachments`) và Thông báo (`Notifications`) thông qua các bảng quan hệ tường minh, có khoá ngoại chặt chẽ.
+- THE hệ thống SHALL ghi nhận chủ động Lịch sử Biến động Dữ liệu (`ChangeHistories`) trong cùng database transaction của Unit of Work đối với các biến động trạng thái vườn và danh mục (ADR-021).
+
+### Theo sự kiện (Event-driven)
+- WHEN Đại diện HTX đăng ký Vườn mới (UC-010), THE hệ thống SHALL kiểm tra Mã vườn (`OrchardCode`) không trùng lặp toàn hệ thống, gán trạng thái khởi tạo `Active`, chỉ tiếp nhận thông tin hành chính cơ sở và khởi tạo ranh giới không gian `Boundary` mang giá trị `NULL`; không tiếp nhận dữ liệu không gian ranh giới tại bước đăng ký này (GBR-03).
+- WHEN Đại diện HTX cập nhật thông tin vườn (UC-011), THE hệ thống SHALL chỉ cho phép cập nhật thông tin hành chính (Tên, Địa chỉ, Liên hệ), từ chối mọi yêu cầu thay đổi đa giác ranh giới không gian (`BoundaryPolygon`).
+- WHEN Đại diện HTX tạo tài khoản Chủ vườn cho Vườn thành viên (UC-006), THE hệ thống SHALL kiểm tra vườn hiện chưa có chủ (`OwnerId IS NULL`), tạo `User` mới với vai trò `OrchardOwner`, và cập nhật nguyên tử `MemberOrchards.OwnerId = newUser.Id`.
+- WHEN Chủ vườn cập nhật toạ độ ranh giới thửa đất (UC-033), THE hệ thống SHALL kiểm tra đa giác hình học NetTopologySuite `Polygon` có SRID = 4326 (WGS 84), toạ độ `(Longitude, Latitude)` và tính hợp lệ hình học (`polygon.IsValid == true`).
+
+### Theo trạng thái (State-driven)
+- WHILE Vườn ở trạng thái `Inactive`, THE hệ thống SHALL tạm dừng các giao dịch điều phối vật tư và hợp đồng xuất khẩu liên quan tới vườn đó.
+- WHILE Sản phẩm vật tư ở trạng thái `Inactive`, THE hệ thống SHALL ngăn chặn việc đưa vật tư này vào các kế hoạch mùa vụ hoặc chiến dịch thu mua mới.
+
+### Xử lý lỗi & edge case (Unwanted)
+- WHERE Mã vườn gửi lên đã tồn tại, THE hệ thống SHALL trả về HTTP 409 Conflict với mã lỗi `Orchard.CodeAlreadyExists`.
+- WHERE Vườn thành viên đã có Chủ vườn mà có yêu cầu gán thêm, THE hệ thống SHALL trả về HTTP 409 Conflict với mã lỗi `Orchard.AlreadyHasOwner` (GBR-12).
+- WHERE Đại diện HTX gửi yêu cầu thay đổi ranh giới không gian của Vườn, THE hệ thống SHALL trả về HTTP 403 Forbidden với mã lỗi `Orchard.BoundaryModificationForbidden`.
+- WHERE Đa giác ranh giới không gian rỗng, không khép kín hoặc tự cắt (invalid geometry), THE hệ thống SHALL trả về lỗi với mã `MemberOrchard.InvalidBoundaryGeometry`.
+- WHERE Toạ độ ranh giới không gian sử dụng sai hệ quy chiếu toạ độ (khác SRID 4326), THE hệ thống SHALL trả về lỗi với mã `MemberOrchard.InvalidBoundarySrid`.
+- WHERE Mã giống hoặc tên danh mục bị trùng lặp trong cùng phạm vi, THE hệ thống SHALL trả về HTTP 409 Conflict với mã lỗi tương ứng (`Variety.CodeAlreadyExists`, `Unit.NameAlreadyExists`).
+
+---
+
+## 4. Yêu cầu phi chức năng
+
+- **Bảo toàn dữ liệu & Concurrency:** Sử dụng `RowVersion` (`rowversion` / `byte[]`) trên `MemberOrchards`, `InputProducts`, `FruitTypes`, `Varieties`, `Units` để phát hiện xung đột ghi đè đồng thời (Optimistic Concurrency).
+- **Độ chính xác số học (ADR-019):**
+  - Đơn giá, giá bán: `decimal(18,2)`.
+  - Hệ số quy đổi đơn vị, nồng độ hoạt chất: `decimal(18,4)`.
+  - Diện tích vườn (`ApproximateArea`): `decimal(18,4)`, `NULL` (đơn vị mét vuông $m^2$ theo `conceptual:108` và mô hình vật lý 4.2).
+- **Không gian & GIS (ADR-020):**
+  - Cột `BoundaryPolygon` kiểu SQL Server `geometry` với SRID 4326.
+  - Kiểm tra quan hệ chứa/giao cắt (`STContains`, `STIntersects`) phía cơ sở dữ liệu.
+
+---
+
+## 5. Mô hình Dữ liệu & Bảng Persistence
+
+### 5.1. Bảng `FruitTypes` (Loại quả)
+- `Id` (Guid, PK)
+- `Name` (nvarchar(100), NOT NULL, Unique)
+- `Description` (nvarchar(500), NULL)
+- `CreatedAt`, `CreatedBy`, `ModifiedAt`, `ModifiedBy`, `RowVersion`
+
+### 5.2. Bảng `Varieties` (Giống cây)
+- `Id` (Guid, PK)
+- `FruitTypeId` (Guid, FK -> FruitTypes(Id), NOT NULL, Index)
+- `Code` (varchar(50), NOT NULL, Unique)
+- `Name` (nvarchar(100), NOT NULL)
+- `Description` (nvarchar(500), NULL)
+- `CreatedAt`, `CreatedBy`, `ModifiedAt`, `ModifiedBy`, `RowVersion`
+
+### 5.3. Bảng `Units` (Đơn vị tính)
+- `Id` (Guid, PK)
+- `Name` (nvarchar(50), NOT NULL, Unique)
+- `Symbol` (nvarchar(20), NOT NULL)
+- `Description` (nvarchar(200), NULL)
+- `CreatedAt`, `CreatedBy`, `ModifiedAt`, `ModifiedBy`, `RowVersion`
+
+### 5.4. Bảng `InputProducts` (Sản phẩm Vật tư chuẩn HTX)
+- `Id` (uniqueidentifier, PK)
+- `ProductName` (nvarchar(150), NOT NULL) — Tên thương phẩm vật tư nông nghiệp (thay thế cho `Name`)
+- `Category` (nvarchar(50), NOT NULL) — Nhóm phân loại vật tư (ví dụ: Phân bón, Thuốc BVTV, Giá thể...)
+- `PurchasePackage` (nvarchar(100), NOT NULL) — Quy cách đóng gói mua vào (ví dụ: Bao 25kg, Chai 500ml, Can 5 lít...)
+- `Brand` (nvarchar(100), NULL) — Nhãn hiệu thương mại
+- `Manufacturer` (nvarchar(150), NULL) — Nhà sản xuất / Đơn vị cung ứng
+- `ActiveIngredient` (nvarchar(250), NULL) — Hoạt chất chính (áp dụng cho thuốc BVTV, phân bón)
+- `Status` (varchar(20), NOT NULL, default 'Active') — Trạng thái danh mục (`Active`, `Inactive`), có ràng buộc CHECK `CK_InputProducts_Status`
+- `RowVersion` (rowversion, NOT NULL) — Concurrency token kiểm soát xung đột ghi đồng thời
+- Ràng buộc toàn vẹn duy nhất: Composite unique index `UQ_InputProducts_Name_Manufacturer (ProductName, Manufacturer)` **không có filter** (`.HasFilter(null)`), cấm lưu 2 sản phẩm trùng `ProductName` khi `Manufacturer` là `null` (kể cả đầu vào chuỗi trắng được chuẩn hoá thành `null`), đồng thời cho phép lưu sản phẩm cùng tên nếu có `Manufacturer` khác nhau rõ ràng.
+
+### 5.5. Bảng `MemberOrchards` (Vườn thành viên)
+- `Id` (Guid, PK)
+- `Code` (varchar(50), NOT NULL, Unique Index)
+- `Name` (nvarchar(200), NOT NULL)
+- `Address` (nvarchar(500), NULL)
+- `Province` (nvarchar(100), NULL)
+- `District` (nvarchar(100), NULL)
+- `Commune` (nvarchar(100), NULL)
+- `ApproximateArea` (decimal(18,4), NULL) — Diện tích ước tính (đơn vị mét vuông $m^2$ per `conceptual:108`)
+- `BoundaryPolygon` (geometry, NULL) — SRID 4326
+- `Status` (varchar(30), NOT NULL, default 'Active') — Machine status: Active, Inactive
+- `OwnerId` (Guid, FK -> Users(Id), NULLABLE, Filtered Unique Index `WHERE [OwnerId] IS NOT NULL`)
+- `CreatedAt`, `CreatedBy`, `ModifiedAt`, `ModifiedBy`, `RowVersion`
+
+### 5.6. Bảng `Attachments` (Tệp đính kèm)
+- `Id` (Guid, PK)
+- `FileName` (nvarchar(255), NOT NULL)
+- `ContentType` (varchar(100), NOT NULL)
+- `FileSizeBytes` (bigint, NOT NULL)
+- `StoragePath` (nvarchar(500), NOT NULL)
+- `TargetEntityType` (varchar(50), NOT NULL)
+- `TargetEntityId` (Guid, NOT NULL)
+- `CreatedAt`, `CreatedBy` (Index on `(TargetEntityType, TargetEntityId)`)
+
+### 5.7. Bảng `Notifications` (Thông báo)
+- `Id` (uniqueidentifier, PK)
+- `UserId` (uniqueidentifier, FK Users(Id), NOT NULL, `ON DELETE CASCADE`) — Người nhận thông báo
+- `EventType` (varchar(50), NOT NULL) — Loại sự kiện phát sinh thông báo (Domain Event code per `conceptual:153`)
+- `Content` (nvarchar(1000), NOT NULL) — Nội dung thông báo hệ thống
+- `IsRead` (bit, NOT NULL, default 0) — Cờ trạng thái đã đọc
+- `ReferenceRecordType` (varchar(50), NULL) — Kiểu thực thể tham chiếu, nullable (ví dụ: `CareTask`, `InspectionResult`, `InputCampaign`... per `conceptual:153`)
+- `ReferenceRecordId` (uniqueidentifier, NULL) — Khóa chính của bản ghi tham chiếu phục vụ điều hướng, nullable (`conceptual:153`)
+- `CreatedAt` (datetimeoffset, NOT NULL) — Thời điểm phát sinh thông báo (UTC)
+- Chỉ mục hiệu năng: Index `IX_Notifications_UserId_IsRead (UserId, IsRead)` kèm `INCLUDE (CreatedAt)`
+
+### 5.8. Bảng `ChangeHistories` (Lịch sử Biến động Nghiệp vụ per ADR-021)
+- `Id` (Guid, PK)
+- `EntityName` (varchar(100), NOT NULL)
+- `EntityId` (Guid, NOT NULL)
+- `Action` (varchar(50), NOT NULL)
+- `PreviousValue` (nvarchar(max), NULL)
+- `NewValue` (nvarchar(max), NULL)
+- `ChangedFields` (nvarchar(500), NULL)
+- `Reason` (nvarchar(500), NULL)
+- `ChangedBy` (Guid, NULLABLE)
+- `ActorType` (varchar(30), NOT NULL) — 'User', 'WorkerToken', 'BackgroundJob'
+- `ChangedAt` (datetimeoffset, NOT NULL)
+- Index on `(EntityName, EntityId, ChangedAt)`
+
+---
+
+## 6. Sơ đồ trạng thái
+
+### 6.1. Vườn thành viên (`MemberOrchards`)
+```text
+[Active] ──Khóa/Tạm dừng──► [Inactive]
+[Inactive] ──Kích hoạt lại──► [Active]
+```
+- Không hỗ trợ xóa mềm bằng `IsDeleted`. Chuyển trạng thái sang `Inactive` khi tạm ngừng tham gia HTX.
+
+### 6.2. Sản phẩm vật tư (`InputProducts`)
+```text
+[Active] ──Ngừng lưu hành/Tạm dừng──► [Inactive]
+[Inactive] ──Áp dụng lại──► [Active]
+```
+- Trạng thái vật tư tuân thủ 2 giá trị chuẩn hoá: `Active` và `Inactive` kèm CHECK constraint `CK_InputProducts_Status`.
+
+---
+
+## 7. Tiêu chí nghiệm thu
+
+- [ ] `FruitType Entity & Configuration`: Tạo loại quả thành công, mã/tên không trùng lặp, ánh xạ đúng kiểu nvarchar, rowversion.
+- [ ] `Variety Invariants & FK`: Giống cây bắt buộc thuộc một Loại quả hợp lệ; Mã giống duy nhất toàn hệ thống.
+- [ ] `Unit Invariants`: Tên đơn vị duy nhất, ký hiệu bắt buộc.
+- [ ] `InputProduct Schema & Unfiltered Unique`: Quản lý vật tư với ProductName, Category, PurchasePackage, Brand, Manufacturer, ActiveIngredient, Status (Active/Inactive), RowVersion; ràng buộc `UQ_InputProducts_Name_Manufacturer` unfiltered enforce cấm trùng tên khi Manufacturer null.
+- [ ] `MemberOrchard Unique Code`: Mã vườn sinh theo UC-010 duy nhất; trùng mã trả 409.
+- [ ] `MemberOrchard Owner Single Association`: OwnerId là FK tới Users với Filtered Unique Index; vườn đã có chủ từ chối gán thêm (409).
+- [ ] `MemberOrchard Geometry Persistence & Area`: ApproximateArea lưu kiểu decimal(18,4) NULL đơn vị mét vuông $m^2$; BoundaryPolygon lưu và truy vấn chính xác dưới dạng `geometry` SRID 4326; từ chối khi cập nhật ranh giới sai SRID (`MemberOrchard.InvalidBoundarySrid`) hoặc hình học không hợp lệ (`MemberOrchard.InvalidBoundaryGeometry`); đăng ký vườn không nhận toạ độ ranh giới.
+- [ ] `MemberOrchard Machine Status`: Trạng thái Active/Inactive hoạt động chính xác; không chứa cột `IsDeleted`.
+- [ ] `ChangeHistory Explicit Recording`: Ghi nhận thay đổi chủ động trong cùng transaction với ActorType và Reason.
+- [ ] `Migration Verification`: Migration đợt 1 chạy trơn tru trên database test sạch và khi nâng từ schema baseline mà không làm ảnh hưởng bảng Users/RefreshTokens.
+
+---
+
+## 8. Ngoài phạm vi (Out of Scope)
+
+- KHÔNG triển khai use case `UC-014` (Tạo chiến dịch gom mua vật tư) trong phân hệ này (thuộc Đợt 8 FE-01).
+- KHÔNG quản lý Dụng cụ làm vườn (Tool) trong `InputProducts` (dụng cụ thuộc quản lý kho vườn `InventoryItems` theo UC-068).
+- KHÔNG xây dựng API endpoint hay Controller trong đợt này (lượt này chỉ tập trung Domain entities và Persistence SQL Server).
+- KHÔNG sửa đổi thực thể `User` hay `RefreshToken` ở lượt này.

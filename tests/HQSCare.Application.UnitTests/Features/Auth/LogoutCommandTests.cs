@@ -29,7 +29,7 @@ public class LogoutCommandTests
     public async Task Handle_WhenTokenBelongsToCurrentUser_RevokesTokenAndSessionAndReturnsSuccess()
     {
         // Arrange
-        var user = User.Create("user@hqscare.com", "hash", "User");
+        var user = User.Create("user", "user@hqscare.com", "hash", "User");
         var rawToken = "user_refresh_token";
         var tokenHash = _jwtTokenGenerator.HashRefreshToken(rawToken);
 
@@ -59,8 +59,8 @@ public class LogoutCommandTests
     public async Task Handle_WhenTokenBelongsToAnotherUser_RevokesCallingUserSessionAndDoesNotRevokeOtherUserToken()
     {
         // Arrange
-        var userA = User.Create("userA@hqscare.com", "hash", "User A");
-        var userB = User.Create("userB@hqscare.com", "hash", "User B");
+        var userA = User.Create("user_a", "userA@hqscare.com", "hash", "User A");
+        var userB = User.Create("user_b", "userB@hqscare.com", "hash", "User B");
 
         var rawTokenB = "user_b_refresh_token";
         var tokenHashB = _jwtTokenGenerator.HashRefreshToken(rawTokenB);
@@ -93,7 +93,7 @@ public class LogoutCommandTests
     public async Task Handle_WhenTokenDoesNotExist_RevokesCallingUserSessionAndReturnsSuccess()
     {
         // Arrange
-        var user = User.Create("user@hqscare.com", "hash", "User");
+        var user = User.Create("user", "user@hqscare.com", "hash", "User");
         await _userRepository.AddAsync(user);
 
         var callingSessionId = Guid.NewGuid();

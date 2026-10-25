@@ -23,38 +23,60 @@ public sealed class OpenApiErrorMappingRegistry
 
     private void RegisterAll()
     {
-        // 1. Auth_Register
-        ForAction<AuthController>(
-            nameof(AuthController.RegisterAsync),
-            expectedOperationId: "Auth_Register",
+        // 1. Users_CreateOrchardOwner
+        ForAction<UsersController>(
+            nameof(UsersController.CreateOrchardOwnerAsync),
+            expectedOperationId: "Users_CreateOrchardOwner",
             configure: mapping =>
             {
                 mapping.ApplyProfile("common-model-binding-body");
                 mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
                 mapping.ApplyProfile("common-uow-unique-constraint");
                 mapping.ApplyProfile("common-content-negotiation");
-                mapping.ApplyProfile("common-rate-limiting");
-                mapping.AddOperationError(
-                    StatusCodes.Status409Conflict,
-                    UserErrors.EmailAlreadyExists.Code,
-                    ErrorPayloadLocation.ErrorCode,
-                    "Registration attempt with an email that is already registered in the system.");
                 mapping.AddOperationErrors(
                     StatusCodes.Status400BadRequest,
                     ErrorPayloadLocation.ValidationErrorItem,
+                    UserValidationCodes.UsernameRequired,
+                    UserValidationCodes.UsernameTooShort,
+                    UserValidationCodes.UsernameTooLong,
+                    UserValidationCodes.UsernameInvalidFormat,
                     UserValidationCodes.EmailRequired,
                     UserValidationCodes.EmailInvalidFormat,
                     UserValidationCodes.EmailTooLong,
+                    UserValidationCodes.FullNameRequired,
+                    UserValidationCodes.FullNameTooLong,
+                    UserValidationCodes.PhoneNumberTooLong,
+                    UserValidationCodes.PhoneNumberInvalidFormat,
                     UserValidationCodes.PasswordRequired,
                     UserValidationCodes.PasswordTooShort,
                     UserValidationCodes.PasswordMissingUppercase,
                     UserValidationCodes.PasswordMissingLowercase,
                     UserValidationCodes.PasswordMissingDigit,
                     UserValidationCodes.PasswordMissingSpecialChar,
-                    UserValidationCodes.FullNameRequired,
-                    UserValidationCodes.FullNameTooLong,
-                    UserValidationCodes.PhoneNumberTooLong,
-                    UserValidationCodes.PhoneNumberInvalidFormat);
+                    UserValidationCodes.OrchardIdRequired);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    MemberOrchardErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The member orchard was not found.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    MemberOrchardErrors.AlreadyHasOwner.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The orchard already has an assigned owner.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    UserErrors.UsernameAlreadyExists.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "A user with this username already exists.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    UserErrors.EmailAlreadyExists.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "A user with this email address already exists.");
             });
 
         // 2. Auth_Login
@@ -71,14 +93,16 @@ public sealed class OpenApiErrorMappingRegistry
                 mapping.AddOperationErrors(
                     StatusCodes.Status400BadRequest,
                     ErrorPayloadLocation.ValidationErrorItem,
-                    UserValidationCodes.EmailRequired,
-                    UserValidationCodes.EmailInvalidFormat,
+                    UserValidationCodes.UsernameRequired,
+                    UserValidationCodes.UsernameTooShort,
+                    UserValidationCodes.UsernameTooLong,
+                    UserValidationCodes.UsernameInvalidFormat,
                     UserValidationCodes.PasswordRequired);
                 mapping.AddOperationError(
                     StatusCodes.Status401Unauthorized,
                     UserErrors.InvalidCredentials.Code,
                     ErrorPayloadLocation.ErrorCode,
-                    "Authentication failed due to incorrect email or password combination.");
+                    "Authentication failed due to incorrect username or password combination.");
                 mapping.AddOperationError(
                     StatusCodes.Status403Forbidden,
                     UserErrors.AccountLockedTemporarilyCode,

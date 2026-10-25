@@ -43,10 +43,10 @@ public class ForwardedHeadersSecurityLogIntegrationTests
         });
         using var client = customFactory.CreateClient();
 
-        var testEmail = $"user_fwd_{Guid.NewGuid():N}@hqscare.com";
+        var testUsername = $"user_fwd_{Guid.NewGuid():N}"[..15];
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/login")
         {
-            Content = JsonContent.Create(new { Email = testEmail, Password = "WrongPassword123!" })
+            Content = JsonContent.Create(new { Username = testUsername, Password = "WrongPassword123!" })
         };
         request.Headers.Add("X-Forwarded-For", "198.51.100.7");
 
@@ -81,10 +81,10 @@ public class ForwardedHeadersSecurityLogIntegrationTests
         });
         using var client = customFactory.CreateClient();
 
-        var testEmail = $"user_loop_{Guid.NewGuid():N}@hqscare.com";
+        var testUsername = $"user_loop_{Guid.NewGuid():N}"[..15];
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/login")
         {
-            Content = JsonContent.Create(new { Email = testEmail, Password = "WrongPassword123!" })
+            Content = JsonContent.Create(new { Username = testUsername, Password = "WrongPassword123!" })
         };
         request.Headers.Add("X-Forwarded-For", "198.51.100.7");
 
@@ -120,10 +120,10 @@ public class ForwardedHeadersSecurityLogIntegrationTests
         });
         using var client = customFactory.CreateClient();
 
-        var testEmail = $"user_proxy_{Guid.NewGuid():N}@hqscare.com";
+        var testUsername = $"user_proxy_{Guid.NewGuid():N}"[..15];
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/login")
         {
-            Content = JsonContent.Create(new { Email = testEmail, Password = "WrongPassword123!" })
+            Content = JsonContent.Create(new { Username = testUsername, Password = "WrongPassword123!" })
         };
         request.Headers.Add("X-Forwarded-For", "198.51.100.7");
 
@@ -159,10 +159,10 @@ public class ForwardedHeadersSecurityLogIntegrationTests
         });
         using var client = customFactory.CreateClient();
 
-        var testEmail = $"user_untrusted_{Guid.NewGuid():N}@hqscare.com";
+        var testUsername = $"user_untrusted_{Guid.NewGuid():N}"[..15];
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/login")
         {
-            Content = JsonContent.Create(new { Email = testEmail, Password = "WrongPassword123!" })
+            Content = JsonContent.Create(new { Username = testUsername, Password = "WrongPassword123!" })
         };
         request.Headers.Add("X-Forwarded-For", "198.51.100.7");
 
@@ -199,10 +199,10 @@ public class ForwardedHeadersSecurityLogIntegrationTests
         });
         using var client = customFactory.CreateClient();
 
-        var testEmail = $"user_loopback_{Guid.NewGuid():N}@hqscare.com";
+        var testUsername = $"user_loopback_{Guid.NewGuid():N}"[..15];
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/login")
         {
-            Content = JsonContent.Create(new { Email = testEmail, Password = "WrongPassword123!" })
+            Content = JsonContent.Create(new { Username = testUsername, Password = "WrongPassword123!" })
         };
         request.Headers.Add("X-Forwarded-For", "198.51.100.7");
 

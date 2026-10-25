@@ -5,6 +5,38 @@ namespace HQSCare.Application.Common.Validation;
 public static class UserValidationCodes
 {
     [ValidationCodeMetadata(
+        Description = "Username is required.",
+        Conditions = "Username field is missing, null, or empty string.",
+        Distinctions = "Field-level validation error for user username.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string UsernameRequired = "User.Username.Required";
+
+    [ValidationCodeMetadata(
+        Description = "Username must be at least 3 characters long.",
+        Conditions = "Username string length is less than 3 characters.",
+        Distinctions = "Field-level validation error for minimum username length.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string UsernameTooShort = "User.Username.TooShort";
+
+    [ValidationCodeMetadata(
+        Description = "Username must not exceed 50 characters.",
+        Conditions = "Username string length is greater than 50 characters.",
+        Distinctions = "Field-level validation error for maximum username length.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string UsernameTooLong = "User.Username.TooLong";
+
+    [ValidationCodeMetadata(
+        Description = "Username format is invalid.",
+        Conditions = "Username contains characters outside the allowed set (letters, digits, underscores, periods, hyphens).",
+        Distinctions = "Field-level validation error for username regex format.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string UsernameInvalidFormat = "User.Username.InvalidFormat";
+
+    [ValidationCodeMetadata(
         Description = "Email is required.",
         Conditions = "Email field is missing, null, or empty string.",
         Distinctions = "Field-level validation error for user email.",
@@ -187,4 +219,12 @@ public static class UserValidationCodes
         DefaultHttpStatus = 400,
         Location = ErrorPayloadLocation.ValidationErrorItem)]
     public const string IsActiveRequired = "User.IsActive.Required";
+
+    [ValidationCodeMetadata(
+        Description = "Orchard ID is required.",
+        Conditions = "Orchard ID parameter is empty (Guid.Empty).",
+        Distinctions = "Field-level validation error for orchard identifier.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string OrchardIdRequired = "User.OrchardId.Required";
 }

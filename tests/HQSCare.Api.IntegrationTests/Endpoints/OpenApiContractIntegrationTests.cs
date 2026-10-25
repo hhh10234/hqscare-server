@@ -16,7 +16,7 @@ public class OpenApiContractIntegrationTests
         ["get /api/account/me"] = "Account_GetMyProfile",
         ["put /api/account/me"] = "Account_UpdateProfile",
         ["post /api/account/change-password"] = "Account_ChangePassword",
-        ["post /api/auth/register"] = "Auth_Register",
+        ["post /api/users/orchard-owners"] = "Users_CreateOrchardOwner",
         ["post /api/auth/login"] = "Auth_Login",
         ["post /api/auth/refresh-token"] = "Auth_RefreshToken",
         ["post /api/auth/logout"] = "Auth_Logout",

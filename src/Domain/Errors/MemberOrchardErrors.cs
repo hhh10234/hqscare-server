@@ -1,0 +1,80 @@
+using HQSCare.Domain.Common;
+
+namespace HQSCare.Domain.Errors;
+
+public static class MemberOrchardErrors
+{
+    public const string NotFoundCode = "MemberOrchard.NotFound";
+
+    [ErrorMetadata(NotFoundCode,
+        Description = "The member orchard was not found.",
+        Conditions = "The requested orchard ID does not exist in the database.",
+        Distinctions = "Distinct from validation and authorization errors.",
+        DefaultHttpStatus = 404,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static Error NotFound(Guid id) =>
+        Error.NotFound(NotFoundCode, $"Member orchard with identifier '{id}' was not found.");
+
+    [ErrorMetadata(
+        Description = "The orchard already has an assigned owner.",
+        Conditions = "Attempting to assign an owner to an orchard that already has an owner assigned.",
+        Distinctions = "Enforces business rule GBR-12 that orchards cannot change owners once assigned.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error AlreadyHasOwner =
+        Error.Conflict("MemberOrchard.AlreadyHasOwner", "The orchard already has an assigned owner.");
+
+    [ErrorMetadata(
+        Description = "Invalid boundary geometry.",
+        Conditions = "The supplied polygon geometry is invalid or empty.",
+        Distinctions = "Enforces topological validity per UC-033.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error InvalidBoundaryGeometry =
+        Error.Validation("MemberOrchard.InvalidBoundaryGeometry", "The boundary geometry is invalid or empty.");
+
+    [ErrorMetadata(
+        Description = "Invalid boundary spatial reference identifier (SRID).",
+        Conditions = "The supplied polygon geometry does not use SRID 4326.",
+        Distinctions = "Distinct from invalid geometry shape; enforces coordinate system requirement.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error InvalidBoundarySrid =
+        Error.Validation("MemberOrchard.InvalidBoundarySrid", "The boundary geometry must use SRID 4326.");
+
+    [ErrorMetadata(
+        Description = "The orchard is already inactive.",
+        Conditions = "Attempting to deactivate an orchard that is already in Inactive status.",
+        Distinctions = "State transition conflict.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error AlreadyInactive =
+        Error.Conflict("MemberOrchard.AlreadyInactive", "The orchard is already inactive.");
+
+    [ErrorMetadata(
+        Description = "The orchard is already active.",
+        Conditions = "Attempting to activate an orchard that is already in Active status.",
+        Distinctions = "State transition conflict.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error AlreadyActive =
+        Error.Conflict("MemberOrchard.AlreadyActive", "The orchard is already active.");
+
+    [ErrorMetadata(
+        Description = "Reason is required for status change.",
+        Conditions = "Deactivating or activating an orchard requires a non-empty explanation.",
+        Distinctions = "Enforces audit and operational explanation requirements per UC-012.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error ReasonRequired =
+        Error.Validation("MemberOrchard.ReasonRequired", "A reason is required when changing orchard status.");
+
+    [ErrorMetadata(
+        Description = "Invalid owner identifier.",
+        Conditions = "The supplied owner ID is Guid.Empty.",
+        Distinctions = "Identifier validation failure.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error InvalidOwnerId =
+        Error.Validation("MemberOrchard.InvalidOwnerId", "Owner identifier cannot be empty.");
+}

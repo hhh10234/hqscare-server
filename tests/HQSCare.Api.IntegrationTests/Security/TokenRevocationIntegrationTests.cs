@@ -123,7 +123,7 @@ public class TokenRevocationIntegrationTests
     public async Task DeactivateRevokesAccess_AC1()
     {
         // 1. Customer registers & logs in
-        var (userId, email, password, auth) = await _client.RegisterAndLoginUserAsync(_factory);
+        var (userId, username, email, password, auth) = await _client.RegisterAndLoginUserAsync(_factory);
 
         // Control: GET /me returns 200 with active token
         using var request1 = new HttpRequestMessage(HttpMethod.Get, "/api/account/me");
@@ -169,7 +169,7 @@ public class TokenRevocationIntegrationTests
         Assert.That(response3.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
 
         // 7. Login again with password -> 200, new token works
-        var loginResponse2 = await _client.PostAsJsonAsync("/api/auth/login", new { Email = email, Password = password });
+        var loginResponse2 = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = password });
         Assert.That(loginResponse2.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var auth2 = await loginResponse2.Content.ReadFromJsonAsync<AuthResponseDto>(JsonOptions);
 
@@ -183,7 +183,7 @@ public class TokenRevocationIntegrationTests
     public async Task DeactivatedAdminCannotSelfReactivate_AC2()
     {
         // 1. Create and login as Admin 2
-        var (admin2Id, _, _, admin2Auth) = await _client.RegisterAndLoginUserAsync(_factory, role: Roles.Admin);
+        var (admin2Id, _, _, _, admin2Auth) = await _client.RegisterAndLoginUserAsync(_factory, role: Roles.CooperativeRepresentative);
 
         // 2. Admin 1 deactivates Admin 2
         var admin1Token = await _client.GetAdminTokenAsync(_factory);
@@ -211,7 +211,7 @@ public class TokenRevocationIntegrationTests
     public async Task SoftDeleteRevokesAccess_AC3()
     {
         // 1. Customer registers & logs in
-        var (userId, _, _, auth) = await _client.RegisterAndLoginUserAsync(_factory);
+        var (userId, _, _, _, auth) = await _client.RegisterAndLoginUserAsync(_factory);
 
         // Control: GET /me returns 200
         using var request1 = new HttpRequestMessage(HttpMethod.Get, "/api/account/me");
@@ -237,10 +237,10 @@ public class TokenRevocationIntegrationTests
     public async Task ChangePasswordRevokesAccess_AC4()
     {
         // 1. User registers
-        var (_, email, oldPassword, authSession1) = await _client.RegisterAndLoginUserAsync(_factory);
+        var (_, username, email, oldPassword, authSession1) = await _client.RegisterAndLoginUserAsync(_factory);
 
         // 2. Login second time for Session 2
-        var login2Response = await _client.PostAsJsonAsync("/api/auth/login", new { Email = email, Password = oldPassword });
+        var login2Response = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = oldPassword });
         Assert.That(login2Response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var authSession2 = await login2Response.Content.ReadFromJsonAsync<AuthResponseDto>(JsonOptions);
 
@@ -275,7 +275,7 @@ public class TokenRevocationIntegrationTests
         Assert.That(postRes2.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
 
         // 5. Login with new password works -> new token returns 200
-        var loginNewRes = await _client.PostAsJsonAsync("/api/auth/login", new { Email = email, Password = newPassword });
+        var loginNewRes = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = newPassword });
         Assert.That(loginNewRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var authNew = await loginNewRes.Content.ReadFromJsonAsync<AuthResponseDto>(JsonOptions);
 
@@ -296,20 +296,15 @@ public class TokenRevocationIntegrationTests
         using var timeFactory = new CustomWebApplicationFactory(timeProvider: fakeClock);
         using var timeClient = timeFactory.CreateClient();
 
-        var email = $"samesec_{Guid.NewGuid():N}@hqscare.com";
+        var unique = Guid.NewGuid().ToString("N")[..8];
+        var username = $"user_{unique}";
+        var email = $"samesec_{unique}@hqscare.com";
         var oldPassword = "OldPassword123!";
         var newPassword = "NewPassword123!";
 
-        var regRes = await timeClient.PostAsJsonAsync("/api/auth/register", new
-        {
-            Email = email,
-            Password = oldPassword,
-            FullName = "Same Second User",
-            PhoneNumber = "0912345678"
-        });
-        Assert.That(regRes.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        await TestAuthHelpers.SeedUserAsync(timeFactory, username, email, oldPassword, fullName: "Same Second User", phoneNumber: "0912345678");
 
-        var loginRes1 = await timeClient.PostAsJsonAsync("/api/auth/login", new { Email = email, Password = oldPassword });
+        var loginRes1 = await timeClient.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = oldPassword });
         Assert.That(loginRes1.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var auth1 = await loginRes1.Content.ReadFromJsonAsync<AuthResponseDto>(JsonOptions);
 
@@ -331,7 +326,7 @@ public class TokenRevocationIntegrationTests
         });
 
         // Act 3: Relogin with new password at T1
-        var loginRes2 = await timeClient.PostAsJsonAsync("/api/auth/login", new { Email = email, Password = newPassword });
+        var loginRes2 = await timeClient.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = newPassword });
         Assert.That(loginRes2.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var auth2 = await loginRes2.Content.ReadFromJsonAsync<AuthResponseDto>(JsonOptions);
 
@@ -369,9 +364,9 @@ public class TokenRevocationIntegrationTests
     public async Task ReuseRevokesAccess_AC5()
     {
         // 1. Register user and login twice -> Session 1 and Session 2
-        var (_, email, password, authSession1) = await _client.RegisterAndLoginUserAsync(_factory);
+        var (_, username, email, password, authSession1) = await _client.RegisterAndLoginUserAsync(_factory);
 
-        var login2Response = await _client.PostAsJsonAsync("/api/auth/login", new { Email = email, Password = password });
+        var login2Response = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = password });
         Assert.That(login2Response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var authSession2 = await login2Response.Content.ReadFromJsonAsync<AuthResponseDto>(JsonOptions);
 
@@ -420,19 +415,14 @@ public class TokenRevocationIntegrationTests
 
         using var client = customFactory.CreateClient();
 
-        // Register and login to obtain a valid access token
-        var email = $"failclosed_{Guid.NewGuid():N}@hqscare.com";
+        // Seed and login to obtain a valid access token
+        var unique = Guid.NewGuid().ToString("N")[..8];
+        var username = $"user_{unique}";
+        var email = $"failclosed_{unique}@hqscare.com";
         var password = "StrongPassword123!";
-        var regRes = await client.PostAsJsonAsync("/api/auth/register", new
-        {
-            Email = email,
-            Password = password,
-            FullName = "Fail Closed User",
-            PhoneNumber = "0912345678"
-        });
-        Assert.That(regRes.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        await TestAuthHelpers.SeedUserAsync(customFactory, username, email, password, fullName: "Fail Closed User", phoneNumber: "0912345678");
 
-        var loginRes = await client.PostAsJsonAsync("/api/auth/login", new { Email = email, Password = password });
+        var loginRes = await client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = password });
         Assert.That(loginRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var auth = await loginRes.Content.ReadFromJsonAsync<AuthResponseDto>(JsonOptions);
 
@@ -482,13 +472,13 @@ public class TokenRevocationIntegrationTests
     [Test]
     public async Task LegacyAccessTokenRejected_MissingClaims_AC7()
     {
-        var (userId, email, _, _) = await _client.RegisterAndLoginUserAsync(_factory);
+        var (userId, _, email, _, _) = await _client.RegisterAndLoginUserAsync(_factory);
 
         // 1. Missing sid -> 401
         var tokenMissingSid = CreateCustomJwtToken(
             userId,
             email,
-            Roles.Customer,
+            Roles.OrchardOwner,
             sid: null,
             iatMs: DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture));
 
@@ -501,7 +491,7 @@ public class TokenRevocationIntegrationTests
         var tokenMissingIatMs = CreateCustomJwtToken(
             userId,
             email,
-            Roles.Customer,
+            Roles.OrchardOwner,
             sid: Guid.NewGuid().ToString(),
             iatMs: null);
 
@@ -514,7 +504,7 @@ public class TokenRevocationIntegrationTests
         var tokenInvalidSid = CreateCustomJwtToken(
             userId,
             email,
-            Roles.Customer,
+            Roles.OrchardOwner,
             sid: "not-a-valid-guid",
             iatMs: DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture));
 
@@ -527,7 +517,7 @@ public class TokenRevocationIntegrationTests
         var tokenInvalidIatMs = CreateCustomJwtToken(
             userId,
             email,
-            Roles.Customer,
+            Roles.OrchardOwner,
             sid: Guid.NewGuid().ToString(),
             iatMs: "not-a-valid-long");
 
@@ -540,7 +530,7 @@ public class TokenRevocationIntegrationTests
         var tokenValid = CreateCustomJwtToken(
             userId,
             email,
-            Roles.Customer,
+            Roles.OrchardOwner,
             sid: Guid.NewGuid().ToString(),
             iatMs: DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture));
 
@@ -556,7 +546,7 @@ public class TokenRevocationIntegrationTests
         var tokenWithEmptyUserId = CreateCustomJwtToken(
             Guid.Empty,
             "empty_guid@hqscare.com",
-            Roles.Customer,
+            Roles.OrchardOwner,
             sid: Guid.NewGuid().ToString(),
             iatMs: DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture));
 
@@ -571,9 +561,9 @@ public class TokenRevocationIntegrationTests
     public async Task LogoutRevokesSession_AC8()
     {
         // 1. User registers and logs in twice (Session 1, Session 2)
-        var (_, email, password, authSession1) = await _client.RegisterAndLoginUserAsync(_factory);
+        var (_, username, email, password, authSession1) = await _client.RegisterAndLoginUserAsync(_factory);
 
-        var login2Res = await _client.PostAsJsonAsync("/api/auth/login", new { Email = email, Password = password });
+        var login2Res = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = password });
         Assert.That(login2Res.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var authSession2 = await login2Res.Content.ReadFromJsonAsync<AuthResponseDto>(JsonOptions);
 
@@ -625,9 +615,9 @@ public class TokenRevocationIntegrationTests
     public async Task LogoutClosesCallerSession_WhenRefreshTokenDoesNotExist_AC9()
     {
         // 1. User logs in twice (Session 1, Session 2)
-        var (_, email, password, authSession1) = await _client.RegisterAndLoginUserAsync(_factory);
+        var (_, username, email, password, authSession1) = await _client.RegisterAndLoginUserAsync(_factory);
 
-        var login2Res = await _client.PostAsJsonAsync("/api/auth/login", new { Email = email, Password = password });
+        var login2Res = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = password });
         Assert.That(login2Res.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var authSession2 = await login2Res.Content.ReadFromJsonAsync<AuthResponseDto>(JsonOptions);
 
@@ -668,7 +658,7 @@ public class TokenRevocationIntegrationTests
     public async Task RefreshToken_RotatedTokenSharesSessionId_AndOldAccessTokenRevokedOnLogout_ADR018_ScenarioA()
     {
         // 1. User logs in -> AccessToken A1, RefreshToken R1
-        var (_, _, _, auth) = await _client.RegisterAndLoginUserAsync(_factory);
+        var (_, _, _, _, auth) = await _client.RegisterAndLoginUserAsync(_factory);
         var tokenA1 = auth.AccessToken;
         var tokenR1 = auth.RefreshToken;
 
@@ -697,10 +687,10 @@ public class TokenRevocationIntegrationTests
     public async Task Logout_TwoUsersIsolation_ADR018_ScenarioB()
     {
         // 1. User A logs in
-        var (_, _, _, authA) = await _client.RegisterAndLoginUserAsync(_factory);
+        var (_, _, _, _, authA) = await _client.RegisterAndLoginUserAsync(_factory);
 
         // 2. User B logs in
-        var (_, _, _, authB) = await _client.RegisterAndLoginUserAsync(_factory);
+        var (_, _, _, _, authB) = await _client.RegisterAndLoginUserAsync(_factory);
 
         // 3. User A logs out
         using var logoutReq = new HttpRequestMessage(HttpMethod.Post, "/api/auth/logout");
@@ -726,19 +716,14 @@ public class TokenRevocationIntegrationTests
         using var timeFactory = new CustomWebApplicationFactory(timeProvider: fakeClock);
         using var timeClient = timeFactory.CreateClient();
 
-        var email = $"claims_{Guid.NewGuid():N}@hqscare.com";
+        var unique = Guid.NewGuid().ToString("N")[..8];
+        var username = $"user_{unique}";
+        var email = $"claims_{unique}@hqscare.com";
         var password = "StrongPassword123!";
-        var regRes = await timeClient.PostAsJsonAsync("/api/auth/register", new
-        {
-            Email = email,
-            Password = password,
-            FullName = "Claims Test User",
-            PhoneNumber = "0912345678"
-        });
-        Assert.That(regRes.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        await TestAuthHelpers.SeedUserAsync(timeFactory, username, email, password, fullName: "Claims Test User", phoneNumber: "0912345678");
 
         // Act: Login to receive access token
-        var loginRes = await timeClient.PostAsJsonAsync("/api/auth/login", new { Email = email, Password = password });
+        var loginRes = await timeClient.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = password });
         Assert.That(loginRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var auth = await loginRes.Content.ReadFromJsonAsync<AuthResponseDto>(JsonOptions);
         Assert.That(auth, Is.Not.Null);
@@ -783,7 +768,7 @@ public class TokenRevocationIntegrationTests
     public async Task ChangePassword_WhenCurrentPasswordInvalid_DoesNotRevokeAccessToken_Integration()
     {
         // 1. User registers and logs in
-        var (_, _, _, auth) = await _client.RegisterAndLoginUserAsync(_factory);
+        var (_, _, _, _, auth) = await _client.RegisterAndLoginUserAsync(_factory);
 
         // 2. User calls change-password with wrong current password -> 400 Bad Request
         using var changeReq = new HttpRequestMessage(HttpMethod.Post, "/api/account/change-password");
@@ -804,7 +789,7 @@ public class TokenRevocationIntegrationTests
     public async Task UpdateUserStatus_WhenCannotDeactivateSelf_DoesNotRevokeAccessToken_Integration()
     {
         // 1. Create and login as Admin
-        var (adminId, _, _, adminAuth) = await _client.RegisterAndLoginUserAsync(_factory, role: Roles.Admin);
+        var (adminId, _, _, _, adminAuth) = await _client.RegisterAndLoginUserAsync(_factory, role: Roles.CooperativeRepresentative);
 
         // 2. Admin attempts to deactivate self -> 400 Bad Request (CannotDeactivateSelf)
         using var statusReq = new HttpRequestMessage(HttpMethod.Put, $"/api/users/{adminId}/status");
@@ -825,7 +810,7 @@ public class TokenRevocationIntegrationTests
     public async Task DeleteUser_WhenCannotDeleteSelf_DoesNotRevokeAccessToken_Integration()
     {
         // 1. Create and login as Admin
-        var (adminId, _, _, adminAuth) = await _client.RegisterAndLoginUserAsync(_factory, role: Roles.Admin);
+        var (adminId, _, _, _, adminAuth) = await _client.RegisterAndLoginUserAsync(_factory, role: Roles.CooperativeRepresentative);
 
         // 2. Admin attempts to delete self -> 400 Bad Request (CannotDeleteSelf)
         using var delReq = new HttpRequestMessage(HttpMethod.Delete, $"/api/users/{adminId}");

@@ -1,0 +1,125 @@
+using HQSCare.Domain.Common;
+
+namespace HQSCare.Domain.Errors;
+
+public static class InventoryItemErrors
+{
+    public const string NotFoundCode = "InventoryItem.NotFound";
+
+    [ErrorMetadata(NotFoundCode,
+        Description = "The inventory item was not found.",
+        Conditions = "The requested inventory item ID does not exist in the database.",
+        Distinctions = "Distinct from validation and authorization errors.",
+        DefaultHttpStatus = 404,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static Error NotFound(Guid id) =>
+        Error.NotFound(NotFoundCode, $"Inventory item with identifier '{id}' was not found.");
+
+    [ErrorMetadata(
+        Description = "Physical stock count cannot be negative.",
+        Conditions = "Attempting to record a stock adjustment with a negative physical count.",
+        Distinctions = "Enforces UC-071:902 inventory stock adjustment rule.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error NegativePhysicalCount =
+        Error.Validation("InventoryItem.NegativePhysicalCount", "Physical stock count cannot be negative.");
+
+    [ErrorMetadata(
+        Description = "Adjustment reason is required.",
+        Conditions = "Attempting to record a stock adjustment without providing a mandatory reason.",
+        Distinctions = "Enforces GBR-95 mandatory reason rule for stock adjustments.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error AdjustmentReasonRequired =
+        Error.Validation("InventoryItem.AdjustmentReasonRequired", "Reason is mandatory when recording stock adjustment.");
+
+    [ErrorMetadata(
+        Description = "Stock unit cannot be changed after movements.",
+        Conditions = "Attempting to modify stock unit of an inventory item that already has recorded movements.",
+        Distinctions = "Enforces UC-068:866 unit immutability rule.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error UnitCannotBeChanged =
+        Error.Conflict("InventoryItem.UnitCannotBeChanged", "Stock unit cannot be modified after inventory movements have been recorded.");
+
+    [ErrorMetadata(
+        Description = "Insufficient source pool quantity.",
+        Conditions = "Attempting to transition tool status when the source pool does not have sufficient quantity.",
+        Distinctions = "Enforces tool pool sufficiency invariant per GBR-98 and UC-072.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error InsufficientSourcePool =
+        Error.Validation("InventoryItem.InsufficientSourcePool", "Source status pool does not have sufficient quantity for the requested transition.");
+
+    [ErrorMetadata(
+        Description = "Invalid tool quantity.",
+        Conditions = "Attempting to purchase or transition tool with non-positive integer quantity.",
+        Distinctions = "Enforces UC-070:890 and UC-072:914 positive integer rule.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error InvalidToolQuantity =
+        Error.Validation("InventoryItem.InvalidToolQuantity", "Tool transaction quantity must be a positive integer.");
+
+    [ErrorMetadata(
+        Description = "Invalid receipt quantity or price.",
+        Conditions = "Attempting to record a stock receipt with package quantity or package price less than or equal to zero.",
+        Distinctions = "Enforces UC-069:878 positive quantity and price rule.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error InvalidReceiptPrice =
+        Error.Validation("InventoryItem.InvalidReceiptPrice", "Package quantity and package price must be greater than zero.");
+
+    [ErrorMetadata(
+        Description = "Invalid conversion factor.",
+        Conditions = "Attempting to create a consumable material with conversion factor less than or equal to zero.",
+        Distinctions = "Enforces GBR-84 conversion factor positivity rule.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error InvalidConversionFactor =
+        Error.Validation("InventoryItem.InvalidConversionFactor", "Conversion factor must be greater than zero.");
+
+    [ErrorMetadata(
+        Description = "Inventory item name is required.",
+        Conditions = "Attempting to create an inventory item with an empty or whitespace name.",
+        Distinctions = "Enforces mandatory item name per UC-068.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error ItemNameRequired =
+        Error.Validation("InventoryItem.ItemNameRequired", "Inventory item name cannot be empty.");
+
+    [ErrorMetadata(
+        Description = "Inventory item is already retired.",
+        Conditions = "Attempting to retire an inventory item that is already in Retired status.",
+        Distinctions = "Lifecycle state transition conflict.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error AlreadyRetired =
+        Error.Conflict("InventoryItem.AlreadyRetired", "The inventory item is already retired.");
+
+    [ErrorMetadata(
+        Description = "Operation is not supported for this inventory item type.",
+        Conditions = "Attempting to perform a material operation on a tool or a tool operation on a material.",
+        Distinctions = "Enforces strict boundary between ConsumableMaterial and ReusableTool per GBR-82.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error InvalidItemType =
+        Error.Validation("InventoryItem.InvalidItemType", "The requested operation is not supported for this inventory item type.");
+
+    [ErrorMetadata(
+        Description = "Invalid tool status transition.",
+        Conditions = "Attempting to transition tool status using an unsupported edge or invalid status.",
+        Distinctions = "Enforces approved tool status transition matrix per GBR-98 and UC-072.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error InvalidTransition =
+        Error.Validation("InventoryItem.InvalidTransition", "The requested tool status transition is not supported.");
+
+    [ErrorMetadata(
+        Description = "Invalid tool purchase price.",
+        Conditions = "Attempting to record a tool purchase without a price or with a negative price.",
+        Distinctions = "Enforces non-negative mandatory price for tool purchase per UC-070.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error InvalidToolPrice =
+        Error.Validation("InventoryItem.InvalidToolPrice", "Tool purchase unit price is mandatory and must be non-negative.");
+}

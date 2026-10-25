@@ -83,17 +83,15 @@ public class UsersControllerTests
             $"{prefix}_3@hqscare.com"
         };
 
-        foreach (var email in emails)
+        for (int i = 0; i < emails.Length; i++)
         {
-            var regRequest = new
-            {
-                Email = email,
-                Password = password,
-                FullName = "Paged Test User",
-                PhoneNumber = "0912345678"
-            };
-            var regResponse = await _client.PostAsJsonAsync("/api/auth/register", regRequest);
-            Assert.That(regResponse.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+            await TestAuthHelpers.SeedUserAsync(
+                _factory,
+                $"{prefix}_{i + 1}",
+                emails[i],
+                password,
+                fullName: "Paged Test User",
+                phoneNumber: "0912345678");
         }
 
         var adminToken = await _client.GetAdminTokenAsync(_factory);
@@ -153,7 +151,7 @@ public class UsersControllerTests
     public async Task GetUsers_WhenCustomer_ReturnsForbidden()
     {
         // Arrange
-        var (token, _, _) = await _client.CreateAndLoginCustomerAsync();
+        var (token, _, _, _) = await _client.CreateAndLoginCustomerAsync(_factory);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         // Act
@@ -177,7 +175,7 @@ public class UsersControllerTests
     public async Task UpdateStatus_WhenAdminDeactivatesUser_UserCannotLogin()
     {
         // Arrange: Create a new customer and verify login
-        var (_, email, password) = await _client.CreateAndLoginCustomerAsync();
+        var (_, username, email, password) = await _client.CreateAndLoginCustomerAsync(_factory);
         var adminToken = await _client.GetAdminTokenAsync(_factory);
 
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
@@ -192,7 +190,7 @@ public class UsersControllerTests
 
         // Assert: Login attempt fails with 403 AccountLocked
         _client.DefaultRequestHeaders.Authorization = null;
-        var loginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Email = email, Password = password });
+        var loginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = password });
         var jsonDoc = await loginResponse.Content.ReadFromJsonAsync<JsonDocument>();
 
         Assert.Multiple(() =>
@@ -206,7 +204,7 @@ public class UsersControllerTests
     public async Task UpdateStatus_WhenBodyIsEmptyObject_ReturnsBadRequestWithIsActiveRequiredAndUserRemainsActive()
     {
         // Arrange: Create a new customer and verify active
-        var (_, email, password) = await _client.CreateAndLoginCustomerAsync();
+        var (_, username, email, password) = await _client.CreateAndLoginCustomerAsync(_factory);
         var adminToken = await _client.GetAdminTokenAsync(_factory);
 
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
@@ -234,7 +232,7 @@ public class UsersControllerTests
 
         // Assert 2: User remains active and can still login
         _client.DefaultRequestHeaders.Authorization = null;
-        var loginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Email = email, Password = password });
+        var loginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = password });
         Assert.That(loginResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK), "User must remain active after invalid status update attempt");
     }
 
@@ -242,7 +240,7 @@ public class UsersControllerTests
     public async Task UpdateStatus_WhenIsActiveIsNull_ReturnsBadRequestWithIsActiveRequired()
     {
         // Arrange
-        var (_, email, _) = await _client.CreateAndLoginCustomerAsync();
+        var (_, _, email, _) = await _client.CreateAndLoginCustomerAsync(_factory);
         var adminToken = await _client.GetAdminTokenAsync(_factory);
 
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
@@ -273,7 +271,7 @@ public class UsersControllerTests
     public async Task UpdateStatus_WhenIsActiveIsString_ReturnsInvalidInputType()
     {
         // Arrange
-        var (_, email, _) = await _client.CreateAndLoginCustomerAsync();
+        var (_, _, email, _) = await _client.CreateAndLoginCustomerAsync(_factory);
         var adminToken = await _client.GetAdminTokenAsync(_factory);
 
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
@@ -305,7 +303,7 @@ public class UsersControllerTests
     public async Task DeleteUser_WhenAdminDeletesUser_UserIsSoftDeletedAndCannotLogin()
     {
         // Arrange: Create a new customer and retrieve admin profile
-        var (_, email, password) = await _client.CreateAndLoginCustomerAsync();
+        var (_, username, email, password) = await _client.CreateAndLoginCustomerAsync(_factory);
         var adminToken = await _client.GetAdminTokenAsync(_factory);
 
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
@@ -353,7 +351,7 @@ public class UsersControllerTests
 
         // Assert 4: Login fails because user is soft-deleted
         _client.DefaultRequestHeaders.Authorization = null;
-        var loginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Email = email, Password = password });
+        var loginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = password });
 
         Assert.That(loginResponse.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized)); // User.InvalidCredentials
     }
@@ -390,7 +388,7 @@ public class UsersControllerTests
         _client.DefaultRequestHeaders.Authorization = null;
         var loginResponse = await _client.PostAsJsonAsync("/api/auth/login", new
         {
-            Email = _factory.SeedAdminEmail,
+            Username = _factory.SeedAdminUsername,
             Password = _factory.SeedAdminPassword
         });
         Assert.That(loginResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
@@ -530,17 +528,15 @@ public class UsersControllerTests
             $"{prefix}_3@hqscare.com"
         };
 
-        foreach (var email in emails)
+        for (int i = 0; i < emails.Length; i++)
         {
-            var regRequest = new
-            {
-                Email = email,
-                Password = password,
-                FullName = "Far Page Test User",
-                PhoneNumber = "0912345678"
-            };
-            var regResponse = await _client.PostAsJsonAsync("/api/auth/register", regRequest);
-            Assert.That(regResponse.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+            await TestAuthHelpers.SeedUserAsync(
+                _factory,
+                $"{prefix}_{i + 1}",
+                emails[i],
+                password,
+                fullName: "Far Page Test User",
+                phoneNumber: "0912345678");
         }
 
         var adminToken = await _client.GetAdminTokenAsync(_factory);

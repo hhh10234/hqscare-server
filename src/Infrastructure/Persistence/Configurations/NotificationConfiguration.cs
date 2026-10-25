@@ -1,0 +1,48 @@
+using HQSCare.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace HQSCare.Infrastructure.Persistence.Configurations;
+
+internal sealed class NotificationConfiguration : IEntityTypeConfiguration<Notification>
+{
+    public void Configure(EntityTypeBuilder<Notification> builder)
+    {
+        builder.ToTable("Notifications");
+
+        builder.HasKey(x => x.Id);
+
+        builder.Property(x => x.UserId)
+            .IsRequired();
+
+        builder.Property(x => x.EventType)
+            .HasMaxLength(Notification.MaxEventTypeLength)
+            .IsUnicode(false)
+            .IsRequired();
+
+        builder.Property(x => x.Content)
+            .HasMaxLength(Notification.MaxContentLength)
+            .IsRequired();
+
+        builder.Property(x => x.IsRead)
+            .HasDefaultValue(false)
+            .IsRequired();
+
+        builder.Property(x => x.ReferenceRecordType)
+            .HasMaxLength(Notification.MaxReferenceRecordTypeLength)
+            .IsUnicode(false);
+
+        builder.Property(x => x.ReferenceRecordId);
+
+        builder.Property(x => x.CreatedAt)
+            .IsRequired();
+
+        builder.HasIndex(x => new { x.UserId, x.IsRead })
+            .IncludeProperties(x => x.CreatedAt);
+
+        builder.HasOne(x => x.User)
+            .WithMany()
+            .HasForeignKey(x => x.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}

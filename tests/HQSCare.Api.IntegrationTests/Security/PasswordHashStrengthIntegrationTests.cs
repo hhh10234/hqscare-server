@@ -51,25 +51,18 @@ public class PasswordHashStrengthIntegrationTests
     public async Task NewPasswordHash_HasAtLeast210000Iterations_IdentityV3Format()
     {
         // Arrange
-        var email = $"hash_strength_{Guid.NewGuid():N}@hqscare.com";
+        var unique = Guid.NewGuid().ToString("N")[..8];
+        var username = $"user_{unique}";
+        var email = $"hash_strength_{unique}@hqscare.com";
         const string password = "StrongPassword123!";
 
-        var registerRequest = new
-        {
-            Email = email,
-            Password = password,
-            FullName = "Hash Strength User",
-            PhoneNumber = "0901234567"
-        };
-
-        // Act
-        var registerResponse = await _client.PostAsJsonAsync("/api/auth/register", registerRequest);
-        Assert.That(registerResponse.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        // Act: Seed user using system password hasher
+        var userId = await TestAuthHelpers.SeedUserAsync(_factory, username, email, password, fullName: "Hash Strength User", phoneNumber: "0901234567");
 
         // Read hash from DB
         using var scope = _factory.Services.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var user = await dbContext.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Email == email);
+        var user = await dbContext.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId);
         Assert.That(user, Is.Not.Null);
 
         var bytes = Convert.FromBase64String(user!.PasswordHash);
@@ -100,7 +93,9 @@ public class PasswordHashStrengthIntegrationTests
             IterationCount = 100_000
         }));
 
-        var email = $"rehash_user_{Guid.NewGuid():N}@hqscare.com";
+        var unique = Guid.NewGuid().ToString("N")[..8];
+        var username = $"user_{unique}";
+        var email = $"rehash_user_{unique}@hqscare.com";
         const string password = "MySecretPassword123!";
         var legacyHash = legacyHasher.HashPassword(new object(), password);
 
@@ -109,7 +104,7 @@ public class PasswordHashStrengthIntegrationTests
         Assert.That(BinaryPrimitives.ReadUInt32BigEndian(legacyBytes.AsSpan(5, 4)), Is.EqualTo(100_000u));
 
         // Seed user into database with legacy hash
-        var user = User.Create(email, legacyHash, "Legacy Hash User");
+        var user = User.Create(username, email, legacyHash, "Legacy Hash User");
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -118,7 +113,7 @@ public class PasswordHashStrengthIntegrationTests
         }
 
         // Establish an existing active session (Session 1) BEFORE the login that triggers rehash
-        var firstLoginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Email = email, Password = password });
+        var firstLoginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = password });
         Assert.That(firstLoginResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var session1Auth = await firstLoginResponse.Content.ReadFromJsonAsync<AuthResponseDto>(JsonOptions);
         Assert.That(session1Auth, Is.Not.Null);
@@ -133,7 +128,7 @@ public class PasswordHashStrengthIntegrationTests
         }
 
         // Act: Login with correct password -> triggers rehashing
-        var loginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Email = email, Password = password });
+        var loginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = password });
         Assert.That(loginResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var session2Auth = await loginResponse.Content.ReadFromJsonAsync<AuthResponseDto>(JsonOptions);
         Assert.That(session2Auth, Is.Not.Null);
@@ -155,7 +150,7 @@ public class PasswordHashStrengthIntegrationTests
         }
 
         // Assert 2: Subsequent login with the same password succeeds
-        var subsequentLoginRes = await _client.PostAsJsonAsync("/api/auth/login", new { Email = email, Password = password });
+        var subsequentLoginRes = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = password });
         Assert.That(subsequentLoginRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
         // Assert 3: Session 1 created BEFORE the rehash login is STILL VALID (access 200, refresh 200)
@@ -182,11 +177,13 @@ public class PasswordHashStrengthIntegrationTests
             IterationCount = 100_000
         }));
 
-        var email = $"wrong_pw_user_{Guid.NewGuid():N}@hqscare.com";
+        var unique = Guid.NewGuid().ToString("N")[..8];
+        var username = $"user_{unique}";
+        var email = $"wrong_pw_user_{unique}@hqscare.com";
         const string correctPassword = "CorrectPassword123!";
         var legacyHash = legacyHasher.HashPassword(new object(), correctPassword);
 
-        var user = User.Create(email, legacyHash, "Legacy User");
+        var user = User.Create(username, email, legacyHash, "Legacy User");
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -195,7 +192,7 @@ public class PasswordHashStrengthIntegrationTests
         }
 
         // Act: Login with wrong password
-        var loginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Email = email, Password = "WrongPassword!" });
+        var loginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = "WrongPassword!" });
         Assert.That(loginResponse.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
 
         // Assert: Database hash is identical to legacyHash

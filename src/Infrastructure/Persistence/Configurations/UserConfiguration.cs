@@ -12,6 +12,15 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
 
         builder.HasKey(u => u.Id);
 
+        builder.Property(u => u.Username)
+            .HasMaxLength(User.MaxUsernameLength)
+            .IsUnicode(false)
+            .IsRequired();
+
+        builder.HasIndex(u => u.Username)
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0");
+
         builder.Property(u => u.Email)
             .HasMaxLength(User.MaxEmailLength)
             .IsRequired();

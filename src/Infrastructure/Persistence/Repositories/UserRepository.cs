@@ -22,6 +22,13 @@ internal sealed class UserRepository(
             .FirstOrDefaultAsync(u => u.Id == id, ct);
     }
 
+    public async Task<User?> GetByUsernameAsync(string username, CancellationToken ct = default)
+    {
+        return await context.Users
+            .Include(u => u.RefreshTokens)
+            .FirstOrDefaultAsync(u => u.Username == username, ct);
+    }
+
     public async Task<User?> GetByEmailAsync(string email, CancellationToken ct = default)
     {
         return await context.Users
@@ -34,6 +41,11 @@ internal sealed class UserRepository(
         return await context.Users
             .Include(u => u.RefreshTokens)
             .FirstOrDefaultAsync(u => u.RefreshTokens.Any(rt => rt.TokenHash == tokenHash), ct);
+    }
+
+    public async Task<bool> ExistsByUsernameAsync(string username, CancellationToken ct = default)
+    {
+        return await context.Users.AnyAsync(u => u.Username == username, ct);
     }
 
     public async Task<bool> ExistsByEmailAsync(string email, CancellationToken ct = default)

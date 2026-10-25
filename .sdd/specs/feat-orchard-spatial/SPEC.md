@@ -1,0 +1,281 @@
+# SPEC — Phân cấp Không gian Vườn & Số hóa Cây trồng (Orchard Spatial Hierarchy & Plant Digitization)
+
+> Version: 1.0.1 | Owner: Writer hồ sơ được chỉ định | Ngày: 2026-10-23  
+> Status: **APPROVED** — Đã được Navigator phê duyệt tại Duyệt Navigator ngày 2026-10-22 (`BE-domain-batch2-topology-acceptance-2026-10-22.md`) cho phạm vi Domain & Persistence Batch 2, cập nhật delta kỹ thuật Issue 24 ngày 2026-10-23 (`BE-domain-batch2-issue24-proposal-acceptance-2026-10-23.md`); chưa commit do chính sách cấm Git trong phiên.
+
+## Lịch sử sửa đổi
+
+| Phiên bản | Ngày | Người sửa / Vai trò | Căn cứ duyệt & Nội dung thay đổi |
+| --- | --- | --- | --- |
+| 1.0.1 | 2026-10-23 | Writer hồ sơ được chỉ định | Duyệt Navigator 2026-10-23 (`BE-domain-batch2-issue24-proposal-acceptance-2026-10-23.md`): Điều chỉnh ràng buộc vật lý `ReplacesPlantId` từ `ON DELETE SET NULL` sang `ON DELETE NO ACTION` (tránh lỗi SQL Server 1785 do engine không hỗ trợ `SET NULL` trên self-referencing FK); cơ chế giải phóng liên kết `ReplacesPlantId` tự động qua EF Core `ClientSetNull` khi các dependents được nạp trong ChangeTracker; không bảo đảm xóa vật lý qua raw SQL khi có dependents tham chiếu; giữ nguyên bất biến lịch sử thay cây (không xóa cây cũ) và không mở thêm use case mới ở tầng Application. |
+| 1.0.0 | 2026-10-22 | Writer hồ sơ được chỉ định | Duyệt Navigator 2026-10-22 (`BE-domain-batch2-topology-acceptance-2026-10-22.md`): Phê duyệt toàn bộ nội dung SPEC spatial cho phạm vi Domain & Persistence Batch 2 (kế thừa W1–W4, P1–P4, quyết định Q1–Q4 và nghiệm thu F1). Mở triển khai Batch 2 có giới hạn thực thi; chưa commit do chính sách cấm Git. |
+| 0.1 | 2026-10-22 | Writer hồ sơ được chỉ định | Dự thảo ban đầu (DRAFT): Chuyển đổi nội dung đề xuất Mục 15.10 v0.2 sang cấu trúc SPEC chuẩn; đã xử lý W1–W4, P1–P4. Ngày 2026-10-22: Đồng bộ toàn bộ quyết định kỹ thuật của Navigator tại Duyệt `BE-domain-batch2-decisions-2026-10-22.md` và sửa hẹp ranh giới topology F1 theo Duyệt `BE-domain-batch2-record-decisions-review-2026-10-22.md`: (1) Chốt Bounding Box `(xmin = 102.0, ymin = 8.0, xmax = 110.0, ymax = 24.0)` cho 2 spatial index đa giác `Zones.ZonePolygon` và `MemberOrchards.Boundary` (căn cứ bounds WGS84 công khai từ EPSG:4756 và phép làm tròn bảo thủ ra ngoài của Navigator; giữ SRID 4326 / X=Longitude / Y=Latitude; bỏ nhãn placeholder); (2) Duyệt 2 factory methods (`Create` và `CreateHistorical`) của `Plant` đáp ứng 3 ràng buộc ngày độc lập và bộ 4 trạng thái schema; `Ended` giữ nguyên là nhãn terminal schema; (3) Chốt `Plant` là Aggregate Root độc lập có Repository riêng; (4) Chốt ranh giới Batch 2 theo F1: Giữ nguyên toàn bộ các quy tắc tiền kiểm / logic hình học và các AC hiện hành (Zone trong Boundary, Row trong Zone, Position trong Zone, không overlap); CHECK constraints + `RowVersion` bảo vệ mức hàng cục bộ; chỉ hoãn điều phối giao dịch đồng thời liên hàng (concurrency orchestration chống phantom overlap) sang Mục 8 Ngoài phạm vi cho tầng Application mà không tiền định cơ chế khóa cụ thể; đóng các câu hỏi Q1–Q4 cho phạm vi Batch 2. |
+
+---
+
+## 1. Bối cảnh & Mục tiêu
+
+- Thiết lập phân hệ không gian phân cấp (Spatial Hierarchy) và số hóa cây trồng cho Vườn thành viên HQSCare, cho phép Chủ vườn (`OrchardOwner`) quản lý vùng canh tác (`Zones`), luống cây (`PlantingRows`), vị trí gốc cây cố định (`PlantPositions`) và vòng đời sinh học của từng cây trồng cụ thể (`Plants`) (tuân thủ `GBR-04`, `GBR-13`, `GBR-34`, `GBR-35`, `GBR-36`, `GBR-37`, `GBR-38`, `GBR-39`, `GBR-40`, `UC-033`, `UC-034`, `UC-035`, `UC-036`, `UC-037`, `UC-038`, `UC-039`, `UC-040`).
+- Kế thừa nền tảng đã nghiệm thu tại Đợt 1: Thực thể Vườn thành viên (`MemberOrchards` đã có `Boundary` đa giác SRID 4326) và Giống cây (`Varieties` thuộc `FruitTypes`).
+- Cung cấp mô hình dữ liệu vật lý và các ràng buộc toàn vẹn chuẩn xác làm cơ sở kỹ thuật cho các đợt tiếp theo: Kế hoạch mùa vụ (`CropSeasons` theo Zone + Variety tại Đợt 4), Công việc chăm sóc & Giám sát bất thường (`CareTasks`, `Findings` định vị theo Zone, Row, Plant tại Đợt 5) và Năng suất thu hoạch (`HarvestRecords` theo Zone tại Đợt 6).
+
+---
+
+## 2. Actor & Quyền
+
+| Actor | Quyền hạn được phép trong nghiệp vụ |
+| --- | --- |
+| **Chủ vườn (`OrchardOwner`)** | - Quản lý cấu hình phân vùng (`Zones`), luống cây (`PlantingRows`), vị trí gốc cây (`PlantPositions`) và số hóa cây trồng (`Plants`) của chính vườn mình sở hữu (`MemberOrchard.OwnerId == currentUser.Id`).<br>- Thao tác thay đổi trạng thái cây trồng (`UC-039`) và ghi nhận thay thế cây trồng (`UC-040`). |
+| **Đại diện Hợp tác xã (`CooperativeRepresentative`)** | - Xem cấu hình không gian và số lượng/hiện trạng cây trồng của các Vườn thành viên (Read-only).<br>- **Giới hạn nghiêm ngặt:** KHÔNG được can thiệp chỉnh sửa cấu hình phân vùng, luống cây hay cây trồng của vườn thành viên (`GBR-03`, `GBR-04`). |
+
+**Actor KHÔNG thuộc phạm vi:**
+- Người dùng chưa đăng nhập (Anonymous): Không được xem hay chỉnh sửa bất kỳ dữ liệu nào.
+- Lao động thời vụ (`TemporaryWorker`): Thao tác theo nhiệm vụ chăm sóc/thu hoạch (Đợt 5), không quản lý cấu hình không gian hay danh mục cây trồng.
+- **Ranh giới thực thi:** Tại phạm vi Đợt 2 (Domain & Persistence), quyền hạn actor được phân định ở ranh giới nghiệp vụ; việc phân quyền qua API Controllers/JWT claims được hoãn (deferred) cho feature SPEC độc lập tiếp theo.
+
+---
+
+## 3. Yêu cầu chức năng (EARS)
+
+### Luôn đúng (Ubiquitous)
+- THE hệ thống SHALL quản lý mô hình không gian phân cấp nghiêm ngặt theo 4 cấp: `MemberOrchard → Boundary → Zone → PlantingRow → PlantPosition` (`GBR-34`), không hỗ trợ vị trí tự do ngoài luống (`GBR-35`).
+- THE hệ thống SHALL lưu trữ dữ liệu không gian đa giác vùng (`Zones.ZonePolygon`), đường luống (`PlantingRows.RowLineGeometry`) và toạ độ gốc cây (`PlantPositions.Coordinates`) dưới kiểu dữ liệu SQL Server `geometry` chuẩn SRID 4326 (WGS 84), quy ước toạ độ X = Longitude, Y = Latitude (theo ADR-020).
+- THE hệ thống SHALL ràng buộc mỗi vị trí gốc cây (`PlantPositions`) là một điểm vật lý ổn định ngoài thực địa, giữ nguyên định danh khi cây bị thay thế hoặc kết thúc (`GBR-36`).
+- THE hệ thống SHALL ràng buộc tại mỗi vị trí gốc cây tối đa chỉ có 1 cây ở trạng thái `Active` thông qua Filtered Unique Index `UQ_Plants_ActivePlant_Per_Position` trên `Plants(PlantPositionId) WHERE LifecycleStatus = 'Active'` (`GBR-37`).
+- THE hệ thống SHALL lưu trữ trạng thái sinh học của cây trồng (`Plants.LifecycleStatus`) chỉ phản ánh sự tồn tại của cây (`Active`, `Dead`, `Removed`, `Ended` per `GBR-40`, `conceptual:350`), không lưu bệnh tật hay chăm sóc trên cây; bảo toàn lịch sử cây cũ khi thay thế (`ReplacesPlantId`, `GBR-13`, `GBR-38`).
+- THE hệ thống SHALL sử dụng `RowVersion` làm concurrency token trên cả 4 bảng: `Zones`, `PlantingRows`, `PlantPositions`, `Plants`.
+
+### Theo sự kiện (Event-driven)
+- WHEN tạo mới một Phân vùng (`Zone`), THE hệ thống SHALL kiểm tra `ZonePolygon` là đa giác hợp lệ (`IsValid`, `!IsEmpty`, SRID 4326), nằm trọn vẹn trong ranh giới vườn `MemberOrchard.Boundary` (`UC-034 step 4`), không đè lấn lên các Zone khác trong cùng vườn, và có `ZoneCode` duy nhất trong vườn (`UQ_Zones_MemberOrchard_ZoneCode`).
+- WHEN cập nhật đa giác của một Phân vùng (`ZonePolygon`), THE hệ thống SHALL kiểm tra đa giác sửa đổi nằm trong ranh giới vườn, không đè lấn Zone khác, VÀ bắt buộc phải tiếp tục chứa trọn vẹn toàn bộ các Luống cây hiện hữu (`PlantingRows`) thuộc Zone đó (`UC-034 alt flow 1.1`, `GBR-35`).
+- WHEN tạo mới hoặc sửa đổi một Luống cây (`PlantingRow`), THE hệ thống SHALL kiểm tra `RowLineGeometry` là `LineString` hợp lệ (SRID 4326, tối thiểu 2 điểm), nằm trọn vẹn trong đa giác của Zone (`UC-035 step 4`, `GBR-35`), và có `RowCode` duy nhất trong Zone (`UQ_PlantingRows_Zone_RowCode`).
+- WHEN cập nhật đường luống (`RowLineGeometry`), THE hệ thống SHALL bảo toàn quan hệ thuộc luống (`Row membership`) cho các `PlantPositions` hiện hữu (`UC-035 alt flow 1.1`, `GBR-39`).
+- WHEN tạo mới hoặc hiệu chỉnh toạ độ vị trí gốc cây (`PlantPosition.Coordinates`), THE hệ thống SHALL kiểm tra toạ độ vị trí nằm trong đa giác của Zone chứa luống (`UC-036:464`), `PositionCode` là số nguyên dương duy nhất trong luống (`UQ_PlantPositions_Row_PositionCode`), và giữ nguyên định danh vị trí (`GBR-36`, `GBR-39`).
+- WHEN đăng ký hoặc khởi tạo bản ghi cây trồng (`UC-037`, `conceptual:348`), THE hệ thống SHALL hỗ trợ khởi tạo kỹ thuật thông qua factory `Plant.Create` (mặc định `Active`, `StatusEffectiveDate = PlantingDate`) hoặc `Plant.CreateHistorical` (tiếp nhận `initialStatus` bất kỳ trong bộ 4 trạng thái schema kèm `StatusEffectiveDate` tường minh per Duyệt Navigator 2026-10-22), bảo đảm đủ 3 ràng buộc ngày độc lập: `PlantingDate <= today`, `PlantingDate <= StatusEffectiveDate`, và `StatusEffectiveDate <= today`; bắt buộc có `StatusReason` nếu `initialStatus` khác `Active`.
+- WHEN ghi nhận kết thúc cây trồng (`UC-039`), THE hệ thống SHALL yêu cầu cây đang ở trạng thái `Active`, chuyển sang trạng thái kết thúc (`Dead`, `Removed` hoặc `Ended` - các trạng thái terminal per `conceptual:350`; `Ended` là nhãn terminal theo schema, diễn giải nghiệp vụ chi tiết và nhãn UI được hoãn ra Mục 8 Ngoài phạm vi per Duyệt Navigator 2026-10-22), cập nhật `StatusEffectiveDate >= PlantingDate` và `<= today`, bắt buộc có `StatusReason` hợp lệ, giải phóng vị trí gốc cây cho cây mới (`GBR-37`).
+- WHEN ghi nhận thay thế cây trồng (`Record Plant Replacement` `UC-040`, `GBR-38`):
+  - Phân nhánh cây cũ đang Active (`UC-040 Normal Flow`, `UC-039`): THE hệ thống SHALL kết thúc cây cũ sang `Removed`/`Ended` (bắt buộc có `StatusEffectiveDate` và `StatusReason`), bảo toàn bản ghi cây cũ; tạo cây mới tại cùng vị trí, liên kết `ReplacesPlantId = oldPlant.Id`, có `PlantingDate >= oldPlant.StatusEffectiveDate` và `<= today`.
+  - Phân nhánh cây cũ đã ở trạng thái terminal từ trước (`Dead`/`Removed`/`Ended` per `UC-040 alt flow 1.1`): THE hệ thống SHALL KHÔNG kết thúc lại cây cũ, giữ nguyên trạng thái/ngày/lý do lịch sử của cây cũ; chỉ tạo cây mới tại cùng vị trí, liên kết `ReplacesPlantId = oldPlant.Id`, có `PlantingDate >= oldPlant.StatusEffectiveDate` của cây cũ và `<= today`.
+
+### Theo trạng thái (State-driven)
+- WHILE cây đang ở trạng thái terminal (`Dead`, `Removed`, `Ended`), THE hệ thống SHALL ngăn chặn mọi hành vi thay đổi trạng thái, cập nhật ngày kết thúc hoặc lý do kết thúc của bản ghi cây này (`conceptual:350`, `GBR-13`, `GBR-38`).
+- WHILE một Luống cây (`PlantingRow`) đã có vị trí gắn cây (`PlantPositions` có cây trồng), THE hệ thống SHALL ngăn chặn hành vi sinh lại (regenerate) toàn bộ vị trí của luống (`UC-036 alt flow 4.2`, `GBR-36`).
+
+### Xử lý lỗi & edge case (Unwanted)
+- WHERE đa giác vùng nằm ngoài ranh giới vườn hoặc đè lấn Zone khác trong cùng vườn, THE hệ thống SHALL từ chối lưu dữ liệu (`UC-034 alt flow 4`).
+- WHERE đa giác vùng cập nhật làm rơi bất kỳ Luống cây hiện hữu (`PlantingRows`) ra ngoài vùng, THE hệ thống SHALL từ chối lưu dữ liệu (`UC-034 alt flow 1.1, step 4.4`, `GBR-35`).
+- WHERE có yêu cầu xóa Phân vùng (`Zone`) nhưng Zone vẫn còn Luống cây hoặc có bất kỳ lịch sử liên kết nào, THE hệ thống SHALL từ chối yêu cầu xóa ở tầng nghiệp vụ (`GBR-13`, `UC-034 alt flow 1.2`).
+- WHERE đường luống nằm ngoài đa giác Zone hoặc có dưới 2 điểm, THE hệ thống SHALL từ chối lưu dữ liệu (`UC-035 step 4`).
+- WHERE có yêu cầu xóa Luống cây (`PlantingRow`) nhưng Luống vẫn còn Vị trí cây (`PlantPositions`) hoặc có lịch sử, THE hệ thống SHALL từ chối yêu cầu xóa ở tầng nghiệp vụ (`GBR-13`, `GBR-35`, `UC-035 alt flow 1.2`).
+- WHERE toạ độ gốc cây (`PlantPositions.Coordinates`) nằm ngoài đa giác Zone chứa luống, THE hệ thống SHALL từ chối lưu dữ liệu (`UC-036 alt flow 4.3`).
+- WHERE `PositionCode` nhỏ hơn hoặc bằng 0, THE hệ thống SHALL từ chối thao tác (chặn bởi Domain invariant và SQL Server CHECK `CK_PlantPositions_PositionCode_Positive`).
+- WHERE `PlantingDate` trong tương lai, hoặc `StatusEffectiveDate < PlantingDate`, hoặc `StatusEffectiveDate` trong tương lai, THE hệ thống SHALL từ chối thao tác (`UC-037 alt 4.2`, `UC-039 alt 4.2`).
+- WHERE kết thúc cây trồng nhưng thiếu `StatusReason`, THE hệ thống SHALL từ chối thao tác (`UC-039 step 4.1`, `GBR-13`).
+- WHERE cố gắng tạo hoặc kích hoạt bản ghi cây `Active` thứ hai tại cùng một vị trí gốc cây, THE hệ thống SHALL bị chặn đứng bởi Filtered Unique Index `UQ_Plants_ActivePlant_Per_Position` ở mức cơ sở dữ liệu (`GBR-37`).
+- *(Lưu ý: Việc định nghĩa mã lỗi chi tiết và ánh xạ HTTP ProblemDetails được hoãn (deferred) cho Feature SPEC độc lập tầng Application/API; không tự tiện phát sinh mã lỗi hay mã HTTP mới khi chưa có use case API)*.
+
+---
+
+## 4. Yêu cầu phi chức năng
+
+- **Thời gian phản hồi & Hiệu năng:** Chưa chốt KPI cụ thể cho phạm vi Domain/persistence này (chưa có mô hình tải/dataset chuẩn/môi trường đo được duyệt); không tự đặt ngưỡng thời gian phản hồi cho các thao tác xác thực hình học.
+- **Toàn vẹn đồng thời (Concurrency):** Sử dụng `RowVersion` (`rowversion` / `byte[]`) trên cả 4 bảng (`Zones`, `PlantingRows`, `PlantPositions`, `Plants`) để kiểm soát đồng thời lạc quan (Optimistic Concurrency) mức hàng đơn lẻ. Các kiểm tra logic/hình học liên hàng (tiền kiểm đa giác, quan hệ chứa) được thực thi trong Batch 2 qua logic nghiệp vụ và các AC hiện hành; việc bảo đảm đồng thời (orchestration giao dịch chống phantom overlap liên hàng/liên bảng) được hoãn (deferred) cho tầng Application theo ranh giới đã chốt tại Mục 8 và Mục 9.
+- **Hệ quy chiếu & Độ chính xác không gian (ADR-020):** Kiểu dữ liệu `geometry` SQL Server với SRID 4326. Không dùng trực tiếp các hàm `STArea()` / `STDistance()` làm số đo mét / mét vuông do SRID 4326 trên kiểu geometry trả về đơn vị độ (ADR-020).
+- **Audit & Bảo toàn lịch sử:** Ghi nhận chủ động biến động dữ liệu thay cây và kết thúc cây trong cùng database transaction của Unit of Work (`GBR-13`, `GBR-38`, ADR-021). Không dùng cờ xoá mềm `IsDeleted` (GBR-11, Quyết định 5).
+
+---
+
+## 5. Dữ liệu
+
+### Bảng `Zones`
+- `Id`: `uniqueidentifier`, PK, NOT NULL
+- `MemberOrchardId`: `uniqueidentifier`, FK trỏ `MemberOrchards(Id)`, NOT NULL, `ON DELETE RESTRICT`
+- `ZoneCode`: `varchar(50)`, NOT NULL
+- `ZoneName`: `nvarchar(100)`, NOT NULL
+- `ZonePolygon`: `geometry` (Polygon SRID 4326), NOT NULL
+- `RowVersion`: `rowversion`, NOT NULL
+- Ràng buộc & Chỉ mục:
+  - `UQ_Zones_MemberOrchard_ZoneCode` on `(MemberOrchardId, ZoneCode)`
+  - FK Index: `IX_Zones_MemberOrchardId` on `(MemberOrchardId)`
+  - Spatial Index: `SI_Zones_ZonePolygon` trên `ZonePolygon` (ADR-020:35–37; cấu hình `BOUNDING_BOX = (xmin = 102.0, ymin = 8.0, xmax = 110.0, ymax = 24.0)` đã được Navigator duyệt kỹ thuật theo Duyệt 2026-10-22)
+
+### Bảng `PlantingRows`
+- `Id`: `uniqueidentifier`, PK, NOT NULL
+- `ZoneId`: `uniqueidentifier`, FK trỏ `Zones(Id)`, NOT NULL, `ON DELETE CASCADE`
+- `RowCode`: `varchar(50)`, NOT NULL
+- `RowName`: `nvarchar(100)`, NOT NULL
+- `RowLineGeometry`: `geometry` (LineString SRID 4326), NOT NULL
+- `RowVersion`: `rowversion`, NOT NULL
+- Ràng buộc & Chỉ mục:
+  - `UQ_PlantingRows_Zone_RowCode` on `(ZoneId, RowCode)`
+  - FK Index: `IX_PlantingRows_ZoneId` on `(ZoneId)`
+  - Spatial Index cho `RowLineGeometry`: Hoãn lại (deferred) theo ADR-020:35–37 và Duyệt Navigator 2026-10-22 (ghi nhận tại Mục 8 Ngoài phạm vi)
+
+### Bảng `PlantPositions`
+- `Id`: `uniqueidentifier`, PK, NOT NULL
+- `PlantingRowId`: `uniqueidentifier`, FK trỏ `PlantingRows(Id)`, NOT NULL, `ON DELETE CASCADE`
+- `PositionCode`: `int`, NOT NULL
+- `Coordinates`: `geometry` (Point SRID 4326), NOT NULL
+- `RowVersion`: `rowversion`, NOT NULL
+- Ràng buộc & Chỉ mục:
+  - `UQ_PlantPositions_Row_PositionCode` on `(PlantingRowId, PositionCode)`
+  - CHECK: `CK_PlantPositions_PositionCode_Positive` (`PositionCode > 0`)
+  - FK Index: `IX_PlantPositions_PlantingRowId` on `(PlantingRowId)`
+  - Spatial Index cho `Coordinates`: Hoãn lại (deferred) theo ADR-020:35–37 và Duyệt Navigator 2026-10-22 (ghi nhận tại Mục 8 Ngoài phạm vi)
+
+### Bảng `Plants`
+- `Id`: `uniqueidentifier`, PK, NOT NULL
+- `PlantPositionId`: `uniqueidentifier`, FK trỏ `PlantPositions(Id)`, NOT NULL, `ON DELETE RESTRICT`
+- `VarietyId`: `uniqueidentifier`, FK trỏ `Varieties(Id)`, NOT NULL, `ON DELETE RESTRICT`
+- `PlantingDate`: `date`, NOT NULL
+- `LifecycleStatus`: `varchar(20)`, NOT NULL, default `'Active'`
+- `StatusEffectiveDate`: `date`, NOT NULL
+- `StatusReason`: `nvarchar(500)`, NULL
+- `Notes`: `nvarchar(500)`, NULL
+- `ReplacesPlantId`: `uniqueidentifier`, NULL, FK trỏ `Plants(Id)`, `ON DELETE NO ACTION` (vật lý database); giải phóng liên kết tự động qua EF Core `ClientSetNull` khi các dependents được theo dõi (tracked) trong ChangeTracker; không bảo đảm xóa vật lý qua raw SQL khi có dependents tham chiếu
+- `RowVersion`: `rowversion`, NOT NULL
+- Ràng buộc & Chỉ mục:
+  - Filtered Unique Index: `UQ_Plants_ActivePlant_Per_Position` on `(PlantPositionId) WHERE LifecycleStatus = 'Active'`
+  - CHECK: `CK_Plants_LifecycleStatus` (`LifecycleStatus IN ('Active', 'Dead', 'Removed', 'Ended')`)
+  - FK Indexes: `IX_Plants_PlantPositionId`, `IX_Plants_VarietyId`, `IX_Plants_ReplacesPlantId`
+
+---
+
+## 6. Sơ đồ trạng thái
+
+```text
+       [Active] ─────── Chết / Dead (UC-039) ───────────────► [Dead] (Terminal)
+           │
+           ├─────────── Chặt bỏ, nhổ bỏ / Removed (UC-039) ─► [Removed] (Terminal)
+           │
+           └─────────── Chuyển Ended (UC-039) ──────────────► [Ended] (Terminal)
+```
+
+**Chuyển trạng thái HỢP LỆ:**
+- Khởi tạo → Khởi tạo kỹ thuật thông qua factory `Plant.Create` (mặc định `Active`, ngày hiệu lực bằng ngày trồng) hoặc `Plant.CreateHistorical` (tiếp nhận `initialStatus` bất kỳ trong bộ 4 trạng thái kèm ngày hiệu lực tường minh per Duyệt Navigator 2026-10-22).
+- `Active` → `Dead`: Khi cây chết (chuyển sang trạng thái terminal `Dead` theo `UC-039`).
+- `Active` → `Removed`: Khi cây bị chặt bỏ, đào bỏ (chuyển sang trạng thái terminal `Removed` theo `UC-039`).
+- `Active` → `Ended`: Chuyển sang trạng thái terminal `Ended` theo `UC-039` (bắt buộc có `StatusReason`; `Ended` là nhãn terminal theo schema, diễn giải nghiệp vụ chi tiết và nhãn UI được hoãn ra Mục 8 Ngoài phạm vi theo Duyệt Navigator 2026-10-22).
+
+**Chuyển trạng thái CẤM:**
+- `Dead` / `Removed` / `Ended` → `Active` (Trạng thái kết thúc là bất biến - terminal per `conceptual:350`).
+- Thay đổi trạng thái giữa các trạng thái terminal (ví dụ `Dead` → `Removed` hoặc `Ended` → `Removed` là CẤM).
+- Kết thúc lại bản ghi cây đã ở trạng thái terminal trong quy trình thay thế cây (`UC-040 alt flow 1.1`).
+
+**Quy trình Thay thế Cây Trồng (`Record Plant Replacement` `UC-040`, `GBR-38`):**
+- **Nhánh 1 — Cây cũ đang `Active` (`UC-040 Normal Flow`, `UC-039`):**
+  - Cây cũ chuyển trạng thái từ `Active` sang trạng thái kết thúc (`Removed` hoặc `Ended` - terminal per `conceptual:350`), cập nhật `StatusEffectiveDate`, `StatusReason` bắt buộc; toàn bộ bản ghi cây cũ được bảo toàn lịch sử, không bị ghi đè (`GBR-13`).
+  - Cây mới được tạo tại cùng `PlantPositionId`, liên kết `ReplacesPlantId = oldPlant.Id`, có `PlantingDate >= oldPlant.StatusEffectiveDate` và `<= today`, khởi tạo `LifecycleStatus = 'Active'`.
+- **Nhánh 2 — Cây cũ ĐÃ ở trạng thái terminal từ trước (`Dead`, `Removed`, `Ended` per `UC-040 alt flow 1.1`, `uc-specifications.md:510–512`):**
+  - Vị trí `PlantPosition` hiện tại không có cây Active.
+  - **TUYỆT ĐỐI KHÔNG kết thúc lại cây cũ, không đổi trạng thái đã terminal của cây cũ, không ghi đè và không cập nhật lại `StatusEffectiveDate` hay `StatusReason` lịch sử của cây cũ.**
+  - Cây mới được tạo tại vị trí `PlantPositionId` này, liên kết `ReplacesPlantId = oldPlant.Id`, có `PlantingDate >= oldPlant.StatusEffectiveDate` (ngày kết thúc của cây cũ) và `<= today`, khởi tạo `LifecycleStatus = 'Active'`.
+
+**Bất biến (luôn đúng ở mọi trạng thái):**
+1. Tại mỗi `PlantPositionId`, tại mọi thời điểm tối đa chỉ có 1 bản ghi cây ở trạng thái `Active` (`GBR-37`).
+2. Khi thay cây, bản ghi cây cũ luôn được bảo toàn lịch sử nguyên vẹn, không bị xóa hay ghi đè (`GBR-13`, `GBR-38`).
+
+---
+
+## 7. Tiêu chí nghiệm thu (Phạm vi Domain & Persistence Đợt 2)
+
+- [ ] TC-01: Entity `Zone` xác thực `ZonePolygon` là NTS `Polygon` hợp lệ, SRID 4326. `ZoneCode` chuẩn hóa in hoa, duy nhất trong vườn.
+- [ ] TC-02: Cập nhật `ZonePolygon` từ chối nếu đa giác mới không chứa toàn bộ `PlantingRows` hiện hữu của Zone (`UC-034 alt 1.1`, `GBR-35`).
+- [ ] TC-03: Xóa `Zone` bị từ chối ở tầng nghiệp vụ khi Zone còn `PlantingRows` hoặc có bất kỳ lịch sử liên kết nào (`GBR-13`, `UC-034 alt 1.2`).
+- [ ] TC-04: Entity `PlantingRow` xác thực `RowLineGeometry` là `LineString` hợp lệ, SRID 4326, tối thiểu 2 điểm. `RowCode` chuẩn hóa in hoa, duy nhất trong Zone.
+- [ ] TC-05: Cập nhật `RowLineGeometry` bảo toàn `Row membership` cho các `PlantPositions` hiện hữu (`UC-035 alt 1.1`, `GBR-39`). Xóa Row bị từ chối ở tầng nghiệp vụ khi còn `PlantPositions` (`GBR-13`, `GBR-35`).
+- [ ] TC-06: Entity `PlantPosition` xác thực `PositionCode` kiểu int dương (`PositionCode > 0`), toạ độ `Coordinates` là Point SRID 4326. Định danh vị trí ổn định khi cây bị thay thế (`GBR-36`).
+- [ ] TC-07: Entity `Plant` xác thực `PlantingDate <= today`, `StatusEffectiveDate >= PlantingDate` và `<= today`. Khởi tạo mặc định `LifecycleStatus = 'Active'`.
+- [ ] TC-08: Thay cây khi cây cũ Active: Chuyển cây cũ sang `Removed`/`Ended`, cập nhật `StatusEffectiveDate` và `StatusReason`, giữ nguyên bản ghi; tạo cây mới liên kết `ReplacesPlantId = oldPlant.Id`, có `PlantingDate >= oldPlant.StatusEffectiveDate` và `<= today` (`UC-040`, `GBR-38`).
+- [ ] TC-09: Thay cây khi cây cũ đã terminal (`Dead`/`Removed`/`Ended`): Không kết thúc lại cây cũ, giữ nguyên trạng thái/ngày/lý do cũ; chỉ tạo cây mới liên kết `ReplacesPlantId = oldPlant.Id`, có `PlantingDate >= oldPlant.StatusEffectiveDate` của cây cũ (`UC-040 alt flow 1.1`).
+- [ ] TC-10: Filtered Unique Index `UQ_Plants_ActivePlant_Per_Position` trên SQL Server cho phép nhiều bản ghi cây kết thúc (`Dead`/`Removed`/`Ended`) tại cùng một vị trí, nhưng chặn đứng ngay lập tức nếu chèn bản ghi cây thứ hai ở trạng thái `Active` (`GBR-37`).
+- [ ] TC-11: Cấu hình ánh xạ EF Core 4 bảng khớp schema 4.5; Composite Unique Constraints trên `(MemberOrchardId, ZoneCode)`, `(ZoneId, RowCode)`, `(PlantingRowId, PositionCode)` hoạt động chính xác.
+- [ ] TC-12: Khóa ngoại CASCADE vật lý từ Zone sang Row và Position; RESTRICT vật lý từ MemberOrchard sang Zone, Variety sang Plant, PlantPosition sang Plant; NO ACTION vật lý trên self-referencing FK `ReplacesPlantId` hoạt động chính xác trên SQL Server (bảo toàn tính toàn vẹn khi có cây tham chiếu; giải phóng liên kết tự động qua EF Core `ClientSetNull` khi các dependents được theo dõi trong ChangeTracker).
+- [ ] TC-13: Spatial Index cho `Zones.ZonePolygon` theo ADR-020 được thiết lập qua migration tường minh kèm cấu hình Bounding Box `(xmin = 102.0, ymin = 8.0, xmax = 110.0, ymax = 24.0)` đã được Navigator duyệt kỹ thuật.
+
+---
+
+## 8. Ngoài phạm vi (Out of Scope)
+
+- KHÔNG tạo REST API Controllers, Endpoints hay Route HTTP cho phân hệ không gian vườn trong Đợt 2 — Lý do: Đợt 2 chỉ tập trung phạm vi cốt lõi Domain Model & Persistence (theo Mục 5.2 kế hoạch tổng thể); các API sẽ được xây dựng theo Feature SPEC độc lập tiếp theo.
+- KHÔNG khai báo Command / Query MediatR, DTOs hay AutoMapper cho `UC-033` đến `UC-044` trong Đợt 2 — Lý do: Hoãn (deferred) cho tầng Application của các đợt phát triển tính năng use case.
+- KHÔNG thay đổi hợp đồng API hiện hành, không cập nhật `openapi.json` hay `API-CHANGELOG.md` — Lý do: Đợt 2 chưa mở public contract mới.
+- KHÔNG hiện thực thuật toán nội suy toạ độ cây tự động dọc theo đường luống (`UC-036 step 4`) — Lý do: Tách thuật toán trắc địa/hình học ra khỏi phạm vi schema/persistence, chuyển sang tầng Application service khi use case `UC-036` được triển khai.
+- KHÔNG xây dựng truy vấn GeoJSON bản đồ, tổng hợp không gian (`UC-041–UC-044`) hay tích hợp Frontend Map UI — Lý do: Thuộc phân hệ giao diện người dùng và báo cáo bản đồ ở đợt sau.
+- KHÔNG sửa đổi mã nguồn Đợt 1 (`src/Domain/Entities/MemberOrchard.cs`) để kiểm tra `MemberOrchard.Boundary` chứa mọi Zone (`UC-033:428`) — Lý do: Đợt 1 đã nghiệm thu, nghĩa vụ kiểm tra Boundary mới chứa mọi Zone được hoãn (deferred) để thực hiện tại Application layer khi use case `UC-033` được triển khai.
+- KHÔNG tự ý thay đổi cấu hình khóa ngoại vật lý (FK) hay đổi cơ chế cascading đã được phê duyệt tại mô hình 4.5.
+- KHÔNG xây dựng cơ chế giao dịch đồng thời liên hàng/liên bảng (concurrency orchestration chống race condition / phantom overlap) cho kiểm tra topology trong Đợt 2 (hoãn từ Q3 per Duyệt Navigator 2026-10-22) — Lý do: Batch 2 giữ nguyên toàn bộ các quy tắc tiền kiểm / logic hình học (Zone nằm trong ranh giới vườn, Row nằm trong Zone, Position nằm trong Zone, các Zone không đè lấn nhau theo các AC hiện hành) và bảo vệ xung đột cập nhật cùng hàng qua `RowVersion` + CHECK constraints đơn hàng. Nghĩa vụ điều phối giao dịch (orchestration) bảo đảm đồng thời chống xung đột chèn đè chéo liên hàng (phantom overlap giữa các giao dịch độc lập) được hoãn (deferred) cho tầng Application khi triển khai CQRS Command Handlers; không tiền định một cơ chế khóa cụ thể (như khóa theo MemberOrchardId hay Serializable) khi chưa được duyệt/kiểm chứng.
+- KHÔNG định nghĩa diễn giải nghiệp vụ chi tiết, nhãn UI, phân loại lý do kết thúc hay xây dựng wizard/import UI cho trạng thái `Ended` trong Đợt 2 (hoãn từ Q2 per Duyệt Navigator 2026-10-22) — Lý do: Batch 2 lưu giữ nhãn terminal schema `Ended` (bắt buộc có `StatusReason`) và cung cấp 2 factory methods kỹ thuật (`Plant.Create` và `Plant.CreateHistorical`); việc phân loại chi tiết nguyên nhân, diễn giải nghiệp vụ sâu hay wizard giao diện thuộc phạm vi use case ở tầng Application và sẽ được xem xét nếu có yêu cầu trong các feature tương ứng.
+- KHÔNG đánh spatial index cho `PlantingRows.RowLineGeometry` và `PlantPositions.Coordinates` trong Đợt 2 (hoãn từ Q4 per Duyệt Navigator 2026-10-22) — Lý do: Tuân thủ nghiêm ngặt phạm vi phê duyệt của ADR-020:35–37, chỉ thiết lập 2 spatial index trên đa giác (`Zones.ZonePolygon` và `MemberOrchards.Boundary`). Việc đánh index bổ sung cho LineString và Point sẽ được đánh giá lại khi có dữ liệu thật, mô hình tải và benchmark thực tế.
+- KHÔNG xây dựng CQRS Handlers hay API Controllers cho Thực thể `Plant` trong Đợt 2 (hoãn từ Q1 per Duyệt Navigator 2026-10-22) — Lý do: Batch 2 định vị `Plant` là Aggregate Root độc lập có `IPlantRepository` riêng để phục vụ schema, mapping và migration; toàn bộ use case logic và endpoint quản lý cây trồng được hoãn sang các Feature SPEC độc lập tiếp theo.
+
+---
+
+## 9. Câu hỏi chưa giải quyết (Open Questions — Đã chốt cho phạm vi Batch 2)
+
+> ℹ️ **Hiện trạng xem xét & Quyết định kỹ thuật (Duyệt Navigator 2026-10-22):**  
+> Căn cứ chỉ đạo ưu tiên hoàn tất Batch 2 của Người dùng ("Hiện tại cứ cho làm hết batch 2 đi") và quyết định kỹ thuật tại Duyệt Navigator ngày 2026-10-22 (`BE-domain-batch2-decisions-2026-10-22.md`), toàn bộ 4 nhóm câu hỏi (Q1–Q4) dưới đây **ĐÃ ĐƯỢC CHỐT CHO PHẠM VI BATCH 2** (Domain Model & Persistence scaffold). Toàn bộ các nghĩa vụ, nghiệp vụ chi tiết hay cơ chế đồng thời vượt ngoài phạm vi scaffold đã được chuyển giao vào Mục 8 Ngoài phạm vi (Out of Scope). Tài liệu SPEC giữ trạng thái `DRAFT` (version `0.1`) chờ Navigator review bản ghi live trước khi cấp quyền triển khai chính thức.
+
+- [x] **Q1: Ranh giới Aggregate Root của Thực thể `Plant` (ĐÃ CHỐT CHO PHẠM VI BATCH 2):**
+  - *Quyết định kỹ thuật (Duyệt Navigator 2026-10-22):*
+    - Định vị `Plant` là một **Aggregate Root độc lập** (`BaseEntity<Guid>`) có `IPlantRepository` riêng để quản lý invariants vòng đời và thay thế cây độc lập với cụm `Zone`. `PlantPosition` chỉ đóng vai trò tọa độ cố định gắn với Luống.
+    - Không nhận triệt tiêu mọi concurrency conflict; thao tác thay thế cây (`ReplacePlant`) giữa 2 bản ghi cây cũ và cây mới bắt buộc phải bảo đảm tính nguyên tử giao dịch (transactional atomicity) trong cùng một Unit of Work.
+    - Toàn bộ CQRS Command/Query Handlers và API Controllers của `Plant` được hoãn ra Mục 8 Ngoài phạm vi (Out of Scope).
+  - *Căn cứ:* Clean Architecture (ADR-001, ADR-001b, ADR-014), `conceptual:346–351`, `GBR-36`, `GBR-40`, Duyệt Navigator 2026-10-22.
+
+- [x] **Q2: Khởi tạo Kỹ thuật 2 Factory, Invariant Ngày và Nhãn Terminal `Ended` của `Plant` (ĐÃ CHỐT CHO PHẠM VI BATCH 2):**
+  - *Quyết định kỹ thuật (Duyệt Navigator 2026-10-22):*
+    - **Hai factory methods nội bộ Domain Entity `Plant`:** Duyệt 2 factory methods kỹ thuật như lựa chọn tổ chức API nội bộ Domain (không mở use case/API mới):
+      1. `Plant.Create(...)`: Mặc định `LifecycleStatus = Active`, `StatusEffectiveDate = PlantingDate`, bảo đảm `PlantingDate <= today`.
+      2. `Plant.CreateHistorical(...)`: Tiếp nhận `initialStatus` bất kỳ trong bộ 4 trạng thái schema (`Active`, `Dead`, `Removed`, `Ended`), cho phép `StatusEffectiveDate` tường minh khác ngày trồng; bắt buộc có `StatusReason` nếu `initialStatus != Active`.
+    - **Ràng buộc ngày độc lập:** Cả hai factory methods bắt buộc tuân thủ 3 ràng buộc ngày độc lập: `PlantingDate <= today`, `PlantingDate <= StatusEffectiveDate`, và `StatusEffectiveDate <= today`. Trạng thái ngoài bộ 4 bị từ chối.
+    - **Nhãn Terminal `Ended`:** Giữ nguyên enum 4 trạng thái theo schema 4.5 (`Active`, `Dead`, `Removed`, `Ended`); `Ended` là nhãn terminal theo schema, chuyển sang `Ended` bắt buộc có `StatusReason`. Không đồng nhất `Ended` với "ngưng theo dõi", không tự diễn giải nguyên nhân tự nhiên, không cho phép chuyển từ terminal sang Active hoặc giữa các terminal.
+    - Diễn giải nghiệp vụ chi tiết, nhãn UI và phân loại lý do `Ended` được chuyển giao ra Mục 8 Ngoài phạm vi (Out of Scope).
+  - *Căn cứ:* Mô hình vật lý 4.5:396, `conceptual:348`, `conceptual:350`, `uc-specifications.md:473–476,498–500,510–512`, Duyệt Navigator 2026-10-22.
+
+- [x] **Q3: Cơ chế Bảo đảm Toàn vẹn Concurrency cho Topology Liên hàng / Liên bảng (ĐÃ CHỐT CHO PHẠM VI BATCH 2):**
+  - *Quyết định kỹ thuật (Duyệt Navigator 2026-10-22):*
+    - **Ranh giới bảo vệ Batch 2:** Giữ nguyên các quy tắc tiền kiểm / logic hình học và các tiêu chí nghiệm thu hiện có của Batch 2 (`Zone` nằm trong `MemberOrchard.Boundary`, `PlantingRow` nằm trong `ZonePolygon`, `PlantPosition` nằm trong `ZonePolygon`, các `Zone` không đè lấn nhau theo TC-01, TC-02, TC-04, TC-05, TC-06). CHECK constraints SQL Server đơn hàng bảo đảm tính hợp lệ hình học cục bộ (`STIsValid() == 1`, `STSrid == 4326`, `PositionCode > 0`). Cột `RowVersion` (Timestamp) cấu hình trên toàn bộ các bảng không gian (`MemberOrchards`, `Zones`, `PlantingRows`, `PlantPositions`) để kiểm soát xung đột cập nhật cạnh tranh trên cùng một bản ghi (lost update prevention).
+    - **Giới hạn bảo vệ của RowVersion:** Xác nhận rõ `RowVersion` KHÔNG bảo vệ được race condition giữa hai transaction chèn chéo liên hàng (phantom overlap: 2 transaction cùng đọc tập Zone cũ, cùng thấy không overlap, rồi cùng commit chèn 2 Zone có Id khác nhau đè lấn nhau; `RowVersion` không xung đột vì là 2 hàng độc lập).
+    - **Nghĩa vụ hoãn lại (Deferred):** Đóng câu hỏi cho **phạm vi Batch 2**. Chỉ hoãn việc điều phối giao dịch bảo đảm đồng thời liên hàng/liên bảng (concurrency orchestration chống phantom overlap) vào Mục 8 Ngoài phạm vi (Out of Scope) cho tầng Application khi triển khai CQRS Command Handlers; không đưa các quy tắc tiền kiểm hình học ra ngoài phạm vi Batch 2, và không tiền định một cơ chế khóa cụ thể (như khóa theo MemberOrchardId hay Serializable) khi chưa được duyệt/kiểm chứng.
+  - *Căn cứ:* ADR-020, `sqlserver.md`, `GBR-34`, `GBR-35`, `GBR-39`, `UC-033–036`, Duyệt Navigator 2026-10-22.
+
+- [x] **Q4: Phạm vi Spatial Index Bổ sung và Cấu hình Bounding Box SQL Server (ĐÃ CHỐT CHO PHẠM VI BATCH 2):**
+  - *Quyết định kỹ thuật (Duyệt Navigator 2026-10-22):*
+    - **Phạm vi Spatial Index:** Tuân thủ nghiêm ngặt ADR-020:35–37, chỉ tạo 2 Spatial Indexes trên đa giác:
+      1. `SI_Zones_ZonePolygon` trên `Zones(ZonePolygon)`.
+      2. (Nếu migration Đợt 1 chưa tạo) `SI_MemberOrchards_Boundary` trên `MemberOrchards(Boundary)` (sử dụng tên cột live `Boundary` trong codebase).
+      - Hoãn lại (deferred) spatial index cho `PlantingRows.RowLineGeometry` và `PlantPositions.Coordinates` vào Mục 8 Ngoài phạm vi.
+    - **Cấu hình Bounding Box đã duyệt:** `BOUNDING_BOX = (xmin = 102.0, ymin = 8.0, xmax = 110.0, ymax = 24.0)` theo quy ước ứng dụng `X = Longitude, Y = Latitude`.
+    - **Căn cứ số liệu & Suy luận kỹ thuật (ghi tách biệt rõ ràng):**
+      - *Nguồn công khai:* Trang chuẩn EPSG https://epsg.io/4756 (VN-2000, area of use: "Vietnam - onshore") công bố WGS84 bounds: **west=102.14, south=8.33, east=109.53, north=23.4**. Đây là bounding rectangle phạm vi sử dụng CRS trên đất liền, không phải khảo sát ranh giới lãnh thổ chi tiết hay phạm vi HTX.
+      - *Phép làm tròn kỹ thuật của Navigator:* Navigator chọn làm tròn bảo thủ ra ngoài từng cận tới độ nguyên: `floor(102.14) = 102`, `floor(8.33) = 8`, `ceil(109.53) = 110`, `ceil(23.4) = 24`. Đây là quyết định kỹ thuật của Navigator cho cấu hình index bảo thủ giai đoạn scaffold, không phải 4 số do EPSG hay người dùng chỉ định cho HQSCare.
+      - *Bối cảnh địa bàn tham chiếu:* Dựa trên thông tin nền dự án (Hoa Quả Sơn – Nhà vườn Hữu Luật, TDP Bồng Xẻ, phường Chũ, Bắc Ninh, vùng Lục Ngạn cũ / HTX Thanh Hải), việc sử dụng vùng tham chiếu rộng hơn địa bàn Chũ giúp ứng dụng có cấu hình index bao quát mà không phải tự suy đoán box hẹp từ địa chỉ một nhà vườn khi chưa có polygons thực tế.
+      - *Không chuyển hệ tọa độ:* Dữ liệu HQSCare vẫn lưu trữ theo kiểu `geometry` **SRID 4326**, `X = Longitude, Y = Latitude` theo ADR-020. Không gán SRID 4756 hay thêm chuyển đổi VN-2000.
+      - *Bản chất Bounding Box & Cơ chế Cell 0:* Bounding Box là không gian hữu hạn phân mảnh lưới của spatial index (`GEOMETRY_GRID`), **KHÔNG phải là CHECK constraint hay validation nghiệp vụ** cấm dữ liệu ngoài box. Dữ liệu ngoài box được SQL Server đưa vào root cell (cell 0), có độ phân giải và khả năng lọc thô hơn; optimizer tự quyết định sử dụng index theo cost. Không nhận box bao phủ toàn lãnh thổ/biển đảo hay ranh giới HTX; không cam kết hiệu năng khi chưa có benchmark.
+    - **Cú pháp DDL migration chính thức:**
+      ```sql
+      CREATE SPATIAL INDEX [SI_Zones_ZonePolygon] ON [Zones]([ZonePolygon])
+      USING GEOMETRY_GRID
+      WITH (
+          BOUNDING_BOX = (xmin = 102.0, ymin = 8.0, xmax = 110.0, ymax = 24.0),
+          GRIDS = (LEVEL_1 = MEDIUM, LEVEL_2 = MEDIUM, LEVEL_3 = MEDIUM, LEVEL_4 = MEDIUM),
+          CELLS_PER_OBJECT = 16
+      );
+      ```
+      Cú pháp Rollback (Down):
+      ```sql
+      DROP INDEX [SI_Zones_ZonePolygon] ON [Zones];
+      ```
+  - *Căn cứ:* ADR-020:35–37, Microsoft Learn Spatial Indexes Overview, EPSG:4756 WGS84 bounds, Duyệt Navigator 2026-10-22.
+
+---
+
+## Trước khi chuyển sang APPROVED
+
+- [x] Đã chạy AI review: Đã review qua các đợt W1–W4, P1–P4, quyết định Q1–Q4 và F1 bởi Navigator (2026-10-22).
+- [x] Mọi issue AI tìm ra đã được xử lý hoặc ghi vào Out of Scope (xử lý W1–W4, P1–P4, F1 và chuyển nghĩa vụ deferred vào Mục 8).
+- [x] Không còn từ mơ hồ: "nhanh", "hợp lý", "thân thiện", "phù hợp"
+- [x] Không còn Câu hỏi chưa giải quyết (Q1–Q4 đã đóng cho phạm vi Batch 2 per Duyệt Navigator 2026-10-22).
+- [x] Có người review ngoài tác giả (Navigator review độc lập: `BE-domain-batch2-topology-acceptance-2026-10-22.md`).
+- [x] Đổi Status → APPROVED, tăng version lên 1.0.0 (chưa commit do chính sách cấm Git trong phiên).

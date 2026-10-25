@@ -14,6 +14,73 @@
 
 ## [Chưa phát hành]
 
+- ➕ **ADDED** Bổ sung 28 mã lỗi Domain Đợt 4 (Quy trình mẫu & Kế hoạch mùa vụ thực tế - `feat-crop-season`) vào `x-error-catalog` trong `openapi.json` theo ADR-003, ADR-016, ADR-017 và Task T-20261020-domain-model-persistence:
+  - **Danh mục mã lỗi Domain mới**: Bổ sung 28 mã lỗi chuẩn hoá có `[ErrorMetadata]` đầy đủ thuộc 2 aggregate roots vào extension `x-error-catalog` tại root document của `src/Api/openapi.json` (tổng số mã lỗi catalog tăng từ 126 lên 154; trong đó Domain tăng từ 82 lên 110 mã):
+    - `VarietyLifecycle`: `VarietyLifecycle.NotFound` (404), `VarietyLifecycle.StagesRequired` (400), `VarietyLifecycle.SeasonalStagesRequired` (400), `VarietyLifecycle.DuplicateStageOrder` (400), `VarietyLifecycle.InvalidStageOrder` (400), `VarietyLifecycle.InvalidVersion` (400), `VarietyLifecycle.StageNameRequired` (400), `VarietyLifecycle.CareTypeRequired` (400), `VarietyLifecycle.InvalidRecurrenceRule` (400), `VarietyLifecycle.InvalidDefaultQuantity` (400), `VarietyLifecycle.CrossOrchardInventoryItem` (400).
+    - `CropSeason`: `CropSeason.NotFound` (404), `CropSeason.SeasonNameRequired` (400), `CropSeason.InvalidDates` (400), `CropSeason.InitialSeasonalStageMismatch` (400), `CropSeason.ActiveSeasonAlreadyExists` (409), `CropSeason.SeasonNotActive` (400), `CropSeason.CarePlanAlreadyApplied` (409), `CropSeason.ActiveStageAlreadyExists` (409), `CropSeason.AdjustmentReasonRequired` (400), `CropSeason.CareActionNotFound` (404), `CropSeason.StageNotFound` (404), `CropSeason.InvalidStageTransition` (400), `CropSeason.UnfinishedTasksRemain` (400), `CropSeason.KeepReviewRequiresReasonAndNextDate` (400), `CropSeason.ObservationsRequired` (400), `CropSeason.OneTimeExpectedDateRequired` (400), `CropSeason.CrossOrchardExpense` (400).
+  - **Tính tương thích ngược**: Hoàn toàn tương thích ngược (additive). Không thêm route API mới và không thay đổi schema phản hồi hiện hữu trong lượt triển khai ngoại tuyến này. Frontend có thể tra cứu các mã lỗi mới qua `x-error-catalog`.
+
+- ➕ **ADDED** Bổ sung 17 mã lỗi Domain Đợt 3 (Kho vật tư & Chi phí vận hành trực tiếp - `feat-inventory-costing`) vào `x-error-catalog` trong `openapi.json` theo ADR-003, ADR-016, ADR-017 và Task T-20261020-domain-model-persistence:
+  - **Danh mục mã lỗi Domain mới**: Bổ sung 17 mã lỗi chuẩn hoá có `[ErrorMetadata]` đầy đủ thuộc 2 aggregate vào extension `x-error-catalog` tại root document của `src/Api/openapi.json` (tổng số mã lỗi catalog tăng từ 109 lên 126; trong đó Domain tăng từ 65 lên 82 mã):
+    - `InventoryItem`: `InventoryItem.NotFound` (404), `InventoryItem.NegativePhysicalCount` (400), `InventoryItem.AdjustmentReasonRequired` (400), `InventoryItem.UnitCannotBeChanged` (409), `InventoryItem.InsufficientSourcePool` (400), `InventoryItem.InvalidToolQuantity` (400), `InventoryItem.InvalidReceiptPrice` (400), `InventoryItem.InvalidConversionFactor` (400), `InventoryItem.ItemNameRequired` (400), `InventoryItem.AlreadyRetired` (409), `InventoryItem.InvalidItemType` (400), `InventoryItem.InvalidTransition` (400), `InventoryItem.InvalidToolPrice` (400).
+    - `OperationalExpense`: `OperationalExpense.NotFound` (404), `OperationalExpense.InvalidAmount` (400), `OperationalExpense.CategoryRequired` (400), `OperationalExpense.DeferredTargetNotSupported` (400).
+  - **Tính tương thích ngược**: Hoàn toàn tương thích ngược (additive). Không thêm route API mới và không thay đổi schema phản hồi hiện hữu trong lượt chuẩn bị Domain/Persistence này. Frontend có thể tra cứu mã lỗi mới qua `x-error-catalog`.
+
+
+- 💥 **BREAKING** Giai đoạn 1B: Chuyển đổi định danh đăng nhập sang Username, hiện đại hoá Role và loại bỏ Public Registration theo SPEC feat-auth-account v0.9 và Task T-20261021-auth-evolution-identity-transition:
+  - **Gỡ bỏ hoàn toàn `POST /api/auth/register`**: Endpoint đăng ký công khai đã bị gỡ bỏ khỏi API. Mọi request gửi tới route này sẽ nhận HTTP 404 EndpointNotFound theo RFC 9457.
+  - **Chuyển đổi `POST /api/auth/login` sang Username**:
+    - Request body của `POST /api/auth/login` thay đổi trường định danh từ `email` sang `username` (`{ "username": "string", "password": "string" }`).
+    - Username là chuỗi chuẩn hoá không phân biệt hoa thường (`[a-z0-9_.-]`), độ dài 3–50 ký tự.
+    - Trường `email` trong `UserDto` và `UserProfileDto` được giữ nguyên cho mục đích liên lạc, thông báo và khôi phục tài khoản.
+  - **Hiện đại hoá vai trò (Roles)**:
+    - Loại bỏ vai trò cũ `Admin` và `Customer`.
+    - Thay thế bằng 2 vai trò nghiệp vụ nông nghiệp chính thức: `CooperativeRepresentative` (Đại diện HTX) và `OrchardOwner` (Chủ vườn).
+    - Toàn bộ claim `role` trong JWT access token, trường `role` trong `AuthResponseDto`, `UserDto`, và `UserProfileDto` sử dụng hai định danh mới này.
+
+- ➕ **ADDED** Endpoint mới `POST /api/users/orchard-owners` (UC-006: Tạo tài khoản chủ vườn và gán vườn):
+  - **Chức năng**: Dành cho Đại diện HTX (`CooperativeRepresentative`) để tạo tài khoản mới cho chủ vườn với thông tin định danh và thông tin cá nhân, đồng thời gán nguyên tử quyền sở hữu vào một vườn thành viên chưa có chủ (`MemberOrchard.OwnerId = newUser.Id`) trong cùng một database transaction.
+  - **Request Body**:
+    - `username` (string, required, 3–50 ký tự, định dạng `^[a-z0-9_.-]+$`).
+    - `email` (string, required, email hợp lệ, tối đa 256 ký tự).
+    - `fullName` (string, required, tối đa 100 ký tự).
+    - `phoneNumber` (string, optional, tối đa 20 ký tự, số điện thoại Việt Nam hợp lệ).
+    - `initialPassword` (string, required, tối thiểu 8 ký tự, gồm chữ hoa, chữ thường, chữ số và ký tự đặc biệt).
+    - `orchardId` (uuid, required, định danh của vườn thành viên chưa có chủ).
+  - **Phản hồi**:
+    - `201 Created` kèm `Location` header trỏ tới `/api/users/{id}` và body `CreateOrchardOwnerResponseDto` gồm `id`, `username`, `email`, `fullName`, `phoneNumber`, `role`, `orchardId`.
+    - `400 Bad Request` ProblemDetails khi dữ liệu đầu vào không hợp lệ hoặc vi phạm định dạng.
+    - `401 Unauthorized` ProblemDetails khi caller chưa xác thực.
+    - `403 Forbidden` ProblemDetails khi caller không có vai trò `CooperativeRepresentative`.
+    - `404 Not Found` ProblemDetails với mã lỗi `MemberOrchard.NotFound` khi `orchardId` không tồn tại.
+    - `409 Conflict` ProblemDetails với các mã lỗi nghiệp vụ:
+      - `User.UsernameAlreadyExists` khi username đã tồn tại trong hệ thống.
+      - `User.EmailAlreadyExists` khi email đã tồn tại trong hệ thống.
+      - `MemberOrchard.AlreadyHasOwner` khi vườn đã được gán chủ sở hữu trước đó.
+      - `Common.ConcurrencyConflict` khi xảy ra xung đột đồng thời cập nhật vườn.
+      - `Common.UniqueConstraintViolation` khi xảy ra xung đột duy nhất tại cơ sở dữ liệu.
+
+- ➕ **ADDED** Bổ sung 20 mã lỗi Domain Đợt 1 (Master Data & Member Orchards) vào `x-error-catalog` trong `openapi.json` theo ADR-003, ADR-016, ADR-017 và Task T-20261020-domain-model-persistence:
+  - **Danh mục mã lỗi Domain mới**: Bổ sung 20 mã lỗi chuẩn hoá thuộc 5 aggregate vào extension `x-error-catalog` tại root document của `src/Api/openapi.json` (tổng số mã lỗi tăng từ 51 lên 71; trong đó Domain tăng từ 12 lên 32 mã):
+    - `MemberOrchard`: `MemberOrchard.NotFound` (404), `MemberOrchard.AlreadyHasOwner` (409), `MemberOrchard.InvalidBoundaryGeometry` (400), `MemberOrchard.InvalidBoundarySrid` (400), `MemberOrchard.AlreadyInactive` (409), `MemberOrchard.AlreadyActive` (409), `MemberOrchard.ReasonRequired` (400), `MemberOrchard.InvalidOwnerId` (400).
+    - `FruitType`: `FruitType.NotFound` (404), `FruitType.AlreadyInactive` (409), `FruitType.AlreadyActive` (409).
+    - `Variety`: `Variety.NotFound` (404), `Variety.AlreadyInactive` (409), `Variety.AlreadyActive` (409).
+    - `Unit`: `Unit.NotFound` (404), `Unit.AlreadyInactive` (409), `Unit.AlreadyActive` (409).
+    - `InputProduct`: `InputProduct.NotFound` (404), `InputProduct.AlreadyInactive` (409), `InputProduct.AlreadyActive` (409).
+  - **Tính tương thích ngược**: Thay đổi hoàn toàn mang tính bổ sung (non-breaking, additive). Các route API hiện hữu, schema request/response, và các mã lỗi baseline giữ nguyên. Frontend có thể tra cứu mã lỗi mới qua `x-error-catalog`.
+
+
+- ➕ **ADDED** Error Catalog và Error Mapping cho toàn bộ API theo ADR-003, ADR-016, ADR-017 và Task T-20261019-openapi-error-catalog (SHA-256 `src/Api/openapi.json`: `083C4CC971FAB88E70CAB2D4C38E17AF9F4806C76761D8370C71D0C4517F6EAE`, tăng từ baseline `51616F57AAA2425C301199B7C0939F53378A23F44C173E05A5A02427932DF24A`):
+  - **Danh mục mã lỗi gốc `x-error-catalog`**: Bổ sung extension `x-error-catalog` tại root document của `openapi.json` chứa 51 mã lỗi chính thức (12 Domain, 29 Application, 10 Api) và 11 profile chuẩn hoá. Mỗi mã lỗi gồm đầy đủ metadata ngữ nghĩa: `description`, `conditions`, `distinctions`, `defaultHttpStatus`, `defaultLocation` (`errorCode`, `validationErrorItem`, hoặc `both`).
+  - **Ánh xạ mã lỗi từng operation (`x-error-codes` & `x-applied-profiles`)**: Toàn bộ 11 operations trên các phản hồi lỗi 4xx/5xx được bổ sung metadata cấu trúc `x-error-codes` (mỗi mục gồm `code`, `location`, `source`, `conditions`), danh sách `x-applied-profiles`, và phần mô tả Markdown chi tiết liệt kê các mã lỗi có thể xảy ra kèm vị trí xuất hiện trong payload ProblemDetails.
+  - **Phản hồi HTTP 415 cho 7 endpoint có request body**: Bổ sung phản hồi lỗi chuẩn hoá HTTP 415 Unsupported Media Type (`application/problem+json` trỏ về `ProblemDetails`) cho 7 endpoint nhận body (`Auth_Register`, `Auth_Login`, `Auth_RefreshToken`, `Auth_Logout`, `Account_UpdateProfile`, `Account_ChangePassword`, `Users_UpdateStatus`).
+  - **Tính tương thích ngược**: Thay đổi hoàn toàn mang tính bổ sung (additive). Schema dữ liệu 2xx, các route, HTTP methods, và cấu trúc DTO không thay đổi. Kiểu `errorCode` và `validationErrors[].code` giữ nguyên kiểu open string (`type: "string"`).
+  - **Hướng dẫn Frontend**:
+    - Chạy `npm run api:sync` để nạp `openapi.json` mới vào repo frontend.
+    - Truy xuất mã lỗi validation qua trường `validationErrors[].code` (theo định nghĩa hợp đồng tại `src/Api/OpenApi/OpenApiContractDocumentTransformer.cs:43–52`); lưu ý thuộc tính `errors` là dictionary thông báo (`Record<string, string[]>`), không phải danh sách object chứa `errorCode`.
+    - Đối với các lỗi form-level (mã có `defaultLocation: "both"` như `User.CannotDeactivateSelf`, `User.CannotDeleteSelf`, `User.InvalidCurrentPassword`), backend trả về cùng một mã lỗi tại cả hai vị trí: `problemDetails.errorCode` và phần tử `problemDetails.validationErrors[].code` với `field: ""` (theo `ResultExtensions.cs:63–77`).
+    - Khuyến nghị fallback an toàn: Khi gặp mã lỗi chưa biết hoặc chưa hỗ trợ trong UI, hiển thị thông báo lỗi mặc định thân thiện thay vì làm gián đoạn luồng người dùng.
+
 - 🔧 **CHANGED** ForwardedHeaders chỉ tin proxy khai báo trong `ForwardedHeaders:KnownProxies` theo ADR-018 mục 5 và Task CLEAN-03e (SHA-256 `src/Api/openapi.json`: `51616F57AAA2425C301199B7C0939F53378A23F44C173E05A5A02427932DF24A`):
   - **Trước đây**: khi đã cấu hình `KnownProxies`, request đến từ `127.0.0.1` dù không khai báo vẫn được tin; `X-Forwarded-For` của nó được dùng làm IP client trong security log và làm khoá rate limit theo IP.
   - **Hành vi mới**: chỉ các IP trong `KnownProxies` được tin. Header từ nguồn khác, kể cả loopback, bị bỏ qua; IP kết nối được dùng.

@@ -70,7 +70,7 @@ public class AccountCommandTests
     public async Task ChangePassword_WhenCurrentPasswordInvalid_ReturnsInvalidCurrentPassword()
     {
         // Arrange
-        var user = User.Create("user@hqscare.com", "hashed_Current123!", "User");
+        var user = User.Create("user", "user@hqscare.com", "hashed_Current123!", "User");
         await _userRepository.AddAsync(user);
 
         var currentUser = new FakeCurrentUser(user.Id);
@@ -118,7 +118,7 @@ public class AccountCommandTests
     public async Task ChangePassword_WhenValid_UpdatesPasswordAndReturnsSuccess()
     {
         // Arrange
-        var user = User.Create("user@hqscare.com", "hashed_Current123!", "User");
+        var user = User.Create("user", "user@hqscare.com", "hashed_Current123!", "User");
         var activeToken = RefreshToken.Create(user.Id, "token_hash", _now.AddDays(7), _now, sessionId: Guid.NewGuid());
         user.AddRefreshToken(activeToken);
         await _userRepository.AddAsync(user);
@@ -144,7 +144,7 @@ public class AccountCommandTests
     public async Task ChangePassword_WhenSuccessful_CallsRevokeAllAsyncWithCurrentTime()
     {
         // Arrange
-        var user = User.Create("user@hqscare.com", "hashed_Current123!", "User");
+        var user = User.Create("user", "user@hqscare.com", "hashed_Current123!", "User");
         await _userRepository.AddAsync(user);
 
         var currentUser = new FakeCurrentUser(user.Id);
@@ -169,7 +169,7 @@ public class AccountCommandTests
     {
         // Arrange
         const string oldHash = "old_legacy_100k_hash";
-        var user = User.Create("user@hqscare.com", oldHash, "User");
+        var user = User.Create("user", "user@hqscare.com", oldHash, "User");
         await _userRepository.AddAsync(user);
 
         _passwordHasher.CustomVerification = (hash, password) =>
@@ -224,7 +224,7 @@ public class AccountCommandTests
     {
         // Arrange
         var adminId = Guid.NewGuid();
-        var targetUser = User.Create("target@hqscare.com", "hash", "Target User");
+        var targetUser = User.Create("target_user", "target@hqscare.com", "hash", "Target User");
         await _userRepository.AddAsync(targetUser);
 
         var currentUser = new FakeCurrentUser(adminId);
@@ -251,7 +251,7 @@ public class AccountCommandTests
     public async Task ChangePassword_WhenCurrentPasswordInvalid_LogsPasswordChangeRejectedImmediately()
     {
         // Arrange
-        var user = User.Create("user@hqscare.com", "hashed_Current123!", "User");
+        var user = User.Create("user", "user@hqscare.com", "hashed_Current123!", "User");
         await _userRepository.AddAsync(user);
 
         var currentUser = new FakeCurrentUser(user.Id);
@@ -287,7 +287,7 @@ public class AccountCommandTests
     public async Task ChangePassword_WhenValid_EnqueuesPasswordChangedAndLogsAfterCollectorExecution()
     {
         // Arrange
-        var user = User.Create("user@hqscare.com", "hashed_Current123!", "User");
+        var user = User.Create("user", "user@hqscare.com", "hashed_Current123!", "User");
         await _userRepository.AddAsync(user);
 
         var currentUser = new FakeCurrentUser(user.Id);
@@ -352,7 +352,7 @@ public class AccountCommandTests
     {
         // Arrange
         var adminId = Guid.NewGuid();
-        var targetUser = User.Create("target@hqscare.com", "hash", "Target User");
+        var targetUser = User.Create("target_user", "target@hqscare.com", "hash", "Target User");
         await _userRepository.AddAsync(targetUser);
 
         var currentUser = new FakeCurrentUser(adminId);

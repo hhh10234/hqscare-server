@@ -37,7 +37,8 @@ public class SoftDeleteGuardIntegrationTests
             var setupUow = setupScope.ServiceProvider.GetRequiredService<IUnitOfWork>();
             var timeProvider = setupScope.ServiceProvider.GetRequiredService<TimeProvider>();
 
-            var user = User.Create(email, "PasswordHash123!", "Soft Delete Guard User");
+            var username = $"user_{Guid.NewGuid():N}"[..15];
+            var user = User.Create(username, email, "PasswordHash123!", "Soft Delete Guard User");
             var refreshToken = RefreshToken.Create(
                 user.Id,
                 $"token_{Guid.NewGuid():N}",

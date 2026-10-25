@@ -1,0 +1,794 @@
+using HQSCare.Api.IntegrationTests.Common;
+using HQSCare.Domain.Constants;
+using HQSCare.Domain.Entities;
+using HQSCare.Domain.Enums;
+using HQSCare.Infrastructure.Persistence;
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.Extensions.DependencyInjection;
+using NetTopologySuite.Geometries;
+using NUnit.Framework;
+
+namespace HQSCare.Api.IntegrationTests.Persistence;
+
+[TestFixture]
+public class Phase1PersistenceIntegrationTests
+{
+    private CustomWebApplicationFactory _factory = null!;
+    private static readonly GeometryFactory GeometryFactory = new(new PrecisionModel(), 4326);
+    private static readonly string[] ExpectedSetNullTables = ["Attachments", "ChangeHistories", "OperationalExpenses", "CareActions"];
+    private static readonly string[] ExpectedCascadeTables =
+    [
+        "Notifications",
+        "RefreshTokens",
+        "PlantingRows",
+        "PlantPositions",
+        "LifecycleStages",
+        "SeasonalStages",
+        "CareActions",
+        "SeasonalCarePlans",
+        "CropSeasonStages",
+        "CarePlanAdjustments",
+        "ExpectedCares",
+        "StageReviews"
+    ];
+
+    [SetUp]
+    public void SetUp()
+    {
+        _factory = new CustomWebApplicationFactory();
+    }
+
+    [TearDown]
+    public async Task TearDownAsync()
+    {
+        try
+        {
+            using var scope = _factory.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            await db.Database.MigrateAsync();
+            await db.Database.ExecuteSqlRawAsync(
+                "UPDATE [MemberOrchards] SET [OwnerId] = NULL; DELETE FROM [RefreshTokens]; DELETE FROM [Users];");
+            var initialiser = scope.ServiceProvider.GetRequiredService<ApplicationDbContextInitialiser>();
+            await initialiser.SeedAsync();
+        }
+        catch
+        {
+            // Ignore cleanup errors during teardown
+        }
+
+        await _factory.DisposeAsync();
+    }
+
+    [Test]
+    public async Task RoundTrip_AllPhase1Entities_ShouldPersistAndReloadCorrectly()
+    {
+        var testSuffix = Guid.NewGuid().ToString("N")[..8];
+        var now = new DateTimeOffset(2026, 10, 20, 10, 30, 0, TimeSpan.Zero);
+
+        Guid fruitTypeId;
+        Guid varietyId;
+        Guid unitId;
+        Guid productId;
+        Guid userId;
+        Guid orchardId;
+        Guid attachmentId;
+        Guid notificationId;
+        Guid historyId;
+
+        // 1. Arrange & Save
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+
+            var fruitType = FruitType.Create($"FT_{testSuffix}", $"Fruit_{testSuffix}", "Mô tả loại trái cây");
+            context.FruitTypes.Add(fruitType);
+            fruitTypeId = fruitType.Id;
+
+            var variety = Variety.Create(fruitTypeId, $"VAR_{testSuffix}", $"Giống {testSuffix}", "Mô tả giống");
+            context.Varieties.Add(variety);
+            varietyId = variety.Id;
+
+            var unit = Unit.Create($"U_{testSuffix}", $"Unit_{testSuffix}", "Đơn vị tính");
+            context.Units.Add(unit);
+            unitId = unit.Id;
+
+            var product = InputProduct.Create(
+                $"Phân bón NPK {testSuffix}",
+                "Phân bón vô cơ",
+                "Bao 50kg",
+                brand: "Đầu Trâu",
+                manufacturer: "Bình Điền",
+                activeIngredient: "NPK 16-16-8");
+            context.InputProducts.Add(product);
+            productId = product.Id;
+
+            var user = User.Create($"user_{testSuffix}", $"user_{testSuffix}@hqscare.com", "HashedPass123!", "Nguyen Van A", role: Roles.OrchardOwner);
+            context.Users.Add(user);
+            userId = user.Id;
+
+            var polygonCoords = new[]
+            {
+                new Coordinate(105.78, 10.03),
+                new Coordinate(105.79, 10.03),
+                new Coordinate(105.79, 10.04),
+                new Coordinate(105.78, 10.04),
+                new Coordinate(105.78, 10.03)
+            };
+            var polygon = GeometryFactory.CreatePolygon(polygonCoords);
+
+            var orchard = MemberOrchard.Create(
+                $"VO_{testSuffix}",
+                $"Vườn cây {testSuffix}",
+                address: "Ấp 1, Xã Quới Sơn, Huyện Châu Thành, Bến Tre",
+                approximateArea: 15420.7500m,
+                contactInformation: "0901234567",
+                ownerId: userId);
+
+            // Boundary updated post-registration per UC-010/GBR-03
+            orchard.UpdateBoundary(polygon);
+            context.MemberOrchards.Add(orchard);
+            orchardId = orchard.Id;
+
+            var attachment = Attachment.Create(
+                "MemberOrchard",
+                orchardId,
+                FileType.Document,
+                DocumentKind.ContractDocument,
+                "https://storage.hqscare.com/docs/so_do.pdf",
+                "so_do.pdf",
+                "application/pdf",
+                fileSize: 204800,
+                uploadedBy: userId,
+                actorType: ActorType.User,
+                uploadedAt: now);
+            context.Attachments.Add(attachment);
+            attachmentId = attachment.Id;
+
+            var notification = Notification.Create(
+                userId,
+                "InspectionCompleted",
+                "Đã hoàn thành kiểm tra thực địa",
+                now,
+                "MemberOrchard",
+                orchardId);
+            context.Notifications.Add(notification);
+            notificationId = notification.Id;
+
+            var history = ChangeHistory.Create(
+                "MemberOrchard",
+                orchardId,
+                "Update",
+                changedFields: "status",
+                oldValues: "{}",
+                newValues: "{\"status\":\"Active\"}",
+                reason: "Khảo sát nghiệm thu",
+                changedBy: userId,
+                actorType: ActorType.User,
+                changedAt: now);
+            context.ChangeHistories.Add(history);
+            historyId = history.Id;
+
+            await context.SaveChangesAsync();
+        }
+
+        // 2. Act & Assert: Reload in fresh scope
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+
+            var reloadedFruitType = await context.FruitTypes.Include(f => f.Varieties).FirstOrDefaultAsync(f => f.Id == fruitTypeId);
+            Assert.That(reloadedFruitType, Is.Not.Null);
+            Assert.That(reloadedFruitType!.Code, Is.EqualTo($"FT_{testSuffix.ToUpperInvariant()}"));
+            Assert.That(reloadedFruitType.Name, Is.EqualTo($"Fruit_{testSuffix}"));
+            Assert.That(reloadedFruitType.Status, Is.EqualTo(MasterDataStatus.Active));
+            Assert.That(reloadedFruitType.Varieties, Has.Count.EqualTo(1));
+
+            var reloadedProduct = await context.InputProducts.FirstOrDefaultAsync(p => p.Id == productId);
+            Assert.That(reloadedProduct, Is.Not.Null);
+            Assert.That(reloadedProduct!.ProductName, Is.EqualTo($"Phân bón NPK {testSuffix}"));
+            Assert.That(reloadedProduct.Category, Is.EqualTo("Phân bón vô cơ"));
+            Assert.That(reloadedProduct.PurchasePackage, Is.EqualTo("Bao 50kg"));
+            Assert.That(reloadedProduct.Brand, Is.EqualTo("Đầu Trâu"));
+            Assert.That(reloadedProduct.Manufacturer, Is.EqualTo("Bình Điền"));
+            Assert.That(reloadedProduct.ActiveIngredient, Is.EqualTo("NPK 16-16-8"));
+            Assert.That(reloadedProduct.Status, Is.EqualTo(MasterDataStatus.Active));
+
+            var reloadedOrchard = await context.MemberOrchards.Include(o => o.Owner).FirstOrDefaultAsync(o => o.Id == orchardId);
+            Assert.That(reloadedOrchard, Is.Not.Null);
+            Assert.That(reloadedOrchard!.OrchardCode, Is.EqualTo($"VO_{testSuffix.ToUpperInvariant()}"));
+            Assert.That(reloadedOrchard.ApproximateArea, Is.EqualTo(15420.7500m));
+            Assert.That(reloadedOrchard.Boundary, Is.Not.Null);
+            Assert.That(reloadedOrchard.Status, Is.EqualTo(OrchardStatus.Active));
+            Assert.That(reloadedOrchard.OwnerId, Is.EqualTo(userId));
+            Assert.That(reloadedOrchard.Owner!.Email, Is.EqualTo($"user_{testSuffix}@hqscare.com"));
+
+            var reloadedAttachment = await context.Attachments.FirstOrDefaultAsync(a => a.Id == attachmentId);
+            Assert.That(reloadedAttachment, Is.Not.Null);
+            Assert.That(reloadedAttachment!.FileName, Is.EqualTo("so_do.pdf"));
+            Assert.That(reloadedAttachment.FileType, Is.EqualTo(FileType.Document));
+            Assert.That(reloadedAttachment.DocumentKind, Is.EqualTo(DocumentKind.ContractDocument));
+            Assert.That(reloadedAttachment.ActorType, Is.EqualTo(ActorType.User));
+
+            var reloadedNotification = await context.Notifications.FirstOrDefaultAsync(n => n.Id == notificationId);
+            Assert.That(reloadedNotification, Is.Not.Null);
+            Assert.That(reloadedNotification!.UserId, Is.EqualTo(userId));
+            Assert.That(reloadedNotification.EventType, Is.EqualTo("InspectionCompleted"));
+            Assert.That(reloadedNotification.Content, Is.EqualTo("Đã hoàn thành kiểm tra thực địa"));
+            Assert.That(reloadedNotification.IsRead, Is.False);
+            Assert.That(reloadedNotification.ReferenceRecordType, Is.EqualTo("MemberOrchard"));
+            Assert.That(reloadedNotification.ReferenceRecordId, Is.EqualTo(orchardId));
+
+            var reloadedHistory = await context.ChangeHistories.FirstOrDefaultAsync(h => h.Id == historyId);
+            Assert.That(reloadedHistory, Is.Not.Null);
+            Assert.That(reloadedHistory!.ActorType, Is.EqualTo(ActorType.User));
+            Assert.That(reloadedHistory.Reason, Is.EqualTo("Khảo sát nghiệm thu"));
+        }
+    }
+
+    [Test]
+    public async Task UniqueConstraints_ShouldThrowOnDuplicate_CodeOrComposite()
+    {
+        var testSuffix = Guid.NewGuid().ToString("N")[..8];
+
+        using var scope = _factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+
+        // 1. FruitType unique Code
+        var ft1 = FruitType.Create($"FT_UQ_{testSuffix}", "Cam 1");
+        var ft2 = FruitType.Create($"FT_UQ_{testSuffix}", "Cam 2");
+        context.FruitTypes.Add(ft1);
+        await context.SaveChangesAsync();
+
+        context.FruitTypes.Add(ft2);
+        Assert.ThrowsAsync<DbUpdateException>(async () => await context.SaveChangesAsync());
+        context.ChangeTracker.Clear();
+
+        // 2. Unit unique Code
+        var u1 = Unit.Create($"U_UQ_{testSuffix}", "Kilogram 1");
+        var u2 = Unit.Create($"U_UQ_{testSuffix}", "Kilogram 2");
+        context.Units.Add(u1);
+        await context.SaveChangesAsync();
+
+        context.Units.Add(u2);
+        Assert.ThrowsAsync<DbUpdateException>(async () => await context.SaveChangesAsync());
+        context.ChangeTracker.Clear();
+
+        // 3. MemberOrchard unique OrchardCode
+        var o1 = MemberOrchard.Create($"VO_UQ_{testSuffix}", "Vườn 1", "Địa chỉ 1");
+        var o2 = MemberOrchard.Create($"VO_UQ_{testSuffix}", "Vườn 2", "Địa chỉ 2");
+        context.MemberOrchards.Add(o1);
+        await context.SaveChangesAsync();
+
+        context.MemberOrchards.Add(o2);
+        Assert.ThrowsAsync<DbUpdateException>(async () => await context.SaveChangesAsync());
+        context.ChangeTracker.Clear();
+
+        // 4. Composite unique index: UQ_Varieties_FruitType_Code
+        var ftTarget = FruitType.Create($"FT_VAR_{testSuffix}", "Bưởi");
+        var ftOther = FruitType.Create($"FT_VAR2_{testSuffix}", "Xoài");
+        await context.FruitTypes.AddRangeAsync(ftTarget, ftOther);
+        await context.SaveChangesAsync();
+
+        var vr1 = Variety.Create(ftTarget.Id, "VAR_CODE", "Giống 1");
+        var vrDuplicate = Variety.Create(ftTarget.Id, "VAR_CODE", "Giống 2");
+        var vrDifferentFruitType = Variety.Create(ftOther.Id, "VAR_CODE", "Giống 3");
+
+        context.Varieties.Add(vr1);
+        context.Varieties.Add(vrDifferentFruitType);
+        await context.SaveChangesAsync(); // Different fruit type with same code must succeed
+
+        context.Varieties.Add(vrDuplicate);
+        Assert.ThrowsAsync<DbUpdateException>(async () => await context.SaveChangesAsync()); // Same fruit type with same code fails
+        context.ChangeTracker.Clear();
+
+        // 5. Composite unique index: UQ_InputProducts_Name_Manufacturer
+        var prod1 = InputProduct.Create("Phân Hữu Cơ", "Phân bón", "Bao 25kg", manufacturer: $"Công Ty A_{testSuffix}");
+        var prodDuplicate = InputProduct.Create("Phân Hữu Cơ", "Phân bón", "Bao 50kg", manufacturer: $"Công Ty A_{testSuffix}");
+        var prodDifferentMfr = InputProduct.Create("Phân Hữu Cơ", "Phân bón", "Bao 25kg", manufacturer: $"Công Ty B_{testSuffix}");
+
+        context.InputProducts.Add(prod1);
+        context.InputProducts.Add(prodDifferentMfr);
+        await context.SaveChangesAsync(); // Same name with different manufacturer must succeed
+
+        context.InputProducts.Add(prodDuplicate);
+        Assert.ThrowsAsync<DbUpdateException>(async () => await context.SaveChangesAsync()); // Same name and manufacturer fails
+        context.ChangeTracker.Clear();
+    }
+
+    [Test]
+    public async Task UniqueConstraint_InputProduct_Name_Manufacturer_NullAndWhitespace_ShouldEnforceUniqueness()
+    {
+        var testSuffix = Guid.NewGuid().ToString("N")[..8];
+        var productName = $"Phân Vi Lượng_{testSuffix}";
+        var otherProductName = $"Phân Đạm_{testSuffix}";
+
+        using var scope = _factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+
+        // 1. First product with Manufacturer = null
+        var prodNull = InputProduct.Create(productName, "Phân bón", "Gói 1kg", manufacturer: null);
+        // 2. Product with different name and Manufacturer = null must succeed
+        var prodOtherNameNull = InputProduct.Create(otherProductName, "Phân bón", "Gói 1kg", manufacturer: null);
+        // 3. Product with same name but non-null manufacturer must succeed alongside null manufacturer
+        var prodSameNameWithMfr = InputProduct.Create(productName, "Phân bón", "Gói 1kg", manufacturer: $"Công Ty Mfr_{testSuffix}");
+
+        await context.InputProducts.AddRangeAsync(prodNull, prodOtherNameNull, prodSameNameWithMfr);
+        await context.SaveChangesAsync();
+
+        // 4. Duplicate product with same name and explicit null Manufacturer must be rejected
+        var prodDuplicateNull = InputProduct.Create(productName, "Phân bón", "Bao 5kg", manufacturer: null);
+        await context.InputProducts.AddAsync(prodDuplicateNull);
+        Assert.ThrowsAsync<DbUpdateException>(async () => await context.SaveChangesAsync(),
+            "Saving two InputProducts with the same name and null manufacturer must throw DbUpdateException.");
+        context.ChangeTracker.Clear();
+
+        // 5. Duplicate product with same name and whitespace manufacturer (normalized to null) must also be rejected
+        var prodDuplicateWhitespace = InputProduct.Create(productName, "Phân bón", "Bao 10kg", manufacturer: "   ");
+        Assert.That(prodDuplicateWhitespace.Manufacturer, Is.Null, "Whitespace manufacturer must be normalized to null.");
+        await context.InputProducts.AddAsync(prodDuplicateWhitespace);
+        Assert.ThrowsAsync<DbUpdateException>(async () => await context.SaveChangesAsync(),
+            "Saving two InputProducts with the same name where whitespace manufacturer normalizes to null must throw DbUpdateException.");
+        context.ChangeTracker.Clear();
+    }
+
+    [Test]
+    public async Task CheckConstraints_ShouldRejectInvalidStatusAndEnumStrings()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+
+        // 1. CK_MemberOrchards_Status
+        var exOrchard = Assert.ThrowsAsync<SqlException>(async () =>
+            await context.Database.ExecuteSqlRawAsync(
+                "INSERT INTO MemberOrchards (Id, OrchardCode, OrchardName, Address, Status) VALUES ({0}, {1}, {2}, {3}, {4})",
+                Guid.NewGuid(), $"CHK_{Guid.NewGuid().ToString("N")[..6]}", "Vườn Test", "Địa chỉ", "InvalidStatus"));
+        Assert.That(exOrchard!.Number, Is.EqualTo(547), "Should violate CK_MemberOrchards_Status");
+
+        // 2. CK_FruitTypes_Status
+        var exFruitType = Assert.ThrowsAsync<SqlException>(async () =>
+            await context.Database.ExecuteSqlRawAsync(
+                "INSERT INTO FruitTypes (Id, Code, Name, Status) VALUES ({0}, {1}, {2}, {3})",
+                Guid.NewGuid(), $"CHK_{Guid.NewGuid().ToString("N")[..6]}", "Trái Cây Test", "InvalidStatus"));
+        Assert.That(exFruitType!.Number, Is.EqualTo(547), "Should violate CK_FruitTypes_Status");
+
+        // 3. CK_InputProducts_Status
+        var exInputProduct = Assert.ThrowsAsync<SqlException>(async () =>
+            await context.Database.ExecuteSqlRawAsync(
+                "INSERT INTO InputProducts (Id, ProductName, Category, PurchasePackage, Status) VALUES ({0}, {1}, {2}, {3}, {4})",
+                Guid.NewGuid(), $"SP_{Guid.NewGuid().ToString("N")[..6]}", "Phân bón", "Bao 25kg", "InvalidStatus"));
+        Assert.That(exInputProduct!.Number, Is.EqualTo(547), "Should violate CK_InputProducts_Status");
+
+        // 4. CK_Attachments_FileType & CK_Attachments_DocumentKind
+        var exFileType = Assert.ThrowsAsync<SqlException>(async () =>
+            await context.Database.ExecuteSqlRawAsync(
+                "INSERT INTO Attachments (Id, EntityType, EntityId, FileType, DocumentKind, FileUrl, FileName, ContentType, FileSize, ActorType, UploadedAt) VALUES ({0}, {1}, {2}, {3}, {4}, {5}, {6}, {7}, {8}, {9}, {10})",
+                Guid.NewGuid(), "MemberOrchard", Guid.NewGuid(), "InvalidFileType", "ContractDocument", "https://url.com", "file.txt", "text/plain", 100, "User", DateTimeOffset.UtcNow));
+        Assert.That(exFileType!.Number, Is.EqualTo(547), "Should violate CK_Attachments_FileType");
+
+        var exDocKind = Assert.ThrowsAsync<SqlException>(async () =>
+            await context.Database.ExecuteSqlRawAsync(
+                "INSERT INTO Attachments (Id, EntityType, EntityId, FileType, DocumentKind, FileUrl, FileName, ContentType, FileSize, ActorType, UploadedAt) VALUES ({0}, {1}, {2}, {3}, {4}, {5}, {6}, {7}, {8}, {9}, {10})",
+                Guid.NewGuid(), "MemberOrchard", Guid.NewGuid(), "Document", "InvalidDocumentKind", "https://url.com", "file.txt", "text/plain", 100, "User", DateTimeOffset.UtcNow));
+        Assert.That(exDocKind!.Number, Is.EqualTo(547), "Should violate CK_Attachments_DocumentKind");
+
+        // 5. CK_ChangeHistories_Action
+        var exAction = Assert.ThrowsAsync<SqlException>(async () =>
+            await context.Database.ExecuteSqlRawAsync(
+                "INSERT INTO ChangeHistories (Id, EntityType, EntityId, Action, ActorType, ChangedAt) VALUES ({0}, {1}, {2}, {3}, {4}, {5})",
+                Guid.NewGuid(), "MemberOrchard", Guid.NewGuid(), "InvalidAction", "User", DateTimeOffset.UtcNow));
+        Assert.That(exAction!.Number, Is.EqualTo(547), "Should violate CK_ChangeHistories_Action");
+    }
+
+    [Test]
+    public async Task FilteredUniqueIndex_MemberOrchardOwnerId_AllowsMultipleNulls_ButForbidsDuplicateNonNull()
+    {
+        var testSuffix = Guid.NewGuid().ToString("N")[..8];
+
+        using var scope = _factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+
+        // 1. Multiple orchards with OwnerId == null: should succeed
+        var orchardNull1 = MemberOrchard.Create($"VO_N1_{testSuffix}", "Vườn Chưa Chủ 1", "Địa chỉ 1");
+        var orchardNull2 = MemberOrchard.Create($"VO_N2_{testSuffix}", "Vườn Chưa Chủ 2", "Địa chỉ 2");
+        await context.MemberOrchards.AddRangeAsync(orchardNull1, orchardNull2);
+        await context.SaveChangesAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(orchardNull1.OwnerId, Is.Null);
+            Assert.That(orchardNull2.OwnerId, Is.Null);
+        });
+
+        // 2. Two orchards with the SAME non-null OwnerId: should throw DbUpdateException (enforcing GBR-12)
+        var user = User.Create($"single_owner_{testSuffix}", $"single_owner_{testSuffix}@hqscare.com", "Pass123!", "Owner");
+        context.Users.Add(user);
+        await context.SaveChangesAsync();
+
+        var orchardOwned1 = MemberOrchard.Create($"VO_OWN1_{testSuffix}", "Vườn Có Chủ 1", "Địa chỉ 1", ownerId: user.Id);
+        context.MemberOrchards.Add(orchardOwned1);
+        await context.SaveChangesAsync();
+
+        var orchardOwned2 = MemberOrchard.Create($"VO_OWN2_{testSuffix}", "Vườn Có Chủ 2", "Địa chỉ 2", ownerId: user.Id);
+        context.MemberOrchards.Add(orchardOwned2);
+
+        var ex = Assert.ThrowsAsync<DbUpdateException>(async () => await context.SaveChangesAsync());
+        Assert.That(ex!.InnerException, Is.InstanceOf<SqlException>());
+        var sqlEx = (SqlException)ex.InnerException!;
+        Assert.That(sqlEx.Number, Is.EqualTo(2601).Or.EqualTo(2627));
+    }
+
+    [Test]
+    public async Task ForeignKeyAndCascadeDeleteBehavior_ShouldEnforceConfiguredRules()
+    {
+        var testSuffix = Guid.NewGuid().ToString("N")[..8];
+
+        using var scope = _factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+
+        // 1. Restrict delete on FruitType when it has Varieties
+        var ft = FruitType.Create($"FT_RES_{testSuffix}", $"Fruit_Res_{testSuffix}");
+        context.FruitTypes.Add(ft);
+        await context.SaveChangesAsync();
+
+        var vr = Variety.Create(ft.Id, $"VR_RES_{testSuffix}", "Variety Res");
+        context.Varieties.Add(vr);
+        await context.SaveChangesAsync();
+
+        context.ChangeTracker.Clear();
+        var reloadedFt = await context.FruitTypes.FirstAsync(f => f.Id == ft.Id);
+        context.FruitTypes.Remove(reloadedFt);
+        var exFt = Assert.ThrowsAsync<DbUpdateException>(async () => await context.SaveChangesAsync());
+        Assert.That(exFt!.InnerException, Is.InstanceOf<SqlException>());
+        Assert.That(((SqlException)exFt.InnerException!).Number, Is.EqualTo(547));
+        context.ChangeTracker.Clear();
+
+        // 2. Database Restrict: Cannot delete User if User owns a MemberOrchard
+        var ownerUser = User.Create($"restrict_user_{testSuffix}", $"restrict_user_{testSuffix}@hqscare.com", "Pass123!", "Restricted User");
+        context.Users.Add(ownerUser);
+        await context.SaveChangesAsync();
+
+        var orchard = MemberOrchard.Create($"VO_RES_{testSuffix}", "Vườn Restrict", "Địa chỉ", ownerId: ownerUser.Id);
+        context.MemberOrchards.Add(orchard);
+        await context.SaveChangesAsync();
+
+        Assert.ThrowsAsync<SqlException>(async () =>
+            await context.Database.ExecuteSqlRawAsync("DELETE FROM Users WHERE Id = {0}", ownerUser.Id));
+
+        // 3. Database Cascade: Deleting User cascades to Notifications
+        var cascadeUser = User.Create($"cascade_user_{testSuffix}", $"cascade_user_{testSuffix}@hqscare.com", "Pass123!", "Cascade User");
+        context.Users.Add(cascadeUser);
+        await context.SaveChangesAsync();
+
+        var notif = Notification.Create(cascadeUser.Id, "Alert", "Content", DateTimeOffset.UtcNow);
+        context.Notifications.Add(notif);
+        await context.SaveChangesAsync();
+
+        await context.Database.ExecuteSqlRawAsync("DELETE FROM Users WHERE Id = {0}", cascadeUser.Id);
+
+        var remainingNotif = await context.Notifications.FirstOrDefaultAsync(n => n.Id == notif.Id);
+        Assert.That(remainingNotif, Is.Null, "Notification should be deleted via database CASCADE when User is deleted.");
+    }
+
+    [Test]
+    public async Task DatabaseMetadata_VerifyCascadeDeleteRules_NoUnapprovedCascadePaths()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+
+        // Query sys.foreign_keys to verify referential delete actions and exact endpoints
+        var connection = context.Database.GetDbConnection();
+        await connection.OpenAsync();
+        await using var cmd = connection.CreateCommand();
+        cmd.CommandText = @"
+            SELECT
+                fk.name AS ConstraintName,
+                OBJECT_NAME(fk.parent_object_id) AS ChildTable,
+                COL_NAME(fkc.parent_object_id, fkc.parent_column_id) AS ChildColumn,
+                OBJECT_NAME(fk.referenced_object_id) AS PrincipalTable,
+                COL_NAME(fkc.referenced_object_id, fkc.referenced_column_id) AS PrincipalColumn,
+                fk.delete_referential_action_desc AS DeleteAction
+            FROM sys.foreign_keys fk
+            JOIN sys.foreign_key_columns fkc ON fk.object_id = fkc.constraint_object_id";
+
+        var foreignKeys = new List<(string Name, string ChildTable, string ChildColumn, string PrincipalTable, string PrincipalColumn, string Action)>();
+        await using (var reader = await cmd.ExecuteReaderAsync())
+        {
+            while (await reader.ReadAsync())
+            {
+                foreignKeys.Add((
+                    reader.GetString(0),
+                    reader.GetString(1),
+                    reader.GetString(2),
+                    reader.GetString(3),
+                    reader.GetString(4),
+                    reader.GetString(5)
+                ));
+            }
+        }
+
+        var expectedForeignKeys = new List<(string Name, string ChildTable, string ChildColumn, string PrincipalTable, string PrincipalColumn, string Action)>
+        {
+            // CASCADE actions (12) - 4 baseline + 8 Batch 4
+            ("FK_Notifications_Users_UserId", "Notifications", "UserId", "Users", "Id", "CASCADE"),
+            ("FK_RefreshTokens_Users_UserId", "RefreshTokens", "UserId", "Users", "Id", "CASCADE"),
+            ("FK_PlantingRows_Zones_ZoneId", "PlantingRows", "ZoneId", "Zones", "Id", "CASCADE"),
+            ("FK_PlantPositions_PlantingRows_PlantingRowId", "PlantPositions", "PlantingRowId", "PlantingRows", "Id", "CASCADE"),
+            ("FK_LifecycleStages_VarietyLifecycles_VarietyLifecycleId", "LifecycleStages", "VarietyLifecycleId", "VarietyLifecycles", "Id", "CASCADE"),
+            ("FK_SeasonalStages_LifecycleStages_LifecycleStageId", "SeasonalStages", "LifecycleStageId", "LifecycleStages", "Id", "CASCADE"),
+            ("FK_CareActions_SeasonalStages_SeasonalStageId", "CareActions", "SeasonalStageId", "SeasonalStages", "Id", "CASCADE"),
+            ("FK_SeasonalCarePlans_CropSeasons_CropSeasonId", "SeasonalCarePlans", "CropSeasonId", "CropSeasons", "Id", "CASCADE"),
+            ("FK_CropSeasonStages_CropSeasons_CropSeasonId", "CropSeasonStages", "CropSeasonId", "CropSeasons", "Id", "CASCADE"),
+            ("FK_CarePlanAdjustments_SeasonalCarePlans_SeasonalCarePlanId", "CarePlanAdjustments", "SeasonalCarePlanId", "SeasonalCarePlans", "Id", "CASCADE"),
+            ("FK_ExpectedCares_CropSeasonStages_CropSeasonStageId", "ExpectedCares", "CropSeasonStageId", "CropSeasonStages", "Id", "CASCADE"),
+            ("FK_StageReviews_CropSeasonStages_CropSeasonStageId", "StageReviews", "CropSeasonStageId", "CropSeasonStages", "Id", "CASCADE"),
+
+            // SET_NULL actions (5) - 3 baseline + 2 Batch 4
+            ("FK_Attachments_Users_UploadedBy", "Attachments", "UploadedBy", "Users", "Id", "SET_NULL"),
+            ("FK_ChangeHistories_Users_ChangedBy", "ChangeHistories", "ChangedBy", "Users", "Id", "SET_NULL"),
+            ("FK_OperationalExpenses_Zones_RelatedZoneId", "OperationalExpenses", "RelatedZoneId", "Zones", "Id", "SET_NULL"),
+            ("FK_CareActions_InventoryItems_DefaultInventoryItemId", "CareActions", "DefaultInventoryItemId", "InventoryItems", "Id", "SET_NULL"),
+            ("FK_OperationalExpenses_CropSeasons_RelatedCropSeasonId", "OperationalExpenses", "RelatedCropSeasonId", "CropSeasons", "Id", "SET_NULL"),
+
+            // NO_ACTION / RESTRICT actions (21) - 6 existing + 5 Batch 3 + 10 Batch 4
+            ("FK_MemberOrchards_Users_OwnerId", "MemberOrchards", "OwnerId", "Users", "Id", "NO_ACTION"),
+            ("FK_Varieties_FruitTypes_FruitTypeId", "Varieties", "FruitTypeId", "FruitTypes", "Id", "NO_ACTION"),
+            ("FK_Zones_MemberOrchards_MemberOrchardId", "Zones", "MemberOrchardId", "MemberOrchards", "Id", "NO_ACTION"),
+            ("FK_Plants_PlantPositions_PlantPositionId", "Plants", "PlantPositionId", "PlantPositions", "Id", "NO_ACTION"),
+            ("FK_Plants_Varieties_VarietyId", "Plants", "VarietyId", "Varieties", "Id", "NO_ACTION"),
+            ("FK_Plants_Plants_ReplacesPlantId", "Plants", "ReplacesPlantId", "Plants", "Id", "NO_ACTION"),
+            ("FK_InventoryItems_InputProducts_InputProductId", "InventoryItems", "InputProductId", "InputProducts", "Id", "NO_ACTION"),
+            ("FK_InventoryItems_MemberOrchards_MemberOrchardId", "InventoryItems", "MemberOrchardId", "MemberOrchards", "Id", "NO_ACTION"),
+            ("FK_InventoryItems_Units_StockUnitId", "InventoryItems", "StockUnitId", "Units", "Id", "NO_ACTION"),
+            ("FK_OperationalExpenses_MemberOrchards_MemberOrchardId", "OperationalExpenses", "MemberOrchardId", "MemberOrchards", "Id", "NO_ACTION"),
+            ("FK_InventoryMovements_InventoryItems_InventoryItemId", "InventoryMovements", "InventoryItemId", "InventoryItems", "Id", "NO_ACTION"),
+            ("FK_VarietyLifecycles_MemberOrchards_MemberOrchardId", "VarietyLifecycles", "MemberOrchardId", "MemberOrchards", "Id", "NO_ACTION"),
+            ("FK_VarietyLifecycles_Varieties_VarietyId", "VarietyLifecycles", "VarietyId", "Varieties", "Id", "NO_ACTION"),
+            ("FK_CropSeasons_Zones_ZoneId", "CropSeasons", "ZoneId", "Zones", "Id", "NO_ACTION"),
+            ("FK_CropSeasons_Varieties_VarietyId", "CropSeasons", "VarietyId", "Varieties", "Id", "NO_ACTION"),
+            ("FK_CropSeasons_LifecycleStages_CurrentLifecycleStageId", "CropSeasons", "CurrentLifecycleStageId", "LifecycleStages", "Id", "NO_ACTION"),
+            ("FK_CropSeasons_VarietyLifecycles_BaselineLifecycleId", "CropSeasons", "BaselineLifecycleId", "VarietyLifecycles", "Id", "NO_ACTION"),
+            ("FK_CropSeasons_SeasonalStages_InitialSeasonalStageId", "CropSeasons", "InitialSeasonalStageId", "SeasonalStages", "Id", "NO_ACTION"),
+            ("FK_CropSeasonStages_SeasonalStages_SeasonalStageId", "CropSeasonStages", "SeasonalStageId", "SeasonalStages", "Id", "NO_ACTION"),
+            ("FK_CarePlanAdjustments_CareActions_CareActionId", "CarePlanAdjustments", "CareActionId", "CareActions", "Id", "NO_ACTION"),
+            ("FK_ExpectedCares_CareActions_CareActionId", "ExpectedCares", "CareActionId", "CareActions", "Id", "NO_ACTION")
+        };
+
+        // Section 5.3 Step 3: Traverse EF Core Model Metadata foreign keys to ensure no unapproved cascade paths
+        var modelForeignKeys = context.Model.GetEntityTypes().SelectMany(e => e.GetForeignKeys()).ToList();
+
+        Assert.Multiple(() =>
+        {
+            // Verify exact foreign key definitions (name, child endpoint, principal endpoint, delete action)
+            Assert.That(foreignKeys, Is.EquivalentTo(expectedForeignKeys),
+                "Database foreign keys must exactly match approved endpoints and delete actions.");
+
+            // Verify CASCADE tables list
+            var cascadeTables = foreignKeys.Where(fk => fk.Action == "CASCADE").Select(fk => fk.ChildTable).Distinct().ToList();
+            Assert.That(cascadeTables, Is.EquivalentTo(ExpectedCascadeTables));
+
+            // Verify SET_NULL tables list
+            var setNullTables = foreignKeys.Where(fk => fk.Action == "SET_NULL").Select(fk => fk.ChildTable).Distinct().ToList();
+            Assert.That(setNullTables, Is.EquivalentTo(ExpectedSetNullTables));
+
+            // Verify all model metadata foreign keys have approved delete actions and no unapproved cascade paths
+            Assert.That(modelForeignKeys, Has.Count.EqualTo(expectedForeignKeys.Count),
+                "Model metadata foreign key count must match approved physical foreign keys count.");
+
+            foreach (var modelFk in modelForeignKeys)
+            {
+                var constraintName = modelFk.GetConstraintName();
+                Assert.That(constraintName, Is.Not.Null.And.Not.Empty);
+
+                var expectedFk = expectedForeignKeys.FirstOrDefault(efk => efk.Name == constraintName);
+                Assert.That(expectedFk.Name, Is.EqualTo(constraintName),
+                    $"Foreign key '{constraintName}' on '{modelFk.DeclaringEntityType.DisplayName()}' must be in approved foreign keys list.");
+
+                if (expectedFk.Action == "CASCADE")
+                {
+                    Assert.That(modelFk.DeleteBehavior, Is.EqualTo(DeleteBehavior.Cascade),
+                        $"Foreign key '{constraintName}' must have Cascade delete behavior in model.");
+                }
+                else if (expectedFk.Action == "SET_NULL")
+                {
+                    Assert.That(modelFk.DeleteBehavior, Is.EqualTo(DeleteBehavior.SetNull),
+                        $"Foreign key '{constraintName}' must have SetNull delete behavior in model.");
+                }
+                else
+                {
+                    Assert.That(
+                        modelFk.DeleteBehavior == DeleteBehavior.Restrict || modelFk.DeleteBehavior == DeleteBehavior.ClientSetNull,
+                        Is.True,
+                        $"Foreign key '{constraintName}' must have non-cascading delete behavior (Restrict or ClientSetNull) in model.");
+                }
+            }
+        });
+    }
+
+    [Test]
+    public async Task MigrationUpgrade_FromBaselineSchema_ShouldPreserveDataAndApplyPhase1Tables()
+    {
+        var uniqueDbSuffix = Guid.NewGuid().ToString("N")[..8];
+
+        using var scope = _factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var connStr = context.Database.GetConnectionString()!;
+        CustomWebApplicationFactory.AssertSafeIntegrationTestDatabase(connStr);
+
+        try
+        {
+            await context.Database.ExecuteSqlRawAsync(
+                "UPDATE [MemberOrchards] SET [OwnerId] = NULL; DELETE FROM [RefreshTokens]; DELETE FROM [Users];");
+
+            // 1. Migrate up to baseline migration
+            var migrator = context.GetInfrastructure().GetRequiredService<IMigrator>();
+            await migrator.MigrateAsync("20260929044954_RemoveRefreshTokenCreatedByIp");
+
+            // 2. Seed baseline data in Users and RefreshTokens
+            var baselineUserId = Guid.NewGuid();
+            var baselineEmail = $"baseline_{uniqueDbSuffix}@hqscare.com";
+            var baselineTokenId = Guid.NewGuid();
+            await context.Database.ExecuteSqlRawAsync(
+                @"INSERT INTO Users (Id, Email, PasswordHash, FullName, Role, IsActive, IsDeleted, CreatedAt, RowVersion)
+                  VALUES ({0}, {1}, {2}, {3}, {4}, {5}, {6}, {7}, DEFAULT)",
+                baselineUserId, baselineEmail, "BaselinePass123!", "Baseline User", "Admin", 1, 0, DateTimeOffset.UtcNow);
+
+            await context.Database.ExecuteSqlRawAsync(
+                @"INSERT INTO RefreshTokens (Id, UserId, TokenHash, ExpiresAt, CreatedAt, SessionId)
+                  VALUES ({0}, {1}, {2}, {3}, {4}, {5})",
+                baselineTokenId, baselineUserId, "token_hash_value_123", DateTimeOffset.UtcNow.AddDays(7), DateTimeOffset.UtcNow, Guid.NewGuid());
+
+            // 3. Migrate to Phase 1 initial migration (simulating existing applied Phase 1 schema)
+            await migrator.MigrateAsync("20261020071442_Phase1_MasterData_And_MemberOrchards");
+
+            // 4. Seed Phase 1 master data and input product before delta upgrade
+            var initialUnit = Unit.Create($"U_UPG_{uniqueDbSuffix}", "Upgrade Unit");
+            var initialProduct = InputProduct.Create($"Prod_UPG_{uniqueDbSuffix}", "Phân bón", "Bao 25kg", manufacturer: null);
+            await context.Units.AddAsync(initialUnit);
+            await context.InputProducts.AddAsync(initialProduct);
+            await context.SaveChangesAsync();
+
+            // 5. Upgrade to latest migration (Phase 1 delta migration for unfiltered unique index)
+            await context.Database.MigrateAsync();
+
+            // 6. Verify baseline user & refresh token data is completely preserved
+            context.ChangeTracker.Clear();
+            var reloadedUser = await context.Users.Include(u => u.RefreshTokens).FirstOrDefaultAsync(u => u.Id == baselineUserId);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(reloadedUser, Is.Not.Null, "Baseline user must still exist after upgrade.");
+                Assert.That(reloadedUser!.Email, Is.EqualTo(baselineEmail));
+                Assert.That(reloadedUser.Username, Is.Not.Null.And.Not.Empty);
+                Assert.That(reloadedUser.Role, Is.EqualTo(Roles.CooperativeRepresentative),
+                    "Baseline user role 'Admin' must be migrated to 'CooperativeRepresentative' via Auth Evolution.");
+                Assert.That(reloadedUser.IsActive, Is.True);
+                Assert.That(reloadedUser.RefreshTokens, Has.Count.EqualTo(1));
+                Assert.That(reloadedUser.RefreshTokens.First().Id, Is.EqualTo(baselineTokenId));
+                Assert.That(reloadedUser.RefreshTokens.First().TokenHash, Is.EqualTo("token_hash_value_123"));
+            });
+
+            // 7. Verify Phase 1 tables & data are preserved in upgraded DB
+            var reloadedUnit = await context.Units.FirstOrDefaultAsync(u => u.Id == initialUnit.Id);
+            Assert.That(reloadedUnit, Is.Not.Null, "New master data table Units must be functional and data preserved.");
+
+            var reloadedProduct = await context.InputProducts.FirstOrDefaultAsync(p => p.Id == initialProduct.Id);
+            Assert.That(reloadedProduct, Is.Not.Null, "Existing Phase 1 InputProduct must be preserved across delta upgrade.");
+
+            // 8. Verify delta migration unfiltered unique index is active: inserting duplicate product with null manufacturer throws
+            var duplicateProduct = InputProduct.Create($"Prod_UPG_{uniqueDbSuffix}", "Phân bón", "Gói 1kg", manufacturer: null);
+            await context.InputProducts.AddAsync(duplicateProduct);
+            Assert.ThrowsAsync<DbUpdateException>(async () => await context.SaveChangesAsync(),
+                "After upgrading to delta migration, duplicate product name with null manufacturer must be rejected.");
+            context.ChangeTracker.Clear();
+        }
+        finally
+        {
+            await context.Database.MigrateAsync();
+            await context.Database.ExecuteSqlRawAsync(
+                "UPDATE [MemberOrchards] SET [OwnerId] = NULL; DELETE FROM [RefreshTokens]; DELETE FROM [Users];");
+            var initialiser = scope.ServiceProvider.GetRequiredService<ApplicationDbContextInitialiser>();
+            await initialiser.SeedAsync();
+        }
+    }
+
+    [Test]
+    public async Task SpatialGeometry_BoundaryPolygon_ShouldRoundTripAndSupportSpatialQueries()
+    {
+        var testSuffix = Guid.NewGuid().ToString("N")[..8];
+
+        using var scope = _factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+
+        // Can Tho region bounding polygon: [105.7, 10.0] to [105.8, 10.1]
+        var polygonCoords = new[]
+        {
+            new Coordinate(105.70, 10.00),
+            new Coordinate(105.80, 10.00),
+            new Coordinate(105.80, 10.10),
+            new Coordinate(105.70, 10.10),
+            new Coordinate(105.70, 10.00)
+        };
+        var polygon = GeometryFactory.CreatePolygon(polygonCoords);
+
+        var orchard = MemberOrchard.Create(
+            $"VO_GEO_{testSuffix}",
+            "Vườn Định Vị Cần Thơ",
+            "Cần Thơ",
+            approximateArea: 50000m);
+        orchard.UpdateBoundary(polygon);
+        context.MemberOrchards.Add(orchard);
+        await context.SaveChangesAsync();
+
+        // Query spatial containment:
+        // Point inside Can Tho region: (105.75, 10.05)
+        var insidePoint = GeometryFactory.CreatePoint(new Coordinate(105.75, 10.05));
+        var insideOrchards = await context.MemberOrchards
+            .Where(o => o.Id == orchard.Id && o.Boundary!.Contains(insidePoint))
+            .ToListAsync();
+        Assert.That(insideOrchards, Has.Count.EqualTo(1));
+
+        // Point outside: Ho Chi Minh City (106.66, 10.76)
+        var outsidePoint = GeometryFactory.CreatePoint(new Coordinate(106.66, 10.76));
+        var outsideOrchards = await context.MemberOrchards
+            .Where(o => o.Id == orchard.Id && o.Boundary!.Contains(outsidePoint))
+            .ToListAsync();
+        Assert.That(outsideOrchards, Is.Empty);
+    }
+
+    [Test]
+    public async Task MigrationAndSchemaVerification_Section53()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+
+        // 1. Verify no pending model changes
+        var hasPendingChanges = context.Database.HasPendingModelChanges();
+        Assert.That(hasPendingChanges, Is.False, "Database model should have zero pending changes after Phase 1 migration.");
+
+        // 2. Verify all foreign keys in the model have a corresponding index covering their FK columns
+        var entityTypes = context.Model.GetEntityTypes();
+        foreach (var entityType in entityTypes)
+        {
+            foreach (var foreignKey in entityType.GetForeignKeys())
+            {
+                var fkProps = foreignKey.Properties;
+                var hasCoveringIndex = entityType.GetIndexes().Any(idx =>
+                    idx.Properties.Take(fkProps.Count).SequenceEqual(fkProps));
+
+                Assert.That(
+                    hasCoveringIndex,
+                    Is.True,
+                    $"Foreign key '{foreignKey.GetConstraintName()}' on entity '{entityType.DisplayName()}' must be indexed.");
+            }
+        }
+
+        // 3. Verify Users table schema matches original baseline columns
+        var userEntityType = context.Model.FindEntityType(typeof(User));
+        Assert.That(userEntityType, Is.Not.Null);
+        var userProperties = userEntityType!.GetProperties().Select(p => p.Name).ToList();
+
+        var expectedUserColumns = new[]
+        {
+            "Id", "Username", "Email", "PasswordHash", "FullName", "PhoneNumber",
+            "Role", "IsActive", "IsDeleted", "DeletedAt", "DeletedBy",
+            "CreatedAt", "CreatedBy", "ModifiedAt", "ModifiedBy", "RowVersion"
+        };
+
+        Assert.That(userProperties, Is.EquivalentTo(expectedUserColumns), "Users table schema must match Phase 1B evolution columns.");
+
+        // 4. Verify RefreshTokens table schema matches original baseline columns
+        var refreshTokenEntityType = context.Model.FindEntityType(typeof(RefreshToken));
+        Assert.That(refreshTokenEntityType, Is.Not.Null);
+        var tokenProperties = refreshTokenEntityType!.GetProperties().Select(p => p.Name).ToList();
+
+        var expectedTokenColumns = new[]
+        {
+            "Id", "CreatedAt", "ExpiresAt", "ReplacedByTokenHash", "RevokedAt", "RowVersion", "SessionId", "TokenHash", "UserId"
+        };
+
+        Assert.That(tokenProperties, Is.EquivalentTo(expectedTokenColumns), "RefreshTokens table schema must not be modified in Phase 1.");
+    }
+}

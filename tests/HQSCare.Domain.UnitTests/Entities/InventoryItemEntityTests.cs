@@ -1,0 +1,704 @@
+using HQSCare.Domain.Entities;
+using HQSCare.Domain.Enums;
+using HQSCare.Domain.Errors;
+using NUnit.Framework;
+
+namespace HQSCare.Domain.UnitTests.Entities;
+
+[TestFixture]
+public class InventoryItemEntityTests
+{
+    private static readonly DateTimeOffset Now = new(2026, 10, 23, 10, 0, 0, TimeSpan.Zero);
+
+    [Test]
+    public void CreateConsumableMaterial_WithValidParameters_ShouldInitializeCorrectly()
+    {
+        var orchardId = Guid.NewGuid();
+        var unitId = Guid.NewGuid();
+        var productId = Guid.NewGuid();
+
+        var itemResult = InventoryItem.CreateConsumableMaterial(
+            orchardId,
+            "  NPK 20-20-15  ",
+            unitId,
+            conversionFactor: 50.0m,
+            inputProductId: productId,
+            purchasePackage: "  Bao 50kg  ");
+
+        Assert.That(itemResult.IsSuccess, Is.True);
+        var item = itemResult.Value;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(item.Id, Is.Not.EqualTo(Guid.Empty));
+            Assert.That(item.MemberOrchardId, Is.EqualTo(orchardId));
+            Assert.That(item.ItemType, Is.EqualTo(InventoryItemType.ConsumableMaterial));
+            Assert.That(item.ItemName, Is.EqualTo("NPK 20-20-15"));
+            Assert.That(item.StockUnitId, Is.EqualTo(unitId));
+            Assert.That(item.InputProductId, Is.EqualTo(productId));
+            Assert.That(item.PurchasePackage, Is.EqualTo("Bao 50kg"));
+            Assert.That(item.ConversionFactor, Is.EqualTo(50.0m));
+            Assert.That(item.OnHandQuantity, Is.EqualTo(0m));
+            Assert.That(item.ReservedQuantity, Is.EqualTo(0m));
+            Assert.That(item.MaterialAvailableQuantity, Is.EqualTo(0m));
+            Assert.That(item.Status, Is.EqualTo(InventoryItemStatus.Active));
+            Assert.That(item.WeightedAverageCost, Is.Null);
+            Assert.That(item.Movements, Is.Empty);
+        });
+    }
+
+    [Test]
+    public void CreateConsumableMaterial_WithInvalidConversionFactor_ShouldReturnFailure()
+    {
+        var orchardId = Guid.NewGuid();
+        var unitId = Guid.NewGuid();
+
+        var zeroResult = InventoryItem.CreateConsumableMaterial(
+            orchardId, "NPK 20-20-15", unitId, conversionFactor: 0m);
+
+        Assert.That(zeroResult.IsFailure, Is.True);
+        Assert.That(zeroResult.Error, Is.EqualTo(InventoryItemErrors.InvalidConversionFactor));
+
+        var negativeResult = InventoryItem.CreateConsumableMaterial(
+            orchardId, "NPK 20-20-15", unitId, conversionFactor: -5m);
+
+        Assert.That(negativeResult.IsFailure, Is.True);
+        Assert.That(negativeResult.Error, Is.EqualTo(InventoryItemErrors.InvalidConversionFactor));
+    }
+
+    [Test]
+    public void CreateConsumableMaterial_WithEmptyName_ShouldReturnFailure()
+    {
+        var orchardId = Guid.NewGuid();
+        var unitId = Guid.NewGuid();
+
+        var result = InventoryItem.CreateConsumableMaterial(
+            orchardId, "   ", unitId);
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo(InventoryItemErrors.ItemNameRequired));
+    }
+
+    [Test]
+    public void CreateReusableTool_WithValidParameters_ShouldInitializeCorrectly()
+    {
+        var orchardId = Guid.NewGuid();
+        var unitId = Guid.NewGuid();
+
+        var itemResult = InventoryItem.CreateReusableTool(
+            orchardId,
+            "  Keo cat canh  ",
+            unitId);
+
+        Assert.That(itemResult.IsSuccess, Is.True);
+        var item = itemResult.Value;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(item.ItemType, Is.EqualTo(InventoryItemType.ReusableTool));
+            Assert.That(item.ItemName, Is.EqualTo("Keo cat canh"));
+            Assert.That(item.ConversionFactor, Is.EqualTo(1.0m));
+            Assert.That(item.OnHandQuantity, Is.EqualTo(0m));
+            Assert.That(item.AvailableQuantity, Is.EqualTo(0m));
+            Assert.That(item.ReservedQuantity, Is.EqualTo(0m));
+            Assert.That(item.DamagedQuantity, Is.EqualTo(0m));
+            Assert.That(item.LostQuantity, Is.EqualTo(0m));
+            Assert.That(item.RetiredQuantity, Is.EqualTo(0m));
+            Assert.That(item.WeightedAverageCost, Is.Null);
+            Assert.That(item.Movements, Is.Empty);
+        });
+
+        // Record tool purchase
+        var purchaseResult = item.RecordToolPurchase(10, 150000m, Now);
+        Assert.That(purchaseResult.IsSuccess, Is.True);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(item.AvailableQuantity, Is.EqualTo(10m));
+            Assert.That(item.Movements, Has.Count.EqualTo(1));
+        });
+
+        var movement = item.Movements.First();
+        Assert.Multiple(() =>
+        {
+            Assert.That(movement.MovementType, Is.EqualTo(MovementType.ToolPurchase));
+            Assert.That(movement.Quantity, Is.EqualTo(10m));
+            Assert.That(movement.UnitPrice, Is.EqualTo(150000m));
+            Assert.That(movement.Amount, Is.EqualTo(1500000m));
+        });
+    }
+
+    [Test]
+    public void RecordStockReceipt_WhenPreviousOnHandZeroOrNegative_ShouldSetWacToUnitPriceInStockUnit()
+    {
+        var item = InventoryItem.CreateConsumableMaterial(
+            Guid.NewGuid(), "Phan Huu Co", Guid.NewGuid(), conversionFactor: 50m).Value;
+
+        // 10 bao @ 500,000 VND / bao => 500 kg, unitPriceInStockUnit = 10,000 VND / kg
+        var result = item.RecordStockReceipt(
+            packageQuantity: 10m,
+            packagePrice: 500000m,
+            movementDate: Now);
+
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.Multiple(() =>
+        {
+            Assert.That(item.OnHandQuantity, Is.EqualTo(500m));
+            Assert.That(item.WeightedAverageCost, Is.EqualTo(10000m));
+            Assert.That(item.Movements, Has.Count.EqualTo(1));
+        });
+
+        var mov = item.Movements.First();
+        Assert.Multiple(() =>
+        {
+            Assert.That(mov.MovementType, Is.EqualTo(MovementType.Receipt));
+            Assert.That(mov.Quantity, Is.EqualTo(500m));
+            Assert.That(mov.PackageQuantity, Is.EqualTo(10m));
+            Assert.That(mov.UnitPrice, Is.EqualTo(10000m));
+            Assert.That(mov.Amount, Is.EqualTo(5000000m));
+        });
+    }
+
+    [Test]
+    public void RecordStockReceipt_WhenPreviousOnHandNegative_ShouldSetWacDirectlyPerGBR118()
+    {
+        var item = InventoryItem.CreateConsumableMaterial(
+            Guid.NewGuid(), "Dam Hat Vang", Guid.NewGuid(), conversionFactor: 1m).Value;
+
+        // Xuat kho truoc khi nhap hoa don tao ton kho am (GBR-91)
+        item.ConsumeMaterial(30m, Now);
+        Assert.Multiple(() =>
+        {
+            Assert.That(item.OnHandQuantity, Is.EqualTo(-30m));
+            Assert.That(item.WeightedAverageCost, Is.Null);
+        });
+
+        // Nhap kho prospective khi OnHand < 0 (GBR-118): gan truc tiep WAC = unitPrice, khong hoi to
+        var receiptResult = item.RecordStockReceipt(
+            packageQuantity: 10m,
+            packagePrice: 100000m,
+            movementDate: Now.AddDays(1));
+
+        Assert.That(receiptResult.IsSuccess, Is.True);
+        Assert.Multiple(() =>
+        {
+            Assert.That(item.OnHandQuantity, Is.EqualTo(-20m));
+            Assert.That(item.WeightedAverageCost, Is.EqualTo(100000m));
+            Assert.That(item.Movements, Has.Count.EqualTo(2));
+        });
+    }
+
+    [Test]
+    public void RecordStockReceipt_WhenPreviousOnHandPositiveAndWacNull_ShouldEstablishBaselineWac()
+    {
+        var item = InventoryItem.CreateConsumableMaterial(
+            Guid.NewGuid(), "Thuoc BVTV", Guid.NewGuid(), conversionFactor: 1m).Value;
+
+        // Tao ton kho duong nhung WAC null thuc su qua AdjustStock (GBR-94, GBR-96)
+        var adjustResult = item.AdjustStock(10m, "Kiem ke ton kho ban dau chua co chung tu gia", Now);
+        Assert.That(adjustResult.IsSuccess, Is.True);
+
+        // Assert preconditions: OnHand > 0 va WAC == null
+        Assert.Multiple(() =>
+        {
+            Assert.That(item.OnHandQuantity, Is.EqualTo(10m));
+            Assert.That(item.WeightedAverageCost, Is.Null);
+        });
+
+        // Record receipt voi gia 120,000 VND/chai: thiet lap baseline WAC cho toan bo so luong
+        var result = item.RecordStockReceipt(
+            packageQuantity: 5m,
+            packagePrice: 120000m,
+            movementDate: Now.AddDays(1));
+
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.Multiple(() =>
+        {
+            Assert.That(item.OnHandQuantity, Is.EqualTo(15m));
+            Assert.That(item.WeightedAverageCost, Is.EqualTo(120000m));
+            Assert.That(item.Movements, Has.Count.EqualTo(2));
+        });
+    }
+
+    [Test]
+    public void RecordStockReceipt_WhenPreviousOnHandPositiveAndWacNotNull_ShouldCalculateWacCorrectly()
+    {
+        var item = InventoryItem.CreateConsumableMaterial(
+            Guid.NewGuid(), "Phan NPK", Guid.NewGuid(), conversionFactor: 1m).Value;
+
+        // Lần 1: 100 kg @ 10,000 VND/kg
+        item.RecordStockReceipt(100m, 10000m, Now);
+        Assert.That(item.WeightedAverageCost, Is.EqualTo(10000m));
+        Assert.That(item.OnHandQuantity, Is.EqualTo(100m));
+
+        // Lần 2: 50 kg @ 13,000 VND/kg
+        // New WAC = ((100 * 10000) + (50 * 13000)) / (100 + 50)
+        //         = (1,000,000 + 650,000) / 150 = 1,650,000 / 150 = 11,000 VND/kg
+        var result = item.RecordStockReceipt(50m, 13000m, Now.AddDays(1));
+
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.Multiple(() =>
+        {
+            Assert.That(item.OnHandQuantity, Is.EqualTo(150m));
+            Assert.That(item.WeightedAverageCost, Is.EqualTo(11000m));
+            Assert.That(item.Movements, Has.Count.EqualTo(2));
+        });
+    }
+
+    [Test]
+    public void RecordStockReceipt_WithDecimals_ShouldRoundWacTo4DecimalsBankersRounding()
+    {
+        // Kiem chung chinh xac Banker's Rounding (MidpointRounding.ToEven) tai diem midpoint
+        // Case A: Chu so thu 4 la chan (2), tiep theo la 5 (midpoint) => lam tron xuong chu so chan 2
+        var itemEven = InventoryItem.CreateConsumableMaterial(
+            Guid.NewGuid(), "Phan Vi Sinh A", Guid.NewGuid(), conversionFactor: 1m).Value;
+
+        itemEven.RecordStockReceipt(1m, 10m, Now); // 1 kg @ 10.0000
+        // (1 * 10 + 1 * 10.0005) / 2 = 20.0005 / 2 = 10.00025 -> Even 2 giu nguyen 10.0002
+        itemEven.RecordStockReceipt(1m, 10.0005m, Now.AddDays(1));
+
+        // Case B: Chu so thu 4 la le (1), tiep theo la 5 (midpoint) => lam tron len chu so chan 2
+        var itemOdd = InventoryItem.CreateConsumableMaterial(
+            Guid.NewGuid(), "Phan Vi Sinh B", Guid.NewGuid(), conversionFactor: 1m).Value;
+
+        itemOdd.RecordStockReceipt(1m, 10m, Now); // 1 kg @ 10.0000
+        // (1 * 10 + 1 * 10.0003) / 2 = 20.0003 / 2 = 10.00015 -> Odd 1 lam tron len 10.0002
+        itemOdd.RecordStockReceipt(1m, 10.0003m, Now.AddDays(1));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(itemEven.WeightedAverageCost, Is.EqualTo(10.0002m), "10.00025 rounds to even 10.0002.");
+            Assert.That(itemOdd.WeightedAverageCost, Is.EqualTo(10.0002m), "10.00015 rounds to even 10.0002.");
+        });
+    }
+
+    [Test]
+    public void RecordStockReceipt_WithNonPositiveQuantityOrPrice_ShouldFail()
+    {
+        var item = InventoryItem.CreateConsumableMaterial(
+            Guid.NewGuid(), "Phan Test", Guid.NewGuid(), conversionFactor: 1m).Value;
+
+        var zeroQty = item.RecordStockReceipt(0m, 10000m, Now);
+        Assert.That(zeroQty.IsFailure, Is.True);
+        Assert.That(zeroQty.Error, Is.EqualTo(InventoryItemErrors.InvalidReceiptPrice));
+
+        var negativeQty = item.RecordStockReceipt(-5m, 10000m, Now);
+        Assert.That(negativeQty.IsFailure, Is.True);
+        Assert.That(negativeQty.Error, Is.EqualTo(InventoryItemErrors.InvalidReceiptPrice));
+
+        var zeroPrice = item.RecordStockReceipt(10m, 0m, Now);
+        Assert.That(zeroPrice.IsFailure, Is.True);
+        Assert.That(zeroPrice.Error, Is.EqualTo(InventoryItemErrors.InvalidReceiptPrice));
+
+        var negativePrice = item.RecordStockReceipt(10m, -500m, Now);
+        Assert.That(negativePrice.IsFailure, Is.True);
+        Assert.That(negativePrice.Error, Is.EqualTo(InventoryItemErrors.InvalidReceiptPrice));
+    }
+
+    [Test]
+    public void ConsumeMaterial_ShouldAllowTemporaryNegativeOnHand_PerGBR91()
+    {
+        var item = InventoryItem.CreateConsumableMaterial(
+            Guid.NewGuid(), "Phan Dam", Guid.NewGuid(), conversionFactor: 1m).Value;
+
+        // Initial on-hand = 0. Xuất dùng 50 kg trước khi làm thủ tục nhập kho (GBR-91)
+        var result = item.ConsumeMaterial(50m, Now, note: "Xuat dung truoc khi nhap hoa don");
+
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.Multiple(() =>
+        {
+            Assert.That(item.OnHandQuantity, Is.EqualTo(-50m));
+            Assert.That(item.MaterialAvailableQuantity, Is.EqualTo(-50m));
+            Assert.That(item.Movements, Has.Count.EqualTo(1));
+        });
+
+        var mov = item.Movements.First();
+        Assert.Multiple(() =>
+        {
+            Assert.That(mov.MovementType, Is.EqualTo(MovementType.Consumption));
+            Assert.That(mov.Quantity, Is.EqualTo(50m));
+        });
+    }
+
+    [Test]
+    public void AdjustStock_WithReason_ShouldUpdatePhysicalQuantity()
+    {
+        var item = InventoryItem.CreateConsumableMaterial(
+            Guid.NewGuid(), "Phan Kali", Guid.NewGuid(), conversionFactor: 1m).Value;
+
+        item.RecordStockReceipt(100m, 10000m, Now);
+        Assert.That(item.OnHandQuantity, Is.EqualTo(100m));
+
+        var adjustResult = item.AdjustStock(95m, "Kiem ke hao hut tu nhien", Now.AddDays(1));
+        Assert.That(adjustResult.IsSuccess, Is.True);
+        Assert.Multiple(() =>
+        {
+            Assert.That(item.OnHandQuantity, Is.EqualTo(95m));
+            Assert.That(item.Movements, Has.Count.EqualTo(2));
+        });
+
+        var mov = item.Movements.Last();
+        Assert.Multiple(() =>
+        {
+            Assert.That(mov.MovementType, Is.EqualTo(MovementType.Adjustment));
+            Assert.That(mov.Quantity, Is.EqualTo(-5m));
+            Assert.That(mov.Reason, Is.EqualTo("Kiem ke hao hut tu nhien"));
+        });
+    }
+
+    [Test]
+    public void AdjustStock_WithoutReason_ShouldFail()
+    {
+        var item = InventoryItem.CreateConsumableMaterial(
+            Guid.NewGuid(), "Phan Kali", Guid.NewGuid(), conversionFactor: 1m).Value;
+
+        var result = item.AdjustStock(95m, "   ", Now);
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo(InventoryItemErrors.AdjustmentReasonRequired));
+    }
+
+    [Test]
+    public void AdjustStock_WithNegativePhysicalCount_ShouldFail()
+    {
+        var item = InventoryItem.CreateConsumableMaterial(
+            Guid.NewGuid(), "Phan Kali", Guid.NewGuid(), conversionFactor: 1m).Value;
+
+        var result = item.AdjustStock(-1m, "Kiem ke sai", Now);
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo(InventoryItemErrors.NegativePhysicalCount));
+    }
+
+    [Test]
+    public void AdjustStock_PositiveAdjustment_WhenWacExists_ShouldRecordWacInMovementWithoutModifyingWac()
+    {
+        // R5: UC-071:901 va GBR-96: Dieu chinh tang dinh gia theo average cost hien tai, khong phai purchase expense
+        var item = InventoryItem.CreateConsumableMaterial(
+            Guid.NewGuid(), "Phan Kali", Guid.NewGuid(), conversionFactor: 1m).Value;
+
+        // Pre-state: receipt 100 kg @ 10,000 VND => WAC = 10,000 VND
+        item.RecordStockReceipt(100m, 10000m, Now);
+        Assert.That(item.WeightedAverageCost, Is.EqualTo(10000m));
+        Assert.That(item.OnHandQuantity, Is.EqualTo(100m));
+
+        // AdjustStock len 110 kg (delta +10 kg): phai ghi UnitPrice=10,000 va Amount=100,000 VND
+        var adjustResult = item.AdjustStock(110m, "Kiem ke du ton kho thuc te", Now.AddDays(1));
+        Assert.That(adjustResult.IsSuccess, Is.True);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(item.OnHandQuantity, Is.EqualTo(110m));
+            Assert.That(item.WeightedAverageCost, Is.EqualTo(10000m), "WAC must remain unchanged (not modified by adjustment).");
+            Assert.That(item.Movements, Has.Count.EqualTo(2));
+        });
+
+        var movement = item.Movements.Last();
+        Assert.Multiple(() =>
+        {
+            Assert.That(movement.MovementType, Is.EqualTo(MovementType.Adjustment));
+            Assert.That(movement.Quantity, Is.EqualTo(10m));
+            Assert.That(movement.UnitPrice, Is.EqualTo(10000m), "Positive adjustment must record current WAC as UnitPrice.");
+            Assert.That(movement.Amount, Is.EqualTo(100000m), "Positive adjustment must record delta * WAC as Amount.");
+            Assert.That(movement.Reason, Is.EqualTo("Kiem ke du ton kho thuc te"));
+        });
+    }
+
+    [Test]
+    public void AdjustStock_PositiveAdjustment_WhenWacNull_ShouldLeavePriceAndAmountNull()
+    {
+        // R5: Khi WAC chua biet, giu unknown (null), khong gia dinh null = 0
+        var item = InventoryItem.CreateConsumableMaterial(
+            Guid.NewGuid(), "Vat Tu Moi", Guid.NewGuid(), conversionFactor: 1m).Value;
+
+        var adjustResult = item.AdjustStock(10m, "Ton kho dau ky chua ro gia", Now);
+        Assert.That(adjustResult.IsSuccess, Is.True);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(item.OnHandQuantity, Is.EqualTo(10m));
+            Assert.That(item.WeightedAverageCost, Is.Null, "WAC must remain null.");
+            Assert.That(item.Movements, Has.Count.EqualTo(1));
+        });
+
+        var movement = item.Movements.First();
+        Assert.Multiple(() =>
+        {
+            Assert.That(movement.MovementType, Is.EqualTo(MovementType.Adjustment));
+            Assert.That(movement.Quantity, Is.EqualTo(10m));
+            Assert.That(movement.UnitPrice, Is.Null, "UnitPrice must remain null when WAC is unknown.");
+            Assert.That(movement.Amount, Is.Null, "Amount must remain null when WAC is unknown.");
+        });
+    }
+
+    [Test]
+    public void RecordToolPurchase_WithNonPositiveQuantity_ShouldFail()
+    {
+        var tool = InventoryItem.CreateReusableTool(
+            Guid.NewGuid(), "Keo Cat Canh", Guid.NewGuid()).Value;
+
+        var zeroQty = tool.RecordToolPurchase(0, 50000m, Now);
+        Assert.That(zeroQty.IsFailure, Is.True);
+        Assert.That(zeroQty.Error, Is.EqualTo(InventoryItemErrors.InvalidToolQuantity));
+
+        var negativeQty = tool.RecordToolPurchase(-3, 50000m, Now);
+        Assert.That(negativeQty.IsFailure, Is.True);
+        Assert.That(negativeQty.Error, Is.EqualTo(InventoryItemErrors.InvalidToolQuantity));
+    }
+
+    [Test]
+    public void RecordToolPurchase_WithNegativeOrNullPrice_ShouldFail()
+    {
+        // R3: unitPrice bat buoc, khong am (0 hop le per UC-070:889-890)
+        var tool = InventoryItem.CreateReusableTool(
+            Guid.NewGuid(), "May Cat Co", Guid.NewGuid()).Value;
+
+        var nullPriceResult = tool.RecordToolPurchase(1, null, Now);
+        Assert.That(nullPriceResult.IsFailure, Is.True);
+        Assert.That(nullPriceResult.Error, Is.EqualTo(InventoryItemErrors.InvalidToolPrice));
+        Assert.That(tool.AvailableQuantity, Is.EqualTo(0m));
+
+        var negativePriceResult = tool.RecordToolPurchase(2, -100000m, Now);
+        Assert.That(negativePriceResult.IsFailure, Is.True);
+        Assert.That(negativePriceResult.Error, Is.EqualTo(InventoryItemErrors.InvalidToolPrice));
+        Assert.That(tool.AvailableQuantity, Is.EqualTo(0m));
+    }
+
+    [Test]
+    public void RecordToolPurchase_WithZeroPrice_ShouldSucceedWithZeroAmount()
+    {
+        // R3: Gia 0 VND la hop le (duoc tang/vien tro), Amount = 0m
+        var tool = InventoryItem.CreateReusableTool(
+            Guid.NewGuid(), "May Cat Co Cu", Guid.NewGuid()).Value;
+
+        var result = tool.RecordToolPurchase(2, 0m, Now);
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.Multiple(() =>
+        {
+            Assert.That(tool.AvailableQuantity, Is.EqualTo(2m));
+            Assert.That(tool.Movements, Has.Count.EqualTo(1));
+            Assert.That(tool.Movements.First().Amount, Is.EqualTo(0m));
+        });
+    }
+
+    [Test]
+    public void Operations_OnWrongItemType_ShouldFailWithInvalidItemType()
+    {
+        // R1: Cham thao tac sai ItemType per GBR-82, UC-070:890, SPEC:71,87,92,97
+        var material = InventoryItem.CreateConsumableMaterial(
+            Guid.NewGuid(), "Phan Bon", Guid.NewGuid()).Value;
+
+        var tool = InventoryItem.CreateReusableTool(
+            Guid.NewGuid(), "Keo Cat", Guid.NewGuid()).Value;
+
+        // Material khong duoc goi thao tac Tool
+        var toolPurchaseOnMaterial = material.RecordToolPurchase(2, 100000m, Now);
+        Assert.That(toolPurchaseOnMaterial.IsFailure, Is.True);
+        Assert.That(toolPurchaseOnMaterial.Error, Is.EqualTo(InventoryItemErrors.InvalidItemType));
+        Assert.That(material.AvailableQuantity, Is.EqualTo(0m));
+        Assert.That(material.Movements, Is.Empty);
+
+        var toolStatusOnMaterial = material.UpdateToolStatus(ToolStatus.Available, ToolStatus.Reserved, 1, Now);
+        Assert.That(toolStatusOnMaterial.IsFailure, Is.True);
+        Assert.That(toolStatusOnMaterial.Error, Is.EqualTo(InventoryItemErrors.InvalidItemType));
+
+        // Tool khong duoc goi thao tac Material
+        var receiptOnTool = tool.RecordStockReceipt(5m, 100000m, Now);
+        Assert.That(receiptOnTool.IsFailure, Is.True);
+        Assert.That(receiptOnTool.Error, Is.EqualTo(InventoryItemErrors.InvalidItemType));
+        Assert.That(tool.OnHandQuantity, Is.EqualTo(0m));
+        Assert.That(tool.WeightedAverageCost, Is.Null);
+
+        var adjustOnTool = tool.AdjustStock(10m, "Kiem ke tool", Now);
+        Assert.That(adjustOnTool.IsFailure, Is.True);
+        Assert.That(adjustOnTool.Error, Is.EqualTo(InventoryItemErrors.InvalidItemType));
+
+        var consumeOnTool = tool.ConsumeMaterial(2m, Now);
+        Assert.That(consumeOnTool.IsFailure, Is.True);
+        Assert.That(consumeOnTool.Error, Is.EqualTo(InventoryItemErrors.InvalidItemType));
+    }
+
+    [Test]
+    public void UpdateToolStatus_WithInvalidTransitionOrEnum_ShouldFailAndPreservePoolQuantities()
+    {
+        // R2: Kiem tra enum va ma tran chuyen doi hop le per SPEC:261-268
+        var tool = InventoryItem.CreateReusableTool(
+            Guid.NewGuid(), "Binh Xit", Guid.NewGuid()).Value;
+
+        tool.RecordToolPurchase(5, 500000m, Now);
+        Assert.That(tool.AvailableQuantity, Is.EqualTo(5m));
+
+        // 1. Enum dich khong hop le
+        var invalidEnumResult = tool.UpdateToolStatus(ToolStatus.Available, (ToolStatus)999, 2, Now);
+        Assert.That(invalidEnumResult.IsFailure, Is.True);
+        Assert.That(invalidEnumResult.Error, Is.EqualTo(InventoryItemErrors.InvalidTransition));
+        Assert.That(tool.AvailableQuantity, Is.EqualTo(5m), "Pool quantity must not be deducted on invalid transition.");
+
+        // 2. Canh chuyen khong hop le: Lost -> Available (khong co trong ma tran SPEC:261-268)
+        var lostToAvailable = tool.UpdateToolStatus(ToolStatus.Lost, ToolStatus.Available, 1, Now);
+        Assert.That(lostToAvailable.IsFailure, Is.True);
+        Assert.That(lostToAvailable.Error, Is.EqualTo(InventoryItemErrors.InvalidTransition));
+
+        // 3. Chuyen cung mot pool: Available -> Available hoac Reserved -> InUse
+        var samePoolResult = tool.UpdateToolStatus(ToolStatus.Available, ToolStatus.Available, 1, Now);
+        Assert.That(samePoolResult.IsFailure, Is.True);
+        Assert.That(samePoolResult.Error, Is.EqualTo(InventoryItemErrors.InvalidTransition));
+
+        var reservedToInUse = tool.UpdateToolStatus(ToolStatus.Reserved, ToolStatus.InUse, 1, Now);
+        Assert.That(reservedToInUse.IsFailure, Is.True);
+        Assert.That(reservedToInUse.Error, Is.EqualTo(InventoryItemErrors.InvalidTransition));
+
+        // Verify tong so luong tool trong cac pool van bao toan dung 5
+        Assert.Multiple(() =>
+        {
+            Assert.That(tool.AvailableQuantity, Is.EqualTo(5m));
+            Assert.That(tool.ReservedQuantity, Is.EqualTo(0m));
+            Assert.That(tool.DamagedQuantity, Is.EqualTo(0m));
+            Assert.That(tool.LostQuantity, Is.EqualTo(0m));
+            Assert.That(tool.RetiredQuantity, Is.EqualTo(0m));
+        });
+    }
+
+    [Test]
+    public void UpdateToolStatus_ValidTransitions_ShouldUpdatePoolsCorrectly()
+    {
+        // R2: Kiem chung toan bo cac canh hop le theo ma tran SPEC:261-268
+        var tool = InventoryItem.CreateReusableTool(
+            Guid.NewGuid(), "Kiem Tra Toan Bo Pool", Guid.NewGuid()).Value;
+
+        tool.RecordToolPurchase(10, 100000m, Now); // Available = 10
+
+        // 1. Available -> Reserved (Xuat muon)
+        Assert.That(tool.UpdateToolStatus(ToolStatus.Available, ToolStatus.Reserved, 4, Now).IsSuccess, Is.True);
+        Assert.That(tool.AvailableQuantity, Is.EqualTo(6m));
+        Assert.That(tool.ReservedQuantity, Is.EqualTo(4m));
+
+        // 2. Reserved -> Available (Tra cong cu)
+        Assert.That(tool.UpdateToolStatus(ToolStatus.Reserved, ToolStatus.Available, 1, Now).IsSuccess, Is.True);
+        Assert.That(tool.AvailableQuantity, Is.EqualTo(7m));
+        Assert.That(tool.ReservedQuantity, Is.EqualTo(3m));
+
+        // 3. Available -> Damaged (Bao hong tu Available)
+        Assert.That(tool.UpdateToolStatus(ToolStatus.Available, ToolStatus.Damaged, 2, Now).IsSuccess, Is.True);
+        Assert.That(tool.AvailableQuantity, Is.EqualTo(5m));
+        Assert.That(tool.DamagedQuantity, Is.EqualTo(2m));
+
+        // 4. Reserved -> Damaged (Bao hong tu InUse)
+        Assert.That(tool.UpdateToolStatus(ToolStatus.Reserved, ToolStatus.Damaged, 1, Now).IsSuccess, Is.True);
+        Assert.That(tool.ReservedQuantity, Is.EqualTo(2m));
+        Assert.That(tool.DamagedQuantity, Is.EqualTo(3m));
+
+        // 5. Damaged -> Available (Sua chua xong)
+        Assert.That(tool.UpdateToolStatus(ToolStatus.Damaged, ToolStatus.Available, 1, Now).IsSuccess, Is.True);
+        Assert.That(tool.DamagedQuantity, Is.EqualTo(2m));
+        Assert.That(tool.AvailableQuantity, Is.EqualTo(6m));
+
+        // 6. Available -> Lost (Bao mat tu Available)
+        Assert.That(tool.UpdateToolStatus(ToolStatus.Available, ToolStatus.Lost, 1, Now).IsSuccess, Is.True);
+        Assert.That(tool.AvailableQuantity, Is.EqualTo(5m));
+        Assert.That(tool.LostQuantity, Is.EqualTo(1m));
+
+        // 7. Reserved -> Lost (Bao mat tu InUse)
+        Assert.That(tool.UpdateToolStatus(ToolStatus.Reserved, ToolStatus.Lost, 1, Now).IsSuccess, Is.True);
+        Assert.That(tool.ReservedQuantity, Is.EqualTo(1m));
+        Assert.That(tool.LostQuantity, Is.EqualTo(2m));
+
+        // 8. Damaged -> Retired (Thanh ly tu Damaged)
+        Assert.That(tool.UpdateToolStatus(ToolStatus.Damaged, ToolStatus.Retired, 1, Now).IsSuccess, Is.True);
+        Assert.That(tool.DamagedQuantity, Is.EqualTo(1m));
+        Assert.That(tool.RetiredQuantity, Is.EqualTo(1m));
+
+        // 9. Lost -> Retired (Thanh ly tu Lost)
+        Assert.That(tool.UpdateToolStatus(ToolStatus.Lost, ToolStatus.Retired, 1, Now).IsSuccess, Is.True);
+        Assert.That(tool.LostQuantity, Is.EqualTo(1m));
+        Assert.That(tool.RetiredQuantity, Is.EqualTo(2m));
+
+        // 10. Available -> Retired (Thanh ly truc tiep tu Available)
+        Assert.That(tool.UpdateToolStatus(ToolStatus.Available, ToolStatus.Retired, 1, Now).IsSuccess, Is.True);
+        Assert.That(tool.AvailableQuantity, Is.EqualTo(4m));
+        Assert.That(tool.RetiredQuantity, Is.EqualTo(3m));
+
+        // Tong so luong cong cu: 4 (Available) + 1 (Reserved) + 1 (Damaged) + 1 (Lost) + 3 (Retired) = 10
+        decimal total = tool.AvailableQuantity + tool.ReservedQuantity + tool.DamagedQuantity + tool.LostQuantity + tool.RetiredQuantity;
+        Assert.That(total, Is.EqualTo(10m), "Total tool count across all pools must be exactly preserved.");
+    }
+
+    [Test]
+    public void UpdateToolStatus_AvailableToReserved_ShouldUpdatePoolsCorrectly()
+    {
+        var tool = InventoryItem.CreateReusableTool(
+            Guid.NewGuid(), "Binh phun thuoc", Guid.NewGuid()).Value;
+
+        tool.RecordToolPurchase(5, 800000m, Now);
+
+        var result = tool.UpdateToolStatus(
+            ToolStatus.Available,
+            ToolStatus.Reserved,
+            quantity: 2,
+            movementDate: Now,
+            note: "Dat truoc cho vu thu hoach");
+
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.Multiple(() =>
+        {
+            Assert.That(tool.AvailableQuantity, Is.EqualTo(3m));
+            Assert.That(tool.ReservedQuantity, Is.EqualTo(2m));
+            Assert.That(tool.Movements, Has.Count.EqualTo(2));
+        });
+    }
+
+    [Test]
+    public void UpdateToolStatus_WhenInsufficientQuantityInSourcePool_ShouldFail()
+    {
+        var tool = InventoryItem.CreateReusableTool(
+            Guid.NewGuid(), "Binh phun thuoc", Guid.NewGuid()).Value;
+
+        tool.RecordToolPurchase(2, 800000m, Now);
+
+        var result = tool.UpdateToolStatus(
+            ToolStatus.Available,
+            ToolStatus.Damaged,
+            quantity: 5,
+            movementDate: Now);
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo(InventoryItemErrors.InsufficientSourcePool));
+    }
+
+    [Test]
+    public void Retire_ShouldTransitionStatusToRetiredAndPreserveMovementHistory()
+    {
+        var item = InventoryItem.CreateConsumableMaterial(
+            Guid.NewGuid(), "Vat tu cu", Guid.NewGuid(), conversionFactor: 1m).Value;
+
+        // Tao lich su bien dong truoc khi retire per W3/R7
+        item.RecordStockReceipt(10m, 50000m, Now);
+        item.AdjustStock(8m, "Kiem ke truoc khi dong ma", Now.AddDays(1));
+        Assert.That(item.Movements, Has.Count.EqualTo(2));
+        Assert.That(item.Status, Is.EqualTo(InventoryItemStatus.Active));
+
+        var retireResult = item.Retire();
+        Assert.That(retireResult.IsSuccess, Is.True);
+        Assert.Multiple(() =>
+        {
+            Assert.That(item.Status, Is.EqualTo(InventoryItemStatus.Retired));
+            Assert.That(item.Movements, Has.Count.EqualTo(2), "Retire must preserve all past movement history.");
+            Assert.That(item.OnHandQuantity, Is.EqualTo(8m), "OnHandQuantity must be preserved.");
+        });
+
+        var secondRetireResult = item.Retire();
+        Assert.That(secondRetireResult.IsFailure, Is.True);
+        Assert.That(secondRetireResult.Error, Is.EqualTo(InventoryItemErrors.AlreadyRetired));
+    }
+
+    [Test]
+    public void ChangeStockUnit_WithMovements_ShouldFailWithUnitCannotBeChanged()
+    {
+        var item = InventoryItem.CreateConsumableMaterial(
+            Guid.NewGuid(), "Thuoc tru sau", Guid.NewGuid(), conversionFactor: 1m).Value;
+
+        item.RecordStockReceipt(10m, 50000m, Now);
+
+        var result = item.ChangeStockUnit(Guid.NewGuid());
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo(InventoryItemErrors.UnitCannotBeChanged));
+    }
+}

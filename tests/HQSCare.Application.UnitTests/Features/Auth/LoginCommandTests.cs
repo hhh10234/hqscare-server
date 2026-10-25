@@ -59,7 +59,7 @@ public class LoginCommandTests
     public async Task Login_WhenUserNotFound_ReturnsInvalidCredentials()
     {
         // Arrange
-        var command = new LoginCommand("nonexistent@hqscare.com", "Password123!");
+        var command = new LoginCommand("nonexistent_user", "Password123!");
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -76,11 +76,11 @@ public class LoginCommandTests
     public async Task Login_WhenUserDeactivated_ReturnsAccountLocked()
     {
         // Arrange
-        var user = User.Create("locked@hqscare.com", "hashed_Password123!", "Locked User");
+        var user = User.Create("locked_user", "locked@hqscare.com", "hashed_Password123!", "Locked User");
         user.Deactivate(_now);
         await _userRepository.AddAsync(user);
 
-        var command = new LoginCommand("locked@hqscare.com", "Password123!");
+        var command = new LoginCommand("locked_user", "Password123!");
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -97,10 +97,10 @@ public class LoginCommandTests
     public async Task Login_WhenPasswordIncorrect_IncrementsFailureCountAndReturnsInvalidCredentials()
     {
         // Arrange
-        var user = User.Create("user@hqscare.com", "hashed_CorrectPassword123!", "User");
+        var user = User.Create("test_user", "user@hqscare.com", "hashed_CorrectPassword123!", "User");
         await _userRepository.AddAsync(user);
 
-        var command = new LoginCommand("user@hqscare.com", "WrongPassword!");
+        var command = new LoginCommand("test_user", "WrongPassword!");
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -110,8 +110,8 @@ public class LoginCommandTests
         {
             Assert.That(result.IsFailure, Is.True);
             Assert.That(result.Error, Is.EqualTo(UserErrors.InvalidCredentials));
-            Assert.That(_loginAttemptService.FailCounts["user@hqscare.com"], Is.EqualTo(1));
-            Assert.That(_loginAttemptService.LockedEmails.Contains("user@hqscare.com"), Is.False);
+            Assert.That(_loginAttemptService.FailCounts["test_user"], Is.EqualTo(1));
+            Assert.That(_loginAttemptService.LockedUsernames.Contains("test_user"), Is.False);
         });
     }
 
@@ -119,10 +119,10 @@ public class LoginCommandTests
     public async Task Login_WhenPasswordIncorrect5thTime_LocksAccountFor15Minutes()
     {
         // Arrange
-        var user = User.Create("user@hqscare.com", "hashed_CorrectPassword123!", "User");
+        var user = User.Create("test_user", "user@hqscare.com", "hashed_CorrectPassword123!", "User");
         await _userRepository.AddAsync(user);
 
-        var command = new LoginCommand("user@hqscare.com", "WrongPassword!");
+        var command = new LoginCommand("test_user", "WrongPassword!");
 
         // Act: fail 5 times
         for (var i = 0; i < 4; i++)
@@ -137,11 +137,11 @@ public class LoginCommandTests
         {
             Assert.That(result5th.IsFailure, Is.True);
             Assert.That(result5th.Error, Is.EqualTo(UserErrors.AccountLockedTemporarily(15)));
-            Assert.That(_loginAttemptService.LockedEmails.Contains("user@hqscare.com"), Is.True);
+            Assert.That(_loginAttemptService.LockedUsernames.Contains("test_user"), Is.True);
         });
 
         // Act: even with correct password during lockout, request is rejected
-        var commandCorrect = new LoginCommand("user@hqscare.com", "CorrectPassword123!");
+        var commandCorrect = new LoginCommand("test_user", "CorrectPassword123!");
         var resultDuringLockout = await _handler.Handle(commandCorrect, CancellationToken.None);
         Assert.That(resultDuringLockout.Error, Is.EqualTo(UserErrors.AccountLockedTemporarily(15)));
     }
@@ -150,11 +150,11 @@ public class LoginCommandTests
     public async Task Login_WhenCredentialsValid_ReturnsSuccessAndResetsLockout()
     {
         // Arrange
-        var user = User.Create("user@hqscare.com", "hashed_CorrectPassword123!", "User");
-        await _loginAttemptService.RecordFailureAsync("user@hqscare.com"); // simulate prior failure
+        var user = User.Create("test_user", "user@hqscare.com", "hashed_CorrectPassword123!", "User");
+        await _loginAttemptService.RecordFailureAsync("test_user"); // simulate prior failure
         await _userRepository.AddAsync(user);
 
-        var command = new LoginCommand("user@hqscare.com", "CorrectPassword123!");
+        var command = new LoginCommand("test_user", "CorrectPassword123!");
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -165,7 +165,7 @@ public class LoginCommandTests
             Assert.That(result.IsSuccess, Is.True);
             Assert.That(result.Value.AccessToken, Is.Not.Empty);
             Assert.That(result.Value.RefreshToken, Is.Not.Empty);
-            Assert.That(_loginAttemptService.FailCounts.ContainsKey("user@hqscare.com"), Is.False);
+            Assert.That(_loginAttemptService.FailCounts.ContainsKey("test_user"), Is.False);
             Assert.That(user.RefreshTokens, Has.Count.EqualTo(1));
         });
     }
@@ -174,7 +174,7 @@ public class LoginCommandTests
     public async Task Login_WhenUserHasExpiredTokens_CleansUpExpiredTokensAndKeepsNonExpiredTokens()
     {
         // Arrange
-        var user = User.Create("user@hqscare.com", "hashed_CorrectPassword123!", "User");
+        var user = User.Create("test_user", "user@hqscare.com", "hashed_CorrectPassword123!", "User");
 
         var expiredToken = RefreshToken.Create(user.Id, "expired_hash", _now.AddDays(-1), _now.AddDays(-8), sessionId: Guid.NewGuid());
         var revokedNonExpiredToken = RefreshToken.Create(user.Id, "revoked_hash", _now.AddDays(2), _now.AddDays(-5), sessionId: Guid.NewGuid());
@@ -185,7 +185,7 @@ public class LoginCommandTests
 
         await _userRepository.AddAsync(user);
 
-        var command = new LoginCommand("user@hqscare.com", "CorrectPassword123!");
+        var command = new LoginCommand("test_user", "CorrectPassword123!");
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -207,9 +207,9 @@ public class LoginCommandTests
     public async Task Login_WhenPasswordIncorrect_LogsLoginFailedImmediately()
     {
         // Arrange
-        var user = User.Create("user@hqscare.com", "hashed_CorrectPassword123!", "User");
+        var user = User.Create("test_user", "user@hqscare.com", "hashed_CorrectPassword123!", "User");
         await _userRepository.AddAsync(user);
-        var command = new LoginCommand("user@hqscare.com", "WrongPassword!");
+        var command = new LoginCommand("test_user", "WrongPassword!");
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -224,11 +224,11 @@ public class LoginCommandTests
             Assert.That(entry.EventId.Id, Is.EqualTo(9001));
             Assert.That(entry.EventId.Name, Is.EqualTo("LoginFailed"));
             Assert.That(entry.Level, Is.EqualTo(LogLevel.Warning));
-            Assert.That(entry.Fields["MaskedEmail"], Is.EqualTo("us***@hqscare.com"));
+            Assert.That(entry.Fields["MaskedIdentifier"], Is.EqualTo("tes***"));
             Assert.That(entry.Fields["ClientIp"], Is.EqualTo("192.168.1.100"));
 
             // PII protection
-            Assert.That(entry.Message, Does.Not.Contain("user@hqscare.com"));
+            Assert.That(entry.Message, Does.Not.Contain("test_user"));
             Assert.That(entry.Message, Does.Not.Contain("WrongPassword!"));
         });
     }
@@ -237,7 +237,7 @@ public class LoginCommandTests
     public async Task Login_WhenUserNotFound_LogsLoginFailedImmediately()
     {
         // Arrange
-        var command = new LoginCommand("nonexistent@hqscare.com", "Password123!");
+        var command = new LoginCommand("nonexistent_user", "Password123!");
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -252,11 +252,11 @@ public class LoginCommandTests
             Assert.That(entry.EventId.Id, Is.EqualTo(9001));
             Assert.That(entry.EventId.Name, Is.EqualTo("LoginFailed"));
             Assert.That(entry.Level, Is.EqualTo(LogLevel.Warning));
-            Assert.That(entry.Fields["MaskedEmail"], Is.EqualTo("non***@hqscare.com"));
+            Assert.That(entry.Fields["MaskedIdentifier"], Is.EqualTo("non***"));
             Assert.That(entry.Fields["ClientIp"], Is.EqualTo("192.168.1.100"));
 
             // PII protection
-            Assert.That(entry.Message, Does.Not.Contain("nonexistent@hqscare.com"));
+            Assert.That(entry.Message, Does.Not.Contain("nonexistent_user"));
             Assert.That(entry.Message, Does.Not.Contain("Password123!"));
         });
     }
@@ -265,9 +265,9 @@ public class LoginCommandTests
     public async Task Login_WhenThresholdReached_LogsLoginLockedOutImmediatelyWithLockoutEnd()
     {
         // Arrange
-        var user = User.Create("user@hqscare.com", "hashed_CorrectPassword123!", "User");
+        var user = User.Create("test_user", "user@hqscare.com", "hashed_CorrectPassword123!", "User");
         await _userRepository.AddAsync(user);
-        var command = new LoginCommand("user@hqscare.com", "WrongPassword!");
+        var command = new LoginCommand("test_user", "WrongPassword!");
 
         // Act: 4 failed attempts
         for (var i = 0; i < 4; i++)
@@ -290,12 +290,12 @@ public class LoginCommandTests
             Assert.That(entry.EventId.Id, Is.EqualTo(9002));
             Assert.That(entry.EventId.Name, Is.EqualTo("LoginLockedOut"));
             Assert.That(entry.Level, Is.EqualTo(LogLevel.Warning));
-            Assert.That(entry.Fields["MaskedEmail"], Is.EqualTo("us***@hqscare.com"));
+            Assert.That(entry.Fields["MaskedIdentifier"], Is.EqualTo("tes***"));
             Assert.That(entry.Fields["ClientIp"], Is.EqualTo("192.168.1.100"));
             Assert.That(entry.Fields.ContainsKey("LockoutEnd"), Is.True);
 
             // PII protection
-            Assert.That(entry.Message, Does.Not.Contain("user@hqscare.com"));
+            Assert.That(entry.Message, Does.Not.Contain("test_user"));
             Assert.That(entry.Message, Does.Not.Contain("WrongPassword!"));
         });
     }
@@ -304,8 +304,8 @@ public class LoginCommandTests
     public async Task Login_WhenAccountLockedOut_LogsLoginRejectedLockedOutImmediately()
     {
         // Arrange
-        _loginAttemptService.LockedEmails.Add("user@hqscare.com");
-        var command = new LoginCommand("user@hqscare.com", "AnyPassword!");
+        _loginAttemptService.LockedUsernames.Add("test_user");
+        var command = new LoginCommand("test_user", "AnyPassword!");
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -320,11 +320,11 @@ public class LoginCommandTests
             Assert.That(entry.EventId.Id, Is.EqualTo(9003));
             Assert.That(entry.EventId.Name, Is.EqualTo("LoginRejectedLockedOut"));
             Assert.That(entry.Level, Is.EqualTo(LogLevel.Warning));
-            Assert.That(entry.Fields["MaskedEmail"], Is.EqualTo("us***@hqscare.com"));
+            Assert.That(entry.Fields["MaskedIdentifier"], Is.EqualTo("tes***"));
             Assert.That(entry.Fields["ClientIp"], Is.EqualTo("192.168.1.100"));
 
             // PII protection
-            Assert.That(entry.Message, Does.Not.Contain("user@hqscare.com"));
+            Assert.That(entry.Message, Does.Not.Contain("test_user"));
             Assert.That(entry.Message, Does.Not.Contain("AnyPassword!"));
         });
     }
@@ -333,10 +333,10 @@ public class LoginCommandTests
     public async Task Login_WhenAccountLockedByConcurrentRequest_LogsLoginRejectedLockedOutImmediately()
     {
         // Arrange
-        var user = User.Create("user@hqscare.com", "hashed_CorrectPassword123!", "User");
+        var user = User.Create("test_user", "user@hqscare.com", "hashed_CorrectPassword123!", "User");
         await _userRepository.AddAsync(user);
         _loginAttemptService.LockedByConcurrentRequest = true;
-        var command = new LoginCommand("user@hqscare.com", "WrongPassword!");
+        var command = new LoginCommand("test_user", "WrongPassword!");
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -352,11 +352,11 @@ public class LoginCommandTests
             Assert.That(entry.EventId.Id, Is.EqualTo(9003));
             Assert.That(entry.EventId.Name, Is.EqualTo("LoginRejectedLockedOut"));
             Assert.That(entry.Level, Is.EqualTo(LogLevel.Warning));
-            Assert.That(entry.Fields["MaskedEmail"], Is.EqualTo("us***@hqscare.com"));
+            Assert.That(entry.Fields["MaskedIdentifier"], Is.EqualTo("tes***"));
             Assert.That(entry.Fields["ClientIp"], Is.EqualTo("192.168.1.100"));
 
             // PII protection
-            Assert.That(entry.Message, Does.Not.Contain("user@hqscare.com"));
+            Assert.That(entry.Message, Does.Not.Contain("test_user"));
             Assert.That(entry.Message, Does.Not.Contain("WrongPassword!"));
         });
     }
@@ -365,11 +365,11 @@ public class LoginCommandTests
     public async Task Login_WhenAccountInactive_LogsLoginRejectedInactiveImmediately()
     {
         // Arrange
-        var user = User.Create("inactive@hqscare.com", "hashed_Password123!", "Inactive User");
+        var user = User.Create("inactive_user", "inactive@hqscare.com", "hashed_Password123!", "Inactive User");
         user.Deactivate(_now);
         await _userRepository.AddAsync(user);
 
-        var command = new LoginCommand("inactive@hqscare.com", "Password123!");
+        var command = new LoginCommand("inactive_user", "Password123!");
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -388,7 +388,7 @@ public class LoginCommandTests
             Assert.That(entry.Fields["ClientIp"], Is.EqualTo("192.168.1.100"));
 
             // PII protection
-            Assert.That(entry.Message, Does.Not.Contain("inactive@hqscare.com"));
+            Assert.That(entry.Message, Does.Not.Contain("inactive_user"));
             Assert.That(entry.Message, Does.Not.Contain("Password123!"));
         });
     }
@@ -397,9 +397,9 @@ public class LoginCommandTests
     public async Task Login_WhenLoginSucceeded_EnqueuesLoginSucceededAndLogsAfterCollectorExecution()
     {
         // Arrange
-        var user = User.Create("user@hqscare.com", "hashed_CorrectPassword123!", "User");
+        var user = User.Create("test_user", "user@hqscare.com", "hashed_CorrectPassword123!", "User");
         await _userRepository.AddAsync(user);
-        var command = new LoginCommand("user@hqscare.com", "CorrectPassword123!");
+        var command = new LoginCommand("test_user", "CorrectPassword123!");
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -423,7 +423,7 @@ public class LoginCommandTests
             Assert.That(entry.Fields["ClientIp"], Is.EqualTo("192.168.1.100"));
 
             // PII protection
-            Assert.That(entry.Message, Does.Not.Contain("user@hqscare.com"));
+            Assert.That(entry.Message, Does.Not.Contain("test_user"));
             Assert.That(entry.Message, Does.Not.Contain("CorrectPassword123!"));
             Assert.That(entry.Message, Does.Not.Contain(result.Value.AccessToken));
             Assert.That(entry.Message, Does.Not.Contain(result.Value.RefreshToken));
@@ -434,10 +434,10 @@ public class LoginCommandTests
     public async Task Login_WhenSuccessful_GeneratesRefreshTokenAndAccessTokenWithSameSessionId()
     {
         // Arrange
-        var user = User.Create("user@hqscare.com", "hashed_CorrectPassword123!", "User");
+        var user = User.Create("test_user", "user@hqscare.com", "hashed_CorrectPassword123!", "User");
         await _userRepository.AddAsync(user);
 
-        var command = new LoginCommand("user@hqscare.com", "CorrectPassword123!");
+        var command = new LoginCommand("test_user", "CorrectPassword123!");
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -459,7 +459,7 @@ public class LoginCommandTests
     {
         // Arrange
         const string oldPasswordHash = "old_legacy_100k_hash";
-        var user = User.Create("user@hqscare.com", oldPasswordHash, "User");
+        var user = User.Create("test_user", "user@hqscare.com", oldPasswordHash, "User");
         await _userRepository.AddAsync(user);
 
         _passwordHasher.CustomVerification = (hash, password) =>
@@ -471,7 +471,7 @@ public class LoginCommandTests
             return PasswordCheckResult.Failed;
         };
 
-        var command = new LoginCommand("user@hqscare.com", "MyPassword123!");
+        var command = new LoginCommand("test_user", "MyPassword123!");
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -490,10 +490,10 @@ public class LoginCommandTests
     {
         // Arrange
         const string oldPasswordHash = "old_legacy_100k_hash";
-        var user = User.Create("user@hqscare.com", oldPasswordHash, "User");
+        var user = User.Create("test_user", "user@hqscare.com", oldPasswordHash, "User");
         await _userRepository.AddAsync(user);
 
-        var command = new LoginCommand("user@hqscare.com", "WrongPassword!");
+        var command = new LoginCommand("test_user", "WrongPassword!");
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -511,13 +511,13 @@ public class LoginCommandTests
     {
         // Arrange
         const string oldPasswordHash = "old_legacy_100k_hash";
-        var user = User.Create("inactive@hqscare.com", oldPasswordHash, "Inactive User");
+        var user = User.Create("inactive_user", "inactive@hqscare.com", oldPasswordHash, "Inactive User");
         user.Deactivate(_now);
         await _userRepository.AddAsync(user);
 
         _passwordHasher.CustomVerification = (hash, password) => PasswordCheckResult.SuccessRehashNeeded;
 
-        var command = new LoginCommand("inactive@hqscare.com", "Password123!");
+        var command = new LoginCommand("inactive_user", "Password123!");
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -536,7 +536,7 @@ public class LoginCommandTests
     {
         // Arrange
         _passwordHasher.CustomVerification = (hash, password) => PasswordCheckResult.SuccessRehashNeeded;
-        var command = new LoginCommand("notfound@hqscare.com", "Password123!");
+        var command = new LoginCommand("notfound_user", "Password123!");
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);

@@ -5,7 +5,6 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using HQSCare.Api.IntegrationTests.Common;
-using HQSCare.Application.Features.Auth.DTOs;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Repositories;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,7 +17,6 @@ namespace HQSCare.Api.IntegrationTests.Pipeline;
 public class ErrorContractGuardTests
 {
     private static readonly Regex Hex32Regex = new("^[0-9a-f]{32}$", RegexOptions.Compiled);
-    private static readonly JsonSerializerOptions JsonOptions = TestJsonOptions.CaseInsensitive;
 
     private CustomWebApplicationFactory _factory = null!;
     private HttpClient _client = null!;
@@ -98,7 +96,7 @@ public class ErrorContractGuardTests
     {
         var invalidPayload = new
         {
-            Email = "not-a-valid-email",
+            Username = "ab",
             Password = "short"
         };
 
@@ -134,7 +132,7 @@ public class ErrorContractGuardTests
     {
         var wrongCredentials = new
         {
-            Email = $"unauth_{Guid.NewGuid():N}@hqscare.com",
+            Username = $"unauth_{Guid.NewGuid():N}"[..15],
             Password = "WrongPassword123!"
         };
 
@@ -191,23 +189,7 @@ public class ErrorContractGuardTests
     [TestCase("application/problem+json")]
     public async Task Middleware_ForbiddenRole_ReturnsProblemDetailsWithErrorCodeAndTraceId(string? acceptHeader)
     {
-        var normalEmail = $"normal_{Guid.NewGuid():N}@hqscare.com";
-        var normalPassword = "Password123!";
-        var regResponse = await _client.PostAsJsonAsync("/api/auth/register", new
-        {
-            Email = normalEmail,
-            Password = normalPassword,
-            FullName = "Normal User"
-        });
-        Assert.That(regResponse.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-
-        var loginResponse = await _client.PostAsJsonAsync("/api/auth/login", new
-        {
-            Email = normalEmail,
-            Password = normalPassword
-        });
-        var authData = await loginResponse.Content.ReadFromJsonAsync<AuthResponseDto>(JsonOptions);
-        var normalToken = authData!.AccessToken;
+        var (normalToken, _, _, _) = await _client.CreateAndLoginCustomerAsync(_factory);
 
         using var request = new HttpRequestMessage(HttpMethod.Get, "/api/users");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", normalToken);
@@ -263,36 +245,39 @@ public class ErrorContractGuardTests
     [TestCase("application/problem+json")]
     public async Task Result_Conflict_ReturnsProblemDetailsWithErrorCodeAndTraceId(string? acceptHeader)
     {
-        var email = $"conflict_{Guid.NewGuid():N}@hqscare.com";
+        var adminToken = await _client.GetAdminTokenAsync(_factory);
+        var existingUsername = $"conflict_{Guid.NewGuid():N}"[..15];
+        await TestAuthHelpers.SeedUserAsync(_factory, existingUsername, $"{existingUsername}@hqscare.com", "Password123!");
+
         var payload = new
         {
-            Email = email,
-            Password = "Password123!",
-            FullName = "First User"
+            Username = existingUsername,
+            Email = $"unique_{Guid.NewGuid():N}@hqscare.com",
+            InitialPassword = "Password123!",
+            FullName = "First User",
+            OrchardId = Guid.NewGuid()
         };
 
-        var firstResponse = await _client.PostAsJsonAsync("/api/auth/register", payload);
-        Assert.That(firstResponse.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-
-        using var secondRequest = new HttpRequestMessage(HttpMethod.Post, "/api/auth/register")
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/users/orchard-owners")
         {
             Content = JsonContent.Create(payload)
         };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
         if (acceptHeader != null)
         {
-            secondRequest.Headers.TryAddWithoutValidation("Accept", acceptHeader);
+            request.Headers.TryAddWithoutValidation("Accept", acceptHeader);
         }
 
-        var secondResponse = await _client.SendAsync(secondRequest);
+        var response = await _client.SendAsync(request);
 
-        Assert.That(secondResponse.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
-        Assert.That(secondResponse.Content.Headers.ContentType?.MediaType, Is.EqualTo("application/problem+json"));
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+        Assert.That(response.Content.Headers.ContentType?.MediaType, Is.EqualTo("application/problem+json"));
 
-        var body = await secondResponse.Content.ReadAsStringAsync();
+        var body = await response.Content.ReadAsStringAsync();
         using var doc = JsonDocument.Parse(body);
         var root = doc.RootElement;
 
-        AssertProblemDetailsStructure(root, 409, "User.EmailAlreadyExists");
+        AssertProblemDetailsStructure(root, 409, "User.UsernameAlreadyExists");
     }
 
     [TestCase(null)]
@@ -305,7 +290,7 @@ public class ErrorContractGuardTests
         using var limitedFactory = new CustomWebApplicationFactory(permitLimit: 1);
         using var client = limitedFactory.CreateClient();
 
-        var payload = new { Email = "rl@hqscare.com", Password = "SomePassword123!" };
+        var payload = new { Username = "rl_user", Password = "SomePassword123!" };
 
         var res1 = await client.PostAsJsonAsync("/api/auth/login", payload);
         Assert.That(res1.StatusCode, Is.Not.EqualTo(HttpStatusCode.TooManyRequests));
@@ -334,10 +319,12 @@ public class ErrorContractGuardTests
     private sealed class CrashingUserRepository : IUserRepository
     {
         public Task<User?> GetByIdAsync(Guid id, CancellationToken ct = default) => throw new NotImplementedException();
-        public Task<User?> GetByEmailAsync(string email, CancellationToken ct = default) =>
+        public Task<User?> GetByUsernameAsync(string normalizedUsername, CancellationToken ct = default) =>
             throw new InvalidOperationException("Simulated repository failure");
+        public Task<User?> GetByEmailAsync(string email, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<User?> GetByRefreshTokenHashAsync(string tokenHash, CancellationToken ct = default) => throw new NotImplementedException();
-        public Task<bool> ExistsByEmailAsync(string email, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<bool> ExistsByUsernameAsync(string normalizedUsername, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<bool> ExistsByEmailAsync(string normalizedEmail, CancellationToken ct = default) => throw new NotImplementedException();
         public Task AddAsync(User user, CancellationToken ct = default) => throw new NotImplementedException();
     }
 
@@ -360,7 +347,7 @@ public class ErrorContractGuardTests
 
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/login")
         {
-            Content = JsonContent.Create(new { Email = "crash@hqscare.com", Password = "Password123!" })
+            Content = JsonContent.Create(new { Username = "crash_user", Password = "Password123!" })
         };
         if (acceptHeader != null)
         {
@@ -383,7 +370,7 @@ public class ErrorContractGuardTests
     public async Task RuntimeNegotiation_TextJsonRequest_AcceptedAndReturnsJson()
     {
         using var content = new StringContent(
-            JsonSerializer.Serialize(new { Email = "invalid", Password = "" }),
+            JsonSerializer.Serialize(new { Username = "invalid", Password = "" }),
             Encoding.UTF8,
             "text/json");
 
@@ -398,7 +385,7 @@ public class ErrorContractGuardTests
     public async Task RuntimeNegotiation_CustomJsonMediaTypeRequest_AcceptedAndReturnsJson()
     {
         using var content = new StringContent(
-            JsonSerializer.Serialize(new { Email = "invalid", Password = "" }),
+            JsonSerializer.Serialize(new { Username = "invalid", Password = "" }),
             Encoding.UTF8,
             "application/vnd.hqscare+json");
 
@@ -414,7 +401,7 @@ public class ErrorContractGuardTests
     {
         var loginPayload = new
         {
-            Email = _factory.SeedAdminEmail,
+            Username = _factory.SeedAdminUsername,
             Password = _factory.SeedAdminPassword
         };
 

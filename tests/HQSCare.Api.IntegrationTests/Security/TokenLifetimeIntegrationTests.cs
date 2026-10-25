@@ -41,20 +41,16 @@ public class TokenLifetimeIntegrationTests
 
         using var client = customFactory.CreateClient();
 
-        var email = $"token_lifetime_{Guid.NewGuid():N}@hqscare.com";
+        var unique = Guid.NewGuid().ToString("N")[..8];
+        var username = $"user_{unique}";
+        var email = $"token_lifetime_{unique}@hqscare.com";
         const string password = "StrongPassword@123!";
 
-        // Register user
-        var regRes = await client.PostAsJsonAsync("/api/auth/register", new
-        {
-            Email = email,
-            Password = password,
-            FullName = "Token Lifetime Test User"
-        });
-        Assert.That(regRes.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        // Seed user
+        await TestAuthHelpers.SeedUserAsync(factory, username, email, password, fullName: "Token Lifetime Test User");
 
         // Act 1: Login at T0
-        var loginRes = await client.PostAsJsonAsync("/api/auth/login", new { Email = email, Password = password });
+        var loginRes = await client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = password });
         Assert.That(loginRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var loginAuth = await loginRes.Content.ReadFromJsonAsync<AuthResponseDto>(JsonOptions);
         Assert.That(loginAuth, Is.Not.Null);
@@ -123,7 +119,7 @@ public class TokenLifetimeIntegrationTests
         fakeClock.Advance(TimeSpan.FromMinutes(10));
         var t1 = fakeClock.GetUtcNow();
 
-        var login2Res = await client.PostAsJsonAsync("/api/auth/login", new { Email = email, Password = password });
+        var login2Res = await client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = password });
         Assert.That(login2Res.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var login2Auth = await login2Res.Content.ReadFromJsonAsync<AuthResponseDto>(JsonOptions);
         Assert.That(login2Auth, Is.Not.Null);

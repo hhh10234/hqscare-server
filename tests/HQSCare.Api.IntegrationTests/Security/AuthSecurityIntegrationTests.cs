@@ -48,27 +48,29 @@ public class AuthSecurityIntegrationTests
     public async Task Scenario1_SequentialFiveFailedLogins_LocksAccountAndRejectsCorrectPasswordWith403()
     {
         // Arrange: Dedicated test user
-        var email = $"seq_user_{Guid.NewGuid():N}@hqscare.com";
+        var unique = Guid.NewGuid().ToString("N")[..8];
+        var username = $"seq_user_{unique}";
+        var email = $"{username}@hqscare.com";
         var password = "CorrectPassword123!";
-        await _client.RegisterUserAsync(email, password, fullName: "Security Test User");
+        await TestAuthHelpers.SeedUserAsync(_factory, username, email, password, fullName: "Security Test User");
 
         // Act 1: 4 sequential failed logins
         for (var i = 0; i < 4; i++)
         {
-            var res = await _client.PostAsJsonAsync("/api/auth/login", new { Email = email, Password = "WrongPassword!" });
+            var res = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = "WrongPassword!" });
             Assert.That(res.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
             var doc = await res.Content.ReadFromJsonAsync<JsonDocument>();
             Assert.That(doc!.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo("User.InvalidCredentials"));
         }
 
         // Act 2: 5th failed login hits the lockout threshold -> 403
-        var res5th = await _client.PostAsJsonAsync("/api/auth/login", new { Email = email, Password = "WrongPassword!" });
+        var res5th = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = "WrongPassword!" });
         Assert.That(res5th.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
         var doc5th = await res5th.Content.ReadFromJsonAsync<JsonDocument>();
         Assert.That(doc5th!.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo("User.AccountLockedTemporarily"));
 
         // Act 3: 6th attempt with CORRECT password during lockout -> still 403
-        var resCorrect = await _client.PostAsJsonAsync("/api/auth/login", new { Email = email, Password = password });
+        var resCorrect = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = password });
         Assert.That(resCorrect.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
         var docCorrect = await resCorrect.Content.ReadFromJsonAsync<JsonDocument>();
         Assert.That(docCorrect!.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo("User.AccountLockedTemporarily"));
@@ -138,24 +140,24 @@ public class AuthSecurityIntegrationTests
     {
         public int LockoutMinutes => inner.LockoutMinutes;
 
-        public Task<bool> IsLockedOutAsync(string normalizedEmail, CancellationToken ct = default)
+        public Task<bool> IsLockedOutAsync(string normalizedUsername, CancellationToken ct = default)
         {
-            return inner.IsLockedOutAsync(normalizedEmail, ct);
+            return inner.IsLockedOutAsync(normalizedUsername, ct);
         }
 
-        public async Task<LoginFailureResult> RecordFailureAsync(string normalizedEmail, CancellationToken ct = default)
+        public async Task<LoginFailureResult> RecordFailureAsync(string normalizedUsername, CancellationToken ct = default)
         {
             if (barrierState.ShouldWait())
             {
                 await barrierState.SignalAndWaitAsync(TimeSpan.FromSeconds(30), ct);
             }
 
-            return await inner.RecordFailureAsync(normalizedEmail, ct);
+            return await inner.RecordFailureAsync(normalizedUsername, ct);
         }
 
-        public Task ResetAsync(string normalizedEmail, CancellationToken ct = default)
+        public Task ResetAsync(string normalizedUsername, CancellationToken ct = default)
         {
-            return inner.ResetAsync(normalizedEmail, ct);
+            return inner.ResetAsync(normalizedUsername, ct);
         }
     }
 
@@ -188,13 +190,15 @@ public class AuthSecurityIntegrationTests
 
         using var client = factory.CreateClient();
 
-        var email = $"parallel10_{Guid.NewGuid():N}@hqscare.com";
+        var unique = Guid.NewGuid().ToString("N")[..8];
+        var username = $"parallel10_{unique}";
+        var email = $"{username}@hqscare.com";
         var password = "CorrectPassword123!";
-        await client.RegisterUserAsync(email, password, fullName: "Security Test User");
+        await TestAuthHelpers.SeedUserAsync(factory, username, email, password, fullName: "Security Test User");
 
         // Act 1: 10 parallel failed login attempts
         var tasks = Enumerable.Range(0, n)
-            .Select(_ => client.PostAsJsonAsync("/api/auth/login", new { Email = email, Password = "WrongPassword!" }))
+            .Select(_ => client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = "WrongPassword!" }))
             .ToArray();
 
         var responses = await Task.WhenAll(tasks);
@@ -226,14 +230,13 @@ public class AuthSecurityIntegrationTests
             .Select(id => id!.Value)
             .ToList();
 
-        Assert.That(securityEvents.Count(id => id == 9007), Is.EqualTo(1));
         Assert.That(securityEvents.Count(id => id == 9001), Is.EqualTo(4));
         Assert.That(securityEvents.Count(id => id == 9002), Is.EqualTo(1));
         Assert.That(securityEvents.Count(id => id == 9003), Is.EqualTo(n - 5));
-        Assert.That(securityEvents, Has.Count.EqualTo(1 + 4 + 1 + (n - 5)));
+        Assert.That(securityEvents, Has.Count.EqualTo(4 + 1 + (n - 5)));
 
         // Act 2: Login with CORRECT password after parallel failures -> 403
-        var resCorrect = await client.PostAsJsonAsync("/api/auth/login", new { Email = email, Password = password });
+        var resCorrect = await client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = password });
         Assert.That(resCorrect.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
         var docCorrect = await resCorrect.Content.ReadFromJsonAsync<JsonDocument>();
         Assert.That(docCorrect!.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo("User.AccountLockedTemporarily"));
@@ -268,13 +271,15 @@ public class AuthSecurityIntegrationTests
 
         using var client = factory.CreateClient();
 
-        var email = $"parallel5_{Guid.NewGuid():N}@hqscare.com";
+        var unique = Guid.NewGuid().ToString("N")[..8];
+        var username = $"parallel5_{unique}";
+        var email = $"{username}@hqscare.com";
         var password = "CorrectPassword123!";
-        await client.RegisterUserAsync(email, password, fullName: "Security Test User");
+        await TestAuthHelpers.SeedUserAsync(factory, username, email, password, fullName: "Security Test User");
 
         // Act 1: Exactly 5 parallel failed login attempts
         var tasks = Enumerable.Range(0, n)
-            .Select(_ => client.PostAsJsonAsync("/api/auth/login", new { Email = email, Password = "WrongPassword!" }))
+            .Select(_ => client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = "WrongPassword!" }))
             .ToArray();
 
         var responses = await Task.WhenAll(tasks);
@@ -306,14 +311,13 @@ public class AuthSecurityIntegrationTests
             .Select(id => id!.Value)
             .ToList();
 
-        Assert.That(securityEvents.Count(id => id == 9007), Is.EqualTo(1));
         Assert.That(securityEvents.Count(id => id == 9001), Is.EqualTo(4));
         Assert.That(securityEvents.Count(id => id == 9002), Is.EqualTo(1));
         Assert.That(securityEvents.Count(id => id == 9003), Is.EqualTo(n - 5));
-        Assert.That(securityEvents, Has.Count.EqualTo(1 + 4 + 1 + (n - 5)));
+        Assert.That(securityEvents, Has.Count.EqualTo(4 + 1 + (n - 5)));
 
         // Act 2: Login with CORRECT password -> MUST be locked (403), proving zero counter loss in Redis Lua
-        var resCorrect = await client.PostAsJsonAsync("/api/auth/login", new { Email = email, Password = password });
+        var resCorrect = await client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = password });
         Assert.That(resCorrect.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
         var docCorrect = await resCorrect.Content.ReadFromJsonAsync<JsonDocument>();
         Assert.That(docCorrect!.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo("User.AccountLockedTemporarily"));
@@ -322,38 +326,40 @@ public class AuthSecurityIntegrationTests
     [Test]
     public async Task Scenario4_NonExistentEmail_BehavesIdenticallyToExistingAccount()
     {
-        // Arrange: Email that does not exist in DB
-        var nonExistentEmail = $"ghost_{Guid.NewGuid():N}@hqscare.com";
+        // Arrange: Username that does not exist in DB
+        var nonExistentUsername = $"ghost_{Guid.NewGuid():N}"[..15];
 
         // Act 1: 4 failed attempts -> 401
         for (var i = 0; i < 4; i++)
         {
-            var res = await _client.PostAsJsonAsync("/api/auth/login", new { Email = nonExistentEmail, Password = "AnyPassword123!" });
+            var res = await _client.PostAsJsonAsync("/api/auth/login", new { Username = nonExistentUsername, Password = "AnyPassword123!" });
             Assert.That(res.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
             var doc = await res.Content.ReadFromJsonAsync<JsonDocument>();
             Assert.That(doc!.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo("User.InvalidCredentials"));
         }
 
         // Act 2: 5th failed attempt -> 403
-        var res5th = await _client.PostAsJsonAsync("/api/auth/login", new { Email = nonExistentEmail, Password = "AnyPassword123!" });
+        var res5th = await _client.PostAsJsonAsync("/api/auth/login", new { Username = nonExistentUsername, Password = "AnyPassword123!" });
         Assert.That(res5th.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
         var doc5th = await res5th.Content.ReadFromJsonAsync<JsonDocument>();
         Assert.That(doc5th!.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo("User.AccountLockedTemporarily"));
 
         // Act 3: Subsequent attempt -> still 403
-        var res6th = await _client.PostAsJsonAsync("/api/auth/login", new { Email = nonExistentEmail, Password = "AnyPassword123!" });
+        var res6th = await _client.PostAsJsonAsync("/api/auth/login", new { Username = nonExistentUsername, Password = "AnyPassword123!" });
         Assert.That(res6th.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
     }
 
     [Test]
     public async Task Scenario5_TokenRotationAndReuse_RevokesEntireFamilyOnRedis()
     {
-        // Arrange: Register and login to obtain token A
-        var email = $"reuse_{Guid.NewGuid():N}@hqscare.com";
+        // Arrange: Seed and login to obtain token A
+        var unique = Guid.NewGuid().ToString("N")[..8];
+        var username = $"reuse_{unique}";
+        var email = $"{username}@hqscare.com";
         var password = "StrongPassword123!";
-        await _client.RegisterUserAsync(email, password, fullName: "Security Test User");
+        await TestAuthHelpers.SeedUserAsync(_factory, username, email, password, fullName: "Security Test User");
 
-        var loginRes = await _client.PostAsJsonAsync("/api/auth/login", new { Email = email, Password = password });
+        var loginRes = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = password });
         var authA = await loginRes.Content.ReadFromJsonAsync<AuthResponseDto>(JsonOptions);
         Assert.That(authA, Is.Not.Null);
         var tokenA = authA!.RefreshToken;
@@ -383,11 +389,13 @@ public class AuthSecurityIntegrationTests
     public async Task Scenario6_TemporaryPasswordLockout_DoesNotKillActiveValidRefreshSessions()
     {
         // Arrange: Legitimate user logs in and obtains active refresh token
-        var email = $"session_{Guid.NewGuid():N}@hqscare.com";
+        var unique = Guid.NewGuid().ToString("N")[..8];
+        var username = $"session_{unique}";
+        var email = $"{username}@hqscare.com";
         var password = "LegitPassword123!";
-        await _client.RegisterUserAsync(email, password, fullName: "Security Test User");
+        await TestAuthHelpers.SeedUserAsync(_factory, username, email, password, fullName: "Security Test User");
 
-        var loginRes = await _client.PostAsJsonAsync("/api/auth/login", new { Email = email, Password = password });
+        var loginRes = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = password });
         var auth = await loginRes.Content.ReadFromJsonAsync<AuthResponseDto>(JsonOptions);
         Assert.That(auth, Is.Not.Null);
         var activeRefreshToken = auth!.RefreshToken;
@@ -395,11 +403,11 @@ public class AuthSecurityIntegrationTests
         // Act 1: Attacker tries 5 wrong passwords -> locks the account for password login
         for (var i = 0; i < 5; i++)
         {
-            await _client.PostAsJsonAsync("/api/auth/login", new { Email = email, Password = "WrongPassword!" });
+            await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = "WrongPassword!" });
         }
 
         // Verify password login is locked
-        var checkLogin = await _client.PostAsJsonAsync("/api/auth/login", new { Email = email, Password = password });
+        var checkLogin = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = password });
         Assert.That(checkLogin.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
 
         // Act 2: Legitimate user refreshes existing valid session -> MUST succeed (200 OK)
@@ -423,7 +431,7 @@ public class AuthSecurityIntegrationTests
 
         using var client = limitedFactory.CreateClient();
 
-        var dummyPayload = new { Email = "ratelimit@hqscare.com", Password = "SomePassword123!" };
+        var dummyPayload = new { Username = "ratelimit_user", Password = "SomePassword123!" };
 
         // Act 1: 1st and 2nd requests -> within limit (2 permits)
         var res1 = await client.PostAsJsonAsync("/api/auth/login", dummyPayload);
@@ -456,20 +464,18 @@ public class AuthSecurityIntegrationTests
     public async Task RateLimiting_EachPolicyEnforcesItsOwnConfiguredLimit()
     {
         // Arrange: Cấu hình hạn mức riêng biệt cho từng policy
-        // Login = 1, RefreshToken = 2, Register = 3
+        // Login = 1, RefreshToken = 2
         using var factory = new CustomWebApplicationFactory();
         using var customFactory = factory.WithWebHostBuilder(builder =>
         {
             builder.UseSetting("RateLimiting:Policies:Login:PermitLimit", "1");
             builder.UseSetting("RateLimiting:Policies:RefreshToken:PermitLimit", "2");
-            builder.UseSetting("RateLimiting:Policies:Register:PermitLimit", "3");
         });
 
         using var client = customFactory.CreateClient();
 
-        var dummyLogin = new { Email = $"dummy_{Guid.NewGuid():N}@hqscare.com", Password = "SomePassword123!" };
+        var dummyLogin = new { Username = $"dummy_{Guid.NewGuid():N}"[..12], Password = "SomePassword123!" };
         var dummyRefresh = new { RefreshToken = Guid.NewGuid().ToString() };
-        var dummyRegister = new { Email = $"dummy_{Guid.NewGuid():N}@hqscare.com", Password = "Password123!", FirstName = "Test", LastName = "User" };
 
         // 1. Kiểm chứng policy Login (PermitLimit = 1):
         // Lần 1: trong hạn mức (không phải 429)
@@ -490,28 +496,17 @@ public class AuthSecurityIntegrationTests
         // Lần 3: vượt hạn mức 2 permits -> 429 TooManyRequests
         var refresh3 = await client.PostAsJsonAsync("/api/auth/refresh-token", dummyRefresh);
         Assert.That(refresh3.StatusCode, Is.EqualTo(HttpStatusCode.TooManyRequests));
-
-        // 3. Kiểm chứng policy Register (PermitLimit = 3) vẫn độc lập với Login và RefreshToken:
-        // Lần 1, 2, 3: trong hạn mức 3 permits (không phải 429)
-        var reg1 = await client.PostAsJsonAsync("/api/auth/register", dummyRegister);
-        var reg2 = await client.PostAsJsonAsync("/api/auth/register", dummyRegister);
-        var reg3 = await client.PostAsJsonAsync("/api/auth/register", dummyRegister);
-        Assert.That(reg1.StatusCode, Is.Not.EqualTo(HttpStatusCode.TooManyRequests));
-        Assert.That(reg2.StatusCode, Is.Not.EqualTo(HttpStatusCode.TooManyRequests));
-        Assert.That(reg3.StatusCode, Is.Not.EqualTo(HttpStatusCode.TooManyRequests));
-
-        // Lần 4: vượt hạn mức 3 permits -> 429 TooManyRequests
-        var reg4 = await client.PostAsJsonAsync("/api/auth/register", dummyRegister);
-        Assert.That(reg4.StatusCode, Is.EqualTo(HttpStatusCode.TooManyRequests));
     }
 
     [Test]
     public async Task Scenario8_AuthErrors_Return401Unauthorized()
     {
         // Act 1: Wrong password on registered user
-        var email = $"unauth_{Guid.NewGuid():N}@hqscare.com";
-        await _client.RegisterUserAsync(email, "Password123!", fullName: "Security Test User");
-        var loginWrongPw = await _client.PostAsJsonAsync("/api/auth/login", new { Email = email, Password = "WrongPassword!" });
+        var unique = Guid.NewGuid().ToString("N")[..8];
+        var username = $"unauth_{unique}";
+        var email = $"{username}@hqscare.com";
+        await TestAuthHelpers.SeedUserAsync(_factory, username, email, "Password123!", fullName: "Security Test User");
+        var loginWrongPw = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = "WrongPassword!" });
         var doc1 = await loginWrongPw.Content.ReadFromJsonAsync<JsonDocument>();
 
         // Act 2: Invalid refresh token
@@ -533,21 +528,23 @@ public class AuthSecurityIntegrationTests
     public async Task Scenario9_SuccessfulLogin_ResetsFailedLoginCounter()
     {
         // Arrange: Dedicated test user
-        var email = $"login_reset_{Guid.NewGuid():N}@hqscare.com";
+        var unique = Guid.NewGuid().ToString("N")[..8];
+        var username = $"login_reset_{unique}";
+        var email = $"{username}@hqscare.com";
         var password = "CorrectPassword123!";
-        await _client.RegisterUserAsync(email, password, fullName: "Security Test User");
+        await TestAuthHelpers.SeedUserAsync(_factory, username, email, password, fullName: "Security Test User");
 
         // Act 1: 4 sequential failed logins -> all return 401
         for (var i = 0; i < 4; i++)
         {
-            var res = await _client.PostAsJsonAsync("/api/auth/login", new { Email = email, Password = "WrongPassword!" });
+            var res = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = "WrongPassword!" });
             Assert.That(res.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
             var doc = await res.Content.ReadFromJsonAsync<JsonDocument>();
             Assert.That(doc!.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo("User.InvalidCredentials"));
         }
 
         // Act 2: Login with CORRECT password -> returns 200 OK and resets counter in Redis
-        var loginSuccess = await _client.PostAsJsonAsync("/api/auth/login", new { Email = email, Password = password });
+        var loginSuccess = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = password });
         Assert.That(loginSuccess.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var authData = await loginSuccess.Content.ReadFromJsonAsync<AuthResponseDto>(JsonOptions);
         Assert.Multiple(() =>
@@ -560,14 +557,14 @@ public class AuthSecurityIntegrationTests
         // Act 3: 4 sequential failed logins after reset -> all MUST return 401 (proves counter was reset to 0, not 4+1)
         for (var i = 0; i < 4; i++)
         {
-            var res = await _client.PostAsJsonAsync("/api/auth/login", new { Email = email, Password = "WrongPassword!" });
+            var res = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = "WrongPassword!" });
             Assert.That(res.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
             var doc = await res.Content.ReadFromJsonAsync<JsonDocument>();
             Assert.That(doc!.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo("User.InvalidCredentials"));
         }
 
         // Act 4: 5th failed login after reset -> hits lockout threshold -> returns 403 (proves counter is still active)
-        var res5th = await _client.PostAsJsonAsync("/api/auth/login", new { Email = email, Password = "WrongPassword!" });
+        var res5th = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = "WrongPassword!" });
         Assert.That(res5th.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
         var doc5th = await res5th.Content.ReadFromJsonAsync<JsonDocument>();
         Assert.That(doc5th!.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo("User.AccountLockedTemporarily"));
@@ -577,19 +574,21 @@ public class AuthSecurityIntegrationTests
     public async Task Scenario10_LogoutReuse_TriggersFamilyRevocationAndRejectsOtherSessions()
     {
         // Arrange: Dedicated test user
-        var email = $"logout_reuse_{Guid.NewGuid():N}@hqscare.com";
+        var unique = Guid.NewGuid().ToString("N")[..8];
+        var username = $"logout_reuse_{unique}";
+        var email = $"{username}@hqscare.com";
         var password = "StrongPassword123!";
-        await _client.RegisterUserAsync(email, password, fullName: "Security Test User");
+        await TestAuthHelpers.SeedUserAsync(_factory, username, email, password, fullName: "Security Test User");
 
         // Act 1: Login session 1 (P1)
-        var loginRes1 = await _client.PostAsJsonAsync("/api/auth/login", new { Email = email, Password = password });
+        var loginRes1 = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = password });
         Assert.That(loginRes1.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var authP1 = await loginRes1.Content.ReadFromJsonAsync<AuthResponseDto>(JsonOptions);
         Assert.That(authP1, Is.Not.Null);
         var tokenP1 = authP1!.RefreshToken;
 
         // Act 2: Login session 2 (P2)
-        var loginRes2 = await _client.PostAsJsonAsync("/api/auth/login", new { Email = email, Password = password });
+        var loginRes2 = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = password });
         Assert.That(loginRes2.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var authP2 = await loginRes2.Content.ReadFromJsonAsync<AuthResponseDto>(JsonOptions);
         Assert.That(authP2, Is.Not.Null);
@@ -630,21 +629,25 @@ public class AuthSecurityIntegrationTests
     public async Task Scenario11_LogoutOwnership_UserCannotRevokeOtherUsersToken_AndNonExistentTokenReturns200()
     {
         // Arrange: Dedicated test users A and B
-        var emailA = $"logout_owner_a_{Guid.NewGuid():N}@hqscare.com";
-        var emailB = $"logout_owner_b_{Guid.NewGuid():N}@hqscare.com";
+        var uniqueA = Guid.NewGuid().ToString("N")[..8];
+        var uniqueB = Guid.NewGuid().ToString("N")[..8];
+        var usernameA = $"logout_owner_a_{uniqueA}";
+        var usernameB = $"logout_owner_b_{uniqueB}";
+        var emailA = $"{usernameA}@hqscare.com";
+        var emailB = $"{usernameB}@hqscare.com";
         var password = "StrongPassword123!";
 
-        await _client.RegisterUserAsync(emailA, password, fullName: "Security Test User");
-        await _client.RegisterUserAsync(emailB, password, fullName: "Security Test User");
+        await TestAuthHelpers.SeedUserAsync(_factory, usernameA, emailA, password, fullName: "Security Test User");
+        await TestAuthHelpers.SeedUserAsync(_factory, usernameB, emailB, password, fullName: "Security Test User");
 
         // Login User A
-        var loginResA = await _client.PostAsJsonAsync("/api/auth/login", new { Email = emailA, Password = password });
+        var loginResA = await _client.PostAsJsonAsync("/api/auth/login", new { Username = usernameA, Password = password });
         Assert.That(loginResA.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var authA = await loginResA.Content.ReadFromJsonAsync<AuthResponseDto>(JsonOptions);
         Assert.That(authA, Is.Not.Null);
 
         // Login User B
-        var loginResB = await _client.PostAsJsonAsync("/api/auth/login", new { Email = emailB, Password = password });
+        var loginResB = await _client.PostAsJsonAsync("/api/auth/login", new { Username = usernameB, Password = password });
         Assert.That(loginResB.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var authB = await loginResB.Content.ReadFromJsonAsync<AuthResponseDto>(JsonOptions);
         Assert.That(authB, Is.Not.Null);
@@ -674,7 +677,7 @@ public class AuthSecurityIntegrationTests
 
         // Act 3 & Assert 3: User A attempts to logout with a non-existent token -> returns 200 OK
         // Re-authenticate User A because Act 1 closed User A's session per immediate session revocation
-        var loginResA2 = await _client.PostAsJsonAsync("/api/auth/login", new { Email = emailA, Password = password });
+        var loginResA2 = await _client.PostAsJsonAsync("/api/auth/login", new { Username = usernameA, Password = password });
         Assert.That(loginResA2.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var authA2 = await loginResA2.Content.ReadFromJsonAsync<AuthResponseDto>(JsonOptions);
         Assert.That(authA2, Is.Not.Null);

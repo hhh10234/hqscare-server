@@ -97,7 +97,7 @@ public class DeleteUserCommandTests
     {
         // Arrange
         var adminId = Guid.NewGuid();
-        var targetUser = User.Create("target@hqscare.com", "hash", "Target User");
+        var targetUser = User.Create("target_user", "target@hqscare.com", "hash", "Target User");
         await _userRepository.AddAsync(targetUser);
 
         var currentUser = new FakeCurrentUser(adminId);

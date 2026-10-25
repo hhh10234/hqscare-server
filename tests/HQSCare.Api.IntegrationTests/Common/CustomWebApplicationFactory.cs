@@ -11,6 +11,7 @@ namespace HQSCare.Api.IntegrationTests.Common;
 public class CustomWebApplicationFactory(
     string? redisKeyPrefix = null,
     int permitLimit = 1000,
+    string? seedAdminUsername = CustomWebApplicationFactory.DefaultTestAdminUsername,
     string? seedAdminEmail = CustomWebApplicationFactory.DefaultTestAdminEmail,
     string? seedAdminPassword = CustomWebApplicationFactory.DefaultTestAdminPassword,
     TimeProvider? timeProvider = null,
@@ -20,11 +21,13 @@ public class CustomWebApplicationFactory(
     : WebApplicationFactory<Program>
 {
     public const string DefaultIntegrationConnectionString =
-        "Server=localhost;Database=HQSCareDb_IntegrationTests;Trusted_Connection=True;MultipleActiveResultSets=true;TrustServerCertificate=True";
+        "Server=localhost;Database=HQSCareDb_IntegrationTests;Trusted_Connection=True;MultipleActiveResultSets=true";
 
+    public const string DefaultTestAdminUsername = "test_admin";
     public const string DefaultTestAdminEmail = "test_admin@hqscare.com";
     public const string DefaultTestAdminPassword = "TestAdmin@123456!";
 
+    public string? SeedAdminUsername { get; set; } = seedAdminUsername;
     public string? SeedAdminEmail { get; set; } = seedAdminEmail;
     public string? SeedAdminPassword { get; set; } = seedAdminPassword;
 
@@ -39,11 +42,12 @@ public class CustomWebApplicationFactory(
     public static void AssertSafeIntegrationTestDatabase(string connectionString)
     {
         var builder = new SqlConnectionStringBuilder(connectionString);
-        if (string.IsNullOrWhiteSpace(builder.InitialCatalog) ||
-            !builder.InitialCatalog.EndsWith("_IntegrationTests", StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(builder.DataSource, "localhost", StringComparison.OrdinalIgnoreCase) ||
+            !string.IsNullOrEmpty(builder.FailoverPartner) ||
+            !string.Equals(builder.InitialCatalog, "HQSCareDb_IntegrationTests", StringComparison.OrdinalIgnoreCase))
         {
             throw new InvalidOperationException(
-                $"Refusing to delete database: InitialCatalog '{builder.InitialCatalog}' must end with '_IntegrationTests'.");
+                "Refusing execution: DataSource must be exactly 'localhost' and InitialCatalog must be exactly 'HQSCareDb_IntegrationTests'.");
         }
     }
 
@@ -56,7 +60,7 @@ public class CustomWebApplicationFactory(
         builder.UseSetting("Redis:KeyPrefix", _redisKeyPrefix);
         builder.UseSetting("RateLimiting:Policies:Login:PermitLimit", _permitLimit.ToString(CultureInfo.InvariantCulture));
         builder.UseSetting("RateLimiting:Policies:RefreshToken:PermitLimit", _permitLimit.ToString(CultureInfo.InvariantCulture));
-        builder.UseSetting("RateLimiting:Policies:Register:PermitLimit", _permitLimit.ToString(CultureInfo.InvariantCulture));
+        builder.UseSetting("SeedAdmin:Username", SeedAdminUsername ?? string.Empty);
         builder.UseSetting("SeedAdmin:Email", SeedAdminEmail ?? string.Empty);
         builder.UseSetting("SeedAdmin:Password", SeedAdminPassword ?? string.Empty);
 

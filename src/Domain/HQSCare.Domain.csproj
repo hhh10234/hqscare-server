@@ -2,4 +2,8 @@
   <PropertyGroup>
     <RootNamespace>HQSCare.Domain</RootNamespace>
   </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="NetTopologySuite" />
+  </ItemGroup>
 </Project>

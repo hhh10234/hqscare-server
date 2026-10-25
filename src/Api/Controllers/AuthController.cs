@@ -2,7 +2,6 @@ using HQSCare.Api.RateLimiting;
 using HQSCare.Application.Features.Auth.Commands.Login;
 using HQSCare.Application.Features.Auth.Commands.Logout;
 using HQSCare.Application.Features.Auth.Commands.RefreshToken;
-using HQSCare.Application.Features.Auth.Commands.Register;
 using HQSCare.Application.Features.Auth.DTOs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -12,21 +11,6 @@ namespace HQSCare.Api.Controllers;
 
 public sealed class AuthController : ApiControllerBase
 {
-    [HttpPost("register")]
-    [EnableRateLimiting(RateLimitPolicyNames.AuthRegister)]
-    [ProducesResponseType(typeof(Guid), StatusCodes.Status201Created)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
-    public async Task<IActionResult> RegisterAsync(
-        [FromBody] RegisterCommand command,
-        CancellationToken cancellationToken)
-    {
-        var result = await Sender.Send(command, cancellationToken);
-        var location = result.IsSuccess ? $"/api/users/{result.Value}" : null;
-        return HandleCreatedResult(result, location);
-    }
-
     [HttpPost("login")]
     [EnableRateLimiting(RateLimitPolicyNames.AuthLogin)]
     [ProducesResponseType(typeof(AuthResponseDto), StatusCodes.Status200OK)]

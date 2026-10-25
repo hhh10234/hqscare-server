@@ -30,6 +30,7 @@ public class OpenApiErrorMappingIntegrityTests
     private static List<ControllerActionDescriptor> DiscoverControllerActionDescriptors()
     {
         var services = new ServiceCollection();
+        services.AddLogging();
         services.AddMvcCore()
             .AddApplicationPart(typeof(HQSCare.Api.AssemblyMarker).Assembly);
 
@@ -44,13 +45,13 @@ public class OpenApiErrorMappingIntegrityTests
 
     private static readonly Dictionary<string, ExpectedOperationSpec> AuthoritativeExpectedErrorMatrix = new()
     {
-        ["Auth_Register"] = new ExpectedOperationSpec
+        ["Users_CreateOrchardOwner"] = new ExpectedOperationSpec
         {
-            ControllerType = typeof(AuthController),
-            ActionMethodName = nameof(AuthController.RegisterAsync),
-            OperationId = "Auth_Register",
+            ControllerType = typeof(UsersController),
+            ActionMethodName = nameof(UsersController.CreateOrchardOwnerAsync),
+            OperationId = "Users_CreateOrchardOwner",
             HasRequestBody = true,
-            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-uow-unique-constraint", "common-content-negotiation", "common-rate-limiting"],
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-uow-unique-constraint", "common-content-negotiation"],
             StatusErrors = new()
             {
                 [400] =
@@ -60,32 +61,48 @@ public class OpenApiErrorMappingIntegrityTests
                     ("Common.InvalidInputType", "validationErrorItem"),
                     ("Common.InvalidInput", "validationErrorItem"),
                     ("Common.Validation", "validationErrorItem"),
+                    ("User.Username.Required", "validationErrorItem"),
+                    ("User.Username.TooShort", "validationErrorItem"),
+                    ("User.Username.TooLong", "validationErrorItem"),
+                    ("User.Username.InvalidFormat", "validationErrorItem"),
                     ("User.Email.Required", "validationErrorItem"),
                     ("User.Email.InvalidFormat", "validationErrorItem"),
                     ("User.Email.TooLong", "validationErrorItem"),
+                    ("User.FullName.Required", "validationErrorItem"),
+                    ("User.FullName.TooLong", "validationErrorItem"),
+                    ("User.PhoneNumber.TooLong", "validationErrorItem"),
+                    ("User.PhoneNumber.InvalidFormat", "validationErrorItem"),
                     ("User.Password.Required", "validationErrorItem"),
                     ("User.Password.TooShort", "validationErrorItem"),
                     ("User.Password.MissingUppercase", "validationErrorItem"),
                     ("User.Password.MissingLowercase", "validationErrorItem"),
                     ("User.Password.MissingDigit", "validationErrorItem"),
                     ("User.Password.MissingSpecialChar", "validationErrorItem"),
-                    ("User.FullName.Required", "validationErrorItem"),
-                    ("User.FullName.TooLong", "validationErrorItem"),
-                    ("User.PhoneNumber.TooLong", "validationErrorItem"),
-                    ("User.PhoneNumber.InvalidFormat", "validationErrorItem")
+                    ("User.OrchardId.Required", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode")
                 ],
                 [409] =
                 [
+                    ("Common.ConcurrencyConflict", "errorCode"),
                     ("Common.UniqueConstraintViolation", "errorCode"),
+                    ("MemberOrchard.AlreadyHasOwner", "errorCode"),
+                    ("User.UsernameAlreadyExists", "errorCode"),
                     ("User.EmailAlreadyExists", "errorCode")
                 ],
                 [415] =
                 [
                     ("Common.UnsupportedMediaType", "errorCode")
-                ],
-                [429] =
-                [
-                    ("Common.TooManyRequests", "errorCode")
                 ]
             }
         },
@@ -105,8 +122,10 @@ public class OpenApiErrorMappingIntegrityTests
                     ("Common.InvalidInputType", "validationErrorItem"),
                     ("Common.InvalidInput", "validationErrorItem"),
                     ("Common.Validation", "validationErrorItem"),
-                    ("User.Email.Required", "validationErrorItem"),
-                    ("User.Email.InvalidFormat", "validationErrorItem"),
+                    ("User.Username.Required", "validationErrorItem"),
+                    ("User.Username.TooShort", "validationErrorItem"),
+                    ("User.Username.TooLong", "validationErrorItem"),
+                    ("User.Username.InvalidFormat", "validationErrorItem"),
                     ("User.Password.Required", "validationErrorItem")
                 ],
                 [401] =
@@ -527,11 +546,11 @@ public class OpenApiErrorMappingIntegrityTests
     public void TransformerOutput_MustSynthesize415AndInjectExtensions()
     {
         var cad = DiscoveredActionDescriptors.First(d =>
-            d.ControllerTypeInfo.AsType() == typeof(AuthController) && d.MethodInfo.Name == nameof(AuthController.RegisterAsync));
+            d.ControllerTypeInfo.AsType() == typeof(AuthController) && d.MethodInfo.Name == nameof(AuthController.LoginAsync));
 
         var operation = new OpenApiOperation
         {
-            OperationId = "Auth_Register",
+            OperationId = "Auth_Login",
             RequestBody = new OpenApiRequestBody()
         };
 
@@ -588,7 +607,7 @@ public class OpenApiErrorMappingIntegrityTests
 
         var codesNode400 = ((JsonNodeExtension)response400.Extensions!["x-error-codes"]!).Node;
         var serializedCodes400 = JsonSerializer.Deserialize<List<OperationErrorCodeItem>>(codesNode400!.ToJsonString(), SerializerOptions)!;
-        Assert.That(serializedCodes400.Any(c => c.Code == UserValidationCodes.EmailRequired), Is.True);
+        Assert.That(serializedCodes400.Any(c => c.Code == UserValidationCodes.UsernameRequired), Is.True);
 
         var profilesNode400 = ((JsonNodeExtension)response400.Extensions!["x-applied-profiles"]!).Node;
         var serializedProfiles400 = JsonSerializer.Deserialize<List<string>>(profilesNode400!.ToJsonString(), SerializerOptions)!;
@@ -600,7 +619,7 @@ public class OpenApiErrorMappingIntegrityTests
     public void TransformerOutput_WhenOperationIdNullOrEmpty_MustThrow()
     {
         var cad = DiscoveredActionDescriptors.First(d =>
-            d.ControllerTypeInfo.AsType() == typeof(AuthController) && d.MethodInfo.Name == nameof(AuthController.RegisterAsync));
+            d.ControllerTypeInfo.AsType() == typeof(AuthController) && d.MethodInfo.Name == nameof(AuthController.LoginAsync));
 
         var opNull = new OpenApiOperation { OperationId = null };
         Assert.That(() => OpenApiErrorMappingOperationTransformer.ApplyMappingCore(opNull, cad, document: null),
@@ -617,7 +636,7 @@ public class OpenApiErrorMappingIntegrityTests
     public void TransformerOutput_WhenOperationIdMismatched_MustThrow()
     {
         var cad = DiscoveredActionDescriptors.First(d =>
-            d.ControllerTypeInfo.AsType() == typeof(AuthController) && d.MethodInfo.Name == nameof(AuthController.RegisterAsync));
+            d.ControllerTypeInfo.AsType() == typeof(AuthController) && d.MethodInfo.Name == nameof(AuthController.LoginAsync));
 
         var operation = new OpenApiOperation
         {
@@ -633,7 +652,7 @@ public class OpenApiErrorMappingIntegrityTests
     public void TransformerOutput_WhenActionNameMismatched_MustThrow()
     {
         var realCad = DiscoveredActionDescriptors.First(d =>
-            d.ControllerTypeInfo.AsType() == typeof(AuthController) && d.MethodInfo.Name == nameof(AuthController.RegisterAsync));
+            d.ControllerTypeInfo.AsType() == typeof(AuthController) && d.MethodInfo.Name == nameof(AuthController.LoginAsync));
 
         var cad = new ControllerActionDescriptor
         {
@@ -643,7 +662,7 @@ public class OpenApiErrorMappingIntegrityTests
             MethodInfo = realCad.MethodInfo
         };
 
-        var operation = new OpenApiOperation { OperationId = "Auth_Register" };
+        var operation = new OpenApiOperation { OperationId = "Auth_Login" };
         Assert.That(() => OpenApiErrorMappingOperationTransformer.ApplyMappingCore(operation, cad, document: null),
             Throws.InstanceOf<InvalidOperationException>(),
             "Transformer must throw when ControllerActionDescriptor.ActionName does not match registry.");
@@ -772,10 +791,10 @@ public class OpenApiErrorMappingIntegrityTests
         {
             def.ApplyProfile(p);
         }
-        // Mutate: omit UserValidationCodes.EmailRequired ("User.Email.Required") from Auth_Login 400 (plan line 563)
+        // Mutate: omit UserValidationCodes.UsernameRequired ("User.Username.Required") from Auth_Login 400
         foreach (var err in loginDef.ExplicitErrors)
         {
-            if (err.StatusCode == StatusCodes.Status400BadRequest && err.Code == UserValidationCodes.EmailRequired)
+            if (err.StatusCode == StatusCodes.Status400BadRequest && err.Code == UserValidationCodes.UsernameRequired)
             {
                 continue;
             }
@@ -785,7 +804,7 @@ public class OpenApiErrorMappingIntegrityTests
 
         Assert.That(() => VerifyRegistryAgainstOracle(mutated, AuthoritativeExpectedErrorMatrix),
             Throws.InstanceOf<AssertionException>(),
-            "Gate must fail when User.Email.Required is missing from Auth_Login status 400.");
+            "Gate must fail when User.Username.Required is missing from Auth_Login status 400.");
     }
 
     [Test]
@@ -836,22 +855,22 @@ public class OpenApiErrorMappingIntegrityTests
     public void GateSensitivity_WhenProfileMissing_MustFail()
     {
         var mutated = CloneRegistry(OpenApiErrorMappingRegistry.Instance);
-        var registerMapping = mutated[(typeof(AuthController), nameof(AuthController.RegisterAsync))];
-        var def = new OperationMappingDefinition(registerMapping.ControllerType, registerMapping.ActionMethodName, registerMapping.ExpectedOperationId);
-        // Mutate: Omit common-content-negotiation profile from Auth_Register 415 (plan line 566)
+        var loginMapping = mutated[(typeof(AuthController), nameof(AuthController.LoginAsync))];
+        var def = new OperationMappingDefinition(loginMapping.ControllerType, loginMapping.ActionMethodName, loginMapping.ExpectedOperationId);
+        // Mutate: Omit common-content-negotiation profile from Auth_Login 415
         def.ApplyProfile("common-model-binding-body");
         def.ApplyProfile("common-validation-behaviour");
-        def.ApplyProfile("common-uow-unique-constraint");
         def.ApplyProfile("common-rate-limiting");
-        foreach (var err in registerMapping.ExplicitErrors)
+        def.ApplyProfile("common-uow-concurrency");
+        foreach (var err in loginMapping.ExplicitErrors)
         {
             def.AddOperationError(err.StatusCode, err.Code, err.Location, err.Conditions);
         }
-        mutated[(typeof(AuthController), nameof(AuthController.RegisterAsync))] = def;
+        mutated[(typeof(AuthController), nameof(AuthController.LoginAsync))] = def;
 
         Assert.That(() => VerifyRegistryAgainstOracle(mutated, AuthoritativeExpectedErrorMatrix),
             Throws.InstanceOf<AssertionException>(),
-            "Gate must fail when common-content-negotiation profile is omitted from Auth_Register.");
+            "Gate must fail when common-content-negotiation profile is omitted from Auth_Login.");
     }
 
     [Test]

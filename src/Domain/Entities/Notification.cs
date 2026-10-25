@@ -1,0 +1,95 @@
+using HQSCare.Domain.Common;
+
+namespace HQSCare.Domain.Entities;
+
+public sealed class Notification : BaseEntity
+{
+    private Notification()
+    {
+    }
+
+    private Notification(
+        Guid id,
+        Guid userId,
+        string eventType,
+        string content,
+        DateTimeOffset createdAt,
+        string? referenceRecordType,
+        Guid? referenceRecordId)
+        : base(id)
+    {
+        UserId = userId;
+        EventType = eventType.Trim();
+        Content = content.Trim();
+        CreatedAt = createdAt;
+        ReferenceRecordType = string.IsNullOrWhiteSpace(referenceRecordType) ? null : referenceRecordType.Trim();
+        ReferenceRecordId = referenceRecordId;
+        IsRead = false;
+    }
+
+    public const int MaxEventTypeLength = 50;
+    public const int MaxContentLength = 1000;
+    public const int MaxReferenceRecordTypeLength = 50;
+
+    public Guid UserId { get; private set; }
+
+    public string EventType { get; private set; } = string.Empty;
+
+    public string Content { get; private set; } = string.Empty;
+
+    public bool IsRead { get; private set; }
+
+    public string? ReferenceRecordType { get; private set; }
+
+    public Guid? ReferenceRecordId { get; private set; }
+
+    public DateTimeOffset CreatedAt { get; private set; }
+
+    public User? User { get; private set; }
+
+    public static Notification Create(
+        Guid userId,
+        string eventType,
+        string content,
+        DateTimeOffset createdAt,
+        string? referenceRecordType = null,
+        Guid? referenceRecordId = null)
+    {
+        if (userId == Guid.Empty)
+        {
+            throw new ArgumentException("User identifier cannot be empty Guid.", nameof(userId));
+        }
+
+        ArgumentException.ThrowIfNullOrWhiteSpace(eventType);
+        ArgumentException.ThrowIfNullOrWhiteSpace(content);
+
+        if (eventType.Trim().Length > MaxEventTypeLength)
+        {
+            throw new ArgumentException($"Event type cannot exceed {MaxEventTypeLength} characters.", nameof(eventType));
+        }
+
+        if (content.Trim().Length > MaxContentLength)
+        {
+            throw new ArgumentException($"Content cannot exceed {MaxContentLength} characters.", nameof(content));
+        }
+
+        if (referenceRecordType != null && referenceRecordType.Trim().Length > MaxReferenceRecordTypeLength)
+        {
+            throw new ArgumentException($"Reference record type cannot exceed {MaxReferenceRecordTypeLength} characters.", nameof(referenceRecordType));
+        }
+
+        return new Notification(
+            Guid.NewGuid(),
+            userId,
+            eventType,
+            content,
+            createdAt,
+            referenceRecordType,
+            referenceRecordId);
+    }
+
+    public void MarkAsRead()
+    {
+        IsRead = true;
+    }
+}

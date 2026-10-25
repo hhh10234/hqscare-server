@@ -46,6 +46,7 @@ public static class DependencyInjection
             options.UseSqlServer(connectionString ?? string.Empty, sqlOptions =>
             {
                 sqlOptions.MigrationsAssembly(typeof(ApplicationDbContext).Assembly.FullName);
+                sqlOptions.UseNetTopologySuite();
             })
             .AddInterceptors(auditableInterceptor, domainEventsInterceptor, softDeleteGuardInterceptor);
         });
@@ -60,6 +61,13 @@ public static class DependencyInjection
         services.AddScoped<UserRepository>();
         services.AddScoped<IUserRepository>(sp => sp.GetRequiredService<UserRepository>());
         services.AddScoped<IUserQueries>(sp => sp.GetRequiredService<UserRepository>());
+        services.AddScoped<IMemberOrchardRepository, MemberOrchardRepository>();
+        services.AddScoped<IZoneRepository, ZoneRepository>();
+        services.AddScoped<IPlantRepository, PlantRepository>();
+        services.AddScoped<IInventoryItemRepository, InventoryItemRepository>();
+        services.AddScoped<IOperationalExpenseRepository, OperationalExpenseRepository>();
+        services.AddScoped<IVarietyLifecycleRepository, VarietyLifecycleRepository>();
+        services.AddScoped<ICropSeasonRepository, CropSeasonRepository>();
 
         services.AddScoped<ApplicationDbContextInitialiser>();
 

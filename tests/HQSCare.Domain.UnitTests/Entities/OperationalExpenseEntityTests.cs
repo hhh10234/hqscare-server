@@ -1,0 +1,343 @@
+using HQSCare.Domain.Entities;
+using HQSCare.Domain.Enums;
+using HQSCare.Domain.Errors;
+using NetTopologySuite.Geometries;
+using NUnit.Framework;
+
+namespace HQSCare.Domain.UnitTests.Entities;
+
+[TestFixture]
+public class OperationalExpenseEntityTests
+{
+    private static readonly DateOnly Today = new(2026, 10, 23);
+    private static readonly GeometryFactory GeometryFactory = new(new PrecisionModel(), 4326);
+
+    private static Polygon CreatePolygon(double x1, double y1, double x2, double y2)
+    {
+        return GeometryFactory.CreatePolygon([
+            new Coordinate(x1, y1),
+            new Coordinate(x2, y1),
+            new Coordinate(x2, y2),
+            new Coordinate(x1, y2),
+            new Coordinate(x1, y1)
+        ]);
+    }
+
+    [Test]
+    public void Create_WithValidParameters_ShouldInitializeCorrectly()
+    {
+        var orchardId = Guid.NewGuid();
+        var polygon = CreatePolygon(106.0, 10.0, 106.1, 10.1);
+        var zone = Zone.Create(orchardId, "Z01", "Khu 1", polygon);
+
+        var result = OperationalExpense.Create(
+            orchardId,
+            Today,
+            1500000.50m,
+            ExpenseCategory.Transport,
+            "  Thue xe tai cho phan bon ve vuon  ",
+            relatedZoneId: zone.Id,
+            relatedZone: zone);
+
+        Assert.That(result.IsSuccess, Is.True);
+        var expense = result.Value;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(expense.Id, Is.Not.EqualTo(Guid.Empty));
+            Assert.That(expense.MemberOrchardId, Is.EqualTo(orchardId));
+            Assert.That(expense.ExpenseDate, Is.EqualTo(Today));
+            Assert.That(expense.Amount, Is.EqualTo(1500000.50m));
+            Assert.That(expense.Category, Is.EqualTo(ExpenseCategory.Transport));
+            Assert.That(expense.Note, Is.EqualTo("Thue xe tai cho phan bon ve vuon"));
+            Assert.That(expense.RelatedZoneId, Is.EqualTo(zone.Id));
+            Assert.That(expense.RelatedCropSeasonId, Is.Null);
+            Assert.That(expense.RelatedCareTaskId, Is.Null);
+        });
+    }
+
+    [Test]
+    public void Create_WithNonPositiveAmount_ShouldReturnInvalidAmountError()
+    {
+        var orchardId = Guid.NewGuid();
+
+        var zeroResult = OperationalExpense.Create(
+            orchardId,
+            Today,
+            amount: 0m,
+            ExpenseCategory.Other);
+
+        Assert.That(zeroResult.IsFailure, Is.True);
+        Assert.That(zeroResult.Error, Is.EqualTo(OperationalExpenseErrors.InvalidAmount));
+
+        var negativeResult = OperationalExpense.Create(
+            orchardId,
+            Today,
+            amount: -100000m,
+            ExpenseCategory.Other);
+
+        Assert.That(negativeResult.IsFailure, Is.True);
+        Assert.That(negativeResult.Error, Is.EqualTo(OperationalExpenseErrors.InvalidAmount));
+    }
+
+    [Test]
+    public void Create_WithInvalidCategory_ShouldReturnCategoryRequiredError()
+    {
+        var orchardId = Guid.NewGuid();
+
+        var zeroCategoryResult = OperationalExpense.Create(
+            orchardId,
+            Today,
+            100000m,
+            category: (ExpenseCategory)0);
+
+        Assert.That(zeroCategoryResult.IsFailure, Is.True);
+        Assert.That(zeroCategoryResult.Error, Is.EqualTo(OperationalExpenseErrors.CategoryRequired));
+
+        var invalidCategoryResult = OperationalExpense.Create(
+            orchardId,
+            Today,
+            100000m,
+            category: (ExpenseCategory)999);
+
+        Assert.That(invalidCategoryResult.IsFailure, Is.True);
+        Assert.That(invalidCategoryResult.Error, Is.EqualTo(OperationalExpenseErrors.CategoryRequired));
+    }
+
+    [Test]
+    public void Create_WithRelatedCropSeasonId_ShouldSucceed()
+    {
+        var orchardId = Guid.NewGuid();
+        var polygon = CreatePolygon(106.0, 10.0, 106.1, 10.1);
+        var zone = Zone.Create(orchardId, "ZA01", "Khu A", polygon);
+        var variety = Guid.NewGuid();
+        var (baseline, lStage, sStage) = CreateTestBaseline(orchardId, variety);
+
+        var season = CropSeason.Create(
+            zone.Id,
+            variety,
+            lStage.Id,
+            baseline.Id,
+            sStage.Id,
+            "Mùa vụ Vườn A",
+            Today,
+            baselineLifecycle: baseline,
+            zone: zone).Value;
+
+        var seasonResult = OperationalExpense.Create(
+            orchardId,
+            Today,
+            100000m,
+            ExpenseCategory.ExternalService,
+            relatedCropSeasonId: season.Id,
+            relatedCropSeason: season);
+
+        Assert.That(seasonResult.IsSuccess, Is.True);
+        Assert.That(seasonResult.Value.RelatedCropSeasonId, Is.EqualTo(season.Id));
+    }
+
+    [Test]
+    public void Create_WithDeferredCareTaskId_ShouldReturnDeferredTargetNotSupportedError()
+    {
+        var orchardId = Guid.NewGuid();
+        var taskId = Guid.NewGuid();
+
+        var taskResult = OperationalExpense.Create(
+            orchardId,
+            Today,
+            100000m,
+            ExpenseCategory.ExternalService,
+            relatedCareTaskId: taskId);
+
+        Assert.That(taskResult.IsFailure, Is.True);
+        Assert.That(taskResult.Error, Is.EqualTo(OperationalExpenseErrors.DeferredTargetNotSupported));
+    }
+
+    private static (VarietyLifecycle baseline, LifecycleStage lStage, SeasonalStage sStage) CreateTestBaseline(Guid orchardId, Guid varietyId)
+    {
+        var baseline = VarietyLifecycle.Create(orchardId, varietyId, Today, 1).Value;
+        var lStage = baseline.AddLifecycleStage(10, "Kinh doanh").Value;
+        var sStage = lStage.AddSeasonalStage(10, "Ra đọt").Value;
+        return (baseline, lStage, sStage);
+    }
+
+    [Test]
+    public void Create_WithCrossOrchardCropSeason_ShouldReturnCrossOrchardExpenseError()
+    {
+        var orchardA = Guid.NewGuid();
+        var orchardB = Guid.NewGuid();
+
+        var polygon = CreatePolygon(106.0, 10.0, 106.1, 10.1);
+        var zoneB = Zone.Create(orchardB, "ZB01", "Khu B", polygon);
+        var varietyB = Guid.NewGuid();
+        var (baselineB, lStageB, sStageB) = CreateTestBaseline(orchardB, varietyB);
+
+        var seasonB = CropSeason.Create(
+            zoneB.Id,
+            varietyB,
+            lStageB.Id,
+            baselineB.Id,
+            sStageB.Id,
+            "Mùa vụ Vườn B",
+            Today,
+            baselineLifecycle: baselineB,
+            zone: zoneB).Value;
+
+        var expenseResult = OperationalExpense.Create(
+            orchardA,
+            Today,
+            500000m,
+            ExpenseCategory.Transport,
+            "Chi phí chở vật tư",
+            relatedCropSeasonId: seasonB.Id,
+            relatedCropSeason: seasonB);
+
+        Assert.That(expenseResult.IsFailure, Is.True);
+        Assert.That(expenseResult.Error, Is.EqualTo(CropSeasonErrors.CrossOrchardExpense));
+    }
+
+    [Test]
+    public void Create_WithSameOrchardCropSeason_ShouldSucceed()
+    {
+        var orchardA = Guid.NewGuid();
+
+        var polygon = CreatePolygon(106.0, 10.0, 106.1, 10.1);
+        var zoneA = Zone.Create(orchardA, "ZA01", "Khu A", polygon);
+        var varietyA = Guid.NewGuid();
+        var (baselineA, lStageA, sStageA) = CreateTestBaseline(orchardA, varietyA);
+
+        var seasonA = CropSeason.Create(
+            zoneA.Id,
+            varietyA,
+            lStageA.Id,
+            baselineA.Id,
+            sStageA.Id,
+            "Mùa vụ Vườn A",
+            Today,
+            baselineLifecycle: baselineA,
+            zone: zoneA).Value;
+
+        var expenseResult = OperationalExpense.Create(
+            orchardA,
+            Today,
+            500000m,
+            ExpenseCategory.Transport,
+            "Chi phí chở vật tư",
+            relatedCropSeasonId: seasonA.Id,
+            relatedCropSeason: seasonA);
+
+        Assert.That(expenseResult.IsSuccess, Is.True);
+        Assert.That(expenseResult.Value.RelatedCropSeasonId, Is.EqualTo(seasonA.Id));
+    }
+
+    [Test]
+    public void Create_WithRelatedCropSeasonId_WithoutCropSeasonEntity_ShouldFailClosed()
+    {
+        var orchardId = Guid.NewGuid();
+
+        var result = OperationalExpense.Create(
+            orchardId,
+            Today,
+            500000m,
+            ExpenseCategory.Transport,
+            "Chi phí chở vật tư",
+            relatedCropSeasonId: Guid.NewGuid(),
+            relatedCropSeason: null);
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error.Code, Is.EqualTo("OperationalExpense.RelatedCropSeasonRequired"));
+    }
+
+    [Test]
+    public void Create_WithRelatedZoneId_WithoutZoneEntity_ShouldFailClosed()
+    {
+        var orchardId = Guid.NewGuid();
+
+        var result = OperationalExpense.Create(
+            orchardId,
+            Today,
+            500000m,
+            ExpenseCategory.Transport,
+            "Chi phí chở vật tư",
+            relatedZoneId: Guid.NewGuid(),
+            relatedZone: null);
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error.Code, Is.EqualTo("OperationalExpense.RelatedZoneRequired"));
+    }
+
+    [Test]
+    public void Create_WithRelatedCropSeasonId_WithMismatchedCropSeasonEntity_ShouldFailClosed()
+    {
+        var orchardId = Guid.NewGuid();
+        var polygon = CreatePolygon(106.0, 10.0, 106.1, 10.1);
+        var zone = Zone.Create(orchardId, "ZA01", "Khu A", polygon);
+        var variety = Guid.NewGuid();
+        var (baseline, lStage, sStage) = CreateTestBaseline(orchardId, variety);
+
+        var season = CropSeason.Create(
+            zone.Id,
+            variety,
+            lStage.Id,
+            baseline.Id,
+            sStage.Id,
+            "Mùa vụ Vườn A",
+            Today,
+            baselineLifecycle: baseline,
+            zone: zone).Value;
+
+        var result = OperationalExpense.Create(
+            orchardId,
+            Today,
+            500000m,
+            ExpenseCategory.Transport,
+            "Chi phí",
+            relatedCropSeasonId: Guid.NewGuid(),
+            relatedCropSeason: season);
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error.Code, Is.EqualTo("OperationalExpense.CropSeasonMismatch"));
+    }
+
+    [Test]
+    public void Create_WithRelatedZoneId_WithMismatchedZoneEntity_ShouldFailClosed()
+    {
+        var orchardId = Guid.NewGuid();
+        var polygon = CreatePolygon(106.0, 10.0, 106.1, 10.1);
+        var zone = Zone.Create(orchardId, "ZA01", "Khu A", polygon);
+
+        var result = OperationalExpense.Create(
+            orchardId,
+            Today,
+            500000m,
+            ExpenseCategory.Transport,
+            "Chi phí",
+            relatedZoneId: Guid.NewGuid(),
+            relatedZone: zone);
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error.Code, Is.EqualTo("OperationalExpense.ZoneMismatch"));
+    }
+
+    [Test]
+    public void Create_WithCrossOrchardZone_ShouldReturnCrossOrchardZoneError()
+    {
+        var orchardA = Guid.NewGuid();
+        var orchardB = Guid.NewGuid();
+
+        var polygon = CreatePolygon(106.0, 10.0, 106.1, 10.1);
+        var zoneB = Zone.Create(orchardB, "ZB01", "Khu B", polygon);
+
+        var expenseResult = OperationalExpense.Create(
+            orchardA,
+            Today,
+            500000m,
+            ExpenseCategory.Transport,
+            "Chi phí chở phân bón",
+            relatedZoneId: zoneB.Id,
+            relatedZone: zoneB);
+
+        Assert.That(expenseResult.IsFailure, Is.True);
+        Assert.That(expenseResult.Error.Code, Is.EqualTo("OperationalExpense.CrossOrchardZone"));
+    }
+}

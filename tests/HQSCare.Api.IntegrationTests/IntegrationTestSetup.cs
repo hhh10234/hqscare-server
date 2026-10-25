@@ -16,7 +16,7 @@ public class IntegrationTestSetup
         CustomWebApplicationFactory.AssertSafeIntegrationTestDatabase(connectionString);
 
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseSqlServer(connectionString)
+            .UseSqlServer(connectionString, sqlOptions => sqlOptions.UseNetTopologySuite())
             .Options;
 
         await using var context = new ApplicationDbContext(options);

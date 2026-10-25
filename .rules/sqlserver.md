@@ -31,7 +31,7 @@ Cấm dùng cho tên người, địa chỉ, mô tả, ghi chú — bất kỳ t
 - **Không** cấu hình inline trong `OnModelCreating` — chỉ gọi `ApplyConfigurationsFromAssembly`
 - `DateTimeOffset` → cột `datetimeoffset`. Không map sang `datetime`
 - Concurrency: `rowversion` (`[Timestamp]`) cho entity có nguy cơ sửa đồng thời
-- Soft delete: `DeletedAt` + global query filter `HasQueryFilter(x => x.DeletedAt == null)`
+- Soft delete: `IsDeleted` + global query filter `HasQueryFilter(x => !x.IsDeleted)` trên entity có soft delete (đồng nhất với `ISoftDeletable.cs` và `UserConfiguration.cs`). Bảng có soft delete phải đánh filtered index `WHERE [IsDeleted] = 0`. Khi cần đọc cả bản ghi đã xoá: `.IgnoreQueryFilters()`. Đối với các thực thể nông nghiệp mới, ưu tiên quản lý theo máy trạng thái (Lifecycle Status per GBR-11) thay vì soft delete chung chung.
 - Xoá mềm **chỉ qua method domain** của aggregate (vd. `User.SoftDelete`), vì method đó giữ bất biến (khoá tài
   khoản, thu hồi token). Setter của `ISoftDeletable` là private. Interceptor **chặn** (`throw`) mọi entity
   `ISoftDeletable` ở trạng thái `Deleted` (tức bị gọi `Remove`), không tự đổi thành xoá mềm, vì đổi ngầm sẽ bỏ qua
@@ -157,7 +157,7 @@ phân trang offset, không phải yêu cầu cho GetById, EXISTS, COUNT, Top N h
 
 ## Checklist trước khi báo xong
 
-- [ ] Mọi cột `decimal` có `.HasPrecision(18, 2)`
+- [ ] Mọi cột decimal có độ chính xác tường minh: `.HasPrecision(18, 2)` cho tiền tệ VND (chi phí, giá bán, doanh thu); `.HasPrecision(18, 4)` cho số lượng vật tư, số lượng nông sản, hệ số quy đổi đơn vị và đơn giá vốn bình quân gia quyền (ADR-019).
 - [ ] Không có `.IsUnicode(false)` trên cột người dùng nhập
 - [ ] FK mới có index
 - [ ] Đã đọc migration sinh ra, không có lệnh mất dữ liệu ngoài ý muốn

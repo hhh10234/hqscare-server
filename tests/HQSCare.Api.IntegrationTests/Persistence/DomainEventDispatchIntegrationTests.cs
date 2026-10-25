@@ -72,6 +72,7 @@ public class DomainEventDispatchIntegrationTests
         var timeProvider = scope.ServiceProvider.GetRequiredService<TimeProvider>();
 
         var user = User.Create(
+            $"user_{Guid.NewGuid():N}"[..15],
             $"domain_event_{Guid.NewGuid():N}@test.com",
             "PasswordHash123!",
             "Domain Event User");
@@ -108,7 +109,8 @@ public class DomainEventDispatchIntegrationTests
         {
             var setupContext = setupScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var setupUow = setupScope.ServiceProvider.GetRequiredService<IUnitOfWork>();
-            var user = User.Create(email, "PasswordHash123!", "Conflict User");
+            var username = $"user_{Guid.NewGuid():N}"[..15];
+            var user = User.Create(username, email, "PasswordHash123!", "Conflict User");
             setupContext.Users.Add(user);
             var initialSave = await setupUow.SaveChangesAsync(CancellationToken.None);
             Assert.That(initialSave.IsSuccess, Is.True);
@@ -158,7 +160,8 @@ public class DomainEventDispatchIntegrationTests
         {
             var setupContext = setupScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var setupUow = setupScope.ServiceProvider.GetRequiredService<IUnitOfWork>();
-            var user = User.Create(email, "PasswordHash123!", "Retry User");
+            var username = $"user_{Guid.NewGuid():N}"[..15];
+            var user = User.Create(username, email, "PasswordHash123!", "Retry User");
             setupContext.Users.Add(user);
             var initialSave = await setupUow.SaveChangesAsync(CancellationToken.None);
             Assert.That(initialSave.IsSuccess, Is.True);
@@ -217,7 +220,8 @@ public class DomainEventDispatchIntegrationTests
         {
             var setupContext = setupScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var setupUow = setupScope.ServiceProvider.GetRequiredService<IUnitOfWork>();
-            var user = User.Create(email, "PasswordHash123!", "Guard User");
+            var username = $"user_{Guid.NewGuid():N}"[..15];
+            var user = User.Create(username, email, "PasswordHash123!", "Guard User");
             setupContext.Users.Add(user);
             var initialSave = await setupUow.SaveChangesAsync(CancellationToken.None);
             Assert.That(initialSave.IsSuccess, Is.True);

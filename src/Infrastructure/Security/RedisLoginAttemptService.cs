@@ -35,21 +35,21 @@ end
 
 return {0}";
 
-    public async Task<bool> IsLockedOutAsync(string normalizedEmail, CancellationToken ct = default)
+    public async Task<bool> IsLockedOutAsync(string normalizedUsername, CancellationToken ct = default)
     {
         var db = multiplexer.GetDatabase();
-        var emailHash = ComputeEmailHash(normalizedEmail);
-        var lockoutKey = GetLockoutKey(emailHash);
+        var usernameHash = ComputeUsernameHash(normalizedUsername);
+        var lockoutKey = GetLockoutKey(usernameHash);
 
         return await db.KeyExistsAsync(lockoutKey);
     }
 
-    public async Task<LoginFailureResult> RecordFailureAsync(string normalizedEmail, CancellationToken ct = default)
+    public async Task<LoginFailureResult> RecordFailureAsync(string normalizedUsername, CancellationToken ct = default)
     {
         var db = multiplexer.GetDatabase();
-        var emailHash = ComputeEmailHash(normalizedEmail);
-        var failKey = GetFailKey(emailHash);
-        var lockoutKey = GetLockoutKey(emailHash);
+        var usernameHash = ComputeUsernameHash(normalizedUsername);
+        var failKey = GetFailKey(usernameHash);
+        var lockoutKey = GetLockoutKey(usernameHash);
 
         var options = lockoutOptions.Value;
         var failureWindowSeconds = options.FailureWindowMinutes * 60;
@@ -99,24 +99,24 @@ return {0}";
         return LoginFailureResult.Counted();
     }
 
-    public async Task ResetAsync(string normalizedEmail, CancellationToken ct = default)
+    public async Task ResetAsync(string normalizedUsername, CancellationToken ct = default)
     {
         var db = multiplexer.GetDatabase();
-        var emailHash = ComputeEmailHash(normalizedEmail);
-        var failKey = GetFailKey(emailHash);
+        var usernameHash = ComputeUsernameHash(normalizedUsername);
+        var failKey = GetFailKey(usernameHash);
 
         await db.KeyDeleteAsync(failKey);
     }
 
-    private static string ComputeEmailHash(string normalizedEmail)
+    private static string ComputeUsernameHash(string normalizedUsername)
     {
-        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(User.NormalizeEmail(normalizedEmail)));
+        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(User.NormalizeUsername(normalizedUsername)));
         return Convert.ToHexString(bytes);
     }
 
-    private string GetFailKey(string emailHash) =>
-        $"{redisOptions.Value.KeyPrefix}:auth:login-fail:{emailHash}";
+    private string GetFailKey(string usernameHash) =>
+        $"{redisOptions.Value.KeyPrefix}:auth:login-fail:{usernameHash}";
 
-    private string GetLockoutKey(string emailHash) =>
-        $"{redisOptions.Value.KeyPrefix}:auth:lockout:{emailHash}";
+    private string GetLockoutKey(string usernameHash) =>
+        $"{redisOptions.Value.KeyPrefix}:auth:lockout:{usernameHash}";
 }

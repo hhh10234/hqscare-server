@@ -13,6 +13,7 @@ public sealed class User : BaseAuditableEntity, ISoftDeletable
 
     private User(
         Guid id,
+        string username,
         string email,
         string passwordHash,
         string fullName,
@@ -20,6 +21,7 @@ public sealed class User : BaseAuditableEntity, ISoftDeletable
         string role)
         : base(id)
     {
+        Username = username;
         Email = email;
         PasswordHash = passwordHash;
         FullName = fullName;
@@ -28,10 +30,14 @@ public sealed class User : BaseAuditableEntity, ISoftDeletable
         IsActive = true;
     }
 
+    public const int MinUsernameLength = 3;
+    public const int MaxUsernameLength = 50;
     public const int MaxEmailLength = 256;
     public const int MaxFullNameLength = 100;
     public const int MaxPhoneNumberLength = 20;
     public const int MaxRoleLength = 50;
+
+    public string Username { get; private set; } = string.Empty;
 
     public string Email { get; private set; } = string.Empty;
 
@@ -41,7 +47,7 @@ public sealed class User : BaseAuditableEntity, ISoftDeletable
 
     public string? PhoneNumber { get; private set; }
 
-    public string Role { get; private set; } = Roles.Customer;
+    public string Role { get; private set; } = Roles.OrchardOwner;
 
     public bool IsActive { get; private set; }
 
@@ -55,20 +61,24 @@ public sealed class User : BaseAuditableEntity, ISoftDeletable
 
     public IReadOnlyCollection<RefreshToken> RefreshTokens => _refreshTokens.AsReadOnly();
 
+    public static string NormalizeUsername(string username) => username.Trim().ToLowerInvariant();
+
     public static string NormalizeEmail(string email) => email.Trim().ToLowerInvariant();
 
     private static string? NormalizePhoneNumber(string? phoneNumber) =>
         string.IsNullOrWhiteSpace(phoneNumber) ? null : phoneNumber.Trim();
 
     public static User Create(
+        string username,
         string email,
         string passwordHash,
         string fullName,
         string? phoneNumber = null,
-        string role = Roles.Customer)
+        string role = Roles.OrchardOwner)
     {
         return new User(
             Guid.NewGuid(),
+            NormalizeUsername(username),
             NormalizeEmail(email),
             passwordHash,
             fullName.Trim(),

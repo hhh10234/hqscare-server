@@ -20,20 +20,22 @@ public class UserTests
     {
         // Arrange & Act
         var user = User.Create(
+            "  John_Doe.01  ",
             "  Test@HQSCare.com  ",
             "hashed_password",
             "  John Doe  ",
             "  0901234567  ",
-            Roles.Customer);
+            Roles.OrchardOwner);
 
         // Assert
         Assert.Multiple(() =>
         {
             Assert.That(user.Id, Is.Not.EqualTo(Guid.Empty));
+            Assert.That(user.Username, Is.EqualTo("john_doe.01"));
             Assert.That(user.Email, Is.EqualTo("test@hqscare.com"));
             Assert.That(user.FullName, Is.EqualTo("John Doe"));
             Assert.That(user.PhoneNumber, Is.EqualTo("0901234567"));
-            Assert.That(user.Role, Is.EqualTo(Roles.Customer));
+            Assert.That(user.Role, Is.EqualTo(Roles.OrchardOwner));
             Assert.That(user.IsActive, Is.True);
             Assert.That(user.IsDeleted, Is.False);
         });
@@ -43,7 +45,7 @@ public class UserTests
     public void SoftDelete_ShouldSetIsDeletedAndDeactivate()
     {
         // Arrange
-        var user = User.Create("user@test.com", "hash", "User");
+        var user = User.Create("test_user", "user@test.com", "hash", "User");
         var adminId = Guid.NewGuid();
         var refreshToken = RefreshToken.Create(user.Id, "hash1", _now.AddDays(7), _now, sessionId: Guid.NewGuid());
         user.AddRefreshToken(refreshToken);
@@ -66,7 +68,7 @@ public class UserTests
     public void ChangePassword_ShouldUpdatePasswordHashAndRevokeAllRefreshTokens()
     {
         // Arrange
-        var user = User.Create("user@test.com", "old_hash", "User");
+        var user = User.Create("test_user", "user@test.com", "old_hash", "User");
         var refreshToken = RefreshToken.Create(user.Id, "token_hash", _now.AddDays(7), _now, sessionId: Guid.NewGuid());
         user.AddRefreshToken(refreshToken);
 
@@ -85,7 +87,7 @@ public class UserTests
     public void RemoveExpiredRefreshTokens_ShouldRemoveExpiredAndBoundaryTokens_AndKeepValidAndRevokedTokens()
     {
         // Arrange
-        var user = User.Create("user@test.com", "hash", "User");
+        var user = User.Create("test_user", "user@test.com", "hash", "User");
 
         var expiredToken = RefreshToken.Create(user.Id, "expired", _now.AddSeconds(-1), _now.AddDays(-7), sessionId: Guid.NewGuid());
         var boundaryToken = RefreshToken.Create(user.Id, "boundary", _now, _now.AddDays(-7), sessionId: Guid.NewGuid()); // ExpiresAt == utcNow
@@ -127,7 +129,7 @@ public class UserTests
     public void RehashPassword_ShouldUpdatePasswordHash_WithoutRevokingRefreshTokens()
     {
         // Arrange
-        var user = User.Create("user@test.com", "old_hash", "User");
+        var user = User.Create("test_user", "user@test.com", "old_hash", "User");
         var refreshToken = RefreshToken.Create(user.Id, "token_hash", _now.AddDays(7), _now, sessionId: Guid.NewGuid());
         user.AddRefreshToken(refreshToken);
 
@@ -148,11 +150,12 @@ public class UserTests
     {
         // Arrange & Act
         var user = User.Create(
+            "test_user",
             "test@hqscare.com",
             "hashed_password",
             "John Doe",
             phoneNumber,
-            Roles.Customer);
+            Roles.OrchardOwner);
 
         // Assert
         Assert.That(user.PhoneNumber, Is.Null);
@@ -163,7 +166,7 @@ public class UserTests
     public void UpdateProfile_WithEmptyOrWhitespacePhoneNumber_ShouldStoreNull(string? phoneNumber)
     {
         // Arrange
-        var user = User.Create("test@hqscare.com", "hashed_password", "John Doe", "0901234567");
+        var user = User.Create("test_user", "test@hqscare.com", "hashed_password", "John Doe", "0901234567");
 
         // Act
         user.UpdateProfile("John Doe", phoneNumber);
@@ -176,7 +179,7 @@ public class UserTests
     public void UpdateProfile_WithValidPhoneNumber_ShouldTrim()
     {
         // Arrange
-        var user = User.Create("test@hqscare.com", "hashed_password", "John Doe");
+        var user = User.Create("test_user", "test@hqscare.com", "hashed_password", "John Doe");
 
         // Act
         user.UpdateProfile("John Doe", "  0901234567  ");

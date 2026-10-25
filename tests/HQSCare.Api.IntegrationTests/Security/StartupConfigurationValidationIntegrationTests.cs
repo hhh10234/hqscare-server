@@ -128,10 +128,6 @@ public class StartupConfigurationValidationIntegrationTests
     [TestCase("RateLimiting:Policies:RefreshToken:PermitLimit", "-1")]
     [TestCase("RateLimiting:Policies:RefreshToken:WindowSeconds", "0")]
     [TestCase("RateLimiting:Policies:RefreshToken:WindowSeconds", "-1")]
-    [TestCase("RateLimiting:Policies:Register:PermitLimit", "0")]
-    [TestCase("RateLimiting:Policies:Register:PermitLimit", "-1")]
-    [TestCase("RateLimiting:Policies:Register:WindowSeconds", "0")]
-    [TestCase("RateLimiting:Policies:Register:WindowSeconds", "-1")]
     public void Startup_WhenRateLimitingPolicyConfigurationIsInvalid_StopsStartupAndMessageExplicitlyNamesKey(
         string configKey, string invalidValue)
     {
@@ -156,8 +152,6 @@ public class StartupConfigurationValidationIntegrationTests
     [TestCase("RateLimiting:Policies:Login:WindowSeconds", "0")]
     [TestCase("RateLimiting:Policies:RefreshToken:PermitLimit", "0")]
     [TestCase("RateLimiting:Policies:RefreshToken:WindowSeconds", "0")]
-    [TestCase("RateLimiting:Policies:Register:PermitLimit", "0")]
-    [TestCase("RateLimiting:Policies:Register:WindowSeconds", "0")]
     public void Startup_WhenRateLimitingPolicyConfigurationIsInvalidAndDatabaseIsUnreachable_StopsAtConfigurationValidationBeforeMigration(
         string configKey, string invalidValue)
     {
@@ -181,7 +175,6 @@ public class StartupConfigurationValidationIntegrationTests
 
     [TestCase("RateLimiting:Policies:Login:PermitLimit", "abc")]
     [TestCase("RateLimiting:Policies:RefreshToken:PermitLimit", "abc")]
-    [TestCase("RateLimiting:Policies:Register:PermitLimit", "abc")]
     public void Startup_WhenRateLimitingPermitLimitIsNonNumericString_StopsStartupAndMessageExplicitlyNamesKey(
         string configKey, string invalidValue)
     {

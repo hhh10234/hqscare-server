@@ -6,6 +6,7 @@ using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Features.Auth.DTOs;
 using HQSCare.Application.Features.Users.DTOs;
+using HQSCare.Domain.Constants;
 using HQSCare.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -49,7 +50,7 @@ public class SeedAdminIntegrationTests
     {
         // Arrange: DbContext pointing to non-existent database; if touched, it would throw SqlException
         var dbOptions = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseSqlServer(BrokenDatabaseConnectionString)
+            .UseSqlServer(BrokenDatabaseConnectionString, o => o.UseNetTopologySuite())
             .Options;
         await using var brokenContext = new ApplicationDbContext(dbOptions);
 
@@ -82,7 +83,7 @@ public class SeedAdminIntegrationTests
     {
         // Arrange: DbContext pointing to non-existent database; if touched, it would throw SqlException
         var dbOptions = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseSqlServer(BrokenDatabaseConnectionString)
+            .UseSqlServer(BrokenDatabaseConnectionString, o => o.UseNetTopologySuite())
             .Options;
         await using var brokenContext = new ApplicationDbContext(dbOptions);
 
@@ -114,7 +115,7 @@ public class SeedAdminIntegrationTests
         // Arrange
         const string validSecretPassword = "SuperSecretPassword@123!";
         var dbOptions = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseSqlServer(BrokenDatabaseConnectionString)
+            .UseSqlServer(BrokenDatabaseConnectionString, o => o.UseNetTopologySuite())
             .Options;
         await using var brokenContext = new ApplicationDbContext(dbOptions);
 
@@ -151,7 +152,7 @@ public class SeedAdminIntegrationTests
     {
         // Arrange: DbContext pointing to non-existent database; if touched, it would throw SqlException
         var dbOptions = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseSqlServer(BrokenDatabaseConnectionString)
+            .UseSqlServer(BrokenDatabaseConnectionString, o => o.UseNetTopologySuite())
             .Options;
         using var brokenContext = new ApplicationDbContext(dbOptions);
 
@@ -186,7 +187,7 @@ public class SeedAdminIntegrationTests
         // Arrange: DbContext pointing to non-existent database; weak password provided without email
         const string weakPassword = "weak_no_digit!";
         var dbOptions = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseSqlServer(BrokenDatabaseConnectionString)
+            .UseSqlServer(BrokenDatabaseConnectionString, o => o.UseNetTopologySuite())
             .Options;
         using var brokenContext = new ApplicationDbContext(dbOptions);
 
@@ -224,7 +225,7 @@ public class SeedAdminIntegrationTests
         CustomWebApplicationFactory.AssertSafeIntegrationTestDatabase(connStr);
 
         var dbOptions = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseSqlServer(connStr)
+            .UseSqlServer(connStr, o => o.UseNetTopologySuite())
             .Options;
 
         await using var context = new ApplicationDbContext(dbOptions);
@@ -274,7 +275,7 @@ public class SeedAdminIntegrationTests
             "Server=127.0.0.1,1;Database=x;Trusted_Connection=True;TrustServerCertificate=True;Connect Timeout=2";
 
         var dbOptions = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseSqlServer(unreachableServerConnectionString)
+            .UseSqlServer(unreachableServerConnectionString, o => o.UseNetTopologySuite())
             .Options;
         using var context = new ApplicationDbContext(dbOptions);
 
@@ -308,7 +309,7 @@ public class SeedAdminIntegrationTests
     {
         // Arrange: DbContext pointing to non-existent database; AnyAsync will fail without creating DB
         var dbOptions = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseSqlServer(BrokenDatabaseConnectionString)
+            .UseSqlServer(BrokenDatabaseConnectionString, o => o.UseNetTopologySuite())
             .Options;
         using var context = new ApplicationDbContext(dbOptions);
 
@@ -347,7 +348,7 @@ public class SeedAdminIntegrationTests
         // Arrange: Login request using test credentials configured on the factory
         var loginRequest = new
         {
-            Email = _factory.SeedAdminEmail,
+            Username = _factory.SeedAdminUsername,
             Password = _factory.SeedAdminPassword
         };
 
@@ -360,7 +361,7 @@ public class SeedAdminIntegrationTests
         {
             Assert.That(loginResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             Assert.That(authData, Is.Not.Null);
-            Assert.That(authData!.Role, Is.EqualTo("Admin"));
+            Assert.That(authData!.Role, Is.EqualTo(Roles.CooperativeRepresentative));
         });
 
         // Act: Verify account profile
@@ -375,7 +376,7 @@ public class SeedAdminIntegrationTests
             Assert.That(profileResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             Assert.That(profile, Is.Not.Null);
             Assert.That(profile!.Email, Is.EqualTo(_factory.SeedAdminEmail));
-            Assert.That(profile.Role, Is.EqualTo("Admin"));
+            Assert.That(profile.Role, Is.EqualTo(Roles.CooperativeRepresentative));
         });
     }
 

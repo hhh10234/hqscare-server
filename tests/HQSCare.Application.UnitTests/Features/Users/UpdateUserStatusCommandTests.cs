@@ -2,6 +2,7 @@ using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Logging;
 using HQSCare.Application.Features.Users.Commands.UpdateUserStatus;
 using HQSCare.Application.UnitTests.Common;
+using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
@@ -49,7 +50,7 @@ public class UpdateUserStatusCommandTests
     public async Task Handle_WhenAdminDeactivatesSelf_ReturnsCannotDeactivateSelf()
     {
         // Arrange
-        var admin = User.Create("admin@hqscare.com", "hash", "Admin User", role: "Admin");
+        var admin = User.Create("admin_user", "admin@hqscare.com", "hash", "Admin User", role: "CooperativeRepresentative");
         var currentUser = new FakeCurrentUser(admin.Id);
         await _userRepository.AddAsync(admin);
 
@@ -74,7 +75,7 @@ public class UpdateUserStatusCommandTests
     public async Task Handle_WhenAdminActivatesSelf_ReturnsSuccess()
     {
         // Arrange
-        var admin = User.Create("admin@hqscare.com", "hash", "Admin User", role: "Admin");
+        var admin = User.Create("admin_user", "admin@hqscare.com", "hash", "Admin User", role: "CooperativeRepresentative");
         var currentUser = new FakeCurrentUser(admin.Id);
         await _userRepository.AddAsync(admin);
 
@@ -96,8 +97,8 @@ public class UpdateUserStatusCommandTests
     public async Task Handle_WhenAdminDeactivatesAnotherUser_ReturnsSuccessAndDeactivatesUser()
     {
         // Arrange
-        var admin = User.Create("admin@hqscare.com", "hash", "Admin User", role: "Admin");
-        var otherUser = User.Create("other@hqscare.com", "hash", "Other User");
+        var admin = User.Create("admin_user", "admin@hqscare.com", "hash", "Admin User", role: "CooperativeRepresentative");
+        var otherUser = User.Create("other_user", "other@hqscare.com", "hash", "Other User");
         var currentUser = new FakeCurrentUser(admin.Id);
         await _userRepository.AddAsync(admin);
         await _userRepository.AddAsync(otherUser);
@@ -120,8 +121,8 @@ public class UpdateUserStatusCommandTests
     public async Task Handle_WhenAdminDeactivatesUser_CallsRevokeAllAsyncWithCurrentTime()
     {
         // Arrange
-        var admin = User.Create("admin@hqscare.com", "hash", "Admin User", role: "Admin");
-        var otherUser = User.Create("other@hqscare.com", "hash", "Other User");
+        var admin = User.Create("admin_user", "admin@hqscare.com", "hash", "Admin User", role: "CooperativeRepresentative");
+        var otherUser = User.Create("other_user", "other@hqscare.com", "hash", "Other User");
         var currentUser = new FakeCurrentUser(admin.Id);
         await _userRepository.AddAsync(admin);
         await _userRepository.AddAsync(otherUser);
@@ -145,8 +146,8 @@ public class UpdateUserStatusCommandTests
     public async Task Handle_WhenAdminActivatesUser_DoesNotCallRevokeAllAsync()
     {
         // Arrange
-        var admin = User.Create("admin@hqscare.com", "hash", "Admin User", role: "Admin");
-        var otherUser = User.Create("other@hqscare.com", "hash", "Other User");
+        var admin = User.Create("admin_user", "admin@hqscare.com", "hash", "Admin User", role: "CooperativeRepresentative");
+        var otherUser = User.Create("other_user", "other@hqscare.com", "hash", "Other User");
         otherUser.Deactivate(_now.AddDays(-1));
         var currentUser = new FakeCurrentUser(admin.Id);
         await _userRepository.AddAsync(admin);
@@ -171,7 +172,7 @@ public class UpdateUserStatusCommandTests
     public async Task Handle_WhenUserNotFound_ReturnsNotFoundError()
     {
         // Arrange
-        var admin = User.Create("admin@hqscare.com", "hash", "Admin User", role: "Admin");
+        var admin = User.Create("admin_user", "admin@hqscare.com", "hash", "Admin User", role: "CooperativeRepresentative");
         var nonExistentId = Guid.NewGuid();
         var currentUser = new FakeCurrentUser(admin.Id);
         await _userRepository.AddAsync(admin);
@@ -198,8 +199,8 @@ public class UpdateUserStatusCommandTests
     public async Task Handle_WhenStatusUpdated_EnqueuesUserStatusChangedAndLogsAfterCollectorExecution()
     {
         // Arrange
-        var admin = User.Create("admin@hqscare.com", "hash", "Admin User", role: "Admin");
-        var otherUser = User.Create("other@hqscare.com", "hash", "Other User");
+        var admin = User.Create("admin_user", "admin@hqscare.com", "hash", "Admin User", role: "CooperativeRepresentative");
+        var otherUser = User.Create("other_user", "other@hqscare.com", "hash", "Other User");
         var currentUser = new FakeCurrentUser(admin.Id);
         await _userRepository.AddAsync(admin);
         await _userRepository.AddAsync(otherUser);
@@ -240,7 +241,7 @@ public class UpdateUserStatusCommandTests
     public async Task Handle_WhenAdminDeactivatesSelfOrUserNotFound_DoesNotLogSecurityEvent()
     {
         // Branch 1: CannotDeactivateSelf
-        var admin = User.Create("admin@hqscare.com", "hash", "Admin User", role: "Admin");
+        var admin = User.Create("admin_user", "admin@hqscare.com", "hash", "Admin User", role: Roles.CooperativeRepresentative);
         var currentUser = new FakeCurrentUser(admin.Id);
         await _userRepository.AddAsync(admin);
 

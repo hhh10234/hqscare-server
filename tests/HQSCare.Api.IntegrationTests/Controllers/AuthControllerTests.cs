@@ -1,4 +1,3 @@
-using System.Buffers.Binary;
 using System.Globalization;
 using System.IdentityModel.Tokens.Jwt;
 using System.Net;
@@ -10,9 +9,7 @@ using System.Text.Json;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Features.Auth.DTOs;
 using HQSCare.Application.Features.Users.DTOs;
-using HQSCare.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
+using HQSCare.Domain.Constants;
 using Microsoft.IdentityModel.Tokens;
 using NUnit.Framework;
 
@@ -56,7 +53,7 @@ public class AuthControllerTests
         // Arrange
         var request = new
         {
-            Email = _factory.SeedAdminEmail,
+            Username = _factory.SeedAdminUsername,
             Password = _factory.SeedAdminPassword
         };
 
@@ -71,18 +68,18 @@ public class AuthControllerTests
             Assert.That(result, Is.Not.Null);
             Assert.That(result!.AccessToken, Is.Not.Empty);
             Assert.That(result.RefreshToken, Is.Not.Empty);
-            Assert.That(result.Role, Is.EqualTo("Admin"));
+            Assert.That(result.Role, Is.EqualTo(Roles.CooperativeRepresentative));
         });
     }
 
     [Test]
-    public async Task Login_WithUppercaseAndPaddedEmail_ReturnsOkAndJwtTokens()
+    public async Task Login_WithUppercaseAndPaddedUsername_ReturnsOkAndJwtTokens()
     {
-        // Arrange: Email with surrounding spaces and uppercase letters
-        var paddedEmail = $"  {_factory.SeedAdminEmail!.ToUpperInvariant()}  ";
+        // Arrange: Username with surrounding spaces and uppercase letters
+        var paddedUsername = $"  {_factory.SeedAdminUsername!.ToUpperInvariant()}  ";
         var request = new
         {
-            Email = paddedEmail,
+            Username = paddedUsername,
             Password = _factory.SeedAdminPassword
         };
 
@@ -96,7 +93,7 @@ public class AuthControllerTests
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             Assert.That(result, Is.Not.Null);
             Assert.That(result!.AccessToken, Is.Not.Empty);
-            Assert.That(result.Role, Is.EqualTo("Admin"));
+            Assert.That(result.Role, Is.EqualTo(Roles.CooperativeRepresentative));
         });
     }
 
@@ -104,20 +101,15 @@ public class AuthControllerTests
     public async Task Login_WithInvalidPassword_ReturnsUnauthorized()
     {
         // Arrange: Use a dedicated test user to avoid polluting admin lockout state
-        var testEmail = $"user_wrongpw_{Guid.NewGuid():N}@hqscare.com";
+        var unique = Guid.NewGuid().ToString("N")[..8];
+        var testUsername = $"user_wrongpw_{unique}";
+        var testEmail = $"user_wrongpw_{unique}@hqscare.com";
         var password = "CorrectPassword123!";
-        var registerRequest = new
-        {
-            Email = testEmail,
-            Password = password,
-            FullName = "Wrong PW Test User"
-        };
-        var regResponse = await _client.PostAsJsonAsync("/api/auth/register", registerRequest);
-        Assert.That(regResponse.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        await TestAuthHelpers.SeedUserAsync(_factory, testUsername, testEmail, password);
 
         var request = new
         {
-            Email = testEmail,
+            Username = testUsername,
             Password = "WrongPassword123!"
         };
 
@@ -135,121 +127,22 @@ public class AuthControllerTests
     }
 
     [Test]
-    public async Task Register_WithValidData_ReturnsCreatedAndCanLogin()
+    public async Task Register_WhenCalled_ReturnsNotFound()
     {
-        // Arrange
-        var uniqueEmail = $"user_{Guid.NewGuid():N}@hqscare.com";
-        var password = "StrongPassword123!";
-        var registerRequest = new
+        // Arrange: Public registration is removed in Auth Evolution
+        var request = new
         {
-            Email = uniqueEmail,
-            Password = password,
-            FullName = "Integration Test User",
-            PhoneNumber = "0987654321"
-        };
-
-        // Act 1: Register
-        var registerResponse = await _client.PostAsJsonAsync("/api/auth/register", registerRequest);
-
-        // Assert 1
-        Assert.That(registerResponse.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-
-        // Act 2: Login with the registered user
-        var loginRequest = new
-        {
-            Email = uniqueEmail,
-            Password = password
-        };
-        var loginResponse = await _client.PostAsJsonAsync("/api/auth/login", loginRequest);
-        var result = await loginResponse.Content.ReadFromJsonAsync<AuthResponseDto>(JsonOptions);
-
-        // Assert 2
-        Assert.Multiple(() =>
-        {
-            Assert.That(loginResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-            Assert.That(result, Is.Not.Null);
-            Assert.That(result!.AccessToken, Is.Not.Empty);
-            Assert.That(result.Role, Is.EqualTo("Customer"));
-        });
-    }
-
-    [Test]
-    public async Task Register_WhenCalled_StoresSecurePasswordHashInDatabase()
-    {
-        // Arrange
-        var password = "SecurePassword123!";
-        var email1 = $"hash_user1_{Guid.NewGuid():N}@hqscare.com";
-        var email2 = $"hash_user2_{Guid.NewGuid():N}@hqscare.com";
-
-        var registerRequest1 = new
-        {
-            Email = email1,
-            Password = password,
-            FullName = "Hash User One"
-        };
-        var registerRequest2 = new
-        {
-            Email = email2,
-            Password = password,
-            FullName = "Hash User Two"
+            Username = "some_user",
+            Email = "some_user@hqscare.com",
+            Password = "StrongPassword123!",
+            FullName = "Registration Attempt"
         };
 
         // Act
-        var response1 = await _client.PostAsJsonAsync("/api/auth/register", registerRequest1);
-        var response2 = await _client.PostAsJsonAsync("/api/auth/register", registerRequest2);
+        var response = await _client.PostAsJsonAsync("/api/auth/register", request);
 
-        Assert.Multiple(() =>
-        {
-            Assert.That(response1.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-            Assert.That(response2.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        });
-
-        // Read PasswordHash from DB
-        string hash1;
-        string hash2;
-        using (var scope = _factory.Services.CreateScope())
-        {
-            var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var user1 = await dbContext.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Email == email1);
-            var user2 = await dbContext.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Email == email2);
-
-            Assert.That(user1, Is.Not.Null);
-            Assert.That(user2, Is.Not.Null);
-
-            hash1 = user1!.PasswordHash;
-            hash2 = user2!.PasswordHash;
-        }
-
-        // Assert: Different from plain text password and different from each other
-        Assert.Multiple(() =>
-        {
-            Assert.That(hash1, Is.Not.EqualTo(password));
-            Assert.That(hash2, Is.Not.EqualTo(password));
-            Assert.That(hash1, Is.Not.EqualTo(hash2), "Two users with the same password must have different hashes due to random salt.");
-        });
-
-        // Assert: Identity V3 format inspection
-        var bytes1 = Convert.FromBase64String(hash1);
-        var bytes2 = Convert.FromBase64String(hash2);
-
-        Assert.Multiple(() =>
-        {
-            // Format marker byte 0 must be 0x01 (Identity V3)
-            Assert.That(bytes1[0], Is.EqualTo(0x01));
-            Assert.That(bytes2[0], Is.EqualTo(0x01));
-
-            // PRF (bytes 1..4): 2 corresponds to KeyDerivationPrf.HMACSHA512
-            var prf1 = BinaryPrimitives.ReadUInt32BigEndian(bytes1.AsSpan(1, 4));
-            var prf2 = BinaryPrimitives.ReadUInt32BigEndian(bytes2.AsSpan(1, 4));
-            Assert.That(prf1, Is.EqualTo(2u));
-            Assert.That(prf2, Is.EqualTo(2u));
-
-            // Iteration count (bytes 5..8): >= 100,000
-            var iter1 = BinaryPrimitives.ReadUInt32BigEndian(bytes1.AsSpan(5, 4));
-            var iter2 = BinaryPrimitives.ReadUInt32BigEndian(bytes2.AsSpan(5, 4));
-            Assert.That(iter1, Is.GreaterThanOrEqualTo(100_000u));
-            Assert.That(iter2, Is.GreaterThanOrEqualTo(100_000u));
-        });
+        // Assert: Endpoint no longer exists
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
     }
 
     [Test]
@@ -258,7 +151,7 @@ public class AuthControllerTests
         // Arrange: Login as admin to obtain a refresh token
         var loginRequest = new
         {
-            Email = _factory.SeedAdminEmail,
+            Username = _factory.SeedAdminUsername,
             Password = _factory.SeedAdminPassword
         };
         var loginResponse = await _client.PostAsJsonAsync("/api/auth/login", loginRequest);
@@ -301,7 +194,7 @@ public class AuthControllerTests
         // Arrange: Login as admin
         var loginRequest = new
         {
-            Email = _factory.SeedAdminEmail,
+            Username = _factory.SeedAdminUsername,
             Password = _factory.SeedAdminPassword
         };
         var loginResponse = await _client.PostAsJsonAsync("/api/auth/login", loginRequest);
@@ -319,8 +212,9 @@ public class AuthControllerTests
         {
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             Assert.That(profile, Is.Not.Null);
-            Assert.That(profile!.Email, Is.EqualTo(_factory.SeedAdminEmail));
-            Assert.That(profile.Role, Is.EqualTo("Admin"));
+            Assert.That(profile!.Username, Is.EqualTo(_factory.SeedAdminUsername));
+            Assert.That(profile.Email, Is.EqualTo(_factory.SeedAdminEmail));
+            Assert.That(profile.Role, Is.EqualTo(Roles.CooperativeRepresentative));
         });
     }
 
@@ -348,122 +242,14 @@ public class AuthControllerTests
     }
 
     [Test]
-    public async Task Register_WithEmptyEmail_ReturnsBadRequestWithValidationErrorsContainingEmailRequired()
-    {
-        // Arrange
-        var request = new
-        {
-            Email = string.Empty,
-            Password = "Password@123",
-            FullName = "Test User"
-        };
-
-        // Act
-        var response = await _client.PostAsJsonAsync("/api/auth/register", request);
-        var jsonDoc = await response.Content.ReadFromJsonAsync<JsonDocument>();
-
-        // Assert
-        Assert.Multiple(() =>
-        {
-            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
-            Assert.That(jsonDoc, Is.Not.Null);
-
-            var root = jsonDoc!.RootElement;
-            Assert.That(root.GetProperty("errorCode").GetString(), Is.EqualTo("Common.ValidationFailed"));
-            Assert.That(root.TryGetProperty("validationErrors", out var validationErrorsProp), Is.True);
-
-            var codes = new List<string>();
-            foreach (var item in validationErrorsProp.EnumerateArray())
-            {
-                if (item.TryGetProperty("code", out var codeProp) && codeProp.GetString() is { } code)
-                {
-                    codes.Add(code);
-                }
-            }
-
-            Assert.That(codes, Does.Contain("User.Email.Required"));
-        });
-    }
-
-    [Test]
-    public async Task Register_WithDuplicateEmail_ReturnsConflictWithEmailAlreadyExists()
-    {
-        // Arrange
-        var email = $"dup_{Guid.NewGuid():N}@hqscare.com";
-        var password = "StrongPassword123!";
-        var originalRequest = new
-        {
-            Email = email,
-            Password = password,
-            FullName = "Original User",
-            PhoneNumber = "0912345678"
-        };
-
-        // Act 1: First registration -> 201 Created
-        var firstResponse = await _client.PostAsJsonAsync("/api/auth/register", originalRequest);
-        Assert.That(firstResponse.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-
-        // Act 2: Second registration with exact same email -> 409 Conflict with User.EmailAlreadyExists
-        var duplicateExactRequest = new
-        {
-            Email = email,
-            Password = "AnotherPassword123!",
-            FullName = "Duplicate User",
-            PhoneNumber = "0987654321"
-        };
-        var secondResponse = await _client.PostAsJsonAsync("/api/auth/register", duplicateExactRequest);
-        var doc2 = await secondResponse.Content.ReadFromJsonAsync<JsonDocument>();
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(secondResponse.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
-            Assert.That(doc2, Is.Not.Null);
-            Assert.That(doc2!.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo("User.EmailAlreadyExists"));
-        });
-
-        // Act 3: Third registration with UPPERCASE email variant -> 409 Conflict with User.EmailAlreadyExists
-        var uppercaseEmail = email.ToUpperInvariant();
-        var duplicateUpperRequest = new
-        {
-            Email = uppercaseEmail,
-            Password = "YetAnotherPassword123!",
-            FullName = "Uppercase Duplicate User",
-            PhoneNumber = "0911223344"
-        };
-        var thirdResponse = await _client.PostAsJsonAsync("/api/auth/register", duplicateUpperRequest);
-        var doc3 = await thirdResponse.Content.ReadFromJsonAsync<JsonDocument>();
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(thirdResponse.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
-            Assert.That(doc3, Is.Not.Null);
-            Assert.That(doc3!.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo("User.EmailAlreadyExists"));
-        });
-    }
-
-    [Test]
     public async Task Authorize_WithIdenticalClaims_ValidKeyReturnsOkAndDifferentKeyReturnsUnauthorized()
     {
-        // Arrange: Register a real user to obtain a real user ID
-        var email = $"jwttest_{Guid.NewGuid():N}@hqscare.com";
+        // Arrange: Seed a real user to obtain a real user ID
+        var unique = Guid.NewGuid().ToString("N")[..8];
+        var username = $"jwttest_{unique}";
+        var email = $"jwttest_{unique}@hqscare.com";
         var password = "StrongPassword123!";
-        var registerRequest = new
-        {
-            Email = email,
-            Password = password,
-            FullName = "JWT Verification User"
-        };
-        var regResponse = await _client.PostAsJsonAsync("/api/auth/register", registerRequest);
-        Assert.That(regResponse.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-
-        // Retrieve the real user from DB
-        Guid userId;
-        using (var scope = _factory.Services.CreateScope())
-        {
-            var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var user = await dbContext.Users.AsNoTracking().FirstAsync(u => u.Email == email);
-            userId = user.Id;
-        }
+        var userId = await TestAuthHelpers.SeedUserAsync(_factory, username, email, password, role: Roles.OrchardOwner);
 
         const string issuer = "HQSCare";
         const string audience = "HQSCareClient";
@@ -474,7 +260,7 @@ public class AuthControllerTests
             new(JwtRegisteredClaimNames.Sub, userId.ToString()),
             new(ClaimTypes.NameIdentifier, userId.ToString()),
             new(JwtRegisteredClaimNames.Email, email),
-            new(ClaimTypes.Role, "Customer"),
+            new(ClaimTypes.Role, Roles.OrchardOwner),
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
             new("sid", Guid.NewGuid().ToString()),
             new("iat_ms", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture)),

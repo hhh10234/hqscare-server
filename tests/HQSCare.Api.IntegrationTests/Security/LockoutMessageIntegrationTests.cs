@@ -22,28 +22,24 @@ public class LockoutMessageIntegrationTests
 
         using var client = customFactory.CreateClient();
 
-        var email = $"lockout_msg_{Guid.NewGuid():N}@hqscare.com";
+        var unique = Guid.NewGuid().ToString("N")[..8];
+        var username = $"user_{unique}";
+        var email = $"lockout_msg_{unique}@hqscare.com";
         const string correctPassword = "CorrectPassword@123!";
         const string wrongPassword = "WrongPassword@123!";
 
-        // Register user
-        var regRes = await client.PostAsJsonAsync("/api/auth/register", new
-        {
-            Email = email,
-            Password = correctPassword,
-            FullName = "Lockout Message Test User"
-        });
-        Assert.That(regRes.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        // Seed user
+        await TestAuthHelpers.SeedUserAsync(factory, username, email, correctPassword, fullName: "Lockout Message Test User");
 
         // Act 1: 4 failed attempts -> 401
         for (var i = 1; i <= 4; i++)
         {
-            var failRes = await client.PostAsJsonAsync("/api/auth/login", new { Email = email, Password = wrongPassword });
+            var failRes = await client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = wrongPassword });
             Assert.That(failRes.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
         }
 
         // Act 2: Branch 1 - 5th failed attempt hits the threshold -> 403 User.AccountLockedTemporarily
-        var thresholdRes = await client.PostAsJsonAsync("/api/auth/login", new { Email = email, Password = wrongPassword });
+        var thresholdRes = await client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = wrongPassword });
         Assert.That(thresholdRes.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
 
         var thresholdDoc = await thresholdRes.Content.ReadFromJsonAsync<JsonDocument>();
@@ -52,7 +48,7 @@ public class LockoutMessageIntegrationTests
         var thresholdTitle = thresholdDoc.RootElement.GetProperty("title").GetString();
 
         // Act 3: Branch 2 - 6th attempt while already locked -> 403 User.AccountLockedTemporarily
-        var alreadyLockedRes = await client.PostAsJsonAsync("/api/auth/login", new { Email = email, Password = correctPassword });
+        var alreadyLockedRes = await client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = correctPassword });
         Assert.That(alreadyLockedRes.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
 
         var alreadyLockedDoc = await alreadyLockedRes.Content.ReadFromJsonAsync<JsonDocument>();
@@ -82,27 +78,23 @@ public class LockoutMessageIntegrationTests
         using var factory = new CustomWebApplicationFactory();
         using var client = factory.CreateClient();
 
-        var email = $"lockout_default_{Guid.NewGuid():N}@hqscare.com";
+        var unique = Guid.NewGuid().ToString("N")[..8];
+        var username = $"user_{unique}";
+        var email = $"lockout_default_{unique}@hqscare.com";
         const string correctPassword = "CorrectPassword@123!";
         const string wrongPassword = "WrongPassword@123!";
 
-        var regRes = await client.PostAsJsonAsync("/api/auth/register", new
-        {
-            Email = email,
-            Password = correctPassword,
-            FullName = "Default Lockout Test User"
-        });
-        Assert.That(regRes.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        await TestAuthHelpers.SeedUserAsync(factory, username, email, correctPassword, fullName: "Default Lockout Test User");
 
         // 4 failed attempts
         for (var i = 1; i <= 4; i++)
         {
-            var failRes = await client.PostAsJsonAsync("/api/auth/login", new { Email = email, Password = wrongPassword });
+            var failRes = await client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = wrongPassword });
             Assert.That(failRes.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
         }
 
         // 5th failed attempt hits threshold
-        var thresholdRes = await client.PostAsJsonAsync("/api/auth/login", new { Email = email, Password = wrongPassword });
+        var thresholdRes = await client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = wrongPassword });
         Assert.That(thresholdRes.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
 
         var thresholdDoc = await thresholdRes.Content.ReadFromJsonAsync<JsonDocument>();

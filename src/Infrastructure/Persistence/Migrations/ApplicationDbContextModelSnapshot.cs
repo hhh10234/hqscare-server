@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using NetTopologySuite.Geometries;
 
 #nullable disable
 
@@ -21,6 +22,1056 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.Attachment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ActorType")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)")
+                        .HasDefaultValue("User");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("DocumentKind")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<Guid>("EntityId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("EntityType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<long>("FileSize")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("FileType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("FileUrl")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTimeOffset>("UploadedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("UploadedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UploadedBy");
+
+                    b.HasIndex("EntityType", "EntityId");
+
+                    b.ToTable("Attachments", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Attachments_ActorType", "[ActorType] IN ('User', 'WorkerToken', 'BackgroundJob')");
+
+                            t.HasCheckConstraint("CK_Attachments_DocumentKind", "[DocumentKind] IN ('PurchaseDocument', 'ContractDocument', 'FinalDeliveryReceipt', 'CompletionPhoto', 'FindingPhoto', 'RevenueBill')");
+
+                            t.HasCheckConstraint("CK_Attachments_FileType", "[FileType] IN ('Photo', 'Document')");
+                        });
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.CareAction", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CareType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int?>("CycleIntervalDays")
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("DefaultInventoryItemId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal?>("DefaultQuantity")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<string>("Instructions")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Milestone")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Recurrence")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<Guid>("SeasonalStageId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DefaultInventoryItemId");
+
+                    b.HasIndex("SeasonalStageId");
+
+                    b.ToTable("CareActions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_CareActions_DefaultQuantity", "[DefaultQuantity] IS NULL OR [DefaultQuantity] > 0");
+
+                            t.HasCheckConstraint("CK_CareActions_Recurrence", "[Recurrence] IN ('Recurring', 'OneTime')");
+
+                            t.HasCheckConstraint("CK_CareActions_RecurrenceRule", "([Recurrence] = 'Recurring' AND [CycleIntervalDays] IS NOT NULL AND [CycleIntervalDays] > 0 AND [Milestone] IS NULL) OR ([Recurrence] = 'OneTime' AND [Milestone] IS NOT NULL AND [CycleIntervalDays] IS NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.CarePlanAdjustment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AdjustedRule")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("CareActionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly>("EffectiveDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("LastTaskVerifiedDate")
+                        .HasColumnType("date");
+
+                    b.Property<int?>("NewCycleIntervalDays")
+                        .HasColumnType("int");
+
+                    b.Property<string>("OriginalRule")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid>("SeasonalCarePlanId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CareActionId");
+
+                    b.HasIndex("EffectiveDate");
+
+                    b.HasIndex("SeasonalCarePlanId");
+
+                    b.ToTable("CarePlanAdjustments", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_CarePlanAdjustments_Reason", "LEN(TRIM([Reason])) > 0");
+                        });
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.ChangeHistory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("ActorType")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)")
+                        .HasDefaultValue("User");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("ChangedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ChangedFields")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("EntityId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("EntityType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<string>("NewValues")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("OldValues")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChangedBy");
+
+                    b.HasIndex("EntityType", "EntityId", "ChangedAt")
+                        .IsDescending(false, false, true);
+
+                    b.ToTable("ChangeHistories", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ChangeHistories_Action", "[Action] IN ('Create', 'Update', 'Delete', 'StatusChange')");
+
+                            t.HasCheckConstraint("CK_ChangeHistories_ActorType", "[ActorType] IN ('User', 'WorkerToken', 'BackgroundJob')");
+                        });
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.CropSeason", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("BaselineLifecycleId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CurrentLifecycleStageId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly?>("EndDate")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("InitialSeasonalStageId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("SeasonName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)")
+                        .HasDefaultValue("Active");
+
+                    b.Property<Guid>("VarietyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ZoneId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BaselineLifecycleId");
+
+                    b.HasIndex("CurrentLifecycleStageId");
+
+                    b.HasIndex("InitialSeasonalStageId");
+
+                    b.HasIndex("StartDate");
+
+                    b.HasIndex("VarietyId");
+
+                    b.HasIndex("ZoneId");
+
+                    b.HasIndex("ZoneId", "VarietyId")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_ActiveCropSeason_Zone_Variety")
+                        .HasFilter("[Status] = 'Active'");
+
+                    b.ToTable("CropSeasons", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_CropSeasons_Dates", "[EndDate] IS NULL OR [EndDate] >= [StartDate]");
+
+                            t.HasCheckConstraint("CK_CropSeasons_Status", "[Status] IN ('Active', 'Closed')");
+                        });
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.CropSeasonStage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CropSeasonId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly?>("EndDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("ExpectedReviewDate")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("SeasonalStageId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("StageName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("StageOrder")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly?>("StartDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)")
+                        .HasDefaultValue("NotStarted");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CropSeasonId")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_ActiveStage_Per_Season")
+                        .HasFilter("[Status] = 'Active'");
+
+                    b.HasIndex("ExpectedReviewDate");
+
+                    b.HasIndex("SeasonalStageId");
+
+                    b.HasIndex("CropSeasonId", "StageOrder")
+                        .IsUnique()
+                        .HasDatabaseName("IX_CropSeasonStages_CropSeasonId_StageOrder");
+
+                    b.ToTable("CropSeasonStages", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_CropSeasonStages_Dates", "([StartDate] IS NULL AND [EndDate] IS NULL) OR ([StartDate] IS NOT NULL AND ([EndDate] IS NULL OR [EndDate] >= [StartDate]))");
+
+                            t.HasCheckConstraint("CK_CropSeasonStages_StageOrder", "[StageOrder] > 0");
+
+                            t.HasCheckConstraint("CK_CropSeasonStages_Status", "[Status] IN ('NotStarted', 'Active', 'Closed')");
+                        });
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.ExpectedCare", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CareActionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CropSeasonStageId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly>("ExpectedDate")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CareActionId");
+
+                    b.HasIndex("CropSeasonStageId");
+
+                    b.HasIndex("ExpectedDate");
+
+                    b.ToTable("ExpectedCares", (string)null);
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.FruitType", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)")
+                        .HasDefaultValue("Active");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("FruitTypes", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_FruitTypes_Status", "[Status] IN ('Active', 'Inactive')");
+                        });
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.InputProduct", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ActiveIngredient")
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<string>("Brand")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("Manufacturer")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("ProductName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("PurchasePackage")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)")
+                        .HasDefaultValue("Active");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductName", "Manufacturer")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_InputProducts_Name_Manufacturer");
+
+                    b.ToTable("InputProducts", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_InputProducts_Status", "[Status] IN ('Active', 'Inactive')");
+                        });
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.InventoryItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("AvailableQuantity")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)")
+                        .HasDefaultValue(0m);
+
+                    b.Property<decimal>("ConversionFactor")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)")
+                        .HasDefaultValue(1.0m);
+
+                    b.Property<decimal>("DamagedQuantity")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)")
+                        .HasDefaultValue(0m);
+
+                    b.Property<Guid?>("InputProductId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ItemName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("ItemType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<decimal>("LostQuantity")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)")
+                        .HasDefaultValue(0m);
+
+                    b.Property<Guid>("MemberOrchardId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("OnHandQuantity")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)")
+                        .HasDefaultValue(0m);
+
+                    b.Property<string>("PurchasePackage")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<decimal>("ReservedQuantity")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)")
+                        .HasDefaultValue(0m);
+
+                    b.Property<decimal>("RetiredQuantity")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)")
+                        .HasDefaultValue(0m);
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)")
+                        .HasDefaultValue("Active");
+
+                    b.Property<Guid>("StockUnitId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal?>("WeightedAverageCost")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InputProductId");
+
+                    b.HasIndex("MemberOrchardId");
+
+                    b.HasIndex("StockUnitId");
+
+                    b.HasIndex("MemberOrchardId", "InputProductId")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_InventoryItem_Orchard_Product")
+                        .HasFilter("[InputProductId] IS NOT NULL");
+
+                    b.ToTable("InventoryItems", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_InventoryItems_AvailableQuantity_NonNegative", "[AvailableQuantity] >= 0");
+
+                            t.HasCheckConstraint("CK_InventoryItems_ConversionFactor_Positive", "[ConversionFactor] > 0");
+
+                            t.HasCheckConstraint("CK_InventoryItems_DamagedQuantity_NonNegative", "[DamagedQuantity] >= 0");
+
+                            t.HasCheckConstraint("CK_InventoryItems_ItemType", "[ItemType] IN ('ConsumableMaterial', 'ReusableTool')");
+
+                            t.HasCheckConstraint("CK_InventoryItems_LostQuantity_NonNegative", "[LostQuantity] >= 0");
+
+                            t.HasCheckConstraint("CK_InventoryItems_ReservedQuantity_NonNegative", "[ReservedQuantity] >= 0");
+
+                            t.HasCheckConstraint("CK_InventoryItems_RetiredQuantity_NonNegative", "[RetiredQuantity] >= 0");
+
+                            t.HasCheckConstraint("CK_InventoryItems_Status", "[Status] IN ('Active', 'Retired')");
+
+                            t.HasCheckConstraint("CK_InventoryItems_WeightedAverageCost_NonNegative", "[WeightedAverageCost] IS NULL OR [WeightedAverageCost] >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.InventoryMovement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal?>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("FromToolStatus")
+                        .HasMaxLength(30)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<Guid>("InventoryItemId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("MovementDate")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("MovementType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<decimal?>("PackageQuantity")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid?>("SourceReferenceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("SourceType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<string>("ToToolStatus")
+                        .HasMaxLength(30)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<decimal?>("UnitPrice")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InventoryItemId");
+
+                    b.HasIndex("MovementDate");
+
+                    b.ToTable("InventoryMovements", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_InventoryMovements_Amount_NonNegative", "[Amount] IS NULL OR [Amount] >= 0");
+
+                            t.HasCheckConstraint("CK_InventoryMovements_MovementType", "[MovementType] IN ('Receipt', 'ToolPurchase', 'Reservation', 'Release', 'Consumption', 'Return', 'Adjustment', 'ToolStatusChange')");
+
+                            t.HasCheckConstraint("CK_InventoryMovements_UnitPrice_NonNegative", "[UnitPrice] IS NULL OR [UnitPrice] >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.LifecycleStage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("StageName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("StageOrder")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TechnicalGuidance")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("VarietyLifecycleId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("VarietyLifecycleId");
+
+                    b.HasIndex("VarietyLifecycleId", "StageOrder")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_LifecycleStage_Order");
+
+                    b.ToTable("LifecycleStages", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_LifecycleStages_StageOrder", "[StageOrder] > 0");
+                        });
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.MemberOrchard", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Address")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<decimal?>("ApproximateArea")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<Polygon>("Boundary")
+                        .HasColumnType("geometry");
+
+                    b.Property<string>("ContactInformation")
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<string>("OrchardCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<string>("OrchardName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<Guid?>("OwnerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)")
+                        .HasDefaultValue("Active");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrchardCode")
+                        .IsUnique();
+
+                    b.HasIndex("OwnerId")
+                        .IsUnique()
+                        .HasFilter("[OwnerId] IS NOT NULL");
+
+                    b.ToTable("MemberOrchards", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_MemberOrchards_Status", "[Status] IN ('Active', 'Inactive')");
+                        });
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.Notification", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<bool>("IsRead")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<Guid?>("ReferenceRecordId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ReferenceRecordType")
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "IsRead");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("UserId", "IsRead"), new[] { "CreatedAt" });
+
+                    b.ToTable("Notifications", (string)null);
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.OperationalExpense", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateOnly>("ExpenseDate")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("MemberOrchardId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid?>("RelatedCareTaskId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("RelatedCropSeasonId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("RelatedZoneId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpenseDate");
+
+                    b.HasIndex("MemberOrchardId");
+
+                    b.HasIndex("RelatedCareTaskId");
+
+                    b.HasIndex("RelatedCropSeasonId");
+
+                    b.HasIndex("RelatedZoneId");
+
+                    b.ToTable("OperationalExpenses", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_OperationalExpenses_Amount_NonNegative", "[Amount] >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.Plant", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("LifecycleStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)")
+                        .HasDefaultValue("Active");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid>("PlantPositionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly>("PlantingDate")
+                        .HasColumnType("date");
+
+                    b.Property<Guid?>("ReplacesPlantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateOnly>("StatusEffectiveDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("StatusReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid>("VarietyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PlantPositionId")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_Plants_ActivePlant_Per_Position")
+                        .HasFilter("[LifecycleStatus] = 'Active'");
+
+                    b.HasIndex("ReplacesPlantId");
+
+                    b.HasIndex("VarietyId");
+
+                    b.ToTable("Plants", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Plants_LifecycleStatus", "[LifecycleStatus] IN ('Active', 'Dead', 'Removed', 'Ended')");
+                        });
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.PlantPosition", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Point>("Coordinates")
+                        .IsRequired()
+                        .HasColumnType("geometry");
+
+                    b.Property<Guid>("PlantingRowId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("PositionCode")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PlantingRowId", "PositionCode")
+                        .IsUnique();
+
+                    b.ToTable("PlantPositions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PlantPositions_Coordinates_Srid4326", "[Coordinates].STSrid = 4326");
+
+                            t.HasCheckConstraint("CK_PlantPositions_Coordinates_Valid", "[Coordinates].STIsValid() = 1");
+
+                            t.HasCheckConstraint("CK_PlantPositions_PositionCode_Positive", "[PositionCode] > 0");
+                        });
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.PlantingRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("RowCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<LineString>("RowLineGeometry")
+                        .IsRequired()
+                        .HasColumnType("geometry");
+
+                    b.Property<string>("RowName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<Guid>("ZoneId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ZoneId", "RowCode")
+                        .IsUnique();
+
+                    b.ToTable("PlantingRows", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PlantingRows_RowLineGeometry_Srid4326", "[RowLineGeometry].STSrid = 4326");
+
+                            t.HasCheckConstraint("CK_PlantingRows_RowLineGeometry_Valid", "[RowLineGeometry].STIsValid() = 1");
+                        });
+                });
 
             modelBuilder.Entity("HQSCare.Domain.Entities.RefreshToken", b =>
                 {
@@ -66,6 +1117,156 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("RefreshTokens", (string)null);
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.SeasonalCarePlan", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("AppliedLifecycleVersion")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("CreatedDate")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("CropSeasonId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CropSeasonId")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_SeasonalCarePlan_CropSeason");
+
+                    b.ToTable("SeasonalCarePlans", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_SeasonalCarePlans_Version", "[AppliedLifecycleVersion] >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.SeasonalStage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("LifecycleStageId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("StageName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("StageOrder")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LifecycleStageId");
+
+                    b.HasIndex("LifecycleStageId", "StageOrder")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_SeasonalStage_Order");
+
+                    b.ToTable("SeasonalStages", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_SeasonalStages_StageOrder", "[StageOrder] > 0");
+                        });
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.StageReview", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CropSeasonStageId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Decision")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("FieldObservations")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateOnly?>("NextReviewDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateOnly>("ReviewDate")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CropSeasonStageId");
+
+                    b.HasIndex("ReviewDate");
+
+                    b.ToTable("StageReviews", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_StageReviews_Decision", "[Decision] IN ('Transition', 'Keep')");
+
+                            t.HasCheckConstraint("CK_StageReviews_KeepRule", "([Decision] = 'Keep' AND [Reason] IS NOT NULL AND LEN(TRIM([Reason])) > 0 AND [NextReviewDate] IS NOT NULL AND [NextReviewDate] > [ReviewDate]) OR ([Decision] = 'Transition')");
+
+                            t.HasCheckConstraint("CK_StageReviews_Observations", "LEN(TRIM([FieldObservations])) > 0");
+                        });
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.Unit", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)")
+                        .HasDefaultValue("Active");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("Units", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Units_Status", "[Status] IN ('Active', 'Inactive')");
+                        });
                 });
 
             modelBuilder.Entity("HQSCare.Domain.Entities.User", b =>
@@ -131,13 +1332,449 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
 
+                    b.Property<string>("Username")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Email")
                         .IsUnique()
                         .HasFilter("[IsDeleted] = 0");
 
+                    b.HasIndex("Username")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
+
                     b.ToTable("Users", (string)null);
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.Variety", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid>("FruitTypeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)")
+                        .HasDefaultValue("Active");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FruitTypeId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_Varieties_FruitType_Code");
+
+                    b.ToTable("Varieties", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Varieties_Status", "[Status] IN ('Active', 'Inactive')");
+                        });
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.VarietyLifecycle", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly>("EffectiveDate")
+                        .HasColumnType("date");
+
+                    b.Property<bool>("IsCurrent")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<Guid>("MemberOrchardId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<Guid>("VarietyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Version")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EffectiveDate");
+
+                    b.HasIndex("MemberOrchardId");
+
+                    b.HasIndex("VarietyId");
+
+                    b.HasIndex("MemberOrchardId", "VarietyId")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_Current_VarietyLifecycle_Orchard_Variety")
+                        .HasFilter("[IsCurrent] = 1");
+
+                    b.HasIndex("MemberOrchardId", "VarietyId", "Version")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_VarietyLifecycle_Orchard_Variety_Version");
+
+                    b.ToTable("VarietyLifecycles", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_VarietyLifecycles_Version", "[Version] >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.Zone", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("MemberOrchardId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("ZoneCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<string>("ZoneName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<Polygon>("ZonePolygon")
+                        .IsRequired()
+                        .HasColumnType("geometry");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MemberOrchardId", "ZoneCode")
+                        .IsUnique();
+
+                    b.ToTable("Zones", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Zones_ZonePolygon_Srid4326", "[ZonePolygon].STSrid = 4326");
+
+                            t.HasCheckConstraint("CK_Zones_ZonePolygon_Valid", "[ZonePolygon].STIsValid() = 1");
+                        });
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.Attachment", b =>
+                {
+                    b.HasOne("HQSCare.Domain.Entities.User", "Uploader")
+                        .WithMany()
+                        .HasForeignKey("UploadedBy")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Uploader");
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.CareAction", b =>
+                {
+                    b.HasOne("HQSCare.Domain.Entities.InventoryItem", "DefaultInventoryItem")
+                        .WithMany()
+                        .HasForeignKey("DefaultInventoryItemId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("HQSCare.Domain.Entities.SeasonalStage", "SeasonalStage")
+                        .WithMany("CareActions")
+                        .HasForeignKey("SeasonalStageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("DefaultInventoryItem");
+
+                    b.Navigation("SeasonalStage");
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.CarePlanAdjustment", b =>
+                {
+                    b.HasOne("HQSCare.Domain.Entities.CareAction", "CareAction")
+                        .WithMany()
+                        .HasForeignKey("CareActionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HQSCare.Domain.Entities.SeasonalCarePlan", "SeasonalCarePlan")
+                        .WithMany("Adjustments")
+                        .HasForeignKey("SeasonalCarePlanId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("CareAction");
+
+                    b.Navigation("SeasonalCarePlan");
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.ChangeHistory", b =>
+                {
+                    b.HasOne("HQSCare.Domain.Entities.User", "Changer")
+                        .WithMany()
+                        .HasForeignKey("ChangedBy")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Changer");
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.CropSeason", b =>
+                {
+                    b.HasOne("HQSCare.Domain.Entities.VarietyLifecycle", "BaselineLifecycle")
+                        .WithMany()
+                        .HasForeignKey("BaselineLifecycleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HQSCare.Domain.Entities.LifecycleStage", "CurrentLifecycleStage")
+                        .WithMany()
+                        .HasForeignKey("CurrentLifecycleStageId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HQSCare.Domain.Entities.SeasonalStage", "InitialSeasonalStage")
+                        .WithMany()
+                        .HasForeignKey("InitialSeasonalStageId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HQSCare.Domain.Entities.Variety", "Variety")
+                        .WithMany()
+                        .HasForeignKey("VarietyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HQSCare.Domain.Entities.Zone", "Zone")
+                        .WithMany()
+                        .HasForeignKey("ZoneId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("BaselineLifecycle");
+
+                    b.Navigation("CurrentLifecycleStage");
+
+                    b.Navigation("InitialSeasonalStage");
+
+                    b.Navigation("Variety");
+
+                    b.Navigation("Zone");
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.CropSeasonStage", b =>
+                {
+                    b.HasOne("HQSCare.Domain.Entities.CropSeason", "CropSeason")
+                        .WithMany("Stages")
+                        .HasForeignKey("CropSeasonId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("HQSCare.Domain.Entities.SeasonalStage", "SeasonalStage")
+                        .WithMany()
+                        .HasForeignKey("SeasonalStageId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CropSeason");
+
+                    b.Navigation("SeasonalStage");
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.ExpectedCare", b =>
+                {
+                    b.HasOne("HQSCare.Domain.Entities.CareAction", "CareAction")
+                        .WithMany()
+                        .HasForeignKey("CareActionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HQSCare.Domain.Entities.CropSeasonStage", "CropSeasonStage")
+                        .WithMany("ExpectedCares")
+                        .HasForeignKey("CropSeasonStageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("CareAction");
+
+                    b.Navigation("CropSeasonStage");
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.InventoryItem", b =>
+                {
+                    b.HasOne("HQSCare.Domain.Entities.InputProduct", "InputProduct")
+                        .WithMany()
+                        .HasForeignKey("InputProductId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("HQSCare.Domain.Entities.MemberOrchard", "MemberOrchard")
+                        .WithMany()
+                        .HasForeignKey("MemberOrchardId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HQSCare.Domain.Entities.Unit", "StockUnit")
+                        .WithMany()
+                        .HasForeignKey("StockUnitId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("InputProduct");
+
+                    b.Navigation("MemberOrchard");
+
+                    b.Navigation("StockUnit");
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.InventoryMovement", b =>
+                {
+                    b.HasOne("HQSCare.Domain.Entities.InventoryItem", "InventoryItem")
+                        .WithMany("Movements")
+                        .HasForeignKey("InventoryItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("InventoryItem");
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.LifecycleStage", b =>
+                {
+                    b.HasOne("HQSCare.Domain.Entities.VarietyLifecycle", "VarietyLifecycle")
+                        .WithMany("Stages")
+                        .HasForeignKey("VarietyLifecycleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("VarietyLifecycle");
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.MemberOrchard", b =>
+                {
+                    b.HasOne("HQSCare.Domain.Entities.User", "Owner")
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Owner");
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.Notification", b =>
+                {
+                    b.HasOne("HQSCare.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.OperationalExpense", b =>
+                {
+                    b.HasOne("HQSCare.Domain.Entities.MemberOrchard", "MemberOrchard")
+                        .WithMany()
+                        .HasForeignKey("MemberOrchardId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HQSCare.Domain.Entities.CropSeason", "RelatedCropSeason")
+                        .WithMany()
+                        .HasForeignKey("RelatedCropSeasonId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("HQSCare.Domain.Entities.Zone", "RelatedZone")
+                        .WithMany()
+                        .HasForeignKey("RelatedZoneId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("MemberOrchard");
+
+                    b.Navigation("RelatedCropSeason");
+
+                    b.Navigation("RelatedZone");
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.Plant", b =>
+                {
+                    b.HasOne("HQSCare.Domain.Entities.PlantPosition", "PlantPosition")
+                        .WithMany("Plants")
+                        .HasForeignKey("PlantPositionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HQSCare.Domain.Entities.Plant", "ReplacesPlant")
+                        .WithMany()
+                        .HasForeignKey("ReplacesPlantId");
+
+                    b.HasOne("HQSCare.Domain.Entities.Variety", "Variety")
+                        .WithMany()
+                        .HasForeignKey("VarietyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("PlantPosition");
+
+                    b.Navigation("ReplacesPlant");
+
+                    b.Navigation("Variety");
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.PlantPosition", b =>
+                {
+                    b.HasOne("HQSCare.Domain.Entities.PlantingRow", "PlantingRow")
+                        .WithMany("Positions")
+                        .HasForeignKey("PlantingRowId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("PlantingRow");
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.PlantingRow", b =>
+                {
+                    b.HasOne("HQSCare.Domain.Entities.Zone", "Zone")
+                        .WithMany("PlantingRows")
+                        .HasForeignKey("ZoneId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Zone");
                 });
 
             modelBuilder.Entity("HQSCare.Domain.Entities.RefreshToken", b =>
@@ -149,9 +1786,147 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("HQSCare.Domain.Entities.SeasonalCarePlan", b =>
+                {
+                    b.HasOne("HQSCare.Domain.Entities.CropSeason", "CropSeason")
+                        .WithOne("CarePlan")
+                        .HasForeignKey("HQSCare.Domain.Entities.SeasonalCarePlan", "CropSeasonId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("CropSeason");
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.SeasonalStage", b =>
+                {
+                    b.HasOne("HQSCare.Domain.Entities.LifecycleStage", "LifecycleStage")
+                        .WithMany("SeasonalStages")
+                        .HasForeignKey("LifecycleStageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("LifecycleStage");
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.StageReview", b =>
+                {
+                    b.HasOne("HQSCare.Domain.Entities.CropSeasonStage", "CropSeasonStage")
+                        .WithMany("Reviews")
+                        .HasForeignKey("CropSeasonStageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("CropSeasonStage");
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.Variety", b =>
+                {
+                    b.HasOne("HQSCare.Domain.Entities.FruitType", "FruitType")
+                        .WithMany("Varieties")
+                        .HasForeignKey("FruitTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("FruitType");
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.VarietyLifecycle", b =>
+                {
+                    b.HasOne("HQSCare.Domain.Entities.MemberOrchard", "MemberOrchard")
+                        .WithMany()
+                        .HasForeignKey("MemberOrchardId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HQSCare.Domain.Entities.Variety", "Variety")
+                        .WithMany()
+                        .HasForeignKey("VarietyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("MemberOrchard");
+
+                    b.Navigation("Variety");
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.Zone", b =>
+                {
+                    b.HasOne("HQSCare.Domain.Entities.MemberOrchard", "MemberOrchard")
+                        .WithMany("Zones")
+                        .HasForeignKey("MemberOrchardId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("MemberOrchard");
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.CropSeason", b =>
+                {
+                    b.Navigation("CarePlan");
+
+                    b.Navigation("Stages");
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.CropSeasonStage", b =>
+                {
+                    b.Navigation("ExpectedCares");
+
+                    b.Navigation("Reviews");
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.FruitType", b =>
+                {
+                    b.Navigation("Varieties");
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.InventoryItem", b =>
+                {
+                    b.Navigation("Movements");
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.LifecycleStage", b =>
+                {
+                    b.Navigation("SeasonalStages");
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.MemberOrchard", b =>
+                {
+                    b.Navigation("Zones");
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.PlantPosition", b =>
+                {
+                    b.Navigation("Plants");
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.PlantingRow", b =>
+                {
+                    b.Navigation("Positions");
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.SeasonalCarePlan", b =>
+                {
+                    b.Navigation("Adjustments");
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.SeasonalStage", b =>
+                {
+                    b.Navigation("CareActions");
+                });
+
             modelBuilder.Entity("HQSCare.Domain.Entities.User", b =>
                 {
                     b.Navigation("RefreshTokens");
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.VarietyLifecycle", b =>
+                {
+                    b.Navigation("Stages");
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.Zone", b =>
+                {
+                    b.Navigation("PlantingRows");
                 });
 #pragma warning restore 612, 618
         }

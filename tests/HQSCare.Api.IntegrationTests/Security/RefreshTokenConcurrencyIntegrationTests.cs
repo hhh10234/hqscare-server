@@ -120,21 +120,17 @@ public class RefreshTokenConcurrencyIntegrationTests
         using var client1 = factory.CreateClient();
         using var client2 = factory.CreateClient();
 
-        // 1. Register a dedicated user
-        var email = $"concurrent_{Guid.NewGuid():N}@hqscare.com";
+        // 1. Seed a dedicated user
+        var unique = Guid.NewGuid().ToString("N")[..8];
+        var username = $"user_{unique}";
+        var email = $"concurrent_{unique}@hqscare.com";
         var password = "StrongPassword123!";
-        var registerRes = await client1.PostAsJsonAsync("/api/auth/register", new
-        {
-            Email = email,
-            Password = password,
-            FullName = "Concurrent User"
-        });
-        Assert.That(registerRes.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        await TestAuthHelpers.SeedUserAsync(baseFactory, username, email, password, fullName: "Concurrent User");
 
         // 2. Login to get initial refresh token
         var loginRes = await client1.PostAsJsonAsync("/api/auth/login", new
         {
-            Email = email,
+            Username = username,
             Password = password
         });
         Assert.That(loginRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));

@@ -2,10 +2,7 @@ namespace HQSCare.Domain.Constants;
 
 public static class Roles
 {
-    public const string Admin = "Admin";
+    public const string CooperativeRepresentative = "CooperativeRepresentative";
 
-    /// <summary>
-    /// Default role for registered users. Note: provisional / temporary role designation.
-    /// </summary>
-    public const string Customer = "Customer";
+    public const string OrchardOwner = "OrchardOwner";
 }

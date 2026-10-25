@@ -52,16 +52,18 @@ public sealed class ApplicationDbContextInitialiser(
 
         try
         {
-            var hasAdmin = await context.Users.AnyAsync(u => u.Role == Roles.Admin, cancellationToken);
+            var hasAdmin = await context.Users.AnyAsync(u => u.Role == Roles.CooperativeRepresentative, cancellationToken);
             if (!hasAdmin)
             {
+                var username = !string.IsNullOrWhiteSpace(options.Username) ? options.Username : "admin";
                 var passwordHash = passwordHasher.HashPassword(password);
                 var admin = User.Create(
+                    username,
                     email,
                     passwordHash,
                     "HQSCare Administrator",
                     null,
-                    Roles.Admin);
+                    Roles.CooperativeRepresentative);
 
                 await context.Users.AddAsync(admin, cancellationToken);
                 await context.SaveChangesAsync(cancellationToken);

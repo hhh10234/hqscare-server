@@ -13,6 +13,11 @@ public sealed class FakeUserRepository : IUserRepository
         return Task.FromResult(Users.FirstOrDefault(u => u.Id == id && !u.IsDeleted));
     }
 
+    public Task<User?> GetByUsernameAsync(string username, CancellationToken ct = default)
+    {
+        return Task.FromResult(Users.FirstOrDefault(u => u.Username == username && !u.IsDeleted));
+    }
+
     public Task<User?> GetByEmailAsync(string email, CancellationToken ct = default)
     {
         return Task.FromResult(Users.FirstOrDefault(u => u.Email == email && !u.IsDeleted));
@@ -21,6 +26,11 @@ public sealed class FakeUserRepository : IUserRepository
     public Task<User?> GetByRefreshTokenHashAsync(string tokenHash, CancellationToken ct = default)
     {
         return Task.FromResult(Users.FirstOrDefault(u => u.RefreshTokens.Any(rt => rt.TokenHash == tokenHash) && !u.IsDeleted));
+    }
+
+    public Task<bool> ExistsByUsernameAsync(string username, CancellationToken ct = default)
+    {
+        return Task.FromResult(Users.Any(u => u.Username == username && !u.IsDeleted));
     }
 
     public Task<bool> ExistsByEmailAsync(string email, CancellationToken ct = default)
@@ -32,6 +42,16 @@ public sealed class FakeUserRepository : IUserRepository
     {
         Users.Add(user);
         return Task.CompletedTask;
+    }
+}
+
+public sealed class FakeMemberOrchardRepository : IMemberOrchardRepository
+{
+    public List<MemberOrchard> Orchards { get; } = [];
+
+    public Task<MemberOrchard?> GetByIdAsync(Guid id, CancellationToken ct = default)
+    {
+        return Task.FromResult(Orchards.FirstOrDefault(o => o.Id == id));
     }
 }
 
@@ -81,47 +101,47 @@ public sealed class FakeCurrentUser(Guid? userId = null, Guid? sessionId = null)
 public sealed class FakeLoginAttemptService : ILoginAttemptService
 {
     public int LockoutMinutes { get; set; } = 15;
-    public HashSet<string> LockedEmails { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public HashSet<string> LockedUsernames { get; } = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, int> FailCounts { get; } = new(StringComparer.OrdinalIgnoreCase);
     public int MaxAttempts { get; set; } = 5;
     public bool LockedByConcurrentRequest { get; set; }
 
-    public Task<bool> IsLockedOutAsync(string normalizedEmail, CancellationToken ct = default)
+    public Task<bool> IsLockedOutAsync(string normalizedUsername, CancellationToken ct = default)
     {
-        return Task.FromResult(LockedEmails.Contains(normalizedEmail));
+        return Task.FromResult(LockedUsernames.Contains(normalizedUsername));
     }
 
-    public Task<LoginFailureResult> RecordFailureAsync(string normalizedEmail, CancellationToken ct = default)
+    public Task<LoginFailureResult> RecordFailureAsync(string normalizedUsername, CancellationToken ct = default)
     {
         var lockoutEnd = DateTimeOffset.UtcNow.AddMinutes(LockoutMinutes);
 
-        if (LockedEmails.Contains(normalizedEmail))
+        if (LockedUsernames.Contains(normalizedUsername))
         {
             return Task.FromResult(LoginFailureResult.AlreadyLocked(lockoutEnd));
         }
 
         if (LockedByConcurrentRequest)
         {
-            LockedEmails.Add(normalizedEmail);
+            LockedUsernames.Add(normalizedUsername);
             return Task.FromResult(LoginFailureResult.AlreadyLocked(lockoutEnd));
         }
 
-        FailCounts.TryGetValue(normalizedEmail, out var count);
+        FailCounts.TryGetValue(normalizedUsername, out var count);
         count++;
-        FailCounts[normalizedEmail] = count;
+        FailCounts[normalizedUsername] = count;
 
         if (count >= MaxAttempts)
         {
-            LockedEmails.Add(normalizedEmail);
+            LockedUsernames.Add(normalizedUsername);
             return Task.FromResult(LoginFailureResult.LockedNow(lockoutEnd));
         }
 
         return Task.FromResult(LoginFailureResult.Counted());
     }
 
-    public Task ResetAsync(string normalizedEmail, CancellationToken ct = default)
+    public Task ResetAsync(string normalizedUsername, CancellationToken ct = default)
     {
-        FailCounts.Remove(normalizedEmail);
+        FailCounts.Remove(normalizedUsername);
         return Task.CompletedTask;
     }
 }

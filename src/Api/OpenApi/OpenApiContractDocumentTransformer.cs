@@ -54,6 +54,23 @@ internal sealed class OpenApiContractDocumentTransformer : IOpenApiDocumentTrans
                     }
                 }
             };
+
+            // Only present on 409 Plant.OpenTasksNotConfirmed (UC-039).
+            pdSchema.Properties["openTasks"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Array,
+                Items = new OpenApiSchema
+                {
+                    Type = JsonSchemaType.Object,
+                    Properties = new Dictionary<string, IOpenApiSchema>
+                    {
+                        ["id"] = new OpenApiSchema { Type = JsonSchemaType.String, Format = "uuid" },
+                        ["taskType"] = new OpenApiSchema { Type = JsonSchemaType.String },
+                        ["status"] = new OpenApiSchema { Type = JsonSchemaType.String },
+                        ["executionDate"] = new OpenApiSchema { Type = JsonSchemaType.String, Format = "date" }
+                    }
+                }
+            };
         }
 
         if (document.Paths != null)

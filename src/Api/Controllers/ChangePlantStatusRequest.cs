@@ -1,0 +1,9 @@
+using HQSCare.Domain.Enums;
+
+namespace HQSCare.Api.Controllers;
+
+public sealed record ChangePlantStatusRequest(
+    PlantLifecycleStatus? Status,
+    DateOnly? EffectiveDate,
+    string? Reason,
+    bool ConfirmOpenTasks);

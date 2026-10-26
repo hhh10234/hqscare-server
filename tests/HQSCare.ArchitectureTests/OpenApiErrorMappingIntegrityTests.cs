@@ -459,15 +459,65 @@ public class OpenApiErrorMappingIntegrityTests
                     ("Common.ConcurrencyConflict", "errorCode")
                 ]
             }
+        },
+        ["Plants_ChangeStatus"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(PlantsController),
+            ActionMethodName = nameof(PlantsController.ChangeStatusAsync),
+            OperationId = "Plants_ChangeStatus",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Plant.PlantId.Required", "validationErrorItem"),
+                    ("Plant.Status.Required", "validationErrorItem"),
+                    ("Plant.Status.InvalidValue", "validationErrorItem"),
+                    ("Plant.EffectiveDate.Required", "validationErrorItem"),
+                    ("Plant.EffectiveDate.OutOfRange", "validationErrorItem"),
+                    ("Plant.Reason.Required", "validationErrorItem"),
+                    ("Plant.Reason.TooLong", "validationErrorItem"),
+                    ("Plant.StatusEffectiveDateInFuture", "both")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("Plant.NotFound", "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    ("Plant.OpenTasksNotConfirmed", "errorCode"),
+                    ("Plant.StatusDateBeforePlanting", "errorCode"),
+                    ("Plant.CannotChangeTerminalPlant", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ]
+            }
         }
     };
 
     [Test]
-    public void All11Operations_MustBeMapped()
+    public void All12Operations_MustBeMapped()
     {
         var registry = OpenApiErrorMappingRegistry.Instance;
 
-        Assert.That(registry.Mappings, Has.Count.EqualTo(11), "Registry must contain exactly 11 mapped operations.");
+        Assert.That(registry.Mappings, Has.Count.EqualTo(12), "Registry must contain exactly 12 mapped operations.");
 
         foreach (var (opId, spec) in AuthoritativeExpectedErrorMatrix)
         {
@@ -483,8 +533,8 @@ public class OpenApiErrorMappingIntegrityTests
     {
         var discoveredActions = DiscoveredActionDescriptors;
 
-        Assert.That(discoveredActions, Has.Count.EqualTo(11),
-            "Exactly 11 API controller actions must be discovered via MVC application model.");
+        Assert.That(discoveredActions, Has.Count.EqualTo(12),
+            "Exactly 12 API controller actions must be discovered via MVC application model.");
 
         var registry = OpenApiErrorMappingRegistry.Instance;
 
@@ -521,7 +571,7 @@ public class OpenApiErrorMappingIntegrityTests
     }
 
     [Test]
-    public void All7RequestBodyOperations_MustHave415AndContentNegotiationProfile()
+    public void All8RequestBodyOperations_MustHave415AndContentNegotiationProfile()
     {
         var registry = OpenApiErrorMappingRegistry.Instance;
 
@@ -529,7 +579,7 @@ public class OpenApiErrorMappingIntegrityTests
             .Where(x => x.Value.HasRequestBody)
             .ToList();
 
-        Assert.That(bodyOps, Has.Count.EqualTo(7), "Exactly 7 operations must have a request body.");
+        Assert.That(bodyOps, Has.Count.EqualTo(8), "Exactly 8 operations must have a request body.");
 
         foreach (var (opId, spec) in bodyOps)
         {

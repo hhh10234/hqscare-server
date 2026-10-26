@@ -1003,6 +1003,260 @@
         ]
       }
     },
+    "/api/plants/{id}/status": {
+      "put": {
+        "tags": [
+          "Plants"
+        ],
+        "operationId": "Plants_ChangeStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePlantStatusRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\r\n\r\n**Possible Error Codes:**\r\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\r\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\r\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\r\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\r\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\r\n- `Plant.EffectiveDate.OutOfRange` (location: `validationErrorItem`): Status effective date cannot be in the future. Conditions: Effective date is after the current date in Vietnam time.\r\n- `Plant.EffectiveDate.Required` (location: `validationErrorItem`): Status effective date is required. Conditions: Effective date field is missing or null.\r\n- `Plant.PlantId.Required` (location: `validationErrorItem`): Plant ID is required. Conditions: Plant ID route parameter is empty (Guid.Empty).\r\n- `Plant.Reason.Required` (location: `validationErrorItem`): Reason for the status change is required. Conditions: Reason field is missing, null, empty or whitespace.\r\n- `Plant.Reason.TooLong` (location: `validationErrorItem`): Reason for the status change must not exceed 500 characters. Conditions: Reason string length is greater than 500 characters.\r\n- `Plant.Status.InvalidValue` (location: `validationErrorItem`): New plant status must be Dead, Removed or Ended. Conditions: Status is Active or a value outside the plant lifecycle statuses.\r\n- `Plant.Status.Required` (location: `validationErrorItem`): New plant status is required. Conditions: Status field is missing or null.\r\n- `Plant.StatusEffectiveDateInFuture` (location: `both`): Status effective date cannot be in the future. Conditions: The Vietnam calendar day advanced between validation and the status change, making the effective date a future date.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.InvalidJsonFormat",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body cannot be parsed as valid JSON."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "Plant.EffectiveDate.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Effective date is after the current date in Vietnam time."
+              },
+              {
+                "code": "Plant.EffectiveDate.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Effective date field is missing or null."
+              },
+              {
+                "code": "Plant.PlantId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Plant ID route parameter is empty (Guid.Empty)."
+              },
+              {
+                "code": "Plant.Reason.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Reason field is missing, null, empty or whitespace."
+              },
+              {
+                "code": "Plant.Reason.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Reason string length is greater than 500 characters."
+              },
+              {
+                "code": "Plant.Status.InvalidValue",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Status is Active or a value outside the plant lifecycle statuses."
+              },
+              {
+                "code": "Plant.Status.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Status field is missing or null."
+              },
+              {
+                "code": "Plant.StatusEffectiveDateInFuture",
+                "location": "both",
+                "source": "operation",
+                "conditions": "The Vietnam calendar day advanced between validation and the status change, making the effective date a future date."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-body",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\r\n\r\n**Possible Error Codes:**\r\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\r\n\r\n**Possible Error Codes:**\r\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\r\n\r\n**Possible Error Codes:**\r\n- `Plant.NotFound` (location: `errorCode`): The plant was not found. Conditions: The plant does not exist or belongs to an orchard not owned by the current Orchard Owner.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Plant.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The plant does not exist or belongs to an orchard not owned by the current Orchard Owner."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\r\n\r\n**Possible Error Codes:**\r\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\r\n- `Plant.CannotChangeTerminalPlant` (location: `errorCode`): Cannot change status of a plant in terminal status. Conditions: The plant is already Dead, Removed or Ended.\r\n- `Plant.OpenTasksNotConfirmed` (location: `errorCode`): Open care or corrective tasks target the plant and were not confirmed. Conditions: Open Care or Corrective Tasks target the plant and confirmOpenTasks is not true; the response carries openTasks.\r\n- `Plant.StatusDateBeforePlanting` (location: `errorCode`): Status effective date is earlier than the planting date of the plant. Conditions: The effective date is earlier than the planting date of the plant.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.ConcurrencyConflict",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              },
+              {
+                "code": "Plant.CannotChangeTerminalPlant",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The plant is already Dead, Removed or Ended."
+              },
+              {
+                "code": "Plant.OpenTasksNotConfirmed",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Open Care or Corrective Tasks target the plant and confirmOpenTasks is not true; the response carries openTasks."
+              },
+              {
+                "code": "Plant.StatusDateBeforePlanting",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The effective date is earlier than the planting date of the plant."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-uow-concurrency"
+            ]
+          },
+          "415": {
+            "description": "Unsupported Media Type. Request body content type not supported.\r\n\r\n**Possible Error Codes:**\r\n- `Common.UnsupportedMediaType` (location: `errorCode`): Request Content-Type is not supported by the endpoint. Conditions: Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.UnsupportedMediaType",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-content-negotiation"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/users/orchard-owners": {
       "post": {
         "tags": [
@@ -1996,6 +2250,43 @@
           }
         }
       },
+      "ChangePlantStatusRequest": {
+        "required": [
+          "status",
+          "effectiveDate",
+          "reason",
+          "confirmOpenTasks"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PlantLifecycleStatus"
+              }
+            ]
+          },
+          "effectiveDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "confirmOpenTasks": {
+            "type": "boolean"
+          }
+        }
+      },
       "CreateOrchardOwnerCommand": {
         "required": [
           "username",
@@ -2150,6 +2441,15 @@
           }
         }
       },
+      "PlantLifecycleStatus": {
+        "enum": [
+          "Active",
+          "Dead",
+          "Removed",
+          "Ended",
+          null
+        ]
+      },
       "ProblemDetails": {
         "type": "object",
         "properties": {
@@ -2212,6 +2512,28 @@
                 },
                 "message": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "openTasks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "taskType": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "executionDate": {
+                  "type": "string",
+                  "format": "date"
                 }
               }
             }
@@ -2356,6 +2678,9 @@
     },
     {
       "name": "Auth"
+    },
+    {
+      "name": "Plants"
     },
     {
       "name": "Users"
@@ -2849,6 +3174,24 @@
         "description": "Status effective date cannot be earlier than planting date.",
         "conditions": "The supplied status effective date precedes the planting date.",
         "distinctions": "Enforces biological timeline constraint per UC-039 alt flow 4.2."
+      },
+      "Plant.StatusDateBeforePlanting": {
+        "code": "Plant.StatusDateBeforePlanting",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "Status effective date is earlier than the planting date of the plant.",
+        "conditions": "Changing the status of an active plant with an effective date before its stored planting date.",
+        "distinctions": "Conflict with stored plant data per UC-039 alt flow 4.2; distinct from Plant.StatusEffectiveDateBeforePlantingDate used when creating plants."
+      },
+      "Plant.OpenTasksNotConfirmed": {
+        "code": "Plant.OpenTasksNotConfirmed",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "Open care or corrective tasks target the plant and were not confirmed.",
+        "conditions": "Changing the status of a plant that still has open plant-level tasks without confirmOpenTasks = true.",
+        "distinctions": "Response also carries openTasks; resend with confirmOpenTasks = true to proceed (UC-039 alt flow 4.1)."
       },
       "Plant.StatusEffectiveDateInFuture": {
         "code": "Plant.StatusEffectiveDateInFuture",
@@ -3389,6 +3732,69 @@
         "description": "Search term must not exceed 100 characters.",
         "conditions": "Query parameter searchTerm exceeds the maximum length of 100 characters.",
         "distinctions": "Applied to search query requests."
+      },
+      "Plant.PlantId.Required": {
+        "code": "Plant.PlantId.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Plant ID is required.",
+        "conditions": "Plant ID route parameter is empty (Guid.Empty).",
+        "distinctions": "Field-level validation error for the target plant identifier."
+      },
+      "Plant.Status.Required": {
+        "code": "Plant.Status.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "New plant status is required.",
+        "conditions": "Status field is missing or null.",
+        "distinctions": "Field-level validation error for the requested lifecycle status."
+      },
+      "Plant.Status.InvalidValue": {
+        "code": "Plant.Status.InvalidValue",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "New plant status must be Dead, Removed or Ended.",
+        "conditions": "Status is Active or a value outside the plant lifecycle statuses.",
+        "distinctions": "Field-level validation error; UC-039 only records that an active plant has ended (GBR-40)."
+      },
+      "Plant.EffectiveDate.Required": {
+        "code": "Plant.EffectiveDate.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Status effective date is required.",
+        "conditions": "Effective date field is missing or null.",
+        "distinctions": "Field-level validation error for the status effective date."
+      },
+      "Plant.EffectiveDate.OutOfRange": {
+        "code": "Plant.EffectiveDate.OutOfRange",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Status effective date cannot be in the future.",
+        "conditions": "Effective date is after the current date in Vietnam time.",
+        "distinctions": "Field-level validation error per UC-039 alt flow 4.2; a date before the planting date is Plant.StatusDateBeforePlanting (409)."
+      },
+      "Plant.Reason.Required": {
+        "code": "Plant.Reason.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Reason for the status change is required.",
+        "conditions": "Reason field is missing, null, empty or whitespace.",
+        "distinctions": "Field-level validation error per UC-039 alt flow 4.1 and GBR-13."
+      },
+      "Plant.Reason.TooLong": {
+        "code": "Plant.Reason.TooLong",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Reason for the status change must not exceed 500 characters.",
+        "conditions": "Reason string length is greater than 500 characters.",
+        "distinctions": "Field-level validation error for maximum reason length."
       },
       "User.Username.Required": {
         "code": "User.Username.Required",

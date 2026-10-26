@@ -173,8 +173,8 @@ public sealed class Plant : BaseEntity
         return Result.Success(plant);
     }
 
-    public Result EndPlant(
-        PlantLifecycleStatus terminalStatus,
+    public Result ChangeStatus(
+        PlantLifecycleStatus status,
         DateOnly effectiveDate,
         string reason,
         DateOnly today)
@@ -189,16 +189,17 @@ public sealed class Plant : BaseEntity
             return Result.Failure(PlantErrors.CannotEndNonActivePlant);
         }
 
-        if (terminalStatus is not (PlantLifecycleStatus.Dead
+        if (status is not (PlantLifecycleStatus.Dead
             or PlantLifecycleStatus.Removed
             or PlantLifecycleStatus.Ended))
         {
             return Result.Failure(PlantErrors.InvalidTerminalStatus);
         }
 
+        // UC-039 design returns 409 here: the date conflicts with the stored planting date, not with the request shape.
         if (effectiveDate < PlantingDate)
         {
-            return Result.Failure(PlantErrors.StatusEffectiveDateBeforePlantingDate);
+            return Result.Failure(PlantErrors.StatusDateBeforePlanting);
         }
 
         if (effectiveDate > today)
@@ -216,7 +217,7 @@ public sealed class Plant : BaseEntity
             throw new ArgumentException($"Status reason cannot exceed {MaxStatusReasonLength} characters.", nameof(reason));
         }
 
-        LifecycleStatus = terminalStatus;
+        LifecycleStatus = status;
         StatusEffectiveDate = effectiveDate;
         StatusReason = reason.Trim();
 

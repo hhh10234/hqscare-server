@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Security.Cryptography;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.SqlClient;
@@ -21,11 +22,15 @@ public class CustomWebApplicationFactory(
     : WebApplicationFactory<Program>
 {
     public const string DefaultIntegrationConnectionString =
-        "Server=localhost;Database=HQSCareDb_IntegrationTests;Trusted_Connection=True;MultipleActiveResultSets=true";
+        "Server=localhost;Database=HQSCareDb_IntegrationTests;Trusted_Connection=True;MultipleActiveResultSets=true;TrustServerCertificate=True";
 
     public const string DefaultTestAdminUsername = "test_admin";
     public const string DefaultTestAdminEmail = "test_admin@hqscare.com";
     public const string DefaultTestAdminPassword = "TestAdmin@123456!";
+
+    private static readonly Regex IsolatedCatalogRegex = new(
+        "^HQSCareDb_[A-Za-z]+_[0-9a-f]{32}_IntegrationTests$",
+        RegexOptions.CultureInvariant);
 
     public string? SeedAdminUsername { get; set; } = seedAdminUsername;
     public string? SeedAdminEmail { get; set; } = seedAdminEmail;
@@ -50,6 +55,23 @@ public class CustomWebApplicationFactory(
                 "Refusing execution: DataSource must be exactly 'localhost' and InitialCatalog must be exactly 'HQSCareDb_IntegrationTests'.");
         }
     }
+
+    // A test that needs an empty database creates and then drops its own throwaway database. The name must carry a
+    // fresh GUID so that it can never be the dev database, the shared integration database or any real database.
+    public static void AssertSafeIsolatedTestDatabase(string connectionString)
+    {
+        var builder = new SqlConnectionStringBuilder(connectionString);
+        if (!string.Equals(builder.DataSource, "localhost", StringComparison.OrdinalIgnoreCase) ||
+            !string.IsNullOrEmpty(builder.FailoverPartner) ||
+            !IsolatedCatalogRegex.IsMatch(builder.InitialCatalog))
+        {
+            throw new InvalidOperationException(
+                "Refusing execution: DataSource must be exactly 'localhost' and InitialCatalog must match 'HQSCareDb_<Purpose>_<32 hex GUID>_IntegrationTests'.");
+        }
+    }
+
+    public static string CreateIsolatedTestDatabaseName(string purpose) =>
+        $"HQSCareDb_{purpose}_{Guid.NewGuid():N}_IntegrationTests";
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {

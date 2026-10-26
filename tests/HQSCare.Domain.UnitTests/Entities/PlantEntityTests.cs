@@ -1,3 +1,4 @@
+using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
@@ -137,12 +138,12 @@ public class PlantEntityTests
     }
 
     [Test]
-    public void Plant_EndPlant_FromActive_ShouldSucceedAndBecomeTerminal()
+    public void Plant_ChangeStatus_FromActive_ShouldSucceedAndBecomeTerminal()
     {
         var plant = Plant.Create(Guid.NewGuid(), Guid.NewGuid(), new DateOnly(2026, 1, 1), Today).Value;
         var endDate = new DateOnly(2026, 6, 1);
 
-        var result = plant.EndPlant(PlantLifecycleStatus.Removed, endDate, "Replaced for low yield", Today);
+        var result = plant.ChangeStatus(PlantLifecycleStatus.Removed, endDate, "Replaced for low yield", Today);
 
         Assert.Multiple(() =>
         {
@@ -154,11 +155,44 @@ public class PlantEntityTests
         });
 
         // Terminal plant cannot be ended again
-        var secondEnd = plant.EndPlant(PlantLifecycleStatus.Dead, Today, "Died later", Today);
+        var secondEnd = plant.ChangeStatus(PlantLifecycleStatus.Dead, Today, "Died later", Today);
         Assert.Multiple(() =>
         {
             Assert.That(secondEnd.IsFailure, Is.True);
             Assert.That(secondEnd.Error, Is.EqualTo(PlantErrors.CannotChangeTerminalPlant));
+        });
+    }
+
+    [Test]
+    public void Plant_ChangeStatus_WhenEffectiveDateBeforePlantingDate_ReturnsConflictAndKeepsActive()
+    {
+        var plantingDate = new DateOnly(2026, 3, 1);
+        var plant = Plant.Create(Guid.NewGuid(), Guid.NewGuid(), plantingDate, Today).Value;
+
+        var result = plant.ChangeStatus(PlantLifecycleStatus.Dead, plantingDate.AddDays(-1), "Frost", Today);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error, Is.EqualTo(PlantErrors.StatusDateBeforePlanting));
+            Assert.That(result.Error.Type, Is.EqualTo(ErrorType.Conflict));
+            Assert.That(plant.LifecycleStatus, Is.EqualTo(PlantLifecycleStatus.Active));
+            Assert.That(plant.StatusEffectiveDate, Is.EqualTo(plantingDate));
+        });
+    }
+
+    [Test]
+    public void Plant_ChangeStatus_WhenEffectiveDateEqualsPlantingDate_Succeeds()
+    {
+        var plantingDate = new DateOnly(2026, 3, 1);
+        var plant = Plant.Create(Guid.NewGuid(), Guid.NewGuid(), plantingDate, Today).Value;
+
+        var result = plant.ChangeStatus(PlantLifecycleStatus.Ended, plantingDate, "Ended on planting day", Today);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(plant.LifecycleStatus, Is.EqualTo(PlantLifecycleStatus.Ended));
         });
     }
 
@@ -280,27 +314,27 @@ public class PlantEntityTests
             Assert.That(failUndefinedHistorical.Error, Is.EqualTo(PlantErrors.InvalidLifecycleStatus));
         });
 
-        // 2. EndPlant with undefined enum status must fail
+        // 2. ChangeStatus with undefined enum status must fail
         var activePlant1 = Plant.Create(positionId, varietyId, date, Today).Value;
-        var failUndefinedEnd = activePlant1.EndPlant((PlantLifecycleStatus)99, date, "Invalid terminal", Today);
+        var failUndefinedEnd = activePlant1.ChangeStatus((PlantLifecycleStatus)99, date, "Invalid terminal", Today);
         Assert.Multiple(() =>
         {
             Assert.That(failUndefinedEnd.IsFailure, Is.True);
             Assert.That(failUndefinedEnd.Error, Is.EqualTo(PlantErrors.InvalidTerminalStatus));
         });
 
-        // 3. EndPlant with Active status must fail
+        // 3. ChangeStatus with Active status must fail
         var activePlant2 = Plant.Create(positionId, varietyId, date, Today).Value;
-        var failActiveEnd = activePlant2.EndPlant(PlantLifecycleStatus.Active, date, "Active status", Today);
+        var failActiveEnd = activePlant2.ChangeStatus(PlantLifecycleStatus.Active, date, "Active status", Today);
         Assert.Multiple(() =>
         {
             Assert.That(failActiveEnd.IsFailure, Is.True);
             Assert.That(failActiveEnd.Error, Is.EqualTo(PlantErrors.InvalidTerminalStatus));
         });
 
-        // 4. Standalone EndPlant permits Dead
+        // 4. Standalone ChangeStatus permits Dead
         var activePlant3 = Plant.Create(positionId, varietyId, date, Today).Value;
-        var successDeadEnd = activePlant3.EndPlant(PlantLifecycleStatus.Dead, date, "Severe frost kill", Today);
+        var successDeadEnd = activePlant3.ChangeStatus(PlantLifecycleStatus.Dead, date, "Severe frost kill", Today);
         Assert.Multiple(() =>
         {
             Assert.That(successDeadEnd.IsSuccess, Is.True);

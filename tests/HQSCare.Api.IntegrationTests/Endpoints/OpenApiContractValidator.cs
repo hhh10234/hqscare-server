@@ -33,6 +33,7 @@ internal static class OpenApiContractValidator
             ["get /api/users/{id}"] = new("get", "/api/users/{id}", false, 200, true),
             ["delete /api/users/{id}"] = new("delete", "/api/users/{id}", false, 200, false),
             ["put /api/users/{id}/status"] = new("put", "/api/users/{id}/status", true, 200, false),
+            ["put /api/plants/{id}/status"] = new("put", "/api/plants/{id}/status", true, 200, false),
         };
 
     // --- Detector v1 Implementation ---

@@ -220,9 +220,9 @@ public class SeedAdminIntegrationTests
     public async Task SeedAsync_WhenAdminSeededSuccessfully_LogsMaskedEmailAndDoesNotContainRawEmail()
     {
         // Arrange: fresh isolated database to ensure no admin exists yet
-        var uniqueDbName = $"HQSCareDb_SeedLog_{Guid.NewGuid():N}_IntegrationTests";
+        var uniqueDbName = CustomWebApplicationFactory.CreateIsolatedTestDatabaseName("SeedLog");
         var connStr = $"Server=localhost;Database={uniqueDbName};Trusted_Connection=True;MultipleActiveResultSets=true;TrustServerCertificate=True";
-        CustomWebApplicationFactory.AssertSafeIntegrationTestDatabase(connStr);
+        CustomWebApplicationFactory.AssertSafeIsolatedTestDatabase(connStr);
 
         var dbOptions = new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseSqlServer(connStr, o => o.UseNetTopologySuite())

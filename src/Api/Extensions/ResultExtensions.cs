@@ -1,5 +1,6 @@
 using HQSCare.Api.Errors;
 using HQSCare.Application.Common.Validation;
+using HQSCare.Application.Features.Plants;
 using HQSCare.Domain.Common;
 using Microsoft.AspNetCore.Mvc;
 
@@ -64,6 +65,10 @@ public static class ResultExtensions
         {
             problem.Extensions["errors"] = validationError.Errors;
             problem.Extensions["validationErrors"] = validationError.ValidationErrors;
+        }
+        else if (error is OpenTasksNotConfirmedError openTasksError)
+        {
+            problem.Extensions["openTasks"] = openTasksError.OpenTasks;
         }
         else if (error.Type == ErrorType.Validation)
         {

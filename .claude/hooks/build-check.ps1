@@ -42,7 +42,16 @@ if (-not $artifactsPath -or -not $openapiDir -or -not (Test-Path -LiteralPath $a
 }
 
 # 3. Route build through run-evidence.ps1 in child PowerShell process with array expression binding
-$evidenceDir = Join-Path $root '.sdd\evidence\2026-10-17-task-clean-03c-barrier-dang-nhap-song-song-va-log-khoa'
+# run-evidence.ps1 only accepts logs under .sdd\evidence\<plan name>\ of an existing plan, so log into the active plan.
+$activePlan = Get-ChildItem (Join-Path $root '.sdd\plans') -Filter '*.md' -File |
+    Where-Object { $_.Name -ne '_template.md' -and (Select-String -LiteralPath $_.FullName -Pattern '^\*\*Status:\*\*\s*(IN PROGRESS|REVIEW)\b' -Quiet) } |
+    Sort-Object Name -Descending |
+    Select-Object -First 1
+if (-not $activePlan) {
+    [Console]::Error.WriteLine('Stop hook blocked: build-dirty exists but no plan in .sdd\plans has Status IN PROGRESS or REVIEW to hold the build evidence.')
+    exit 2
+}
+$evidenceDir = Join-Path $root ".sdd\evidence\$($activePlan.BaseName)"
 if (-not (Test-Path -LiteralPath $evidenceDir -PathType Container)) {
     New-Item -ItemType Directory -Path $evidenceDir -Force | Out-Null
 }

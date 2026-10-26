@@ -14,6 +14,37 @@
 
 ## [Chưa phát hành]
 
+- ➕ **ADDED** Endpoint mới `PUT /api/plants/{id}/status` — operationId `Plants_ChangeStatus` (UC-039 Change Plant Status,
+  plan `2026-10-26-uc039-change-plant-status`):
+  - **Chức năng**: Chủ vườn (`OrchardOwner`) ghi nhận một cây đang `Active` đã kết thúc. Cây chuyển sang trạng thái kết
+    thúc, vị trí gốc cây được giải phóng cho cây thay thế (GBR-37), trạng thái cũ được lưu vào lịch sử (GBR-13).
+  - **Request body** (`ChangePlantStatusRequest`):
+    - `status` (enum string `PlantLifecycleStatus`, required): chỉ nhận `Dead`, `Removed`, `Ended`. Schema enum có cả
+      `Active` nhưng gửi `Active` → 400 `Plant.Status.InvalidValue`.
+    - `effectiveDate` (date `yyyy-MM-dd`, required): không được sau ngày hôm nay theo giờ Việt Nam.
+    - `reason` (string, required, tối đa 500 ký tự).
+    - `confirmOpenTasks` (bool, optional, mặc định `false`): gửi `true` để xác nhận đổi trạng thái dù còn task mở.
+  - **Phản hồi**:
+    - `200 OK`, body rỗng.
+    - `400 Bad Request` (`Common.ValidationFailed`), `validationErrors[].code`: `Plant.PlantId.Required`,
+      `Plant.Status.Required`, `Plant.Status.InvalidValue`, `Plant.EffectiveDate.Required`, `Plant.EffectiveDate.OutOfRange`,
+      `Plant.Reason.Required`, `Plant.Reason.TooLong`.
+    - `401 Unauthorized`; `403 Forbidden` khi caller không có vai trò `OrchardOwner`.
+    - `404 Not Found` `Plant.NotFound`: cây không tồn tại **hoặc** thuộc vườn của chủ khác (không phân biệt hai trường hợp).
+    - `409 Conflict`:
+      - `Plant.OpenTasksNotConfirmed`: còn Care/Corrective Task mở trỏ tới cây và `confirmOpenTasks` không phải `true`.
+        Body có thêm `openTasks: [{ id, taskType, status, executionDate }]` để hiển thị MSG-41; gửi lại request với
+        `confirmOpenTasks: true`. **Hiện tại backend chưa có CareTask nên danh sách luôn rỗng và mã này chưa xuất hiện**;
+        shape `openTasks` là tạm thời, có thể đổi (💥) khi làm CareTask.
+      - `Plant.StatusDateBeforePlanting`: `effectiveDate` trước ngày trồng của cây.
+      - `Plant.CannotChangeTerminalPlant`: cây đã `Dead`/`Removed`/`Ended`.
+      - `Common.ConcurrencyConflict`: hai request đổi trạng thái cùng một cây đồng thời.
+  - **Schema mới**: `ChangePlantStatusRequest`, `PlantLifecycleStatus` (`Active`, `Dead`, `Removed`, `Ended`);
+    `ProblemDetails` thêm property tuỳ chọn `openTasks`.
+  - **x-error-catalog**: thêm 9 mã (154 → 163; Domain 110 → 112: `Plant.StatusDateBeforePlanting`,
+    `Plant.OpenTasksNotConfirmed`; Application 34 → 41: 7 mã validation ở trên).
+  - **Tính tương thích ngược**: additive, không đổi endpoint/schema hiện có.
+
 - ➕ **ADDED** Bổ sung 28 mã lỗi Domain Đợt 4 (Quy trình mẫu & Kế hoạch mùa vụ thực tế - `feat-crop-season`) vào `x-error-catalog` trong `openapi.json` theo ADR-003, ADR-016, ADR-017 và Task T-20261020-domain-model-persistence:
   - **Danh mục mã lỗi Domain mới**: Bổ sung 28 mã lỗi chuẩn hoá có `[ErrorMetadata]` đầy đủ thuộc 2 aggregate roots vào extension `x-error-catalog` tại root document của `src/Api/openapi.json` (tổng số mã lỗi catalog tăng từ 126 lên 154; trong đó Domain tăng từ 82 lên 110 mã):
     - `VarietyLifecycle`: `VarietyLifecycle.NotFound` (404), `VarietyLifecycle.StagesRequired` (400), `VarietyLifecycle.SeasonalStagesRequired` (400), `VarietyLifecycle.DuplicateStageOrder` (400), `VarietyLifecycle.InvalidStageOrder` (400), `VarietyLifecycle.InvalidVersion` (400), `VarietyLifecycle.StageNameRequired` (400), `VarietyLifecycle.CareTypeRequired` (400), `VarietyLifecycle.InvalidRecurrenceRule` (400), `VarietyLifecycle.InvalidDefaultQuantity` (400), `VarietyLifecycle.CrossOrchardInventoryItem` (400).

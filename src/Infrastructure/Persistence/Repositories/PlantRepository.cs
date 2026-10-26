@@ -15,6 +15,14 @@ internal sealed class PlantRepository(ApplicationDbContext context) : IPlantRepo
             .FirstOrDefaultAsync(p => p.Id == id, ct);
     }
 
+    public async Task<Plant?> GetOwnedByIdAsync(Guid id, Guid ownerId, CancellationToken ct = default)
+    {
+        return await context.Plants
+            .FirstOrDefaultAsync(
+                p => p.Id == id && p.PlantPosition!.PlantingRow!.Zone!.MemberOrchard!.OwnerId == ownerId,
+                ct);
+    }
+
     public async Task<Plant?> GetActiveByPositionIdAsync(Guid plantPositionId, CancellationToken ct = default)
     {
         return await context.Plants

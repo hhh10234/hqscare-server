@@ -34,6 +34,24 @@ public static class PlantErrors
         Error.Validation("Plant.StatusEffectiveDateBeforePlantingDate", "Status effective date cannot be earlier than planting date.");
 
     [ErrorMetadata(
+        Description = "Status effective date is earlier than the planting date of the plant.",
+        Conditions = "Changing the status of an active plant with an effective date before its stored planting date.",
+        Distinctions = "Conflict with stored plant data per UC-039 alt flow 4.2; distinct from Plant.StatusEffectiveDateBeforePlantingDate used when creating plants.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error StatusDateBeforePlanting =
+        Error.Conflict("Plant.StatusDateBeforePlanting", "Status effective date cannot be earlier than the planting date of the plant.");
+
+    [ErrorMetadata(
+        Description = "Open care or corrective tasks target the plant and were not confirmed.",
+        Conditions = "Changing the status of a plant that still has open plant-level tasks without confirmOpenTasks = true.",
+        Distinctions = "Response also carries openTasks; resend with confirmOpenTasks = true to proceed (UC-039 alt flow 4.1).",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error OpenTasksNotConfirmed =
+        Error.Conflict("Plant.OpenTasksNotConfirmed", "Open tasks target this plant; confirm them before changing its status.");
+
+    [ErrorMetadata(
         Description = "Status effective date cannot be in the future.",
         Conditions = "The supplied status effective date is after today.",
         Distinctions = "Enforces audit and status timeline constraint per UC-039 alt flow 4.2.",

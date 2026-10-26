@@ -10,92 +10,193 @@ namespace HQSCare.Api.IntegrationTests.OpenApi;
 [TestFixture]
 public class OpenApiDiskArtifactTests
 {
-    private static readonly string[] Expected77Codes =
+    private static readonly string[] Expected163Codes =
     [
-        // Domain - Baseline (13)
-        "User.NotFound",
-        "User.UsernameAlreadyExists",
-        "User.EmailAlreadyExists",
-        "User.InvalidCredentials",
+        // Domain - Auth (2)
+        "Auth.InvalidRefreshToken",
+        "Auth.RefreshTokenReused",
+        // Domain - Common (2)
+        "Common.ConcurrencyConflict",
+        "Common.UniqueConstraintViolation",
+        // Domain - CropSeason (17)
+        "CropSeason.ActiveSeasonAlreadyExists",
+        "CropSeason.ActiveStageAlreadyExists",
+        "CropSeason.AdjustmentReasonRequired",
+        "CropSeason.CareActionNotFound",
+        "CropSeason.CarePlanAlreadyApplied",
+        "CropSeason.CrossOrchardExpense",
+        "CropSeason.InitialSeasonalStageMismatch",
+        "CropSeason.InvalidDates",
+        "CropSeason.InvalidStageTransition",
+        "CropSeason.KeepReviewRequiresReasonAndNextDate",
+        "CropSeason.NotFound",
+        "CropSeason.ObservationsRequired",
+        "CropSeason.OneTimeExpectedDateRequired",
+        "CropSeason.SeasonNameRequired",
+        "CropSeason.SeasonNotActive",
+        "CropSeason.StageNotFound",
+        "CropSeason.UnfinishedTasksRemain",
+        // Domain - FruitType (3)
+        "FruitType.AlreadyActive",
+        "FruitType.AlreadyInactive",
+        "FruitType.NotFound",
+        // Domain - InputProduct (3)
+        "InputProduct.AlreadyActive",
+        "InputProduct.AlreadyInactive",
+        "InputProduct.NotFound",
+        // Domain - InventoryItem (13)
+        "InventoryItem.AdjustmentReasonRequired",
+        "InventoryItem.AlreadyRetired",
+        "InventoryItem.InsufficientSourcePool",
+        "InventoryItem.InvalidConversionFactor",
+        "InventoryItem.InvalidItemType",
+        "InventoryItem.InvalidReceiptPrice",
+        "InventoryItem.InvalidToolPrice",
+        "InventoryItem.InvalidToolQuantity",
+        "InventoryItem.InvalidTransition",
+        "InventoryItem.ItemNameRequired",
+        "InventoryItem.NegativePhysicalCount",
+        "InventoryItem.NotFound",
+        "InventoryItem.UnitCannotBeChanged",
+        // Domain - MemberOrchard (8)
+        "MemberOrchard.AlreadyActive",
+        "MemberOrchard.AlreadyHasOwner",
+        "MemberOrchard.AlreadyInactive",
+        "MemberOrchard.InvalidBoundaryGeometry",
+        "MemberOrchard.InvalidBoundarySrid",
+        "MemberOrchard.InvalidOwnerId",
+        "MemberOrchard.NotFound",
+        "MemberOrchard.ReasonRequired",
+        // Domain - OperationalExpense (4)
+        "OperationalExpense.CategoryRequired",
+        "OperationalExpense.DeferredTargetNotSupported",
+        "OperationalExpense.InvalidAmount",
+        "OperationalExpense.NotFound",
+        // Domain - Plant (15)
+        "Plant.ActivePlantAlreadyExistsAtPosition",
+        "Plant.AlreadyActive",
+        "Plant.CannotChangeTerminalPlant",
+        "Plant.CannotEndNonActivePlant",
+        "Plant.InvalidLifecycleStatus",
+        "Plant.InvalidReplacementTerminalStatus",
+        "Plant.InvalidTerminalStatus",
+        "Plant.NotFound",
+        "Plant.OpenTasksNotConfirmed",
+        "Plant.PlantingDateInFuture",
+        "Plant.ReplacementPlantingDateBeforeOldPlantEffectiveDate",
+        "Plant.StatusDateBeforePlanting",
+        "Plant.StatusEffectiveDateBeforePlantingDate",
+        "Plant.StatusEffectiveDateInFuture",
+        "Plant.StatusReasonRequired",
+        // Domain - PlantingRow (6)
+        "PlantingRow.CannotDeleteWithPositions",
+        "PlantingRow.InsufficientPoints",
+        "PlantingRow.InvalidGeometry",
+        "PlantingRow.InvalidSrid",
+        "PlantingRow.NotFound",
+        "PlantingRow.NotWithinZonePolygon",
+        // Domain - PlantPosition (6)
+        "PlantPosition.CannotRegenerateWithPlants",
+        "PlantPosition.InvalidCoordinates",
+        "PlantPosition.InvalidPositionCode",
+        "PlantPosition.InvalidSrid",
+        "PlantPosition.NotFound",
+        "PlantPosition.NotWithinZonePolygon",
+        // Domain - Unit (3)
+        "Unit.AlreadyActive",
+        "Unit.AlreadyInactive",
+        "Unit.NotFound",
+        // Domain - User (9)
         "User.AccountLocked",
         "User.AccountLockedTemporarily",
         "User.CannotDeactivateSelf",
         "User.CannotDeleteSelf",
+        "User.EmailAlreadyExists",
+        "User.InvalidCredentials",
         "User.InvalidCurrentPassword",
-        "Auth.InvalidRefreshToken",
-        "Auth.RefreshTokenReused",
-        "Common.ConcurrencyConflict",
-        "Common.UniqueConstraintViolation",
-
-        // Domain - Phase 1 Master Data & Orchards (20)
-        "MemberOrchard.NotFound",
-        "MemberOrchard.AlreadyHasOwner",
-        "MemberOrchard.InvalidBoundaryGeometry",
-        "MemberOrchard.InvalidBoundarySrid",
-        "MemberOrchard.AlreadyInactive",
-        "MemberOrchard.AlreadyActive",
-        "MemberOrchard.ReasonRequired",
-        "MemberOrchard.InvalidOwnerId",
-        "FruitType.NotFound",
-        "FruitType.AlreadyInactive",
-        "FruitType.AlreadyActive",
-        "Variety.NotFound",
-        "Variety.AlreadyInactive",
+        "User.NotFound",
+        "User.UsernameAlreadyExists",
+        // Domain - Variety (3)
         "Variety.AlreadyActive",
-        "Unit.NotFound",
-        "Unit.AlreadyInactive",
-        "Unit.AlreadyActive",
-        "InputProduct.NotFound",
-        "InputProduct.AlreadyInactive",
-        "InputProduct.AlreadyActive",
-
-        // Application (34)
-        "Common.ValidationFailed",
-        "Common.Validation",
+        "Variety.AlreadyInactive",
+        "Variety.NotFound",
+        // Domain - VarietyLifecycle (11)
+        "VarietyLifecycle.CareTypeRequired",
+        "VarietyLifecycle.CrossOrchardInventoryItem",
+        "VarietyLifecycle.DuplicateStageOrder",
+        "VarietyLifecycle.InvalidDefaultQuantity",
+        "VarietyLifecycle.InvalidRecurrenceRule",
+        "VarietyLifecycle.InvalidStageOrder",
+        "VarietyLifecycle.InvalidVersion",
+        "VarietyLifecycle.NotFound",
+        "VarietyLifecycle.SeasonalStagesRequired",
+        "VarietyLifecycle.StageNameRequired",
+        "VarietyLifecycle.StagesRequired",
+        // Domain - Zone (7)
+        "Zone.CannotDeleteWithRows",
+        "Zone.DoesNotContainAllPlantingRows",
+        "Zone.InvalidGeometry",
+        "Zone.InvalidSrid",
+        "Zone.NotFound",
+        "Zone.NotWithinOrchardBoundary",
+        "Zone.OverlapsWithExistingZone",
+        // Application - Auth (1)
+        "Auth.RefreshToken.Required",
+        // Application - Common (5)
         "Common.PageNumber.OutOfRange",
         "Common.PageSize.OutOfRange",
         "Common.SearchTerm.TooLong",
-        "Auth.RefreshToken.Required",
-        "User.Username.Required",
-        "User.Username.TooShort",
-        "User.Username.TooLong",
-        "User.Username.InvalidFormat",
-        "User.Email.Required",
+        "Common.Validation",
+        "Common.ValidationFailed",
+        // Application - Plant (7)
+        "Plant.EffectiveDate.OutOfRange",
+        "Plant.EffectiveDate.Required",
+        "Plant.PlantId.Required",
+        "Plant.Reason.Required",
+        "Plant.Reason.TooLong",
+        "Plant.Status.InvalidValue",
+        "Plant.Status.Required",
+        // Application - User (28)
+        "User.CurrentPassword.Required",
         "User.Email.InvalidFormat",
+        "User.Email.Required",
         "User.Email.TooLong",
-        "User.Password.Required",
-        "User.Password.TooShort",
-        "User.Password.MissingUppercase",
-        "User.Password.MissingLowercase",
-        "User.Password.MissingDigit",
-        "User.Password.MissingSpecialChar",
         "User.FullName.Required",
         "User.FullName.TooLong",
-        "User.PhoneNumber.TooLong",
-        "User.PhoneNumber.InvalidFormat",
-        "User.OrchardId.Required",
-        "User.CurrentPassword.Required",
-        "User.NewPassword.Required",
-        "User.NewPassword.TooShort",
-        "User.NewPassword.MissingUppercase",
-        "User.NewPassword.MissingLowercase",
-        "User.NewPassword.MissingDigit",
-        "User.NewPassword.MissingSpecialChar",
-        "User.NewPassword.SameAsCurrent",
         "User.Id.Required",
         "User.IsActive.Required",
-
-        // Api (10)
-        "Common.InvalidJsonFormat",
-        "Common.InvalidInputType",
-        "Common.InvalidInput",
-        "Common.UnexpectedError",
-        "Auth.Unauthorized",
+        "User.NewPassword.MissingDigit",
+        "User.NewPassword.MissingLowercase",
+        "User.NewPassword.MissingSpecialChar",
+        "User.NewPassword.MissingUppercase",
+        "User.NewPassword.Required",
+        "User.NewPassword.SameAsCurrent",
+        "User.NewPassword.TooShort",
+        "User.OrchardId.Required",
+        "User.Password.MissingDigit",
+        "User.Password.MissingLowercase",
+        "User.Password.MissingSpecialChar",
+        "User.Password.MissingUppercase",
+        "User.Password.Required",
+        "User.Password.TooShort",
+        "User.PhoneNumber.InvalidFormat",
+        "User.PhoneNumber.TooLong",
+        "User.Username.InvalidFormat",
+        "User.Username.Required",
+        "User.Username.TooLong",
+        "User.Username.TooShort",
+        // Api - Auth (2)
         "Auth.Forbidden",
+        "Auth.Unauthorized",
+        // Api - Common (8)
         "Common.EndpointNotFound",
+        "Common.InvalidInput",
+        "Common.InvalidInputType",
+        "Common.InvalidJsonFormat",
         "Common.MethodNotAllowed",
-        "Common.UnsupportedMediaType",
-        "Common.TooManyRequests"
+        "Common.TooManyRequests",
+        "Common.UnexpectedError",
+        "Common.UnsupportedMediaType"
     ];
 
     private static readonly string[] ExpectedProfiles =
@@ -113,7 +214,7 @@ public class OpenApiDiskArtifactTests
         "global-unhandled-exception"
     ];
 
-    private static readonly Dictionary<string, (string Method, string Path, bool HasBody)> Expected11Operations = new(StringComparer.Ordinal)
+    private static readonly Dictionary<string, (string Method, string Path, bool HasBody)> Expected12Operations = new(StringComparer.Ordinal)
     {
         ["Users_CreateOrchardOwner"] = ("post", "/api/users/orchard-owners", true),
         ["Auth_Login"] = ("post", "/api/auth/login", true),
@@ -125,7 +226,8 @@ public class OpenApiDiskArtifactTests
         ["Users_GetUsers"] = ("get", "/api/users", false),
         ["Users_GetUserById"] = ("get", "/api/users/{id}", false),
         ["Users_UpdateStatus"] = ("put", "/api/users/{id}/status", true),
-        ["Users_DeleteUser"] = ("delete", "/api/users/{id}", false)
+        ["Users_DeleteUser"] = ("delete", "/api/users/{id}", false),
+        ["Plants_ChangeStatus"] = ("put", "/api/plants/{id}/status", true)
     };
 
     private static readonly Dictionary<string, Dictionary<int, string[]>> ExpectedAppliedProfiles = new(StringComparer.Ordinal)
@@ -214,6 +316,15 @@ public class OpenApiDiskArtifactTests
             [403] = ["common-authz-forbid"],
             [404] = [],
             [409] = ["common-uow-concurrency"]
+        },
+        ["Plants_ChangeStatus"] = new()
+        {
+            [400] = ["common-model-binding-body", "common-validation-behaviour"],
+            [401] = ["common-auth-challenge"],
+            [403] = ["common-authz-forbid"],
+            [404] = [],
+            [409] = ["common-uow-concurrency"],
+            [415] = ["common-content-negotiation"]
         }
     };
 
@@ -545,6 +656,48 @@ public class OpenApiDiskArtifactTests
             [
                 ("Common.ConcurrencyConflict", "errorCode", "profile", null)
             ]
+        },
+        ["Plants_ChangeStatus"] = new()
+        {
+            [400] =
+            [
+                ("Common.ValidationFailed", "errorCode", "profile", null),
+                ("Common.InvalidJsonFormat", "validationErrorItem", "profile", null),
+                ("Common.InvalidInputType", "validationErrorItem", "profile", null),
+                ("Common.InvalidInput", "validationErrorItem", "profile", null),
+                ("Common.Validation", "validationErrorItem", "profile", null),
+                ("Plant.PlantId.Required", "validationErrorItem", "operation", null),
+                ("Plant.Status.Required", "validationErrorItem", "operation", null),
+                ("Plant.Status.InvalidValue", "validationErrorItem", "operation", null),
+                ("Plant.EffectiveDate.Required", "validationErrorItem", "operation", null),
+                ("Plant.EffectiveDate.OutOfRange", "validationErrorItem", "operation", null),
+                ("Plant.Reason.Required", "validationErrorItem", "operation", null),
+                ("Plant.Reason.TooLong", "validationErrorItem", "operation", null),
+                ("Plant.StatusEffectiveDateInFuture", "both", "operation", "The Vietnam calendar day advanced between validation and the status change, making the effective date a future date.")
+            ],
+            [401] =
+            [
+                ("Auth.Unauthorized", "errorCode", "profile", null)
+            ],
+            [403] =
+            [
+                ("Auth.Forbidden", "errorCode", "profile", null)
+            ],
+            [404] =
+            [
+                ("Plant.NotFound", "errorCode", "operation", "The plant does not exist or belongs to an orchard not owned by the current Orchard Owner.")
+            ],
+            [409] =
+            [
+                ("Common.ConcurrencyConflict", "errorCode", "profile", null),
+                ("Plant.OpenTasksNotConfirmed", "errorCode", "operation", "Open Care or Corrective Tasks target the plant and confirmOpenTasks is not true; the response carries openTasks."),
+                ("Plant.StatusDateBeforePlanting", "errorCode", "operation", "The effective date is earlier than the planting date of the plant."),
+                ("Plant.CannotChangeTerminalPlant", "errorCode", "operation", "The plant is already Dead, Removed or Ended.")
+            ],
+            [415] =
+            [
+                ("Common.UnsupportedMediaType", "errorCode", "profile", null)
+            ]
         }
     };
 
@@ -590,7 +743,7 @@ public class OpenApiDiskArtifactTests
     }
 
     [Test]
-    public void RootErrorCatalog_MustDeclare_Exact77Codes_And_11Profiles()
+    public void RootErrorCatalog_MustDeclare_Exact163Codes_And_11Profiles()
     {
         using var doc = LoadDiskArtifact();
         var root = doc.RootElement;
@@ -606,10 +759,10 @@ public class OpenApiDiskArtifactTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(codeProperties, Has.Count.EqualTo(77),
-                "Root x-error-catalog.codes must contain exactly 77 unique error codes.");
+            Assert.That(codeProperties, Has.Count.EqualTo(163),
+                "Root x-error-catalog.codes must contain exactly 163 unique error codes.");
 
-            foreach (var expectedCode in Expected77Codes)
+            foreach (var expectedCode in Expected163Codes)
             {
                 Assert.That(codeProperties, Does.Contain(expectedCode),
                     $"Catalog must declare code '{expectedCode}'.");
@@ -680,8 +833,8 @@ public class OpenApiDiskArtifactTests
         var codes = doc.RootElement.GetProperty("x-error-catalog").GetProperty("codes");
 
         var authoritativeCodes = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
-        Assert.That(authoritativeCodes, Has.Count.EqualTo(77),
-            "Authoritative catalog discovery must return exactly 77 codes.");
+        Assert.That(authoritativeCodes, Has.Count.EqualTo(163),
+            "Authoritative catalog discovery must return exactly 163 codes.");
 
         // 1. Every code must match its authoritative metadata definition field by field
         Assert.Multiple(() =>
@@ -757,14 +910,14 @@ public class OpenApiDiskArtifactTests
     }
 
     [Test]
-    public void All11Operations_MustDeclareCorrectStatusResponses_And_7BodyEndpointsMustHave415()
+    public void All12Operations_MustDeclareCorrectStatusResponses_And_8BodyEndpointsMustHave415()
     {
         using var doc = LoadDiskArtifact();
         var paths = doc.RootElement.GetProperty("paths");
 
         var body415Count = 0;
 
-        foreach (var (opId, spec) in Expected11Operations)
+        foreach (var (opId, spec) in Expected12Operations)
         {
             Assert.That(paths.TryGetProperty(spec.Path, out var pathItem), Is.True,
                 $"Path '{spec.Path}' must exist in openapi.json.");
@@ -799,7 +952,7 @@ public class OpenApiDiskArtifactTests
             }
         }
 
-        Assert.That(body415Count, Is.EqualTo(7), "Exactly 7 body endpoints must declare HTTP 415 response.");
+        Assert.That(body415Count, Is.EqualTo(8), "Exactly 8 body endpoints must declare HTTP 415 response.");
     }
 
     [Test]
@@ -811,7 +964,7 @@ public class OpenApiDiskArtifactTests
 
         foreach (var (opId, expectedStatuses) in IndependentExpectedOracle)
         {
-            var spec = Expected11Operations[opId];
+            var spec = Expected12Operations[opId];
             var operation = paths.GetProperty(spec.Path).GetProperty(spec.Method);
             var responses = operation.GetProperty("responses");
 
@@ -883,7 +1036,7 @@ public class OpenApiDiskArtifactTests
 
         foreach (var (opId, expectedStatuses) in IndependentExpectedOracle)
         {
-            var spec = Expected11Operations[opId];
+            var spec = Expected12Operations[opId];
             var operation = paths.GetProperty(spec.Path).GetProperty(spec.Method);
             var responses = operation.GetProperty("responses");
 
@@ -1173,11 +1326,11 @@ public class OpenApiDiskArtifactTests
             }
         });
 
-        // 2. Verify all 11 operations responses, rendered descriptions, x-applied-profiles, and x-error-codes match
+        // 2. Verify all 12 operations responses, rendered descriptions, x-applied-profiles, and x-error-codes match
         var inMemPaths = inMemoryRoot.GetProperty("paths");
         var onDiskPaths = onDiskRoot.GetProperty("paths");
 
-        foreach (var (opId, spec) in Expected11Operations)
+        foreach (var (opId, spec) in Expected12Operations)
         {
             var inMemOp = inMemPaths.GetProperty(spec.Path).GetProperty(spec.Method);
             var onDiskOp = onDiskPaths.GetProperty(spec.Path).GetProperty(spec.Method);

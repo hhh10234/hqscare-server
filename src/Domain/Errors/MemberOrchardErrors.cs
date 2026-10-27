@@ -4,6 +4,15 @@ namespace HQSCare.Domain.Errors;
 
 public static class MemberOrchardErrors
 {
+    [ErrorMetadata(
+        Description = "The orchard code already exists.",
+        Conditions = "Registering a member orchard with a normalized code that is already in use.",
+        Distinctions = "Distinct from invalid input and owner assignment conflicts.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error CodeAlreadyExists =
+        Error.Conflict("MemberOrchard.CodeAlreadyExists", "The orchard code already exists.");
+
     public const string NotFoundCode = "MemberOrchard.NotFound";
 
     [ErrorMetadata(NotFoundCode,

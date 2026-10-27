@@ -129,21 +129,12 @@ public class MemberOrchardTests
     }
 
     [Test]
-    public void MemberOrchard_StatusLifecycle_DeactivateAndActivate_RequiresReasonAndValidatesState()
+    public void MemberOrchard_StatusLifecycle_DeactivateAndActivate_WithoutReason_ValidatesState()
     {
         var orchard = MemberOrchard.Create("VO-006", "Vườn Chanh", "Long An");
 
-        // Reason required
-        var emptyReasonResult = orchard.Deactivate("   ");
-        Assert.Multiple(() =>
-        {
-            Assert.That(emptyReasonResult.IsFailure, Is.True);
-            Assert.That(emptyReasonResult.Error.Code, Is.EqualTo(MemberOrchardErrors.ReasonRequired.Code));
-            Assert.That(orchard.Status, Is.EqualTo(OrchardStatus.Active));
-        });
-
         // Deactivate success
-        var deactResult = orchard.Deactivate("Seasonal winter pause");
+        var deactResult = orchard.Deactivate();
         Assert.Multiple(() =>
         {
             Assert.That(deactResult.IsSuccess, Is.True);
@@ -151,7 +142,7 @@ public class MemberOrchardTests
         });
 
         // Already inactive
-        var alreadyInactiveResult = orchard.Deactivate("Another pause");
+        var alreadyInactiveResult = orchard.Deactivate();
         Assert.Multiple(() =>
         {
             Assert.That(alreadyInactiveResult.IsFailure, Is.True);
@@ -159,7 +150,7 @@ public class MemberOrchardTests
         });
 
         // Activate success
-        var actResult = orchard.Activate("Resuming spring season");
+        var actResult = orchard.Activate();
         Assert.Multiple(() =>
         {
             Assert.That(actResult.IsSuccess, Is.True);
@@ -167,7 +158,7 @@ public class MemberOrchardTests
         });
 
         // Already active
-        var alreadyActiveResult = orchard.Activate("Resuming again");
+        var alreadyActiveResult = orchard.Activate();
         Assert.Multiple(() =>
         {
             Assert.That(alreadyActiveResult.IsFailure, Is.True);

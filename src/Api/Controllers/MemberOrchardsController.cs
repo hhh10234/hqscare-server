@@ -1,0 +1,80 @@
+using HQSCare.Application.Features.MemberOrchards.Commands.RegisterMemberOrchard;
+using HQSCare.Application.Features.MemberOrchards.Commands.UpdateMemberOrchardInformation;
+using HQSCare.Application.Features.MemberOrchards.Commands.UpdateMemberOrchardStatus;
+using HQSCare.Application.Features.MemberOrchards.DTOs;
+using HQSCare.Application.Features.MemberOrchards.Queries.GetMemberOrchardById;
+using HQSCare.Domain.Constants;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace HQSCare.Api.Controllers;
+
+[Authorize(Roles = Roles.CooperativeRepresentative)]
+public sealed class MemberOrchardsController : ApiControllerBase
+{
+    [HttpGet("~/api/member-orchards/{id:guid}")]
+    [ProducesResponseType(typeof(MemberOrchardDetailDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetMemberOrchardByIdAsync(
+        [FromRoute] Guid id, CancellationToken cancellationToken)
+    {
+        var result = await Sender.Send(new GetMemberOrchardByIdQuery(id), cancellationToken);
+        return HandleResult(result);
+    }
+
+    [HttpPut("~/api/member-orchards/{id:guid}")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status415UnsupportedMediaType)]
+    public async Task<IActionResult> UpdateInformationAsync(
+        [FromRoute] Guid id,
+        [FromBody] UpdateMemberOrchardInformationRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await Sender.Send(new UpdateMemberOrchardInformationCommand(
+            id, request.OrchardName, request.Address, request.ApproximateArea,
+            request.ContactInformation, request.RowVersion), cancellationToken);
+        return HandleResult(result);
+    }
+
+    [HttpPut("~/api/member-orchards/{id:guid}/status")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status415UnsupportedMediaType)]
+    public async Task<IActionResult> UpdateStatusAsync(
+        [FromRoute] Guid id,
+        [FromBody] UpdateMemberOrchardStatusRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await Sender.Send(
+            new UpdateMemberOrchardStatusCommand(id, request.IsActive, request.RowVersion),
+            cancellationToken);
+        return HandleResult(result);
+    }
+
+    [HttpPost("~/api/member-orchards-register")]
+    [ProducesResponseType(typeof(RegisterMemberOrchardResponseDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status415UnsupportedMediaType)]
+    public async Task<IActionResult> RegisterMemberOrchardAsync(
+        [FromBody] RegisterMemberOrchardCommand command,
+        CancellationToken cancellationToken)
+    {
+        var result = await Sender.Send(command, cancellationToken);
+        return HandleCreatedResult(result);
+    }
+}

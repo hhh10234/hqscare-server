@@ -23,6 +23,119 @@ public sealed class OpenApiErrorMappingRegistry
 
     private void RegisterAll()
     {
+        ForAction<MemberOrchardsController>(
+            nameof(MemberOrchardsController.GetMemberOrchardByIdAsync),
+            expectedOperationId: "MemberOrchards_GetMemberOrchardById",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    MemberOrchardValidationCodes.IdRequired);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    MemberOrchardErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The target member orchard does not exist.");
+            });
+
+        ForAction<MemberOrchardsController>(
+            nameof(MemberOrchardsController.UpdateInformationAsync),
+            expectedOperationId: "MemberOrchards_UpdateInformation",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    MemberOrchardValidationCodes.IdRequired,
+                    MemberOrchardValidationCodes.RowVersionRequired,
+                    MemberOrchardValidationCodes.RowVersionInvalidFormat,
+                    MemberOrchardValidationCodes.OrchardNameRequired,
+                    MemberOrchardValidationCodes.OrchardNameTooLong,
+                    MemberOrchardValidationCodes.AddressRequired,
+                    MemberOrchardValidationCodes.AddressTooLong,
+                    MemberOrchardValidationCodes.ApproximateAreaOutOfRange,
+                    MemberOrchardValidationCodes.ContactInformationTooLong);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    MemberOrchardErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The target member orchard does not exist.");
+            });
+
+        ForAction<MemberOrchardsController>(
+            nameof(MemberOrchardsController.UpdateStatusAsync),
+            expectedOperationId: "MemberOrchards_UpdateStatus",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    MemberOrchardValidationCodes.IdRequired,
+                    MemberOrchardValidationCodes.RowVersionRequired,
+                    MemberOrchardValidationCodes.RowVersionInvalidFormat,
+                    MemberOrchardValidationCodes.IsActiveRequired);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    MemberOrchardErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The target member orchard does not exist.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    MemberOrchardErrors.AlreadyActive.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The requested orchard status is already set.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    MemberOrchardErrors.AlreadyInactive.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The requested orchard status is already set.");
+            });
+
+        ForAction<MemberOrchardsController>(
+            nameof(MemberOrchardsController.RegisterMemberOrchardAsync),
+            expectedOperationId: "MemberOrchards_RegisterMemberOrchard",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-unique-constraint");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    MemberOrchardValidationCodes.OrchardCodeRequired,
+                    MemberOrchardValidationCodes.OrchardCodeTooLong,
+                    MemberOrchardValidationCodes.OrchardNameRequired,
+                    MemberOrchardValidationCodes.OrchardNameTooLong,
+                    MemberOrchardValidationCodes.AddressRequired,
+                    MemberOrchardValidationCodes.AddressTooLong,
+                    MemberOrchardValidationCodes.ApproximateAreaOutOfRange,
+                    MemberOrchardValidationCodes.ContactInformationTooLong);
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    MemberOrchardErrors.CodeAlreadyExists.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The normalized orchard code is already in use.");
+            });
+
         // 1. Users_CreateOrchardOwner
         ForAction<UsersController>(
             nameof(UsersController.CreateOrchardOwnerAsync),

@@ -1,4 +1,5 @@
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Features.MemberOrchards;
 using HQSCare.Application.Features.Users;
 using HQSCare.Domain.Repositories;
 using HQSCare.Infrastructure.Authentication;
@@ -62,6 +63,8 @@ public static class DependencyInjection
         services.AddScoped<IUserRepository>(sp => sp.GetRequiredService<UserRepository>());
         services.AddScoped<IUserQueries>(sp => sp.GetRequiredService<UserRepository>());
         services.AddScoped<IMemberOrchardRepository, MemberOrchardRepository>();
+        services.AddScoped<IMemberOrchardQueries, MemberOrchardQueries>();
+        services.AddScoped<IChangeHistoryRepository, ChangeHistoryRepository>();
         services.AddScoped<IZoneRepository, ZoneRepository>();
         services.AddScoped<IPlantRepository, PlantRepository>();
         services.AddScoped<IInventoryItemRepository, InventoryItemRepository>();

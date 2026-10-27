@@ -415,6 +415,16 @@ public class CreateOrchardOwnerIntegrationTests
         ConcurrencyBarrierState barrierState)
         : IMemberOrchardRepository
     {
+        public Task<MemberOrchard?> GetForUpdateAsync(
+            Guid id, byte[] originalRowVersion, CancellationToken ct = default)
+            => inner.GetForUpdateAsync(id, originalRowVersion, ct);
+
+        public Task<bool> ExistsByCodeAsync(string normalizedCode, CancellationToken ct = default)
+            => inner.ExistsByCodeAsync(normalizedCode, ct);
+
+        public Task AddAsync(MemberOrchard orchard, CancellationToken ct = default)
+            => inner.AddAsync(orchard, ct);
+
         public async Task<MemberOrchard?> GetByIdAsync(Guid id, CancellationToken ct = default)
         {
             var orchard = await inner.GetByIdAsync(id, ct);

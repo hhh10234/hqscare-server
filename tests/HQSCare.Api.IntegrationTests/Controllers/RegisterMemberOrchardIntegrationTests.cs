@@ -1,0 +1,266 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using HQSCare.Api.IntegrationTests.Common;
+using HQSCare.Application.Features.MemberOrchards.Commands.RegisterMemberOrchard;
+using HQSCare.Domain.Entities;
+using HQSCare.Domain.Enums;
+using HQSCare.Domain.Repositories;
+using HQSCare.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using NUnit.Framework;
+
+namespace HQSCare.Api.IntegrationTests.Controllers;
+
+[TestFixture]
+public class RegisterMemberOrchardIntegrationTests
+{
+    private const string Endpoint = "/api/member-orchards-register";
+    private CustomWebApplicationFactory _factory = null!;
+    private HttpClient _client = null!;
+
+    [OneTimeSetUp]
+    public void OneTimeSetUp() => _factory = new CustomWebApplicationFactory();
+
+    [SetUp]
+    public void SetUp() => _client = _factory.CreateClient();
+
+    [TearDown]
+    public void TearDown() => _client.Dispose();
+
+    [OneTimeTearDown]
+    public void OneTimeTearDown() => _factory.Dispose();
+
+    private static RegisterMemberOrchardCommand CreateCommand() =>
+        new($"REG_{Guid.NewGuid():N}", " Test Orchard ", " Test Address ", 1250.1234m, " ");
+
+    private async Task AuthenticateRepresentativeAsync()
+    {
+        var token = await _client.GetAdminTokenAsync(_factory);
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+    }
+
+    [Test]
+    public async Task Register_WhenValid_PersistsUnassignedOrchardAndActorHistory()
+    {
+        await AuthenticateRepresentativeAsync();
+        var command = CreateCommand();
+
+        using var response = await _client.PostAsJsonAsync(Endpoint, command);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var orchardId = body.RootElement.GetProperty("id").GetGuid();
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var orchard = await db.MemberOrchards.AsNoTracking().SingleAsync(o => o.Id == orchardId);
+        var history = await db.ChangeHistories.AsNoTracking()
+            .SingleAsync(h => h.EntityType == nameof(MemberOrchard) && h.EntityId == orchardId);
+        var representative = await db.Users.AsNoTracking()
+            .SingleAsync(u => u.Username == _factory.SeedAdminUsername);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(orchard.OrchardCode, Is.EqualTo(command.OrchardCode.ToUpperInvariant()));
+            Assert.That(orchard.OrchardName, Is.EqualTo("Test Orchard"));
+            Assert.That(orchard.Address, Is.EqualTo("Test Address"));
+            Assert.That(orchard.ApproximateArea, Is.EqualTo(command.ApproximateArea));
+            Assert.That(orchard.ContactInformation, Is.Null);
+            Assert.That(orchard.OwnerId, Is.Null);
+            Assert.That(orchard.Boundary, Is.Null);
+            Assert.That(orchard.Status, Is.EqualTo(OrchardStatus.Active));
+            Assert.That(history.Action, Is.EqualTo("Create"));
+            Assert.That(history.ChangedBy, Is.EqualTo(representative.Id));
+            Assert.That(history.ActorType, Is.EqualTo(ActorType.User));
+            Assert.That(history.ChangedAt.Offset, Is.EqualTo(TimeSpan.Zero));
+            Assert.That(body.RootElement.GetProperty("status").GetString(), Is.EqualTo("Active"));
+        });
+    }
+
+    [Test]
+    public async Task Register_WhenCodeAlreadyExists_Returns409WithoutExtraHistory()
+    {
+        await AuthenticateRepresentativeAsync();
+        var command = CreateCommand();
+        using var first = await _client.PostAsJsonAsync(Endpoint, command);
+        Assert.That(first.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+
+        using var duplicate = await _client.PostAsJsonAsync(
+            Endpoint, command with { OrchardCode = $" {command.OrchardCode.ToLowerInvariant()} " });
+
+        Assert.That(duplicate.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+        using var problem = JsonDocument.Parse(await duplicate.Content.ReadAsStringAsync());
+        Assert.That(problem.RootElement.GetProperty("errorCode").GetString(),
+            Is.EqualTo("MemberOrchard.CodeAlreadyExists"));
+        var normalizedCode = MemberOrchard.NormalizeCode(command.OrchardCode);
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var orchard = await db.MemberOrchards.AsNoTracking()
+            .SingleAsync(o => o.OrchardCode == normalizedCode);
+        Assert.That(await db.ChangeHistories.CountAsync(
+            h => h.EntityType == nameof(MemberOrchard) && h.EntityId == orchard.Id), Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task Register_WhenAnonymous_Returns401()
+    {
+        using var response = await _client.PostAsJsonAsync(Endpoint, CreateCommand());
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+    }
+
+    [Test]
+    public async Task Register_WhenOrchardOwner_Returns403()
+    {
+        var user = await _client.RegisterAndLoginUserAsync(_factory);
+        _client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", user.Auth.AccessToken);
+
+        using var response = await _client.PostAsJsonAsync(Endpoint, CreateCommand());
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+    }
+
+    [Test]
+    public async Task Register_WhenRequiredFieldsMissing_ReturnsValidationProblem()
+    {
+        await AuthenticateRepresentativeAsync();
+
+        using var response = await _client.PostAsJsonAsync(Endpoint, new { });
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(response.Content.Headers.ContentType?.MediaType, Is.EqualTo("application/problem+json"));
+        using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var codes = problem.RootElement.GetProperty("validationErrors").EnumerateArray()
+            .Select(e => e.GetProperty("code").GetString()).ToArray();
+        string[] expectedCodes =
+        [
+            "MemberOrchard.OrchardCode.Required",
+            "MemberOrchard.OrchardName.Required",
+            "MemberOrchard.Address.Required"
+        ];
+        Assert.That(codes, Is.EquivalentTo(expectedCodes));
+    }
+
+    [Test]
+    public async Task Register_WhenHistoryInsertFails_RollsBackOrchard()
+    {
+        using var factory = _factory.WithWebHostBuilder(builder =>
+            builder.ConfigureServices(services =>
+                services.Replace(ServiceDescriptor.Scoped<IChangeHistoryRepository, InvalidActorHistoryRepository>())));
+        using var client = factory.CreateClient();
+        var token = await client.GetAdminTokenAsync(_factory);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var command = CreateCommand();
+
+        using var response = await client.PostAsJsonAsync(Endpoint, command);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.InternalServerError));
+        var normalizedCode = MemberOrchard.NormalizeCode(command.OrchardCode);
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.That(await db.MemberOrchards.AnyAsync(
+            o => o.OrchardCode == normalizedCode), Is.False);
+    }
+
+    [Test]
+    public async Task Register_WhenConcurrentCodeCollision_PersistsOnlyOneOrchardAndHistory()
+    {
+        var gate = new RegistrationGate();
+        using var factory = _factory.WithWebHostBuilder(builder =>
+            builder.ConfigureServices(services =>
+            {
+                var descriptor = services.Single(s => s.ServiceType == typeof(IMemberOrchardRepository));
+                services.Replace(ServiceDescriptor.Scoped<IMemberOrchardRepository>(provider =>
+                {
+                    var inner = (IMemberOrchardRepository)ActivatorUtilities.CreateInstance(
+                        provider, descriptor.ImplementationType!);
+                    return new GatedOrchardRepository(inner, gate);
+                }));
+            }));
+        using var firstClient = factory.CreateClient();
+        using var secondClient = factory.CreateClient();
+        var token = await firstClient.GetAdminTokenAsync(_factory);
+        firstClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        secondClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var command = CreateCommand();
+
+        Task<HttpResponseMessage>[] requests =
+        [
+            firstClient.PostAsJsonAsync(Endpoint, command),
+            secondClient.PostAsJsonAsync(Endpoint, command)
+        ];
+        var responses = await Task.WhenAll(requests);
+        using var firstResponse = responses[0];
+        using var secondResponse = responses[1];
+
+        HttpStatusCode[] expectedStatuses = [HttpStatusCode.Created, HttpStatusCode.Conflict];
+        Assert.That(responses.Select(r => r.StatusCode), Is.EquivalentTo(expectedStatuses));
+        var conflict = responses.Single(r => r.StatusCode == HttpStatusCode.Conflict);
+        using var problem = JsonDocument.Parse(await conflict.Content.ReadAsStringAsync());
+        Assert.That(problem.RootElement.GetProperty("errorCode").GetString(),
+            Is.EqualTo("Common.UniqueConstraintViolation"));
+        var normalizedCode = MemberOrchard.NormalizeCode(command.OrchardCode);
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var orchard = await db.MemberOrchards.AsNoTracking()
+            .SingleAsync(o => o.OrchardCode == normalizedCode);
+        Assert.That(await db.ChangeHistories.CountAsync(
+            h => h.EntityType == nameof(MemberOrchard) &&
+                 h.NewValues != null && EF.Functions.Like(h.NewValues, $"%{command.OrchardCode}%")), Is.EqualTo(1));
+        Assert.That(await db.ChangeHistories.CountAsync(h => h.EntityId == orchard.Id), Is.EqualTo(1));
+    }
+
+    private sealed class RegistrationGate
+    {
+        private readonly TaskCompletionSource _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _arrivals;
+
+        public async Task WaitAsync(CancellationToken ct)
+        {
+            if (Interlocked.Increment(ref _arrivals) == 2)
+            {
+                _ready.SetResult();
+            }
+
+            await _ready.Task.WaitAsync(TimeSpan.FromSeconds(10), ct);
+        }
+    }
+
+    private sealed class GatedOrchardRepository(
+        IMemberOrchardRepository inner,
+        RegistrationGate gate) : IMemberOrchardRepository
+    {
+        public Task<MemberOrchard?> GetForUpdateAsync(
+            Guid id, byte[] originalRowVersion, CancellationToken ct = default)
+            => inner.GetForUpdateAsync(id, originalRowVersion, ct);
+
+        public Task<MemberOrchard?> GetByIdAsync(Guid id, CancellationToken ct = default)
+            => inner.GetByIdAsync(id, ct);
+
+        public Task AddAsync(MemberOrchard orchard, CancellationToken ct = default)
+            => inner.AddAsync(orchard, ct);
+
+        public async Task<bool> ExistsByCodeAsync(string normalizedCode, CancellationToken ct = default)
+        {
+            var exists = await inner.ExistsByCodeAsync(normalizedCode, ct);
+            await gate.WaitAsync(ct);
+            return exists;
+        }
+    }
+
+    private sealed class InvalidActorHistoryRepository(ApplicationDbContext context)
+        : IChangeHistoryRepository
+    {
+        public async Task AddAsync(ChangeHistory history, CancellationToken ct = default)
+        {
+            var invalidHistory = ChangeHistory.Create(
+                history.EntityType, history.EntityId, history.Action,
+                history.ChangedFields, history.OldValues, history.NewValues,
+                history.Reason, Guid.NewGuid(), history.ActorType, history.ChangedAt);
+            await context.ChangeHistories.AddAsync(invalidHistory, ct);
+        }
+    }
+}

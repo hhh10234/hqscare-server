@@ -219,9 +219,8 @@ public class SeedAdminIntegrationTests
     [Test]
     public async Task SeedAsync_WhenAdminSeededSuccessfully_LogsMaskedEmailAndDoesNotContainRawEmail()
     {
-        // Arrange: fresh isolated database to ensure no admin exists yet
-        var uniqueDbName = $"HQSCareDb_SeedLog_{Guid.NewGuid():N}_IntegrationTests";
-        var connStr = $"Server=localhost;Database={uniqueDbName};Trusted_Connection=True;MultipleActiveResultSets=true;TrustServerCertificate=True";
+        // Arrange: Use safe integration database inside an isolated transaction
+        var connStr = CustomWebApplicationFactory.DefaultIntegrationConnectionString;
         CustomWebApplicationFactory.AssertSafeIntegrationTestDatabase(connStr);
 
         var dbOptions = new DbContextOptionsBuilder<ApplicationDbContext>()
@@ -229,9 +228,12 @@ public class SeedAdminIntegrationTests
             .Options;
 
         await using var context = new ApplicationDbContext(dbOptions);
+        await using var transaction = await context.Database.BeginTransactionAsync();
         try
         {
-            await context.Database.MigrateAsync();
+            // Temporarily update any existing admin roles in transaction so hasAdmin evaluates to false
+            await context.Database.ExecuteSqlInterpolatedAsync(
+                $"UPDATE Users SET Role = 'TempNonAdmin' WHERE Role = {Roles.CooperativeRepresentative}");
 
             var testLogger = new TestLogger<ApplicationDbContextInitialiser>();
             const string rawEmail = "admin_seed_test@example.com";
@@ -263,7 +265,7 @@ public class SeedAdminIntegrationTests
         }
         finally
         {
-            await context.Database.EnsureDeletedAsync();
+            await transaction.RollbackAsync();
         }
     }
 

@@ -204,3 +204,119 @@ public sealed class FakeClientIpProvider(string clientIp = "127.0.0.1") : IClien
     public string ClientIp { get; set; } = clientIp;
 }
 
+public sealed class FakePasswordResetRepository : IPasswordResetRepository
+{
+    public List<PasswordResetCoordination> Coordinations { get; } = [];
+    public List<PasswordResetDelivery> Deliveries { get; } = [];
+
+    public Task<PasswordResetCoordination?> GetCoordinationByUserIdAsync(Guid userId, CancellationToken ct = default)
+    {
+        return Task.FromResult(Coordinations.FirstOrDefault(c => c.UserId == userId));
+    }
+
+    public Task AddCoordinationAsync(PasswordResetCoordination coordination, CancellationToken ct = default)
+    {
+        Coordinations.Add(coordination);
+        return Task.CompletedTask;
+    }
+
+    public Task AddDeliveryAsync(PasswordResetDelivery delivery, CancellationToken ct = default)
+    {
+        Deliveries.Add(delivery);
+        return Task.CompletedTask;
+    }
+
+    public Task<PasswordResetDelivery?> GetPendingOrExpiredLeaseDeliveryAsync(DateTimeOffset utcNow, CancellationToken ct = default)
+    {
+        return Task.FromResult(Deliveries.FirstOrDefault(d =>
+            d.Status == PasswordResetDeliveryStatus.Pending ||
+            (d.Status == PasswordResetDeliveryStatus.Claimed && d.LeaseExpiresAtUtc < utcNow)));
+    }
+
+    public Task<PasswordResetDelivery?> GetDeliveryByIdAsync(Guid deliveryId, CancellationToken ct = default)
+    {
+        return Task.FromResult(Deliveries.FirstOrDefault(d => d.Id == deliveryId));
+    }
+
+    public Task<int> PurgeDiscardedDeliveriesAsync(DateTimeOffset olderThanUtc, int batchSize, CancellationToken ct = default)
+    {
+        var toRemove = Deliveries
+            .Where(d => d.Status == PasswordResetDeliveryStatus.Discarded && d.CreatedAt < olderThanUtc)
+            .OrderBy(d => d.CreatedAt)
+            .Take(batchSize)
+            .ToList();
+
+        foreach (var item in toRemove)
+        {
+            Deliveries.Remove(item);
+        }
+
+        return Task.FromResult(toRemove.Count);
+    }
+
+    public async Task<PasswordResetBarrierResult> ExecuteWithActivationLockAsync(
+        Guid userId,
+        Guid deliveryId,
+        int generation,
+        int attemptNumber,
+        string leaseOwner,
+        DateTimeOffset utcNow,
+        Func<Task<bool>> onLockAcquiredAndVerified,
+        Func<int, Task>? whileHoldingLockHook = null,
+        CancellationToken ct = default)
+    {
+        if (whileHoldingLockHook is not null)
+        {
+            await whileHoldingLockHook(1);
+        }
+
+        var activated = await onLockAcquiredAndVerified();
+        return activated
+            ? PasswordResetBarrierResult.Succeeded()
+            : PasswordResetBarrierResult.ActivationFailed("TestActivationFailed");
+    }
+}
+
+public sealed class FakePasswordResetCodeService : IPasswordResetCodeService
+{
+    public bool CheckCooldownResult { get; set; } = true;
+    public PasswordResetVerifyResult VerifyResult { get; set; } = PasswordResetVerifyResult.Success;
+    public bool ActivateResult { get; set; } = true;
+    public bool IsActiveOrConsumedResult { get; set; }
+    public List<(string Email, int Generation, int Attempt, string Hash)> PendingCodes { get; } = [];
+    public List<string> ConsumedHashes { get; } = [];
+
+    public Task<bool> TryAcquireCooldownAsync(string normalizedEmail, CancellationToken ct = default)
+    {
+        return Task.FromResult(CheckCooldownResult);
+    }
+
+    public Task<bool> SetPendingCodeAsync(string normalizedEmail, int generation, int attemptNumber, string codeHash, CancellationToken ct = default)
+    {
+        PendingCodes.Add((normalizedEmail, generation, attemptNumber, codeHash));
+        return Task.FromResult(true);
+    }
+
+    public Task ClearPendingCodeAsync(string normalizedEmail, int generation, int attemptNumber, CancellationToken ct = default)
+    {
+        PendingCodes.RemoveAll(x => x.Email == normalizedEmail && x.Generation == generation && x.Attempt == attemptNumber);
+        return Task.CompletedTask;
+    }
+
+    public Task<bool> ActivateCodeAsync(string normalizedEmail, int generation, int attemptNumber, CancellationToken ct = default)
+    {
+        return Task.FromResult(ActivateResult);
+    }
+
+    public Task<PasswordResetVerifyResult> VerifyAndConsumeCodeAsync(string normalizedEmail, string codeHash, CancellationToken ct = default)
+    {
+        ConsumedHashes.Add(codeHash);
+        return Task.FromResult(VerifyResult);
+    }
+
+    public Task<bool> IsGenerationActiveOrConsumedAsync(string normalizedEmail, int generation, CancellationToken ct = default)
+    {
+        return Task.FromResult(IsActiveOrConsumedResult);
+    }
+}
+

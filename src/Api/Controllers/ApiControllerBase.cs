@@ -15,6 +15,8 @@ public abstract class ApiControllerBase : ControllerBase
 
     protected IActionResult HandleResult(Result result) => result.ToActionResult(HttpContext);
 
+    protected IActionResult HandleAcceptedResult(Result result) => result.ToAcceptedResult(HttpContext);
+
     protected IActionResult HandleResult<T>(Result<T> result) => result.ToActionResult(HttpContext);
 
     protected IActionResult HandleCreatedResult<T>(Result<T> result, string? uri = null) =>

@@ -224,6 +224,87 @@ public class OpenApiErrorMappingIntegrityTests
                 ]
             }
         },
+        ["Auth_RequestPasswordReset"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(AuthController),
+            ActionMethodName = nameof(AuthController.RequestPasswordResetAsync),
+            OperationId = "Auth_RequestPasswordReset",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-rate-limiting", "common-uow-concurrency", "common-uow-unique-constraint", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("User.Email.Required", "validationErrorItem"),
+                    ("User.Email.InvalidFormat", "validationErrorItem"),
+                    ("User.Email.TooLong", "validationErrorItem")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    ("Common.UniqueConstraintViolation", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ],
+                [429] =
+                [
+                    ("Common.TooManyRequests", "errorCode")
+                ]
+            }
+        },
+        ["Auth_ConfirmPasswordReset"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(AuthController),
+            ActionMethodName = nameof(AuthController.ConfirmPasswordResetAsync),
+            OperationId = "Auth_ConfirmPasswordReset",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-rate-limiting", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("User.Email.Required", "validationErrorItem"),
+                    ("User.Email.InvalidFormat", "validationErrorItem"),
+                    ("User.Email.TooLong", "validationErrorItem"),
+                    ("Auth.PasswordResetCode.Required", "validationErrorItem"),
+                    ("Auth.PasswordResetCode.InvalidFormat", "validationErrorItem"),
+                    ("User.NewPassword.Required", "validationErrorItem"),
+                    ("User.NewPassword.TooShort", "validationErrorItem"),
+                    ("User.NewPassword.MissingUppercase", "validationErrorItem"),
+                    ("User.NewPassword.MissingLowercase", "validationErrorItem"),
+                    ("User.NewPassword.MissingDigit", "validationErrorItem"),
+                    ("User.NewPassword.MissingSpecialChar", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.InvalidPasswordResetCode", "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ],
+                [429] =
+                [
+                    ("Common.TooManyRequests", "errorCode")
+                ]
+            }
+        },
         ["Account_GetMyProfile"] = new ExpectedOperationSpec
         {
             ControllerType = typeof(AccountController),
@@ -467,7 +548,7 @@ public class OpenApiErrorMappingIntegrityTests
     {
         var registry = OpenApiErrorMappingRegistry.Instance;
 
-        Assert.That(registry.Mappings, Has.Count.EqualTo(11), "Registry must contain exactly 11 mapped operations.");
+        Assert.That(registry.Mappings, Has.Count.EqualTo(13), "Registry must contain exactly 13 mapped operations.");
 
         foreach (var (opId, spec) in AuthoritativeExpectedErrorMatrix)
         {
@@ -483,8 +564,8 @@ public class OpenApiErrorMappingIntegrityTests
     {
         var discoveredActions = DiscoveredActionDescriptors;
 
-        Assert.That(discoveredActions, Has.Count.EqualTo(11),
-            "Exactly 11 API controller actions must be discovered via MVC application model.");
+        Assert.That(discoveredActions, Has.Count.EqualTo(13),
+            "Exactly 13 API controller actions must be discovered via MVC application model.");
 
         var registry = OpenApiErrorMappingRegistry.Instance;
 
@@ -529,7 +610,7 @@ public class OpenApiErrorMappingIntegrityTests
             .Where(x => x.Value.HasRequestBody)
             .ToList();
 
-        Assert.That(bodyOps, Has.Count.EqualTo(7), "Exactly 7 operations must have a request body.");
+        Assert.That(bodyOps, Has.Count.EqualTo(9), "Exactly 9 operations must have a request body.");
 
         foreach (var (opId, spec) in bodyOps)
         {

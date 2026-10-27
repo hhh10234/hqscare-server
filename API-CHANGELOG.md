@@ -14,6 +14,33 @@
 
 ## [Chưa phát hành]
 
+- ➕ **ADDED** Hai endpoint mới `POST /api/auth/password-reset/request` và `POST /api/auth/password-reset/confirm` (UC 1.3: Khôi phục mật khẩu bằng Email theo SPEC `feat-auth-account` v0.12 §10):
+  - **`POST /api/auth/password-reset/request`**:
+    - **Chức năng**: Tiếp nhận yêu cầu đặt lại mật khẩu qua email. Áp dụng quy tắc phản hồi đồng nhất (uniform response) để chống enumeration và bảo vệ danh tính tài khoản.
+    - **Rate Limit**: Áp dụng policy `auth-password-reset-request` (5 requests / 60 seconds theo IP).
+    - **Request Body**: `{ "email": "string" }` (bắt buộc, email hợp lệ, tối đa 256 ký tự).
+    - **Phản hồi**:
+      - `202 Accepted`: Body rỗng (`Content-Length: 0`) cho mọi request hợp lệ cú pháp, không phân biệt tài khoản tồn tại, trạng thái hoạt động hay kết quả xử lý gửi mail nền.
+      - `400 Bad Request`: ProblemDetails với mã lỗi validation `User.Email.Required`, `User.Email.InvalidFormat`, `User.Email.TooLong`.
+      - `409 Conflict`: ProblemDetails với mã lỗi `Common.ConcurrencyConflict` hoặc `Common.UniqueConstraintViolation`.
+      - `415 Unsupported Media Type`: ProblemDetails khi Content-Type khác `application/json`.
+      - `429 Too Many Requests`: ProblemDetails với mã lỗi `Common.TooManyRequests` khi vượt giới hạn tần suất.
+  - **`POST /api/auth/password-reset/confirm`**:
+    - **Chức năng**: Xác thực mã OTP 6 chữ số và đặt mật khẩu mới. Khi thành công, mật khẩu được cập nhật và toàn bộ phiên làm việc hiện hữu (access token / refresh token) của tài khoản bị thu hồi ngay lập tức qua Redis (`RevokeAllAsync`).
+    - **Rate Limit**: Áp dụng policy `auth-password-reset-confirm` (10 requests / 60 seconds theo IP).
+    - **Request Body**: `{ "email": "string", "code": "string", "newPassword": "string" }` (mã code 6 chữ số `^\d{6}$`; mật khẩu mới tối thiểu 8 ký tự đầy đủ 4 nhóm ký tự).
+    - **Phản hồi**:
+      - `200 OK`: Body rỗng khi xác thực và cập nhật mật khẩu thành công.
+      - `400 Bad Request`: ProblemDetails khi vi phạm validation các trường.
+      - `401 Unauthorized`: ProblemDetails với mã lỗi `Auth.InvalidPasswordResetCode` khi mã sai, hết hạn hoặc vượt quá 5 lần thử.
+      - `409 Conflict`: ProblemDetails với mã lỗi `Common.ConcurrencyConflict`.
+      - `415 Unsupported Media Type`: ProblemDetails khi Content-Type khác `application/json`.
+      - `429 Too Many Requests`: ProblemDetails với mã lỗi `Common.TooManyRequests` khi vượt giới hạn tần suất.
+  - **Bổ sung mã lỗi mới vào `x-error-catalog` trong `openapi.json`**:
+    - Domain: `Auth.InvalidPasswordResetCode` (401).
+    - Application: `Auth.PasswordResetCode.Required` (400), `Auth.PasswordResetCode.InvalidFormat` (400).
+    - Tổng số mã lỗi catalog tăng từ 154 lên 157; số lượng operations tăng từ 11 lên 13.
+
 - ➕ **ADDED** Bổ sung 28 mã lỗi Domain Đợt 4 (Quy trình mẫu & Kế hoạch mùa vụ thực tế - `feat-crop-season`) vào `x-error-catalog` trong `openapi.json` theo ADR-003, ADR-016, ADR-017 và Task T-20261020-domain-model-persistence:
   - **Danh mục mã lỗi Domain mới**: Bổ sung 28 mã lỗi chuẩn hoá có `[ErrorMetadata]` đầy đủ thuộc 2 aggregate roots vào extension `x-error-catalog` tại root document của `src/Api/openapi.json` (tổng số mã lỗi catalog tăng từ 126 lên 154; trong đó Domain tăng từ 82 lên 110 mã):
     - `VarietyLifecycle`: `VarietyLifecycle.NotFound` (404), `VarietyLifecycle.StagesRequired` (400), `VarietyLifecycle.SeasonalStagesRequired` (400), `VarietyLifecycle.DuplicateStageOrder` (400), `VarietyLifecycle.InvalidStageOrder` (400), `VarietyLifecycle.InvalidVersion` (400), `VarietyLifecycle.StageNameRequired` (400), `VarietyLifecycle.CareTypeRequired` (400), `VarietyLifecycle.InvalidRecurrenceRule` (400), `VarietyLifecycle.InvalidDefaultQuantity` (400), `VarietyLifecycle.CrossOrchardInventoryItem` (400).

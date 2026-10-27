@@ -11,4 +11,20 @@ public static class AuthValidationCodes
         DefaultHttpStatus = 400,
         Location = ErrorPayloadLocation.ValidationErrorItem)]
     public const string RefreshTokenRequired = "Auth.RefreshToken.Required";
+
+    [ValidationCodeMetadata(
+        Description = "Password reset code is required.",
+        Conditions = "Password reset code parameter is missing, null, or empty string.",
+        Distinctions = "Field-level validation error for confirm password reset request.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string PasswordResetCodeRequired = "Auth.PasswordResetCode.Required";
+
+    [ValidationCodeMetadata(
+        Description = "Password reset code format is invalid.",
+        Conditions = "Password reset code does not match exactly 6 numeric digits.",
+        Distinctions = "Field-level validation error for confirm password reset request format.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string PasswordResetCodeInvalidFormat = "Auth.PasswordResetCode.InvalidFormat";
 }

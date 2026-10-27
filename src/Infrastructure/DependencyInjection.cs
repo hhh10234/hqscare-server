@@ -68,6 +68,7 @@ public static class DependencyInjection
         services.AddScoped<IOperationalExpenseRepository, OperationalExpenseRepository>();
         services.AddScoped<IVarietyLifecycleRepository, VarietyLifecycleRepository>();
         services.AddScoped<ICropSeasonRepository, CropSeasonRepository>();
+        services.AddScoped<IPasswordResetRepository, PasswordResetRepository>();
 
         services.AddScoped<ApplicationDbContextInitialiser>();
 
@@ -113,10 +114,17 @@ public static class DependencyInjection
         services.AddSingleton<IValidateOptions<LockoutOptions>, LockoutOptionsValidator>();
         services.AddOptions<LockoutOptions>().ValidateOnStart();
 
+        services.Configure<SmtpOptions>(configuration.GetSection(SmtpOptions.SectionName));
+        services.AddSingleton<IValidateOptions<SmtpOptions>, SmtpOptionsValidator>();
+        services.AddOptions<SmtpOptions>().ValidateOnStart();
+
         services.Configure<SeedAdminOptions>(configuration.GetSection(SeedAdminOptions.SectionName));
 
         services.AddScoped<ILoginAttemptService, RedisLoginAttemptService>();
         services.AddScoped<ITokenRevocationService, RedisTokenRevocationService>();
+        services.AddScoped<IPasswordResetCodeService, RedisPasswordResetCodeService>();
+        services.AddScoped<ISmtpEmailSender, SmtpEmailSender>();
+        services.AddHostedService<PasswordResetDeliveryWorker>();
 
         return services;
     }

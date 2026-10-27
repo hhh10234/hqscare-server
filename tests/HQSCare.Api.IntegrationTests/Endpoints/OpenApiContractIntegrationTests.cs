@@ -20,6 +20,8 @@ public class OpenApiContractIntegrationTests
         ["post /api/auth/login"] = "Auth_Login",
         ["post /api/auth/refresh-token"] = "Auth_RefreshToken",
         ["post /api/auth/logout"] = "Auth_Logout",
+        ["post /api/auth/password-reset/request"] = "Auth_RequestPasswordReset",
+        ["post /api/auth/password-reset/confirm"] = "Auth_ConfirmPasswordReset",
         ["get /api/users"] = "Users_GetUsers",
         ["get /api/users/{id}"] = "Users_GetUserById",
         ["delete /api/users/{id}"] = "Users_DeleteUser",
@@ -126,7 +128,7 @@ public class OpenApiContractIntegrationTests
         Assert.Multiple(() =>
         {
             Assert.That(violations, Is.Empty, "Request bodies must declare exactly application/json with valid schema and required: true");
-            Assert.That(count, Is.EqualTo(7), "Exactly 7 operations must declare requestBody per contract matrix");
+            Assert.That(count, Is.EqualTo(9), "Exactly 9 operations must declare requestBody per contract matrix");
         });
     }
 

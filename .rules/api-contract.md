@@ -27,8 +27,9 @@ trong DB. Xem `.rules/sqlserver.md`.
 | Lệnh tạo tài nguyên mới (vd. đăng ký) | **201 Created** + header `Location` | `HandleCreatedResult(result, location)` |
 | Truy vấn, hoặc lệnh trả dữ liệu (`Result<T>`) | **200 OK** + body | `HandleResult(result)` |
 | Lệnh không trả dữ liệu (`Result`) — xoá, đăng xuất, đổi mật khẩu, đổi trạng thái… | **200 OK**, body rỗng | `HandleResult(result)` |
+| Ngoại lệ chỉ cho `POST /api/auth/password-reset/request` (SPEC Auth/Account v0.10, mục 10): tiếp nhận yêu cầu gửi mã bất đồng bộ | **202 Accepted**, body rỗng | Trả 202 tường minh; không dùng `HandleResult(result)` nếu helper đó trả 200 |
 
-- **Không dùng 204 No Content.** Một quy ước cho mọi lệnh thành công; SPEC ghi mã theo bảng này
+- **Không dùng 204 No Content.** Mặc định lệnh thành công theo bảng trên trả 200; riêng yêu cầu khôi phục mật khẩu trả 202 để xác nhận đã tiếp nhận, **không** xác nhận đã gửi email. SPEC ghi đúng mã theo bảng này
   (SPEC auth từng ghi 204 cho xoá user trong khi code trả 200 — sửa 2026-09-25).
 - **Không trả message cho lệnh thành công.** FE tự hiển thị thông báo tiếng Việt theo hành động (cùng chỗ với
   bảng dịch `errorCode`); message backend sinh ra chỉ bằng tiếng Anh (ADR-015). Chỉ trả body khi client cần
@@ -36,7 +37,8 @@ trong DB. Xem `.rules/sqlserver.md`.
   cho mọi trường hợp (vd. đăng xuất bằng token không tồn tại hoặc của người khác — SPEC auth §3), body rỗng
   giúp không lộ thông tin.
 - `[ProducesResponseType]` khai báo đúng mã ở bảng trên: `Status201Created` kèm kiểu body,
-  `Status200OK` kèm kiểu body khi có, không kèm kiểu khi body rỗng.
+  `Status200OK` kèm kiểu body khi có, không kèm kiểu khi body rỗng; riêng `/api/auth/password-reset/request`
+  khai báo `Status202Accepted` không có body.
 
 ## Shape lỗi — ProblemDetails (RFC 9457)
 

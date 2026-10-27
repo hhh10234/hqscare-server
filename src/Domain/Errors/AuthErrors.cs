@@ -21,4 +21,13 @@ public static class AuthErrors
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error RefreshTokenReused =
         Error.Unauthorized("Auth.RefreshTokenReused", "The refresh token has already been used and revoked. All active sessions have been terminated.");
+
+    [ErrorMetadata(
+        Description = "The password reset code is invalid, expired, already consumed, exhausted, or the associated account does not exist or is inactive.",
+        Conditions = "Account does not exist, is inactive or soft-deleted, password reset code is incorrect, expired, already consumed, or exceeded maximum failed attempts (5).",
+        Distinctions = "Uniform 401 response for all confirmation failures without revealing account existence or failure specifics.",
+        DefaultHttpStatus = 401,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error InvalidPasswordResetCode =
+        Error.Unauthorized("Auth.InvalidPasswordResetCode", "The password reset code is invalid, expired, or has exceeded the maximum number of attempts.");
 }

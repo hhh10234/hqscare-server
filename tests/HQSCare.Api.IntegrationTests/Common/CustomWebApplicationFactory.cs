@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Security.Cryptography;
+using HQSCare.Application.Common.Interfaces;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.SqlClient;
@@ -32,6 +33,10 @@ public class CustomWebApplicationFactory(
     public string? SeedAdminPassword { get; set; } = seedAdminPassword;
 
     public string JwtKey { get; } = jwtKey ?? Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+    public FakeSmtpEmailSender FakeSmtpSender { get; } = new();
+
+    public Func<string, Task>? OnVerifyAndConsumeCodeHook { get; set; }
+    public Func<string, int, int, Task>? OnBeforeActivateCodeHook { get; set; }
 
     private readonly string _redisKeyPrefix = redisKeyPrefix ?? $"hqscare:test:{Guid.NewGuid():N}";
     private readonly int _permitLimit = permitLimit;
@@ -60,17 +65,87 @@ public class CustomWebApplicationFactory(
         builder.UseSetting("Redis:KeyPrefix", _redisKeyPrefix);
         builder.UseSetting("RateLimiting:Policies:Login:PermitLimit", _permitLimit.ToString(CultureInfo.InvariantCulture));
         builder.UseSetting("RateLimiting:Policies:RefreshToken:PermitLimit", _permitLimit.ToString(CultureInfo.InvariantCulture));
+        builder.UseSetting("RateLimiting:Policies:PasswordResetRequest:PermitLimit", _permitLimit.ToString(CultureInfo.InvariantCulture));
+        builder.UseSetting("RateLimiting:Policies:PasswordResetConfirm:PermitLimit", _permitLimit.ToString(CultureInfo.InvariantCulture));
         builder.UseSetting("SeedAdmin:Username", SeedAdminUsername ?? string.Empty);
         builder.UseSetting("SeedAdmin:Email", SeedAdminEmail ?? string.Empty);
         builder.UseSetting("SeedAdmin:Password", SeedAdminPassword ?? string.Empty);
 
-        if (_timeProvider is not null)
+        builder.ConfigureServices(services =>
         {
-            builder.ConfigureServices(services =>
+            if (_timeProvider is not null)
             {
                 services.RemoveAll<TimeProvider>();
                 services.AddSingleton<TimeProvider>(_timeProvider);
-            });
+            }
+
+            services.RemoveAll<ISmtpEmailSender>();
+            services.AddSingleton<ISmtpEmailSender>(FakeSmtpSender);
+
+            var codeServiceDescriptor = services.FirstOrDefault(d => d.ServiceType == typeof(IPasswordResetCodeService));
+            if (codeServiceDescriptor is not null)
+            {
+                var originalFactory = codeServiceDescriptor.ImplementationFactory;
+                var originalType = codeServiceDescriptor.ImplementationType;
+                services.Remove(codeServiceDescriptor);
+                services.AddScoped<IPasswordResetCodeService>(sp =>
+                {
+                    IPasswordResetCodeService inner;
+                    if (originalFactory is not null)
+                    {
+                        inner = (IPasswordResetCodeService)originalFactory(sp);
+                    }
+                    else if (originalType is not null)
+                    {
+                        inner = (IPasswordResetCodeService)ActivatorUtilities.GetServiceOrCreateInstance(sp, originalType);
+                    }
+                    else
+                    {
+                        throw new InvalidOperationException("Could not resolve inner IPasswordResetCodeService");
+                    }
+
+                    return new HookablePasswordResetCodeService(inner, this);
+                });
+            }
+        });
+    }
+
+    private sealed class HookablePasswordResetCodeService(
+        IPasswordResetCodeService inner,
+        CustomWebApplicationFactory factory)
+        : IPasswordResetCodeService
+    {
+        public Task<bool> TryAcquireCooldownAsync(string normalizedEmail, CancellationToken ct = default) =>
+            inner.TryAcquireCooldownAsync(normalizedEmail, ct);
+
+        public Task<bool> SetPendingCodeAsync(string normalizedEmail, int generation, int attemptNumber, string codeHash, CancellationToken ct = default) =>
+            inner.SetPendingCodeAsync(normalizedEmail, generation, attemptNumber, codeHash, ct);
+
+        public async Task<bool> ActivateCodeAsync(string normalizedEmail, int generation, int attemptNumber, CancellationToken ct = default)
+        {
+            if (factory.OnBeforeActivateCodeHook is not null)
+            {
+                await factory.OnBeforeActivateCodeHook(normalizedEmail, generation, attemptNumber);
+            }
+
+            return await inner.ActivateCodeAsync(normalizedEmail, generation, attemptNumber, ct);
         }
+
+        public Task ClearPendingCodeAsync(string normalizedEmail, int generation, int attemptNumber, CancellationToken ct = default) =>
+            inner.ClearPendingCodeAsync(normalizedEmail, generation, attemptNumber, ct);
+
+        public async Task<PasswordResetVerifyResult> VerifyAndConsumeCodeAsync(string normalizedEmail, string codeHash, CancellationToken ct = default)
+        {
+            var result = await inner.VerifyAndConsumeCodeAsync(normalizedEmail, codeHash, ct);
+            if (factory.OnVerifyAndConsumeCodeHook is not null)
+            {
+                await factory.OnVerifyAndConsumeCodeHook(normalizedEmail);
+            }
+
+            return result;
+        }
+
+        public Task<bool> IsGenerationActiveOrConsumedAsync(string normalizedEmail, int generation, CancellationToken ct = default) =>
+            inner.IsGenerationActiveOrConsumedAsync(normalizedEmail, generation, ct);
     }
 }

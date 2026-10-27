@@ -64,6 +64,8 @@ public static class DependencyInjection
 
                 AddIpFixedWindowPolicy(options, RateLimitPolicyNames.AuthLogin, settings.Policies.Login.PermitLimit, settings.Policies.Login.WindowSeconds);
                 AddIpFixedWindowPolicy(options, RateLimitPolicyNames.AuthRefreshToken, settings.Policies.RefreshToken.PermitLimit, settings.Policies.RefreshToken.WindowSeconds);
+                AddIpFixedWindowPolicy(options, RateLimitPolicyNames.AuthPasswordResetRequest, settings.Policies.PasswordResetRequest.PermitLimit, settings.Policies.PasswordResetRequest.WindowSeconds);
+                AddIpFixedWindowPolicy(options, RateLimitPolicyNames.AuthPasswordResetConfirm, settings.Policies.PasswordResetConfirm.PermitLimit, settings.Policies.PasswordResetConfirm.WindowSeconds);
             });
 
         services.AddControllers(options =>

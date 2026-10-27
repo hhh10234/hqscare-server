@@ -119,6 +119,8 @@ public class OpenApiDiskArtifactTests
         ["Auth_Login"] = ("post", "/api/auth/login", true),
         ["Auth_RefreshToken"] = ("post", "/api/auth/refresh-token", true),
         ["Auth_Logout"] = ("post", "/api/auth/logout", true),
+        ["Auth_RequestPasswordReset"] = ("post", "/api/auth/password-reset/request", true),
+        ["Auth_ConfirmPasswordReset"] = ("post", "/api/auth/password-reset/confirm", true),
         ["Account_GetMyProfile"] = ("get", "/api/account/me", false),
         ["Account_UpdateProfile"] = ("put", "/api/account/me", true),
         ["Account_ChangePassword"] = ("post", "/api/account/change-password", true),
@@ -163,6 +165,21 @@ public class OpenApiDiskArtifactTests
             [401] = ["common-auth-challenge"],
             [409] = ["common-uow-concurrency"],
             [415] = ["common-content-negotiation"]
+        },
+        ["Auth_RequestPasswordReset"] = new()
+        {
+            [400] = ["common-model-binding-body", "common-validation-behaviour"],
+            [409] = ["common-uow-concurrency", "common-uow-unique-constraint"],
+            [415] = ["common-content-negotiation"],
+            [429] = ["common-rate-limiting"]
+        },
+        ["Auth_ConfirmPasswordReset"] = new()
+        {
+            [400] = ["common-model-binding-body", "common-validation-behaviour"],
+            [401] = [],
+            [409] = ["common-uow-concurrency"],
+            [415] = ["common-content-negotiation"],
+            [429] = ["common-rate-limiting"]
         },
         ["Account_GetMyProfile"] = new()
         {
@@ -364,6 +381,71 @@ public class OpenApiDiskArtifactTests
             [415] =
             [
                 ("Common.UnsupportedMediaType", "errorCode", "profile", null)
+            ]
+        },
+        ["Auth_RequestPasswordReset"] = new()
+        {
+            [400] =
+            [
+                ("Common.ValidationFailed", "errorCode", "profile", null),
+                ("Common.InvalidJsonFormat", "validationErrorItem", "profile", null),
+                ("Common.InvalidInputType", "validationErrorItem", "profile", null),
+                ("Common.InvalidInput", "validationErrorItem", "profile", null),
+                ("Common.Validation", "validationErrorItem", "profile", null),
+                ("User.Email.Required", "validationErrorItem", "operation", null),
+                ("User.Email.InvalidFormat", "validationErrorItem", "operation", null),
+                ("User.Email.TooLong", "validationErrorItem", "operation", null)
+            ],
+            [409] =
+            [
+                ("Common.ConcurrencyConflict", "errorCode", "profile", null),
+                ("Common.UniqueConstraintViolation", "errorCode", "profile", null)
+            ],
+            [415] =
+            [
+                ("Common.UnsupportedMediaType", "errorCode", "profile", null)
+            ],
+            [429] =
+            [
+                ("Common.TooManyRequests", "errorCode", "profile", null)
+            ]
+        },
+        ["Auth_ConfirmPasswordReset"] = new()
+        {
+            [400] =
+            [
+                ("Common.ValidationFailed", "errorCode", "profile", null),
+                ("Common.InvalidJsonFormat", "validationErrorItem", "profile", null),
+                ("Common.InvalidInputType", "validationErrorItem", "profile", null),
+                ("Common.InvalidInput", "validationErrorItem", "profile", null),
+                ("Common.Validation", "validationErrorItem", "profile", null),
+                ("User.Email.Required", "validationErrorItem", "operation", null),
+                ("User.Email.InvalidFormat", "validationErrorItem", "operation", null),
+                ("User.Email.TooLong", "validationErrorItem", "operation", null),
+                ("Auth.PasswordResetCode.Required", "validationErrorItem", "operation", null),
+                ("Auth.PasswordResetCode.InvalidFormat", "validationErrorItem", "operation", null),
+                ("User.NewPassword.Required", "validationErrorItem", "operation", null),
+                ("User.NewPassword.TooShort", "validationErrorItem", "operation", null),
+                ("User.NewPassword.MissingUppercase", "validationErrorItem", "operation", null),
+                ("User.NewPassword.MissingLowercase", "validationErrorItem", "operation", null),
+                ("User.NewPassword.MissingDigit", "validationErrorItem", "operation", null),
+                ("User.NewPassword.MissingSpecialChar", "validationErrorItem", "operation", null)
+            ],
+            [401] =
+            [
+                ("Auth.InvalidPasswordResetCode", "errorCode", "operation", "The password reset code is invalid, expired, or has exceeded the maximum number of attempts.")
+            ],
+            [409] =
+            [
+                ("Common.ConcurrencyConflict", "errorCode", "profile", null)
+            ],
+            [415] =
+            [
+                ("Common.UnsupportedMediaType", "errorCode", "profile", null)
+            ],
+            [429] =
+            [
+                ("Common.TooManyRequests", "errorCode", "profile", null)
             ]
         },
         ["Account_GetMyProfile"] = new()
@@ -606,8 +688,8 @@ public class OpenApiDiskArtifactTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(codeProperties, Has.Count.EqualTo(77),
-                "Root x-error-catalog.codes must contain exactly 77 unique error codes.");
+            Assert.That(codeProperties, Has.Count.EqualTo(157),
+                "Root x-error-catalog.codes must contain exactly 157 unique error codes.");
 
             foreach (var expectedCode in Expected77Codes)
             {
@@ -680,8 +762,8 @@ public class OpenApiDiskArtifactTests
         var codes = doc.RootElement.GetProperty("x-error-catalog").GetProperty("codes");
 
         var authoritativeCodes = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
-        Assert.That(authoritativeCodes, Has.Count.EqualTo(77),
-            "Authoritative catalog discovery must return exactly 77 codes.");
+        Assert.That(authoritativeCodes, Has.Count.EqualTo(157),
+            "Authoritative catalog discovery must return exactly 157 codes.");
 
         // 1. Every code must match its authoritative metadata definition field by field
         Assert.Multiple(() =>
@@ -799,7 +881,7 @@ public class OpenApiDiskArtifactTests
             }
         }
 
-        Assert.That(body415Count, Is.EqualTo(7), "Exactly 7 body endpoints must declare HTTP 415 response.");
+        Assert.That(body415Count, Is.EqualTo(9), "Exactly 9 body endpoints must declare HTTP 415 response.");
     }
 
     [Test]

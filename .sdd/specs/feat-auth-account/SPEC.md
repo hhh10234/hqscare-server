@@ -1,7 +1,9 @@
 # SPEC — Xác thực, Đăng nhập & Quản lý tài khoản (Auth & Account Management)
 
-> Version: 0.9 | Owner: Hoàng Huy Hoàng | Ngày: 2026-09-22 · sửa 2026-09-27, 2026-09-29, 2026-10-01 (v0.7), 2026-10-20 (v0.8), 2026-10-21 (v0.9)
-> Status: **APPROVED** — Bản v0.8 được người dùng phê duyệt 2026-10-20, gồm các thay đổi cấu trúc định danh và phân quyền theo Phụ lục 15.1; Delta v0.9 được Navigator phê duyệt ngày 2026-10-21 theo Duyệt lần ba kế hoạch T-20261021-auth-evolution-identity-transition.
+> Version: 0.12 | Owner: Hoàng Huy Hoàng | Ngày: 2026-09-22 · sửa 2026-09-27, 2026-09-29, 2026-10-01 (v0.7), 2026-10-20 (v0.8), 2026-10-21 (v0.9), 2026-10-26 (v0.10, v0.11, v0.12) · đồng bộ nghiệm thu UC 1.3 ngày 2026-10-27
+> Status: **APPROVED (v0.12)** — Bản v0.8 được người dùng phê duyệt 2026-10-20, gồm các thay đổi cấu trúc định danh và phân quyền theo Phụ lục 15.1; Delta v0.9 được Navigator phê duyệt ngày 2026-10-21 theo Duyệt lần ba kế hoạch T-20261021-auth-evolution-identity-transition. **Bổ sung khôi phục mật khẩu v0.10 ở mục 10 được người dùng phê duyệt ngày 2026-10-26; delta v0.11 điều chỉnh thứ tự gửi SMTP và lỗi lưu job; delta v0.12 phân biệt conflict lưu job đã nhận diện với lỗi hạ tầng bất thường theo ADR-014, được người dùng đồng ý cùng ngày. UC 1.3 đã nghiệm thu và chốt DONE trong phạm vi backend ngày 2026-10-27; người dùng chấp nhận rủi ro timing còn lại, khả năng phòng thủ timing vẫn UNVERIFIED (mục 10.7).**
+>
+> **Đồng bộ UC 1.3 ngày 2026-10-27 theo yêu cầu người dùng:** bổ sung vào phạm vi/quyền khách và đồng bộ tiêu chí tại mục 10 với [plan UC 1.3](../../plans/2026-10-26-khoi-phuc-mat-khau-bang-email.md), Duyệt Navigator chốt UC theo quyết định chấp nhận rủi ro của người dùng. Không đổi hợp đồng API/version nghiệp vụ, không chạy kiểm chứng mới hoặc sửa source; không xác nhận môi trường FE/SMTP thật đã triển khai. Quyết định chấp nhận rủi ro chỉ áp dụng timing enumeration của UC 1.3, không nới yêu cầu bảo mật của đăng nhập hay UC khác.
 >
 > **Đồng bộ hồ sơ ngày 2026-10-22 theo yêu cầu người dùng:** cập nhật thân SPEC theo v0.8/v0.9 và 7 AC theo Duyệt nghiệm thu Auth Evolution ngày 2026-10-22. Không thay đổi contract/version nghiệp vụ, không chạy lại build/test hoặc apply DB. Các ghi chép phiên bản phía dưới và mục 7.1 là lịch sử; nội dung hiện hành ở mục 1–6, 7.2, 8–9. Các bảo đảm bảo mật đã duyệt tiếp tục áp dụng, không bị bỏ chỉ vì AC cũ được giữ trong lịch sử.
 > v0.8 APPROVED — người dùng duyệt 2026-10-20. v0.7 APPROVED — người dùng duyệt 2026-10-02 16:04 +07:00, gồm cả các chi tiết ⚠️. v0.6 APPROVED —
@@ -153,6 +155,7 @@
   - Làm mới token (`RefreshToken`) với cơ chế xoay vòng (rotation) và phát hiện tái sử dụng trái phép (reuse detection) theo `.rules/auth.md`.
   - Đăng xuất (`Logout`) thu hồi Refresh Token và đóng phiên hiện tại (v0.5: mọi access token của phiên bị từ chối ngay).
   - Quản lý tài khoản cá nhân: Xem thông tin (`GetProfile` / `me`), cập nhật hồ sơ cá nhân (`UpdateProfile`), đổi mật khẩu (`ChangePassword`).
+  - **UC 1.3 — Khôi phục mật khẩu bằng email:** yêu cầu mã qua `POST /api/auth/password-reset/request`, xác nhận mã và đặt mật khẩu mới qua `POST /api/auth/password-reset/confirm`; không cần đăng nhập. Hợp đồng, tiêu chí nghiệm thu và rủi ro timing được chấp nhận tại mục 10; đăng nhập vẫn dùng username.
   - Đại diện HTX (`CooperativeRepresentative`) quản trị tài khoản: xem danh sách phân trang, xem chi tiết, khoá/mở khoá và xoá mềm (`Soft Delete`); giữ hành vi quản trị nội bộ hiện có, không mở thêm use case xoá tài khoản nghiệp vụ.
   - Khởi tạo tài khoản Đại diện HTX ban đầu qua cấu hình `SeedAdmin` khi ứng dụng khởi động.
 
@@ -162,7 +165,7 @@
 
 | Actor                              | Quyền hạn được phép                                                                                                                                                                                                                          |
 | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Khách (Anonymous)** | Đăng nhập (`POST /api/auth/login`), làm mới token (`POST /api/auth/refresh-token`); không được đăng ký công khai. |
+| **Khách (Anonymous)** | Đăng nhập (`POST /api/auth/login`), làm mới token (`POST /api/auth/refresh-token`), yêu cầu mã và xác nhận khôi phục mật khẩu bằng email (UC 1.3, `POST /api/auth/password-reset/request`, `POST /api/auth/password-reset/confirm`); không được đăng ký công khai. |
 | **Người dùng đã đăng nhập (`CooperativeRepresentative` hoặc `OrchardOwner`)** | Đăng xuất (`POST /api/auth/logout`), xem hồ sơ bản thân (`GET /api/account/me`), cập nhật hồ sơ (`PUT /api/account/me`), đổi mật khẩu (`POST /api/account/change-password`). |
 | **Đại diện HTX (`CooperativeRepresentative`)** | Toàn bộ quyền người dùng đã đăng nhập + tạo tài khoản Chủ vườn (`POST /api/users/orchard-owners`), xem danh sách (`GET /api/users`), xem chi tiết (`GET /api/users/{id:guid}`), khoá/kích hoạt (`PUT /api/users/{id:guid}/status`), xoá mềm nội bộ (`DELETE /api/users/{id:guid}`). |
 | **Chủ vườn (`OrchardOwner`)** | Các quyền tài khoản cá nhân; không được gọi route quản trị hoặc tạo tài khoản Chủ vườn. |
@@ -491,7 +494,7 @@ khác). `Password Hash Strength` và `HSTS` thuộc task A-2 (plan `2026-09-27-b
 
 ## 8. Ngoài phạm vi (Out of Scope)
 
-- KHÔNG triển khai gửi email kích hoạt tài khoản hay OTP qua SMS trong slice này (để giữ slice tinh gọn và tập trung; email sender sẽ làm ở feature chuyên biệt).
+- KHÔNG triển khai gửi email kích hoạt tài khoản hay OTP qua SMS trong slice này. SMTP gửi mã khôi phục mật khẩu là ngoại lệ đã duyệt và nghiệm thu cho riêng UC 1.3 tại mục 10; không mở rộng sang các loại email khác.
 - KHÔNG làm đăng nhập mạng xã hội (Google / Facebook OAuth) trong slice này.
 - KHÔNG làm 2FA trong slice này.
 
@@ -543,4 +546,90 @@ khác). `Password Hash Strength` và `HSTS` thuộc task A-2 (plan `2026-09-27-b
 - Key khóa đăng nhập: `{KeyPrefix}:auth:lockout:{usernameHash}`
 - Trong đó: `usernameHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(username.Trim().ToLowerInvariant())));`
 - 7 Claims chuẩn trong Access Token: `sub`, `nameid`, `email`, `role`, `jti`, `sid`, `iat_ms`.
+
+---
+
+## 10. Bổ sung v0.10–v0.12 — UC 1.3 Khôi phục mật khẩu bằng email
+
+> **APPROVED ngày 2026-10-26; delta v0.11 và v0.12 được người dùng đồng ý sau rà thiết kế bước 1 cùng ngày:** UC 1.3 là ngoại lệ riêng đối với giới hạn gửi email ở mục 8; không bổ sung email kích hoạt tài khoản hay OTP qua SMS. Delta v0.11 điều chỉnh thứ tự SMTP/phản hồi 202 và lỗi lưu job; delta v0.12 phân biệt conflict lưu đã nhận diện (409) với lỗi hạ tầng bất thường (500) theo ADR-014. **Đã nghiệm thu backend ngày 2026-10-27** theo Duyệt trong [plan UC 1.3](../../plans/2026-10-26-khoi-phuc-mat-khau-bang-email.md); việc chốt DONE gồm quyết định người dùng chấp nhận rủi ro timing còn lại tại mục 10.7, không phải chứng minh timing an toàn hoặc đã gửi SMTP thật.
+
+### 10.1. Phạm vi và quy tắc đã chốt
+
+- Người dùng quên mật khẩu yêu cầu mã xác minh qua **email đã đăng ký** của tài khoản. Email là kênh khôi phục, không thay thế username dùng để đăng nhập.
+- Hệ thống gửi mã bằng **SMTP** tới email đã đăng ký; không gửi qua số điện thoại/SMS.
+- Mỗi mã có hiệu lực **10 phút kể từ khi được kích hoạt sau khi SMTP báo gửi thành công**; mã đang chờ gửi không dùng được.
+- Chỉ phát yêu cầu gửi mã mới sau **ít nhất 1 phút** kể từ yêu cầu được tiếp nhận để gửi mã trước; gọi trong khoảng chờ vẫn nhận 202 nhưng không phát/gửi mã và không gia hạn khoảng chờ.
+- Mỗi mã cho phép tối đa **5 lần nhập sai**; ở lần sai thứ 5, mã mất hiệu lực và người dùng phải yêu cầu mã mới.
+- Mã hợp lệ, còn hiệu lực và chưa vượt số lần nhập sai được dùng để xác minh quyền đặt lại mật khẩu. Không coi riêng việc biết email là đã xác minh.
+
+### 10.2. Tiêu chí nghiệm thu — đã nghiệm thu backend ngày 2026-10-27
+
+Căn cứ Duyệt trong [plan UC 1.3](../../plans/2026-10-26-khoi-phuc-mat-khau-bang-email.md). Test dùng sender giả, SQL/Redis test cô lập; không xác nhận phát thư SMTP thật. Các tiêu chí phản hồi giống nhau là hợp đồng status/body/hành vi; khả năng phân biệt qua thời gian vẫn UNVERIFIED và rủi ro còn lại được chấp nhận theo mục 10.7.
+
+- [x] Yêu cầu khôi phục cho tài khoản có email đã đăng ký gửi mã tới đúng email đó qua abstraction SMTP, không gửi SMS; luồng worker được kiểm với sender giả.
+- [x] Mã hết hiệu lực sau 10 phút; mã hết hạn không thể dùng để đặt lại mật khẩu.
+- [x] Yêu cầu lại khi chưa đủ 1 phút vẫn nhận 202 như yêu cầu hợp lệ khác nhưng không phát/gửi mã mới; sau ít nhất 1 phút mới có thể phát/gửi mã mới. Status/body phản hồi không tiết lộ email có tồn tại hay không; giới hạn timing tại mục 10.7.
+- [x] Nhập sai mã tối đa 5 lần cho cùng một mã; lần sai thứ 5 làm mã mất hiệu lực, nhập đúng mã đó sau đó cũng không được chấp nhận và phải yêu cầu mã mới.
+- [x] Chỉ sau khi xác minh bằng mã hợp lệ mới được đặt lại mật khẩu; không thay đổi hợp đồng đăng nhập bằng username hiện hành.
+
+### 10.3. Quyết định bổ sung đã được người dùng đồng ý ngày 2026-10-26
+
+- Email không tồn tại hoặc tài khoản bị vô hiệu hoá/xoá mềm: không gửi mã; phản hồi yêu cầu khôi phục giống trường hợp email hợp lệ để không tiết lộ tài khoản có tồn tại hay không.
+- Khi gửi mã mới thành công, mã cũ mất hiệu lực; tại một thời điểm chỉ mã mới nhất dùng được.
+- Đặt lại mật khẩu thành công thu hồi toàn bộ phiên và access/refresh token hiện có của tài khoản; người dùng đăng nhập lại bằng username. Mã sai hoặc validation thất bại không thu hồi. Mã đúng được tiêu thụ và mốc thu hồi được ghi trước khi lưu DB theo ADR-018 §8.1: nếu DB lỗi sau đó, mã không hoàn lại và phiên cũ có thể đã bị thu hồi dù mật khẩu chưa đổi; người dùng đăng nhập lại bằng mật khẩu cũ hoặc yêu cầu mã mới.
+- SMTP gửi thất bại: không báo đã gửi email thành công và không để lại **mã mới** có thể sử dụng; mã cũ còn hiệu lực vẫn dùng được. `/request` vẫn trả 202 Accepted, body rỗng, chỉ xác nhận đã tiếp nhận yêu cầu; ghi lỗi nội bộ mà không tiết lộ tình trạng tài khoản. Không đưa địa chỉ SMTP, tài khoản hoặc mật khẩu SMTP vào SPEC.
+
+### 10.4. Hợp đồng và nguyên tắc thiết kế được người dùng duyệt ngày 2026-10-26
+
+- Hai endpoint công khai: `POST /api/auth/password-reset/request` nhận `{ "email": "string" }` và trả **202 Accepted, body rỗng** cho request hợp lệ về cú pháp khi không gặp lỗi hạ tầng, dù email không tồn tại, tài khoản không hoạt động, đang trong khoảng chờ 1 phút hoặc SMTP gửi thất bại sau đó. Redis lỗi hoặc lỗi hạ tầng bất thường khi lưu job trả 500; conflict lưu đã được UoW nhận diện trả 409 theo mục 10.6. 202 chỉ xác nhận đã tiếp nhận yêu cầu, **không** xác nhận mã đã gửi. `POST /api/auth/password-reset/confirm` nhận `{ "email": "string", "code": "string", "newPassword": "string" }`; không cần bước xác minh tách rời: chỉ đặt lại mật khẩu khi mã hợp lệ trong cùng request xác nhận; thành công trả HTTP 200, body rỗng. Lỗi theo ProblemDetails. Mật khẩu mới tuân thủ chính sách mật khẩu tạo tài khoản hiện hành.
+- Mã gồm 6 chữ số được sinh ngẫu nhiên an toàn; không lưu mã dạng rõ, không ghi mã/email đầy đủ vào log. Lưu trạng thái xác minh trong Redis qua abstraction bảo mật chuyên biệt; mã chỉ dùng một lần, thao tác kiểm tra/đếm sai/tiêu thụ nguyên tử, không fallback sang memory khi Redis lỗi. Hết hạn 10 phút từ khi kích hoạt sau khi SMTP báo gửi thành công, tối đa 5 lần sai; giới hạn gửi lại 1 phút theo email chuẩn hóa, áp dụng cả khi email không tồn tại để tránh lộ tài khoản qua hành vi throttling. Yêu cầu trong khoảng chờ không gửi mã, không gia hạn khoảng chờ và vẫn nhận 202. Rate limit theo IP: `/request` 5/60 giây, `/confirm` 10/60 giây; vượt ngưỡng → 429 `Common.TooManyRequests` với `Retry-After`.
+- SMTP dùng cấu hình kiểm tra hợp lệ khi khởi động; thông tin xác thực lấy từ nguồn secret ngoài repo, không ghi vào SPEC hoặc log. SMTP lỗi không để lại **mã mới** dùng được (mã cũ còn hiệu lực được giữ); ghi nhận lỗi nội bộ nhưng `/request` vẫn trả 202 như mọi yêu cầu hợp lệ về cú pháp, không tuyên bố đã gửi email. Chi tiết giao dịch gửi/thay mã và xử lý lỗi phải được thiết kế, kiểm bằng test trong plan triển khai.
+- Việc xác nhận mã phải chống request đặt lại song song và tranh chấp với đổi mật khẩu; chỉ một lần đặt lại thành công, không để mật khẩu bị ghi đè bởi request thất bại. Mã đúng được tiêu thụ nguyên tử trước khi ghi DB; ghi mốc thu hồi trước khi lưu mật khẩu, theo ADR-018 §8.1. Chi tiết đánh đổi khi DB lỗi ở mục 10.3 và 10.6.
+
+Người dùng đã duyệt SPEC v0.10 tổng hợp ngày 2026-10-26. Ngoại lệ HTTP 202 cho `/request` đã được ghi riêng vào `.rules/api-contract.md` theo quyền sửa rule người dùng cấp; các quy tắc auth/API/cache khác vẫn áp dụng. Phê duyệt SPEC là điều kiện để lập plan cho feature CORE, không phải duyệt plan hoặc cấp quyền viết code.
+
+### 10.5. Tiêu chí bổ sung — đã nghiệm thu backend ngày 2026-10-27
+
+Cùng căn cứ và giới hạn kiểm chứng tại mục 10.2; trạng thái timing và quyết định chấp nhận rủi ro tại mục 10.7 không được chuyển thành PASS bởi các checkbox chức năng dưới đây.
+
+- [x] Yêu cầu khôi phục cho email không tồn tại hoặc tài khoản bị vô hiệu hoá/xoá mềm có status/body phản hồi giống email hợp lệ nhưng không gửi mã.
+- [x] Mã mới gửi thành công làm mã cũ mất hiệu lực; chỉ mã mới nhất có thể dùng.
+- [x] `/request` trả 202 body rỗng cho email hợp lệ, email không tồn tại/không hoạt động, yêu cầu trong khoảng chờ và SMTP gửi thất bại sau khi job đã lưu; không trường hợp nào tuyên bố email đã gửi. Lưu job có conflict đã nhận diện → 409 ProblemDetails; lỗi hạ tầng bất thường → 500 ProblemDetails. Cả hai đều không gửi mã, cooldown đã đặt tự hết hạn sau 1 phút. SMTP thất bại không để lại **mã mới** sử dụng được, giữ mã cũ còn hiệu lực và có ghi nhận lỗi nội bộ không chứa secret.
+- [x] Đặt lại mật khẩu thành công thu hồi ngay access token và refresh token của mọi phiên cũ; mã sai hoặc validation thất bại không thu hồi. DB lỗi sau khi đã ghi mốc thu hồi có thể khiến phiên cũ bị thu hồi dù mật khẩu chưa đổi, như ADR-018 §8.1.
+
+### 10.6. Chi tiết được người dùng duyệt ngày 2026-10-26 — v0.10; delta v0.11/v0.12 được đồng ý cùng ngày
+
+**Hợp đồng lỗi và chống lạm dụng**
+
+- `/request`: request sai cú pháp/định dạng email → 400 `Common.ValidationFailed`; trường hợp hợp lệ về cú pháp và không lỗi hạ tầng trả 202 body rỗng, kể cả không tồn tại, bị vô hiệu hoá/xoá mềm, gửi lại trong 1 phút, gửi SMTP lỗi sau khi đã tiếp nhận. Không có mã lỗi riêng cho các trường hợp này. Lỗi Redis khi kiểm tra trạng thái bảo mật → 500 `Common.UnexpectedError`, không được bỏ qua để phát mã; thực hiện kiểm tra Redis cho mọi request trước khi tra trạng thái email để lỗi Redis không chỉ xảy ra với tài khoản có thật. **Delta v0.12 (thay câu lỗi lưu job của v0.11):** conflict lưu job được `IUnitOfWork` nhận diện → 409 ProblemDetails `Common.ConcurrencyConflict` hoặc `Common.UniqueConstraintViolation` theo ADR-014 §3; lỗi hạ tầng bất thường → 500 ProblemDetails `Common.UnexpectedError`. Cả hai nhánh không gửi mã; cooldown đã đặt trong Redis tự hết hạn sau 1 phút, không gia hạn hoặc âm thầm báo 202.
+- `/confirm`: payload sai định dạng/mật khẩu mới không đạt chính sách → 400 `Common.ValidationFailed`. Email không tồn tại, tài khoản không hoạt động, mã sai, hết hạn, đã dùng hoặc sai đủ 5 lần → cùng một 401 `Auth.InvalidPasswordResetCode` theo ProblemDetails, không phân biệt nguyên nhân. Redis lỗi → 500 `Common.UnexpectedError`. Tranh chấp ghi mật khẩu theo `RowVersion` → 409 `Common.ConcurrencyConflict` như cơ chế hiện hành; không tiết lộ email qua nội dung lỗi. Không đưa email, mã hay mật khẩu vào thông báo/log. Thời gian xử lý không được bảo đảm tương đương chỉ bằng cùng status/body; phải kiểm tra rò rỉ thời gian khi lập plan và nghiệm thu.
+- Rate limit cố định theo IP: `/request` **5 request/60 giây**, `/confirm` **10 request/60 giây**, cấu hình bằng hai policy riêng, giá trị `PermitLimit` và `WindowSeconds` đều ≥ 1 và cấu hình sai thì dừng khởi động như policy auth hiện hành. Vượt giới hạn trả 429 `Common.TooManyRequests` + `Retry-After`, kể cả email không tồn tại. Hạn mức IP là bổ sung cho khoảng cách 1 phút theo email và tối đa 5 lần sai trên một mã; không dùng địa chỉ email làm key thô trong Redis. `ForwardedHeaders:KnownProxies` vẫn chỉ tin proxy được khai báo.
+
+**Phát mã, SMTP và các tranh chấp**
+
+- **Delta v0.11:** lưu thành công công việc gửi bền vững **trước khi trả 202**; worker chỉ xử lý job đã commit, gửi SMTP bất đồng bộ, không giữ HTTP request chờ SMTP. **Không cam kết client đã nhận xong phản hồi 202 trước khi SMTP bắt đầu gửi**: worker có thể lấy job ngay sau commit, kể cả lúc phản hồi đang truyền. Không trì hoãn/poll theo thời gian hoặc dùng callback sau response làm điều kiện mở job; chênh lệch thời gian phản hồi giữa email thật/giả vẫn phải được kiểm tra. Không bổ sung package/worker ngoài phạm vi được duyệt khi lập plan. Công việc gửi chỉ mang định danh nội bộ và thế hệ yêu cầu, **không chứa mã hoặc địa chỉ email**; worker lấy địa chỉ email còn hợp lệ từ DB rồi mới sinh mã. Email không hợp lệ không thực sự được gửi thư; thiết kế/thử nghiệm đường phản hồi phải xem xét chênh lệch thời gian của cả bước tra tài khoản/ghi công việc.
+- Với email hợp lệ, worker sinh mã mới và giữ trạng thái **chờ gửi, không thể xác minh**; chỉ kích hoạt mã mới và thay mã đang dùng sau khi SMTP báo gửi thành công. SMTP lỗi hoặc công việc gửi thất bại: huỷ mã chờ, giữ mã cũ (nếu còn hiệu lực), ghi lỗi nội bộ không chứa dữ liệu bí mật; `/request` trước đó vẫn là 202, không thể thu hồi phản hồi. Nếu SMTP đã nhận thư nhưng kích hoạt Redis thất bại, mã trong email **không sử dụng được**; ghi nhận lỗi để xử lý vận hành, không tuyên bố bảo đảm phát thư và kích hoạt là một giao dịch nguyên tử. Không có giao dịch nguyên tử giữa SMTP và Redis.
+- Đặt khoảng chờ 1 phút theo email chuẩn hoá bằng thao tác Redis nguyên tử khi tiếp nhận yêu cầu gửi; request song song chỉ một yêu cầu được phát mã chờ. Yêu cầu trong khoảng chờ không tạo công việc gửi và không gia hạn khoảng chờ. Công việc gửi thành công đến muộn **không được** kích hoạt mã nếu đã có thế hệ mã mới hơn; chỉ thế hệ mới nhất được kích hoạt, mã trước mất hiệu lực đúng lúc mã mới được kích hoạt. Nếu gửi lỗi, không để lại mã mới dùng được; khoảng chờ đã ghi vẫn hết hạn tự nhiên sau 1 phút.
+
+**Xác nhận và thu hồi**
+
+- Kiểm mã/đếm sai/tiêu thụ **một lần, nguyên tử** trong Redis; 5 lần sai làm mất hiệu lực mã đó. Chỉ sau khi kiểm tra email và tài khoản hợp lệ mới chấp nhận mã để đặt lại mật khẩu. Mã đúng được tiêu thụ trước khi ghi mật khẩu: hai request xác nhận song song không thể cùng thành công. Nếu ghi DB lỗi hoặc có 409, mã đã tiêu thụ **không hoàn lại**, người dùng phải xin mã mới; đây là đánh đổi an toàn để không dùng lại mã sau lỗi giao dịch.
+- Sau khi mã hợp lệ và mật khẩu mới đạt validation, ghi mốc thu hồi Redis **trước** khi lưu mật khẩu qua UoW, theo ADR-018 §8.1, để DB không thể lưu mật khẩu mới trong lúc token cũ vẫn hợp lệ vì Redis lỗi. Nếu DB lưu lỗi, phiên cũ có thể đã bị thu hồi dù mật khẩu chưa đổi; người dùng đăng nhập lại bằng mật khẩu cũ hoặc yêu cầu mã mới. Câu “không thu hồi khi mã hoặc thao tác đặt lại không hợp lệ” ở mục 10.3 áp dụng cho lỗi validation/mã sai, **không thể áp dụng tuyệt đối cho lỗi DB sau khi đã ghi mốc thu hồi** nếu giữ nguyên bảo đảm fail-closed của ADR-018. Cạnh tranh với đổi mật khẩu được chặn bằng `RowVersion`, không ghi đè lần đổi đã lưu; 409 cũng có thể đã thu hồi phiên theo thứ tự này.
+
+**Cấu hình và điều kiện cấp quyền**
+
+- SMTP bắt buộc và kiểm tra cấu hình cần thiết ngay khi khởi động trước migrate/seed ở mọi môi trường chạy feature; mật khẩu/credential SMTP lấy từ nguồn secret ngoài repo. Không ghi credential vào SPEC, plan, log hoặc evidence. Test dùng mail sender giả kiểm soát được kết quả, không gửi thư ra bên ngoài khi kiểm chứng.
+- HTTP 202 của `/request` đã được ghi là ngoại lệ tường minh trong `.rules/api-contract.md` theo quyền sửa riêng người dùng cấp; các lệnh không trả dữ liệu khác vẫn theo quy ước 200. Không coi thay đổi rule là bằng chứng endpoint đã được triển khai.
+- Người dùng đã duyệt các hạn mức, mã lỗi, cách xử lý bất đồng bộ và hai đánh đổi **SMTP gửi thành công nhưng kích hoạt mã lỗi**, **DB lỗi sau khi đã tiêu thụ mã/thu hồi phiên** ngày 2026-10-26. Sự đồng ý này không tự cấp quyền sửa rule, triển khai, chạy build/test hoặc đánh dấu tiêu chí nghiệm thu đạt.
+
+**Trạng thái hiện hành:** SPEC v0.12 (delta trên v0.10/v0.11) APPROVED ngày 2026-10-26. Các tiêu chí chức năng ở mục 10.2 và 10.5 đã được nghiệm thu backend; Navigator chốt task DONE ngày 2026-10-27 sau khi người dùng chấp nhận rủi ro timing còn lại. Quyết định và giới hạn được ghi tại mục 10.7 và Duyệt mới nhất trong plan; không coi các ghi nhận chờ nghiệm thu trước đó là trạng thái hiện hành.
+
+### 10.7. Nghiệm thu UC 1.3 và rủi ro timing được chấp nhận ngày 2026-10-27
+
+- **Phạm vi hoàn tất:** hai endpoint yêu cầu/xác nhận, công việc gửi bền vững, worker và bảo vệ mã/phiên theo các Duyệt trong [plan UC 1.3](../../plans/2026-10-26-khoi-phuc-mat-khau-bang-email.md). Gói synthetic outbox, purge theo lịch và filtered index/migration đã được người dùng duyệt riêng và nghiệm thu trong cùng task. Không dùng DONE để khẳng định SQL–Redis–SMTP là giao dịch nguyên tử hoặc email được phát đúng một lần.
+- **Bằng chứng đã nghiệm thu, không phải lượt chạy mới:** [build163](../../evidence/2026-10-26-khoi-phuc-mat-khau-bang-email/163-build-after-async-reader-fix.txt) đạt 0 warning/0 error; [full suite167](../../evidence/2026-10-26-khoi-phuc-mat-khau-bang-email/167-test-repo-root.txt) đạt 927 tests, gồm 102 ArchitectureTests; [OpenAPI166](../../evidence/2026-10-26-khoi-phuc-mat-khau-bang-email/166-test-openapi-disk-artifact.txt) đạt 9 tests; [Check tài liệu168](../../evidence/2026-10-26-khoi-phuc-mat-khau-bang-email/168-final-insert-excerpts-check.txt) PASS. Check168 kiểm hồ sơ agent trước quyết định chốt và lần đồng bộ SPEC này, không phải kiểm chứng cho nội dung vừa bổ sung.
+- **Timing đã được khảo sát nhưng khả năng phòng thủ vẫn UNVERIFIED:** phép đối chứng có giới hạn tại [log155](../../evidence/2026-10-26-khoi-phuc-mat-khau-bang-email/155-test-r1-r3-targeted.txt) không chứng minh synthetic làm giảm chênh lệch hoặc ngăn phân biệt email tồn tại/không tồn tại. Không suy an toàn từ cùng status/body, rate limit/cooldown, mẫu thời gian chồng lấn hoặc full suite xanh. UNVERIFIED áp dụng cả local và mạng phân tán; chưa định lượng khả năng khai thác thực tế.
+- **Quyết định người dùng:** sau phần giải thích về khả năng đo thời gian API quên mật khẩu để suy đoán email đã đăng ký, người dùng xác nhận chấp nhận rủi ro với lý do hệ thống đăng nhập bằng username, không phải email. Ghi nhận lý do này không đồng nghĩa username loại bỏ timing enumeration: email vẫn là kênh khôi phục, việc email có tài khoản có thể là thông tin riêng tư. Rủi ro không trực tiếp tiết lộ mật khẩu/OTP hoặc tự cho phép chiếm tài khoản, nhưng có thể hỗ trợ dò tài khoản/lừa đảo nhắm mục tiêu. **Chấp nhận rủi ro để nghiệm thu UC 1.3; không đổi timing thành PASS, không xác nhận không có rò rỉ.**
+- **Giữ nguyên bảo vệ:** không tháo synthetic outbox/purge, rate limit/cooldown, bảo vệ OTP, fencing/recovery hoặc thu hồi phiên. Quyết định chỉ áp dụng rủi ro timing còn lại của UC 1.3, không thay hợp đồng đăng nhập bằng username, không nới các yêu cầu của UC khác và không miễn việc kiểm timing đã yêu cầu tại mục 10.6.
+- **Ranh giới nghiệm thu:** kiểm chứng dùng database test và sender giả; chưa xác nhận SMTP thật, API/worker/DB ứng dụng, migration môi trường thật hoặc luồng FE thật đã hoạt động. DONE backend không tự cấp quyền Git, vận hành môi trường thật hoặc triển khai task tiếp theo.
 

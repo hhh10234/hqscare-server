@@ -4,6 +4,7 @@ using HQSCare.Application.Common.Validation;
 using HQSCare.Infrastructure.Authentication;
 using HQSCare.Infrastructure.Persistence;
 using HQSCare.Infrastructure.Security;
+using HQSCare.Infrastructure.Services;
 using Microsoft.Extensions.Configuration;
 using NUnit.Framework;
 
@@ -16,6 +17,7 @@ public class ConfigurationValidationTests
     private readonly TokenOptionsValidator _tokenValidator = new();
     private readonly LockoutOptionsValidator _lockoutValidator = new();
     private readonly RequestLoggingOptionsValidator _requestLoggingValidator = new();
+    private readonly SmtpOptionsValidator _smtpValidator = new();
 
     [Test]
     public void JwtOptionsValidator_WhenKeyIsMissing_FailsWithKeyRequired()
@@ -282,6 +284,60 @@ public class ConfigurationValidationTests
     {
         var options = new RequestLoggingOptions { SlowRequestThresholdMilliseconds = 500 };
         var result = _requestLoggingValidator.Validate(null, options);
+
+        Assert.That(result.Succeeded, Is.True);
+    }
+
+    [TestCase("")]
+    [TestCase(" ")]
+    [TestCase(null)]
+    public void SmtpOptionsValidator_WhenHostMissing_FailsNamingKey(string? host)
+    {
+        var options = new SmtpOptions { Host = host!, Port = 25, SenderEmail = "noreply@hqscare.com" };
+        var result = _smtpValidator.Validate(null, options);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Failed, Is.True);
+            Assert.That(result.FailureMessage, Does.Contain("Smtp:Host"));
+        });
+    }
+
+    [TestCase(0)]
+    [TestCase(-1)]
+    [TestCase(70000)]
+    public void SmtpOptionsValidator_WhenPortInvalid_FailsNamingKey(int port)
+    {
+        var options = new SmtpOptions { Host = "localhost", Port = port, SenderEmail = "noreply@hqscare.com" };
+        var result = _smtpValidator.Validate(null, options);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Failed, Is.True);
+            Assert.That(result.FailureMessage, Does.Contain("Smtp:Port"));
+        });
+    }
+
+    [TestCase("")]
+    [TestCase(" ")]
+    [TestCase(null)]
+    public void SmtpOptionsValidator_WhenSenderEmailMissing_FailsNamingKey(string? senderEmail)
+    {
+        var options = new SmtpOptions { Host = "localhost", Port = 25, SenderEmail = senderEmail! };
+        var result = _smtpValidator.Validate(null, options);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Failed, Is.True);
+            Assert.That(result.FailureMessage, Does.Contain("Smtp:SenderEmail"));
+        });
+    }
+
+    [Test]
+    public void SmtpOptionsValidator_WhenOptionsValid_Succeeds()
+    {
+        var options = new SmtpOptions { Host = "localhost", Port = 25, SenderEmail = "noreply@hqscare.com" };
+        var result = _smtpValidator.Validate(null, options);
 
         Assert.That(result.Succeeded, Is.True);
     }

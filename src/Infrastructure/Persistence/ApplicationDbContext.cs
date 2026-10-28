@@ -60,6 +60,10 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
 
     public DbSet<StageReview> StageReviews => Set<StageReview>();
 
+    public DbSet<PasswordResetCoordination> PasswordResetCoordinations => Set<PasswordResetCoordination>();
+
+    public DbSet<PasswordResetDelivery> PasswordResetDeliveries => Set<PasswordResetDelivery>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

@@ -17,6 +17,16 @@ public static class ResultExtensions
         return CreateProblemResult(result.Error, httpContext);
     }
 
+    public static IActionResult ToAcceptedResult(this Result result, HttpContext httpContext)
+    {
+        if (result.IsSuccess)
+        {
+            return new AcceptedResult();
+        }
+
+        return CreateProblemResult(result.Error, httpContext);
+    }
+
     public static IActionResult ToActionResult<T>(this Result<T> result, HttpContext httpContext)
     {
         if (result.IsSuccess)

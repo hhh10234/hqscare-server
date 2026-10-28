@@ -3728,6 +3728,380 @@
         ]
       }
     },
+    "/api/auth/password-reset/request": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "operationId": "Auth_RequestPasswordReset",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestPasswordResetCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted"
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\r\n\r\n**Possible Error Codes:**\r\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\r\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\r\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\r\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\r\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\r\n- `User.Email.InvalidFormat` (location: `validationErrorItem`): Email address format is invalid. Conditions: Email string does not match standard RFC email address format.\r\n- `User.Email.Required` (location: `validationErrorItem`): Email is required. Conditions: Email field is missing, null, or empty string.\r\n- `User.Email.TooLong` (location: `validationErrorItem`): Email must not exceed 256 characters. Conditions: Email string length is greater than 256 characters.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.InvalidJsonFormat",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body cannot be parsed as valid JSON."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "User.Email.InvalidFormat",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Email string does not match standard RFC email address format."
+              },
+              {
+                "code": "User.Email.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Email field is missing, null, or empty string."
+              },
+              {
+                "code": "User.Email.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Email string length is greater than 256 characters."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-body",
+              "common-validation-behaviour"
+            ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\r\n\r\n**Possible Error Codes:**\r\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\r\n- `Common.UniqueConstraintViolation` (location: `errorCode`): A record with the same unique key already exists. Conditions: Database unique constraint violation (SQL Server error 2601 or 2627) on insert or update.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.ConcurrencyConflict",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              },
+              {
+                "code": "Common.UniqueConstraintViolation",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Database unique constraint violation (SQL Server error 2601 or 2627) on insert or update."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-uow-concurrency",
+              "common-uow-unique-constraint"
+            ]
+          },
+          "429": {
+            "description": "Too Many Requests. Rate limit exceeded.\r\n\r\n**Possible Error Codes:**\r\n- `Common.TooManyRequests` (location: `errorCode`): Rate limit exceeded for the current client IP address. Conditions: Number of requests within the rate limit window exceeded the configured policy permit limit.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.TooManyRequests",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Number of requests within the rate limit window exceeded the configured policy permit limit."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-rate-limiting"
+            ]
+          },
+          "415": {
+            "description": "Unsupported Media Type. Request body content type not supported.\r\n\r\n**Possible Error Codes:**\r\n- `Common.UnsupportedMediaType` (location: `errorCode`): Request Content-Type is not supported by the endpoint. Conditions: Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.UnsupportedMediaType",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-content-negotiation"
+            ]
+          }
+        }
+      }
+    },
+    "/api/auth/password-reset/confirm": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "operationId": "Auth_ConfirmPasswordReset",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmPasswordResetCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\r\n\r\n**Possible Error Codes:**\r\n- `Auth.PasswordResetCode.InvalidFormat` (location: `validationErrorItem`): Password reset code format is invalid. Conditions: Password reset code does not match exactly 6 numeric digits.\r\n- `Auth.PasswordResetCode.Required` (location: `validationErrorItem`): Password reset code is required. Conditions: Password reset code parameter is missing, null, or empty string.\r\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\r\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\r\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\r\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\r\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\r\n- `User.Email.InvalidFormat` (location: `validationErrorItem`): Email address format is invalid. Conditions: Email string does not match standard RFC email address format.\r\n- `User.Email.Required` (location: `validationErrorItem`): Email is required. Conditions: Email field is missing, null, or empty string.\r\n- `User.Email.TooLong` (location: `validationErrorItem`): Email must not exceed 256 characters. Conditions: Email string length is greater than 256 characters.\r\n- `User.NewPassword.MissingDigit` (location: `validationErrorItem`): New password must contain at least one digit. Conditions: New password string lacks a numeric digit.\r\n- `User.NewPassword.MissingLowercase` (location: `validationErrorItem`): New password must contain at least one lowercase letter. Conditions: New password string lacks a lowercase ASCII character.\r\n- `User.NewPassword.MissingSpecialChar` (location: `validationErrorItem`): New password must contain at least one special character from the allowed set (! ? * . @ # $ % ^ & + =). Conditions: New password string lacks a special character from the supported set (! ? * . @ # $ % ^ & + =).\r\n- `User.NewPassword.MissingUppercase` (location: `validationErrorItem`): New password must contain at least one uppercase letter. Conditions: New password string lacks an uppercase ASCII character.\r\n- `User.NewPassword.Required` (location: `validationErrorItem`): New password is required. Conditions: New password field is missing, null, or empty string.\r\n- `User.NewPassword.TooShort` (location: `validationErrorItem`): New password must be at least 8 characters long. Conditions: New password string length is less than 8 characters.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.PasswordResetCode.InvalidFormat",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Password reset code does not match exactly 6 numeric digits."
+              },
+              {
+                "code": "Auth.PasswordResetCode.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Password reset code parameter is missing, null, or empty string."
+              },
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.InvalidJsonFormat",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body cannot be parsed as valid JSON."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "User.Email.InvalidFormat",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Email string does not match standard RFC email address format."
+              },
+              {
+                "code": "User.Email.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Email field is missing, null, or empty string."
+              },
+              {
+                "code": "User.Email.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Email string length is greater than 256 characters."
+              },
+              {
+                "code": "User.NewPassword.MissingDigit",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "New password string lacks a numeric digit."
+              },
+              {
+                "code": "User.NewPassword.MissingLowercase",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "New password string lacks a lowercase ASCII character."
+              },
+              {
+                "code": "User.NewPassword.MissingSpecialChar",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "New password string lacks a special character from the supported set (! ? * . @ # $ % ^ & + =)."
+              },
+              {
+                "code": "User.NewPassword.MissingUppercase",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "New password string lacks an uppercase ASCII character."
+              },
+              {
+                "code": "User.NewPassword.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "New password field is missing, null, or empty string."
+              },
+              {
+                "code": "User.NewPassword.TooShort",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "New password string length is less than 8 characters."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-body",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\r\n\r\n**Possible Error Codes:**\r\n- `Auth.InvalidPasswordResetCode` (location: `errorCode`): The password reset code is invalid, expired, already consumed, exhausted, or the associated account does not exist or is inactive. Conditions: The password reset code is invalid, expired, or has exceeded the maximum number of attempts.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.InvalidPasswordResetCode",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The password reset code is invalid, expired, or has exceeded the maximum number of attempts."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\r\n\r\n**Possible Error Codes:**\r\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.ConcurrencyConflict",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-uow-concurrency"
+            ]
+          },
+          "429": {
+            "description": "Too Many Requests. Rate limit exceeded.\r\n\r\n**Possible Error Codes:**\r\n- `Common.TooManyRequests` (location: `errorCode`): Rate limit exceeded for the current client IP address. Conditions: Number of requests within the rate limit window exceeded the configured policy permit limit.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.TooManyRequests",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Number of requests within the rate limit window exceeded the configured policy permit limit."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-rate-limiting"
+            ]
+          },
+          "415": {
+            "description": "Unsupported Media Type. Request body content type not supported.\r\n\r\n**Possible Error Codes:**\r\n- `Common.UnsupportedMediaType` (location: `errorCode`): Request Content-Type is not supported by the endpoint. Conditions: Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.UnsupportedMediaType",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-content-negotiation"
+            ]
+          }
+        }
+      }
+    },
     "/api/users/orchard-owners": {
       "post": {
         "tags": [
@@ -6703,6 +7077,15 @@
         "conditions": "A revoked or previously used refresh token was presented, indicating potential token theft.",
         "distinctions": "Distinct from Auth.InvalidRefreshToken (generic invalid/expired token). Triggers automatic revocation of all user sessions."
       },
+      "Auth.InvalidPasswordResetCode": {
+        "code": "Auth.InvalidPasswordResetCode",
+        "layer": "Domain",
+        "defaultHttpStatus": 401,
+        "defaultLocation": "errorCode",
+        "description": "The password reset code is invalid, expired, already consumed, exhausted, or the associated account does not exist or is inactive.",
+        "conditions": "Account does not exist, is inactive or soft-deleted, password reset code is incorrect, expired, already consumed, or exceeded maximum failed attempts (5).",
+        "distinctions": "Uniform 401 response for all confirmation failures without revealing account existence or failure specifics."
+      },
       "Common.ConcurrencyConflict": {
         "code": "Common.ConcurrencyConflict",
         "layer": "Domain",
@@ -7755,6 +8138,24 @@
         "description": "Refresh token is required.",
         "conditions": "Body parameter refreshToken is null, empty, or whitespace.",
         "distinctions": "Applied to refresh token and logout requests."
+      },
+      "Auth.PasswordResetCode.Required": {
+        "code": "Auth.PasswordResetCode.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Password reset code is required.",
+        "conditions": "Password reset code parameter is missing, null, or empty string.",
+        "distinctions": "Field-level validation error for confirm password reset request."
+      },
+      "Auth.PasswordResetCode.InvalidFormat": {
+        "code": "Auth.PasswordResetCode.InvalidFormat",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Password reset code format is invalid.",
+        "conditions": "Password reset code does not match exactly 6 numeric digits.",
+        "distinctions": "Field-level validation error for confirm password reset request format."
       },
       "Common.PageNumber.OutOfRange": {
         "code": "Common.PageNumber.OutOfRange",

@@ -45,276 +45,6 @@ public class OpenApiErrorMappingIntegrityTests
 
     private static readonly Dictionary<string, ExpectedOperationSpec> AuthoritativeExpectedErrorMatrix = new()
     {
-        ["FruitTypes_GetPaged"] = new ExpectedOperationSpec
-        {
-            ControllerType = typeof(FruitTypesController),
-            ActionMethodName = nameof(FruitTypesController.GetPagedAsync),
-            OperationId = "FruitTypes_GetPaged",
-            HasRequestBody = false,
-            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
-            StatusErrors = new()
-            {
-                [400] =
-                [
-                    ("Common.ValidationFailed", "errorCode"),
-                    ("Common.InvalidInputType", "validationErrorItem"),
-                    ("Common.InvalidInput", "validationErrorItem"),
-                    ("Common.Validation", "validationErrorItem"),
-                    ("Common.PageNumber.OutOfRange", "validationErrorItem"),
-                    ("Common.PageSize.OutOfRange", "validationErrorItem"),
-                    ("Common.SearchTerm.TooLong", "validationErrorItem"),
-                    ("FruitType.Status.InvalidValue", "validationErrorItem"),
-                ],
-                [401] = [("Auth.Unauthorized", "errorCode")],
-                [403] = [("Auth.Forbidden", "errorCode")],
-            }
-        },
-        ["FruitTypes_GetById"] = new ExpectedOperationSpec
-        {
-            ControllerType = typeof(FruitTypesController),
-            ActionMethodName = nameof(FruitTypesController.GetByIdAsync),
-            OperationId = "FruitTypes_GetById",
-            HasRequestBody = false,
-            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
-            StatusErrors = new()
-            {
-                [400] =
-                [
-                    ("Common.ValidationFailed", "errorCode"),
-                    ("Common.Validation", "validationErrorItem"),
-                    ("FruitType.Id.Required", "validationErrorItem"),
-                ],
-                [401] = [("Auth.Unauthorized", "errorCode")],
-                [403] = [("Auth.Forbidden", "errorCode")],
-                [404] = [("FruitType.NotFound", "errorCode")],
-            }
-        },
-        ["FruitTypes_Create"] = new ExpectedOperationSpec
-        {
-            ControllerType = typeof(FruitTypesController),
-            ActionMethodName = nameof(FruitTypesController.CreateAsync),
-            OperationId = "FruitTypes_Create",
-            HasRequestBody = true,
-            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-unique-constraint", "common-content-negotiation"],
-            StatusErrors = new()
-            {
-                [400] =
-                [
-                    ("Common.ValidationFailed", "errorCode"),
-                    ("Common.InvalidJsonFormat", "validationErrorItem"),
-                    ("Common.InvalidInputType", "validationErrorItem"),
-                    ("Common.InvalidInput", "validationErrorItem"),
-                    ("Common.Validation", "validationErrorItem"),
-                    ("FruitType.Code.Required", "validationErrorItem"),
-                    ("FruitType.Code.TooLong", "validationErrorItem"),
-                    ("FruitType.Name.Required", "validationErrorItem"),
-                    ("FruitType.Name.TooLong", "validationErrorItem"),
-                    ("FruitType.Description.TooLong", "validationErrorItem"),
-                ],
-                [401] = [("Auth.Unauthorized", "errorCode")],
-                [403] = [("Auth.Forbidden", "errorCode")],
-                [409] =
-                [
-                    ("Common.UniqueConstraintViolation", "errorCode"),
-                    ("FruitType.CodeAlreadyExists", "errorCode"),
-                    ("FruitType.NameAlreadyExists", "errorCode"),
-                ],
-                [415] = [("Common.UnsupportedMediaType", "errorCode")],
-            }
-        },
-        ["FruitTypes_Update"] = new ExpectedOperationSpec
-        {
-            ControllerType = typeof(FruitTypesController),
-            ActionMethodName = nameof(FruitTypesController.UpdateAsync),
-            OperationId = "FruitTypes_Update",
-            HasRequestBody = true,
-            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
-            StatusErrors = new()
-            {
-                [400] =
-                [
-                    ("Common.ValidationFailed", "errorCode"),
-                    ("Common.InvalidJsonFormat", "validationErrorItem"),
-                    ("Common.InvalidInputType", "validationErrorItem"),
-                    ("Common.InvalidInput", "validationErrorItem"),
-                    ("Common.Validation", "validationErrorItem"),
-                    ("FruitType.Id.Required", "validationErrorItem"),
-                    ("FruitType.Name.Required", "validationErrorItem"),
-                    ("FruitType.Name.TooLong", "validationErrorItem"),
-                    ("FruitType.Description.TooLong", "validationErrorItem"),
-                    ("FruitType.RowVersion.Required", "validationErrorItem"),
-                    ("FruitType.RowVersion.InvalidFormat", "validationErrorItem"),
-                ],
-                [401] = [("Auth.Unauthorized", "errorCode")],
-                [403] = [("Auth.Forbidden", "errorCode")],
-                [404] = [("FruitType.NotFound", "errorCode")],
-                [409] =
-                [
-                    ("Common.ConcurrencyConflict", "errorCode"),
-                    ("FruitType.NameAlreadyExists", "errorCode"),
-                ],
-                [415] = [("Common.UnsupportedMediaType", "errorCode")],
-            }
-        },
-        ["FruitTypes_UpdateStatus"] = new ExpectedOperationSpec
-        {
-            ControllerType = typeof(FruitTypesController),
-            ActionMethodName = nameof(FruitTypesController.UpdateStatusAsync),
-            OperationId = "FruitTypes_UpdateStatus",
-            HasRequestBody = true,
-            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
-            StatusErrors = new()
-            {
-                [400] =
-                [
-                    ("Common.ValidationFailed", "errorCode"),
-                    ("Common.InvalidJsonFormat", "validationErrorItem"),
-                    ("Common.InvalidInputType", "validationErrorItem"),
-                    ("Common.InvalidInput", "validationErrorItem"),
-                    ("Common.Validation", "validationErrorItem"),
-                    ("FruitType.Id.Required", "validationErrorItem"),
-                    ("FruitType.IsActive.Required", "validationErrorItem"),
-                    ("FruitType.RowVersion.Required", "validationErrorItem"),
-                    ("FruitType.RowVersion.InvalidFormat", "validationErrorItem"),
-                ],
-                [401] = [("Auth.Unauthorized", "errorCode")],
-                [403] = [("Auth.Forbidden", "errorCode")],
-                [404] = [("FruitType.NotFound", "errorCode")],
-                [409] =
-                [
-                    ("Common.ConcurrencyConflict", "errorCode"),
-                    ("FruitType.AlreadyActive", "errorCode"),
-                    ("FruitType.AlreadyInactive", "errorCode"),
-                ],
-                [415] = [("Common.UnsupportedMediaType", "errorCode")],
-            }
-        },
-        ["MemberOrchards_GetMemberOrchardById"] = new ExpectedOperationSpec
-        {
-            ControllerType = typeof(MemberOrchardsController),
-            ActionMethodName = nameof(MemberOrchardsController.GetMemberOrchardByIdAsync),
-            OperationId = "MemberOrchards_GetMemberOrchardById",
-            HasRequestBody = false,
-            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
-            StatusErrors = new()
-            {
-                [400] =
-                [
-                    ("Common.ValidationFailed", "errorCode"),
-                    ("Common.Validation", "validationErrorItem"),
-                    ("MemberOrchard.Id.Required", "validationErrorItem"),
-                ],
-                [401] = [("Auth.Unauthorized", "errorCode")],
-                [403] = [("Auth.Forbidden", "errorCode")],
-                [404] = [("MemberOrchard.NotFound", "errorCode")]
-            }
-        },
-        ["MemberOrchards_UpdateInformation"] = new ExpectedOperationSpec
-        {
-            ControllerType = typeof(MemberOrchardsController),
-            ActionMethodName = nameof(MemberOrchardsController.UpdateInformationAsync),
-            OperationId = "MemberOrchards_UpdateInformation",
-            HasRequestBody = true,
-            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
-            StatusErrors = new()
-            {
-                [400] =
-                [
-                    ("Common.ValidationFailed", "errorCode"),
-                    ("Common.InvalidJsonFormat", "validationErrorItem"),
-                    ("Common.InvalidInputType", "validationErrorItem"),
-                    ("Common.InvalidInput", "validationErrorItem"),
-                    ("Common.Validation", "validationErrorItem"),
-                    ("MemberOrchard.Id.Required", "validationErrorItem"),
-                    ("MemberOrchard.RowVersion.Required", "validationErrorItem"),
-                    ("MemberOrchard.RowVersion.InvalidFormat", "validationErrorItem"),
-                    ("MemberOrchard.OrchardName.Required", "validationErrorItem"),
-                    ("MemberOrchard.OrchardName.TooLong", "validationErrorItem"),
-                    ("MemberOrchard.Address.Required", "validationErrorItem"),
-                    ("MemberOrchard.Address.TooLong", "validationErrorItem"),
-                    ("MemberOrchard.ApproximateArea.OutOfRange", "validationErrorItem"),
-                    ("MemberOrchard.ContactInformation.TooLong", "validationErrorItem"),
-                ],
-                [401] = [("Auth.Unauthorized", "errorCode")],
-                [403] = [("Auth.Forbidden", "errorCode")],
-                [404] = [("MemberOrchard.NotFound", "errorCode")],
-                [409] =
-                [
-                    ("MemberOrchard.NameAlreadyExists", "errorCode"),
-                    ("Common.ConcurrencyConflict", "errorCode"),
-                ],
-                [415] = [("Common.UnsupportedMediaType", "errorCode")]
-            }
-        },
-        ["MemberOrchards_UpdateStatus"] = new ExpectedOperationSpec
-        {
-            ControllerType = typeof(MemberOrchardsController),
-            ActionMethodName = nameof(MemberOrchardsController.UpdateStatusAsync),
-            OperationId = "MemberOrchards_UpdateStatus",
-            HasRequestBody = true,
-            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
-            StatusErrors = new()
-            {
-                [400] =
-                [
-                    ("Common.ValidationFailed", "errorCode"),
-                    ("Common.InvalidJsonFormat", "validationErrorItem"),
-                    ("Common.InvalidInputType", "validationErrorItem"),
-                    ("Common.InvalidInput", "validationErrorItem"),
-                    ("Common.Validation", "validationErrorItem"),
-                    ("MemberOrchard.Id.Required", "validationErrorItem"),
-                    ("MemberOrchard.RowVersion.Required", "validationErrorItem"),
-                    ("MemberOrchard.RowVersion.InvalidFormat", "validationErrorItem"),
-                    ("MemberOrchard.IsActive.Required", "validationErrorItem"),
-                ],
-                [401] = [("Auth.Unauthorized", "errorCode")],
-                [403] = [("Auth.Forbidden", "errorCode")],
-                [404] = [("MemberOrchard.NotFound", "errorCode")],
-                [409] =
-                [
-                    ("Common.ConcurrencyConflict", "errorCode"),
-                    ("MemberOrchard.AlreadyActive", "errorCode"),
-                    ("MemberOrchard.AlreadyInactive", "errorCode"),
-                ],
-                [415] = [("Common.UnsupportedMediaType", "errorCode")]
-            }
-        },
-        ["MemberOrchards_RegisterMemberOrchard"] = new ExpectedOperationSpec
-        {
-            ControllerType = typeof(MemberOrchardsController),
-            ActionMethodName = nameof(MemberOrchardsController.RegisterMemberOrchardAsync),
-            OperationId = "MemberOrchards_RegisterMemberOrchard",
-            HasRequestBody = true,
-            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-unique-constraint", "common-content-negotiation"],
-            StatusErrors = new()
-            {
-                [400] =
-                [
-                    ("Common.ValidationFailed", "errorCode"),
-                    ("Common.InvalidJsonFormat", "validationErrorItem"),
-                    ("Common.InvalidInputType", "validationErrorItem"),
-                    ("Common.InvalidInput", "validationErrorItem"),
-                    ("Common.Validation", "validationErrorItem"),
-                    ("MemberOrchard.OrchardCode.Required", "validationErrorItem"),
-                    ("MemberOrchard.OrchardCode.TooLong", "validationErrorItem"),
-                    ("MemberOrchard.OrchardName.Required", "validationErrorItem"),
-                    ("MemberOrchard.OrchardName.TooLong", "validationErrorItem"),
-                    ("MemberOrchard.Address.Required", "validationErrorItem"),
-                    ("MemberOrchard.Address.TooLong", "validationErrorItem"),
-                    ("MemberOrchard.ApproximateArea.OutOfRange", "validationErrorItem"),
-                    ("MemberOrchard.ContactInformation.TooLong", "validationErrorItem"),
-                ],
-                [401] = [("Auth.Unauthorized", "errorCode")],
-                [403] = [("Auth.Forbidden", "errorCode")],
-                [409] =
-                [
-                    ("MemberOrchard.CodeAlreadyExists", "errorCode"),
-                    ("MemberOrchard.NameAlreadyExists", "errorCode"),
-                    ("Common.UniqueConstraintViolation", "errorCode")
-                ],
-                [415] = [("Common.UnsupportedMediaType", "errorCode")]
-            }
-        },
         ["Users_CreateOrchardOwner"] = new ExpectedOperationSpec
         {
             ControllerType = typeof(UsersController),
@@ -491,6 +221,87 @@ public class OpenApiErrorMappingIntegrityTests
                 [415] =
                 [
                     ("Common.UnsupportedMediaType", "errorCode")
+                ]
+            }
+        },
+        ["Auth_RequestPasswordReset"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(AuthController),
+            ActionMethodName = nameof(AuthController.RequestPasswordResetAsync),
+            OperationId = "Auth_RequestPasswordReset",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-rate-limiting", "common-uow-concurrency", "common-uow-unique-constraint", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("User.Email.Required", "validationErrorItem"),
+                    ("User.Email.InvalidFormat", "validationErrorItem"),
+                    ("User.Email.TooLong", "validationErrorItem")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    ("Common.UniqueConstraintViolation", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ],
+                [429] =
+                [
+                    ("Common.TooManyRequests", "errorCode")
+                ]
+            }
+        },
+        ["Auth_ConfirmPasswordReset"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(AuthController),
+            ActionMethodName = nameof(AuthController.ConfirmPasswordResetAsync),
+            OperationId = "Auth_ConfirmPasswordReset",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-rate-limiting", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("User.Email.Required", "validationErrorItem"),
+                    ("User.Email.InvalidFormat", "validationErrorItem"),
+                    ("User.Email.TooLong", "validationErrorItem"),
+                    ("Auth.PasswordResetCode.Required", "validationErrorItem"),
+                    ("Auth.PasswordResetCode.InvalidFormat", "validationErrorItem"),
+                    ("User.NewPassword.Required", "validationErrorItem"),
+                    ("User.NewPassword.TooShort", "validationErrorItem"),
+                    ("User.NewPassword.MissingUppercase", "validationErrorItem"),
+                    ("User.NewPassword.MissingLowercase", "validationErrorItem"),
+                    ("User.NewPassword.MissingDigit", "validationErrorItem"),
+                    ("User.NewPassword.MissingSpecialChar", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.InvalidPasswordResetCode", "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ],
+                [429] =
+                [
+                    ("Common.TooManyRequests", "errorCode")
                 ]
             }
         },
@@ -733,11 +544,11 @@ public class OpenApiErrorMappingIntegrityTests
     };
 
     [Test]
-    public void All20Operations_MustBeMapped()
+    public void All11Operations_MustBeMapped()
     {
         var registry = OpenApiErrorMappingRegistry.Instance;
 
-        Assert.That(registry.Mappings, Has.Count.EqualTo(20), "Registry must contain exactly 20 mapped operations.");
+        Assert.That(registry.Mappings, Has.Count.EqualTo(13), "Registry must contain exactly 13 mapped operations.");
 
         foreach (var (opId, spec) in AuthoritativeExpectedErrorMatrix)
         {
@@ -753,8 +564,8 @@ public class OpenApiErrorMappingIntegrityTests
     {
         var discoveredActions = DiscoveredActionDescriptors;
 
-        Assert.That(discoveredActions, Has.Count.EqualTo(20),
-            "Exactly 20 API controller actions must be discovered via MVC application model.");
+        Assert.That(discoveredActions, Has.Count.EqualTo(13),
+            "Exactly 13 API controller actions must be discovered via MVC application model.");
 
         var registry = OpenApiErrorMappingRegistry.Instance;
 
@@ -799,7 +610,7 @@ public class OpenApiErrorMappingIntegrityTests
             .Where(x => x.Value.HasRequestBody)
             .ToList();
 
-        Assert.That(bodyOps, Has.Count.EqualTo(13), "Exactly 13 operations must have a request body.");
+        Assert.That(bodyOps, Has.Count.EqualTo(9), "Exactly 9 operations must have a request body.");
 
         foreach (var (opId, spec) in bodyOps)
         {

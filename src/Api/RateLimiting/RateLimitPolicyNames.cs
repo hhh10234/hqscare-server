@@ -4,4 +4,6 @@ public static class RateLimitPolicyNames
 {
     public const string AuthLogin = "auth-login";
     public const string AuthRefreshToken = "auth-refresh";
+    public const string AuthPasswordResetRequest = "auth-password-reset-request";
+    public const string AuthPasswordResetConfirm = "auth-password-reset-confirm";
 }

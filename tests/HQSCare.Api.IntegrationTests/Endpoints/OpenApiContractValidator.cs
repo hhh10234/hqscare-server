@@ -29,6 +29,8 @@ internal static class OpenApiContractValidator
             ["post /api/auth/login"] = new("post", "/api/auth/login", true, 200, true),
             ["post /api/auth/refresh-token"] = new("post", "/api/auth/refresh-token", true, 200, true),
             ["post /api/auth/logout"] = new("post", "/api/auth/logout", true, 200, false),
+            ["post /api/auth/password-reset/request"] = new("post", "/api/auth/password-reset/request", true, 202, false),
+            ["post /api/auth/password-reset/confirm"] = new("post", "/api/auth/password-reset/confirm", true, 200, false),
             ["get /api/users"] = new("get", "/api/users", false, 200, true),
             ["get /api/users/{id}"] = new("get", "/api/users/{id}", false, 200, true),
             ["delete /api/users/{id}"] = new("delete", "/api/users/{id}", false, 200, false),

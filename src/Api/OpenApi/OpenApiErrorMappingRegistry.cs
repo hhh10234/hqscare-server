@@ -638,6 +638,58 @@ public sealed class OpenApiErrorMappingRegistry
                     "Body parameter refreshToken is null, empty, or whitespace.");
             });
 
+        // 4b. Auth_RequestPasswordReset
+        ForAction<AuthController>(
+            nameof(AuthController.RequestPasswordResetAsync),
+            expectedOperationId: "Auth_RequestPasswordReset",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-rate-limiting");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-uow-unique-constraint");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    UserValidationCodes.EmailRequired,
+                    UserValidationCodes.EmailInvalidFormat,
+                    UserValidationCodes.EmailTooLong);
+            });
+
+        // 4c. Auth_ConfirmPasswordReset
+        ForAction<AuthController>(
+            nameof(AuthController.ConfirmPasswordResetAsync),
+            expectedOperationId: "Auth_ConfirmPasswordReset",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-rate-limiting");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    UserValidationCodes.EmailRequired,
+                    UserValidationCodes.EmailInvalidFormat,
+                    UserValidationCodes.EmailTooLong,
+                    AuthValidationCodes.PasswordResetCodeRequired,
+                    AuthValidationCodes.PasswordResetCodeInvalidFormat,
+                    UserValidationCodes.NewPasswordRequired,
+                    UserValidationCodes.NewPasswordTooShort,
+                    UserValidationCodes.NewPasswordMissingUppercase,
+                    UserValidationCodes.NewPasswordMissingLowercase,
+                    UserValidationCodes.NewPasswordMissingDigit,
+                    UserValidationCodes.NewPasswordMissingSpecialChar);
+                mapping.AddOperationError(
+                    StatusCodes.Status401Unauthorized,
+                    AuthErrors.InvalidPasswordResetCode.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The password reset code is invalid, expired, or has exceeded the maximum number of attempts.");
+            });
+
         // 5. Account_GetMyProfile
         ForAction<AccountController>(
             nameof(AccountController.GetMyProfileAsync),

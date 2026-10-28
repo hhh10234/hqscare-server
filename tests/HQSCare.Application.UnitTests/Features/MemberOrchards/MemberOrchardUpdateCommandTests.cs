@@ -17,6 +17,9 @@ namespace HQSCare.Application.UnitTests.Features.MemberOrchards;
 [TestFixture]
 public class MemberOrchardUpdateCommandTests
 {
+    private static readonly string[] _expectedChangedFields =
+        ["OrchardName", "Address", "ApproximateArea", "ContactInformation"];
+
     private FakeMemberOrchardRepository _repository = null!;
     private RecordingHistoryRepository _history = null!;
     private FakeTimeProvider _clock = null!;
@@ -69,7 +72,7 @@ public class MemberOrchardUpdateCommandTests
             Assert.That(_repository.LastOriginalRowVersion, Is.EqualTo(command.RowVersion));
             Assert.That(history.Action, Is.EqualTo("Update"));
             Assert.That(history.ChangedFields!.Split(','),
-                Is.EquivalentTo(new[] { "OrchardName", "Address", "ApproximateArea", "ContactInformation" }));
+                Is.EquivalentTo(_expectedChangedFields));
             Assert.That(history.ChangedBy, Is.EqualTo(_actorId));
             Assert.That(history.ActorType, Is.EqualTo(ActorType.User));
             Assert.That(history.ChangedAt, Is.EqualTo(_clock.GetUtcNow()));

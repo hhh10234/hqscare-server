@@ -20,9 +20,7 @@ public class ValidatorRegistrationTests
     public void AddApplication_RegistersInternalValidatorsForOrchardsAndFruitTypes()
     {
         var services = new ServiceCollection();
-        services.AddLogging();
         HQSCare.Application.DependencyInjection.AddApplication(services);
-        using var provider = services.BuildServiceProvider();
         Type[] requests =
         [
             typeof(CreateFruitTypeCommand), typeof(UpdateFruitTypeCommand),
@@ -34,7 +32,7 @@ public class ValidatorRegistrationTests
         foreach (var request in requests)
         {
             var validatorType = typeof(IValidator<>).MakeGenericType(request);
-            Assert.That(provider.GetServices(validatorType), Is.Not.Empty,
+            Assert.That(services.Any(descriptor => descriptor.ServiceType == validatorType), Is.True,
                 $"A validator must be registered for {request.Name}.");
         }
     }

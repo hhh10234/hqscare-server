@@ -688,8 +688,8 @@ public class OpenApiDiskArtifactTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(codeProperties, Has.Count.EqualTo(157),
-                "Root x-error-catalog.codes must contain exactly 157 unique error codes.");
+            Assert.That(codeProperties, Has.Count.EqualTo(329),
+                "Root x-error-catalog.codes must contain exactly 329 unique error codes.");
 
             foreach (var expectedCode in Expected77Codes)
             {

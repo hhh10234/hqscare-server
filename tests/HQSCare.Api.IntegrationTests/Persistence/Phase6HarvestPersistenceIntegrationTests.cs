@@ -1087,17 +1087,21 @@ public class Phase6HarvestPersistenceIntegrationTests
 
         var allForeignKeys = db.Model.GetEntityTypes().SelectMany(e => e.GetForeignKeys()).ToList();
 
-        // 1. Strict Allowlist of all 19 legitimate CASCADE foreign keys (17 baseline + 2 Batch 6)
+        // 1. Strict Allowlist of all 26 legitimate CASCADE foreign keys (17 baseline + 2 Batch 6 + 7 Batch 7)
         string[] expectedCascadePairs =
         [
+            "CampaignItem -> InputCampaign",
             "CareAction -> SeasonalStage",
             "CarePlanAdjustment -> SeasonalCarePlan",
             "CareTaskPlant -> CareTask",
             "CareTaskWorker -> CareTask",
+            "ContractItem -> OutputContract",
             "CropSeasonStage -> CropSeason",
             "ExpectedCare -> CropSeasonStage",
             "FindingObservation -> Finding",
             "HarvestGradeQuantity -> HarvestRecord",
+            "InputDemand -> CampaignItem",
+            "InputHandoverLine -> InputHandover",
             "LifecycleStage -> VarietyLifecycle",
             "Notification -> User",
             "PlantPosition -> PlantingRow",
@@ -1108,6 +1112,9 @@ public class Phase6HarvestPersistenceIntegrationTests
             "SeasonalCarePlan -> CropSeason",
             "SeasonalStage -> LifecycleStage",
             "StageReview -> CropSeasonStage",
+            "SupplementaryRequest -> ContractItem",
+            "SupplierDeliveryLine -> SupplierDelivery",
+            "SupplyRequestItem -> OrchardSupplyRequest",
             "TaskResource -> CareTask"
         ];
 
@@ -1119,10 +1126,10 @@ public class Phase6HarvestPersistenceIntegrationTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(actualCascadeFks, Has.Count.EqualTo(19),
-                "System must declare exactly 19 CASCADE foreign keys across the entire model (17 baseline + 2 Batch 6).");
+            Assert.That(actualCascadeFks, Has.Count.EqualTo(26),
+                "System must declare exactly 26 CASCADE foreign keys across the entire model (17 baseline + 2 Batch 6 + 7 Batch 7).");
             Assert.That(actualCascadePairs, Is.EqualTo(expectedCascadePairs.OrderBy(p => p).ToList()),
-                "System CASCADE foreign keys must match the exact 19-pair allowlist.");
+                "System CASCADE foreign keys must match the exact 26-pair allowlist.");
 
             // 2. Identity check: exactly two Batch 6 cascade foreign keys must be internal child-to-parent cascades
             Assert.That(actualCascadePairs, Does.Contain($"{nameof(HarvestGradeQuantity)} -> {nameof(HarvestRecord)}"),
@@ -1136,7 +1143,7 @@ public class Phase6HarvestPersistenceIntegrationTests
                 !expectedCascadePairs.Contains($"{fk.DeclaringEntityType.ClrType.Name} -> {fk.PrincipalEntityType.ClrType.Name}")
             ).ToList();
             Assert.That(nonAllowlistCascades, Is.Empty,
-                "No foreign key outside the 19-pair parent-child allowlist may use Cascade delete.");
+                "No foreign key outside the 26-pair parent-child allowlist may use Cascade delete.");
         });
     }
 

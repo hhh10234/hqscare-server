@@ -69,6 +69,20 @@ public static class DependencyInjection
         services.AddScoped<IVarietyLifecycleRepository, VarietyLifecycleRepository>();
         services.AddScoped<ICropSeasonRepository, CropSeasonRepository>();
         services.AddScoped<IPasswordResetRepository, PasswordResetRepository>();
+        services.AddScoped<IWorkerRepository, WorkerRepository>();
+        services.AddScoped<ICareTaskRepository, CareTaskRepository>();
+        services.AddScoped<IInspectionResultRepository, InspectionResultRepository>();
+        services.AddScoped<IFindingRepository, FindingRepository>();
+        services.AddScoped<IHarvestGradeRepository, HarvestGradeRepository>();
+        services.AddScoped<IHarvestRecordRepository, HarvestRecordRepository>();
+        services.AddScoped<IRevenueTransactionRepository, RevenueTransactionRepository>();
+        services.AddScoped<ISeasonProductionSummaryRepository, SeasonProductionSummaryRepository>();
+        services.AddScoped<IInputCampaignRepository, InputCampaignRepository>();
+        services.AddScoped<ISupplierDeliveryRepository, SupplierDeliveryRepository>();
+        services.AddScoped<IInputHandoverRepository, InputHandoverRepository>();
+        services.AddScoped<IOutputContractRepository, OutputContractRepository>();
+        services.AddScoped<IOrchardSupplyRequestRepository, OrchardSupplyRequestRepository>();
+        services.AddScoped<IDeliveryLotRepository, DeliveryLotRepository>();
 
         services.AddScoped<ApplicationDbContextInitialiser>();
 

@@ -58,6 +58,8 @@ public sealed class OperationalExpense : BaseEntity
 
     public CropSeason? RelatedCropSeason { get; private set; }
 
+    public CareTask? RelatedCareTask { get; private set; }
+
     public static Result<OperationalExpense> Create(
         Guid memberOrchardId,
         DateOnly expenseDate,
@@ -68,7 +70,8 @@ public sealed class OperationalExpense : BaseEntity
         Guid? relatedCropSeasonId = null,
         Guid? relatedCareTaskId = null,
         CropSeason? relatedCropSeason = null,
-        Zone? relatedZone = null)
+        Zone? relatedZone = null,
+        CareTask? relatedCareTask = null)
     {
         if (amount <= 0m)
         {
@@ -82,7 +85,20 @@ public sealed class OperationalExpense : BaseEntity
 
         if (relatedCareTaskId.HasValue)
         {
-            return Result.Failure<OperationalExpense>(OperationalExpenseErrors.DeferredTargetNotSupported);
+            if (relatedCareTask == null)
+            {
+                return Result.Failure<OperationalExpense>(OperationalExpenseErrors.RelatedCareTaskRequired);
+            }
+
+            if (relatedCareTask.Id != relatedCareTaskId.Value)
+            {
+                return Result.Failure<OperationalExpense>(OperationalExpenseErrors.CareTaskMismatch);
+            }
+
+            if (relatedCareTask.MemberOrchardId != memberOrchardId)
+            {
+                return Result.Failure<OperationalExpense>(OperationalExpenseErrors.CrossOrchardCareTask);
+            }
         }
 
         if (relatedZoneId.HasValue)

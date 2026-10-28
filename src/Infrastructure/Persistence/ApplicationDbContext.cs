@@ -64,6 +64,66 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
 
     public DbSet<PasswordResetDelivery> PasswordResetDeliveries => Set<PasswordResetDelivery>();
 
+    public DbSet<Worker> Workers => Set<Worker>();
+
+    public DbSet<CareTask> CareTasks => Set<CareTask>();
+
+    public DbSet<CareTaskPlant> CareTaskPlants => Set<CareTaskPlant>();
+
+    public DbSet<CareTaskWorker> CareTaskWorkers => Set<CareTaskWorker>();
+
+    public DbSet<TaskResource> TaskResources => Set<TaskResource>();
+
+    public DbSet<ProgressUpdate> ProgressUpdates => Set<ProgressUpdate>();
+
+    public DbSet<InspectionResult> InspectionResults => Set<InspectionResult>();
+
+    public DbSet<Finding> Findings => Set<Finding>();
+
+    public DbSet<FindingObservation> FindingObservations => Set<FindingObservation>();
+
+    public DbSet<HarvestGrade> HarvestGrades => Set<HarvestGrade>();
+
+    public DbSet<HarvestRecord> HarvestRecords => Set<HarvestRecord>();
+
+    public DbSet<HarvestGradeQuantity> HarvestGradeQuantities => Set<HarvestGradeQuantity>();
+
+    public DbSet<RevenueTransaction> RevenueTransactions => Set<RevenueTransaction>();
+
+    public DbSet<SeasonProductionSummary> SeasonProductionSummaries => Set<SeasonProductionSummary>();
+
+    public DbSet<SeasonProductionSummaryGrades> SeasonProductionSummaryGrades => Set<SeasonProductionSummaryGrades>();
+
+    public DbSet<InputCampaign> InputCampaigns => Set<InputCampaign>();
+
+    public DbSet<CampaignItem> CampaignItems => Set<CampaignItem>();
+
+    public DbSet<InputDemand> InputDemands => Set<InputDemand>();
+
+    public DbSet<SupplierDelivery> SupplierDeliveries => Set<SupplierDelivery>();
+
+    public DbSet<SupplierDeliveryLine> SupplierDeliveryLines => Set<SupplierDeliveryLine>();
+
+    public DbSet<InputHandover> InputHandovers => Set<InputHandover>();
+
+    public DbSet<InputHandoverLine> InputHandoverLines => Set<InputHandoverLine>();
+
+    public DbSet<OutputContract> OutputContracts => Set<OutputContract>();
+
+    public DbSet<ContractItem> ContractItems => Set<ContractItem>();
+
+    public DbSet<OrchardSupplyRequest> OrchardSupplyRequests => Set<OrchardSupplyRequest>();
+
+    public DbSet<SupplyRequestItem> SupplyRequestItems => Set<SupplyRequestItem>();
+
+    public DbSet<OutputCommitment> OutputCommitments => Set<OutputCommitment>();
+
+    public DbSet<ContractAllocation> ContractAllocations => Set<ContractAllocation>();
+
+    public DbSet<SupplementaryRequest> SupplementaryRequests => Set<SupplementaryRequest>();
+
+    public DbSet<DeliveryLot> DeliveryLots => Set<DeliveryLot>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

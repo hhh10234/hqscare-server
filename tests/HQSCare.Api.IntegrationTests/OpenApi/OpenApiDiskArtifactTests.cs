@@ -762,8 +762,8 @@ public class OpenApiDiskArtifactTests
         var codes = doc.RootElement.GetProperty("x-error-catalog").GetProperty("codes");
 
         var authoritativeCodes = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
-        Assert.That(authoritativeCodes, Has.Count.EqualTo(157),
-            "Authoritative catalog discovery must return exactly 157 codes.");
+        Assert.That(authoritativeCodes, Has.Count.EqualTo(329),
+            "Authoritative catalog discovery must return exactly 329 codes.");
 
         // 1. Every code must match its authoritative metadata definition field by field
         Assert.Multiple(() =>

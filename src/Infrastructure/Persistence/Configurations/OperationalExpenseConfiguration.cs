@@ -65,5 +65,11 @@ internal sealed class OperationalExpenseConfiguration : IEntityTypeConfiguration
             .HasForeignKey(x => x.RelatedCropSeasonId)
             .OnDelete(DeleteBehavior.SetNull)
             .IsRequired(false);
+
+        builder.HasOne(x => x.RelatedCareTask)
+            .WithMany()
+            .HasForeignKey(x => x.RelatedCareTaskId)
+            .OnDelete(DeleteBehavior.SetNull)
+            .IsRequired(false);
     }
 }

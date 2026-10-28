@@ -81,6 +81,19 @@ public class MemberOrchardUpdateCommandTests
     }
 
     [Test]
+    public async Task Information_WhenNameAlreadyUsed_ReportsConflictBeforeChangingEntity()
+    {
+        _repository.Orchards.Add(MemberOrchard.Create("OTHER", "Other Orchard", "Address"));
+        var result = await _informationHandler.Handle(
+            InformationCommand() with { OrchardName = " Other Orchard " }, CancellationToken.None);
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error.Code, Is.EqualTo(MemberOrchardErrors.NameAlreadyExistsCode));
+        Assert.That(result.Error.Description, Does.Contain("Other Orchard").And.Contain("OTHER"));
+        Assert.That(_orchard.OrchardName, Is.EqualTo("Original"));
+        Assert.That(_history.Entries, Is.Empty);
+    }
+
+    [Test]
     public async Task Information_WhenOnlyNameChanges_RecordsOnlyName()
     {
         var command = InformationCommand() with

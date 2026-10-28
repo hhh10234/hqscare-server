@@ -9,7 +9,10 @@ public interface IMemberOrchardRepository
     Task<MemberOrchard?> GetForUpdateAsync(
         Guid id, byte[] originalRowVersion, CancellationToken ct = default);
 
-    Task<bool> ExistsByCodeAsync(string normalizedCode, CancellationToken ct = default);
+    Task<MemberOrchard?> GetByCodeAsync(string normalizedCode, CancellationToken ct = default);
+
+    Task<MemberOrchard?> GetByNameAsync(
+        string name, Guid? excludedId = null, CancellationToken ct = default);
 
     Task AddAsync(MemberOrchard orchard, CancellationToken ct = default);
 }

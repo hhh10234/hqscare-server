@@ -419,8 +419,12 @@ public class CreateOrchardOwnerIntegrationTests
             Guid id, byte[] originalRowVersion, CancellationToken ct = default)
             => inner.GetForUpdateAsync(id, originalRowVersion, ct);
 
-        public Task<bool> ExistsByCodeAsync(string normalizedCode, CancellationToken ct = default)
-            => inner.ExistsByCodeAsync(normalizedCode, ct);
+        public Task<MemberOrchard?> GetByCodeAsync(string normalizedCode, CancellationToken ct = default)
+            => inner.GetByCodeAsync(normalizedCode, ct);
+
+        public Task<MemberOrchard?> GetByNameAsync(
+            string name, Guid? excludedId = null, CancellationToken ct = default)
+            => inner.GetByNameAsync(name, excludedId, ct);
 
         public Task AddAsync(MemberOrchard orchard, CancellationToken ct = default)
             => inner.AddAsync(orchard, ct);

@@ -59,10 +59,18 @@ public sealed class FakeMemberOrchardRepository : IMemberOrchardRepository
 
     public byte[]? LastOriginalRowVersion { get; private set; }
 
-    public Task<bool> ExistsByCodeAsync(string normalizedCode, CancellationToken ct = default)
+    public Task<MemberOrchard?> GetByCodeAsync(string normalizedCode, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
-        return Task.FromResult(Orchards.Any(o => o.OrchardCode == normalizedCode));
+        return Task.FromResult(Orchards.FirstOrDefault(o => o.OrchardCode == normalizedCode));
+    }
+
+    public Task<MemberOrchard?> GetByNameAsync(
+        string name, Guid? excludedId = null, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult(Orchards.FirstOrDefault(
+            o => o.OrchardName == name && o.Id != excludedId));
     }
 
     public Task AddAsync(MemberOrchard orchard, CancellationToken ct = default)

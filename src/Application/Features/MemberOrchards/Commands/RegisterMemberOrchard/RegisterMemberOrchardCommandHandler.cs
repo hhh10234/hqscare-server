@@ -23,10 +23,19 @@ internal sealed class RegisterMemberOrchardCommandHandler(
     {
         var normalizedCode = MemberOrchard.NormalizeCode(request.OrchardCode);
 
-        if (await orchardRepository.ExistsByCodeAsync(normalizedCode, cancellationToken))
+        var codeMatch = await orchardRepository.GetByCodeAsync(normalizedCode, cancellationToken);
+        if (codeMatch is not null)
         {
             return Result.Failure<RegisterMemberOrchardResponseDto>(
-                MemberOrchardErrors.CodeAlreadyExists);
+                MemberOrchardErrors.CodeAlreadyExists(normalizedCode, codeMatch.OrchardName));
+        }
+
+        var nameMatch = await orchardRepository.GetByNameAsync(
+            request.OrchardName.Trim(), ct: cancellationToken);
+        if (nameMatch is not null)
+        {
+            return Result.Failure<RegisterMemberOrchardResponseDto>(
+                MemberOrchardErrors.NameAlreadyExists(nameMatch.OrchardName, nameMatch.OrchardCode));
         }
 
         var orchard = MemberOrchard.Create(

@@ -72,8 +72,9 @@ public class MemberOrchardUpdateIntegrationTests
         await AuthenticateAsync();
         var orchard = await SeedAsync();
         var original = await GetDetailAsync(orchard.Id);
+        var updatedName = $"Updated {orchard.Id:N}";
         var request = new UpdateMemberOrchardInformationRequest(
-            " Updated ", " Updated Address ", 250.1234m, " ", original.RowVersion);
+            $" {updatedName} ", " Updated Address ", 250.1234m, " ", original.RowVersion);
 
         using var response = await _client.PutAsJsonAsync($"/api/member-orchards/{orchard.Id}", request);
 
@@ -88,7 +89,7 @@ public class MemberOrchardUpdateIntegrationTests
             .SingleAsync(u => u.Username == _factory.SeedAdminUsername);
         Assert.Multiple(() =>
         {
-            Assert.That(updated.OrchardName, Is.EqualTo("Updated"));
+            Assert.That(updated.OrchardName, Is.EqualTo(updatedName));
             Assert.That(updated.Address, Is.EqualTo("Updated Address"));
             Assert.That(updated.ApproximateArea, Is.EqualTo(250.1234m));
             Assert.That(updated.ContactInformation, Is.Null);
@@ -102,7 +103,7 @@ public class MemberOrchardUpdateIntegrationTests
         using var before = JsonDocument.Parse(history.OldValues!);
         using var after = JsonDocument.Parse(history.NewValues!);
         Assert.That(before.RootElement.GetProperty("OrchardName").GetString(), Is.EqualTo("Original"));
-        Assert.That(after.RootElement.GetProperty("OrchardName").GetString(), Is.EqualTo("Updated"));
+        Assert.That(after.RootElement.GetProperty("OrchardName").GetString(), Is.EqualTo(updatedName));
     }
 
     [Test]
@@ -157,9 +158,10 @@ public class MemberOrchardUpdateIntegrationTests
         await AuthenticateAsync();
         var orchard = await SeedAsync();
         var original = await GetDetailAsync(orchard.Id);
+        var winnerName = $"Winner {orchard.Id:N}";
         using var first = await _client.PutAsJsonAsync(
             $"/api/member-orchards/{orchard.Id}",
-            new UpdateMemberOrchardInformationRequest("Winner", "Address", 100m, "Contact", original.RowVersion));
+            new UpdateMemberOrchardInformationRequest(winnerName, "Address", 100m, "Contact", original.RowVersion));
         Assert.That(first.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
         using var stale = status
@@ -170,7 +172,7 @@ public class MemberOrchardUpdateIntegrationTests
 
         await AssertProblemAsync(stale, HttpStatusCode.Conflict, "Common.ConcurrencyConflict");
         var detail = await GetDetailAsync(orchard.Id);
-        Assert.That(detail.OrchardName, Is.EqualTo("Winner"));
+        Assert.That(detail.OrchardName, Is.EqualTo(winnerName));
         Assert.That(detail.Status, Is.EqualTo(OrchardStatus.Active));
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -295,9 +297,9 @@ public class MemberOrchardUpdateIntegrationTests
               ]
             : [
                 first.PutAsJsonAsync(route,
-                    new UpdateMemberOrchardInformationRequest("First", "Address", 100m, null, original.RowVersion)),
+                    new UpdateMemberOrchardInformationRequest($"First {orchard.Id:N}", "Address", 100m, null, original.RowVersion)),
                 second.PutAsJsonAsync(route,
-                    new UpdateMemberOrchardInformationRequest("Second", "Address", 100m, null, original.RowVersion))
+                    new UpdateMemberOrchardInformationRequest($"Second {orchard.Id:N}", "Address", 100m, null, original.RowVersion))
               ];
 
         var responses = await Task.WhenAll(requests);
@@ -349,8 +351,12 @@ public class MemberOrchardUpdateIntegrationTests
         public Task<MemberOrchard?> GetByIdAsync(Guid id, CancellationToken ct = default)
             => inner.GetByIdAsync(id, ct);
 
-        public Task<bool> ExistsByCodeAsync(string normalizedCode, CancellationToken ct = default)
-            => inner.ExistsByCodeAsync(normalizedCode, ct);
+        public Task<MemberOrchard?> GetByCodeAsync(string normalizedCode, CancellationToken ct = default)
+            => inner.GetByCodeAsync(normalizedCode, ct);
+
+        public Task<MemberOrchard?> GetByNameAsync(
+            string name, Guid? excludedId = null, CancellationToken ct = default)
+            => inner.GetByNameAsync(name, excludedId, ct);
 
         public Task AddAsync(MemberOrchard orchard, CancellationToken ct = default)
             => inner.AddAsync(orchard, ct);

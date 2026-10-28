@@ -4,6 +4,29 @@ namespace HQSCare.Domain.Errors;
 
 public static class VarietyErrors
 {
+    public const string CodeAlreadyExistsCode = "Variety.CodeAlreadyExists";
+    public const string NameAlreadyExistsCode = "Variety.NameAlreadyExists";
+
+    [ErrorMetadata(CodeAlreadyExistsCode,
+        Description = "The variety code already exists within the selected fruit type.",
+        Conditions = "The normalized code is already used by a variety with the same FruitTypeId, including inactive entries.",
+        Distinctions = "The same code under a different fruit type is allowed by the existing database constraint.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static Error CodeAlreadyExists(string code, string existingName) =>
+        Error.Conflict(CodeAlreadyExistsCode,
+            $"Variety code '{code}' is already used by variety '{existingName}' in this fruit type. Please enter a different code.");
+
+    [ErrorMetadata(NameAlreadyExistsCode,
+        Description = "The variety name already exists within the selected fruit type.",
+        Conditions = "The trimmed name is used by another variety with the same FruitTypeId, including inactive entries.",
+        Distinctions = "Names under different fruit types are allowed; comparison follows the current database collation.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static Error NameAlreadyExists(string name, string existingCode) =>
+        Error.Conflict(NameAlreadyExistsCode,
+            $"Variety name '{name}' is already used by variety with code '{existingCode}' in this fruit type. Please enter a different name.");
+
     public const string NotFoundCode = "Variety.NotFound";
 
     [ErrorMetadata(NotFoundCode,

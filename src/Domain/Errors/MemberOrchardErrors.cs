@@ -4,14 +4,28 @@ namespace HQSCare.Domain.Errors;
 
 public static class MemberOrchardErrors
 {
-    [ErrorMetadata(
+    public const string CodeAlreadyExistsCode = "MemberOrchard.CodeAlreadyExists";
+    public const string NameAlreadyExistsCode = "MemberOrchard.NameAlreadyExists";
+
+    [ErrorMetadata(CodeAlreadyExistsCode,
         Description = "The orchard code already exists.",
         Conditions = "Registering a member orchard with a normalized code that is already in use.",
         Distinctions = "Distinct from invalid input and owner assignment conflicts.",
         DefaultHttpStatus = 409,
         Location = ErrorPayloadLocation.ErrorCode)]
-    public static readonly Error CodeAlreadyExists =
-        Error.Conflict("MemberOrchard.CodeAlreadyExists", "The orchard code already exists.");
+    public static Error CodeAlreadyExists(string code, string existingName) =>
+        Error.Conflict(CodeAlreadyExistsCode,
+            $"Orchard code '{code}' is already used by orchard '{existingName}'. Please enter a different code.");
+
+    [ErrorMetadata(NameAlreadyExistsCode,
+        Description = "The orchard name already exists.",
+        Conditions = "Registering or renaming an orchard to a name already used by another orchard, including inactive orchards.",
+        Distinctions = "Name comparison follows the current database collation; excludes the orchard being updated.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static Error NameAlreadyExists(string name, string existingCode) =>
+        Error.Conflict(NameAlreadyExistsCode,
+            $"Orchard name '{name}' is already used by orchard with code '{existingCode}'. Please enter a different name.");
 
     public const string NotFoundCode = "MemberOrchard.NotFound";
 

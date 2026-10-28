@@ -35,7 +35,7 @@ public class RegisterMemberOrchardIntegrationTests
     public void OneTimeTearDown() => _factory.Dispose();
 
     private static RegisterMemberOrchardCommand CreateCommand() =>
-        new($"REG_{Guid.NewGuid():N}", " Test Orchard ", " Test Address ", 1250.1234m, " ");
+        new($"REG_{Guid.NewGuid():N}", $" Test Orchard {Guid.NewGuid():N} ", " Test Address ", 1250.1234m, " ");
 
     private async Task AuthenticateRepresentativeAsync()
     {
@@ -65,7 +65,7 @@ public class RegisterMemberOrchardIntegrationTests
         Assert.Multiple(() =>
         {
             Assert.That(orchard.OrchardCode, Is.EqualTo(command.OrchardCode.ToUpperInvariant()));
-            Assert.That(orchard.OrchardName, Is.EqualTo("Test Orchard"));
+            Assert.That(orchard.OrchardName, Is.EqualTo(command.OrchardName.Trim()));
             Assert.That(orchard.Address, Is.EqualTo("Test Address"));
             Assert.That(orchard.ApproximateArea, Is.EqualTo(command.ApproximateArea));
             Assert.That(orchard.ContactInformation, Is.Null);
@@ -102,6 +102,24 @@ public class RegisterMemberOrchardIntegrationTests
             .SingleAsync(o => o.OrchardCode == normalizedCode);
         Assert.That(await db.ChangeHistories.CountAsync(
             h => h.EntityType == nameof(MemberOrchard) && h.EntityId == orchard.Id), Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task Register_WhenNameDuplicate_ReturnsErrorCodeAndIdentifiesOrchard()
+    {
+        await AuthenticateRepresentativeAsync();
+        var original = CreateCommand();
+        using var first = await _client.PostAsJsonAsync(Endpoint, original);
+        Assert.That(first.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        using var duplicate = await _client.PostAsJsonAsync(
+            Endpoint, CreateCommand() with { OrchardName = original.OrchardName });
+        Assert.That(duplicate.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+        using var problem = JsonDocument.Parse(await duplicate.Content.ReadAsStringAsync());
+        Assert.That(problem.RootElement.GetProperty("status").GetInt32(), Is.EqualTo(409));
+        Assert.That(problem.RootElement.GetProperty("errorCode").GetString(),
+            Is.EqualTo("MemberOrchard.NameAlreadyExists"));
+        Assert.That(problem.RootElement.GetProperty("detail").GetString(),
+            Does.Contain(original.OrchardName.Trim()).And.Contain(original.OrchardCode));
     }
 
     [Test]
@@ -201,7 +219,7 @@ public class RegisterMemberOrchardIntegrationTests
         var conflict = responses.Single(r => r.StatusCode == HttpStatusCode.Conflict);
         using var problem = JsonDocument.Parse(await conflict.Content.ReadAsStringAsync());
         Assert.That(problem.RootElement.GetProperty("errorCode").GetString(),
-            Is.EqualTo("Common.UniqueConstraintViolation"));
+            Is.EqualTo("MemberOrchard.CodeAlreadyExists"));
         var normalizedCode = MemberOrchard.NormalizeCode(command.OrchardCode);
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -243,11 +261,15 @@ public class RegisterMemberOrchardIntegrationTests
         public Task AddAsync(MemberOrchard orchard, CancellationToken ct = default)
             => inner.AddAsync(orchard, ct);
 
-        public async Task<bool> ExistsByCodeAsync(string normalizedCode, CancellationToken ct = default)
+        public Task<MemberOrchard?> GetByCodeAsync(string normalizedCode, CancellationToken ct = default)
+            => inner.GetByCodeAsync(normalizedCode, ct);
+
+        public async Task<MemberOrchard?> GetByNameAsync(
+            string name, Guid? excludedId = null, CancellationToken ct = default)
         {
-            var exists = await inner.ExistsByCodeAsync(normalizedCode, ct);
+            var match = await inner.GetByNameAsync(name, excludedId, ct);
             await gate.WaitAsync(ct);
-            return exists;
+            return match;
         }
     }
 

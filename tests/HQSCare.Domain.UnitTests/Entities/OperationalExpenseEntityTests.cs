@@ -137,7 +137,7 @@ public class OperationalExpenseEntityTests
     }
 
     [Test]
-    public void Create_WithDeferredCareTaskId_ShouldReturnDeferredTargetNotSupportedError()
+    public void Create_WithRelatedCareTaskId_WithoutEntity_ShouldFailClosed()
     {
         var orchardId = Guid.NewGuid();
         var taskId = Guid.NewGuid();
@@ -147,10 +147,103 @@ public class OperationalExpenseEntityTests
             Today,
             100000m,
             ExpenseCategory.ExternalService,
-            relatedCareTaskId: taskId);
+            relatedCareTaskId: taskId,
+            relatedCareTask: null);
 
         Assert.That(taskResult.IsFailure, Is.True);
-        Assert.That(taskResult.Error, Is.EqualTo(OperationalExpenseErrors.DeferredTargetNotSupported));
+        Assert.That(taskResult.Error, Is.EqualTo(OperationalExpenseErrors.RelatedCareTaskRequired));
+    }
+
+    private static CareTask CreateValidCareTask(Guid orchardId)
+    {
+        var varietyId = Guid.NewGuid();
+        var (baseline, lStage, sStage) = CreateTestBaseline(orchardId, varietyId);
+        var polygon = CreatePolygon(106.0, 10.0, 106.1, 10.1);
+        var zone = Zone.Create(orchardId, "Z01", "Khu 1", polygon);
+        var seasonResult = CropSeason.Create(
+            zone.Id,
+            varietyId,
+            lStage.Id,
+            baseline.Id,
+            sStage.Id,
+            "Mùa vụ 2026",
+            Today,
+            baselineLifecycle: baseline,
+            zone: zone);
+        Assert.That(seasonResult.IsSuccess, Is.True);
+        var season = seasonResult.Value;
+        var stageResult = season.AddStage(sStage.Id, 10, "Giai đoạn 1", Today.AddDays(30));
+        Assert.That(stageResult.IsSuccess, Is.True);
+        var stage = stageResult.Value;
+
+        var taskResult = CareTask.CreateRoutine(
+            orchardId,
+            season.Id,
+            stage.Id,
+            CareTaskTargetScope.Zone,
+            executionDate: Today.AddDays(1),
+            cropSeason: season,
+            cropSeasonStage: stage,
+            targetZoneId: zone.Id,
+            targetZone: zone);
+        Assert.That(taskResult.IsSuccess, Is.True);
+        return taskResult.Value;
+    }
+
+    [Test]
+    public void Create_WithRelatedCareTaskId_WithMismatchedEntity_ShouldFailClosed()
+    {
+        var orchardId = Guid.NewGuid();
+        var taskId = Guid.NewGuid();
+        var careTask = CreateValidCareTask(orchardId);
+
+        var taskResult = OperationalExpense.Create(
+            orchardId,
+            Today,
+            100000m,
+            ExpenseCategory.ExternalService,
+            relatedCareTaskId: taskId,
+            relatedCareTask: careTask);
+
+        Assert.That(taskResult.IsFailure, Is.True);
+        Assert.That(taskResult.Error, Is.EqualTo(OperationalExpenseErrors.CareTaskMismatch));
+    }
+
+    [Test]
+    public void Create_WithRelatedCareTaskId_WithCrossOrchardEntity_ShouldFailClosed()
+    {
+        var orchardA = Guid.NewGuid();
+        var orchardB = Guid.NewGuid();
+        var careTaskB = CreateValidCareTask(orchardB);
+
+        var taskResult = OperationalExpense.Create(
+            orchardA,
+            Today,
+            100000m,
+            ExpenseCategory.ExternalService,
+            relatedCareTaskId: careTaskB.Id,
+            relatedCareTask: careTaskB);
+
+        Assert.That(taskResult.IsFailure, Is.True);
+        Assert.That(taskResult.Error, Is.EqualTo(OperationalExpenseErrors.CrossOrchardCareTask));
+    }
+
+    [Test]
+    public void Create_WithRelatedCareTaskId_WithSameOrchardEntity_ShouldSucceed()
+    {
+        var orchardId = Guid.NewGuid();
+        var careTask = CreateValidCareTask(orchardId);
+
+        var taskResult = OperationalExpense.Create(
+            orchardId,
+            Today,
+            100000m,
+            ExpenseCategory.ExternalService,
+            relatedCareTaskId: careTask.Id,
+            relatedCareTask: careTask);
+
+        Assert.That(taskResult.IsSuccess, Is.True);
+        Assert.That(taskResult.Value.RelatedCareTaskId, Is.EqualTo(careTask.Id));
     }
 
     private static (VarietyLifecycle baseline, LifecycleStage lStage, SeasonalStage sStage) CreateTestBaseline(Guid orchardId, Guid varietyId)

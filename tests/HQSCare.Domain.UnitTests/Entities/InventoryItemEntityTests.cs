@@ -701,4 +701,70 @@ public class InventoryItemEntityTests
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.EqualTo(InventoryItemErrors.UnitCannotBeChanged));
     }
+
+    [Test]
+    public void ReserveAndReleaseMaterial_OnConsumableMaterial_ShouldUpdateReservedQuantity()
+    {
+        var item = InventoryItem.CreateConsumableMaterial(
+            Guid.NewGuid(), "Phan Kali", Guid.NewGuid(), conversionFactor: 1m).Value;
+
+        item.RecordStockReceipt(100m, 10000m, Now);
+        Assert.That(item.ReservedQuantity, Is.EqualTo(0m));
+        Assert.That(item.MaterialAvailableQuantity, Is.EqualTo(100m));
+
+        var reserveResult = item.ReserveMaterial(25m);
+        Assert.That(reserveResult.IsSuccess, Is.True);
+        Assert.Multiple(() =>
+        {
+            Assert.That(item.ReservedQuantity, Is.EqualTo(25m));
+            Assert.That(item.MaterialAvailableQuantity, Is.EqualTo(75m));
+            Assert.That(item.OnHandQuantity, Is.EqualTo(100m));
+        });
+
+        var releaseResult = item.ReleaseMaterial(10m);
+        Assert.That(releaseResult.IsSuccess, Is.True);
+        Assert.Multiple(() =>
+        {
+            Assert.That(item.ReservedQuantity, Is.EqualTo(15m));
+            Assert.That(item.MaterialAvailableQuantity, Is.EqualTo(85m));
+        });
+    }
+
+    [Test]
+    public void ReserveMaterial_WithInvalidQuantityOrOnTool_ShouldFail()
+    {
+        var material = InventoryItem.CreateConsumableMaterial(
+            Guid.NewGuid(), "Phan Kali", Guid.NewGuid(), conversionFactor: 1m).Value;
+        var tool = InventoryItem.CreateReusableTool(
+            Guid.NewGuid(), "Keo Cat", Guid.NewGuid()).Value;
+
+        var zeroReserve = material.ReserveMaterial(0m);
+        Assert.That(zeroReserve.IsFailure, Is.True);
+
+        var negReserve = material.ReserveMaterial(-5m);
+        Assert.That(negReserve.IsFailure, Is.True);
+
+        var toolReserve = tool.ReserveMaterial(10m);
+        Assert.That(toolReserve.IsFailure, Is.True);
+        Assert.That(toolReserve.Error, Is.EqualTo(InventoryItemErrors.InvalidItemType));
+    }
+
+    [Test]
+    public void ReleaseMaterial_WithExcessQuantityOrOnTool_ShouldFail()
+    {
+        var material = InventoryItem.CreateConsumableMaterial(
+            Guid.NewGuid(), "Phan Kali", Guid.NewGuid(), conversionFactor: 1m).Value;
+        var tool = InventoryItem.CreateReusableTool(
+            Guid.NewGuid(), "Keo Cat", Guid.NewGuid()).Value;
+
+        material.ReserveMaterial(10m);
+
+        var excessRelease = material.ReleaseMaterial(15m);
+        Assert.That(excessRelease.IsFailure, Is.True);
+        Assert.That(excessRelease.Error, Is.EqualTo(CareTaskErrors.InsufficientMaterialReservation));
+
+        var toolRelease = tool.ReleaseMaterial(5m);
+        Assert.That(toolRelease.IsFailure, Is.True);
+        Assert.That(toolRelease.Error, Is.EqualTo(InventoryItemErrors.InvalidItemType));
+    }
 }

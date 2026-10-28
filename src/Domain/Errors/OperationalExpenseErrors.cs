@@ -41,4 +41,31 @@ public static class OperationalExpenseErrors
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error DeferredTargetNotSupported =
         Error.Validation("OperationalExpense.DeferredTargetNotSupported", "Linking to care tasks is deferred and not supported in Batch 4.");
+
+    [ErrorMetadata(
+        Description = "Related care task entity is required when RelatedCareTaskId is specified.",
+        Conditions = "Attempting to create an operational expense with a non-null RelatedCareTaskId without providing the CareTask entity.",
+        Distinctions = "Enforces fail-closed orphan and cross-orchard verification on CareTask linkage.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error RelatedCareTaskRequired =
+        Error.Validation("OperationalExpense.RelatedCareTaskRequired", "Related care task entity is required to verify orchard ownership when RelatedCareTaskId is specified.");
+
+    [ErrorMetadata(
+        Description = "RelatedCareTask entity ID does not match RelatedCareTaskId.",
+        Conditions = "The provided CareTask entity has an Id that differs from RelatedCareTaskId.",
+        Distinctions = "Prevents entity-identifier mismatch when verifying care task ownership.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error CareTaskMismatch =
+        Error.Validation("OperationalExpense.CareTaskMismatch", "RelatedCareTask entity ID does not match RelatedCareTaskId.");
+
+    [ErrorMetadata(
+        Description = "Operational expense cannot be linked to a care task belonging to a different orchard.",
+        Conditions = "The linked CareTask belongs to a MemberOrchardId different from the operational expense's MemberOrchardId.",
+        Distinctions = "Enforces GBR-73 and GBR-100 same-orchard invariant between operational expenses and care tasks.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error CrossOrchardCareTask =
+        Error.Validation("OperationalExpense.CrossOrchardCareTask", "Operational expense cannot be linked to a care task belonging to a different orchard.");
 }

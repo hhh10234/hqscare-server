@@ -1,0 +1,117 @@
+using HQSCare.Domain.Common;
+
+namespace HQSCare.Domain.Errors;
+
+public static class DeliveryLotErrors
+{
+    public const string NotFoundCode = "DeliveryLot.NotFound";
+    public const string OrchardNotEligibleForDeliveryCode = "DeliveryLot.OrchardNotEligibleForDelivery";
+    public const string ContextResolutionFailedCode = "DeliveryLot.ContextResolutionFailed";
+    public const string OriginOrchardMismatchCode = "DeliveryLot.OriginOrchardMismatch";
+    public const string HarvestRecordMismatchCode = "DeliveryLot.HarvestRecordMismatch";
+    public const string SupplementaryRequestMismatchCode = "DeliveryLot.SupplementaryRequestMismatch";
+    public const string MassConservationViolationCode = "DeliveryLot.MassConservationViolation";
+    public const string RejectionReasonRequiredCode = "DeliveryLot.RejectionReasonRequired";
+    public const string DeliveredQuantityMustBePositiveCode = "DeliveryLot.DeliveredQuantityMustBePositive";
+    public const string InvalidStatusForInspectionCode = "DeliveryLot.InvalidStatusForInspection";
+    public const string QualityResultRequiredCode = "DeliveryLot.QualityResultRequired";
+
+    [ErrorMetadata(NotFoundCode,
+        Description = "The delivery lot was not found.",
+        Conditions = "The specified delivery lot identifier does not exist or does not belong to the orchard.",
+        Distinctions = "Enforces fail-closed resource privacy boundary returning 404.",
+        DefaultHttpStatus = 404,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static Error NotFound(Guid id) =>
+        Error.NotFound(NotFoundCode, $"Delivery lot with identifier '{id}' was not found.");
+
+    [ErrorMetadata(
+        Description = "Orchard is not eligible for delivery for this contract item.",
+        Conditions = "Member orchard has neither an active contract allocation nor an open supplementary request for the requested item.",
+        Distinctions = "Enforces fail-closed delivery eligibility precondition per SPEC FE-02:159.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error OrchardNotEligibleForDelivery =
+        Error.Validation(OrchardNotEligibleForDeliveryCode, "Orchard does not hold a valid contract allocation or open supplementary request for this item.");
+
+    [ErrorMetadata(
+        Description = "Required contextual entities could not be resolved or contain mismatched identifiers.",
+        Conditions = "One or more required context entities are null or identifier arguments do not match context entity IDs.",
+        Distinctions = "Enforces fail-closed context resolution validation per SPEC FE-02:160.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error ContextResolutionFailed =
+        Error.Validation(ContextResolutionFailedCode, "Required entity context is missing or mismatched for delivery lot validation.");
+
+    [ErrorMetadata(
+        Description = "Crop season or zone does not belong to the delivering member orchard.",
+        Conditions = "CropSeason.ZoneId != DeliveryLot.ZoneId or CropSeason.Zone.MemberOrchardId != DeliveryLot.MemberOrchardId.",
+        Distinctions = "Enforces geographical and seasonal origin integrity per SPEC FE-02:161.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error OriginOrchardMismatch =
+        Error.Validation(OriginOrchardMismatchCode, "Crop season and zone must belong to the delivering member orchard.");
+
+    [ErrorMetadata(
+        Description = "Harvest record does not match the season, zone, or delivering orchard.",
+        Conditions = "HarvestRecordId is supplied but does not match CropSeasonId, ZoneId, or orchard ownership.",
+        Distinctions = "Enforces harvest traceability consistency per SPEC FE-02:162.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error HarvestRecordMismatch =
+        Error.Validation(HarvestRecordMismatchCode, "Attached harvest record does not align with the delivery lot season, zone, or orchard.");
+
+    [ErrorMetadata(
+        Description = "Supplementary request does not match orchard, contract item, or is not in Open status.",
+        Conditions = "SupplementaryRequestId is supplied but does not match MemberOrchardId, ContractItemId, or is not Open.",
+        Distinctions = "Enforces supplementary delivery alignment per SPEC FE-02:163.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error SupplementaryRequestMismatch =
+        Error.Validation(SupplementaryRequestMismatchCode, "Supplementary request does not match the orchard, item, or is not currently open.");
+
+    [ErrorMetadata(
+        Description = "QC mass conservation violation or scale limit exceeded.",
+        Conditions = "AcceptedQuantity + RejectedQuantity != DeliveredQuantity or scale exceeds 4 decimal places.",
+        Distinctions = "Enforces physical mass conservation invariant and scale guard per SPEC FE-02:165.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error MassConservationViolation =
+        Error.Validation(MassConservationViolationCode, "Sum of accepted and rejected quantities must equal delivered quantity, and scale cannot exceed 4 decimal places.");
+
+    [ErrorMetadata(
+        Description = "Rejection reason is required when rejected quantity is positive.",
+        Conditions = "RejectedQuantity > 0 and RejectionReason is empty or null.",
+        Distinctions = "Enforces QC rejection documentation per SPEC FE-02:166.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error RejectionReasonRequired =
+        Error.Validation(RejectionReasonRequiredCode, "A rejection reason must be provided when rejected quantity is greater than zero.");
+
+    [ErrorMetadata(
+        Description = "Delivered quantity must be greater than zero.",
+        Conditions = "Delivered quantity is less than or equal to zero.",
+        Distinctions = "Enforces strictly positive delivery volume.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error DeliveredQuantityMustBePositive =
+        Error.Validation(DeliveredQuantityMustBePositiveCode, "Delivered quantity must be greater than zero.");
+
+    [ErrorMetadata(
+        Description = "Delivery lot is not in Delivered status for quality inspection.",
+        Conditions = "DeliveryLot.Status != DeliveryLotStatus.Delivered.",
+        Distinctions = "Enforces inspection lifecycle guard per SPEC FE-02:154,170, prohibiting repeated inspection.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error InvalidStatusForInspection =
+        Error.Validation(InvalidStatusForInspectionCode, "Delivery lot must be in Delivered status to perform quality inspection.");
+
+    [ErrorMetadata(
+        Description = "Quality result conclusion is required for inspection.",
+        Conditions = "QualityResult is null, empty, or whitespace when performing inspection.",
+        Distinctions = "Enforces mandatory QC conclusion per SPEC FE-02:155,171.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error QualityResultRequired =
+        Error.Validation(QualityResultRequiredCode, "Quality result conclusion is required and cannot be empty.");
+}

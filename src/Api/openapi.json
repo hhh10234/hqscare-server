@@ -2795,6 +2795,213 @@
         "conditions": "Account does not exist, is inactive or soft-deleted, password reset code is incorrect, expired, already consumed, or exceeded maximum failed attempts (5).",
         "distinctions": "Uniform 401 response for all confirmation failures without revealing account existence or failure specifics."
       },
+      "CampaignItem.PurchasedQuantityAndPriceRequired": {
+        "code": "CampaignItem.PurchasedQuantityAndPriceRequired",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Purchased quantity and unit price are required upon purchase confirmation.",
+        "conditions": "Confirming purchase with missing or negative purchased quantity or unit price.",
+        "distinctions": "Enforces non-negative purchased quantity and unit price when confirming purchase per SPEC FE-01:129."
+      },
+      "CampaignItem.AllocationExceedsPurchasedQuantity": {
+        "code": "CampaignItem.AllocationExceedsPurchasedQuantity",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Total allocated quantity exceeds purchased quantity.",
+        "conditions": "The sum of allocated quantities across all orchard demands exceeds the purchased quantity for the campaign item.",
+        "distinctions": "Enforces allocation capacity upper bound per SPEC FE-01:131."
+      },
+      "CampaignItem.ContextResolutionFailed": {
+        "code": "CampaignItem.ContextResolutionFailed",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Required contextual input demands could not be resolved or contain mismatched campaign item references.",
+        "conditions": "Attempting to allocate input demand when contextual demands are unresolved or do not match the campaign item.",
+        "distinctions": "Enforces fail-closed context resolution guard on input demand allocation per SPEC FE-01:145."
+      },
+      "CampaignItem.NotFound": {
+        "code": "CampaignItem.NotFound",
+        "layer": "Domain",
+        "defaultHttpStatus": 404,
+        "defaultLocation": "errorCode",
+        "description": "The campaign item was not found.",
+        "conditions": "The specified campaign item identifier does not exist.",
+        "distinctions": "Distinct from campaign header not found errors."
+      },
+      "CareTask.InvalidStatusTransition": {
+        "code": "CareTask.InvalidStatusTransition",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "Invalid care task lifecycle status transition.",
+        "conditions": "Attempting to perform an operation or status transition not permitted from the current CareTaskStatus.",
+        "distinctions": "Enforces CareTask finite state machine transitions per GBR-57 and GBR-74."
+      },
+      "CareTask.ReworkReasonRequired": {
+        "code": "CareTask.ReworkReasonRequired",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Rework reason is required when requesting rework.",
+        "conditions": "Attempting to request rework on a completed care task with an empty or whitespace reason.",
+        "distinctions": "Enforces GBR-59 mandatory rework reason rule."
+      },
+      "CareTask.CancellationReasonRequired": {
+        "code": "CareTask.CancellationReasonRequired",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Cancellation reason is required when cancelling a care task.",
+        "conditions": "Attempting to cancel a care task with an empty or whitespace cancellation reason.",
+        "distinctions": "Enforces GBR-61 mandatory cancellation reason rule."
+      },
+      "CareTask.TreatmentRequired": {
+        "code": "CareTask.TreatmentRequired",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Corrective care task requires a chosen treatment and an active finding.",
+        "conditions": "Creating a Corrective care task without ChosenTreatment or without an active Finding.",
+        "distinctions": "Enforces GBR-70 and GBR-71 corrective treatment requirements."
+      },
+      "CareTask.CrossOrchardTarget": {
+        "code": "CareTask.CrossOrchardTarget",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Care task target or linked entity belongs to a different orchard or invalid scope.",
+        "conditions": "Target Zone, Row, Plant, SpecificPlants item, CropSeason, ExpectedCare, Finding, Worker, or InventoryItem does not match the task's MemberOrchardId or TargetScope.",
+        "distinctions": "Enforces GBR-04 and GBR-53 orchard isolation and target consistency."
+      },
+      "CareTask.InvitationNotAllowed": {
+        "code": "CareTask.InvitationNotAllowed",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "Worker invitation can only be activated when the task is Scheduled or InProgress.",
+        "conditions": "Attempting to activate or use a worker invitation when CareTaskStatus is Completed, Verified, or Cancelled, or when ExecutionMethod is Personal.",
+        "distinctions": "Enforces UC-056 state lifecycle rule for worker invitations."
+      },
+      "CareTask.InvitationInvalid": {
+        "code": "CareTask.InvitationInvalid",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Worker invitation token or state is invalid.",
+        "conditions": "The worker invitation token hash or protected token is empty, invalid, or the invitation is inactive.",
+        "distinctions": "Enforces UC-059 worker invitation validation."
+      },
+      "CareTask.PastExecutionDateNotAllowed": {
+        "code": "CareTask.PastExecutionDateNotAllowed",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Execution date cannot be in the past when rescheduling a care task.",
+        "conditions": "Attempting to reschedule a Scheduled care task to a new ExecutionDate earlier than today in Vietnam timezone.",
+        "distinctions": "Enforces UC-054 reschedule date validation rule."
+      },
+      "CareTask.DetailsLockedAfterStart": {
+        "code": "CareTask.DetailsLockedAfterStart",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "Care task execution details are locked after the task has started.",
+        "conditions": "Attempting to modify ExecutionDate, TargetScope, Targets, WorkInstructions, or planned resources when Status is no longer Scheduled.",
+        "distinctions": "Enforces UC-053:26-28 in-progress details lock."
+      },
+      "CareTask.CropSeasonRequired": {
+        "code": "CareTask.CropSeasonRequired",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Routine care task requires a crop season and crop season stage.",
+        "conditions": "Attempting to create a RoutineCare task without a valid CropSeasonId and CropSeasonStageId.",
+        "distinctions": "Enforces F07:13-14 mandatory season linkage for routine care tasks."
+      },
+      "CareTask.CropSeasonNotActive": {
+        "code": "CareTask.CropSeasonNotActive",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "Routine care task requires an active crop season.",
+        "conditions": "Attempting to create a RoutineCare task linked to a CropSeason that is not in Active status.",
+        "distinctions": "Enforces active season state requirement for routine care tasks."
+      },
+      "CareTask.ToolQuantityMismatch": {
+        "code": "CareTask.ToolQuantityMismatch",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Reusable tool reconciliation quantities do not equal planned quantity.",
+        "conditions": "During verification, ReturnedQuantity + DamagedQuantity + LostQuantity does not equal PlannedQuantity for a tool resource.",
+        "distinctions": "Enforces GBR-90 and UC-058 step 5 tool conservation law."
+      },
+      "CareTask.InvalidResourceQuantity": {
+        "code": "CareTask.InvalidResourceQuantity",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Task resource quantity is invalid.",
+        "conditions": "PlannedQuantity is less than or equal to zero, or actual/returned/damaged/lost quantity is negative.",
+        "distinctions": "Enforces GBR-88, GBR-90, and ADR-019 resource quantity bounds."
+      },
+      "CareTask.InvalidPlannedQuantity": {
+        "code": "CareTask.InvalidPlannedQuantity",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Planned resource quantity is invalid.",
+        "conditions": "PlannedQuantity is less than or equal to zero.",
+        "distinctions": "Enforces GBR-88 positive planned quantity rule."
+      },
+      "CareTask.CompletionReportRequired": {
+        "code": "CareTask.CompletionReportRequired",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Completion report requires at least one photo attachment.",
+        "conditions": "Attempting to complete a care task without providing at least one valid photo attachment ID, or verifying a task without a current completion report.",
+        "distinctions": "Enforces UC-057:71, UC-062:47, and SPEC §5.2.1 mandatory completion evidence rule."
+      },
+      "CareTask.DuplicateAssignment": {
+        "code": "CareTask.DuplicateAssignment",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "Duplicate inventory item or worker on the same care task.",
+        "conditions": "Attempting to allocate the same InventoryItemId or join the same WorkerId twice on the same CareTask.",
+        "distinctions": "Enforces UQ_TaskResource_Task_Item and UQ_CareTaskWorker uniqueness invariants."
+      },
+      "CareTask.InsufficientMaterialReservation": {
+        "code": "CareTask.InsufficientMaterialReservation",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Insufficient reserved material quantity to release.",
+        "conditions": "Attempting to release a material reservation quantity greater than the item's current ReservedQuantity.",
+        "distinctions": "Enforces CK_InventoryItems_ReservedQuantity_NonNegative invariant during reservation release."
+      },
+      "CareTask.OnlyOwnerCanVerify": {
+        "code": "CareTask.OnlyOwnerCanVerify",
+        "layer": "Domain",
+        "defaultHttpStatus": 403,
+        "defaultLocation": "errorCode",
+        "description": "Only the orchard owner can verify or request rework on a care task.",
+        "conditions": "A user who is not the owner of the member orchard attempts to verify or request rework on a care task.",
+        "distinctions": "Enforces GBR-58 and UC-058 exclusive orchard owner verification authority."
+      },
+      "CareTask.NotFound": {
+        "code": "CareTask.NotFound",
+        "layer": "Domain",
+        "defaultHttpStatus": 404,
+        "defaultLocation": "errorCode",
+        "description": "The care task was not found.",
+        "conditions": "The requested care task ID does not exist in the database.",
+        "distinctions": "Distinct from validation and authorization errors."
+      },
       "Common.ConcurrencyConflict": {
         "code": "Common.ConcurrencyConflict",
         "layer": "Domain",
@@ -2812,6 +3019,42 @@
         "description": "A record with the same unique key already exists.",
         "conditions": "Database unique constraint violation (SQL Server error 2601 or 2627) on insert or update.",
         "distinctions": "Distinct from Common.ConcurrencyConflict (duplicate key vs row version conflict) and User.EmailAlreadyExists (specific email collision)."
+      },
+      "ContractAllocation.NegativeAllocatedQuantity": {
+        "code": "ContractAllocation.NegativeAllocatedQuantity",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Allocated quantity cannot be negative.",
+        "conditions": "Allocated quantity is strictly less than zero.",
+        "distinctions": "Enforces non-negative allocation volume (allows zero for unallocated orchards)."
+      },
+      "ContractAllocation.NotFound": {
+        "code": "ContractAllocation.NotFound",
+        "layer": "Domain",
+        "defaultHttpStatus": 404,
+        "defaultLocation": "errorCode",
+        "description": "The contract allocation was not found.",
+        "conditions": "The specified contract allocation identifier does not exist or does not belong to the orchard.",
+        "distinctions": "Enforces fail-closed resource privacy boundary returning 404."
+      },
+      "ContractItem.QualityCriteriaRequired": {
+        "code": "ContractItem.QualityCriteriaRequired",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Quality criteria is mandatory and cannot be empty.",
+        "conditions": "Contract item quality criteria is null, empty, or whitespace.",
+        "distinctions": "Enforces non-empty quality specifications per SPEC FE-02:156."
+      },
+      "ContractItem.NotFound": {
+        "code": "ContractItem.NotFound",
+        "layer": "Domain",
+        "defaultHttpStatus": 404,
+        "defaultLocation": "errorCode",
+        "description": "The contract item was not found.",
+        "conditions": "The specified contract item identifier does not exist.",
+        "distinctions": "Distinct from output contract header errors."
       },
       "CropSeason.SeasonNameRequired": {
         "code": "CropSeason.SeasonNameRequired",
@@ -2966,6 +3209,150 @@
         "conditions": "The requested crop season ID does not exist in the database.",
         "distinctions": "Distinct from validation and authorization errors."
       },
+      "DeliveryLot.OrchardNotEligibleForDelivery": {
+        "code": "DeliveryLot.OrchardNotEligibleForDelivery",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Orchard is not eligible for delivery for this contract item.",
+        "conditions": "Member orchard has neither an active contract allocation nor an open supplementary request for the requested item.",
+        "distinctions": "Enforces fail-closed delivery eligibility precondition per SPEC FE-02:159."
+      },
+      "DeliveryLot.ContextResolutionFailed": {
+        "code": "DeliveryLot.ContextResolutionFailed",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Required contextual entities could not be resolved or contain mismatched identifiers.",
+        "conditions": "One or more required context entities are null or identifier arguments do not match context entity IDs.",
+        "distinctions": "Enforces fail-closed context resolution validation per SPEC FE-02:160."
+      },
+      "DeliveryLot.OriginOrchardMismatch": {
+        "code": "DeliveryLot.OriginOrchardMismatch",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Crop season or zone does not belong to the delivering member orchard.",
+        "conditions": "CropSeason.ZoneId != DeliveryLot.ZoneId or CropSeason.Zone.MemberOrchardId != DeliveryLot.MemberOrchardId.",
+        "distinctions": "Enforces geographical and seasonal origin integrity per SPEC FE-02:161."
+      },
+      "DeliveryLot.HarvestRecordMismatch": {
+        "code": "DeliveryLot.HarvestRecordMismatch",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Harvest record does not match the season, zone, or delivering orchard.",
+        "conditions": "HarvestRecordId is supplied but does not match CropSeasonId, ZoneId, or orchard ownership.",
+        "distinctions": "Enforces harvest traceability consistency per SPEC FE-02:162."
+      },
+      "DeliveryLot.SupplementaryRequestMismatch": {
+        "code": "DeliveryLot.SupplementaryRequestMismatch",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Supplementary request does not match orchard, contract item, or is not in Open status.",
+        "conditions": "SupplementaryRequestId is supplied but does not match MemberOrchardId, ContractItemId, or is not Open.",
+        "distinctions": "Enforces supplementary delivery alignment per SPEC FE-02:163."
+      },
+      "DeliveryLot.MassConservationViolation": {
+        "code": "DeliveryLot.MassConservationViolation",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "QC mass conservation violation or scale limit exceeded.",
+        "conditions": "AcceptedQuantity + RejectedQuantity != DeliveredQuantity or scale exceeds 4 decimal places.",
+        "distinctions": "Enforces physical mass conservation invariant and scale guard per SPEC FE-02:165."
+      },
+      "DeliveryLot.RejectionReasonRequired": {
+        "code": "DeliveryLot.RejectionReasonRequired",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Rejection reason is required when rejected quantity is positive.",
+        "conditions": "RejectedQuantity > 0 and RejectionReason is empty or null.",
+        "distinctions": "Enforces QC rejection documentation per SPEC FE-02:166."
+      },
+      "DeliveryLot.DeliveredQuantityMustBePositive": {
+        "code": "DeliveryLot.DeliveredQuantityMustBePositive",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Delivered quantity must be greater than zero.",
+        "conditions": "Delivered quantity is less than or equal to zero.",
+        "distinctions": "Enforces strictly positive delivery volume."
+      },
+      "DeliveryLot.InvalidStatusForInspection": {
+        "code": "DeliveryLot.InvalidStatusForInspection",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Delivery lot is not in Delivered status for quality inspection.",
+        "conditions": "DeliveryLot.Status != DeliveryLotStatus.Delivered.",
+        "distinctions": "Enforces inspection lifecycle guard per SPEC FE-02:154,170, prohibiting repeated inspection."
+      },
+      "DeliveryLot.QualityResultRequired": {
+        "code": "DeliveryLot.QualityResultRequired",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Quality result conclusion is required for inspection.",
+        "conditions": "QualityResult is null, empty, or whitespace when performing inspection.",
+        "distinctions": "Enforces mandatory QC conclusion per SPEC FE-02:155,171."
+      },
+      "DeliveryLot.NotFound": {
+        "code": "DeliveryLot.NotFound",
+        "layer": "Domain",
+        "defaultHttpStatus": 404,
+        "defaultLocation": "errorCode",
+        "description": "The delivery lot was not found.",
+        "conditions": "The specified delivery lot identifier does not exist or does not belong to the orchard.",
+        "distinctions": "Enforces fail-closed resource privacy boundary returning 404."
+      },
+      "Finding.InvalidScope": {
+        "code": "Finding.InvalidScope",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Finding affected scope is invalid or inconsistent with target identifiers.",
+        "conditions": "AffectedScope does not match the provided AffectedZoneId, AffectedRowId, or AffectedPlantId, or more than one target is set.",
+        "distinctions": "Enforces CHK_Finding_SingleTarget and GBR-67 target exclusivity."
+      },
+      "Finding.AlreadyResolved": {
+        "code": "Finding.AlreadyResolved",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "The finding is already resolved.",
+        "conditions": "Attempting to modify, transition, or resolve a Finding whose Status is already Resolved.",
+        "distinctions": "Enforces GBR-72 terminal Resolved state."
+      },
+      "Finding.ObservationRequired": {
+        "code": "Finding.ObservationRequired",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Finding description or observation content is required.",
+        "conditions": "Attempting to create a Finding with an empty Description, or adding a FindingObservation with an empty Observation.",
+        "distinctions": "Enforces UC-064 and UC-065 mandatory description and observation content."
+      },
+      "Finding.CrossOrchardTarget": {
+        "code": "Finding.CrossOrchardTarget",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Affected target or inspection result belongs to a different orchard.",
+        "conditions": "Affected Zone, Row, Plant, or linked InspectionResult does not belong to the finding's MemberOrchardId.",
+        "distinctions": "Enforces GBR-04 cross-orchard isolation for abnormal findings."
+      },
+      "Finding.NotFound": {
+        "code": "Finding.NotFound",
+        "layer": "Domain",
+        "defaultHttpStatus": 404,
+        "defaultLocation": "errorCode",
+        "description": "The abnormal finding was not found.",
+        "conditions": "The requested finding ID does not exist in the database.",
+        "distinctions": "Distinct from validation and state conflict errors."
+      },
       "FruitType.AlreadyInactive": {
         "code": "FruitType.AlreadyInactive",
         "layer": "Domain",
@@ -2993,6 +3380,537 @@
         "conditions": "The requested fruit type ID does not exist in the database.",
         "distinctions": "Distinct from validation and authorization errors."
       },
+      "HarvestGrade.DuplicateName": {
+        "code": "HarvestGrade.DuplicateName",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "Duplicate harvest grade name in orchard and variety.",
+        "conditions": "Attempting to create or update a harvest grade with a name already existing for the same orchard and variety.",
+        "distinctions": "Enforces unique grade name per orchard and variety."
+      },
+      "HarvestGrade.InvalidStatusTransition": {
+        "code": "HarvestGrade.InvalidStatusTransition",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "Invalid harvest grade lifecycle status transition.",
+        "conditions": "Attempting to transition from Retired back to Active.",
+        "distinctions": "Enforces unidirectional Active -> Retired status transition."
+      },
+      "HarvestGrade.CannotDeleteReferenced": {
+        "code": "HarvestGrade.CannotDeleteReferenced",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "Cannot delete or alter referenced harvest grade.",
+        "conditions": "Attempting to delete or alter a harvest grade that is referenced by harvest records or summary reports.",
+        "distinctions": "Enforces referential integrity on harvest grades."
+      },
+      "HarvestGrade.InvalidOrder": {
+        "code": "HarvestGrade.InvalidOrder",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Invalid harvest grade display order.",
+        "conditions": "The specified grade order is less than or equal to zero.",
+        "distinctions": "Enforces positive display order for grading hierarchy."
+      },
+      "HarvestGrade.OrchardOwnershipMismatch": {
+        "code": "HarvestGrade.OrchardOwnershipMismatch",
+        "layer": "Domain",
+        "defaultHttpStatus": 404,
+        "defaultLocation": "errorCode",
+        "description": "Orchard ownership mismatch for harvest grade.",
+        "conditions": "The harvest grade does not belong to the orchard owned by the current user.",
+        "distinctions": "Enforces fail-closed resource privacy boundary returning 404 Not Found."
+      },
+      "HarvestGrade.MemberOrchardIdRequired": {
+        "code": "HarvestGrade.MemberOrchardIdRequired",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Member orchard identifier is required for harvest grade.",
+        "conditions": "Member orchard identifier is Guid.Empty.",
+        "distinctions": "Enforces non-empty orchard ownership for harvest grade."
+      },
+      "HarvestGrade.VarietyIdRequired": {
+        "code": "HarvestGrade.VarietyIdRequired",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Variety identifier is required for harvest grade.",
+        "conditions": "Variety identifier is Guid.Empty.",
+        "distinctions": "Enforces non-empty crop variety reference for harvest grade."
+      },
+      "HarvestGrade.GradeNameRequired": {
+        "code": "HarvestGrade.GradeNameRequired",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Grade name is required.",
+        "conditions": "Grade name is null, empty, or whitespace.",
+        "distinctions": "Enforces mandatory grade name for classification."
+      },
+      "HarvestGrade.GradeNameExceedsLength": {
+        "code": "HarvestGrade.GradeNameExceedsLength",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Grade name exceeds maximum allowed length.",
+        "conditions": "Grade name exceeds 50 characters.",
+        "distinctions": "Enforces string column length limit on harvest grades."
+      },
+      "HarvestGrade.DescriptionExceedsLength": {
+        "code": "HarvestGrade.DescriptionExceedsLength",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Description exceeds maximum allowed length.",
+        "conditions": "Description exceeds 500 characters.",
+        "distinctions": "Enforces string column length limit on harvest grade description."
+      },
+      "HarvestGrade.NotFound": {
+        "code": "HarvestGrade.NotFound",
+        "layer": "Domain",
+        "defaultHttpStatus": 404,
+        "defaultLocation": "errorCode",
+        "description": "The harvest grade was not found.",
+        "conditions": "The specified harvest grade ID does not exist.",
+        "distinctions": "Distinct from authorization errors."
+      },
+      "HarvestGradeQuantity.HarvestRecordIdRequired": {
+        "code": "HarvestGradeQuantity.HarvestRecordIdRequired",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Harvest record identifier is required for grade quantity line.",
+        "conditions": "The harvest record ID is Guid.Empty.",
+        "distinctions": "Enforces non-empty aggregate parent identifier."
+      },
+      "HarvestGradeQuantity.HarvestGradeIdRequired": {
+        "code": "HarvestGradeQuantity.HarvestGradeIdRequired",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Harvest grade identifier is required for grade quantity line.",
+        "conditions": "The harvest grade ID is Guid.Empty.",
+        "distinctions": "Enforces non-empty harvest grade identifier."
+      },
+      "HarvestRecord.OrchardOwnershipMismatch": {
+        "code": "HarvestRecord.OrchardOwnershipMismatch",
+        "layer": "Domain",
+        "defaultHttpStatus": 404,
+        "defaultLocation": "errorCode",
+        "description": "Orchard ownership mismatch for harvest record.",
+        "conditions": "The harvest record does not belong to the orchard owned by the current user.",
+        "distinctions": "Enforces fail-closed resource privacy boundary returning 404 Not Found."
+      },
+      "HarvestRecord.InvalidMassUnit": {
+        "code": "HarvestRecord.InvalidMassUnit",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Invalid mass measurement unit for harvest record.",
+        "conditions": "The specified measurement unit does not belong to the allowed mass unit codes (KG, TA, TAN).",
+        "distinctions": "Enforces mass unit category validation."
+      },
+      "HarvestRecord.EnteredQuantityMustBePositive": {
+        "code": "HarvestRecord.EnteredQuantityMustBePositive",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Entered quantity must be greater than zero.",
+        "conditions": "Entered harvest quantity is less than or equal to zero.",
+        "distinctions": "Enforces positive entered quantity on harvest records."
+      },
+      "HarvestRecord.EnteredQuantityScaleExceeded": {
+        "code": "HarvestRecord.EnteredQuantityScaleExceeded",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Entered quantity scale exceeded maximum precision.",
+        "conditions": "Entered harvest quantity has more than 4 significant decimal places.",
+        "distinctions": "Enforces maximum scale of 4 decimal digits per ADR-019."
+      },
+      "HarvestRecord.EnteredQuantityExceedsAllowedRange": {
+        "code": "HarvestRecord.EnteredQuantityExceedsAllowedRange",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Entered quantity exceeds maximum allowed range.",
+        "conditions": "Entered harvest quantity exceeds 99,999,999,999,999.9999.",
+        "distinctions": "Enforces decimal(18,4) upper bound limit."
+      },
+      "HarvestRecord.NormalizedQuantityOverflow": {
+        "code": "HarvestRecord.NormalizedQuantityOverflow",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Normalized quantity overflow after unit conversion.",
+        "conditions": "Entered quantity multiplied by unit conversion factor exceeds 99,999,999,999,999.9999 kg.",
+        "distinctions": "Enforces overflow guard before mutation and audit."
+      },
+      "HarvestRecord.GradeQuantityMustBePositive": {
+        "code": "HarvestRecord.GradeQuantityMustBePositive",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Grade breakdown quantity must be positive.",
+        "conditions": "A harvest grade breakdown quantity is less than or equal to zero.",
+        "distinctions": "Enforces positive quantity for each graded item."
+      },
+      "HarvestRecord.GradeQuantityScaleExceeded": {
+        "code": "HarvestRecord.GradeQuantityScaleExceeded",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Grade breakdown quantity scale exceeded.",
+        "conditions": "A harvest grade breakdown quantity has more than 4 significant decimal places.",
+        "distinctions": "Enforces scale limit on grade breakdown lines."
+      },
+      "HarvestRecord.GradeQuantityExceedsAllowedRange": {
+        "code": "HarvestRecord.GradeQuantityExceedsAllowedRange",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Grade breakdown quantity exceeds allowed range.",
+        "conditions": "A harvest grade breakdown quantity exceeds 99,999,999,999,999.9999.",
+        "distinctions": "Enforces storage bound on grade breakdown lines."
+      },
+      "HarvestRecord.DiscardedQuantityMustBeNonNegative": {
+        "code": "HarvestRecord.DiscardedQuantityMustBeNonNegative",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Estimated discarded quantity must be non-negative.",
+        "conditions": "Estimated discarded harvest quantity is strictly less than zero.",
+        "distinctions": "Prevents negative values from artificially reducing total balance calculation."
+      },
+      "HarvestRecord.DiscardedQuantityScaleExceeded": {
+        "code": "HarvestRecord.DiscardedQuantityScaleExceeded",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Estimated discarded quantity scale exceeded.",
+        "conditions": "Estimated discarded harvest quantity has more than 4 significant decimal places.",
+        "distinctions": "Enforces scale limit on discarded quantity."
+      },
+      "HarvestRecord.DiscardedQuantityExceedsAllowedRange": {
+        "code": "HarvestRecord.DiscardedQuantityExceedsAllowedRange",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Estimated discarded quantity exceeds allowed range.",
+        "conditions": "Estimated discarded harvest quantity exceeds 99,999,999,999,999.9999.",
+        "distinctions": "Enforces storage bound on discarded quantity."
+      },
+      "HarvestRecord.AccumulationOverflow": {
+        "code": "HarvestRecord.AccumulationOverflow",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Accumulation arithmetic overflow during quantity summation.",
+        "conditions": "Summation of grade breakdown quantities and discarded quantity exceeds decimal capacity.",
+        "distinctions": "Enforces safe arithmetic accumulation guard prior to mutation."
+      },
+      "HarvestRecord.ExceedsTotalHarvested": {
+        "code": "HarvestRecord.ExceedsTotalHarvested",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Sum of graded and discarded quantities exceeds total harvested.",
+        "conditions": "Sum of all grade breakdown quantities plus discarded quantity is strictly greater than normalized total harvested quantity.",
+        "distinctions": "Enforces yield balance invariant."
+      },
+      "HarvestRecord.GradeCrossOrchardNotAllowed": {
+        "code": "HarvestRecord.GradeCrossOrchardNotAllowed",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Cross-orchard grade assignment is forbidden.",
+        "conditions": "Assigned harvest grade belongs to a different member orchard.",
+        "distinctions": "Enforces strict orchard boundary for harvest grading."
+      },
+      "HarvestRecord.GradeVarietyMismatch": {
+        "code": "HarvestRecord.GradeVarietyMismatch",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Grade variety does not match season variety.",
+        "conditions": "Selected harvest grade is configured for a different crop variety than the season variety.",
+        "distinctions": "Enforces biological consistency between harvest grade and crop season variety."
+      },
+      "HarvestRecord.RetiredGradeNotAllowedForNewSelection": {
+        "code": "HarvestRecord.RetiredGradeNotAllowedForNewSelection",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Retired grade not allowed for new selection.",
+        "conditions": "Attempting to select a retired harvest grade when creating a record or adding a new grade line during correction.",
+        "distinctions": "Enforces F2 historical grade preservation while prohibiting new retired selections."
+      },
+      "HarvestRecord.ZoneMismatchCropSeason": {
+        "code": "HarvestRecord.ZoneMismatchCropSeason",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Zone does not match crop season zone.",
+        "conditions": "Specified ZoneId does not match the ZoneId configured on the referenced crop season.",
+        "distinctions": "Enforces referential alignment between harvest record and season zone."
+      },
+      "HarvestRecord.CorrectionReasonRequired": {
+        "code": "HarvestRecord.CorrectionReasonRequired",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Correction reason is mandatory for closed season correction.",
+        "conditions": "Attempting to correct a harvest record in a closed crop season without providing a non-empty correction reason.",
+        "distinctions": "Enforces audit trail requirement for post-close adjustments."
+      },
+      "HarvestRecord.SeasonClosed": {
+        "code": "HarvestRecord.SeasonClosed",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Cannot create harvest record in a closed crop season.",
+        "conditions": "Attempting to create a new harvest record for a season that is already closed.",
+        "distinctions": "Enforces season lifecycle closure per UC-079 AF4.4."
+      },
+      "HarvestRecord.CropSeasonIdRequired": {
+        "code": "HarvestRecord.CropSeasonIdRequired",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Crop season identifier is required for harvest record.",
+        "conditions": "The crop season ID is Guid.Empty.",
+        "distinctions": "Enforces non-empty season identifier."
+      },
+      "HarvestRecord.CropSeasonRequired": {
+        "code": "HarvestRecord.CropSeasonRequired",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Crop season context is required for harvest record invariant validation.",
+        "conditions": "Crop season context is null.",
+        "distinctions": "Enforces fail-closed relational invariant validation."
+      },
+      "HarvestRecord.CropSeasonIdMismatch": {
+        "code": "HarvestRecord.CropSeasonIdMismatch",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Crop season ID does not match crop season context.",
+        "conditions": "cropSeasonId parameter does not match cropSeason.Id.",
+        "distinctions": "Enforces identity match between identifier and navigation entity."
+      },
+      "HarvestRecord.ZoneIdRequired": {
+        "code": "HarvestRecord.ZoneIdRequired",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Zone identifier is required for harvest record.",
+        "conditions": "The zone ID is Guid.Empty.",
+        "distinctions": "Enforces non-empty zone identifier."
+      },
+      "HarvestRecord.ZoneContextRequired": {
+        "code": "HarvestRecord.ZoneContextRequired",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Zone context is required to verify orchard invariants for harvest record.",
+        "conditions": "Crop season zone navigation is null when verifying orchard boundaries.",
+        "distinctions": "Enforces fail-closed orchard ownership check."
+      },
+      "HarvestRecord.MeasurementUnitIdRequired": {
+        "code": "HarvestRecord.MeasurementUnitIdRequired",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Measurement unit identifier is required for harvest record.",
+        "conditions": "The measurement unit ID is Guid.Empty.",
+        "distinctions": "Enforces non-empty measurement unit identifier."
+      },
+      "HarvestRecord.CorrectionReasonExceedsLength": {
+        "code": "HarvestRecord.CorrectionReasonExceedsLength",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Correction reason exceeds maximum allowed length.",
+        "conditions": "Correction reason exceeds 500 characters.",
+        "distinctions": "Enforces string column length limit on correction reason."
+      },
+      "HarvestRecord.NotFound": {
+        "code": "HarvestRecord.NotFound",
+        "layer": "Domain",
+        "defaultHttpStatus": 404,
+        "defaultLocation": "errorCode",
+        "description": "The harvest record was not found.",
+        "conditions": "The specified harvest record ID does not exist.",
+        "distinctions": "Distinct from authorization errors."
+      },
+      "InputCampaign.InvalidOfferedQuantity": {
+        "code": "InputCampaign.InvalidOfferedQuantity",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Offered quantity must be positive for limited offer campaigns.",
+        "conditions": "Campaign mode is QuantityLimitedOffer and offered quantity is less than or equal to zero.",
+        "distinctions": "Enforces positive offered quantity invariant on limited offer campaigns."
+      },
+      "InputCampaign.CannotPublishWithoutItemsOrValidDeadline": {
+        "code": "InputCampaign.CannotPublishWithoutItemsOrValidDeadline",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Cannot publish campaign without items or valid registration deadline.",
+        "conditions": "Attempting to publish an input campaign that has no items or whose registration deadline has already passed.",
+        "distinctions": "Enforces campaign publication preconditions."
+      },
+      "InputCampaign.CampaignNotOpen": {
+        "code": "InputCampaign.CampaignNotOpen",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "The input campaign is not open for registration.",
+        "conditions": "Attempting to register, modify, or withdraw demand when the campaign status is not Open.",
+        "distinctions": "Enforces campaign lifecycle registration window."
+      },
+      "InputCampaign.RegistrationDeadlineExpired": {
+        "code": "InputCampaign.RegistrationDeadlineExpired",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Registration deadline has expired.",
+        "conditions": "Attempting to register, modify, or withdraw demand after the campaign registration deadline has passed.",
+        "distinctions": "Enforces deadline expiration guard on member demands."
+      },
+      "InputCampaign.CampaignNotReadyForPurchase": {
+        "code": "InputCampaign.CampaignNotReadyForPurchase",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Campaign is not ready for purchase confirmation.",
+        "conditions": "Attempting to confirm purchase when campaign is not in RegistrationClosed status.",
+        "distinctions": "Enforces purchase lifecycle state prerequisite."
+      },
+      "InputCampaign.CampaignAlreadyClosed": {
+        "code": "InputCampaign.CampaignAlreadyClosed",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Campaign is already closed or purchased.",
+        "conditions": "Attempting an operation restricted to earlier lifecycle stages on a purchased or closed campaign.",
+        "distinctions": "Enforces terminal lifecycle state invariability."
+      },
+      "InputCampaign.ContextResolutionFailed": {
+        "code": "InputCampaign.ContextResolutionFailed",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Required campaign demands could not be resolved or contain demands belonging to a different campaign.",
+        "conditions": "Confirming purchase when campaign demands are unresolved or belong to another campaign.",
+        "distinctions": "Enforces fail-closed context resolution guard on purchase confirmation per SPEC FE-01:143."
+      },
+      "InputCampaign.NotFound": {
+        "code": "InputCampaign.NotFound",
+        "layer": "Domain",
+        "defaultHttpStatus": 404,
+        "defaultLocation": "errorCode",
+        "description": "The input campaign was not found.",
+        "conditions": "The specified input campaign identifier does not exist.",
+        "distinctions": "Distinct from authorization or demand errors."
+      },
+      "InputDemand.QuantityMustBePositive": {
+        "code": "InputDemand.QuantityMustBePositive",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Requested demand quantity must be greater than zero.",
+        "conditions": "Submitted requested quantity is less than or equal to zero.",
+        "distinctions": "Enforces strictly positive requested quantity per SPEC FE-01:127."
+      },
+      "InputDemand.NegativeAllocatedQuantity": {
+        "code": "InputDemand.NegativeAllocatedQuantity",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Allocated quantity cannot be negative.",
+        "conditions": "Allocated quantity is strictly less than zero.",
+        "distinctions": "Enforces non-negative allocated quantity per SPEC FE-01:130 (allows zero for non-allocated orchards)."
+      },
+      "InputDemand.DemandAlreadySubmitted": {
+        "code": "InputDemand.DemandAlreadySubmitted",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "A demand for this campaign item has already been submitted by the orchard.",
+        "conditions": "Orchard attempts to register multiple demands for the same campaign item.",
+        "distinctions": "Enforces unique demand per orchard per campaign item constraint."
+      },
+      "InputDemand.NotFound": {
+        "code": "InputDemand.NotFound",
+        "layer": "Domain",
+        "defaultHttpStatus": 404,
+        "defaultLocation": "errorCode",
+        "description": "The input demand record was not found.",
+        "conditions": "The specified input demand identifier does not exist or does not belong to the orchard.",
+        "distinctions": "Enforces fail-closed resource privacy boundary returning 404."
+      },
+      "InputHandover.HandoverExceedsAllocation": {
+        "code": "InputHandover.HandoverExceedsAllocation",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Handover quantity exceeds remaining allocated quantity for the orchard.",
+        "conditions": "Attempting to create a handover line where HandoverQuantity exceeds the remaining allocated quota.",
+        "distinctions": "Enforces orchard allocation ceiling per SPEC FE-01:133."
+      },
+      "InputHandover.HandoverExceedsAvailableStock": {
+        "code": "InputHandover.HandoverExceedsAvailableStock",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Handover quantity exceeds available cooperative stock.",
+        "conditions": "Attempting to create a handover line where HandoverQuantity exceeds the total received from supplier minus already handed over.",
+        "distinctions": "Enforces physical cooperative stock availability ceiling per SPEC FE-01:134."
+      },
+      "InputHandover.InvalidHandoverStatus": {
+        "code": "InputHandover.InvalidHandoverStatus",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Invalid handover status for this operation.",
+        "conditions": "Attempting to confirm or modify a handover record that is not in WaitingForConfirmation status.",
+        "distinctions": "Enforces handover lifecycle state preconditions per SPEC FE-01:135."
+      },
+      "InputHandover.ReceivedQuantityRequired": {
+        "code": "InputHandover.ReceivedQuantityRequired",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Received quantity is required and must be non-negative.",
+        "conditions": "Confirming handover with missing or negative received quantity.",
+        "distinctions": "Enforces non-negative received quantity upon handover confirmation per SPEC FE-01:136."
+      },
+      "InputHandover.DiscrepancyReasonRequired": {
+        "code": "InputHandover.DiscrepancyReasonRequired",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Discrepancy reason is required when received quantity differs from handover quantity.",
+        "conditions": "ReceivedQuantity != HandoverQuantity and DiscrepancyReason is empty or null.",
+        "distinctions": "Enforces audit explanation for quantity discrepancy per SPEC FE-01:137."
+      },
+      "InputHandover.NotFound": {
+        "code": "InputHandover.NotFound",
+        "layer": "Domain",
+        "defaultHttpStatus": 404,
+        "defaultLocation": "errorCode",
+        "description": "The input handover record was not found.",
+        "conditions": "The specified input handover identifier does not exist or does not belong to the orchard.",
+        "distinctions": "Enforces fail-closed resource privacy boundary returning 404."
+      },
       "InputProduct.AlreadyInactive": {
         "code": "InputProduct.AlreadyInactive",
         "layer": "Domain",
@@ -3019,6 +3937,42 @@
         "description": "The input product was not found.",
         "conditions": "The requested input product ID does not exist in the database.",
         "distinctions": "Distinct from validation and authorization errors."
+      },
+      "Inspection.InvalidScope": {
+        "code": "Inspection.InvalidScope",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Inspection scope is invalid or inconsistent with target identifiers.",
+        "conditions": "Scope does not match the provided TargetZoneId, TargetRowId, or TargetPlantId, or more than one target is set.",
+        "distinctions": "Enforces CHK_InspectionResult_SingleTarget and GBR-67 target scope rules."
+      },
+      "Inspection.FutureDateNotAllowed": {
+        "code": "Inspection.FutureDateNotAllowed",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Inspection date cannot be in the future.",
+        "conditions": "Attempting to record an InspectionResult with an InspectionDate later than today in Vietnam timezone.",
+        "distinctions": "Enforces R3 and F09:14-15 inspection date rule via TimeProvider."
+      },
+      "Inspection.CrossOrchardTarget": {
+        "code": "Inspection.CrossOrchardTarget",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Inspection target belongs to a different orchard.",
+        "conditions": "Target Zone, Row, or Plant does not belong to the inspection result's MemberOrchardId.",
+        "distinctions": "Enforces GBR-04 cross-orchard target isolation."
+      },
+      "Inspection.NotFound": {
+        "code": "Inspection.NotFound",
+        "layer": "Domain",
+        "defaultHttpStatus": 404,
+        "defaultLocation": "errorCode",
+        "description": "The inspection result was not found.",
+        "conditions": "The requested inspection result ID does not exist in the database.",
+        "distinctions": "Distinct from validation errors."
       },
       "InventoryItem.NegativePhysicalCount": {
         "code": "InventoryItem.NegativePhysicalCount",
@@ -3236,6 +4190,33 @@
         "conditions": "Attempting to specify non-null RelatedCareTaskId before Batch 5.",
         "distinctions": "Enforces fail-closed orphan prevention policy for deferred care task foreign keys."
       },
+      "OperationalExpense.RelatedCareTaskRequired": {
+        "code": "OperationalExpense.RelatedCareTaskRequired",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Related care task entity is required when RelatedCareTaskId is specified.",
+        "conditions": "Attempting to create an operational expense with a non-null RelatedCareTaskId without providing the CareTask entity.",
+        "distinctions": "Enforces fail-closed orphan and cross-orchard verification on CareTask linkage."
+      },
+      "OperationalExpense.CareTaskMismatch": {
+        "code": "OperationalExpense.CareTaskMismatch",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "RelatedCareTask entity ID does not match RelatedCareTaskId.",
+        "conditions": "The provided CareTask entity has an Id that differs from RelatedCareTaskId.",
+        "distinctions": "Prevents entity-identifier mismatch when verifying care task ownership."
+      },
+      "OperationalExpense.CrossOrchardCareTask": {
+        "code": "OperationalExpense.CrossOrchardCareTask",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Operational expense cannot be linked to a care task belonging to a different orchard.",
+        "conditions": "The linked CareTask belongs to a MemberOrchardId different from the operational expense's MemberOrchardId.",
+        "distinctions": "Enforces GBR-73 and GBR-100 same-orchard invariant between operational expenses and care tasks."
+      },
       "OperationalExpense.NotFound": {
         "code": "OperationalExpense.NotFound",
         "layer": "Domain",
@@ -3244,6 +4225,87 @@
         "description": "The operational expense was not found.",
         "conditions": "The requested operational expense ID does not exist in the database.",
         "distinctions": "Distinct from validation and authorization errors."
+      },
+      "OrchardSupplyRequest.InvalidStatusTransition": {
+        "code": "OrchardSupplyRequest.InvalidStatusTransition",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Invalid status transition for orchard supply request.",
+        "conditions": "Attempting an invalid status transition (e.g. publishing an already published request).",
+        "distinctions": "Enforces supply request lifecycle state machine."
+      },
+      "OrchardSupplyRequest.NotFound": {
+        "code": "OrchardSupplyRequest.NotFound",
+        "layer": "Domain",
+        "defaultHttpStatus": 404,
+        "defaultLocation": "errorCode",
+        "description": "The orchard supply request was not found.",
+        "conditions": "The specified supply request identifier does not exist.",
+        "distinctions": "Distinct from contract item or commitment errors."
+      },
+      "OutputCommitment.ResponseDeadlineExpired": {
+        "code": "OutputCommitment.ResponseDeadlineExpired",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Response deadline for this supply request item has expired.",
+        "conditions": "Submitting, revising, or withdrawing a commitment after ResponseDeadline.",
+        "distinctions": "Enforces response window guard per SPEC FE-02:157."
+      },
+      "OutputCommitment.QuantityMustBePositive": {
+        "code": "OutputCommitment.QuantityMustBePositive",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Committed quantity must be greater than zero.",
+        "conditions": "Committed quantity is less than or equal to zero.",
+        "distinctions": "Enforces strictly positive committed volume."
+      },
+      "OutputCommitment.NotFound": {
+        "code": "OutputCommitment.NotFound",
+        "layer": "Domain",
+        "defaultHttpStatus": 404,
+        "defaultLocation": "errorCode",
+        "description": "The output commitment was not found.",
+        "conditions": "The specified output commitment identifier does not exist or does not belong to the orchard.",
+        "distinctions": "Enforces fail-closed resource privacy boundary returning 404."
+      },
+      "OutputContract.ExpiryDatePrecedesSigning": {
+        "code": "OutputContract.ExpiryDatePrecedesSigning",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Contract expiry date cannot precede the signing date.",
+        "conditions": "ExpiryDate is strictly earlier than SigningDate.",
+        "distinctions": "Enforces chronological consistency on contract dates per SPEC FE-02:154."
+      },
+      "OutputContract.ContractAlreadyCompleted": {
+        "code": "OutputContract.ContractAlreadyCompleted",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "The output contract has already been completed.",
+        "conditions": "Attempting to create delivery lots, modify items, or issue requests on a completed contract.",
+        "distinctions": "Enforces contract terminal immutability per SPEC FE-02:164."
+      },
+      "OutputContract.ContractCompletionConditionsNotMet": {
+        "code": "OutputContract.ContractCompletionConditionsNotMet",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Contract completion conditions have not been met.",
+        "conditions": "Attempting to complete contract when accepted quantity is insufficient, lots remain pending QC, or final handover details are missing.",
+        "distinctions": "Enforces completion prerequisite invariants per SPEC FE-02:167."
+      },
+      "OutputContract.NotFound": {
+        "code": "OutputContract.NotFound",
+        "layer": "Domain",
+        "defaultHttpStatus": 404,
+        "defaultLocation": "errorCode",
+        "description": "The output contract was not found.",
+        "conditions": "The specified output contract identifier does not exist.",
+        "distinctions": "Distinct from contract item or delivery lot errors."
       },
       "Plant.PlantingDateInFuture": {
         "code": "Plant.PlantingDateInFuture",
@@ -3469,6 +4531,465 @@
         "description": "The plant position was not found.",
         "conditions": "The requested plant position ID does not exist in the database.",
         "distinctions": "Distinct from validation and authorization errors."
+      },
+      "RevenueTransaction.AmountMustBeGreaterThanZero": {
+        "code": "RevenueTransaction.AmountMustBeGreaterThanZero",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Revenue transaction amount must be greater than zero.",
+        "conditions": "Transaction amount is less than or equal to zero.",
+        "distinctions": "Enforces positive monetary revenue value."
+      },
+      "RevenueTransaction.AmountScaleExceeded": {
+        "code": "RevenueTransaction.AmountScaleExceeded",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Revenue amount scale exceeded maximum precision.",
+        "conditions": "Transaction amount has more than 2 decimal digits for VND currency.",
+        "distinctions": "Enforces decimal(18,2) scale for VND monetary values per ADR-019."
+      },
+      "RevenueTransaction.AmountExceedsAllowedRange": {
+        "code": "RevenueTransaction.AmountExceedsAllowedRange",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Revenue amount exceeds allowed upper range.",
+        "conditions": "Transaction amount exceeds 9,999,999,999,999,999.99.",
+        "distinctions": "Enforces decimal(18,2) storage limit per ADR-019."
+      },
+      "RevenueTransaction.TransactionDateRequired": {
+        "code": "RevenueTransaction.TransactionDateRequired",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Transaction date is mandatory.",
+        "conditions": "Transaction date is default or missing.",
+        "distinctions": "Enforces required execution date for accounting transactions."
+      },
+      "RevenueTransaction.ZoneMismatchCropSeason": {
+        "code": "RevenueTransaction.ZoneMismatchCropSeason",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Zone does not match crop season zone.",
+        "conditions": "Specified ZoneId on the revenue transaction does not match season.ZoneId.",
+        "distinctions": "Enforces zone consistency across season transactions."
+      },
+      "RevenueTransaction.GradeRetiredOrNotFound": {
+        "code": "RevenueTransaction.GradeRetiredOrNotFound",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Assigned harvest grade is retired or not found.",
+        "conditions": "Specified optional harvest grade is not found or is in retired status.",
+        "distinctions": "Enforces active status for newly assigned revenue grades."
+      },
+      "RevenueTransaction.OrchardOwnershipMismatch": {
+        "code": "RevenueTransaction.OrchardOwnershipMismatch",
+        "layer": "Domain",
+        "defaultHttpStatus": 404,
+        "defaultLocation": "errorCode",
+        "description": "Orchard ownership mismatch for revenue transaction.",
+        "conditions": "The revenue transaction does not belong to the orchard owned by the current user.",
+        "distinctions": "Enforces fail-closed resource privacy boundary returning 404 Not Found."
+      },
+      "RevenueTransaction.CropSeasonIdRequired": {
+        "code": "RevenueTransaction.CropSeasonIdRequired",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Crop season identifier is required for revenue transaction.",
+        "conditions": "The crop season ID is Guid.Empty.",
+        "distinctions": "Enforces non-empty season identifier."
+      },
+      "RevenueTransaction.CropSeasonRequired": {
+        "code": "RevenueTransaction.CropSeasonRequired",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Crop season context is required for revenue transaction.",
+        "conditions": "Crop season context is null.",
+        "distinctions": "Enforces fail-closed relational invariant validation."
+      },
+      "RevenueTransaction.CropSeasonIdMismatch": {
+        "code": "RevenueTransaction.CropSeasonIdMismatch",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Crop season ID does not match crop season context.",
+        "conditions": "cropSeasonId parameter does not match cropSeason.Id.",
+        "distinctions": "Enforces identity match between identifier and navigation entity."
+      },
+      "RevenueTransaction.ZoneIdRequired": {
+        "code": "RevenueTransaction.ZoneIdRequired",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Zone identifier is required for revenue transaction.",
+        "conditions": "The zone ID is Guid.Empty.",
+        "distinctions": "Enforces non-empty zone identifier."
+      },
+      "RevenueTransaction.ZoneContextRequired": {
+        "code": "RevenueTransaction.ZoneContextRequired",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Zone context is required to verify orchard invariants for revenue transaction.",
+        "conditions": "Crop season zone navigation is null when verifying orchard boundaries.",
+        "distinctions": "Enforces fail-closed orchard ownership check."
+      },
+      "RevenueTransaction.HarvestGradeRequired": {
+        "code": "RevenueTransaction.HarvestGradeRequired",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Harvest grade context is required when harvest grade ID is specified.",
+        "conditions": "harvestGradeId has value but harvestGrade navigation is null.",
+        "distinctions": "Enforces fail-closed grade invariant validation."
+      },
+      "RevenueTransaction.HarvestGradeIdMismatch": {
+        "code": "RevenueTransaction.HarvestGradeIdMismatch",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Harvest grade ID does not match harvest grade context.",
+        "conditions": "harvestGradeId parameter does not match harvestGrade.Id.",
+        "distinctions": "Enforces identity match between grade identifier and navigation entity."
+      },
+      "RevenueTransaction.InvalidRevenueSource": {
+        "code": "RevenueTransaction.InvalidRevenueSource",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Invalid revenue transaction source.",
+        "conditions": "The specified RevenueSource enum value is not defined in RevenueSource.",
+        "distinctions": "Enforces valid revenue source classification."
+      },
+      "RevenueTransaction.QuantityMustBePositive": {
+        "code": "RevenueTransaction.QuantityMustBePositive",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Revenue transaction quantity must be greater than zero.",
+        "conditions": "Specified quantity is less than or equal to zero.",
+        "distinctions": "Enforces positive quantity when provided."
+      },
+      "RevenueTransaction.QuantityScaleExceeded": {
+        "code": "RevenueTransaction.QuantityScaleExceeded",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Revenue transaction quantity scale exceeded.",
+        "conditions": "Specified quantity has more than 4 decimal places.",
+        "distinctions": "Enforces decimal(18,4) scale limit per ADR-019."
+      },
+      "RevenueTransaction.QuantityExceedsAllowedRange": {
+        "code": "RevenueTransaction.QuantityExceedsAllowedRange",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Revenue transaction quantity exceeds maximum allowed range.",
+        "conditions": "Specified quantity exceeds 99,999,999,999,999.9999.",
+        "distinctions": "Enforces decimal(18,4) storage limit."
+      },
+      "RevenueTransaction.UnitPriceMustBePositive": {
+        "code": "RevenueTransaction.UnitPriceMustBePositive",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Unit price must be greater than zero.",
+        "conditions": "Specified unit price is less than or equal to zero.",
+        "distinctions": "Enforces positive unit price when provided."
+      },
+      "RevenueTransaction.UnitPriceScaleExceeded": {
+        "code": "RevenueTransaction.UnitPriceScaleExceeded",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Unit price scale exceeded.",
+        "conditions": "Specified unit price has more than 2 decimal places.",
+        "distinctions": "Enforces decimal(18,2) scale limit for monetary unit prices."
+      },
+      "RevenueTransaction.UnitPriceExceedsAllowedRange": {
+        "code": "RevenueTransaction.UnitPriceExceedsAllowedRange",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Unit price exceeds maximum allowed range.",
+        "conditions": "Specified unit price exceeds 9,999,999,999,999,999.99.",
+        "distinctions": "Enforces decimal(18,2) storage limit per ADR-019."
+      },
+      "RevenueTransaction.ReferenceExceedsLength": {
+        "code": "RevenueTransaction.ReferenceExceedsLength",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Reference exceeds maximum allowed length.",
+        "conditions": "Reference string exceeds 100 characters.",
+        "distinctions": "Enforces string column length limit on transaction reference."
+      },
+      "RevenueTransaction.NoteExceedsLength": {
+        "code": "RevenueTransaction.NoteExceedsLength",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Note exceeds maximum allowed length.",
+        "conditions": "Note string exceeds 500 characters.",
+        "distinctions": "Enforces string column length limit on transaction note."
+      },
+      "RevenueTransaction.NotFound": {
+        "code": "RevenueTransaction.NotFound",
+        "layer": "Domain",
+        "defaultHttpStatus": 404,
+        "defaultLocation": "errorCode",
+        "description": "The revenue transaction was not found.",
+        "conditions": "The specified revenue transaction ID does not exist.",
+        "distinctions": "Distinct from authorization errors."
+      },
+      "SeasonProductionSummary.NoHarvestRecords": {
+        "code": "SeasonProductionSummary.NoHarvestRecords",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Cannot publish summary for a season without harvest records.",
+        "conditions": "Attempting to publish seasonal production summary when no harvest records exist for the season.",
+        "distinctions": "Enforces non-empty harvest record requirement before summary publication."
+      },
+      "SeasonProductionSummary.AlreadyPublished": {
+        "code": "SeasonProductionSummary.AlreadyPublished",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Season production summary has already been published.",
+        "conditions": "Attempting to publish a summary for a crop season that already has a published summary.",
+        "distinctions": "Enforces once-only publication lifecycle per season."
+      },
+      "SeasonProductionSummary.PublisherUnauthorized": {
+        "code": "SeasonProductionSummary.PublisherUnauthorized",
+        "layer": "Domain",
+        "defaultHttpStatus": 403,
+        "defaultLocation": "errorCode",
+        "description": "User is not authorized to publish season production summary.",
+        "conditions": "The current user does not have permission to publish production summaries for this orchard or season.",
+        "distinctions": "Enforces authorization boundary on summary publication."
+      },
+      "SeasonProductionSummary.CropSeasonIdRequired": {
+        "code": "SeasonProductionSummary.CropSeasonIdRequired",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Crop season identifier is required for season production summary.",
+        "conditions": "The crop season ID is Guid.Empty.",
+        "distinctions": "Enforces non-empty season identifier."
+      },
+      "SeasonProductionSummary.PublishedByUserIdRequired": {
+        "code": "SeasonProductionSummary.PublishedByUserIdRequired",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Publisher user identifier is required for season production summary.",
+        "conditions": "The publisher user ID is Guid.Empty.",
+        "distinctions": "Enforces non-empty publisher identifier."
+      },
+      "SeasonProductionSummary.TotalYieldMustBePositive": {
+        "code": "SeasonProductionSummary.TotalYieldMustBePositive",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Total yield must be greater than zero for season production summary.",
+        "conditions": "Total yield is less than or equal to zero.",
+        "distinctions": "Enforces positive total yield for summary publication."
+      },
+      "SeasonProductionSummary.TotalYieldScaleExceeded": {
+        "code": "SeasonProductionSummary.TotalYieldScaleExceeded",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Total yield scale exceeded maximum allowed precision.",
+        "conditions": "Total yield has more than 4 decimal places.",
+        "distinctions": "Enforces decimal(18,4) scale limit per ADR-019."
+      },
+      "SeasonProductionSummary.TotalYieldExceedsAllowedRange": {
+        "code": "SeasonProductionSummary.TotalYieldExceedsAllowedRange",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Total yield exceeds maximum allowed range.",
+        "conditions": "Total yield exceeds 99,999,999,999,999.9999.",
+        "distinctions": "Enforces decimal(18,4) storage limit."
+      },
+      "SeasonProductionSummary.NotFound": {
+        "code": "SeasonProductionSummary.NotFound",
+        "layer": "Domain",
+        "defaultHttpStatus": 404,
+        "defaultLocation": "errorCode",
+        "description": "Season production summary was not found.",
+        "conditions": "The specified summary ID does not exist.",
+        "distinctions": "Distinct from authorization errors."
+      },
+      "SeasonProductionSummaryGrades.SummaryIdRequired": {
+        "code": "SeasonProductionSummaryGrades.SummaryIdRequired",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Season production summary identifier is required.",
+        "conditions": "The parent summary ID is Guid.Empty.",
+        "distinctions": "Enforces non-empty aggregate parent identifier."
+      },
+      "SeasonProductionSummaryGrades.GradeIdRequired": {
+        "code": "SeasonProductionSummaryGrades.GradeIdRequired",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Harvest grade identifier is required.",
+        "conditions": "The harvest grade ID is Guid.Empty.",
+        "distinctions": "Enforces non-empty harvest grade identifier."
+      },
+      "SeasonProductionSummaryGrades.GradeNameRequired": {
+        "code": "SeasonProductionSummaryGrades.GradeNameRequired",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Grade name is required for summary snapshot line.",
+        "conditions": "Grade name is null, empty, or whitespace.",
+        "distinctions": "Enforces frozen grade name preservation on summary publication."
+      },
+      "SeasonProductionSummaryGrades.GradeNameExceedsLength": {
+        "code": "SeasonProductionSummaryGrades.GradeNameExceedsLength",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Grade name exceeds maximum allowed length.",
+        "conditions": "Grade name exceeds 50 characters.",
+        "distinctions": "Enforces string column length limit on frozen grade names."
+      },
+      "SeasonProductionSummaryGrades.QuantityMustBePositive": {
+        "code": "SeasonProductionSummaryGrades.QuantityMustBePositive",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Summary grade quantity must be positive.",
+        "conditions": "Grade breakdown quantity is less than or equal to zero.",
+        "distinctions": "Enforces positive yield value for each published grade."
+      },
+      "SeasonProductionSummaryGrades.QuantityScaleExceeded": {
+        "code": "SeasonProductionSummaryGrades.QuantityScaleExceeded",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Summary grade quantity scale exceeded.",
+        "conditions": "Grade breakdown quantity has more than 4 decimal places.",
+        "distinctions": "Enforces decimal(18,4) scale limit per ADR-019."
+      },
+      "SeasonProductionSummaryGrades.QuantityExceedsAllowedRange": {
+        "code": "SeasonProductionSummaryGrades.QuantityExceedsAllowedRange",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Summary grade quantity exceeds allowed range.",
+        "conditions": "Grade breakdown quantity exceeds 99,999,999,999,999.9999.",
+        "distinctions": "Enforces decimal(18,4) storage limit."
+      },
+      "SupplementaryRequest.ShortageConditionNotMet": {
+        "code": "SupplementaryRequest.ShortageConditionNotMet",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Supplementary request cannot be created when shortage condition is not met.",
+        "conditions": "Attempting to create a supplementary request when total QC accepted quantity already meets or exceeds required quantity.",
+        "distinctions": "Enforces shortage guard per SPEC FE-02:158."
+      },
+      "SupplementaryRequest.AdditionalQuantityMustBePositive": {
+        "code": "SupplementaryRequest.AdditionalQuantityMustBePositive",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Additional requested quantity must be greater than zero.",
+        "conditions": "Additional quantity is less than or equal to zero.",
+        "distinctions": "Enforces strictly positive additional quantity for supplementary requests."
+      },
+      "SupplementaryRequest.NotFound": {
+        "code": "SupplementaryRequest.NotFound",
+        "layer": "Domain",
+        "defaultHttpStatus": 404,
+        "defaultLocation": "errorCode",
+        "description": "The supplementary request was not found.",
+        "conditions": "The specified supplementary request identifier does not exist or does not belong to the orchard.",
+        "distinctions": "Enforces fail-closed resource privacy boundary returning 404."
+      },
+      "SupplierDelivery.ExcessDeliveryNoteRequired": {
+        "code": "SupplierDelivery.ExcessDeliveryNoteRequired",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Note is required when total received quantity exceeds purchased quantity.",
+        "conditions": "Receipt from supplier exceeds the purchased quantity and no explanatory note is provided.",
+        "distinctions": "Enforces excess receipt justification per SPEC FE-01:132."
+      },
+      "SupplierDelivery.ReceivedQuantityMustBePositive": {
+        "code": "SupplierDelivery.ReceivedQuantityMustBePositive",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Received quantity must be greater than zero.",
+        "conditions": "Adding a delivery line or creating a delivery line with received quantity less than or equal to zero.",
+        "distinctions": "Enforces strictly positive received quantity per SPEC FE-01:147."
+      },
+      "SupplierDelivery.InvalidPriorReceivedQuantity": {
+        "code": "SupplierDelivery.InvalidPriorReceivedQuantity",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Prior received quantity from other deliveries cannot be negative.",
+        "conditions": "Adding a delivery line when prior received quantity from other deliveries is less than zero.",
+        "distinctions": "Enforces non-negative prior delivery quantity per SPEC FE-01:148."
+      },
+      "SupplierDelivery.ExcessReceiptConfirmationRequired": {
+        "code": "SupplierDelivery.ExcessReceiptConfirmationRequired",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Explicit confirmation is required when cumulative delivery receipts exceed purchased quantity.",
+        "conditions": "Cumulative delivery receipts exceed purchased quantity and explanatory note is provided, but explicit confirmation is not given.",
+        "distinctions": "Enforces explicit cooperative representative confirmation for excess delivery receipt per SPEC FE-01:150."
+      },
+      "SupplierDelivery.NotFound": {
+        "code": "SupplierDelivery.NotFound",
+        "layer": "Domain",
+        "defaultHttpStatus": 404,
+        "defaultLocation": "errorCode",
+        "description": "The supplier delivery record was not found.",
+        "conditions": "The specified supplier delivery identifier does not exist.",
+        "distinctions": "Distinct from campaign or handover errors."
+      },
+      "SupplyRequestItem.ResponseDeadlineExceedsDelivery": {
+        "code": "SupplyRequestItem.ResponseDeadlineExceedsDelivery",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Response deadline cannot exceed the delivery deadline.",
+        "conditions": "ResponseDeadline is strictly later than DeliveryDeadline.",
+        "distinctions": "Enforces chronological order on supply request deadlines per SPEC FE-02:155."
+      },
+      "SupplyRequestItem.QualityCriteriaRequired": {
+        "code": "SupplyRequestItem.QualityCriteriaRequired",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Quality criteria is mandatory and cannot be empty.",
+        "conditions": "Supply request item quality criteria is null, empty, or whitespace.",
+        "distinctions": "Enforces non-empty quality specifications per SPEC FE-02:156."
+      },
+      "SupplyRequestItem.NotFound": {
+        "code": "SupplyRequestItem.NotFound",
+        "layer": "Domain",
+        "defaultHttpStatus": 404,
+        "defaultLocation": "errorCode",
+        "description": "The supply request item was not found.",
+        "conditions": "The specified supply request item identifier does not exist.",
+        "distinctions": "Distinct from supply request header errors."
       },
       "Unit.AlreadyInactive": {
         "code": "Unit.AlreadyInactive",
@@ -3703,6 +5224,33 @@
         "description": "The variety lifecycle template was not found.",
         "conditions": "The requested variety lifecycle template ID does not exist in the database.",
         "distinctions": "Distinct from validation and authorization errors."
+      },
+      "Worker.DuplicatePhoneInOrchard": {
+        "code": "Worker.DuplicatePhoneInOrchard",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "A worker with the same phone number already exists in this orchard.",
+        "conditions": "Attempting to create or update a worker with a PhoneNumber that already exists within the same MemberOrchardId.",
+        "distinctions": "Enforces Quyết định 7 and UQ_Worker_Orchard_Phone uniqueness rule."
+      },
+      "Worker.InvalidPhone": {
+        "code": "Worker.InvalidPhone",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Worker phone number or name is invalid.",
+        "conditions": "Attempting to create or update a worker with an empty or overly long Name (max 100) or PhoneNumber (max 20).",
+        "distinctions": "Enforces Workers.Name and Workers.PhoneNumber column constraints per UC-059."
+      },
+      "Worker.NotFound": {
+        "code": "Worker.NotFound",
+        "layer": "Domain",
+        "defaultHttpStatus": 404,
+        "defaultLocation": "errorCode",
+        "description": "The worker was not found.",
+        "conditions": "The requested worker ID does not exist in the database.",
+        "distinctions": "Distinct from validation and conflict errors."
       },
       "Zone.InvalidGeometry": {
         "code": "Zone.InvalidGeometry",

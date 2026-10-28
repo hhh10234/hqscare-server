@@ -315,6 +315,43 @@ public sealed class InventoryItem : BaseEntity
         return Result.Success();
     }
 
+    public Result ReserveMaterial(decimal quantity)
+    {
+        if (ItemType != InventoryItemType.ConsumableMaterial)
+        {
+            return Result.Failure(InventoryItemErrors.InvalidItemType);
+        }
+
+        if (quantity <= 0m)
+        {
+            return Result.Failure(CareTaskErrors.InvalidPlannedQuantity);
+        }
+
+        ReservedQuantity += quantity;
+        return Result.Success();
+    }
+
+    public Result ReleaseMaterial(decimal quantity)
+    {
+        if (ItemType != InventoryItemType.ConsumableMaterial)
+        {
+            return Result.Failure(InventoryItemErrors.InvalidItemType);
+        }
+
+        if (quantity <= 0m)
+        {
+            return Result.Failure(CareTaskErrors.InvalidPlannedQuantity);
+        }
+
+        if (ReservedQuantity < quantity)
+        {
+            return Result.Failure(CareTaskErrors.InsufficientMaterialReservation);
+        }
+
+        ReservedQuantity -= quantity;
+        return Result.Success();
+    }
+
     public Result UpdateToolStatus(
         ToolStatus fromStatus,
         ToolStatus toStatus,

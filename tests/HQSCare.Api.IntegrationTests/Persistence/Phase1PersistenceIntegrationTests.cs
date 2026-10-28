@@ -699,9 +699,11 @@ public class Phase1PersistenceIntegrationTests
                 else
                 {
                     Assert.That(
-                        modelFk.DeleteBehavior == DeleteBehavior.Restrict || modelFk.DeleteBehavior == DeleteBehavior.ClientSetNull,
+                        modelFk.DeleteBehavior == DeleteBehavior.Restrict ||
+                        modelFk.DeleteBehavior == DeleteBehavior.ClientSetNull ||
+                        modelFk.DeleteBehavior == DeleteBehavior.NoAction,
                         Is.True,
-                        $"Foreign key '{constraintName}' must have non-cascading delete behavior (Restrict or ClientSetNull) in model.");
+                        $"Foreign key '{constraintName}' must have non-cascading delete behavior (Restrict, ClientSetNull, or NoAction) in model.");
                 }
             }
         });

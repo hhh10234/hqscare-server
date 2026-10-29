@@ -128,7 +128,8 @@ public class OpenApiDiskArtifactTests
         ["Users_GetUserById"] = ("get", "/api/users/{id}", false),
         ["Users_UpdateStatus"] = ("put", "/api/users/{id}/status", true),
         ["Users_DeleteUser"] = ("delete", "/api/users/{id}", false),
-        ["Plants_ChangeStatus"] = ("post", "/api/plants/{id}/status-changes", true)
+        ["Plants_ChangeStatus"] = ("post", "/api/plants/{id}/status-changes", true),
+        ["Plants_Replace"] = ("post", "/api/plants/positions/{positionId}/replacements", true)
     };
 
     private static readonly Dictionary<string, Dictionary<int, string[]>> _expectedAppliedProfiles = new(StringComparer.Ordinal)
@@ -240,6 +241,15 @@ public class OpenApiDiskArtifactTests
             [403] = ["common-authz-forbid"],
             [404] = [],
             [409] = ["common-uow-concurrency"],
+            [415] = ["common-content-negotiation"]
+        },
+        ["Plants_Replace"] = new()
+        {
+            [400] = ["common-model-binding-body", "common-validation-behaviour"],
+            [401] = ["common-auth-challenge"],
+            [403] = ["common-authz-forbid"],
+            [404] = [],
+            [409] = ["common-uow-concurrency", "common-uow-unique-constraint"],
             [415] = ["common-content-negotiation"]
         }
     };
@@ -679,6 +689,51 @@ public class OpenApiDiskArtifactTests
             [
                 ("Common.UnsupportedMediaType", "errorCode", "profile", null)
             ]
+        },
+        ["Plants_Replace"] = new()
+        {
+            [400] =
+            [
+                ("Common.ValidationFailed", "errorCode", "profile", null),
+                ("Common.InvalidJsonFormat", "validationErrorItem", "profile", null),
+                ("Common.InvalidInputType", "validationErrorItem", "profile", null),
+                ("Common.InvalidInput", "validationErrorItem", "profile", null),
+                ("Common.Validation", "validationErrorItem", "profile", null),
+                ("Plant.PlantPositionId.Required", "validationErrorItem", "operation", null),
+                ("Plant.VarietyId.Required", "validationErrorItem", "operation", null),
+                ("Plant.PlantingDate.Required", "validationErrorItem", "operation", null),
+                ("Plant.Reason.TooLong", "validationErrorItem", "operation", null),
+                ("Plant.PlantingDateInFuture", "both", "operation", "The new planting date is after today in Vietnam time (UTC+7)."),
+                ("Plant.StatusReasonRequired", "both", "operation", "The position still has an active plant and no reason was given for ending it."),
+                ("Plant.StatusEffectiveDateBeforePlantingDate", "both", "operation", "The new planting date is earlier than the active old plant's planting date."),
+                ("Plant.ReplacementPlantingDateBeforeOldPlantEffectiveDate", "both", "operation", "The new planting date is earlier than the date the already-ended old plant ended.")
+            ],
+            [401] =
+            [
+                ("Auth.Unauthorized", "errorCode", "profile", null)
+            ],
+            [403] =
+            [
+                ("Auth.Forbidden", "errorCode", "profile", null)
+            ],
+            [404] =
+            [
+                ("PlantPosition.NotFound", "errorCode", "operation", "The plant position does not exist or belongs to another owner's orchard."),
+                ("Variety.NotFound", "errorCode", "operation", "The variety does not exist.")
+            ],
+            [409] =
+            [
+                ("Common.ConcurrencyConflict", "errorCode", "profile", null),
+                ("Common.UniqueConstraintViolation", "errorCode", "profile", null),
+                ("Plant.NoPlantToReplace", "errorCode", "operation", "The position has never had a plant; register a plant instead."),
+                ("Variety.Inactive", "errorCode", "operation", "The variety is retired."),
+                ("Plant.OpenTasksNotConfirmed", "errorCode", "operation", "Open care or corrective tasks target the active old plant and confirmOpenTasks is not true; the openTasks extension lists them."),
+                ("MemberOrchard.OrchardInactive", "errorCode", "operation", "The orchard owning the position is inactive.")
+            ],
+            [415] =
+            [
+                ("Common.UnsupportedMediaType", "errorCode", "profile", null)
+            ]
         }
     };
 
@@ -740,8 +795,8 @@ public class OpenApiDiskArtifactTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(codeProperties, Has.Count.EqualTo(337),
-                "Root x-error-catalog.codes must contain exactly 337 unique error codes.");
+            Assert.That(codeProperties, Has.Count.EqualTo(342),
+                "Root x-error-catalog.codes must contain exactly 342 unique error codes.");
 
             foreach (var expectedCode in _expected77Codes)
             {
@@ -814,8 +869,8 @@ public class OpenApiDiskArtifactTests
         var codes = doc.RootElement.GetProperty("x-error-catalog").GetProperty("codes");
 
         var authoritativeCodes = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
-        Assert.That(authoritativeCodes, Has.Count.EqualTo(337),
-            "Authoritative catalog discovery must return exactly 337 codes.");
+        Assert.That(authoritativeCodes, Has.Count.EqualTo(342),
+            "Authoritative catalog discovery must return exactly 342 codes.");
 
         // 1. Every code must match its authoritative metadata definition field by field
         Assert.Multiple(() =>
@@ -933,7 +988,7 @@ public class OpenApiDiskArtifactTests
             }
         }
 
-        Assert.That(body415Count, Is.EqualTo(10), "Exactly 10 body endpoints must declare HTTP 415 response.");
+        Assert.That(body415Count, Is.EqualTo(11), "Exactly 11 body endpoints must declare HTTP 415 response.");
     }
 
     [Test]

@@ -590,6 +590,59 @@ public class OpenApiErrorMappingIntegrityTests
                     ("Common.UnsupportedMediaType", "errorCode")
                 ]
             }
+        },
+        ["Plants_Replace"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(PlantsController),
+            ActionMethodName = nameof(PlantsController.ReplaceAsync),
+            OperationId = "Plants_Replace",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-uow-unique-constraint", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Plant.PlantPositionId.Required", "validationErrorItem"),
+                    ("Plant.VarietyId.Required", "validationErrorItem"),
+                    ("Plant.PlantingDate.Required", "validationErrorItem"),
+                    ("Plant.Reason.TooLong", "validationErrorItem"),
+                    ("Plant.PlantingDateInFuture", "both"),
+                    ("Plant.StatusReasonRequired", "both"),
+                    ("Plant.StatusEffectiveDateBeforePlantingDate", "both"),
+                    ("Plant.ReplacementPlantingDateBeforeOldPlantEffectiveDate", "both")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("PlantPosition.NotFound", "errorCode"),
+                    ("Variety.NotFound", "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    ("Common.UniqueConstraintViolation", "errorCode"),
+                    ("Plant.NoPlantToReplace", "errorCode"),
+                    ("Variety.Inactive", "errorCode"),
+                    ("Plant.OpenTasksNotConfirmed", "errorCode"),
+                    ("MemberOrchard.OrchardInactive", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ]
+            }
         }
     };
 
@@ -598,7 +651,7 @@ public class OpenApiErrorMappingIntegrityTests
     {
         var registry = OpenApiErrorMappingRegistry.Instance;
 
-        Assert.That(registry.Mappings, Has.Count.EqualTo(14), "Registry must contain exactly 14 mapped operations.");
+        Assert.That(registry.Mappings, Has.Count.EqualTo(15), "Registry must contain exactly 15 mapped operations.");
 
         foreach (var (opId, spec) in _authoritativeExpectedErrorMatrix)
         {
@@ -614,8 +667,8 @@ public class OpenApiErrorMappingIntegrityTests
     {
         var discoveredActions = _discoveredActionDescriptors;
 
-        Assert.That(discoveredActions, Has.Count.EqualTo(14),
-            "Exactly 14 API controller actions must be discovered via MVC application model.");
+        Assert.That(discoveredActions, Has.Count.EqualTo(15),
+            "Exactly 15 API controller actions must be discovered via MVC application model.");
 
         var registry = OpenApiErrorMappingRegistry.Instance;
 
@@ -660,7 +713,7 @@ public class OpenApiErrorMappingIntegrityTests
             .Where(x => x.Value.HasRequestBody)
             .ToList();
 
-        Assert.That(bodyOps, Has.Count.EqualTo(10), "Exactly 10 operations must have a request body.");
+        Assert.That(bodyOps, Has.Count.EqualTo(11), "Exactly 11 operations must have a request body.");
 
         foreach (var (opId, spec) in bodyOps)
         {

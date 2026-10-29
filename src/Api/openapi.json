@@ -5387,6 +5387,60 @@
         "conditions": "Query parameter searchTerm exceeds the maximum length of 100 characters.",
         "distinctions": "Applied to search query requests."
       },
+      "Plant.Id.Required": {
+        "code": "Plant.Id.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Plant identifier is required.",
+        "conditions": "Plant ID field is missing or empty GUID.",
+        "distinctions": "Field-level validation error for plant identifier."
+      },
+      "Plant.NewStatus.Required": {
+        "code": "Plant.NewStatus.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "New status is required.",
+        "conditions": "New status field is missing or null.",
+        "distinctions": "Field-level validation error for target plant lifecycle status."
+      },
+      "Plant.NewStatus.InvalidValue": {
+        "code": "Plant.NewStatus.InvalidValue",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "New status value is invalid.",
+        "conditions": "New status is not Dead or Removed.",
+        "distinctions": "Field-level validation error for allowed target lifecycle statuses per UC-039."
+      },
+      "Plant.EffectiveDate.Required": {
+        "code": "Plant.EffectiveDate.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Effective date is required.",
+        "conditions": "Effective date field is missing or null.",
+        "distinctions": "Field-level validation error for status effective date."
+      },
+      "Plant.Reason.Required": {
+        "code": "Plant.Reason.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Status change reason is required.",
+        "conditions": "Reason field is missing, null, empty, or consists only of whitespace.",
+        "distinctions": "Field-level validation error for status change explanation."
+      },
+      "Plant.Reason.TooLong": {
+        "code": "Plant.Reason.TooLong",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Status change reason must not exceed 500 characters.",
+        "conditions": "Reason string length exceeds 500 characters.",
+        "distinctions": "Field-level validation error for maximum status change reason length."
+      },
       "User.Username.Required": {
         "code": "User.Username.Required",
         "layer": "Application",

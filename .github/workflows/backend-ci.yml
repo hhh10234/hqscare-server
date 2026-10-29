@@ -38,6 +38,8 @@ jobs:
           mkdir -p /tmp/mssql-cert
           openssl req -x509 -nodes -newkey rsa:2048 -subj '/CN=localhost' \
             -addext 'subjectAltName=DNS:localhost,IP:127.0.0.1' \
+            -addext 'extendedKeyUsage=serverAuth' \
+            -addext 'keyUsage=digitalSignature,keyEncipherment' \
             -days 1 \
             -keyout /tmp/mssql-cert/mssql.key \
             -out /tmp/mssql-cert/mssql.cer
@@ -281,6 +283,16 @@ jobs:
             Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value $summaryContent -Encoding utf8
           }
           Write-Output $summaryContent
+
+      - name: Capture SQL Server Diagnostics on Failure
+        if: failure()
+        shell: pwsh
+        run: |
+          try {
+            & ./.claude/tools/run-evidence.ps1 -WorkingDirectory . -LogPath .sdd/evidence/2026-10-29-backend-github-actions-ci/07-ci-mssql-diagnostics.txt -FilePath bash -CommandArgs @('-c', 'sanitize() { grep -v -i -E ''password|pwd[[:space:]]*=|secret|token|user id[[:space:]]*=|uid[[:space:]]*=|server[[:space:]]*=|data source[[:space:]]*=|initial catalog[[:space:]]*=|connection[[:space:]]*string|defaultconnection|private key''; }; printf ''%s\n'' ''=== SQL Server Diagnostics (Filtered & Sanitized) ===''; docker inspect test-mssql --format ''Image: {{.Config.Image}} (ID: {{.Id}})'' 2>/dev/null || printf ''%s\n'' ''Could not inspect test-mssql''; if docker exec test-mssql test -f /var/opt/mssql/log/errorlog 2>/dev/null; then printf ''%s\n'' ''--- Engine Startup Summary ---''; docker exec test-mssql grep -i -E ''Microsoft SQL Server 2022|UTC|Authentication mode|Server is listening'' /var/opt/mssql/log/errorlog 2>/dev/null | head -n 20 | sanitize || true; printf ''%s\n'' ''--- Certificate and TLS Handshake Log Entries ---''; docker exec test-mssql grep -i -E ''certificate|tls|ssl|tdssni|handshake|encryption'' /var/opt/mssql/log/errorlog 2>/dev/null | tail -n 50 | sanitize || true; else printf ''%s\n'' ''--- Fallback Docker Logs ---''; docker logs test-mssql 2>&1 | grep -i -E ''certificate|tls|ssl|tdssni|handshake|encryption'' | tail -n 50 | sanitize || true; fi; printf ''%s\n'' ''=== End SQL Server Diagnostics ===''')
+          } catch {
+            Write-Warning "Failed to capture SQL Server diagnostics: $_"
+          }
 
       - name: Upload Test Results and Evidence Artifacts
         if: always()

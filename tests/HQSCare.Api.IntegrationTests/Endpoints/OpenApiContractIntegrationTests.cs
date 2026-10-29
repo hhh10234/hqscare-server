@@ -25,7 +25,8 @@ public class OpenApiContractIntegrationTests
         ["get /api/users"] = "Users_GetUsers",
         ["get /api/users/{id}"] = "Users_GetUserById",
         ["delete /api/users/{id}"] = "Users_DeleteUser",
-        ["put /api/users/{id}/status"] = "Users_UpdateStatus"
+        ["put /api/users/{id}/status"] = "Users_UpdateStatus",
+        ["post /api/plants/{id}/status-changes"] = "Plants_ChangeStatus"
     };
 
     private CustomWebApplicationFactory _factory = null!;
@@ -128,7 +129,7 @@ public class OpenApiContractIntegrationTests
         Assert.Multiple(() =>
         {
             Assert.That(violations, Is.Empty, "Request bodies must declare exactly application/json with valid schema and required: true");
-            Assert.That(count, Is.EqualTo(9), "Exactly 9 operations must declare requestBody per contract matrix");
+            Assert.That(count, Is.EqualTo(10), "Exactly 10 operations must declare requestBody per contract matrix");
         });
     }
 

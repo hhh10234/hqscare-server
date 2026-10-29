@@ -127,7 +127,8 @@ public class OpenApiDiskArtifactTests
         ["Users_GetUsers"] = ("get", "/api/users", false),
         ["Users_GetUserById"] = ("get", "/api/users/{id}", false),
         ["Users_UpdateStatus"] = ("put", "/api/users/{id}/status", true),
-        ["Users_DeleteUser"] = ("delete", "/api/users/{id}", false)
+        ["Users_DeleteUser"] = ("delete", "/api/users/{id}", false),
+        ["Plants_ChangeStatus"] = ("post", "/api/plants/{id}/status-changes", true)
     };
 
     private static readonly Dictionary<string, Dictionary<int, string[]>> ExpectedAppliedProfiles = new(StringComparer.Ordinal)
@@ -231,6 +232,15 @@ public class OpenApiDiskArtifactTests
             [403] = ["common-authz-forbid"],
             [404] = [],
             [409] = ["common-uow-concurrency"]
+        },
+        ["Plants_ChangeStatus"] = new()
+        {
+            [400] = ["common-model-binding-body", "common-validation-behaviour"],
+            [401] = ["common-auth-challenge"],
+            [403] = ["common-authz-forbid"],
+            [404] = [],
+            [409] = ["common-uow-concurrency"],
+            [415] = ["common-content-negotiation"]
         }
     };
 
@@ -627,6 +637,48 @@ public class OpenApiDiskArtifactTests
             [
                 ("Common.ConcurrencyConflict", "errorCode", "profile", null)
             ]
+        },
+        ["Plants_ChangeStatus"] = new()
+        {
+            [400] =
+            [
+                ("Common.ValidationFailed", "errorCode", "profile", null),
+                ("Common.InvalidJsonFormat", "validationErrorItem", "profile", null),
+                ("Common.InvalidInputType", "validationErrorItem", "profile", null),
+                ("Common.InvalidInput", "validationErrorItem", "profile", null),
+                ("Common.Validation", "validationErrorItem", "profile", null),
+                ("Plant.Id.Required", "validationErrorItem", "operation", null),
+                ("Plant.NewStatus.Required", "validationErrorItem", "operation", null),
+                ("Plant.NewStatus.InvalidValue", "validationErrorItem", "operation", null),
+                ("Plant.EffectiveDate.Required", "validationErrorItem", "operation", null),
+                ("Plant.Reason.Required", "validationErrorItem", "operation", null),
+                ("Plant.Reason.TooLong", "validationErrorItem", "operation", null),
+                ("Plant.StatusEffectiveDateBeforePlantingDate", "both", "operation", "The effective date is earlier than the plant's planting date."),
+                ("Plant.StatusEffectiveDateInFuture", "both", "operation", "The effective date is after today in Vietnam time (UTC+7).")
+            ],
+            [401] =
+            [
+                ("Auth.Unauthorized", "errorCode", "profile", null)
+            ],
+            [403] =
+            [
+                ("Auth.Forbidden", "errorCode", "profile", null)
+            ],
+            [404] =
+            [
+                ("Plant.NotFound", "errorCode", "operation", "The plant does not exist or belongs to another owner's orchard.")
+            ],
+            [409] =
+            [
+                ("Common.ConcurrencyConflict", "errorCode", "profile", null),
+                ("Plant.CannotChangeTerminalPlant", "errorCode", "operation", "The plant has already ended (Dead, Removed or Ended)."),
+                ("Plant.OpenTasksNotConfirmed", "errorCode", "operation", "Open care or corrective tasks target the plant and confirmOpenTasks is not true; the openTasks extension lists them."),
+                ("MemberOrchard.OrchardInactive", "errorCode", "operation", "The orchard owning the plant is inactive.")
+            ],
+            [415] =
+            [
+                ("Common.UnsupportedMediaType", "errorCode", "profile", null)
+            ]
         }
     };
 
@@ -688,8 +740,8 @@ public class OpenApiDiskArtifactTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(codeProperties, Has.Count.EqualTo(329),
-                "Root x-error-catalog.codes must contain exactly 329 unique error codes.");
+            Assert.That(codeProperties, Has.Count.EqualTo(337),
+                "Root x-error-catalog.codes must contain exactly 337 unique error codes.");
 
             foreach (var expectedCode in Expected77Codes)
             {
@@ -762,8 +814,8 @@ public class OpenApiDiskArtifactTests
         var codes = doc.RootElement.GetProperty("x-error-catalog").GetProperty("codes");
 
         var authoritativeCodes = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
-        Assert.That(authoritativeCodes, Has.Count.EqualTo(329),
-            "Authoritative catalog discovery must return exactly 329 codes.");
+        Assert.That(authoritativeCodes, Has.Count.EqualTo(337),
+            "Authoritative catalog discovery must return exactly 337 codes.");
 
         // 1. Every code must match its authoritative metadata definition field by field
         Assert.Multiple(() =>
@@ -881,7 +933,7 @@ public class OpenApiDiskArtifactTests
             }
         }
 
-        Assert.That(body415Count, Is.EqualTo(9), "Exactly 9 body endpoints must declare HTTP 415 response.");
+        Assert.That(body415Count, Is.EqualTo(10), "Exactly 10 body endpoints must declare HTTP 415 response.");
     }
 
     [Test]

@@ -385,6 +385,59 @@ public sealed class OpenApiErrorMappingRegistry
                     ErrorPayloadLocation.ErrorCode,
                     "The target user ID to delete was not found in the database.");
             });
+
+        // 14. Plants_ChangeStatus (UC-039)
+        ForAction<PlantsController>(
+            nameof(PlantsController.ChangeStatusAsync),
+            expectedOperationId: "Plants_ChangeStatus",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    PlantValidationCodes.IdRequired,
+                    PlantValidationCodes.NewStatusRequired,
+                    PlantValidationCodes.NewStatusInvalidValue,
+                    PlantValidationCodes.EffectiveDateRequired,
+                    PlantValidationCodes.ReasonRequired,
+                    PlantValidationCodes.ReasonTooLong);
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest,
+                    PlantErrors.StatusEffectiveDateBeforePlantingDate.Code,
+                    ErrorPayloadLocation.Both,
+                    "The effective date is earlier than the plant's planting date.");
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest,
+                    PlantErrors.StatusEffectiveDateInFuture.Code,
+                    ErrorPayloadLocation.Both,
+                    "The effective date is after today in Vietnam time (UTC+7).");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    PlantErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The plant does not exist or belongs to another owner's orchard.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    PlantErrors.CannotChangeTerminalPlant.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The plant has already ended (Dead, Removed or Ended).");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    PlantErrors.OpenTasksNotConfirmedCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Open care or corrective tasks target the plant and confirmOpenTasks is not true; the openTasks extension lists them.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    MemberOrchardErrors.OrchardInactive.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The orchard owning the plant is inactive.");
+            });
     }
 
     public void ForAction<TController>(

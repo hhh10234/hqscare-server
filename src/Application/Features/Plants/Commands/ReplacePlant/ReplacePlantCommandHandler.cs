@@ -1,0 +1,95 @@
+using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Common.Time;
+using HQSCare.Application.Features.Plants.DTOs;
+using HQSCare.Domain.Common;
+using HQSCare.Domain.Entities;
+using HQSCare.Domain.Enums;
+using HQSCare.Domain.Errors;
+using HQSCare.Domain.Repositories;
+using MediatR;
+
+namespace HQSCare.Application.Features.Plants.Commands.ReplacePlant;
+
+internal sealed class ReplacePlantCommandHandler(
+    IPlantRepository plantRepository,
+    IMemberOrchardRepository memberOrchardRepository,
+    IPlantQueries plantQueries,
+    IChangeHistoryRepository changeHistoryRepository,
+    ICurrentUser currentUser,
+    TimeProvider timeProvider)
+    : IRequestHandler<ReplacePlantCommand, Result<ReplacePlantResponseDto>>
+{
+    public async Task<Result<ReplacePlantResponseDto>> Handle(ReplacePlantCommand request, CancellationToken cancellationToken)
+    {
+        var plantingDate = request.PlantingDate ?? throw new InvalidOperationException("Planting date is required.");
+
+        var orchard = await memberOrchardRepository.GetByPlantPositionIdAsync(request.PlantPositionId, cancellationToken);
+
+        // A position in another owner's orchard is reported as not found so its existence is not disclosed.
+        if (orchard is null || orchard.OwnerId != currentUser.Id)
+        {
+            return Result.Failure<ReplacePlantResponseDto>(PlantPositionErrors.NotFound(request.PlantPositionId));
+        }
+
+        if (orchard.Status == OrchardStatus.Inactive)
+        {
+            return Result.Failure<ReplacePlantResponseDto>(MemberOrchardErrors.OrchardInactive);
+        }
+
+        var oldPlant = await plantRepository.GetLatestByPositionIdAsync(request.PlantPositionId, cancellationToken);
+        if (oldPlant is null)
+        {
+            return Result.Failure<ReplacePlantResponseDto>(PlantErrors.NoPlantToReplace);
+        }
+
+        var varietyStatus = await plantQueries.GetVarietyStatusAsync(request.VarietyId, cancellationToken);
+        if (varietyStatus is null)
+        {
+            return Result.Failure<ReplacePlantResponseDto>(VarietyErrors.NotFound(request.VarietyId));
+        }
+
+        if (varietyStatus == MasterDataStatus.Inactive)
+        {
+            return Result.Failure<ReplacePlantResponseDto>(VarietyErrors.Inactive);
+        }
+
+        // Replacing an active plant ends it, so it needs the same open-task confirmation as UC-039.
+        if (oldPlant.LifecycleStatus == PlantLifecycleStatus.Active && !request.ConfirmOpenTasks)
+        {
+            var openTasks = await plantQueries.GetOpenTasksTargetingPlantAsync(oldPlant.Id, cancellationToken);
+            if (openTasks.Count > 0)
+            {
+                return Result.Failure<ReplacePlantResponseDto>(new OpenTasksNotConfirmedError(openTasks));
+            }
+        }
+
+        var oldValues = PlantChangeHistory.SerializeStatus(oldPlant.LifecycleStatus, oldPlant.StatusEffectiveDate);
+
+        var replaceResult = Plant.ReplacePlant(
+            oldPlant,
+            request.VarietyId,
+            plantingDate,
+            timeProvider.GetVietnamToday(),
+            PlantLifecycleStatus.Removed,
+            request.Reason);
+        if (replaceResult.IsFailure)
+        {
+            return Result.Failure<ReplacePlantResponseDto>(replaceResult.Error);
+        }
+
+        var (endedOldPlant, newPlant) = replaceResult.Value;
+        await plantRepository.AddAsync(newPlant, cancellationToken);
+
+        var changedAt = timeProvider.GetUtcNow();
+        if (endedOldPlant is not null)
+        {
+            var statusChange = PlantChangeHistory.StatusChange(endedOldPlant, oldValues, currentUser.Id, changedAt);
+            await changeHistoryRepository.AddAsync(statusChange, cancellationToken);
+        }
+
+        var replacement = PlantChangeHistory.Replacement(newPlant, endedOldPlant?.StatusReason, currentUser.Id, changedAt);
+        await changeHistoryRepository.AddAsync(replacement, cancellationToken);
+
+        return Result.Success(new ReplacePlantResponseDto(newPlant.Id));
+    }
+}

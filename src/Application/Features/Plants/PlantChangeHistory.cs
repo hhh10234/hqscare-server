@@ -1,0 +1,57 @@
+using System.Globalization;
+using System.Text.Json;
+using HQSCare.Domain.Entities;
+using HQSCare.Domain.Enums;
+
+namespace HQSCare.Application.Features.Plants;
+
+// Shared by every plant use case that ends or creates a plant, so ChangeHistory rows keep one action name and JSON shape
+// per kind of change (ADR-021).
+internal static class PlantChangeHistory
+{
+    public const string StatusChangeAction = "StatusChange";
+    public const string ReplacementAction = "Replacement";
+
+    private const string _statusChangedFields = "LifecycleStatus,StatusEffectiveDate,StatusReason";
+    private const string _replacementChangedFields = "ReplacesPlantId,VarietyId,PlantingDate";
+
+    public static string SerializeStatus(PlantLifecycleStatus status, DateOnly effectiveDate) =>
+        JsonSerializer.Serialize(new
+        {
+            lifecycleStatus = status.ToString(),
+            statusEffectiveDate = FormatDate(effectiveDate),
+        });
+
+    public static ChangeHistory StatusChange(Plant plant, string oldValues, Guid changedBy, DateTimeOffset changedAt) =>
+        ChangeHistory.Create(
+            entityType: nameof(Plant),
+            entityId: plant.Id,
+            action: StatusChangeAction,
+            changedFields: _statusChangedFields,
+            oldValues: oldValues,
+            newValues: SerializeStatus(plant.LifecycleStatus, plant.StatusEffectiveDate),
+            reason: plant.StatusReason,
+            changedBy: changedBy,
+            actorType: ActorType.User,
+            changedAt: changedAt);
+
+    public static ChangeHistory Replacement(Plant newPlant, string? reason, Guid changedBy, DateTimeOffset changedAt) =>
+        ChangeHistory.Create(
+            entityType: nameof(Plant),
+            entityId: newPlant.Id,
+            action: ReplacementAction,
+            changedFields: _replacementChangedFields,
+            oldValues: null,
+            newValues: JsonSerializer.Serialize(new
+            {
+                replacesPlantId = newPlant.ReplacesPlantId,
+                varietyId = newPlant.VarietyId,
+                plantingDate = FormatDate(newPlant.PlantingDate),
+            }),
+            reason: reason,
+            changedBy: changedBy,
+            actorType: ActorType.User,
+            changedAt: changedAt);
+
+    private static string FormatDate(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+}

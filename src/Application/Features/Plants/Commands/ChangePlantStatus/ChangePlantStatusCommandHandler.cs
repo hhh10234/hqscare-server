@@ -1,9 +1,6 @@
-using System.Globalization;
-using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Time;
 using HQSCare.Domain.Common;
-using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
@@ -20,9 +17,6 @@ internal sealed class ChangePlantStatusCommandHandler(
     TimeProvider timeProvider)
     : IRequestHandler<ChangePlantStatusCommand, Result>
 {
-    private const string _statusChangeAction = "StatusChange";
-    private const string _changedFields = "LifecycleStatus,StatusEffectiveDate,StatusReason";
-
     public async Task<Result> Handle(ChangePlantStatusCommand request, CancellationToken cancellationToken)
     {
         var newStatus = request.NewStatus ?? throw new InvalidOperationException("New status is required.");
@@ -57,7 +51,7 @@ internal sealed class ChangePlantStatusCommandHandler(
             }
         }
 
-        var oldValues = SerializeStatus(plant.LifecycleStatus, plant.StatusEffectiveDate);
+        var oldValues = PlantChangeHistory.SerializeStatus(plant.LifecycleStatus, plant.StatusEffectiveDate);
 
         var endResult = plant.EndPlant(newStatus, effectiveDate, reason, timeProvider.GetVietnamToday());
         if (endResult.IsFailure)
@@ -65,27 +59,9 @@ internal sealed class ChangePlantStatusCommandHandler(
             return endResult;
         }
 
-        var history = ChangeHistory.Create(
-            entityType: nameof(Plant),
-            entityId: plant.Id,
-            action: _statusChangeAction,
-            changedFields: _changedFields,
-            oldValues: oldValues,
-            newValues: SerializeStatus(plant.LifecycleStatus, plant.StatusEffectiveDate),
-            reason: plant.StatusReason,
-            changedBy: currentUser.Id,
-            actorType: ActorType.User,
-            changedAt: timeProvider.GetUtcNow());
-
+        var history = PlantChangeHistory.StatusChange(plant, oldValues, currentUser.Id, timeProvider.GetUtcNow());
         await changeHistoryRepository.AddAsync(history, cancellationToken);
 
         return Result.Success();
     }
-
-    private static string SerializeStatus(PlantLifecycleStatus status, DateOnly effectiveDate) =>
-        JsonSerializer.Serialize(new
-        {
-            lifecycleStatus = status.ToString(),
-            statusEffectiveDate = effectiveDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-        });
 }

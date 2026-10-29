@@ -1,3 +1,5 @@
+using HQSCare.Application.Features.Plants;
+using HQSCare.Application.Features.Plants.DTOs;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Repositories;
@@ -5,8 +7,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HQSCare.Infrastructure.Persistence.Repositories;
 
-internal sealed class PlantRepository(ApplicationDbContext context) : IPlantRepository
+internal sealed class PlantRepository(ApplicationDbContext context) : IPlantRepository, IPlantQueries
 {
+    private const int MaxOpenTasks = 100;
+
+    // Write-side (IPlantRepository)
     public async Task<Plant?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
         return await context.Plants
@@ -32,5 +37,21 @@ internal sealed class PlantRepository(ApplicationDbContext context) : IPlantRepo
     public async Task AddAsync(Plant plant, CancellationToken ct = default)
     {
         await context.Plants.AddAsync(plant, ct);
+    }
+
+    // Read-side (IPlantQueries)
+    public async Task<IReadOnlyList<PlantOpenTaskDto>> GetOpenTasksTargetingPlantAsync(Guid plantId, CancellationToken ct = default)
+    {
+        return await context.CareTasks
+            .AsNoTracking()
+            .Where(t => t.Status == CareTaskStatus.Scheduled
+                || t.Status == CareTaskStatus.InProgress
+                || t.Status == CareTaskStatus.Completed)
+            .Where(t => t.TargetPlantId == plantId || t.TargetPlants.Any(tp => tp.PlantId == plantId))
+            .OrderBy(t => t.ExecutionDate)
+            .ThenBy(t => t.Id)
+            .Take(MaxOpenTasks)
+            .Select(t => new PlantOpenTaskDto(t.Id, t.TaskType, t.TargetScope, t.Status, t.ExecutionDate))
+            .ToListAsync(ct);
     }
 }

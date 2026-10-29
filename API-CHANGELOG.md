@@ -14,6 +14,43 @@
 
 ## [Chưa phát hành]
 
+### 2026-10-29 — UC-039 Change Plant Status: endpoint đổi trạng thái cây
+
+- ➕ **ADDED** Endpoint mới `POST /api/plants/{id}/status-changes` (operationId `Plants_ChangeStatus`; UC-039 theo SPEC
+  `feat-orchard-spatial`, mục Application/API bổ sung 2026-10-29):
+  - **Chức năng**: Chủ vườn ghi nhận một cây đang `Active` đã chết hoặc bị nhổ bỏ, kèm ngày hiệu lực và lý do. Lịch sử thay
+    đổi được lưu (ai đổi, lúc nào, lý do); vị trí cây được giải phóng để trồng cây thay thế.
+  - **Phân quyền**: chỉ role `OrchardOwner`. Cây không tồn tại **hoặc thuộc vườn của người khác** đều trả `404` (không lộ sự
+    tồn tại).
+  - **Request Body**:
+    `{ "newStatus": "Dead" | "Removed", "effectiveDate": "yyyy-MM-dd", "reason": "string", "confirmOpenTasks": false }`.
+    `newStatus`, `effectiveDate`, `reason` bắt buộc; `reason` tối đa 500 ký tự; `confirmOpenTasks` mặc định `false`.
+    Schema enum `PlantLifecycleStatus` liệt kê 4 giá trị (`Active`, `Dead`, `Removed`, `Ended`) nhưng endpoint **chỉ nhận
+    `Dead` hoặc `Removed`** — giao diện "Removed/Ended" gửi `Removed`. "Hôm nay" tính theo giờ Việt Nam (UTC+7).
+  - **Phản hồi**:
+    - `200 OK`: body rỗng.
+    - `400 Bad Request`: ProblemDetails. Mã validation (`validationErrors[].code`): `Plant.Id.Required`,
+      `Plant.NewStatus.Required`, `Plant.NewStatus.InvalidValue`, `Plant.EffectiveDate.Required`, `Plant.Reason.Required`,
+      `Plant.Reason.TooLong`. Mã nghiệp vụ (`errorCode`): `Plant.StatusEffectiveDateBeforePlantingDate` (ngày hiệu lực trước
+      ngày trồng), `Plant.StatusEffectiveDateInFuture` (ngày hiệu lực sau hôm nay giờ VN).
+    - `401 Unauthorized`: `Auth.Unauthorized`. `403 Forbidden`: `Auth.Forbidden` (đăng nhập nhưng không phải `OrchardOwner`).
+    - `404 Not Found`: `Plant.NotFound`.
+    - `409 Conflict`: `Plant.CannotChangeTerminalPlant` (cây đã kết thúc), `MemberOrchard.OrchardInactive` (vườn ngưng hoạt
+      động), `Plant.OpenTasksNotConfirmed` (xem dưới), `Common.ConcurrencyConflict`.
+    - `415 Unsupported Media Type`: `Common.UnsupportedMediaType`.
+  - **Luồng xác nhận task đang mở (`Plant.OpenTasksNotConfirmed`)**: nếu cây còn task chăm sóc/khắc phục đang mở
+    (`Scheduled`, `InProgress` hoặc `Completed` chưa `Verified`) nhắm thẳng vào cây và request không gửi
+    `confirmOpenTasks: true`, API trả `409` kèm extension **`openTasks`** trong ProblemDetails — mảng tối đa 100 phần tử, mỗi
+    phần tử `{ "id": "uuid", "taskType": "RoutineCare" | "Corrective", "targetScope": "Zone" | "Row" | "Plant" | "SpecificPlants",
+    "status": "Scheduled" | "InProgress" | "Completed", "executionDate": "yyyy-MM-dd" }`. FE hiển thị danh sách, người dùng xác
+    nhận rồi gửi lại cùng request với `confirmOpenTasks: true`. Các task giữ nguyên trạng thái. Extension `openTasks` **không**
+    có trong schema `ProblemDetails` của OpenAPI — FE dùng shape mô tả ở đây.
+  - **Chưa có `rowVersion`** trong request (chưa API nào trả `rowVersion` của cây). Sẽ bổ sung dạng tuỳ chọn (➕ ADDED) khi có
+    API chi tiết cây (UC-043).
+  - **Bổ sung mã lỗi vào `x-error-catalog`**: Domain `Plant.OpenTasksNotConfirmed` (409), `MemberOrchard.OrchardInactive`
+    (409); Application 6 mã `Plant.*.*` ở trên. Catalog tăng từ 329 lên 337 mã (Domain 283 → 285, Application 36 → 42);
+    số operations tăng từ 13 lên 14.
+
 ### 2026-10-29 — Công bố snapshot hợp đồng cho FE: password-reset và error catalog
 
 - **Nguồn được phép tiêu thụ:** `src/Api/openapi.json` từ repo `hhh10234/hqscare-server`, đã có trên `develop` tại commit nguồn đầy đủ `0c76214035dddd5b314972fd6850d69f250a261e`.

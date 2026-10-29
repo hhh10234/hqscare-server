@@ -425,6 +425,9 @@ public class CreateOrchardOwnerIntegrationTests
 
             return orchard;
         }
+
+        public Task<MemberOrchard?> GetByPlantIdAsync(Guid plantId, CancellationToken ct = default) =>
+            inner.GetByPlantIdAsync(plantId, ct);
     }
 
     [Test]

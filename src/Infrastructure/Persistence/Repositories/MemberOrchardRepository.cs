@@ -12,4 +12,14 @@ internal sealed class MemberOrchardRepository(ApplicationDbContext context)
         return await context.MemberOrchards
             .FirstOrDefaultAsync(o => o.Id == id, ct);
     }
+
+    public async Task<MemberOrchard?> GetByPlantIdAsync(Guid plantId, CancellationToken ct = default)
+    {
+        // Ownership is resolved through the spatial hierarchy Plant → Position → Row → Zone → Orchard (GBR-34);
+        // Plant itself carries no orchard id.
+        return await context.Plants
+            .Where(p => p.Id == plantId)
+            .Select(p => p.PlantPosition!.PlantingRow!.Zone!.MemberOrchard!)
+            .FirstOrDefaultAsync(ct);
+    }
 }

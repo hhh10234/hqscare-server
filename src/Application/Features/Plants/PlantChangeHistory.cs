@@ -10,7 +10,10 @@ namespace HQSCare.Application.Features.Plants;
 internal static class PlantChangeHistory
 {
     public const string StatusChangeAction = "StatusChange";
-    public const string ReplacementAction = "Replacement";
+
+    // CK_ChangeHistories_Action allows only Create/Update/Delete/StatusChange; a replacement plant is a new record, and its
+    // link to the old plant is kept in NewValues (replacesPlantId).
+    public const string CreateAction = "Create";
 
     private const string _statusChangedFields = "LifecycleStatus,StatusEffectiveDate,StatusReason";
     private const string _replacementChangedFields = "ReplacesPlantId,VarietyId,PlantingDate";
@@ -39,7 +42,7 @@ internal static class PlantChangeHistory
         ChangeHistory.Create(
             entityType: nameof(Plant),
             entityId: newPlant.Id,
-            action: ReplacementAction,
+            action: CreateAction,
             changedFields: _replacementChangedFields,
             oldValues: null,
             newValues: JsonSerializer.Serialize(new

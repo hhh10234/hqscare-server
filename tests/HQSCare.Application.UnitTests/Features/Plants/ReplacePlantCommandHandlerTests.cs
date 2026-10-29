@@ -265,7 +265,7 @@ public class ReplacePlantCommandHandlerTests
             Assert.That(statusChange.NewValues, Does.Contain("Removed").And.Contain("2026-10-20"));
 
             Assert.That(replacement.EntityType, Is.EqualTo("Plant"));
-            Assert.That(replacement.Action, Is.EqualTo("Replacement"));
+            Assert.That(replacement.Action, Is.EqualTo("Create"));
             Assert.That(replacement.Reason, Is.EqualTo(_reason));
             Assert.That(replacement.OldValues, Is.Null);
             Assert.That(replacement.NewValues, Does.Contain(oldPlant.Id.ToString())
@@ -302,7 +302,7 @@ public class ReplacePlantCommandHandlerTests
             Assert.That(_plantQueries.CallCount, Is.Zero);
             Assert.That(_changeHistoryRepository.Entries, Has.Count.EqualTo(1));
             Assert.That(_changeHistoryRepository.Entries[0].EntityId, Is.EqualTo(newPlant.Id));
-            Assert.That(_changeHistoryRepository.Entries[0].Action, Is.EqualTo("Replacement"));
+            Assert.That(_changeHistoryRepository.Entries[0].Action, Is.EqualTo("Create"));
             Assert.That(_changeHistoryRepository.Entries[0].Reason, Is.Null);
         });
     }

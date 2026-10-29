@@ -4,13 +4,11 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using HQSCare.Api.IntegrationTests.Common;
-using HQSCare.Application.Common.Time;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using NetTopologySuite.Geometries;
 using NUnit.Framework;
 
 namespace HQSCare.Api.IntegrationTests.Controllers;
@@ -20,18 +18,6 @@ public class ChangePlantStatusIntegrationTests
 {
     private CustomWebApplicationFactory _factory = null!;
     private HttpClient _client = null!;
-
-    private static readonly GeometryFactory _geometryFactory = new(new PrecisionModel(), 4326);
-
-    private sealed record SeededPlant(Guid OrchardId, Guid PositionId, Guid PlantId, Guid VarietyId, DateOnly PlantingDate);
-
-    private static DateOnly VietnamToday() => TimeProvider.System.GetVietnamToday();
-
-    private static Polygon Square(double x1, double y1, double x2, double y2) =>
-        _geometryFactory.CreatePolygon([
-            new Coordinate(x1, y1), new Coordinate(x2, y1), new Coordinate(x2, y2),
-            new Coordinate(x1, y2), new Coordinate(x1, y1)
-        ]);
 
     [OneTimeSetUp]
     public void OneTimeSetUp()
@@ -55,70 +41,6 @@ public class ChangePlantStatusIntegrationTests
     public void OneTimeTearDown()
     {
         _factory.Dispose();
-    }
-
-    private async Task<SeededPlant> SeedPlantAsync(
-        Guid ownerId,
-        bool orchardInactive = false,
-        bool plantAlreadyEnded = false)
-    {
-        using var scope = _factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var suffix = Guid.NewGuid().ToString("N")[..8];
-        var today = VietnamToday();
-        var plantingDate = today.AddDays(-30);
-
-        var orchard = MemberOrchard.Create($"ORC_{suffix}", $"Orchard {suffix}", $"Address {suffix}", ownerId: ownerId);
-        orchard.UpdateBoundary(Square(106.0, 10.0, 106.5, 10.5));
-        if (orchardInactive)
-        {
-            orchard.Deactivate("Suspended by cooperative.");
-        }
-
-        var fruitType = FruitType.Create($"FT{suffix}", "Cam");
-        var variety = Variety.Create(fruitType.Id, $"VR{suffix}", "Cam Sanh");
-        var zone = Zone.Create(orchard.Id, "ZN-01", "Zone 1", Square(106.1, 10.1, 106.3, 10.3));
-        var row = PlantingRow.Create(zone.Id, "ROW-01", "Row 1",
-            _geometryFactory.CreateLineString([new Coordinate(106.12, 10.12), new Coordinate(106.28, 10.28)]));
-        var position = PlantPosition.Create(row.Id, 1, _geometryFactory.CreatePoint(new Coordinate(106.15, 10.15)));
-        var plant = Plant.Create(position.Id, variety.Id, plantingDate, today).Value;
-        if (plantAlreadyEnded)
-        {
-            plant.EndPlant(PlantLifecycleStatus.Removed, today.AddDays(-5), "Removed earlier.", today);
-        }
-
-        db.MemberOrchards.Add(orchard);
-        db.FruitTypes.Add(fruitType);
-        db.Varieties.Add(variety);
-        db.Zones.Add(zone);
-        db.PlantingRows.Add(row);
-        db.PlantPositions.Add(position);
-        db.Plants.Add(plant);
-        await db.SaveChangesAsync();
-
-        return new SeededPlant(orchard.Id, position.Id, plant.Id, variety.Id, plantingDate);
-    }
-
-    private async Task<Guid> SeedOpenCorrectiveTaskAsync(SeededPlant seeded)
-    {
-        using var scope = _factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var today = VietnamToday();
-
-        var plant = await db.Plants
-            .Include(p => p.PlantPosition!).ThenInclude(pp => pp.PlantingRow!).ThenInclude(r => r.Zone)
-            .SingleAsync(p => p.Id == seeded.PlantId);
-
-        var finding = Finding.Create(seeded.OrchardId, today, InspectionScope.Plant, "Leaf spots observed.",
-            affectedPlantId: plant.Id, affectedPlant: plant).Value;
-        var task = CareTask.CreateCorrective(seeded.OrchardId, finding.Id, "Spray fungicide.",
-            CareTaskTargetScope.Plant, today.AddDays(2), finding: finding,
-            targetPlantId: plant.Id, targetPlant: plant).Value;
-
-        db.Findings.Add(finding);
-        db.CareTasks.Add(task);
-        await db.SaveChangesAsync();
-        return task.Id;
     }
 
     private async Task<HttpResponseMessage> PostChangeStatusAsync(
@@ -152,8 +74,8 @@ public class ChangePlantStatusIntegrationTests
     {
         // Arrange
         var owner = await _client.CreateAndLoginUserAsync(_factory);
-        var seeded = await SeedPlantAsync(owner.UserId);
-        var today = VietnamToday();
+        var seeded = await PlantSpatialSeeder.SeedPlantAsync(_factory.Services, owner.UserId);
+        var today = PlantSpatialSeeder.VietnamToday();
         var effectiveDate = today.AddDays(-1);
         const string reason = "Tree died after flooding.";
 
@@ -194,8 +116,8 @@ public class ChangePlantStatusIntegrationTests
     {
         // Arrange
         var owner = await _client.CreateAndLoginUserAsync(_factory);
-        var seeded = await SeedPlantAsync(owner.UserId);
-        var today = VietnamToday();
+        var seeded = await PlantSpatialSeeder.SeedPlantAsync(_factory.Services, owner.UserId);
+        var today = PlantSpatialSeeder.VietnamToday();
         var response = await PostChangeStatusAsync(seeded.PlantId, owner.Token, "Dead", today.AddDays(-1));
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
@@ -213,10 +135,10 @@ public class ChangePlantStatusIntegrationTests
         // Arrange
         var ownerA = await _client.CreateAndLoginUserAsync(_factory);
         var ownerB = await _client.CreateAndLoginUserAsync(_factory);
-        var seeded = await SeedPlantAsync(ownerA.UserId);
+        var seeded = await PlantSpatialSeeder.SeedPlantAsync(_factory.Services, ownerA.UserId);
 
         // Act
-        var response = await PostChangeStatusAsync(seeded.PlantId, ownerB.Token, "Dead", VietnamToday().AddDays(-1));
+        var response = await PostChangeStatusAsync(seeded.PlantId, ownerB.Token, "Dead", PlantSpatialSeeder.VietnamToday().AddDays(-1));
 
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
@@ -237,7 +159,7 @@ public class ChangePlantStatusIntegrationTests
         var nonExistentId = Guid.NewGuid();
 
         // Act
-        var response = await PostChangeStatusAsync(nonExistentId, owner.Token, "Dead", VietnamToday().AddDays(-1));
+        var response = await PostChangeStatusAsync(nonExistentId, owner.Token, "Dead", PlantSpatialSeeder.VietnamToday().AddDays(-1));
 
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
@@ -250,11 +172,11 @@ public class ChangePlantStatusIntegrationTests
     {
         // Arrange
         var owner = await _client.CreateAndLoginUserAsync(_factory);
-        var seeded = await SeedPlantAsync(owner.UserId);
+        var seeded = await PlantSpatialSeeder.SeedPlantAsync(_factory.Services, owner.UserId);
         var adminToken = await _client.GetAdminTokenAsync(_factory);
 
         // Act
-        var response = await PostChangeStatusAsync(seeded.PlantId, adminToken, "Dead", VietnamToday().AddDays(-1));
+        var response = await PostChangeStatusAsync(seeded.PlantId, adminToken, "Dead", PlantSpatialSeeder.VietnamToday().AddDays(-1));
 
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
@@ -267,10 +189,10 @@ public class ChangePlantStatusIntegrationTests
     {
         // Arrange
         var owner = await _client.CreateAndLoginUserAsync(_factory);
-        var seeded = await SeedPlantAsync(owner.UserId);
+        var seeded = await PlantSpatialSeeder.SeedPlantAsync(_factory.Services, owner.UserId);
 
         // Act
-        var response = await PostChangeStatusAsync(seeded.PlantId, token: null, "Dead", VietnamToday().AddDays(-1));
+        var response = await PostChangeStatusAsync(seeded.PlantId, token: null, "Dead", PlantSpatialSeeder.VietnamToday().AddDays(-1));
 
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
@@ -283,10 +205,10 @@ public class ChangePlantStatusIntegrationTests
     {
         // Arrange
         var owner = await _client.CreateAndLoginUserAsync(_factory);
-        var seeded = await SeedPlantAsync(owner.UserId, plantAlreadyEnded: true);
+        var seeded = await PlantSpatialSeeder.SeedPlantAsync(_factory.Services, owner.UserId, plantAlreadyEnded: true);
 
         // Act
-        var response = await PostChangeStatusAsync(seeded.PlantId, owner.Token, "Dead", VietnamToday().AddDays(-1));
+        var response = await PostChangeStatusAsync(seeded.PlantId, owner.Token, "Dead", PlantSpatialSeeder.VietnamToday().AddDays(-1));
 
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
@@ -299,10 +221,10 @@ public class ChangePlantStatusIntegrationTests
     {
         // Arrange
         var owner = await _client.CreateAndLoginUserAsync(_factory);
-        var seeded = await SeedPlantAsync(owner.UserId, orchardInactive: true);
+        var seeded = await PlantSpatialSeeder.SeedPlantAsync(_factory.Services, owner.UserId, orchardInactive: true);
 
         // Act
-        var response = await PostChangeStatusAsync(seeded.PlantId, owner.Token, "Dead", VietnamToday().AddDays(-1));
+        var response = await PostChangeStatusAsync(seeded.PlantId, owner.Token, "Dead", PlantSpatialSeeder.VietnamToday().AddDays(-1));
 
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
@@ -315,9 +237,9 @@ public class ChangePlantStatusIntegrationTests
     {
         // Arrange
         var owner = await _client.CreateAndLoginUserAsync(_factory);
-        var seeded = await SeedPlantAsync(owner.UserId);
-        var taskId = await SeedOpenCorrectiveTaskAsync(seeded);
-        var today = VietnamToday();
+        var seeded = await PlantSpatialSeeder.SeedPlantAsync(_factory.Services, owner.UserId);
+        var taskId = await PlantSpatialSeeder.SeedOpenCorrectiveTaskAsync(_factory.Services, seeded);
+        var today = PlantSpatialSeeder.VietnamToday();
 
         // Act
         var response = await PostChangeStatusAsync(seeded.PlantId, owner.Token, "Dead", today.AddDays(-1), confirmOpenTasks: false);
@@ -351,11 +273,11 @@ public class ChangePlantStatusIntegrationTests
     {
         // Arrange
         var owner = await _client.CreateAndLoginUserAsync(_factory);
-        var seeded = await SeedPlantAsync(owner.UserId);
-        var taskId = await SeedOpenCorrectiveTaskAsync(seeded);
+        var seeded = await PlantSpatialSeeder.SeedPlantAsync(_factory.Services, owner.UserId);
+        var taskId = await PlantSpatialSeeder.SeedOpenCorrectiveTaskAsync(_factory.Services, seeded);
 
         // Act
-        var response = await PostChangeStatusAsync(seeded.PlantId, owner.Token, "Dead", VietnamToday().AddDays(-1), confirmOpenTasks: true);
+        var response = await PostChangeStatusAsync(seeded.PlantId, owner.Token, "Dead", PlantSpatialSeeder.VietnamToday().AddDays(-1), confirmOpenTasks: true);
 
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
@@ -376,7 +298,7 @@ public class ChangePlantStatusIntegrationTests
     {
         // Arrange
         var owner = await _client.CreateAndLoginUserAsync(_factory);
-        var seeded = await SeedPlantAsync(owner.UserId);
+        var seeded = await PlantSpatialSeeder.SeedPlantAsync(_factory.Services, owner.UserId);
         var invalidDate = seeded.PlantingDate.AddDays(-1);
 
         // Act
@@ -393,8 +315,8 @@ public class ChangePlantStatusIntegrationTests
     {
         // Arrange
         var owner = await _client.CreateAndLoginUserAsync(_factory);
-        var seeded = await SeedPlantAsync(owner.UserId);
-        var futureDate = VietnamToday().AddDays(2);
+        var seeded = await PlantSpatialSeeder.SeedPlantAsync(_factory.Services, owner.UserId);
+        var futureDate = PlantSpatialSeeder.VietnamToday().AddDays(2);
 
         // Act
         var response = await PostChangeStatusAsync(seeded.PlantId, owner.Token, "Dead", futureDate);
@@ -410,10 +332,10 @@ public class ChangePlantStatusIntegrationTests
     {
         // Arrange
         var owner = await _client.CreateAndLoginUserAsync(_factory);
-        var seeded = await SeedPlantAsync(owner.UserId);
+        var seeded = await PlantSpatialSeeder.SeedPlantAsync(_factory.Services, owner.UserId);
 
         // Act
-        var response = await PostChangeStatusAsync(seeded.PlantId, owner.Token, "Dead", VietnamToday().AddDays(-1), reason: null);
+        var response = await PostChangeStatusAsync(seeded.PlantId, owner.Token, "Dead", PlantSpatialSeeder.VietnamToday().AddDays(-1), reason: null);
 
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
@@ -431,10 +353,10 @@ public class ChangePlantStatusIntegrationTests
     {
         // Arrange
         var owner = await _client.CreateAndLoginUserAsync(_factory);
-        var seeded = await SeedPlantAsync(owner.UserId);
+        var seeded = await PlantSpatialSeeder.SeedPlantAsync(_factory.Services, owner.UserId);
 
         // Act
-        var response = await PostChangeStatusAsync(seeded.PlantId, owner.Token, "Ended", VietnamToday().AddDays(-1));
+        var response = await PostChangeStatusAsync(seeded.PlantId, owner.Token, "Ended", PlantSpatialSeeder.VietnamToday().AddDays(-1));
 
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));

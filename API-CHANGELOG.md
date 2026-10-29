@@ -14,6 +14,18 @@
 
 ## [Chưa phát hành]
 
+### 2026-10-29 — Công bố snapshot hợp đồng cho FE: password-reset và error catalog
+
+- **Nguồn được phép tiêu thụ:** `src/Api/openapi.json` từ repo `hhh10234/hqscare-server`, đã có trên `develop` tại commit nguồn đầy đủ `0c76214035dddd5b314972fd6850d69f250a261e`.
+  - OpenAPI bất biến: https://github.com/hhh10234/hqscare-server/blob/0c76214035dddd5b314972fd6850d69f250a261e/src/Api/openapi.json
+  - **SHA-256 của bytes gốc:** `A5D060011E62B5D0079F0E8D0C2D0FF269C100FF5D794D3311C96795FE0264D6`.
+  - **Quy mô snapshot:** 289739 bytes; **13 operations**; `x-error-catalog.version` = `1.0`, **329 mã lỗi**, **11 profiles**. Đây là tổng hợp tại commit nguồn này; các con số tăng theo từng task ở các mục cũ không phải tổng hiện hành.
+- **Phạm vi password-reset:** hai operation `Auth_RequestPasswordReset` (`POST /api/auth/password-reset/request`, thành công `202 Accepted`, body rỗng) và `Auth_ConfirmPasswordReset` (`POST /api/auth/password-reset/confirm`, thành công `200 OK`, body rỗng). Phản hồi `202` không xác nhận email đã được gửi. Request lỗi trả ProblemDetails; các mã đặc thù gồm `Auth.InvalidPasswordResetCode` (401), `Auth.PasswordResetCode.Required` và `Auth.PasswordResetCode.InvalidFormat` (400). Chi tiết request/response và error mapping lấy từ chính OpenAPI ở commit nguồn, cùng mục password-reset bên dưới.
+- **Phạm vi catalog:** công bố toàn bộ `x-error-catalog` và metadata ánh xạ lỗi trong snapshot, bao gồm mã password-reset và các nhóm Domain đã tích hợp; không có nghĩa mỗi mã catalog đều có endpoint đang phục vụ. Không thêm endpoint Domain hoặc đổi schema/hành vi API trong lần bổ sung thông tin công bố này.
+- **Cách đối chiếu phía FE:** lấy bytes từ commit nguồn bất biến, kiểm SHA-256 trước khi parse hoặc chuẩn hoá newline, rồi đối chiếu mục công bố này trong CHANGELOG đã merge. Không dùng working tree BE hoặc PR chưa merge làm nguồn hợp đồng đã phát hành. Commit bổ sung CHANGELOG khác commit nguồn OpenAPI; lần bổ sung này không regenerate hoặc sửa `openapi.json`.
+- **Giới hạn xác nhận:** đây là xác nhận snapshot hợp đồng để FE đồng bộ, không phải chứng nhận deployment, integration tests hoặc CI đã xanh. PR #9 về CI/deterministic newline chưa merge không thuộc snapshot này; khi một thay đổi OpenAPI mới được merge, cần công bố hash mới để FE đối chiếu lại, không giữ hash cũ bằng cách sửa schema.
+
+
 - ➕ **ADDED** Hai endpoint mới `POST /api/auth/password-reset/request` và `POST /api/auth/password-reset/confirm` (UC 1.3: Khôi phục mật khẩu bằng Email theo SPEC `feat-auth-account` v0.12 §10):
   - **`POST /api/auth/password-reset/request`**:
     - **Chức năng**: Tiếp nhận yêu cầu đặt lại mật khẩu qua email. Áp dụng quy tắc phản hồi đồng nhất (uniform response) để chống enumeration và bảo vệ danh tính tài khoản.

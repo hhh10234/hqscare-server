@@ -9,11 +9,11 @@ namespace HQSCare.ArchitectureTests;
 [TestFixture]
 public class OpenApiErrorCatalogIntegrityTests
 {
-    private static readonly Regex TwoSegmentRegex = new(
+    private static readonly Regex _twoSegmentRegex = new(
         @"^[A-Z][A-Za-z0-9]*\.[A-Z][A-Za-z0-9]*$",
         RegexOptions.Compiled);
 
-    private static readonly Regex ThreeSegmentRegex = new(
+    private static readonly Regex _threeSegmentRegex = new(
         @"^[A-Z][A-Za-z0-9]*\.[A-Z][A-Za-z0-9]*\.[A-Z][A-Za-z0-9]*$",
         RegexOptions.Compiled);
 
@@ -458,19 +458,19 @@ public class OpenApiErrorCatalogIntegrityTests
         {
             if (entry.Layer == "Domain" || entry.Layer == "Api")
             {
-                Assert.That(TwoSegmentRegex.IsMatch(code), Is.True,
+                Assert.That(_twoSegmentRegex.IsMatch(code), Is.True,
                     $"{entry.Layer} code '{code}' must follow 2-segment format {{Aggregate}}.{{RuleName}}.");
             }
             else if (entry.Layer == "Application")
             {
                 if (code == ValidationErrorCodes.UnknownRule || code == ValidationErrorCodes.ValidationFailed)
                 {
-                    Assert.That(TwoSegmentRegex.IsMatch(code), Is.True,
+                    Assert.That(_twoSegmentRegex.IsMatch(code), Is.True,
                         $"Framework validation code '{code}' follows 2-segment format.");
                 }
                 else
                 {
-                    Assert.That(ThreeSegmentRegex.IsMatch(code), Is.True,
+                    Assert.That(_threeSegmentRegex.IsMatch(code), Is.True,
                         $"Application validation code '{code}' must follow 3-segment format {{Aggregate}}.{{Field}}.{{Rule}}.");
                 }
             }

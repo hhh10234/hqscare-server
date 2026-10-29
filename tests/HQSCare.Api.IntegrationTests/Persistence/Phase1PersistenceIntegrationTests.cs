@@ -17,8 +17,8 @@ namespace HQSCare.Api.IntegrationTests.Persistence;
 public class Phase1PersistenceIntegrationTests
 {
     private CustomWebApplicationFactory _factory = null!;
-    private static readonly GeometryFactory GeometryFactory = new(new PrecisionModel(), 4326);
-    private static readonly string[] ExpectedSetNullTables =
+    private static readonly GeometryFactory _geometryFactory = new(new PrecisionModel(), 4326);
+    private static readonly string[] _expectedSetNullTables =
     [
         "Attachments",
         "CareActions",
@@ -29,7 +29,7 @@ public class Phase1PersistenceIntegrationTests
         "InspectionResults",
         "OperationalExpenses"
     ];
-    private static readonly string[] ExpectedCascadeTables =
+    private static readonly string[] _expectedCascadeTables =
     [
         "CampaignItems",
         "CareActions",
@@ -141,7 +141,7 @@ public class Phase1PersistenceIntegrationTests
                 new Coordinate(105.78, 10.04),
                 new Coordinate(105.78, 10.03)
             };
-            var polygon = GeometryFactory.CreatePolygon(polygonCoords);
+            var polygon = _geometryFactory.CreatePolygon(polygonCoords);
 
             var orchard = MemberOrchard.Create(
                 $"VO_{testSuffix}",
@@ -667,11 +667,11 @@ public class Phase1PersistenceIntegrationTests
 
             // Verify CASCADE tables list
             var cascadeTables = foreignKeys.Where(fk => fk.Action == "CASCADE").Select(fk => fk.ChildTable).Distinct().ToList();
-            Assert.That(cascadeTables, Is.EquivalentTo(ExpectedCascadeTables));
+            Assert.That(cascadeTables, Is.EquivalentTo(_expectedCascadeTables));
 
             // Verify SET_NULL tables list
             var setNullTables = foreignKeys.Where(fk => fk.Action == "SET_NULL").Select(fk => fk.ChildTable).Distinct().ToList();
-            Assert.That(setNullTables, Is.EquivalentTo(ExpectedSetNullTables));
+            Assert.That(setNullTables, Is.EquivalentTo(_expectedSetNullTables));
 
             // Verify all model metadata foreign keys have approved delete actions and no unapproved cascade paths
             Assert.That(modelForeignKeys, Has.Count.EqualTo(expectedForeignKeys.Count),
@@ -813,7 +813,7 @@ public class Phase1PersistenceIntegrationTests
             new Coordinate(105.70, 10.10),
             new Coordinate(105.70, 10.00)
         };
-        var polygon = GeometryFactory.CreatePolygon(polygonCoords);
+        var polygon = _geometryFactory.CreatePolygon(polygonCoords);
 
         var orchard = MemberOrchard.Create(
             $"VO_GEO_{testSuffix}",
@@ -826,14 +826,14 @@ public class Phase1PersistenceIntegrationTests
 
         // Query spatial containment:
         // Point inside Can Tho region: (105.75, 10.05)
-        var insidePoint = GeometryFactory.CreatePoint(new Coordinate(105.75, 10.05));
+        var insidePoint = _geometryFactory.CreatePoint(new Coordinate(105.75, 10.05));
         var insideOrchards = await context.MemberOrchards
             .Where(o => o.Id == orchard.Id && o.Boundary!.Contains(insidePoint))
             .ToListAsync();
         Assert.That(insideOrchards, Has.Count.EqualTo(1));
 
         // Point outside: Ho Chi Minh City (106.66, 10.76)
-        var outsidePoint = GeometryFactory.CreatePoint(new Coordinate(106.66, 10.76));
+        var outsidePoint = _geometryFactory.CreatePoint(new Coordinate(106.66, 10.76));
         var outsideOrchards = await context.MemberOrchards
             .Where(o => o.Id == orchard.Id && o.Boundary!.Contains(outsidePoint))
             .ToListAsync();

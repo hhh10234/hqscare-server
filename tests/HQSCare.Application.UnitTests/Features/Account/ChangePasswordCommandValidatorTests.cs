@@ -7,9 +7,9 @@ namespace HQSCare.Application.UnitTests.Features.Account;
 [TestFixture]
 public class ChangePasswordCommandValidatorTests
 {
-    private const string NonEmptyCurrentPassword = "OldCurrentPassword123!";
+    private const string _nonEmptyCurrentPassword = "OldCurrentPassword123!";
 
-    private static readonly string[] ExpectedAllCodes =
+    private static readonly string[] _expectedAllCodes =
     [
         UserValidationCodes.NewPasswordRequired,
         UserValidationCodes.NewPasswordTooShort,
@@ -19,7 +19,7 @@ public class ChangePasswordCommandValidatorTests
         UserValidationCodes.NewPasswordMissingSpecialChar
     ];
 
-    private static readonly string[] ExpectedAllMessages =
+    private static readonly string[] _expectedAllMessages =
     [
         "New password is required.",
         "New password must be at least 8 characters long.",
@@ -29,23 +29,23 @@ public class ChangePasswordCommandValidatorTests
         "New password must contain at least one special character."
     ];
 
-    private static readonly string[] ExpectedTooShortCodes = [UserValidationCodes.NewPasswordTooShort];
-    private static readonly string[] ExpectedTooShortMessages = ["New password must be at least 8 characters long."];
+    private static readonly string[] _expectedTooShortCodes = [UserValidationCodes.NewPasswordTooShort];
+    private static readonly string[] _expectedTooShortMessages = ["New password must be at least 8 characters long."];
 
-    private static readonly string[] ExpectedMissingUppercaseCodes = [UserValidationCodes.NewPasswordMissingUppercase];
-    private static readonly string[] ExpectedMissingUppercaseMessages = ["New password must contain at least one uppercase letter."];
+    private static readonly string[] _expectedMissingUppercaseCodes = [UserValidationCodes.NewPasswordMissingUppercase];
+    private static readonly string[] _expectedMissingUppercaseMessages = ["New password must contain at least one uppercase letter."];
 
-    private static readonly string[] ExpectedMissingLowercaseCodes = [UserValidationCodes.NewPasswordMissingLowercase];
-    private static readonly string[] ExpectedMissingLowercaseMessages = ["New password must contain at least one lowercase letter."];
+    private static readonly string[] _expectedMissingLowercaseCodes = [UserValidationCodes.NewPasswordMissingLowercase];
+    private static readonly string[] _expectedMissingLowercaseMessages = ["New password must contain at least one lowercase letter."];
 
-    private static readonly string[] ExpectedMissingDigitCodes = [UserValidationCodes.NewPasswordMissingDigit];
-    private static readonly string[] ExpectedMissingDigitMessages = ["New password must contain at least one digit."];
+    private static readonly string[] _expectedMissingDigitCodes = [UserValidationCodes.NewPasswordMissingDigit];
+    private static readonly string[] _expectedMissingDigitMessages = ["New password must contain at least one digit."];
 
-    private static readonly string[] ExpectedMissingSpecialCharCodes = [UserValidationCodes.NewPasswordMissingSpecialChar];
-    private static readonly string[] ExpectedMissingSpecialCharMessages = ["New password must contain at least one special character."];
+    private static readonly string[] _expectedMissingSpecialCharCodes = [UserValidationCodes.NewPasswordMissingSpecialChar];
+    private static readonly string[] _expectedMissingSpecialCharMessages = ["New password must contain at least one special character."];
 
-    private static readonly string[] ExpectedSameAsCurrentCodes = [UserValidationCodes.NewPasswordSameAsCurrent];
-    private static readonly string[] ExpectedSameAsCurrentMessages = ["New password must be different from current password."];
+    private static readonly string[] _expectedSameAsCurrentCodes = [UserValidationCodes.NewPasswordSameAsCurrent];
+    private static readonly string[] _expectedSameAsCurrentMessages = ["New password must be different from current password."];
 
     private ChangePasswordCommandValidator _validator = null!;
 
@@ -60,7 +60,7 @@ public class ChangePasswordCommandValidatorTests
     {
         // Arrange
         var command = new ChangePasswordCommand(
-            CurrentPassword: NonEmptyCurrentPassword,
+            CurrentPassword: _nonEmptyCurrentPassword,
             NewPassword: string.Empty);
 
         // Act
@@ -72,8 +72,8 @@ public class ChangePasswordCommandValidatorTests
         // Assert
         Assert.Multiple(() =>
         {
-            Assert.That(actualCodes, Is.EquivalentTo(ExpectedAllCodes));
-            Assert.That(actualMessages, Is.EquivalentTo(ExpectedAllMessages));
+            Assert.That(actualCodes, Is.EquivalentTo(_expectedAllCodes));
+            Assert.That(actualMessages, Is.EquivalentTo(_expectedAllMessages));
         });
     }
 
@@ -82,7 +82,7 @@ public class ChangePasswordCommandValidatorTests
     {
         // Arrange: 7 characters (has uppercase, lowercase, digit, special char)
         var command = new ChangePasswordCommand(
-            CurrentPassword: NonEmptyCurrentPassword,
+            CurrentPassword: _nonEmptyCurrentPassword,
             NewPassword: "Abc!123");
 
         // Act
@@ -94,8 +94,8 @@ public class ChangePasswordCommandValidatorTests
         // Assert
         Assert.Multiple(() =>
         {
-            Assert.That(actualCodes, Is.EquivalentTo(ExpectedTooShortCodes));
-            Assert.That(actualMessages, Is.EquivalentTo(ExpectedTooShortMessages));
+            Assert.That(actualCodes, Is.EquivalentTo(_expectedTooShortCodes));
+            Assert.That(actualMessages, Is.EquivalentTo(_expectedTooShortMessages));
         });
     }
 
@@ -104,7 +104,7 @@ public class ChangePasswordCommandValidatorTests
     {
         // Arrange: >= 8 chars, lowercase, digit, special, but no uppercase
         var command = new ChangePasswordCommand(
-            CurrentPassword: NonEmptyCurrentPassword,
+            CurrentPassword: _nonEmptyCurrentPassword,
             NewPassword: "password123!");
 
         // Act
@@ -116,8 +116,8 @@ public class ChangePasswordCommandValidatorTests
         // Assert
         Assert.Multiple(() =>
         {
-            Assert.That(actualCodes, Is.EquivalentTo(ExpectedMissingUppercaseCodes));
-            Assert.That(actualMessages, Is.EquivalentTo(ExpectedMissingUppercaseMessages));
+            Assert.That(actualCodes, Is.EquivalentTo(_expectedMissingUppercaseCodes));
+            Assert.That(actualMessages, Is.EquivalentTo(_expectedMissingUppercaseMessages));
         });
     }
 
@@ -126,7 +126,7 @@ public class ChangePasswordCommandValidatorTests
     {
         // Arrange: >= 8 chars, uppercase, digit, special, but no lowercase
         var command = new ChangePasswordCommand(
-            CurrentPassword: NonEmptyCurrentPassword,
+            CurrentPassword: _nonEmptyCurrentPassword,
             NewPassword: "PASSWORD123!");
 
         // Act
@@ -138,8 +138,8 @@ public class ChangePasswordCommandValidatorTests
         // Assert
         Assert.Multiple(() =>
         {
-            Assert.That(actualCodes, Is.EquivalentTo(ExpectedMissingLowercaseCodes));
-            Assert.That(actualMessages, Is.EquivalentTo(ExpectedMissingLowercaseMessages));
+            Assert.That(actualCodes, Is.EquivalentTo(_expectedMissingLowercaseCodes));
+            Assert.That(actualMessages, Is.EquivalentTo(_expectedMissingLowercaseMessages));
         });
     }
 
@@ -148,7 +148,7 @@ public class ChangePasswordCommandValidatorTests
     {
         // Arrange: >= 8 chars, uppercase, lowercase, special, but no digit
         var command = new ChangePasswordCommand(
-            CurrentPassword: NonEmptyCurrentPassword,
+            CurrentPassword: _nonEmptyCurrentPassword,
             NewPassword: "PasswordSpecial!");
 
         // Act
@@ -160,8 +160,8 @@ public class ChangePasswordCommandValidatorTests
         // Assert
         Assert.Multiple(() =>
         {
-            Assert.That(actualCodes, Is.EquivalentTo(ExpectedMissingDigitCodes));
-            Assert.That(actualMessages, Is.EquivalentTo(ExpectedMissingDigitMessages));
+            Assert.That(actualCodes, Is.EquivalentTo(_expectedMissingDigitCodes));
+            Assert.That(actualMessages, Is.EquivalentTo(_expectedMissingDigitMessages));
         });
     }
 
@@ -170,7 +170,7 @@ public class ChangePasswordCommandValidatorTests
     {
         // Arrange: >= 8 chars, uppercase, lowercase, digit, but no special character
         var command = new ChangePasswordCommand(
-            CurrentPassword: NonEmptyCurrentPassword,
+            CurrentPassword: _nonEmptyCurrentPassword,
             NewPassword: "Password123");
 
         // Act
@@ -182,8 +182,8 @@ public class ChangePasswordCommandValidatorTests
         // Assert
         Assert.Multiple(() =>
         {
-            Assert.That(actualCodes, Is.EquivalentTo(ExpectedMissingSpecialCharCodes));
-            Assert.That(actualMessages, Is.EquivalentTo(ExpectedMissingSpecialCharMessages));
+            Assert.That(actualCodes, Is.EquivalentTo(_expectedMissingSpecialCharCodes));
+            Assert.That(actualMessages, Is.EquivalentTo(_expectedMissingSpecialCharMessages));
         });
     }
 
@@ -205,8 +205,8 @@ public class ChangePasswordCommandValidatorTests
         // Assert
         Assert.Multiple(() =>
         {
-            Assert.That(actualCodes, Is.EquivalentTo(ExpectedSameAsCurrentCodes));
-            Assert.That(actualMessages, Is.EquivalentTo(ExpectedSameAsCurrentMessages));
+            Assert.That(actualCodes, Is.EquivalentTo(_expectedSameAsCurrentCodes));
+            Assert.That(actualMessages, Is.EquivalentTo(_expectedSameAsCurrentMessages));
         });
     }
 
@@ -215,7 +215,7 @@ public class ChangePasswordCommandValidatorTests
     {
         // Arrange: Valid password different from CurrentPassword
         var command = new ChangePasswordCommand(
-            CurrentPassword: NonEmptyCurrentPassword,
+            CurrentPassword: _nonEmptyCurrentPassword,
             NewPassword: "ValidNewPassword@123");
 
         // Act

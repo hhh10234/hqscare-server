@@ -20,8 +20,8 @@ internal sealed class ChangePlantStatusCommandHandler(
     TimeProvider timeProvider)
     : IRequestHandler<ChangePlantStatusCommand, Result>
 {
-    private const string StatusChangeAction = "StatusChange";
-    private const string ChangedFields = "LifecycleStatus,StatusEffectiveDate,StatusReason";
+    private const string _statusChangeAction = "StatusChange";
+    private const string _changedFields = "LifecycleStatus,StatusEffectiveDate,StatusReason";
 
     public async Task<Result> Handle(ChangePlantStatusCommand request, CancellationToken cancellationToken)
     {
@@ -68,8 +68,8 @@ internal sealed class ChangePlantStatusCommandHandler(
         var history = ChangeHistory.Create(
             entityType: nameof(Plant),
             entityId: plant.Id,
-            action: StatusChangeAction,
-            changedFields: ChangedFields,
+            action: _statusChangeAction,
+            changedFields: _changedFields,
             oldValues: oldValues,
             newValues: SerializeStatus(plant.LifecycleStatus, plant.StatusEffectiveDate),
             reason: plant.StatusReason,

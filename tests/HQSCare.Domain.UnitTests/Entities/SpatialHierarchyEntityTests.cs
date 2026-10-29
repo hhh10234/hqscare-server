@@ -8,12 +8,12 @@ namespace HQSCare.Domain.UnitTests.Entities;
 [TestFixture]
 public class SpatialHierarchyEntityTests
 {
-    private static readonly GeometryFactory GeometryFactory = new(new PrecisionModel(), 4326);
-    private static readonly GeometryFactory Srid3857Factory = new(new PrecisionModel(), 3857);
+    private static readonly GeometryFactory _geometryFactory = new(new PrecisionModel(), 4326);
+    private static readonly GeometryFactory _srid3857Factory = new(new PrecisionModel(), 3857);
 
     private static Polygon CreatePolygon(double x1, double y1, double x2, double y2, GeometryFactory? factory = null)
     {
-        var f = factory ?? GeometryFactory;
+        var f = factory ?? _geometryFactory;
         return f.CreatePolygon([
             new Coordinate(x1, y1),
             new Coordinate(x2, y1),
@@ -25,7 +25,7 @@ public class SpatialHierarchyEntityTests
 
     private static LineString CreateLineString(double x1, double y1, double x2, double y2, GeometryFactory? factory = null)
     {
-        var f = factory ?? GeometryFactory;
+        var f = factory ?? _geometryFactory;
         return f.CreateLineString([
             new Coordinate(x1, y1),
             new Coordinate(x2, y2)
@@ -34,7 +34,7 @@ public class SpatialHierarchyEntityTests
 
     private static Point CreatePoint(double x, double y, GeometryFactory? factory = null)
     {
-        var f = factory ?? GeometryFactory;
+        var f = factory ?? _geometryFactory;
         return f.CreatePoint(new Coordinate(x, y));
     }
 
@@ -61,7 +61,7 @@ public class SpatialHierarchyEntityTests
     public void Zone_Create_WithInvalidParameters_ShouldThrowArgumentException()
     {
         var poly = CreatePolygon(106.0, 10.0, 106.1, 10.1);
-        var invalidSridPoly = CreatePolygon(106.0, 10.0, 106.1, 10.1, Srid3857Factory);
+        var invalidSridPoly = CreatePolygon(106.0, 10.0, 106.1, 10.1, _srid3857Factory);
 
         Assert.Multiple(() =>
         {
@@ -134,7 +134,7 @@ public class SpatialHierarchyEntityTests
     public void PlantingRow_Create_WithEmptyLineGeometry_ShouldThrowArgumentException()
     {
         var zoneId = Guid.NewGuid();
-        var emptyLine = GeometryFactory.CreateLineString([]);
+        var emptyLine = _geometryFactory.CreateLineString([]);
 
         Assert.Throws<ArgumentException>(() => PlantingRow.Create(zoneId, "R01", "Row 1", emptyLine));
     }
@@ -308,7 +308,7 @@ public class SpatialHierarchyEntityTests
         });
 
         // Empty line geometry
-        var emptyLine = GeometryFactory.CreateLineString([]);
+        var emptyLine = _geometryFactory.CreateLineString([]);
         var emptyResult = row.UpdateGeometry(emptyLine);
         Assert.Multiple(() =>
         {
@@ -317,7 +317,7 @@ public class SpatialHierarchyEntityTests
         });
 
         // Invalid SRID
-        var invalidSridLine = CreateLineString(106.1, 10.1, 106.3, 10.3, Srid3857Factory);
+        var invalidSridLine = CreateLineString(106.1, 10.1, 106.3, 10.3, _srid3857Factory);
         var invalidSridResult = row.UpdateGeometry(invalidSridLine);
         Assert.Multiple(() =>
         {

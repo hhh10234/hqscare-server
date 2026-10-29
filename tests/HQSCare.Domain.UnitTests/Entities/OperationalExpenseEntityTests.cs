@@ -9,12 +9,12 @@ namespace HQSCare.Domain.UnitTests.Entities;
 [TestFixture]
 public class OperationalExpenseEntityTests
 {
-    private static readonly DateOnly Today = new(2026, 10, 23);
-    private static readonly GeometryFactory GeometryFactory = new(new PrecisionModel(), 4326);
+    private static readonly DateOnly _today = new(2026, 10, 23);
+    private static readonly GeometryFactory _geometryFactory = new(new PrecisionModel(), 4326);
 
     private static Polygon CreatePolygon(double x1, double y1, double x2, double y2)
     {
-        return GeometryFactory.CreatePolygon([
+        return _geometryFactory.CreatePolygon([
             new Coordinate(x1, y1),
             new Coordinate(x2, y1),
             new Coordinate(x2, y2),
@@ -32,7 +32,7 @@ public class OperationalExpenseEntityTests
 
         var result = OperationalExpense.Create(
             orchardId,
-            Today,
+            _today,
             1500000.50m,
             ExpenseCategory.Transport,
             "  Thue xe tai cho phan bon ve vuon  ",
@@ -46,7 +46,7 @@ public class OperationalExpenseEntityTests
         {
             Assert.That(expense.Id, Is.Not.EqualTo(Guid.Empty));
             Assert.That(expense.MemberOrchardId, Is.EqualTo(orchardId));
-            Assert.That(expense.ExpenseDate, Is.EqualTo(Today));
+            Assert.That(expense.ExpenseDate, Is.EqualTo(_today));
             Assert.That(expense.Amount, Is.EqualTo(1500000.50m));
             Assert.That(expense.Category, Is.EqualTo(ExpenseCategory.Transport));
             Assert.That(expense.Note, Is.EqualTo("Thue xe tai cho phan bon ve vuon"));
@@ -63,7 +63,7 @@ public class OperationalExpenseEntityTests
 
         var zeroResult = OperationalExpense.Create(
             orchardId,
-            Today,
+            _today,
             amount: 0m,
             ExpenseCategory.Other);
 
@@ -72,7 +72,7 @@ public class OperationalExpenseEntityTests
 
         var negativeResult = OperationalExpense.Create(
             orchardId,
-            Today,
+            _today,
             amount: -100000m,
             ExpenseCategory.Other);
 
@@ -87,7 +87,7 @@ public class OperationalExpenseEntityTests
 
         var zeroCategoryResult = OperationalExpense.Create(
             orchardId,
-            Today,
+            _today,
             100000m,
             category: (ExpenseCategory)0);
 
@@ -96,7 +96,7 @@ public class OperationalExpenseEntityTests
 
         var invalidCategoryResult = OperationalExpense.Create(
             orchardId,
-            Today,
+            _today,
             100000m,
             category: (ExpenseCategory)999);
 
@@ -120,13 +120,13 @@ public class OperationalExpenseEntityTests
             baseline.Id,
             sStage.Id,
             "Mùa vụ Vườn A",
-            Today,
+            _today,
             baselineLifecycle: baseline,
             zone: zone).Value;
 
         var seasonResult = OperationalExpense.Create(
             orchardId,
-            Today,
+            _today,
             100000m,
             ExpenseCategory.ExternalService,
             relatedCropSeasonId: season.Id,
@@ -144,7 +144,7 @@ public class OperationalExpenseEntityTests
 
         var taskResult = OperationalExpense.Create(
             orchardId,
-            Today,
+            _today,
             100000m,
             ExpenseCategory.ExternalService,
             relatedCareTaskId: taskId,
@@ -167,12 +167,12 @@ public class OperationalExpenseEntityTests
             baseline.Id,
             sStage.Id,
             "Mùa vụ 2026",
-            Today,
+            _today,
             baselineLifecycle: baseline,
             zone: zone);
         Assert.That(seasonResult.IsSuccess, Is.True);
         var season = seasonResult.Value;
-        var stageResult = season.AddStage(sStage.Id, 10, "Giai đoạn 1", Today.AddDays(30));
+        var stageResult = season.AddStage(sStage.Id, 10, "Giai đoạn 1", _today.AddDays(30));
         Assert.That(stageResult.IsSuccess, Is.True);
         var stage = stageResult.Value;
 
@@ -181,7 +181,7 @@ public class OperationalExpenseEntityTests
             season.Id,
             stage.Id,
             CareTaskTargetScope.Zone,
-            executionDate: Today.AddDays(1),
+            executionDate: _today.AddDays(1),
             cropSeason: season,
             cropSeasonStage: stage,
             targetZoneId: zone.Id,
@@ -199,7 +199,7 @@ public class OperationalExpenseEntityTests
 
         var taskResult = OperationalExpense.Create(
             orchardId,
-            Today,
+            _today,
             100000m,
             ExpenseCategory.ExternalService,
             relatedCareTaskId: taskId,
@@ -218,7 +218,7 @@ public class OperationalExpenseEntityTests
 
         var taskResult = OperationalExpense.Create(
             orchardA,
-            Today,
+            _today,
             100000m,
             ExpenseCategory.ExternalService,
             relatedCareTaskId: careTaskB.Id,
@@ -236,7 +236,7 @@ public class OperationalExpenseEntityTests
 
         var taskResult = OperationalExpense.Create(
             orchardId,
-            Today,
+            _today,
             100000m,
             ExpenseCategory.ExternalService,
             relatedCareTaskId: careTask.Id,
@@ -248,7 +248,7 @@ public class OperationalExpenseEntityTests
 
     private static (VarietyLifecycle baseline, LifecycleStage lStage, SeasonalStage sStage) CreateTestBaseline(Guid orchardId, Guid varietyId)
     {
-        var baseline = VarietyLifecycle.Create(orchardId, varietyId, Today, 1).Value;
+        var baseline = VarietyLifecycle.Create(orchardId, varietyId, _today, 1).Value;
         var lStage = baseline.AddLifecycleStage(10, "Kinh doanh").Value;
         var sStage = lStage.AddSeasonalStage(10, "Ra đọt").Value;
         return (baseline, lStage, sStage);
@@ -272,13 +272,13 @@ public class OperationalExpenseEntityTests
             baselineB.Id,
             sStageB.Id,
             "Mùa vụ Vườn B",
-            Today,
+            _today,
             baselineLifecycle: baselineB,
             zone: zoneB).Value;
 
         var expenseResult = OperationalExpense.Create(
             orchardA,
-            Today,
+            _today,
             500000m,
             ExpenseCategory.Transport,
             "Chi phí chở vật tư",
@@ -306,13 +306,13 @@ public class OperationalExpenseEntityTests
             baselineA.Id,
             sStageA.Id,
             "Mùa vụ Vườn A",
-            Today,
+            _today,
             baselineLifecycle: baselineA,
             zone: zoneA).Value;
 
         var expenseResult = OperationalExpense.Create(
             orchardA,
-            Today,
+            _today,
             500000m,
             ExpenseCategory.Transport,
             "Chi phí chở vật tư",
@@ -330,7 +330,7 @@ public class OperationalExpenseEntityTests
 
         var result = OperationalExpense.Create(
             orchardId,
-            Today,
+            _today,
             500000m,
             ExpenseCategory.Transport,
             "Chi phí chở vật tư",
@@ -348,7 +348,7 @@ public class OperationalExpenseEntityTests
 
         var result = OperationalExpense.Create(
             orchardId,
-            Today,
+            _today,
             500000m,
             ExpenseCategory.Transport,
             "Chi phí chở vật tư",
@@ -375,13 +375,13 @@ public class OperationalExpenseEntityTests
             baseline.Id,
             sStage.Id,
             "Mùa vụ Vườn A",
-            Today,
+            _today,
             baselineLifecycle: baseline,
             zone: zone).Value;
 
         var result = OperationalExpense.Create(
             orchardId,
-            Today,
+            _today,
             500000m,
             ExpenseCategory.Transport,
             "Chi phí",
@@ -401,7 +401,7 @@ public class OperationalExpenseEntityTests
 
         var result = OperationalExpense.Create(
             orchardId,
-            Today,
+            _today,
             500000m,
             ExpenseCategory.Transport,
             "Chi phí",
@@ -423,7 +423,7 @@ public class OperationalExpenseEntityTests
 
         var expenseResult = OperationalExpense.Create(
             orchardA,
-            Today,
+            _today,
             500000m,
             ExpenseCategory.Transport,
             "Chi phí chở phân bón",

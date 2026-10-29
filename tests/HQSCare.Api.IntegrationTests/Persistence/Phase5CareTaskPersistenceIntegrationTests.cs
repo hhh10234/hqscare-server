@@ -29,9 +29,9 @@ namespace HQSCare.Api.IntegrationTests.Persistence;
 public class Phase5CareTaskPersistenceIntegrationTests
 {
     private CustomWebApplicationFactory _factory = null!;
-    private static readonly GeometryFactory GeometryFactory = new(new PrecisionModel(), 4326);
-    private static readonly DateOnly Today = new(2026, 10, 25);
-    private static readonly DateTimeOffset Now = new(2026, 10, 25, 8, 0, 0, TimeSpan.FromHours(7));
+    private static readonly GeometryFactory _geometryFactory = new(new PrecisionModel(), 4326);
+    private static readonly DateOnly _today = new(2026, 10, 25);
+    private static readonly DateTimeOffset _now = new(2026, 10, 25, 8, 0, 0, TimeSpan.FromHours(7));
 
     [SetUp]
     public void SetUp()
@@ -47,7 +47,7 @@ public class Phase5CareTaskPersistenceIntegrationTests
 
     private static Polygon CreatePolygon(double x1, double y1, double x2, double y2)
     {
-        return GeometryFactory.CreatePolygon([
+        return _geometryFactory.CreatePolygon([
             new Coordinate(x1, y1),
             new Coordinate(x2, y1),
             new Coordinate(x2, y2),
@@ -124,7 +124,7 @@ public class Phase5CareTaskPersistenceIntegrationTests
                   VALUES (@p0, @p1, 'pwd_hash', 'Baseline1 User', 'Customer', 1, 0, @p2);
                   INSERT INTO RefreshTokens (Id, UserId, TokenHash, ExpiresAt, CreatedAt, SessionId)
                   VALUES (@p3, @p0, @p4, @p5, @p2, @p6);",
-                userId, email, Now, Guid.NewGuid(), tokenHash, Now.AddDays(7), sessionId);
+                userId, email, _now, Guid.NewGuid(), tokenHash, _now.AddDays(7), sessionId);
         }
 
         // Migrate forward to latest
@@ -159,7 +159,7 @@ public class Phase5CareTaskPersistenceIntegrationTests
         var rowId = Guid.NewGuid();
         var positionId = Guid.NewGuid();
         var plantId = Guid.NewGuid();
-        var plantingDate = Today.AddDays(-100);
+        var plantingDate = _today.AddDays(-100);
 
         using (var scope = _factory.Services.CreateScope())
         {
@@ -273,7 +273,7 @@ public class Phase5CareTaskPersistenceIntegrationTests
                 orchardId, $"VO-{Guid.NewGuid():N}"[..10],
                 unitKgId, $"U-{Guid.NewGuid():N}"[..8],
                 unitPcsId, $"U-{Guid.NewGuid():N}"[..8],
-                materialItemId, toolItemId, expenseId, Today);
+                materialItemId, toolItemId, expenseId, _today);
         }
 
         // Migrate forward to latest
@@ -332,8 +332,8 @@ public class Phase5CareTaskPersistenceIntegrationTests
         var sStageId = Guid.NewGuid();
         var seasonId = Guid.NewGuid();
         var seasonStageId = Guid.NewGuid();
-        var startDate = Today.AddDays(-30);
-        var reviewDate = Today.AddDays(60);
+        var startDate = _today.AddDays(-30);
+        var reviewDate = _today.AddDays(60);
 
         using (var scope = _factory.Services.CreateScope())
         {
@@ -457,7 +457,7 @@ public class Phase5CareTaskPersistenceIntegrationTests
                 "Ấp 2, Xã Long Khánh, Tiền Giang",
                 6000.0000m,
                 expenseId,
-                Today);
+                _today);
         }
 
         // Upgrade forward to latest Batch 5
@@ -682,13 +682,13 @@ public class Phase5CareTaskPersistenceIntegrationTests
             var variety = Variety.Create(fruitType.Id, $"VR-{Guid.NewGuid():N}"[..10], "Bưởi DX Bến Tre");
             await db.Varieties.AddAsync(variety);
 
-            var lifecycle = VarietyLifecycle.Create(orchard.Id, variety.Id, Today, 1).Value;
+            var lifecycle = VarietyLifecycle.Create(orchard.Id, variety.Id, _today, 1).Value;
             var lStage = lifecycle.AddLifecycleStage(10, "Kinh doanh").Value;
             var sStage = lStage.AddSeasonalStage(10, "Ra hoa").Value;
             await db.VarietyLifecycles.AddAsync(lifecycle);
 
-            var season = CropSeason.Create(zone.Id, variety.Id, lStage.Id, lifecycle.Id, sStage.Id, "Mùa Vụ 2026", Today, baselineLifecycle: lifecycle, zone: zone).Value;
-            var stage = season.AddStage(sStage.Id, 10, "Giai đoạn 1", Today.AddDays(30)).Value;
+            var season = CropSeason.Create(zone.Id, variety.Id, lStage.Id, lifecycle.Id, sStage.Id, "Mùa Vụ 2026", _today, baselineLifecycle: lifecycle, zone: zone).Value;
+            var stage = season.AddStage(sStage.Id, 10, "Giai đoạn 1", _today.AddDays(30)).Value;
             await db.CropSeasons.AddAsync(season);
 
             // 4. Units & InventoryItems (Material + ReusableTool)
@@ -697,7 +697,7 @@ public class Phase5CareTaskPersistenceIntegrationTests
             await db.Units.AddRangeAsync(unitKg, unitPcs);
 
             var material = InventoryItem.CreateConsumableMaterial(orchard.Id, "Phân Hữu Cơ", unitKg.Id).Value;
-            material.RecordStockReceipt(100m, 20000m, Now);
+            material.RecordStockReceipt(100m, 20000m, _now);
             await db.InventoryItems.AddAsync(material);
             materialId = material.Id;
 
@@ -710,7 +710,7 @@ public class Phase5CareTaskPersistenceIntegrationTests
             });
 
             var tool = InventoryItem.CreateReusableTool(orchard.Id, "Kéo Cắt Cành", unitPcs.Id).Value;
-            tool.RecordToolPurchase(5, 150000m, Now);
+            tool.RecordToolPurchase(5, 150000m, _now);
             await db.InventoryItems.AddAsync(tool);
             toolId = tool.Id;
 
@@ -721,7 +721,7 @@ public class Phase5CareTaskPersistenceIntegrationTests
             });
 
             // 5. Worker (authentic worker entity, no fake user)
-            var worker = Worker.Create(orchard.Id, "Trần Văn B", "0912345678", Now).Value;
+            var worker = Worker.Create(orchard.Id, "Trần Văn B", "0912345678", _now).Value;
             await db.Workers.AddAsync(worker);
             workerId = worker.Id;
 
@@ -731,7 +731,7 @@ public class Phase5CareTaskPersistenceIntegrationTests
                 season.Id,
                 stage.Id,
                 CareTaskTargetScope.Zone,
-                executionDate: Today.AddDays(1),
+                executionDate: _today.AddDays(1),
                 executionMethod: CareTaskExecutionMethod.Worker,
                 cropSeason: season,
                 cropSeasonStage: stage,
@@ -742,16 +742,16 @@ public class Phase5CareTaskPersistenceIntegrationTests
             careTaskId = careTask.Id;
 
             // 7. Attachments with EntityId = careTaskId, UploadedBy = ownerUserId, ActorType = ActorType.User (F2)
-            var photo1 = Attachment.Create("CareTask", careTaskId, FileType.Photo, DocumentKind.CompletionPhoto, "https://storage.hqscare.com/p1.jpg", "p1.jpg", "image/jpeg", 2048, ownerUserId, ActorType.User, Now);
-            var photo2 = Attachment.Create("CareTask", careTaskId, FileType.Photo, DocumentKind.CompletionPhoto, "https://storage.hqscare.com/p2.jpg", "p2.jpg", "image/jpeg", 3072, ownerUserId, ActorType.User, Now.AddHours(5));
+            var photo1 = Attachment.Create("CareTask", careTaskId, FileType.Photo, DocumentKind.CompletionPhoto, "https://storage.hqscare.com/p1.jpg", "p1.jpg", "image/jpeg", 2048, ownerUserId, ActorType.User, _now);
+            var photo2 = Attachment.Create("CareTask", careTaskId, FileType.Photo, DocumentKind.CompletionPhoto, "https://storage.hqscare.com/p2.jpg", "p2.jpg", "image/jpeg", 3072, ownerUserId, ActorType.User, _now.AddHours(5));
             await db.Attachments.AddRangeAsync(photo1, photo2);
             photo1Id = photo1.Id;
             photo2Id = photo2.Id;
 
-            var addMatRes = careTask.AddPlannedResource(material, 15m, Now);
+            var addMatRes = careTask.AddPlannedResource(material, 15m, _now);
             Assert.That(addMatRes.IsSuccess, Is.True, $"AddPlannedResource material must succeed: {addMatRes.Error?.Description}");
 
-            var addToolRes = careTask.AddPlannedResource(tool, 1m, Now);
+            var addToolRes = careTask.AddPlannedResource(tool, 1m, _now);
             Assert.That(addToolRes.IsSuccess, Is.True, $"AddPlannedResource tool must succeed: {addToolRes.Error?.Description}");
 
             Assert.Multiple(() =>
@@ -765,7 +765,7 @@ public class Phase5CareTaskPersistenceIntegrationTests
             });
 
             careTask.ActivateInvitation("hash_token_abc123", "protected_token_xyz");
-            var joinRes = careTask.JoinWorker(worker, Now);
+            var joinRes = careTask.JoinWorker(worker, _now);
             Assert.That(joinRes.IsSuccess, Is.True, $"JoinWorker must succeed: {joinRes.Error?.Description}");
 
             await db.CareTasks.AddAsync(careTask);
@@ -809,13 +809,13 @@ public class Phase5CareTaskPersistenceIntegrationTests
                 Assert.That(toolItem.ReservedQuantity, Is.EqualTo(1m));
             });
 
-            var startRes = task.Start(Now);
+            var startRes = task.Start(_now);
             Assert.That(startRes.IsSuccess, Is.True, $"Start must succeed: {startRes.Error?.Description}");
 
-            var progRes = task.AddProgress(workerId, Now.AddHours(2), "Tiến độ 50%");
+            var progRes = task.AddProgress(workerId, _now.AddHours(2), "Tiến độ 50%");
             Assert.That(progRes.IsSuccess, Is.True, $"AddProgress must succeed: {progRes.Error?.Description}");
 
-            var compRes = task.ReportCompletion(Now.AddHours(4), [photo1Id], "Hoàn thành lần 1", workerId);
+            var compRes = task.ReportCompletion(_now.AddHours(4), [photo1Id], "Hoàn thành lần 1", workerId);
             Assert.That(compRes.IsSuccess, Is.True, $"ReportCompletion must succeed: {compRes.Error?.Description}");
 
             await db.SaveChangesAsync();
@@ -835,14 +835,14 @@ public class Phase5CareTaskPersistenceIntegrationTests
             Assert.Multiple(() =>
             {
                 Assert.That(task.CurrentCompletion!.CompletedByWorkerId, Is.EqualTo(workerId));
-                Assert.That(task.CurrentCompletion.CompletedAt, Is.EqualTo(Now.AddHours(4)));
+                Assert.That(task.CurrentCompletion.CompletedAt, Is.EqualTo(_now.AddHours(4)));
                 Assert.That(task.CurrentCompletion.CompletionNotes, Is.EqualTo("Hoàn thành lần 1"));
                 Assert.That(task.CurrentCompletion.PhotoAttachmentIds, Contains.Item(photo1Id));
                 Assert.That(task.CompletionHistory, Is.Empty);
 
                 Assert.That(task.ProgressUpdates, Has.Count.EqualTo(1));
                 Assert.That(task.ProgressUpdates.First().WorkerId, Is.EqualTo(workerId));
-                Assert.That(task.ProgressUpdates.First().UpdateTime, Is.EqualTo(Now.AddHours(2)));
+                Assert.That(task.ProgressUpdates.First().UpdateTime, Is.EqualTo(_now.AddHours(2)));
                 Assert.That(task.ProgressUpdates.First().Note, Is.EqualTo("Tiến độ 50%"));
             });
 
@@ -863,7 +863,7 @@ public class Phase5CareTaskPersistenceIntegrationTests
                 Assert.That(toolItem.ReservedQuantity, Is.EqualTo(1m));
             });
 
-            var reworkRes = task.RequestRework(ownerUserId, ownerUserId, "Cần cắt tỉa kỹ hơn ở tán ngoài", Now.AddHours(5));
+            var reworkRes = task.RequestRework(ownerUserId, ownerUserId, "Cần cắt tỉa kỹ hơn ở tán ngoài", _now.AddHours(5));
             Assert.That(reworkRes.IsSuccess, Is.True, $"RequestRework must succeed: {reworkRes.Error?.Description}");
 
             await db.SaveChangesAsync();
@@ -884,11 +884,11 @@ public class Phase5CareTaskPersistenceIntegrationTests
             {
                 var hist = task.CompletionHistory[0];
                 Assert.That(hist.CompletedByWorkerId, Is.EqualTo(workerId));
-                Assert.That(hist.CompletedAt, Is.EqualTo(Now.AddHours(4)));
+                Assert.That(hist.CompletedAt, Is.EqualTo(_now.AddHours(4)));
                 Assert.That(hist.CompletionNotes, Is.EqualTo("Hoàn thành lần 1"));
                 Assert.That(hist.PhotoAttachmentIds, Contains.Item(photo1Id));
                 Assert.That(hist.ReworkRequestedByUserId, Is.EqualTo(ownerUserId));
-                Assert.That(hist.ReworkRequestedAt, Is.EqualTo(Now.AddHours(5)));
+                Assert.That(hist.ReworkRequestedAt, Is.EqualTo(_now.AddHours(5)));
                 Assert.That(hist.ReworkReason, Is.EqualTo("Cần cắt tỉa kỹ hơn ở tán ngoài"));
             });
 
@@ -909,7 +909,7 @@ public class Phase5CareTaskPersistenceIntegrationTests
                 Assert.That(toolItem.ReservedQuantity, Is.EqualTo(1m));
             });
 
-            var comp2Res = task.ReportCompletion(Now.AddHours(6), [photo2Id], "Đã khắc phục hoàn chỉnh", workerId);
+            var comp2Res = task.ReportCompletion(_now.AddHours(6), [photo2Id], "Đã khắc phục hoàn chỉnh", workerId);
             Assert.That(comp2Res.IsSuccess, Is.True, $"ReportCompletion round 2 must succeed: {comp2Res.Error?.Description}");
 
             await db.SaveChangesAsync();
@@ -928,15 +928,15 @@ public class Phase5CareTaskPersistenceIntegrationTests
             Assert.Multiple(() =>
             {
                 Assert.That(task.CurrentCompletion!.CompletedByWorkerId, Is.EqualTo(workerId));
-                Assert.That(task.CurrentCompletion.CompletedAt, Is.EqualTo(Now.AddHours(6)));
+                Assert.That(task.CurrentCompletion.CompletedAt, Is.EqualTo(_now.AddHours(6)));
                 Assert.That(task.CurrentCompletion.CompletionNotes, Is.EqualTo("Đã khắc phục hoàn chỉnh"));
                 Assert.That(task.CurrentCompletion.PhotoAttachmentIds, Contains.Item(photo2Id));
 
                 Assert.That(task.CompletionHistory, Has.Count.EqualTo(1));
                 var hist = task.CompletionHistory[0];
                 Assert.That(hist.CompletedByWorkerId, Is.EqualTo(workerId));
-                Assert.That(hist.CompletedAt, Is.EqualTo(Now.AddHours(4)));
-                Assert.That(hist.ReworkRequestedAt, Is.EqualTo(Now.AddHours(5)));
+                Assert.That(hist.CompletedAt, Is.EqualTo(_now.AddHours(4)));
+                Assert.That(hist.ReworkRequestedAt, Is.EqualTo(_now.AddHours(5)));
                 Assert.That(hist.ReworkReason, Is.EqualTo("Cần cắt tỉa kỹ hơn ở tán ngoài"));
             });
 
@@ -959,13 +959,13 @@ public class Phase5CareTaskPersistenceIntegrationTests
             var verifyResult = task.Verify(
                 actorUserId: ownerUserId,
                 orchardOwnerUserId: ownerUserId,
-                verifiedAt: Now.AddHours(7),
+                verifiedAt: _now.AddHours(7),
                 resourceVerifications:
                 [
                     TaskResourceVerificationInput.ForMaterial(mat, 15m),
                     TaskResourceVerificationInput.ForTool(tl, 1m, 0m, 0m)
                 ],
-                actualVerifiedDate: Today.AddDays(1),
+                actualVerifiedDate: _today.AddDays(1),
                 totalLaborCost: 250000m);
 
             Assert.That(verifyResult.IsSuccess, Is.True, $"Verify must succeed: {verifyResult.Error?.Description}");
@@ -989,7 +989,7 @@ public class Phase5CareTaskPersistenceIntegrationTests
                 Assert.That(reloaded!.Status, Is.EqualTo(CareTaskStatus.Verified));
                 Assert.That(reloaded.TotalLaborCost, Is.EqualTo(250000m));
                 Assert.That(reloaded.VerifiedByUserId, Is.EqualTo(ownerUserId));
-                Assert.That(reloaded.VerifiedAt, Is.EqualTo(Now.AddHours(7)));
+                Assert.That(reloaded.VerifiedAt, Is.EqualTo(_now.AddHours(7)));
                 Assert.That(reloaded.Resources, Has.Count.EqualTo(2));
                 Assert.That(reloaded.AssignedWorkers, Has.Count.EqualTo(1));
                 Assert.That(reloaded.ProgressUpdates, Has.Count.EqualTo(1));
@@ -997,7 +997,7 @@ public class Phase5CareTaskPersistenceIntegrationTests
                 // Current Completion (Round 2)
                 Assert.That(reloaded.CurrentCompletion, Is.Not.Null);
                 Assert.That(reloaded.CurrentCompletion!.CompletedByWorkerId, Is.EqualTo(workerId));
-                Assert.That(reloaded.CurrentCompletion.CompletedAt, Is.EqualTo(Now.AddHours(6)));
+                Assert.That(reloaded.CurrentCompletion.CompletedAt, Is.EqualTo(_now.AddHours(6)));
                 Assert.That(reloaded.CurrentCompletion.CompletionNotes, Is.EqualTo("Đã khắc phục hoàn chỉnh"));
                 Assert.That(reloaded.CurrentCompletion.PhotoAttachmentIds, Contains.Item(photo2Id));
 
@@ -1005,11 +1005,11 @@ public class Phase5CareTaskPersistenceIntegrationTests
                 Assert.That(reloaded.CompletionHistory, Has.Count.EqualTo(1));
                 var hist = reloaded.CompletionHistory[0];
                 Assert.That(hist.CompletedByWorkerId, Is.EqualTo(workerId));
-                Assert.That(hist.CompletedAt, Is.EqualTo(Now.AddHours(4)));
+                Assert.That(hist.CompletedAt, Is.EqualTo(_now.AddHours(4)));
                 Assert.That(hist.CompletionNotes, Is.EqualTo("Hoàn thành lần 1"));
                 Assert.That(hist.ReworkReason, Is.EqualTo("Cần cắt tỉa kỹ hơn ở tán ngoài"));
                 Assert.That(hist.ReworkRequestedByUserId, Is.EqualTo(ownerUserId));
-                Assert.That(hist.ReworkRequestedAt, Is.EqualTo(Now.AddHours(5)));
+                Assert.That(hist.ReworkRequestedAt, Is.EqualTo(_now.AddHours(5)));
                 Assert.That(hist.PhotoAttachmentIds, Contains.Item(photo1Id));
 
                 // Verify resource cost basis locked and own reservation cleared to 0
@@ -1096,8 +1096,8 @@ public class Phase5CareTaskPersistenceIntegrationTests
         await db.MemberOrchards.AddAsync(orchard);
         await db.SaveChangesAsync();
 
-        var worker1 = Worker.Create(orchard.Id, "Nguyễn Văn X", "0909999999", Now).Value;
-        var worker2 = Worker.Create(orchard.Id, "Lê Văn Y", "0909999999", Now).Value;
+        var worker1 = Worker.Create(orchard.Id, "Nguyễn Văn X", "0909999999", _now).Value;
+        var worker2 = Worker.Create(orchard.Id, "Lê Văn Y", "0909999999", _now).Value;
 
         await db.Workers.AddAsync(worker1);
         await db.Workers.AddAsync(worker2);

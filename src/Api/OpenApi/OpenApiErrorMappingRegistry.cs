@@ -7,10 +7,10 @@ namespace HQSCare.Api.OpenApi;
 
 public sealed class OpenApiErrorMappingRegistry
 {
-    private static readonly Lazy<OpenApiErrorMappingRegistry> InstanceHolder =
+    private static readonly Lazy<OpenApiErrorMappingRegistry> _instanceHolder =
         new(() => new OpenApiErrorMappingRegistry());
 
-    public static OpenApiErrorMappingRegistry Instance => InstanceHolder.Value;
+    public static OpenApiErrorMappingRegistry Instance => _instanceHolder.Value;
 
     private readonly Dictionary<(Type ControllerType, string ActionMethodName), OperationMappingDefinition> _mappings = new();
 

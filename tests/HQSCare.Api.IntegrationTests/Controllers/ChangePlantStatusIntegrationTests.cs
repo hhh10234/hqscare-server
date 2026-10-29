@@ -21,14 +21,14 @@ public class ChangePlantStatusIntegrationTests
     private CustomWebApplicationFactory _factory = null!;
     private HttpClient _client = null!;
 
-    private static readonly GeometryFactory Geometry = new(new PrecisionModel(), 4326);
+    private static readonly GeometryFactory _geometryFactory = new(new PrecisionModel(), 4326);
 
     private sealed record SeededPlant(Guid OrchardId, Guid PositionId, Guid PlantId, Guid VarietyId, DateOnly PlantingDate);
 
     private static DateOnly VietnamToday() => TimeProvider.System.GetVietnamToday();
 
     private static Polygon Square(double x1, double y1, double x2, double y2) =>
-        Geometry.CreatePolygon([
+        _geometryFactory.CreatePolygon([
             new Coordinate(x1, y1), new Coordinate(x2, y1), new Coordinate(x2, y2),
             new Coordinate(x1, y2), new Coordinate(x1, y1)
         ]);
@@ -79,8 +79,8 @@ public class ChangePlantStatusIntegrationTests
         var variety = Variety.Create(fruitType.Id, $"VR{suffix}", "Cam Sanh");
         var zone = Zone.Create(orchard.Id, "ZN-01", "Zone 1", Square(106.1, 10.1, 106.3, 10.3));
         var row = PlantingRow.Create(zone.Id, "ROW-01", "Row 1",
-            Geometry.CreateLineString([new Coordinate(106.12, 10.12), new Coordinate(106.28, 10.28)]));
-        var position = PlantPosition.Create(row.Id, 1, Geometry.CreatePoint(new Coordinate(106.15, 10.15)));
+            _geometryFactory.CreateLineString([new Coordinate(106.12, 10.12), new Coordinate(106.28, 10.28)]));
+        var position = PlantPosition.Create(row.Id, 1, _geometryFactory.CreatePoint(new Coordinate(106.15, 10.15)));
         var plant = Plant.Create(position.Id, variety.Id, plantingDate, today).Value;
         if (plantAlreadyEnded)
         {

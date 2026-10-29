@@ -14,9 +14,9 @@ namespace HQSCare.Api.IntegrationTests.Persistence;
 public class Phase3InventoryPersistenceIntegrationTests
 {
     private CustomWebApplicationFactory _factory = null!;
-    private static readonly GeometryFactory GeometryFactory = new(new PrecisionModel(), 4326);
-    private static readonly DateTimeOffset Now = new(2026, 10, 23, 10, 0, 0, TimeSpan.Zero);
-    private static readonly DateOnly Today = new(2026, 10, 23);
+    private static readonly GeometryFactory _geometryFactory = new(new PrecisionModel(), 4326);
+    private static readonly DateTimeOffset _now = new(2026, 10, 23, 10, 0, 0, TimeSpan.Zero);
+    private static readonly DateOnly _today = new(2026, 10, 23);
 
     [SetUp]
     public void SetUp()
@@ -32,7 +32,7 @@ public class Phase3InventoryPersistenceIntegrationTests
 
     private static Polygon CreatePolygon(double x1, double y1, double x2, double y2)
     {
-        return GeometryFactory.CreatePolygon([
+        return _geometryFactory.CreatePolygon([
             new Coordinate(x1, y1),
             new Coordinate(x2, y1),
             new Coordinate(x2, y2),
@@ -74,9 +74,9 @@ public class Phase3InventoryPersistenceIntegrationTests
                 inputProductId: null,
                 purchasePackage: "Bao 50kg").Value;
 
-            material.RecordStockReceipt(10m, 500000m, Now);
-            material.AdjustStock(520m, "Kiểm kê tăng thực tế", Now.AddDays(1));
-            material.ConsumeMaterial(20m, Now.AddDays(2));
+            material.RecordStockReceipt(10m, 500000m, _now);
+            material.AdjustStock(520m, "Kiểm kê tăng thực tế", _now.AddDays(1));
+            material.ConsumeMaterial(20m, _now.AddDays(2));
             await db.InventoryItems.AddAsync(material);
             materialId = material.Id;
 
@@ -86,15 +86,15 @@ public class Phase3InventoryPersistenceIntegrationTests
                 "Kéo cắt cành Nhật",
                 unitId).Value;
 
-            tool.RecordToolPurchase(10, 150000m, Now);
-            tool.UpdateToolStatus(ToolStatus.Available, ToolStatus.Reserved, 3, Now.AddDays(1));
+            tool.RecordToolPurchase(10, 150000m, _now);
+            tool.UpdateToolStatus(ToolStatus.Available, ToolStatus.Reserved, 3, _now.AddDays(1));
             await db.InventoryItems.AddAsync(tool);
             toolId = tool.Id;
 
             // Operational expense
             var expense = OperationalExpense.Create(
                 orchardId,
-                Today,
+                _today,
                 1250000.75m,
                 ExpenseCategory.Transport,
                 "Chi phí vận chuyển phân bón nội bộ").Value;
@@ -228,7 +228,7 @@ public class Phase3InventoryPersistenceIntegrationTests
                 conversionFactor: 1m).Value;
 
             // Xuất kho khi chưa nhập tạo tồn kho âm tạm thời (GBR-91)
-            item.ConsumeMaterial(15.5m, Now);
+            item.ConsumeMaterial(15.5m, _now);
             await db.InventoryItems.AddAsync(item);
             itemId = item.Id;
 
@@ -295,7 +295,7 @@ public class Phase3InventoryPersistenceIntegrationTests
 
             var expense = OperationalExpense.Create(
                 orchardId,
-                Today,
+                _today,
                 500000m,
                 ExpenseCategory.EquipmentRental,
                 note: "Thuê máy bơm tưới khu A",

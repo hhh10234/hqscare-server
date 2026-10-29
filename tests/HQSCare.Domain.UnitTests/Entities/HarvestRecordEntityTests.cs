@@ -9,15 +9,15 @@ namespace HQSCare.Domain.UnitTests.Entities;
 [TestFixture]
 public class HarvestRecordEntityTests
 {
-    private static readonly GeometryFactory GeometryFactory = new(new PrecisionModel(), 4326);
-    private static readonly Guid OrchardId = Guid.NewGuid();
-    private static readonly Guid VarietyId = Guid.NewGuid();
-    private static readonly Guid UnitId = Guid.NewGuid();
-    private static readonly DateOnly HarvestDate = new(2026, 10, 20);
+    private static readonly GeometryFactory _geometryFactory = new(new PrecisionModel(), 4326);
+    private static readonly Guid _orchardId = Guid.NewGuid();
+    private static readonly Guid _varietyId = Guid.NewGuid();
+    private static readonly Guid _unitId = Guid.NewGuid();
+    private static readonly DateOnly _harvestDate = new(2026, 10, 20);
 
     private static Polygon CreatePolygon()
     {
-        return GeometryFactory.CreatePolygon([
+        return _geometryFactory.CreatePolygon([
             new Coordinate(106.1, 10.1),
             new Coordinate(106.2, 10.1),
             new Coordinate(106.2, 10.2),
@@ -30,8 +30,8 @@ public class HarvestRecordEntityTests
         Guid? specifiedOrchardId = null,
         Guid? specifiedVarietyId = null)
     {
-        var orchardId = specifiedOrchardId ?? OrchardId;
-        var varietyId = specifiedVarietyId ?? VarietyId;
+        var orchardId = specifiedOrchardId ?? _orchardId;
+        var varietyId = specifiedVarietyId ?? _varietyId;
         var baseline = VarietyLifecycle.Create(orchardId, varietyId, new DateOnly(2026, 1, 1), 1).Value;
         var lStage = baseline.AddLifecycleStage(10, "Kinh doanh").Value;
         var sStage = lStage.AddSeasonalStage(10, "Thu hoạch").Value;
@@ -59,9 +59,9 @@ public class HarvestRecordEntityTests
         var result = HarvestRecord.Create(
             season.Id,
             zone.Id,
-            UnitId,
+            _unitId,
             "KG",
-            HarvestDate,
+            _harvestDate,
             enteredQuantity: 500m,
             cropSeason: season,
             estimatedDiscardedQuantity: 20m,
@@ -88,9 +88,9 @@ public class HarvestRecordEntityTests
         var result = HarvestRecord.Create(
             season.Id,
             zone.Id,
-            UnitId,
+            _unitId,
             "KG",
-            HarvestDate,
+            _harvestDate,
             enteredQuantity: 100m,
             cropSeason: season,
             estimatedDiscardedQuantity: 10m,
@@ -107,9 +107,9 @@ public class HarvestRecordEntityTests
         var result = HarvestRecord.Create(
             season.Id,
             zone.Id,
-            UnitId,
+            _unitId,
             "KG",
-            HarvestDate,
+            _harvestDate,
             enteredQuantity: 100m,
             cropSeason: season,
             estimatedDiscardedQuantity: -5m);
@@ -128,9 +128,9 @@ public class HarvestRecordEntityTests
         var result = HarvestRecord.Create(
             season.Id,
             zone.Id,
-            UnitId,
+            _unitId,
             "KG",
-            HarvestDate,
+            _harvestDate,
             enteredQuantity: 100m,
             cropSeason: season,
             gradeBreakdowns: [(grade, 50m)]);
@@ -145,9 +145,9 @@ public class HarvestRecordEntityTests
         var result = HarvestRecord.Create(
             Guid.NewGuid(),
             Guid.NewGuid(),
-            UnitId,
+            _unitId,
             "KG",
-            HarvestDate,
+            _harvestDate,
             enteredQuantity: 100m,
             cropSeason: null!);
 
@@ -162,9 +162,9 @@ public class HarvestRecordEntityTests
         var result = HarvestRecord.Create(
             Guid.NewGuid(), // different ID
             zone.Id,
-            UnitId,
+            _unitId,
             "KG",
-            HarvestDate,
+            _harvestDate,
             enteredQuantity: 100m,
             cropSeason: season);
 
@@ -180,9 +180,9 @@ public class HarvestRecordEntityTests
         var result = HarvestRecord.Create(
             season.Id,
             differentZoneId,
-            UnitId,
+            _unitId,
             "KG",
-            HarvestDate,
+            _harvestDate,
             enteredQuantity: 100m,
             cropSeason: season);
 
@@ -200,9 +200,9 @@ public class HarvestRecordEntityTests
         var result = HarvestRecord.Create(
             season.Id,
             zone.Id,
-            UnitId,
+            _unitId,
             "KG",
-            HarvestDate,
+            _harvestDate,
             enteredQuantity: 100m,
             cropSeason: season,
             gradeBreakdowns: [(otherGrade, 50m)]);
@@ -221,9 +221,9 @@ public class HarvestRecordEntityTests
         var result = HarvestRecord.Create(
             season.Id,
             zone.Id,
-            UnitId,
+            _unitId,
             "KG",
-            HarvestDate,
+            _harvestDate,
             enteredQuantity: 100m,
             cropSeason: season,
             gradeBreakdowns: [(otherVarietyGrade, 50m)]);
@@ -236,15 +236,15 @@ public class HarvestRecordEntityTests
     public void Create_ClosedSeason_ShouldReturnSeasonClosed()
     {
         var (_, _, zone, season) = CreateValidCropSeasonContext();
-        var closeResult = season.CloseSeason(HarvestDate, allTasksFinishedOrCancelled: true);
+        var closeResult = season.CloseSeason(_harvestDate, allTasksFinishedOrCancelled: true);
         Assert.That(closeResult.IsSuccess, Is.True);
 
         var result = HarvestRecord.Create(
             season.Id,
             zone.Id,
-            UnitId,
+            _unitId,
             "KG",
-            HarvestDate,
+            _harvestDate,
             enteredQuantity: 100m,
             cropSeason: season);
 
@@ -260,15 +260,15 @@ public class HarvestRecordEntityTests
         var record = HarvestRecord.Create(
             season.Id,
             zone.Id,
-            UnitId,
+            _unitId,
             "KG",
-            HarvestDate,
+            _harvestDate,
             enteredQuantity: 100m,
             cropSeason: season,
             gradeBreakdowns: [(grade, 80m)]).Value;
 
         var result = record.Correct(
-            UnitId,
+            _unitId,
             "KG",
             enteredQuantity: 120m,
             estimatedDiscardedQuantity: 10m,
@@ -289,9 +289,9 @@ public class HarvestRecordEntityTests
         var record = HarvestRecord.Create(
             season.Id,
             zone.Id,
-            UnitId,
+            _unitId,
             "KG",
-            HarvestDate,
+            _harvestDate,
             enteredQuantity: 100m,
             cropSeason: season,
             gradeBreakdowns: [(activeGrade, 80m)]).Value;
@@ -302,7 +302,7 @@ public class HarvestRecordEntityTests
         newRetiredGrade.Retire();
 
         var rejectNewRetiredResult = record.Correct(
-            UnitId,
+            _unitId,
             "KG",
             enteredQuantity: 100m,
             estimatedDiscardedQuantity: null,
@@ -314,7 +314,7 @@ public class HarvestRecordEntityTests
         Assert.That(rejectNewRetiredResult.Error.Code, Is.EqualTo(HarvestRecordErrors.RetiredGradeNotAllowedForNewSelectionCode));
 
         var allowExistingRetiredResult = record.Correct(
-            UnitId,
+            _unitId,
             "KG",
             enteredQuantity: 100m,
             estimatedDiscardedQuantity: null,
@@ -337,9 +337,9 @@ public class HarvestRecordEntityTests
         var record = HarvestRecord.Create(
             season.Id,
             zone.Id,
-            UnitId,
+            _unitId,
             "KG",
-            HarvestDate,
+            _harvestDate,
             enteredQuantity: 100m,
             cropSeason: season,
             estimatedDiscardedQuantity: 10m,
@@ -347,7 +347,7 @@ public class HarvestRecordEntityTests
 
         // Perform valid correction: modify grade1, remove grade2, add grade3
         var correctResult = record.Correct(
-            UnitId,
+            _unitId,
             "KG",
             enteredQuantity: 110m,
             estimatedDiscardedQuantity: 5m,
@@ -376,7 +376,7 @@ public class HarvestRecordEntityTests
 
         // Now attempt an invalid correction: should fail and preserve state
         var invalidResult = record.Correct(
-            UnitId,
+            _unitId,
             "KG",
             enteredQuantity: 110m,
             estimatedDiscardedQuantity: 5m,
@@ -402,9 +402,9 @@ public class HarvestRecordEntityTests
         var minResult = HarvestRecord.Create(
             season.Id,
             zone.Id,
-            UnitId,
+            _unitId,
             "KG",
-            HarvestDate,
+            _harvestDate,
             enteredQuantity: 0.0001m,
             cropSeason: season,
             estimatedDiscardedQuantity: null,
@@ -417,9 +417,9 @@ public class HarvestRecordEntityTests
         var taResult = HarvestRecord.Create(
             season.Id,
             zone.Id,
-            UnitId,
+            _unitId,
             "TA",
-            HarvestDate,
+            _harvestDate,
             enteredQuantity: 1m,
             cropSeason: season,
             estimatedDiscardedQuantity: null,
@@ -432,9 +432,9 @@ public class HarvestRecordEntityTests
         var minTanResult = HarvestRecord.Create(
             season.Id,
             zone.Id,
-            UnitId,
+            _unitId,
             "TAN",
-            HarvestDate,
+            _harvestDate,
             enteredQuantity: 0.0001m,
             cropSeason: season,
             estimatedDiscardedQuantity: null,
@@ -447,9 +447,9 @@ public class HarvestRecordEntityTests
         var maxKgResult = HarvestRecord.Create(
             season.Id,
             zone.Id,
-            UnitId,
+            _unitId,
             "KG",
-            HarvestDate,
+            _harvestDate,
             enteredQuantity: 99_999_999_999_999.9999m,
             cropSeason: season,
             estimatedDiscardedQuantity: null,
@@ -462,9 +462,9 @@ public class HarvestRecordEntityTests
         var maxTaResult = HarvestRecord.Create(
             season.Id,
             zone.Id,
-            UnitId,
+            _unitId,
             "TA",
-            HarvestDate,
+            _harvestDate,
             enteredQuantity: 999_999_999_999.9999m,
             cropSeason: season,
             estimatedDiscardedQuantity: null,
@@ -477,9 +477,9 @@ public class HarvestRecordEntityTests
         var maxTanResult = HarvestRecord.Create(
             season.Id,
             zone.Id,
-            UnitId,
+            _unitId,
             "TAN",
-            HarvestDate,
+            _harvestDate,
             enteredQuantity: 99_999_999_999.9999m,
             cropSeason: season,
             estimatedDiscardedQuantity: null,
@@ -497,73 +497,73 @@ public class HarvestRecordEntityTests
 
         // 1. EnteredQuantity = decimal.MaxValue
         var failDecimalMax = HarvestRecord.Create(
-            season.Id, zone.Id, UnitId, "KG", HarvestDate, decimal.MaxValue, season);
+            season.Id, zone.Id, _unitId, "KG", _harvestDate, decimal.MaxValue, season);
         Assert.That(failDecimalMax.IsFailure, Is.True);
         Assert.That(failDecimalMax.Error.Code, Is.EqualTo(HarvestRecordErrors.EnteredQuantityExceedsAllowedRangeCode));
 
         // 2. EnteredQuantity exceeds allowed range for KG
         var failRangeKg = HarvestRecord.Create(
-            season.Id, zone.Id, UnitId, "KG", HarvestDate, 100_000_000_000_000m, season);
+            season.Id, zone.Id, _unitId, "KG", _harvestDate, 100_000_000_000_000m, season);
         Assert.That(failRangeKg.IsFailure, Is.True);
         Assert.That(failRangeKg.Error.Code, Is.EqualTo(HarvestRecordErrors.EnteredQuantityExceedsAllowedRangeCode));
 
         // 3. EnteredQuantity overflow on TAN conversion
         var failOverflowTan = HarvestRecord.Create(
-            season.Id, zone.Id, UnitId, "TAN", HarvestDate, 100_000_000_000m, season);
+            season.Id, zone.Id, _unitId, "TAN", _harvestDate, 100_000_000_000m, season);
         Assert.That(failOverflowTan.IsFailure, Is.True);
         Assert.That(failOverflowTan.Error.Code, Is.EqualTo(HarvestRecordErrors.NormalizedQuantityOverflowCode));
 
         // 4. EnteredQuantity scale > 4
         var failScale = HarvestRecord.Create(
-            season.Id, zone.Id, UnitId, "KG", HarvestDate, 10.12345m, season);
+            season.Id, zone.Id, _unitId, "KG", _harvestDate, 10.12345m, season);
         Assert.That(failScale.IsFailure, Is.True);
         Assert.That(failScale.Error.Code, Is.EqualTo(HarvestRecordErrors.EnteredQuantityScaleExceededCode));
 
         // 5. EnteredQuantity <= 0
         var failNonPos = HarvestRecord.Create(
-            season.Id, zone.Id, UnitId, "KG", HarvestDate, -5m, season);
+            season.Id, zone.Id, _unitId, "KG", _harvestDate, -5m, season);
         Assert.That(failNonPos.IsFailure, Is.True);
         Assert.That(failNonPos.Error.Code, Is.EqualTo(HarvestRecordErrors.EnteredQuantityMustBePositiveCode));
 
         // 6. DiscardedQuantity negative
         var failDiscNeg = HarvestRecord.Create(
-            season.Id, zone.Id, UnitId, "KG", HarvestDate, 100m, season, estimatedDiscardedQuantity: -1m);
+            season.Id, zone.Id, _unitId, "KG", _harvestDate, 100m, season, estimatedDiscardedQuantity: -1m);
         Assert.That(failDiscNeg.IsFailure, Is.True);
         Assert.That(failDiscNeg.Error.Code, Is.EqualTo(HarvestRecordErrors.DiscardedQuantityMustBeNonNegativeCode));
 
         // 7. DiscardedQuantity scale > 4
         var failDiscScale = HarvestRecord.Create(
-            season.Id, zone.Id, UnitId, "KG", HarvestDate, 100m, season, estimatedDiscardedQuantity: 5.12345m);
+            season.Id, zone.Id, _unitId, "KG", _harvestDate, 100m, season, estimatedDiscardedQuantity: 5.12345m);
         Assert.That(failDiscScale.IsFailure, Is.True);
         Assert.That(failDiscScale.Error.Code, Is.EqualTo(HarvestRecordErrors.DiscardedQuantityScaleExceededCode));
 
         // 8. DiscardedQuantity exceeds allowed range
         var failDiscRange = HarvestRecord.Create(
-            season.Id, zone.Id, UnitId, "KG", HarvestDate, 100m, season, estimatedDiscardedQuantity: 100_000_000_000_000m);
+            season.Id, zone.Id, _unitId, "KG", _harvestDate, 100m, season, estimatedDiscardedQuantity: 100_000_000_000_000m);
         Assert.That(failDiscRange.IsFailure, Is.True);
         Assert.That(failDiscRange.Error.Code, Is.EqualTo(HarvestRecordErrors.DiscardedQuantityExceedsAllowedRangeCode));
 
         // 9. Grade quantity <= 0
         var failGradeZero = HarvestRecord.Create(
-            season.Id, zone.Id, UnitId, "KG", HarvestDate, 100m, season, gradeBreakdowns: [(grade, 0m)]);
+            season.Id, zone.Id, _unitId, "KG", _harvestDate, 100m, season, gradeBreakdowns: [(grade, 0m)]);
         Assert.That(failGradeZero.IsFailure, Is.True);
         Assert.That(failGradeZero.Error.Code, Is.EqualTo(HarvestRecordErrors.GradeQuantityMustBePositiveCode));
 
         // 10. Grade quantity scale > 4
         var failGradeScale = HarvestRecord.Create(
-            season.Id, zone.Id, UnitId, "KG", HarvestDate, 100m, season, gradeBreakdowns: [(grade, 50.12345m)]);
+            season.Id, zone.Id, _unitId, "KG", _harvestDate, 100m, season, gradeBreakdowns: [(grade, 50.12345m)]);
         Assert.That(failGradeScale.IsFailure, Is.True);
         Assert.That(failGradeScale.Error.Code, Is.EqualTo(HarvestRecordErrors.GradeQuantityScaleExceededCode));
 
         // 11. Grade quantity exceeds allowed range
         var failGradeRange = HarvestRecord.Create(
-            season.Id, zone.Id, UnitId, "KG", HarvestDate, 100m, season, gradeBreakdowns: [(grade, 100_000_000_000_000m)]);
+            season.Id, zone.Id, _unitId, "KG", _harvestDate, 100m, season, gradeBreakdowns: [(grade, 100_000_000_000_000m)]);
         Assert.That(failGradeRange.IsFailure, Is.True);
         Assert.That(failGradeRange.Error.Code, Is.EqualTo(HarvestRecordErrors.GradeQuantityExceedsAllowedRangeCode));
 
         // 12. Grade sum exceeds total harvested
         var failGradeExceed = HarvestRecord.Create(
-            season.Id, zone.Id, UnitId, "KG", HarvestDate, 100m, season, gradeBreakdowns: [(grade, 110m)]);
+            season.Id, zone.Id, _unitId, "KG", _harvestDate, 100m, season, gradeBreakdowns: [(grade, 110m)]);
         Assert.That(failGradeExceed.IsFailure, Is.True);
         Assert.That(failGradeExceed.Error.Code, Is.EqualTo(HarvestRecordErrors.ExceedsTotalHarvestedCode));
     }
@@ -577,9 +577,9 @@ public class HarvestRecordEntityTests
         var record = HarvestRecord.Create(
             season.Id,
             zone.Id,
-            UnitId,
+            _unitId,
             "KG",
-            HarvestDate,
+            _harvestDate,
             enteredQuantity: 100m,
             cropSeason: season,
             estimatedDiscardedQuantity: 10m,
@@ -599,73 +599,73 @@ public class HarvestRecordEntityTests
         }
 
         // 1. EnteredQuantity decimal.MaxValue
-        var failMax = record.Correct(UnitId, "KG", decimal.MaxValue, 10m, [(grade, 80m)], "Reason", season);
+        var failMax = record.Correct(_unitId, "KG", decimal.MaxValue, 10m, [(grade, 80m)], "Reason", season);
         Assert.That(failMax.IsFailure, Is.True);
         Assert.That(failMax.Error.Code, Is.EqualTo(HarvestRecordErrors.EnteredQuantityExceedsAllowedRangeCode));
         AssertRecordStatePreserved();
 
         // 2. EnteredQuantity exceeds range
-        var failRange = record.Correct(UnitId, "KG", 100_000_000_000_000m, 10m, [(grade, 80m)], "Reason", season);
+        var failRange = record.Correct(_unitId, "KG", 100_000_000_000_000m, 10m, [(grade, 80m)], "Reason", season);
         Assert.That(failRange.IsFailure, Is.True);
         Assert.That(failRange.Error.Code, Is.EqualTo(HarvestRecordErrors.EnteredQuantityExceedsAllowedRangeCode));
         AssertRecordStatePreserved();
 
         // 3. EnteredQuantity overflow on TAN
-        var failTanOverflow = record.Correct(UnitId, "TAN", 100_000_000_000m, 10m, [(grade, 80m)], "Reason", season);
+        var failTanOverflow = record.Correct(_unitId, "TAN", 100_000_000_000m, 10m, [(grade, 80m)], "Reason", season);
         Assert.That(failTanOverflow.IsFailure, Is.True);
         Assert.That(failTanOverflow.Error.Code, Is.EqualTo(HarvestRecordErrors.NormalizedQuantityOverflowCode));
         AssertRecordStatePreserved();
 
         // 4. EnteredQuantity scale > 4
-        var failScale = record.Correct(UnitId, "KG", 100.12345m, 10m, [(grade, 80m)], "Reason", season);
+        var failScale = record.Correct(_unitId, "KG", 100.12345m, 10m, [(grade, 80m)], "Reason", season);
         Assert.That(failScale.IsFailure, Is.True);
         Assert.That(failScale.Error.Code, Is.EqualTo(HarvestRecordErrors.EnteredQuantityScaleExceededCode));
         AssertRecordStatePreserved();
 
         // 5. EnteredQuantity <= 0
-        var failNonPos = record.Correct(UnitId, "KG", -5m, 10m, [(grade, 80m)], "Reason", season);
+        var failNonPos = record.Correct(_unitId, "KG", -5m, 10m, [(grade, 80m)], "Reason", season);
         Assert.That(failNonPos.IsFailure, Is.True);
         Assert.That(failNonPos.Error.Code, Is.EqualTo(HarvestRecordErrors.EnteredQuantityMustBePositiveCode));
         AssertRecordStatePreserved();
 
         // 6. DiscardedQuantity negative
-        var failDiscNeg = record.Correct(UnitId, "KG", 100m, -1m, [(grade, 80m)], "Reason", season);
+        var failDiscNeg = record.Correct(_unitId, "KG", 100m, -1m, [(grade, 80m)], "Reason", season);
         Assert.That(failDiscNeg.IsFailure, Is.True);
         Assert.That(failDiscNeg.Error.Code, Is.EqualTo(HarvestRecordErrors.DiscardedQuantityMustBeNonNegativeCode));
         AssertRecordStatePreserved();
 
         // 7. DiscardedQuantity scale > 4
-        var failDiscScale = record.Correct(UnitId, "KG", 100m, 10.12345m, [(grade, 80m)], "Reason", season);
+        var failDiscScale = record.Correct(_unitId, "KG", 100m, 10.12345m, [(grade, 80m)], "Reason", season);
         Assert.That(failDiscScale.IsFailure, Is.True);
         Assert.That(failDiscScale.Error.Code, Is.EqualTo(HarvestRecordErrors.DiscardedQuantityScaleExceededCode));
         AssertRecordStatePreserved();
 
         // 8. DiscardedQuantity exceeds range
-        var failDiscRange = record.Correct(UnitId, "KG", 100m, 100_000_000_000_000m, [(grade, 80m)], "Reason", season);
+        var failDiscRange = record.Correct(_unitId, "KG", 100m, 100_000_000_000_000m, [(grade, 80m)], "Reason", season);
         Assert.That(failDiscRange.IsFailure, Is.True);
         Assert.That(failDiscRange.Error.Code, Is.EqualTo(HarvestRecordErrors.DiscardedQuantityExceedsAllowedRangeCode));
         AssertRecordStatePreserved();
 
         // 9. Grade quantity <= 0
-        var failGradeZero = record.Correct(UnitId, "KG", 100m, 10m, [(grade, 0m)], "Reason", season);
+        var failGradeZero = record.Correct(_unitId, "KG", 100m, 10m, [(grade, 0m)], "Reason", season);
         Assert.That(failGradeZero.IsFailure, Is.True);
         Assert.That(failGradeZero.Error.Code, Is.EqualTo(HarvestRecordErrors.GradeQuantityMustBePositiveCode));
         AssertRecordStatePreserved();
 
         // 10. Grade quantity scale > 4
-        var failGradeScale = record.Correct(UnitId, "KG", 100m, 10m, [(grade, 80.12345m)], "Reason", season);
+        var failGradeScale = record.Correct(_unitId, "KG", 100m, 10m, [(grade, 80.12345m)], "Reason", season);
         Assert.That(failGradeScale.IsFailure, Is.True);
         Assert.That(failGradeScale.Error.Code, Is.EqualTo(HarvestRecordErrors.GradeQuantityScaleExceededCode));
         AssertRecordStatePreserved();
 
         // 11. Grade quantity exceeds range
-        var failGradeRange = record.Correct(UnitId, "KG", 100m, 10m, [(grade, 100_000_000_000_000m)], "Reason", season);
+        var failGradeRange = record.Correct(_unitId, "KG", 100m, 10m, [(grade, 100_000_000_000_000m)], "Reason", season);
         Assert.That(failGradeRange.IsFailure, Is.True);
         Assert.That(failGradeRange.Error.Code, Is.EqualTo(HarvestRecordErrors.GradeQuantityExceedsAllowedRangeCode));
         AssertRecordStatePreserved();
 
         // 12. Total grades + discarded exceeds total harvested
-        var failTotalExceed = record.Correct(UnitId, "KG", 100m, 10m, [(grade, 95m)], "Reason", season);
+        var failTotalExceed = record.Correct(_unitId, "KG", 100m, 10m, [(grade, 95m)], "Reason", season);
         Assert.That(failTotalExceed.IsFailure, Is.True);
         Assert.That(failTotalExceed.Error.Code, Is.EqualTo(HarvestRecordErrors.ExceedsTotalHarvestedCode));
         AssertRecordStatePreserved();
@@ -680,9 +680,9 @@ public class HarvestRecordEntityTests
         var record = HarvestRecord.Create(
             season.Id,
             zone.Id,
-            UnitId,
+            _unitId,
             "KG",
-            HarvestDate,
+            _harvestDate,
             enteredQuantity: 100m,
             cropSeason: season,
             estimatedDiscardedQuantity: null,
@@ -690,7 +690,7 @@ public class HarvestRecordEntityTests
 
         // First correction: 100 -> 110 (grade 80 -> 90)
         var result1 = record.Correct(
-            UnitId,
+            _unitId,
             "KG",
             110m,
             null,
@@ -702,7 +702,7 @@ public class HarvestRecordEntityTests
 
         // Second correction: 110 -> 125 (grade 90 -> 100)
         var result2 = record.Correct(
-            UnitId,
+            _unitId,
             "KG",
             125m,
             null,
@@ -746,16 +746,16 @@ public class HarvestRecordEntityTests
         var record = HarvestRecord.Create(
             season.Id,
             zone.Id,
-            UnitId,
+            _unitId,
             "KG",
-            HarvestDate,
+            _harvestDate,
             enteredQuantity: 100m,
             cropSeason: season,
             estimatedDiscardedQuantity: 10m,
             gradeBreakdowns: [(grade, 80m)]).Value;
 
         // 1. Fail: Empty correction reason
-        var failReason = record.Correct(UnitId, "KG", 120m, 10m, [(grade, 80m)], "", season);
+        var failReason = record.Correct(_unitId, "KG", 120m, 10m, [(grade, 80m)], "", season);
         Assert.That(failReason.IsFailure, Is.True);
 
         // 2. Fail: MeasurementUnitId empty
@@ -764,7 +764,7 @@ public class HarvestRecordEntityTests
 
         // 3. Fail: CropSeason mismatch
         var (_, _, _, otherSeason) = CreateValidCropSeasonContext();
-        var failSeason = record.Correct(UnitId, "KG", 120m, 10m, [(grade, 80m)], "Reason", otherSeason);
+        var failSeason = record.Correct(_unitId, "KG", 120m, 10m, [(grade, 80m)], "Reason", otherSeason);
         Assert.That(failSeason.IsFailure, Is.True);
 
         // Assert all record state is strictly preserved
@@ -787,22 +787,22 @@ public class HarvestRecordEntityTests
         var record = HarvestRecord.Create(
             season.Id,
             zone.Id,
-            UnitId,
+            _unitId,
             "KG",
-            HarvestDate,
+            _harvestDate,
             enteredQuantity: 100m,
             cropSeason: season,
             estimatedDiscardedQuantity: null,
             gradeBreakdowns: [(grade, 80m)]).Value;
 
         // Close season and assert prerequisite
-        var closeResult = season.CloseSeason(HarvestDate, allTasksFinishedOrCancelled: true);
+        var closeResult = season.CloseSeason(_harvestDate, allTasksFinishedOrCancelled: true);
         Assert.That(closeResult.IsSuccess, Is.True, "Season close prerequisite must succeed.");
         Assert.That(season.Status, Is.EqualTo(CropSeasonStatus.Closed), "Season status must be Closed.");
 
         // Correct on closed season with reason must succeed
         var result = record.Correct(
-            UnitId,
+            _unitId,
             "KG",
             120m,
             null,

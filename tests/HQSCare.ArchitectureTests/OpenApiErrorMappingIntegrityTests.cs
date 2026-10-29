@@ -18,14 +18,14 @@ namespace HQSCare.ArchitectureTests;
 [TestFixture]
 public class OpenApiErrorMappingIntegrityTests
 {
-    private static readonly JsonSerializerOptions SerializerOptions = new()
+    private static readonly JsonSerializerOptions _serializerOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase
     };
 
-    private static readonly string[] ExpectedContentNegotiationProfile = ["common-content-negotiation"];
+    private static readonly string[] _expectedContentNegotiationProfile = ["common-content-negotiation"];
 
-    private static readonly IReadOnlyList<ControllerActionDescriptor> DiscoveredActionDescriptors = DiscoverControllerActionDescriptors();
+    private static readonly IReadOnlyList<ControllerActionDescriptor> _discoveredActionDescriptors = DiscoverControllerActionDescriptors();
 
     private static List<ControllerActionDescriptor> DiscoverControllerActionDescriptors()
     {
@@ -43,7 +43,7 @@ public class OpenApiErrorMappingIntegrityTests
             .ToList();
     }
 
-    private static readonly Dictionary<string, ExpectedOperationSpec> AuthoritativeExpectedErrorMatrix = new()
+    private static readonly Dictionary<string, ExpectedOperationSpec> _authoritativeExpectedErrorMatrix = new()
     {
         ["Users_CreateOrchardOwner"] = new ExpectedOperationSpec
         {
@@ -600,7 +600,7 @@ public class OpenApiErrorMappingIntegrityTests
 
         Assert.That(registry.Mappings, Has.Count.EqualTo(14), "Registry must contain exactly 14 mapped operations.");
 
-        foreach (var (opId, spec) in AuthoritativeExpectedErrorMatrix)
+        foreach (var (opId, spec) in _authoritativeExpectedErrorMatrix)
         {
             var mapping = registry.FindMapping(spec.ControllerType, spec.ActionMethodName);
             Assert.That(mapping, Is.Not.Null, $"Mapping for operation '{opId}' must be registered.");
@@ -612,7 +612,7 @@ public class OpenApiErrorMappingIntegrityTests
     [Test]
     public void ActionLinkage_AllControllerActions_MustMatchRegistryAndOracleBidirectionally()
     {
-        var discoveredActions = DiscoveredActionDescriptors;
+        var discoveredActions = _discoveredActionDescriptors;
 
         Assert.That(discoveredActions, Has.Count.EqualTo(14),
             "Exactly 14 API controller actions must be discovered via MVC application model.");
@@ -648,7 +648,7 @@ public class OpenApiErrorMappingIntegrityTests
     [Test]
     public void EffectiveMapping_MustMatchAuthoritativeOracle()
     {
-        VerifyRegistryAgainstOracle(OpenApiErrorMappingRegistry.Instance.Mappings, AuthoritativeExpectedErrorMatrix);
+        VerifyRegistryAgainstOracle(OpenApiErrorMappingRegistry.Instance.Mappings, _authoritativeExpectedErrorMatrix);
     }
 
     [Test]
@@ -656,7 +656,7 @@ public class OpenApiErrorMappingIntegrityTests
     {
         var registry = OpenApiErrorMappingRegistry.Instance;
 
-        var bodyOps = AuthoritativeExpectedErrorMatrix
+        var bodyOps = _authoritativeExpectedErrorMatrix
             .Where(x => x.Value.HasRequestBody)
             .ToList();
 
@@ -676,7 +676,7 @@ public class OpenApiErrorMappingIntegrityTests
     [Test]
     public void TransformerOutput_MustSynthesize415AndInjectExtensions()
     {
-        var cad = DiscoveredActionDescriptors.First(d =>
+        var cad = _discoveredActionDescriptors.First(d =>
             d.ControllerTypeInfo.AsType() == typeof(AuthController) && d.MethodInfo.Name == nameof(AuthController.LoginAsync));
 
         var operation = new OpenApiOperation
@@ -710,15 +710,15 @@ public class OpenApiErrorMappingIntegrityTests
         Assert.That(response415.Extensions!.TryGetValue("x-applied-profiles", out var extProfiles415), Is.True);
 
         var codesNode415 = ((JsonNodeExtension)extCodes415!).Node;
-        var serializedCodes415 = JsonSerializer.Deserialize<List<OperationErrorCodeItem>>(codesNode415!.ToJsonString(), SerializerOptions)!;
+        var serializedCodes415 = JsonSerializer.Deserialize<List<OperationErrorCodeItem>>(codesNode415!.ToJsonString(), _serializerOptions)!;
         Assert.That(serializedCodes415, Has.Count.EqualTo(1));
         Assert.That(serializedCodes415[0].Code, Is.EqualTo("Common.UnsupportedMediaType"));
         Assert.That(serializedCodes415[0].Location, Is.EqualTo("errorCode"));
         Assert.That(serializedCodes415[0].Source, Is.EqualTo("profile"));
 
         var profilesNode415 = ((JsonNodeExtension)extProfiles415!).Node;
-        var serializedProfiles415 = JsonSerializer.Deserialize<List<string>>(profilesNode415!.ToJsonString(), SerializerOptions)!;
-        Assert.That(serializedProfiles415, Is.EquivalentTo(ExpectedContentNegotiationProfile));
+        var serializedProfiles415 = JsonSerializer.Deserialize<List<string>>(profilesNode415!.ToJsonString(), _serializerOptions)!;
+        Assert.That(serializedProfiles415, Is.EquivalentTo(_expectedContentNegotiationProfile));
 
         // 2. Verify 400 response has extensions and error codes
         Assert.That(operation.Responses!.ContainsKey("400"), Is.True);
@@ -737,11 +737,11 @@ public class OpenApiErrorMappingIntegrityTests
         Assert.That(response400.Extensions!.ContainsKey("x-applied-profiles"), Is.True);
 
         var codesNode400 = ((JsonNodeExtension)response400.Extensions!["x-error-codes"]!).Node;
-        var serializedCodes400 = JsonSerializer.Deserialize<List<OperationErrorCodeItem>>(codesNode400!.ToJsonString(), SerializerOptions)!;
+        var serializedCodes400 = JsonSerializer.Deserialize<List<OperationErrorCodeItem>>(codesNode400!.ToJsonString(), _serializerOptions)!;
         Assert.That(serializedCodes400.Any(c => c.Code == UserValidationCodes.UsernameRequired), Is.True);
 
         var profilesNode400 = ((JsonNodeExtension)response400.Extensions!["x-applied-profiles"]!).Node;
-        var serializedProfiles400 = JsonSerializer.Deserialize<List<string>>(profilesNode400!.ToJsonString(), SerializerOptions)!;
+        var serializedProfiles400 = JsonSerializer.Deserialize<List<string>>(profilesNode400!.ToJsonString(), _serializerOptions)!;
         Assert.That(serializedProfiles400, Does.Contain("common-model-binding-body"));
         Assert.That(serializedProfiles400, Does.Contain("common-validation-behaviour"));
     }
@@ -749,7 +749,7 @@ public class OpenApiErrorMappingIntegrityTests
     [Test]
     public void TransformerOutput_WhenOperationIdNullOrEmpty_MustThrow()
     {
-        var cad = DiscoveredActionDescriptors.First(d =>
+        var cad = _discoveredActionDescriptors.First(d =>
             d.ControllerTypeInfo.AsType() == typeof(AuthController) && d.MethodInfo.Name == nameof(AuthController.LoginAsync));
 
         var opNull = new OpenApiOperation { OperationId = null };
@@ -766,7 +766,7 @@ public class OpenApiErrorMappingIntegrityTests
     [Test]
     public void TransformerOutput_WhenOperationIdMismatched_MustThrow()
     {
-        var cad = DiscoveredActionDescriptors.First(d =>
+        var cad = _discoveredActionDescriptors.First(d =>
             d.ControllerTypeInfo.AsType() == typeof(AuthController) && d.MethodInfo.Name == nameof(AuthController.LoginAsync));
 
         var operation = new OpenApiOperation
@@ -782,7 +782,7 @@ public class OpenApiErrorMappingIntegrityTests
     [Test]
     public void TransformerOutput_WhenActionNameMismatched_MustThrow()
     {
-        var realCad = DiscoveredActionDescriptors.First(d =>
+        var realCad = _discoveredActionDescriptors.First(d =>
             d.ControllerTypeInfo.AsType() == typeof(AuthController) && d.MethodInfo.Name == nameof(AuthController.LoginAsync));
 
         var cad = new ControllerActionDescriptor
@@ -850,7 +850,7 @@ public class OpenApiErrorMappingIntegrityTests
             }
 
             // 5. Direct Transformer Output Verification (Two-way check on actual serialized extensions & responses)
-            var cad = DiscoveredActionDescriptors.FirstOrDefault(d =>
+            var cad = _discoveredActionDescriptors.FirstOrDefault(d =>
                 d.ControllerTypeInfo.AsType() == spec.ControllerType && d.MethodInfo.Name == spec.ActionMethodName);
             Assert.That(cad, Is.Not.Null,
                 $"Missing MVC controller action descriptor for operation '{opId}' ({spec.ControllerType.Name}.{spec.ActionMethodName}).");
@@ -891,7 +891,7 @@ public class OpenApiErrorMappingIntegrityTests
                 Assert.That(resp.Extensions!.TryGetValue("x-error-codes", out var extCodes), Is.True,
                     $"Transformer output response {statusCode} for operation '{opId}' missing x-error-codes.");
                 var codesNode = ((JsonNodeExtension)extCodes!).Node;
-                var outputCodeItems = JsonSerializer.Deserialize<List<OperationErrorCodeItem>>(codesNode!.ToJsonString(), SerializerOptions)!;
+                var outputCodeItems = JsonSerializer.Deserialize<List<OperationErrorCodeItem>>(codesNode!.ToJsonString(), _serializerOptions)!;
                 var outputTuples = outputCodeItems.Select(c => (c.Code, c.Location)).ToList();
                 Assert.That(outputTuples, Is.EquivalentTo(expectedErrors),
                     $"Transformer output x-error-codes tuples for operation '{opId}' status {statusCode} mismatch.");
@@ -900,7 +900,7 @@ public class OpenApiErrorMappingIntegrityTests
                 Assert.That(resp.Extensions!.TryGetValue("x-applied-profiles", out var extProfiles), Is.True,
                     $"Transformer output response {statusCode} for operation '{opId}' missing x-applied-profiles.");
                 var profilesNode = ((JsonNodeExtension)extProfiles!).Node;
-                var outputProfiles = JsonSerializer.Deserialize<List<string>>(profilesNode!.ToJsonString(), SerializerOptions)!;
+                var outputProfiles = JsonSerializer.Deserialize<List<string>>(profilesNode!.ToJsonString(), _serializerOptions)!;
                 var expectedProfilesForStatus = spec.Profiles
                     .Where(pName => profiles.TryGetValue(pName, out var p) && (p.HttpStatus == statusCode || p.Codes.Any(c => c.DefaultHttpStatus == statusCode)))
                     .Distinct()
@@ -933,7 +933,7 @@ public class OpenApiErrorMappingIntegrityTests
         }
         mutated[(typeof(AuthController), nameof(AuthController.LoginAsync))] = def;
 
-        Assert.That(() => VerifyRegistryAgainstOracle(mutated, AuthoritativeExpectedErrorMatrix),
+        Assert.That(() => VerifyRegistryAgainstOracle(mutated, _authoritativeExpectedErrorMatrix),
             Throws.InstanceOf<AssertionException>(),
             "Gate must fail when User.Username.Required is missing from Auth_Login status 400.");
     }
@@ -948,7 +948,7 @@ public class OpenApiErrorMappingIntegrityTests
         def.AddOperationError(StatusCodes.Status400BadRequest, UserErrors.NotFoundCode, ErrorPayloadLocation.ErrorCode, string.Empty);
         mutated[(typeof(AccountController), nameof(AccountController.GetMyProfileAsync))] = def;
 
-        Assert.That(() => VerifyRegistryAgainstOracle(mutated, AuthoritativeExpectedErrorMatrix),
+        Assert.That(() => VerifyRegistryAgainstOracle(mutated, _authoritativeExpectedErrorMatrix),
             Throws.InstanceOf<AssertionException>(),
             "Gate must fail when an error code is mapped to the wrong status code.");
     }
@@ -977,7 +977,7 @@ public class OpenApiErrorMappingIntegrityTests
         }
         mutated[(typeof(AuthController), nameof(AuthController.LoginAsync))] = def;
 
-        Assert.That(() => VerifyRegistryAgainstOracle(mutated, AuthoritativeExpectedErrorMatrix),
+        Assert.That(() => VerifyRegistryAgainstOracle(mutated, _authoritativeExpectedErrorMatrix),
             Throws.InstanceOf<AssertionException>(),
             "Gate must fail when User.Password.Required has the wrong payload location.");
     }
@@ -999,7 +999,7 @@ public class OpenApiErrorMappingIntegrityTests
         }
         mutated[(typeof(AuthController), nameof(AuthController.LoginAsync))] = def;
 
-        Assert.That(() => VerifyRegistryAgainstOracle(mutated, AuthoritativeExpectedErrorMatrix),
+        Assert.That(() => VerifyRegistryAgainstOracle(mutated, _authoritativeExpectedErrorMatrix),
             Throws.InstanceOf<AssertionException>(),
             "Gate must fail when common-content-negotiation profile is omitted from Auth_Login.");
     }
@@ -1011,7 +1011,7 @@ public class OpenApiErrorMappingIntegrityTests
         var profileMapping = mutated[(typeof(AccountController), nameof(AccountController.GetMyProfileAsync))];
         profileMapping.ApplyProfile("common-rate-limiting"); // Extra unexpected profile!
 
-        Assert.That(() => VerifyRegistryAgainstOracle(mutated, AuthoritativeExpectedErrorMatrix),
+        Assert.That(() => VerifyRegistryAgainstOracle(mutated, _authoritativeExpectedErrorMatrix),
             Throws.InstanceOf<AssertionException>(),
             "Gate must fail when an unexpected profile is added.");
     }

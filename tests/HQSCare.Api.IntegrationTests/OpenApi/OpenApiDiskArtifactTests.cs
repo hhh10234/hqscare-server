@@ -10,7 +10,7 @@ namespace HQSCare.Api.IntegrationTests.OpenApi;
 [TestFixture]
 public class OpenApiDiskArtifactTests
 {
-    private static readonly string[] Expected77Codes =
+    private static readonly string[] _expected77Codes =
     [
         // Domain - Baseline (13)
         "User.NotFound",
@@ -98,7 +98,7 @@ public class OpenApiDiskArtifactTests
         "Common.TooManyRequests"
     ];
 
-    private static readonly string[] ExpectedProfiles =
+    private static readonly string[] _expectedProfiles =
     [
         "common-model-binding-body",
         "common-model-binding-query",
@@ -113,7 +113,7 @@ public class OpenApiDiskArtifactTests
         "global-unhandled-exception"
     ];
 
-    private static readonly Dictionary<string, (string Method, string Path, bool HasBody)> Expected11Operations = new(StringComparer.Ordinal)
+    private static readonly Dictionary<string, (string Method, string Path, bool HasBody)> _expected11Operations = new(StringComparer.Ordinal)
     {
         ["Users_CreateOrchardOwner"] = ("post", "/api/users/orchard-owners", true),
         ["Auth_Login"] = ("post", "/api/auth/login", true),
@@ -131,7 +131,7 @@ public class OpenApiDiskArtifactTests
         ["Plants_ChangeStatus"] = ("post", "/api/plants/{id}/status-changes", true)
     };
 
-    private static readonly Dictionary<string, Dictionary<int, string[]>> ExpectedAppliedProfiles = new(StringComparer.Ordinal)
+    private static readonly Dictionary<string, Dictionary<int, string[]>> _expectedAppliedProfiles = new(StringComparer.Ordinal)
     {
         ["Users_CreateOrchardOwner"] = new()
         {
@@ -244,7 +244,7 @@ public class OpenApiDiskArtifactTests
         }
     };
 
-    private static readonly Dictionary<string, Dictionary<int, (string Code, string Location, string Source, string? OverrideConditions)[]>> IndependentExpectedOracle = new(StringComparer.Ordinal)
+    private static readonly Dictionary<string, Dictionary<int, (string Code, string Location, string Source, string? OverrideConditions)[]>> _independentExpectedOracle = new(StringComparer.Ordinal)
     {
         ["Users_CreateOrchardOwner"] = new()
         {
@@ -743,7 +743,7 @@ public class OpenApiDiskArtifactTests
             Assert.That(codeProperties, Has.Count.EqualTo(337),
                 "Root x-error-catalog.codes must contain exactly 337 unique error codes.");
 
-            foreach (var expectedCode in Expected77Codes)
+            foreach (var expectedCode in _expected77Codes)
             {
                 Assert.That(codeProperties, Does.Contain(expectedCode),
                     $"Catalog must declare code '{expectedCode}'.");
@@ -752,7 +752,7 @@ public class OpenApiDiskArtifactTests
             Assert.That(profileProperties, Has.Count.EqualTo(11),
                 "Root x-error-catalog.profiles must contain exactly 11 profiles.");
 
-            foreach (var expectedProfile in ExpectedProfiles)
+            foreach (var expectedProfile in _expectedProfiles)
             {
                 Assert.That(profileProperties, Does.Contain(expectedProfile),
                     $"Catalog must declare profile '{expectedProfile}'.");
@@ -898,7 +898,7 @@ public class OpenApiDiskArtifactTests
 
         var body415Count = 0;
 
-        foreach (var (opId, spec) in Expected11Operations)
+        foreach (var (opId, spec) in _expected11Operations)
         {
             Assert.That(paths.TryGetProperty(spec.Path, out var pathItem), Is.True,
                 $"Path '{spec.Path}' must exist in openapi.json.");
@@ -943,9 +943,9 @@ public class OpenApiDiskArtifactTests
         var paths = doc.RootElement.GetProperty("paths");
         var authCodes = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
 
-        foreach (var (opId, expectedStatuses) in IndependentExpectedOracle)
+        foreach (var (opId, expectedStatuses) in _independentExpectedOracle)
         {
-            var spec = Expected11Operations[opId];
+            var spec = _expected11Operations[opId];
             var operation = paths.GetProperty(spec.Path).GetProperty(spec.Method);
             var responses = operation.GetProperty("responses");
 
@@ -1000,7 +1000,7 @@ public class OpenApiDiskArtifactTests
                         .Select(p => p.GetString()!)
                         .ToList();
 
-                    var expectedApplied = ExpectedAppliedProfiles[opId].GetValueOrDefault(statusCode, []);
+                    var expectedApplied = _expectedAppliedProfiles[opId].GetValueOrDefault(statusCode, []);
                     Assert.That(actualAppliedProfiles, Is.EquivalentTo(expectedApplied),
                         $"Operation '{opId}' status '{statusKey}' applied profiles mismatch.");
                 });
@@ -1015,9 +1015,9 @@ public class OpenApiDiskArtifactTests
         var paths = doc.RootElement.GetProperty("paths");
         var authCodes = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
 
-        foreach (var (opId, expectedStatuses) in IndependentExpectedOracle)
+        foreach (var (opId, expectedStatuses) in _independentExpectedOracle)
         {
-            var spec = Expected11Operations[opId];
+            var spec = _expected11Operations[opId];
             var operation = paths.GetProperty(spec.Path).GetProperty(spec.Method);
             var responses = operation.GetProperty("responses");
 
@@ -1311,7 +1311,7 @@ public class OpenApiDiskArtifactTests
         var inMemPaths = inMemoryRoot.GetProperty("paths");
         var onDiskPaths = onDiskRoot.GetProperty("paths");
 
-        foreach (var (opId, spec) in Expected11Operations)
+        foreach (var (opId, spec) in _expected11Operations)
         {
             var inMemOp = inMemPaths.GetProperty(spec.Path).GetProperty(spec.Method);
             var onDiskOp = onDiskPaths.GetProperty(spec.Path).GetProperty(spec.Method);

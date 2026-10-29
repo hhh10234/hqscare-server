@@ -23,8 +23,8 @@ public class MigrationIntegrationTests
 {
     private CustomWebApplicationFactory _factory = null!;
 
-    private const string PriorMigration = "20261021141116_Phase1_InputProducts_UnfilteredUniqueNameManufacturer";
-    private const string TargetMigration = "20261021150000_Phase1B_Auth_Evolution_Username_And_Roles";
+    private const string _priorMigration = "20261021141116_Phase1_InputProducts_UnfilteredUniqueNameManufacturer";
+    private const string _targetMigration = "20261021150000_Phase1B_Auth_Evolution_Username_And_Roles";
 
     [SetUp]
     public void SetUp()
@@ -120,7 +120,7 @@ public class MigrationIntegrationTests
         var migrator = db.Database.GetService<IMigrator>();
 
         // Step 1: Migrate DOWN to prior baseline migration
-        await migrator.MigrateAsync(PriorMigration);
+        await migrator.MigrateAsync(_priorMigration);
 
         // Step 2: Seed rich legacy data directly into database without Username column
         var deletedAdmin0Id = Guid.NewGuid();
@@ -198,7 +198,7 @@ public class MigrationIntegrationTests
         }
 
         // Step 3: Run target migration UP
-        await migrator.MigrateAsync(TargetMigration);
+        await migrator.MigrateAsync(_targetMigration);
 
         // Step 4: Verify migrated data directly in database
         await using (var connection = new SqlConnection(connStr))
@@ -299,7 +299,7 @@ public class MigrationIntegrationTests
         var migrator = db.Database.GetService<IMigrator>();
 
         // Step 1: Migrate DOWN to prior baseline migration
-        await migrator.MigrateAsync(PriorMigration);
+        await migrator.MigrateAsync(_priorMigration);
 
         // Step 2: Seed ZERO Admins, but 1 Customer with email prefix 'admin'
         var customerId = Guid.NewGuid();
@@ -327,7 +327,7 @@ public class MigrationIntegrationTests
         }
 
         // Step 3: Run target migration UP
-        await migrator.MigrateAsync(TargetMigration);
+        await migrator.MigrateAsync(_targetMigration);
 
         // Step 4: Verify Customer got namespaced 'user_admin', NOT 'admin'
         await using (var connection = new SqlConnection(connStr))
@@ -384,7 +384,7 @@ public class MigrationIntegrationTests
         var migrator = db.Database.GetService<IMigrator>();
 
         // Step 1: Migrate DOWN to prior baseline migration
-        await migrator.MigrateAsync(PriorMigration);
+        await migrator.MigrateAsync(_priorMigration);
 
         // Step 2: Seed legacy Customer with active refresh token and known raw token
         var dummyLegacyUser = User.Create(
@@ -448,7 +448,7 @@ public class MigrationIntegrationTests
         }
 
         // Step 3: Run target migration UP
-        await migrator.MigrateAsync(TargetMigration);
+        await migrator.MigrateAsync(_targetMigration);
 
         // Step 4: Act & Assert — Call refresh token endpoint with pre-migration raw refresh token
         using var client = _factory.CreateClient();
@@ -488,7 +488,7 @@ public class MigrationIntegrationTests
         var migrator = db.Database.GetService<IMigrator>();
 
         // Step 1: Migrate DOWN to prior baseline migration
-        await migrator.MigrateAsync(PriorMigration);
+        await migrator.MigrateAsync(_priorMigration);
 
         // Step 2: Seed legacy Customer with active refresh token and known raw token
         var dummyLegacyUser = User.Create(

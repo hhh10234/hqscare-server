@@ -17,9 +17,9 @@ namespace HQSCare.Application.UnitTests.Features.Plants;
 public class ChangePlantStatusCommandHandlerTests
 {
     // 2026-10-28 17:30 UTC is already 2026-10-29 in Vietnam (UTC+7).
-    private static readonly DateTimeOffset UtcNow = new(2026, 10, 28, 17, 30, 0, TimeSpan.Zero);
-    private static readonly DateOnly VietnamToday = new(2026, 10, 29);
-    private static readonly DateOnly PlantingDate = new(2026, 1, 10);
+    private static readonly DateTimeOffset _utcNow = new(2026, 10, 28, 17, 30, 0, TimeSpan.Zero);
+    private static readonly DateOnly _vietnamToday = new(2026, 10, 29);
+    private static readonly DateOnly _plantingDate = new(2026, 1, 10);
 
     private FakePlantRepository _plantRepository = null!;
     private FakeMemberOrchardRepository _orchardRepository = null!;
@@ -35,7 +35,7 @@ public class ChangePlantStatusCommandHandlerTests
         _orchardRepository = new FakeMemberOrchardRepository();
         _plantQueries = new FakePlantQueries();
         _changeHistoryRepository = new FakeChangeHistoryRepository();
-        _timeProvider = new FakeTimeProvider(UtcNow);
+        _timeProvider = new FakeTimeProvider(_utcNow);
         _ownerId = Guid.NewGuid();
     }
 
@@ -53,7 +53,7 @@ public class ChangePlantStatusCommandHandlerTests
 
     private Plant SeedPlant(Guid? orchardOwnerId = null, bool orchardInactive = false)
     {
-        var plant = Plant.Create(Guid.NewGuid(), Guid.NewGuid(), PlantingDate, VietnamToday).Value;
+        var plant = Plant.Create(Guid.NewGuid(), Guid.NewGuid(), _plantingDate, _vietnamToday).Value;
         var orchard = MemberOrchard.Create("ORC-01", "Test Orchard", "Test Address", ownerId: orchardOwnerId ?? _ownerId);
         if (orchardInactive)
         {
@@ -127,7 +127,7 @@ public class ChangePlantStatusCommandHandlerTests
     public async Task Handle_WhenPlantIsAlreadyTerminal_ReturnsCannotChangeTerminalPlant()
     {
         var plant = SeedPlant();
-        plant.EndPlant(PlantLifecycleStatus.Removed, new DateOnly(2026, 10, 1), "Removed earlier.", VietnamToday);
+        plant.EndPlant(PlantLifecycleStatus.Removed, new DateOnly(2026, 10, 1), "Removed earlier.", _vietnamToday);
 
         var result = await CreateHandler().Handle(Command(plant.Id), CancellationToken.None);
 
@@ -200,7 +200,7 @@ public class ChangePlantStatusCommandHandlerTests
             Assert.That(history.Reason, Is.EqualTo("Tree died after flooding."));
             Assert.That(history.ChangedBy, Is.EqualTo(_ownerId));
             Assert.That(history.ActorType, Is.EqualTo(ActorType.User));
-            Assert.That(history.ChangedAt, Is.EqualTo(UtcNow));
+            Assert.That(history.ChangedAt, Is.EqualTo(_utcNow));
             Assert.That(history.OldValues, Does.Contain("Active").And.Contain("2026-01-10"));
             Assert.That(history.NewValues, Does.Contain("Dead").And.Contain("2026-10-20"));
         });
@@ -226,7 +226,7 @@ public class ChangePlantStatusCommandHandlerTests
         var plant = SeedPlant();
 
         var result = await CreateHandler().Handle(
-            Command(plant.Id, effectiveDate: PlantingDate.AddDays(-1)), CancellationToken.None);
+            Command(plant.Id, effectiveDate: _plantingDate.AddDays(-1)), CancellationToken.None);
 
         Assert.Multiple(() =>
         {
@@ -242,12 +242,12 @@ public class ChangePlantStatusCommandHandlerTests
     {
         var plant = SeedPlant();
 
-        var result = await CreateHandler().Handle(Command(plant.Id, effectiveDate: VietnamToday), CancellationToken.None);
+        var result = await CreateHandler().Handle(Command(plant.Id, effectiveDate: _vietnamToday), CancellationToken.None);
 
         Assert.Multiple(() =>
         {
             Assert.That(result.IsSuccess, Is.True);
-            Assert.That(plant.StatusEffectiveDate, Is.EqualTo(VietnamToday));
+            Assert.That(plant.StatusEffectiveDate, Is.EqualTo(_vietnamToday));
         });
     }
 
@@ -257,7 +257,7 @@ public class ChangePlantStatusCommandHandlerTests
         var plant = SeedPlant();
 
         var result = await CreateHandler().Handle(
-            Command(plant.Id, effectiveDate: VietnamToday.AddDays(1)), CancellationToken.None);
+            Command(plant.Id, effectiveDate: _vietnamToday.AddDays(1)), CancellationToken.None);
 
         Assert.Multiple(() =>
         {

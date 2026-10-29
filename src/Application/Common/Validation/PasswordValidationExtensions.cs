@@ -66,11 +66,11 @@ public static class PasswordValidationExtensions
         }
     }
 
-    private static readonly PasswordContainerValidator ValidatorInstance = new();
+    private static readonly PasswordContainerValidator _validatorInstance = new();
 
     public static bool ValidatePassword(string? password, out List<string> errors)
     {
-        var result = ValidatorInstance.Validate(new PasswordContainer(password));
+        var result = _validatorInstance.Validate(new PasswordContainer(password));
         if (!result.IsValid)
         {
             errors = result.Errors.Select(e => e.ErrorMessage).ToList();

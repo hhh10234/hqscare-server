@@ -34,7 +34,7 @@ namespace HQSCare.Api.IntegrationTests.Controllers;
 [TestFixture]
 public class PasswordResetIntegrationTests
 {
-    private static readonly JsonSerializerOptions JsonOptions = TestJsonOptions.CaseInsensitive;
+    private static readonly JsonSerializerOptions _jsonOptions = TestJsonOptions.CaseInsensitive;
 
     private CustomWebApplicationFactory _factory = null!;
     private HttpClient _client = null!;
@@ -314,7 +314,7 @@ public class PasswordResetIntegrationTests
         var newLoginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = newPassword });
         Assert.That(newLoginResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
-        var newAuth = await newLoginResponse.Content.ReadFromJsonAsync<AuthResponseDto>(JsonOptions);
+        var newAuth = await newLoginResponse.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
         Assert.That(newAuth, Is.Not.Null);
         Assert.That(newAuth!.AccessToken, Is.Not.Empty);
     }
@@ -1446,7 +1446,7 @@ public class PasswordResetIntegrationTests
         // Login to get access & refresh token for ChangePassword
         var loginResp = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = "OldPassword123!" });
         Assert.That(loginResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var authData = (await loginResp.Content.ReadFromJsonAsync<AuthResponseDto>(JsonOptions))!;
+        var authData = (await loginResp.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions))!;
 
         // Request and wait for reset email
         await _client.PostAsJsonAsync("/api/auth/password-reset/request", new { Email = email });
@@ -2158,7 +2158,7 @@ public class PasswordResetIntegrationTests
             });
 
             Assert.That(confirmResponse.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
-            var problem = await confirmResponse.Content.ReadFromJsonAsync<JsonElement>(JsonOptions);
+            var problem = await confirmResponse.Content.ReadFromJsonAsync<JsonElement>(_jsonOptions);
             var errorCode = problem.GetProperty("errorCode").GetString();
             Assert.That(errorCode, Is.EqualTo(AuthErrors.InvalidPasswordResetCode.Code));
         }

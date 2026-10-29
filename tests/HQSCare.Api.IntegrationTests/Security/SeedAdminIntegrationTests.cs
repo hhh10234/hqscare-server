@@ -19,9 +19,9 @@ namespace HQSCare.Api.IntegrationTests.Security;
 [TestFixture]
 public class SeedAdminIntegrationTests
 {
-    private static readonly JsonSerializerOptions JsonOptions = TestJsonOptions.CaseInsensitive;
+    private static readonly JsonSerializerOptions _jsonOptions = TestJsonOptions.CaseInsensitive;
 
-    private const string BrokenDatabaseConnectionString =
+    private const string _brokenDatabaseConnectionString =
         "Server=localhost;Database=HQSCareDb_NeverCreated_IntegrationTests;Trusted_Connection=True;MultipleActiveResultSets=true;TrustServerCertificate=True;Connect Timeout=2";
 
     private CustomWebApplicationFactory _factory = null!;
@@ -50,7 +50,7 @@ public class SeedAdminIntegrationTests
     {
         // Arrange: DbContext pointing to non-existent database; if touched, it would throw SqlException
         var dbOptions = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseSqlServer(BrokenDatabaseConnectionString, o => o.UseNetTopologySuite())
+            .UseSqlServer(_brokenDatabaseConnectionString, o => o.UseNetTopologySuite())
             .Options;
         await using var brokenContext = new ApplicationDbContext(dbOptions);
 
@@ -83,7 +83,7 @@ public class SeedAdminIntegrationTests
     {
         // Arrange: DbContext pointing to non-existent database; if touched, it would throw SqlException
         var dbOptions = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseSqlServer(BrokenDatabaseConnectionString, o => o.UseNetTopologySuite())
+            .UseSqlServer(_brokenDatabaseConnectionString, o => o.UseNetTopologySuite())
             .Options;
         await using var brokenContext = new ApplicationDbContext(dbOptions);
 
@@ -115,7 +115,7 @@ public class SeedAdminIntegrationTests
         // Arrange
         const string validSecretPassword = "SuperSecretPassword@123!";
         var dbOptions = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseSqlServer(BrokenDatabaseConnectionString, o => o.UseNetTopologySuite())
+            .UseSqlServer(_brokenDatabaseConnectionString, o => o.UseNetTopologySuite())
             .Options;
         await using var brokenContext = new ApplicationDbContext(dbOptions);
 
@@ -152,7 +152,7 @@ public class SeedAdminIntegrationTests
     {
         // Arrange: DbContext pointing to non-existent database; if touched, it would throw SqlException
         var dbOptions = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseSqlServer(BrokenDatabaseConnectionString, o => o.UseNetTopologySuite())
+            .UseSqlServer(_brokenDatabaseConnectionString, o => o.UseNetTopologySuite())
             .Options;
         using var brokenContext = new ApplicationDbContext(dbOptions);
 
@@ -187,7 +187,7 @@ public class SeedAdminIntegrationTests
         // Arrange: DbContext pointing to non-existent database; weak password provided without email
         const string weakPassword = "weak_no_digit!";
         var dbOptions = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseSqlServer(BrokenDatabaseConnectionString, o => o.UseNetTopologySuite())
+            .UseSqlServer(_brokenDatabaseConnectionString, o => o.UseNetTopologySuite())
             .Options;
         using var brokenContext = new ApplicationDbContext(dbOptions);
 
@@ -311,7 +311,7 @@ public class SeedAdminIntegrationTests
     {
         // Arrange: DbContext pointing to non-existent database; AnyAsync will fail without creating DB
         var dbOptions = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseSqlServer(BrokenDatabaseConnectionString, o => o.UseNetTopologySuite())
+            .UseSqlServer(_brokenDatabaseConnectionString, o => o.UseNetTopologySuite())
             .Options;
         using var context = new ApplicationDbContext(dbOptions);
 
@@ -356,7 +356,7 @@ public class SeedAdminIntegrationTests
 
         // Act
         var loginResponse = await _client.PostAsJsonAsync("/api/auth/login", loginRequest);
-        var authData = await loginResponse.Content.ReadFromJsonAsync<AuthResponseDto>(JsonOptions);
+        var authData = await loginResponse.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
 
         // Assert
         Assert.Multiple(() =>
@@ -370,7 +370,7 @@ public class SeedAdminIntegrationTests
         using var profileRequest = new HttpRequestMessage(HttpMethod.Get, "/api/account/me");
         profileRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", authData!.AccessToken);
         var profileResponse = await _client.SendAsync(profileRequest);
-        var profile = await profileResponse.Content.ReadFromJsonAsync<UserProfileDto>(JsonOptions);
+        var profile = await profileResponse.Content.ReadFromJsonAsync<UserProfileDto>(_jsonOptions);
 
         // Assert
         Assert.Multiple(() =>

@@ -9,7 +9,7 @@ namespace HQSCare.Infrastructure.Persistence.Repositories;
 
 internal sealed class PlantRepository(ApplicationDbContext context) : IPlantRepository, IPlantQueries
 {
-    private const int MaxOpenTasks = 100;
+    private const int _maxOpenTasks = 100;
 
     // Write-side (IPlantRepository)
     public async Task<Plant?> GetByIdAsync(Guid id, CancellationToken ct = default)
@@ -50,7 +50,7 @@ internal sealed class PlantRepository(ApplicationDbContext context) : IPlantRepo
             .Where(t => t.TargetPlantId == plantId || t.TargetPlants.Any(tp => tp.PlantId == plantId))
             .OrderBy(t => t.ExecutionDate)
             .ThenBy(t => t.Id)
-            .Take(MaxOpenTasks)
+            .Take(_maxOpenTasks)
             .Select(t => new PlantOpenTaskDto(t.Id, t.TaskType, t.TargetScope, t.Status, t.ExecutionDate))
             .ToListAsync(ct);
     }

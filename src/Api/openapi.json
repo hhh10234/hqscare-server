@@ -4736,6 +4736,15 @@
         "conditions": "The plant is targeted by Scheduled, InProgress or Completed (not Verified) care or corrective tasks and the request did not confirm.",
         "distinctions": "UC-039 alt flow 4.1; the response carries the openTasks extension."
       },
+      "Plant.NoPlantToReplace": {
+        "code": "Plant.NoPlantToReplace",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "The plant position has no plant to replace.",
+        "conditions": "The plant position has never had a plant; a first plant is registered through UC-037 instead.",
+        "distinctions": "UC-040 precondition; distinct from PlantPosition.NotFound (position missing or owned by another owner)."
+      },
       "Plant.NotFound": {
         "code": "Plant.NotFound",
         "layer": "Domain",
@@ -5437,6 +5446,15 @@
         "description": "The variety is already active.",
         "conditions": "Attempting to activate a variety that is already in Active status.",
         "distinctions": "Catalog item lifecycle conflict."
+      },
+      "Variety.Inactive": {
+        "code": "Variety.Inactive",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "The variety is retired.",
+        "conditions": "A new plant references a variety whose Status is Inactive.",
+        "distinctions": "Distinct from Variety.AlreadyInactive (retiring an already retired variety)."
       },
       "Variety.NotFound": {
         "code": "Variety.NotFound",

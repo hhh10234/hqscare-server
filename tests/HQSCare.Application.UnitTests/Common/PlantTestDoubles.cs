@@ -1,6 +1,7 @@
 using HQSCare.Application.Features.Plants;
 using HQSCare.Application.Features.Plants.DTOs;
 using HQSCare.Domain.Entities;
+using HQSCare.Domain.Enums;
 using HQSCare.Domain.Repositories;
 
 namespace HQSCare.Application.UnitTests.Common;
@@ -8,6 +9,17 @@ namespace HQSCare.Application.UnitTests.Common;
 public sealed class FakePlantRepository : IPlantRepository
 {
     public List<Plant> Plants { get; } = [];
+
+    // Entities built in memory have an empty RowVersion, so list position stands in for the database rowversion key.
+    private IEnumerable<Plant> NewestFirst(Guid plantPositionId) =>
+        Plants
+            .Select((plant, index) => (plant, index))
+            .Where(x => x.plant.PlantPositionId == plantPositionId)
+            .OrderByDescending(x => x.plant.LifecycleStatus == PlantLifecycleStatus.Active)
+            .ThenByDescending(x => x.plant.StatusEffectiveDate)
+            .ThenByDescending(x => x.plant.PlantingDate)
+            .ThenByDescending(x => x.index)
+            .Select(x => x.plant);
 
     public Task<Plant?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
@@ -21,8 +33,13 @@ public sealed class FakePlantRepository : IPlantRepository
 
     public Task<IReadOnlyList<Plant>> GetHistoryByPositionIdAsync(Guid plantPositionId, CancellationToken ct = default)
     {
-        IReadOnlyList<Plant> history = Plants.Where(p => p.PlantPositionId == plantPositionId).ToList();
+        IReadOnlyList<Plant> history = NewestFirst(plantPositionId).ToList();
         return Task.FromResult(history);
+    }
+
+    public Task<Plant?> GetLatestByPositionIdAsync(Guid plantPositionId, CancellationToken ct = default)
+    {
+        return Task.FromResult(NewestFirst(plantPositionId).FirstOrDefault());
     }
 
     public Task AddAsync(Plant plant, CancellationToken ct = default)
@@ -35,6 +52,7 @@ public sealed class FakePlantRepository : IPlantRepository
 public sealed class FakePlantQueries : IPlantQueries
 {
     public Dictionary<Guid, List<PlantOpenTaskDto>> OpenTasksByPlantId { get; } = [];
+    public Dictionary<Guid, MasterDataStatus> VarietyStatuses { get; } = [];
 
     public int CallCount { get; private set; }
 
@@ -43,6 +61,12 @@ public sealed class FakePlantQueries : IPlantQueries
         CallCount++;
         IReadOnlyList<PlantOpenTaskDto> tasks = OpenTasksByPlantId.TryGetValue(plantId, out var list) ? list : [];
         return Task.FromResult(tasks);
+    }
+
+    public Task<MasterDataStatus?> GetVarietyStatusAsync(Guid varietyId, CancellationToken ct = default)
+    {
+        MasterDataStatus? status = VarietyStatuses.TryGetValue(varietyId, out var value) ? value : null;
+        return Task.FromResult(status);
     }
 }
 

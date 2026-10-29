@@ -133,4 +133,13 @@ public static class PlantErrors
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error OpenTasksNotConfirmed =
         Error.Conflict(OpenTasksNotConfirmedCode, "The plant has open care or corrective tasks; confirm to change its status.");
+
+    [ErrorMetadata(
+        Description = "The plant position has no plant to replace.",
+        Conditions = "The plant position has never had a plant; a first plant is registered through UC-037 instead.",
+        Distinctions = "UC-040 precondition; distinct from PlantPosition.NotFound (position missing or owned by another owner).",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error NoPlantToReplace =
+        Error.Conflict("Plant.NoPlantToReplace", "The plant position has no current or ended plant to replace.");
 }

@@ -51,5 +51,28 @@ public static class PlantValidationCodes
         DefaultHttpStatus = 400,
         Location = ErrorPayloadLocation.ValidationErrorItem)]
     public const string ReasonTooLong = "Plant.Reason.TooLong";
-}
 
+    [ValidationCodeMetadata(
+        Description = "Plant position identifier is required.",
+        Conditions = "Plant position ID route value is missing or empty GUID.",
+        Distinctions = "Field-level validation error for the position whose plant is replaced (UC-040).",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string PlantPositionIdRequired = "Plant.PlantPositionId.Required";
+
+    [ValidationCodeMetadata(
+        Description = "Variety identifier is required.",
+        Conditions = "Variety ID field is missing or empty GUID.",
+        Distinctions = "Field-level validation error for the new plant variety (UC-040).",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string VarietyIdRequired = "Plant.VarietyId.Required";
+
+    [ValidationCodeMetadata(
+        Description = "Planting date is required.",
+        Conditions = "Planting date field is missing or null.",
+        Distinctions = "Field-level validation error for the new plant planting date (UC-040).",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string PlantingDateRequired = "Plant.PlantingDate.Required";
+}

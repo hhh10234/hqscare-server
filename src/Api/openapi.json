@@ -5762,6 +5762,33 @@
         "conditions": "Reason string length exceeds 500 characters.",
         "distinctions": "Field-level validation error for maximum status change reason length."
       },
+      "Plant.PlantPositionId.Required": {
+        "code": "Plant.PlantPositionId.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Plant position identifier is required.",
+        "conditions": "Plant position ID route value is missing or empty GUID.",
+        "distinctions": "Field-level validation error for the position whose plant is replaced (UC-040)."
+      },
+      "Plant.VarietyId.Required": {
+        "code": "Plant.VarietyId.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Variety identifier is required.",
+        "conditions": "Variety ID field is missing or empty GUID.",
+        "distinctions": "Field-level validation error for the new plant variety (UC-040)."
+      },
+      "Plant.PlantingDate.Required": {
+        "code": "Plant.PlantingDate.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Planting date is required.",
+        "conditions": "Planting date field is missing or null.",
+        "distinctions": "Field-level validation error for the new plant planting date (UC-040)."
+      },
       "User.Username.Required": {
         "code": "User.Username.Required",
         "layer": "Application",

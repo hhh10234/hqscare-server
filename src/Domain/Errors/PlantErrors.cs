@@ -122,4 +122,15 @@ public static class PlantErrors
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error InvalidReplacementTerminalStatus =
         Error.Validation("Plant.InvalidReplacementTerminalStatus", "Old plant terminal status on replacement must be Removed or Ended.");
+
+    public const string OpenTasksNotConfirmedCode = "Plant.OpenTasksNotConfirmed";
+
+    [ErrorMetadata(
+        Description = "The plant has open tasks that must be confirmed before its status changes.",
+        Conditions = "The plant is targeted by Scheduled, InProgress or Completed (not Verified) care or corrective tasks and the request did not confirm.",
+        Distinctions = "UC-039 alt flow 4.1; the response carries the openTasks extension.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error OpenTasksNotConfirmed =
+        Error.Conflict(OpenTasksNotConfirmedCode, "The plant has open care or corrective tasks; confirm to change its status.");
 }

@@ -4154,6 +4154,15 @@
         "conditions": "The supplied owner ID is Guid.Empty.",
         "distinctions": "Identifier validation failure."
       },
+      "MemberOrchard.OrchardInactive": {
+        "code": "MemberOrchard.OrchardInactive",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "The member orchard is inactive.",
+        "conditions": "The orchard owning the target record has Status = Inactive.",
+        "distinctions": "Inactive orchards are read-only for operational changes (decided 2026-10-29)."
+      },
       "MemberOrchard.NotFound": {
         "code": "MemberOrchard.NotFound",
         "layer": "Domain",
@@ -4414,6 +4423,15 @@
         "description": "Old plant terminal status on replacement must be Removed or Ended.",
         "conditions": "Replacing an active plant requires old plant terminal status to be Removed or Ended, not Dead.",
         "distinctions": "Enforces replacement state transition per TC-08 and UC-040."
+      },
+      "Plant.OpenTasksNotConfirmed": {
+        "code": "Plant.OpenTasksNotConfirmed",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "The plant has open tasks that must be confirmed before its status changes.",
+        "conditions": "The plant is targeted by Scheduled, InProgress or Completed (not Verified) care or corrective tasks and the request did not confirm.",
+        "distinctions": "UC-039 alt flow 4.1; the response carries the openTasks extension."
       },
       "Plant.NotFound": {
         "code": "Plant.NotFound",

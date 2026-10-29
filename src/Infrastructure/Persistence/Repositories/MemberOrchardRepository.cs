@@ -22,4 +22,13 @@ internal sealed class MemberOrchardRepository(ApplicationDbContext context)
             .Select(p => p.PlantPosition!.PlantingRow!.Zone!.MemberOrchard!)
             .FirstOrDefaultAsync(ct);
     }
+
+    public async Task<MemberOrchard?> GetByPlantPositionIdAsync(Guid plantPositionId, CancellationToken ct = default)
+    {
+        // Same hierarchy walk as GetByPlantIdAsync, starting one level lower: a position may have no plant yet.
+        return await context.PlantPositions
+            .Where(pp => pp.Id == plantPositionId)
+            .Select(pp => pp.PlantingRow!.Zone!.MemberOrchard!)
+            .FirstOrDefaultAsync(ct);
+    }
 }

@@ -51,6 +51,8 @@ public sealed class FakeMemberOrchardRepository : IMemberOrchardRepository
 
     public Dictionary<Guid, MemberOrchard> OrchardsByPlantId { get; } = [];
 
+    public Dictionary<Guid, MemberOrchard> OrchardsByPlantPositionId { get; } = [];
+
     public Task<MemberOrchard?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
         return Task.FromResult(Orchards.FirstOrDefault(o => o.Id == id));
@@ -59,6 +61,11 @@ public sealed class FakeMemberOrchardRepository : IMemberOrchardRepository
     public Task<MemberOrchard?> GetByPlantIdAsync(Guid plantId, CancellationToken ct = default)
     {
         return Task.FromResult(OrchardsByPlantId.GetValueOrDefault(plantId));
+    }
+
+    public Task<MemberOrchard?> GetByPlantPositionIdAsync(Guid plantPositionId, CancellationToken ct = default)
+    {
+        return Task.FromResult(OrchardsByPlantPositionId.GetValueOrDefault(plantPositionId));
     }
 }
 

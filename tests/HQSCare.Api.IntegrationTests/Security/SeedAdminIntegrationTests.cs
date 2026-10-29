@@ -220,7 +220,7 @@ public class SeedAdminIntegrationTests
     public async Task SeedAsync_WhenAdminSeededSuccessfully_LogsMaskedEmailAndDoesNotContainRawEmail()
     {
         // Arrange: Use safe integration database inside an isolated transaction
-        var connStr = CustomWebApplicationFactory.DefaultIntegrationConnectionString;
+        var connStr = CustomWebApplicationFactory.GetIntegrationConnectionString();
         CustomWebApplicationFactory.AssertSafeIntegrationTestDatabase(connStr);
 
         var dbOptions = new DbContextOptionsBuilder<ApplicationDbContext>()

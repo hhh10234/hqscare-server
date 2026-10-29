@@ -11,7 +11,7 @@ public class IntegrationTestSetup
     [OneTimeSetUp]
     public async Task OneTimeSetUpAsync()
     {
-        var connectionString = CustomWebApplicationFactory.DefaultIntegrationConnectionString;
+        var connectionString = CustomWebApplicationFactory.GetIntegrationConnectionString();
 
         CustomWebApplicationFactory.AssertSafeIntegrationTestDatabase(connectionString);
 

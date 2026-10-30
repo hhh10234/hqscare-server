@@ -121,4 +121,221 @@ public class OrchardMapQueriesIntegrationTests
             Assert.That(header.Boundary, Is.Null);
         });
     }
+
+    private static LineString CreateLineString(double x1, double y1, double x2, double y2) =>
+        _geometryFactory.CreateLineString([new Coordinate(x1, y1), new Coordinate(x2, y2)]);
+
+    private static Point CreatePoint(double x, double y) =>
+        _geometryFactory.CreatePoint(new Coordinate(x, y));
+
+    private sealed record SeededLayout(Guid OrchardId, Guid ZoneId, Guid RowId, Guid PositionId, Guid? PlantId);
+
+    private async Task<SeededLayout> SeedLayoutAsync(Guid orchardId, double x, double y, bool withPlant = true, bool plantEnded = false)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+
+        var fruitType = FruitType.Create($"FT-{suffix}", "Pomelo");
+        var variety = Variety.Create(fruitType.Id, $"VR-{suffix}", "Phuc Trach Pomelo");
+        var zone = Zone.Create(orchardId, $"ZN-{suffix}", "Zone 1", CreatePolygon(x, y, x + 0.05, y + 0.05));
+        var row = PlantingRow.Create(zone.Id, $"ROW-{suffix}", "Row 1", CreateLineString(x + 0.01, y + 0.01, x + 0.04, y + 0.04));
+        var position = PlantPosition.Create(row.Id, 1, CreatePoint(x + 0.02, y + 0.02));
+
+        db.FruitTypes.Add(fruitType);
+        db.Varieties.Add(variety);
+        db.Zones.Add(zone);
+        db.PlantingRows.Add(row);
+        db.PlantPositions.Add(position);
+
+        Guid? plantId = null;
+        var today = PlantSpatialSeeder.VietnamToday();
+        if (withPlant)
+        {
+            var plantResult = Plant.Create(position.Id, variety.Id, today.AddDays(-30), today);
+            Assert.That(plantResult.IsSuccess, Is.True, "Seed plant must be valid.");
+            var plant = plantResult.Value;
+            if (plantEnded)
+            {
+                var endResult = plant.EndPlant(PlantLifecycleStatus.Dead, today.AddDays(-1), "Plant died.", today);
+                Assert.That(endResult.IsSuccess, Is.True, "End plant must succeed.");
+            }
+
+            db.Plants.Add(plant);
+            plantId = plant.Id;
+        }
+
+        await db.SaveChangesAsync();
+        return new SeededLayout(orchardId, zone.Id, row.Id, position.Id, plantId);
+    }
+
+    private async Task<OrchardMapLayersDto> GetMapLayersAsync(
+        Guid orchardId,
+        IReadOnlyCollection<OrchardMapLayer> layers,
+        MapBoundingBox? area = null)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var queries = scope.ServiceProvider.GetRequiredService<IOrchardMapQueries>();
+        return await queries.GetMapLayersAsync(orchardId, layers, area, PlantSpatialSeeder.VietnamToday());
+    }
+
+    private static readonly OrchardMapLayer[] _allLayers =
+    [
+        OrchardMapLayer.Boundary,
+        OrchardMapLayer.Zones,
+        OrchardMapLayer.Rows,
+        OrchardMapLayer.Positions
+    ];
+
+    [Test]
+    public async Task GetMapLayersAsync_WithAllLayers_ReturnsZonesRowsAndPositionsOfOrchardOnly()
+    {
+        var ownerA = await SeedOwnerAsync();
+        var orchardAId = await SeedOrchardAsync(ownerA, CreatePolygon(106.0, 10.0, 107.0, 11.0));
+        var layoutA = await SeedLayoutAsync(orchardAId, 106.1, 10.1);
+
+        var ownerB = await SeedOwnerAsync();
+        var orchardBId = await SeedOrchardAsync(ownerB, CreatePolygon(106.0, 10.0, 107.0, 11.0));
+        await SeedLayoutAsync(orchardBId, 106.1, 10.1);
+
+        var result = await GetMapLayersAsync(orchardAId, _allLayers);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Zones, Has.Count.EqualTo(1));
+            Assert.That(result.Zones[0].Id, Is.EqualTo(layoutA.ZoneId));
+            Assert.That(result.Rows, Has.Count.EqualTo(1));
+            Assert.That(result.Rows[0].Id, Is.EqualTo(layoutA.RowId));
+            Assert.That(result.Positions, Has.Count.EqualTo(1));
+            Assert.That(result.Positions[0].Id, Is.EqualTo(layoutA.PositionId));
+            Assert.That(result.TruncatedLayers, Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task GetMapLayersAsync_WithOnlyZonesLayer_ReturnsEmptyRowsAndPositions()
+    {
+        var ownerId = await SeedOwnerAsync();
+        var orchardId = await SeedOrchardAsync(ownerId, CreatePolygon(106.0, 10.0, 107.0, 11.0));
+        var layout = await SeedLayoutAsync(orchardId, 106.1, 10.1);
+
+        var result = await GetMapLayersAsync(orchardId, [OrchardMapLayer.Zones]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Zones, Has.Count.EqualTo(1));
+            Assert.That(result.Zones[0].Id, Is.EqualTo(layout.ZoneId));
+            Assert.That(result.Rows, Is.Empty);
+            Assert.That(result.Positions, Is.Empty);
+            Assert.That(result.TruncatedLayers, Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task GetMapLayersAsync_WithArea_ExcludesObjectsOutsideArea()
+    {
+        var ownerId = await SeedOwnerAsync();
+        var orchardId = await SeedOrchardAsync(ownerId, CreatePolygon(106.0, 10.0, 107.0, 11.0));
+        var layout1 = await SeedLayoutAsync(orchardId, 106.1, 10.1);
+        await SeedLayoutAsync(orchardId, 106.5, 10.5);
+
+        var area = new MapBoundingBox(106.05, 10.05, 106.2, 10.2);
+        var result = await GetMapLayersAsync(orchardId, _allLayers, area);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Zones, Has.Count.EqualTo(1));
+            Assert.That(result.Zones[0].Id, Is.EqualTo(layout1.ZoneId));
+            Assert.That(result.Rows, Has.Count.EqualTo(1));
+            Assert.That(result.Rows[0].Id, Is.EqualTo(layout1.RowId));
+            Assert.That(result.Positions, Has.Count.EqualTo(1));
+            Assert.That(result.Positions[0].Id, Is.EqualTo(layout1.PositionId));
+        });
+    }
+
+    [Test]
+    public async Task GetMapLayersAsync_ReturnsGeometryAsLongitudeLatitude()
+    {
+        var ownerId = await SeedOwnerAsync();
+        var orchardId = await SeedOrchardAsync(ownerId, CreatePolygon(106.0, 10.0, 107.0, 11.0));
+        await SeedLayoutAsync(orchardId, 106.1, 10.1);
+
+        var result = await GetMapLayersAsync(orchardId, _allLayers);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Positions, Has.Count.EqualTo(1));
+            Assert.That(result.Positions[0].Location.Type, Is.EqualTo("Point"));
+            Assert.That(result.Positions[0].Location.Coordinates[0], Is.EqualTo(106.12).Within(0.0001));
+            Assert.That(result.Positions[0].Location.Coordinates[1], Is.EqualTo(10.12).Within(0.0001));
+
+            Assert.That(result.Rows, Has.Count.EqualTo(1));
+            Assert.That(result.Rows[0].Line.Type, Is.EqualTo("LineString"));
+
+            Assert.That(result.Zones, Has.Count.EqualTo(1));
+            Assert.That(result.Zones[0].Polygon.Type, Is.EqualTo("Polygon"));
+        });
+    }
+
+    [Test]
+    public async Task GetMapLayersAsync_WhenPositionHasActivePlant_ReturnsCurrentPlantWithVarietyName()
+    {
+        var ownerId = await SeedOwnerAsync();
+        var orchardId = await SeedOrchardAsync(ownerId, CreatePolygon(106.0, 10.0, 107.0, 11.0));
+        var layout = await SeedLayoutAsync(orchardId, 106.1, 10.1, withPlant: true, plantEnded: false);
+
+        var result = await GetMapLayersAsync(orchardId, _allLayers);
+
+        Assert.That(result.Positions, Has.Count.EqualTo(1));
+        var currentPlant = result.Positions[0].CurrentPlant;
+        Assert.That(currentPlant, Is.Not.Null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(currentPlant!.Id, Is.EqualTo(layout.PlantId));
+            Assert.That(currentPlant.VarietyName, Is.EqualTo("Phuc Trach Pomelo"));
+            Assert.That(currentPlant.LifecycleStatus, Is.EqualTo(PlantLifecycleStatus.Active));
+        });
+    }
+
+    [Test]
+    public async Task GetMapLayersAsync_WhenPositionPlantEnded_ReturnsNullCurrentPlant()
+    {
+        var ownerId = await SeedOwnerAsync();
+        var orchardId = await SeedOrchardAsync(ownerId, CreatePolygon(106.0, 10.0, 107.0, 11.0));
+        await SeedLayoutAsync(orchardId, 106.1, 10.1, withPlant: true, plantEnded: true);
+
+        var result = await GetMapLayersAsync(orchardId, _allLayers);
+
+        Assert.That(result.Positions, Has.Count.EqualTo(1));
+        Assert.That(result.Positions[0].CurrentPlant, Is.Null);
+    }
+
+    [Test]
+    public async Task GetMapLayersAsync_WhenZonesExceedLimit_ReturnsLimitAndMarksZonesTruncated()
+    {
+        var ownerId = await SeedOwnerAsync();
+        var orchardId = await SeedOrchardAsync(ownerId, CreatePolygon(106.0, 10.0, 107.0, 11.0));
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            for (var i = 0; i < 501; i++)
+            {
+                var x = 106.0 + (i % 30) * 0.002;
+                var y = 10.0 + (i / 30) * 0.002;
+                var zone = Zone.Create(orchardId, $"ZN-{i:D3}", $"Zone {i}", CreatePolygon(x, y, x + 0.001, y + 0.001));
+                db.Zones.Add(zone);
+            }
+
+            await db.SaveChangesAsync();
+        }
+
+        var result = await GetMapLayersAsync(orchardId, [OrchardMapLayer.Zones]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Zones, Has.Count.EqualTo(500));
+            Assert.That(result.TruncatedLayers, Is.EquivalentTo([OrchardMapLayer.Zones]));
+        });
+    }
 }

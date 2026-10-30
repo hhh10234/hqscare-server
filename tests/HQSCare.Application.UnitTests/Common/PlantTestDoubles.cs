@@ -3,6 +3,8 @@ using HQSCare.Application.Features.Plants.DTOs;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Repositories;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace HQSCare.Application.UnitTests.Common;
 
@@ -56,6 +58,16 @@ public sealed class FakePlantQueries : IPlantQueries
 
     public int CallCount { get; private set; }
     public IReadOnlyList<Guid>? LastConfirmedTaskIds { get; private set; }
+
+    public Task<PlantOpenTasksSnapshotDto> GetOpenTasksSnapshotAsync(Guid plantId, CancellationToken ct = default)
+    {
+        CallCount++;
+        List<PlantOpenTaskDto> tasks = OpenTasksByPlantId.TryGetValue(plantId, out var list) ? list : [];
+        var version = tasks.Count == 0
+            ? null
+            : Convert.ToHexString(SHA256.HashData(Encoding.ASCII.GetBytes(string.Join(",", tasks.Select(t => t.Id).Order()))));
+        return Task.FromResult(new PlantOpenTasksSnapshotDto(tasks.Count, version, tasks.Take(100).ToList()));
+    }
 
     public Task<IReadOnlyList<PlantOpenTaskDto>> GetUnconfirmedOpenTasksTargetingPlantAsync(
         Guid plantId,

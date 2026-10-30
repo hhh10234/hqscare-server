@@ -91,6 +91,34 @@ internal static class PlantSpatialSeeder
         return task.Id;
     }
 
+    public static async Task<IReadOnlyList<Guid>> SeedOpenCorrectiveTasksAsync(IServiceProvider services, SeededPlant seeded, int count)
+    {
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var today = VietnamToday();
+
+        var plant = await db.Plants
+            .Include(p => p.PlantPosition!).ThenInclude(pp => pp.PlantingRow!).ThenInclude(r => r.Zone)
+            .SingleAsync(p => p.Id == seeded.PlantId);
+
+        var finding = Finding.Create(seeded.OrchardId, today, InspectionScope.Plant, "Leaf spots observed.",
+            affectedPlantId: plant.Id, affectedPlant: plant).Value;
+        db.Findings.Add(finding);
+
+        var taskIds = new List<Guid>(count);
+        for (var i = 0; i < count; i++)
+        {
+            var task = CareTask.CreateCorrective(seeded.OrchardId, finding.Id, "Spray fungicide.",
+                CareTaskTargetScope.Plant, today.AddDays(1 + i), finding: finding,
+                targetPlantId: plant.Id, targetPlant: plant).Value;
+            db.CareTasks.Add(task);
+            taskIds.Add(task.Id);
+        }
+
+        await db.SaveChangesAsync();
+        return taskIds;
+    }
+
     public static async Task<SeededPosition> SeedPositionWithoutPlantAsync(IServiceProvider services, Guid ownerId)
     {
         using var scope = services.CreateScope();
@@ -139,4 +167,3 @@ internal static class PlantSpatialSeeder
         return variety.Id;
     }
 }
-

@@ -51,17 +51,50 @@ internal sealed class PlantRepository(ApplicationDbContext context) : IPlantRepo
             .ThenByDescending(p => p.RowVersion);
 
     // Read-side (IPlantQueries)
+    private IQueryable<CareTask> OpenTasksTargeting(Guid plantId) =>
+        context.CareTasks
+            .AsNoTracking()
+            .Where(t => t.Status == CareTaskStatus.Scheduled
+                || t.Status == CareTaskStatus.InProgress
+                || t.Status == CareTaskStatus.Completed)
+            .Where(t => t.TargetPlantId == plantId || t.TargetPlants.Any(tp => tp.PlantId == plantId));
+
+    public async Task<PlantOpenTasksSnapshotDto> GetOpenTasksSnapshotAsync(Guid plantId, CancellationToken ct = default)
+    {
+        // The version hashes every open task id in the database, so it changes whenever a task is created or closed, however many
+        // tasks there are. EF Core cannot translate STRING_AGG/HASHBYTES; varchar(max) keeps STRING_AGG past its 8,000-byte limit.
+        var rows = await context.Database.SqlQuery<OpenTaskSetVersionRow>($"""
+            SELECT COUNT(*) AS OpenTaskCount,
+                   CONVERT(varchar(64), HASHBYTES('SHA2_256',
+                       STRING_AGG(CONVERT(varchar(max), t.Id), ',') WITHIN GROUP (ORDER BY t.Id)), 2) AS Version
+            FROM CareTasks AS t
+            WHERE t.Status IN ('Scheduled', 'InProgress', 'Completed')
+              AND (t.TargetPlantId = {plantId}
+                   OR EXISTS (SELECT 1 FROM CareTaskPlants AS tp WHERE tp.CareTaskId = t.Id AND tp.PlantId = {plantId}))
+            """).ToListAsync(ct);
+        var row = rows.Single();
+
+        if (row.OpenTaskCount == 0)
+        {
+            return new PlantOpenTasksSnapshotDto(0, null, []);
+        }
+
+        var tasks = await OpenTasksTargeting(plantId)
+            .OrderBy(t => t.ExecutionDate)
+            .ThenBy(t => t.Id)
+            .Take(_maxOpenTasks)
+            .Select(t => new PlantOpenTaskDto(t.Id, t.TaskType, t.TargetScope, t.Status, t.ExecutionDate))
+            .ToListAsync(ct);
+
+        return new PlantOpenTasksSnapshotDto(row.OpenTaskCount, row.Version, tasks);
+    }
+
     public async Task<IReadOnlyList<PlantOpenTaskDto>> GetUnconfirmedOpenTasksTargetingPlantAsync(
         Guid plantId,
         IReadOnlyList<Guid> confirmedTaskIds,
         CancellationToken ct = default)
     {
-        return await context.CareTasks
-            .AsNoTracking()
-            .Where(t => t.Status == CareTaskStatus.Scheduled
-                || t.Status == CareTaskStatus.InProgress
-                || t.Status == CareTaskStatus.Completed)
-            .Where(t => t.TargetPlantId == plantId || t.TargetPlants.Any(tp => tp.PlantId == plantId))
+        return await OpenTasksTargeting(plantId)
             // Filter before Take so tasks beyond the first page can still be confirmed in later rounds.
             .Where(t => !confirmedTaskIds.Contains(t.Id))
             .OrderBy(t => t.ExecutionDate)
@@ -78,5 +111,11 @@ internal sealed class PlantRepository(ApplicationDbContext context) : IPlantRepo
             .Where(v => v.Id == varietyId)
             .Select(v => (MasterDataStatus?)v.Status)
             .FirstOrDefaultAsync(ct);
+    }
+
+    private sealed class OpenTaskSetVersionRow
+    {
+        public int OpenTaskCount { get; init; }
+        public string? Version { get; init; }
     }
 }

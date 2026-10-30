@@ -14,6 +14,40 @@
 
 ## [Chưa phát hành]
 
+### 2026-10-30 — UC-040 Record Plant Replacement: endpoint thay cây tại một vị trí
+
+- ➕ **ADDED** Endpoint mới `POST /api/plants/positions/{positionId}/replacements` (operationId `Plants_Replace`; UC-040 theo SPEC
+  `feat-orchard-spatial` v1.2.0, Mục 11):
+  - **Chức năng**: Chủ vườn thay cây tại một vị trí. Vị trí còn cây `Active` → cây cũ chuyển `Removed` với ngày kết thúc = ngày
+    trồng cây mới và lý do; vị trí chỉ còn cây đã kết thúc → cây cũ giữ nguyên. Cây mới là cây `Active` duy nhất của vị trí, liên
+    kết với cây cũ. Lịch sử thay đổi được lưu (ai làm, lúc nào, lý do).
+  - **Phân quyền**: chỉ role `OrchardOwner`. Vị trí không tồn tại **hoặc thuộc vườn của người khác** đều trả `404` (không lộ sự
+    tồn tại).
+  - **Request Body**: `{ "varietyId": "uuid", "plantingDate": "yyyy-MM-dd", "reason": "string" | null, "confirmOpenTasks": false }`.
+    `varietyId`, `plantingDate` bắt buộc. `reason` tối đa 500 ký tự; **bắt buộc khi vị trí còn cây `Active`** (thiếu → `400
+    Plant.StatusReasonRequired`), bị bỏ qua khi cây cũ đã kết thúc. `confirmOpenTasks` mặc định `false`. "Hôm nay" tính theo giờ
+    Việt Nam (UTC+7).
+  - **Phản hồi**:
+    - `201 Created`: body `{ "id": "uuid" }` (id cây mới), header `Location: /api/plants/{id}` (endpoint GET chi tiết cây sẽ có ở
+      UC-043).
+    - `400 Bad Request`: ProblemDetails. Mã validation (`validationErrors[].code`): `Plant.PlantPositionId.Required`,
+      `Plant.VarietyId.Required`, `Plant.PlantingDate.Required`, `Plant.Reason.TooLong`. Mã nghiệp vụ (`errorCode`):
+      `Plant.PlantingDateInFuture` (ngày trồng sau hôm nay giờ VN), `Plant.StatusReasonRequired` (vị trí còn cây Active mà thiếu lý
+      do), `Plant.StatusEffectiveDateBeforePlantingDate` (ngày trồng mới trước ngày trồng của cây cũ đang Active),
+      `Plant.ReplacementPlantingDateBeforeOldPlantEffectiveDate` (ngày trồng mới trước ngày kết thúc của cây cũ đã kết thúc).
+    - `401 Unauthorized`: `Auth.Unauthorized`. `403 Forbidden`: `Auth.Forbidden` (đăng nhập nhưng không phải `OrchardOwner`).
+    - `404 Not Found`: `PlantPosition.NotFound`, `Variety.NotFound`.
+    - `409 Conflict`: `Plant.NoPlantToReplace` (vị trí chưa từng có cây — đăng ký cây mới thay vì thay cây),
+      `Variety.Inactive` (giống đã ngưng), `MemberOrchard.OrchardInactive` (vườn ngưng hoạt động), `Plant.OpenTasksNotConfirmed`
+      (xem dưới), `Common.ConcurrencyConflict`, `Common.UniqueConstraintViolation` (hai yêu cầu thay cây cùng vị trí lưu đồng thời).
+    - `415 Unsupported Media Type`: `Common.UnsupportedMediaType`.
+  - **Luồng xác nhận task đang mở**: chỉ áp dụng khi vị trí còn cây `Active`; cùng điều kiện và cùng extension **`openTasks`** như
+    `Plants_ChangeStatus` (mục 2026-10-29 bên dưới). Gửi lại với `confirmOpenTasks: true` để thay cây; các task giữ nguyên.
+  - **Chưa có `rowVersion`** trong request — sẽ bổ sung dạng tuỳ chọn (➕ ADDED) khi có API chi tiết cây (UC-043).
+  - **Bổ sung mã lỗi vào `x-error-catalog`**: Domain `Plant.NoPlantToReplace` (409), `Variety.Inactive` (409); Application 3 mã
+    `Plant.PlantPositionId.Required`, `Plant.VarietyId.Required`, `Plant.PlantingDate.Required`. Catalog tăng từ 337 lên 342 mã
+    (Domain 285 → 287, Application 42 → 45); số operations tăng từ 14 lên 15.
+
 ### 2026-10-29 — UC-039 Change Plant Status: endpoint đổi trạng thái cây
 
 - ➕ **ADDED** Endpoint mới `POST /api/plants/{id}/status-changes` (operationId `Plants_ChangeStatus`; UC-039 theo SPEC

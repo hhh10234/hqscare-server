@@ -49,19 +49,19 @@ public class PlantPositionHistoryIntegrationTests
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-        var orchard = MemberOrchard.Create($"PH-{Guid.NewGuid():N}"[..10], "Vườn Lịch Sử", "Địa chỉ");
+        var orchard = MemberOrchard.Create($"PH-{Guid.NewGuid():N}"[..10], "History Orchard", "History Address");
         await db.MemberOrchards.AddAsync(orchard);
 
-        var fruitType = FruitType.Create($"FT-{Guid.NewGuid():N}"[..10], "Bưởi");
+        var fruitType = FruitType.Create($"FT-{Guid.NewGuid():N}"[..10], "Pomelo");
         await db.FruitTypes.AddAsync(fruitType);
 
-        var variety = Variety.Create(fruitType.Id, $"VR-{Guid.NewGuid():N}"[..10], "Bưởi Phúc Trạch");
+        var variety = Variety.Create(fruitType.Id, $"VR-{Guid.NewGuid():N}"[..10], "Phuc Trach Pomelo");
         await db.Varieties.AddAsync(variety);
 
-        var zone = Zone.Create(orchard.Id, "ZN-HIST", "Khu Lịch Sử", CreatePolygon(106.1, 10.1, 106.3, 10.3));
+        var zone = Zone.Create(orchard.Id, "ZN-HIST", "History Zone", CreatePolygon(106.1, 10.1, 106.3, 10.3));
         await db.Zones.AddAsync(zone);
 
-        var row = PlantingRow.Create(zone.Id, "ROW-HIST", "Hàng Lịch Sử", CreateLineString(106.12, 10.12, 106.28, 10.28));
+        var row = PlantingRow.Create(zone.Id, "ROW-HIST", "History Row", CreateLineString(106.12, 10.12, 106.28, 10.28));
         await db.PlantingRows.AddAsync(row);
 
         var position = PlantPosition.Create(row.Id, 1, CreatePoint(106.15, 10.15));

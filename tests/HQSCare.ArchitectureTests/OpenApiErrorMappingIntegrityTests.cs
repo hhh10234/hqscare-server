@@ -646,6 +646,45 @@ public class OpenApiErrorMappingIntegrityTests
                     ("Common.UnsupportedMediaType", "errorCode")
                 ]
             }
+        },
+        ["OrchardMap_GetMap"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(OrchardMapController),
+            ActionMethodName = nameof(OrchardMapController.GetMapAsync),
+            OperationId = "OrchardMap_GetMap",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("OrchardMap.Layers.InvalidValue", "validationErrorItem"),
+                    ("OrchardMap.MinLongitude.Required", "validationErrorItem"),
+                    ("OrchardMap.MinLatitude.Required", "validationErrorItem"),
+                    ("OrchardMap.MaxLongitude.Required", "validationErrorItem"),
+                    ("OrchardMap.MaxLatitude.Required", "validationErrorItem"),
+                    ("OrchardMap.MinLongitude.OutOfRange", "validationErrorItem"),
+                    ("OrchardMap.MinLatitude.OutOfRange", "validationErrorItem"),
+                    ("OrchardMap.MaxLongitude.OutOfRange", "validationErrorItem"),
+                    ("OrchardMap.MaxLatitude.OutOfRange", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFoundForOwner", "errorCode")
+                ]
+            }
         }
     };
 
@@ -654,7 +693,7 @@ public class OpenApiErrorMappingIntegrityTests
     {
         var registry = OpenApiErrorMappingRegistry.Instance;
 
-        Assert.That(registry.Mappings, Has.Count.EqualTo(15), "Registry must contain exactly 15 mapped operations.");
+        Assert.That(registry.Mappings, Has.Count.EqualTo(16), "Registry must contain exactly 16 mapped operations.");
 
         foreach (var (opId, spec) in _authoritativeExpectedErrorMatrix)
         {
@@ -670,8 +709,8 @@ public class OpenApiErrorMappingIntegrityTests
     {
         var discoveredActions = _discoveredActionDescriptors;
 
-        Assert.That(discoveredActions, Has.Count.EqualTo(15),
-            "Exactly 15 API controller actions must be discovered via MVC application model.");
+        Assert.That(discoveredActions, Has.Count.EqualTo(16),
+            "Exactly 16 API controller actions must be discovered via MVC application model.");
 
         var registry = OpenApiErrorMappingRegistry.Instance;
 

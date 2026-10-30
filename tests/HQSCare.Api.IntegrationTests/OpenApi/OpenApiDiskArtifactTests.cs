@@ -129,7 +129,8 @@ public class OpenApiDiskArtifactTests
         ["Users_UpdateStatus"] = ("put", "/api/users/{id}/status", true),
         ["Users_DeleteUser"] = ("delete", "/api/users/{id}", false),
         ["Plants_ChangeStatus"] = ("post", "/api/plants/{id}/status-changes", true),
-        ["Plants_Replace"] = ("post", "/api/plants/positions/{positionId}/replacements", true)
+        ["Plants_Replace"] = ("post", "/api/plants/positions/{positionId}/replacements", true),
+        ["OrchardMap_GetMap"] = ("get", "/api/orchardmap", false)
     };
 
     private static readonly Dictionary<string, Dictionary<int, string[]>> _expectedAppliedProfiles = new(StringComparer.Ordinal)
@@ -251,6 +252,13 @@ public class OpenApiDiskArtifactTests
             [404] = [],
             [409] = ["common-uow-concurrency", "common-uow-unique-constraint"],
             [415] = ["common-content-negotiation"]
+        },
+        ["OrchardMap_GetMap"] = new()
+        {
+            [400] = ["common-model-binding-query", "common-validation-behaviour"],
+            [401] = ["common-auth-challenge"],
+            [403] = ["common-authz-forbid"],
+            [404] = []
         }
     };
 
@@ -736,6 +744,37 @@ public class OpenApiDiskArtifactTests
             [415] =
             [
                 ("Common.UnsupportedMediaType", "errorCode", "profile", null)
+            ]
+        },
+        ["OrchardMap_GetMap"] = new()
+        {
+            [400] =
+            [
+                ("Common.ValidationFailed", "errorCode", "profile", null),
+                ("Common.InvalidInputType", "validationErrorItem", "profile", null),
+                ("Common.InvalidInput", "validationErrorItem", "profile", null),
+                ("Common.Validation", "validationErrorItem", "profile", null),
+                ("OrchardMap.Layers.InvalidValue", "validationErrorItem", "operation", null),
+                ("OrchardMap.MinLongitude.Required", "validationErrorItem", "operation", null),
+                ("OrchardMap.MinLatitude.Required", "validationErrorItem", "operation", null),
+                ("OrchardMap.MaxLongitude.Required", "validationErrorItem", "operation", null),
+                ("OrchardMap.MaxLatitude.Required", "validationErrorItem", "operation", null),
+                ("OrchardMap.MinLongitude.OutOfRange", "validationErrorItem", "operation", null),
+                ("OrchardMap.MinLatitude.OutOfRange", "validationErrorItem", "operation", null),
+                ("OrchardMap.MaxLongitude.OutOfRange", "validationErrorItem", "operation", null),
+                ("OrchardMap.MaxLatitude.OutOfRange", "validationErrorItem", "operation", null)
+            ],
+            [401] =
+            [
+                ("Auth.Unauthorized", "errorCode", "profile", null)
+            ],
+            [403] =
+            [
+                ("Auth.Forbidden", "errorCode", "profile", null)
+            ],
+            [404] =
+            [
+                ("MemberOrchard.NotFoundForOwner", "errorCode", "operation", "The authenticated Orchard Owner has no member orchard assigned.")
             ]
         }
     };

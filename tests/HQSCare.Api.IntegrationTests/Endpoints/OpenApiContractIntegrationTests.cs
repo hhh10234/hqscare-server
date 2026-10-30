@@ -27,7 +27,8 @@ public class OpenApiContractIntegrationTests
         ["delete /api/users/{id}"] = "Users_DeleteUser",
         ["put /api/users/{id}/status"] = "Users_UpdateStatus",
         ["post /api/plants/{id}/status-changes"] = "Plants_ChangeStatus",
-        ["post /api/plants/positions/{positionId}/replacements"] = "Plants_Replace"
+        ["post /api/plants/positions/{positionId}/replacements"] = "Plants_Replace",
+        ["get /api/orchardmap"] = "OrchardMap_GetMap"
     };
 
     private CustomWebApplicationFactory _factory = null!;
@@ -144,7 +145,7 @@ public class OpenApiContractIntegrationTests
         Assert.Multiple(() =>
         {
             Assert.That(violations, Is.Empty, "2xx success responses with body must declare application/json, and empty responses must not declare content");
-            Assert.That(count, Is.EqualTo(7), "Exactly 7 operations must declare success response with body per contract matrix");
+            Assert.That(count, Is.EqualTo(8), "Exactly 8 operations must declare success response with body per contract matrix");
         });
     }
 

@@ -1,0 +1,75 @@
+using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Common.Time;
+using HQSCare.Application.Features.OrchardMap.DTOs;
+using HQSCare.Domain.Common;
+using HQSCare.Domain.Errors;
+using MediatR;
+
+namespace HQSCare.Application.Features.OrchardMap.Queries.GetOrchardMap;
+
+internal sealed class GetOrchardMapQueryHandler(
+    IOrchardMapQueries orchardMapQueries,
+    ICurrentUser currentUser,
+    TimeProvider timeProvider)
+    : IRequestHandler<GetOrchardMapQuery, Result<OrchardMapDto>>
+{
+    private static readonly OrchardMapLayer[] _allLayers =
+        [OrchardMapLayer.Boundary, OrchardMapLayer.Zones, OrchardMapLayer.Rows, OrchardMapLayer.Positions];
+
+    public async Task<Result<OrchardMapDto>> Handle(GetOrchardMapQuery request, CancellationToken cancellationToken)
+    {
+        // The orchard is always the caller's own; no request value can select another orchard (GBR-04).
+        var header = await orchardMapQueries.GetOrchardByOwnerIdAsync(currentUser.Id, cancellationToken);
+        if (header is null)
+        {
+            return Result.Failure<OrchardMapDto>(MemberOrchardErrors.NotFoundForOwner);
+        }
+
+        // Without a boundary no Zone can exist yet, so the map reports "no spatial data" instead of querying the layers.
+        if (header.Boundary is null)
+        {
+            return Result.Success(new OrchardMapDto(
+                header.OrchardId,
+                header.OrchardCode,
+                header.OrchardName,
+                header.Status,
+                HasBoundary: false,
+                Boundary: null,
+                Zones: [],
+                Rows: [],
+                Positions: [],
+                TruncatedLayers: []));
+        }
+
+        IReadOnlyCollection<OrchardMapLayer> layers = request.Layers is { Count: > 0 }
+            ? request.Layers.Distinct().ToArray()
+            : _allLayers;
+
+        // The validator guarantees that the four bounds are either all present or all absent.
+        var area = request.MinLongitude is { } minLongitude
+            && request.MinLatitude is { } minLatitude
+            && request.MaxLongitude is { } maxLongitude
+            && request.MaxLatitude is { } maxLatitude
+            ? new MapBoundingBox(minLongitude, minLatitude, maxLongitude, maxLatitude)
+            : null;
+
+        var mapLayers = await orchardMapQueries.GetMapLayersAsync(
+            header.OrchardId,
+            layers,
+            area,
+            timeProvider.GetVietnamToday(),
+            cancellationToken);
+
+        return Result.Success(new OrchardMapDto(
+            header.OrchardId,
+            header.OrchardCode,
+            header.OrchardName,
+            header.Status,
+            HasBoundary: true,
+            Boundary: layers.Contains(OrchardMapLayer.Boundary) ? header.Boundary : null,
+            mapLayers.Zones,
+            mapLayers.Rows,
+            mapLayers.Positions,
+            mapLayers.TruncatedLayers));
+    }
+}

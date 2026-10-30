@@ -1377,6 +1377,230 @@
         }
       }
     },
+    "/api/orchardmap": {
+      "get": {
+        "tags": [
+          "OrchardMap"
+        ],
+        "operationId": "OrchardMap_GetMap",
+        "parameters": [
+          {
+            "name": "Layers",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/OrchardMapLayer"
+              }
+            }
+          },
+          {
+            "name": "MinLongitude",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "MinLatitude",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "MaxLongitude",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "MaxLatitude",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrchardMapDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `OrchardMap.Layers.InvalidValue` (location: `validationErrorItem`): Map layer is not a supported value. Conditions: A layers item is not one of Boundary, Zones, Rows, Positions.\n- `OrchardMap.MaxLatitude.OutOfRange` (location: `validationErrorItem`): Maximum latitude is out of range. Conditions: maxLatitude is outside -90 to 90 or is not greater than minLatitude.\n- `OrchardMap.MaxLatitude.Required` (location: `validationErrorItem`): Maximum latitude is required for an area of interest. Conditions: Another area-of-interest bound is provided but maxLatitude is missing.\n- `OrchardMap.MaxLongitude.OutOfRange` (location: `validationErrorItem`): Maximum longitude is out of range. Conditions: maxLongitude is outside -180 to 180 or is not greater than minLongitude.\n- `OrchardMap.MaxLongitude.Required` (location: `validationErrorItem`): Maximum longitude is required for an area of interest. Conditions: Another area-of-interest bound is provided but maxLongitude is missing.\n- `OrchardMap.MinLatitude.OutOfRange` (location: `validationErrorItem`): Minimum latitude is out of range. Conditions: minLatitude is outside -90 to 90.\n- `OrchardMap.MinLatitude.Required` (location: `validationErrorItem`): Minimum latitude is required for an area of interest. Conditions: Another area-of-interest bound is provided but minLatitude is missing.\n- `OrchardMap.MinLongitude.OutOfRange` (location: `validationErrorItem`): Minimum longitude is out of range. Conditions: minLongitude is outside -180 to 180.\n- `OrchardMap.MinLongitude.Required` (location: `validationErrorItem`): Minimum longitude is required for an area of interest. Conditions: Another area-of-interest bound is provided but minLongitude is missing.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "OrchardMap.Layers.InvalidValue",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "A layers item is not one of Boundary, Zones, Rows, Positions."
+              },
+              {
+                "code": "OrchardMap.MaxLatitude.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "maxLatitude is outside -90 to 90 or is not greater than minLatitude."
+              },
+              {
+                "code": "OrchardMap.MaxLatitude.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Another area-of-interest bound is provided but maxLatitude is missing."
+              },
+              {
+                "code": "OrchardMap.MaxLongitude.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "maxLongitude is outside -180 to 180 or is not greater than minLongitude."
+              },
+              {
+                "code": "OrchardMap.MaxLongitude.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Another area-of-interest bound is provided but maxLongitude is missing."
+              },
+              {
+                "code": "OrchardMap.MinLatitude.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "minLatitude is outside -90 to 90."
+              },
+              {
+                "code": "OrchardMap.MinLatitude.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Another area-of-interest bound is provided but minLatitude is missing."
+              },
+              {
+                "code": "OrchardMap.MinLongitude.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "minLongitude is outside -180 to 180."
+              },
+              {
+                "code": "OrchardMap.MinLongitude.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Another area-of-interest bound is provided but minLongitude is missing."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-query",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `MemberOrchard.NotFoundForOwner` (location: `errorCode`): No member orchard is assigned to the current owner. Conditions: The authenticated Orchard Owner has no member orchard assigned.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "MemberOrchard.NotFoundForOwner",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The authenticated Orchard Owner has no member orchard assigned."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/plants/{id}/status-changes": {
       "post": {
         "tags": [
@@ -3059,6 +3283,72 @@
           }
         }
       },
+      "GeoJsonLineStringDto": {
+        "required": [
+          "type",
+          "coordinates"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "coordinates": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "format": "double"
+              }
+            }
+          }
+        }
+      },
+      "GeoJsonPointDto": {
+        "required": [
+          "type",
+          "coordinates"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "coordinates": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          }
+        }
+      },
+      "GeoJsonPolygonDto": {
+        "required": [
+          "type",
+          "coordinates"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "coordinates": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "format": "double"
+                }
+              }
+            }
+          }
+        }
+      },
       "LoginCommand": {
         "required": [
           "password",
@@ -3084,6 +3374,237 @@
             "type": "string"
           }
         }
+      },
+      "MapPlantDto": {
+        "required": [
+          "id",
+          "varietyId",
+          "varietyName",
+          "lifecycleStatus",
+          "plantingDate"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "varietyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "varietyName": {
+            "type": "string"
+          },
+          "lifecycleStatus": {
+            "$ref": "#/components/schemas/PlantLifecycleStatus"
+          },
+          "plantingDate": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "MapPositionDto": {
+        "required": [
+          "id",
+          "rowId",
+          "positionCode",
+          "location",
+          "currentPlant",
+          "careAttentionCount",
+          "unresolvedFindingCount"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "rowId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "positionCode": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "location": {
+            "$ref": "#/components/schemas/GeoJsonPointDto"
+          },
+          "currentPlant": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MapPlantDto"
+              }
+            ]
+          },
+          "careAttentionCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unresolvedFindingCount": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "MapRowDto": {
+        "required": [
+          "id",
+          "zoneId",
+          "rowCode",
+          "rowName",
+          "line",
+          "careAttentionCount",
+          "unresolvedFindingCount"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "zoneId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "rowCode": {
+            "type": "string"
+          },
+          "rowName": {
+            "type": "string"
+          },
+          "line": {
+            "$ref": "#/components/schemas/GeoJsonLineStringDto"
+          },
+          "careAttentionCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unresolvedFindingCount": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "MapZoneDto": {
+        "required": [
+          "id",
+          "zoneCode",
+          "zoneName",
+          "polygon",
+          "careAttentionCount",
+          "unresolvedFindingCount"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "zoneCode": {
+            "type": "string"
+          },
+          "zoneName": {
+            "type": "string"
+          },
+          "polygon": {
+            "$ref": "#/components/schemas/GeoJsonPolygonDto"
+          },
+          "careAttentionCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unresolvedFindingCount": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "OrchardMapDto": {
+        "required": [
+          "orchardId",
+          "orchardCode",
+          "orchardName",
+          "status",
+          "hasBoundary",
+          "boundary",
+          "zones",
+          "rows",
+          "positions",
+          "truncatedLayers"
+        ],
+        "type": "object",
+        "properties": {
+          "orchardId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orchardCode": {
+            "type": "string"
+          },
+          "orchardName": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/OrchardStatus"
+          },
+          "hasBoundary": {
+            "type": "boolean"
+          },
+          "boundary": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/GeoJsonPolygonDto"
+              }
+            ]
+          },
+          "zones": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MapZoneDto"
+            }
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MapRowDto"
+            }
+          },
+          "positions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MapPositionDto"
+            }
+          },
+          "truncatedLayers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrchardMapLayer"
+            }
+          }
+        }
+      },
+      "OrchardMapLayer": {
+        "enum": [
+          "Boundary",
+          "Zones",
+          "Rows",
+          "Positions"
+        ]
+      },
+      "OrchardStatus": {
+        "enum": [
+          "Active",
+          "Inactive"
+        ]
       },
       "PaginatedListOfUserDto": {
         "required": [
@@ -3143,8 +3664,7 @@
           "Active",
           "Dead",
           "Removed",
-          "Ended",
-          null
+          "Ended"
         ]
       },
       "ProblemDetails": {
@@ -3421,6 +3941,9 @@
     },
     {
       "name": "Auth"
+    },
+    {
+      "name": "OrchardMap"
     },
     {
       "name": "Plants"

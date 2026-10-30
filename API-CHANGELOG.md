@@ -14,7 +14,45 @@
 
 ## [Chưa phát hành]
 
+### 2026-10-30 — UC-039/UC-040: chặn yêu cầu dựa trên dữ liệu cũ (review PR #13)
+
+> Hai endpoint dưới **chưa có trên `develop`** (chỉ ở nhánh PR #13). Chỉ FE đã sync `openapi.json` từ nhánh đó bị ảnh hưởng.
+
+- 💥 **BREAKING** `POST /api/plants/positions/{positionId}/replacements` (`Plants_Replace`) — thêm trường **`currentPlantId`**:
+  - **Request Body** mới: `{ "currentPlantId": "uuid" | null, "varietyId": "uuid", "plantingDate": "yyyy-MM-dd", "reason": "string" | null,
+    "confirmedOpenTaskIds": ["uuid"] }`.
+  - `currentPlantId` = id cây `Active` người dùng **đang thấy** ở vị trí; `null` (hoặc bỏ trường) khi người dùng thấy vị trí không còn
+    cây `Active`. Server so với cây hiện tại của vị trí:
+
+    | Vị trí hiện có | `currentPlantId` | Kết quả |
+    | --- | --- | --- |
+    | chưa từng có cây | bất kỳ | `409 Plant.NoPlantToReplace` (như cũ) |
+    | cây `Active` X | `X` | thay cây như cũ |
+    | cây `Active` X | khác X hoặc `null` | **`409 Plant.CurrentPlantChanged`** |
+    | chỉ cây đã kết thúc | `null` | thay cây như cũ (liên kết cây kết thúc gần nhất) |
+    | chỉ cây đã kết thúc | có giá trị | **`409 Plant.CurrentPlantChanged`** |
+
+  - **`409 Plant.CurrentPlantChanged`** (mã mới): cây ở vị trí đã đổi so với lúc người dùng xem (tab khác đã thay cây, đã kết thúc cây
+    qua `Plants_ChangeStatus`, hoặc vừa trồng cây vào vị trí trống). Không có gì thay đổi. FE tải lại vị trí và hỏi lại người dùng.
+    Server không tra `currentPlantId` trong DB, nên id không tồn tại/thuộc vị trí khác cũng nhận mã này (không lộ sự tồn tại).
+  - Ảnh hưởng client cũ: không gửi `currentPlantId` → luôn `409 Plant.CurrentPlantChanged` khi vị trí còn cây `Active`.
+- 💥 **BREAKING** `Plants_ChangeStatus` và `Plants_Replace` — **`confirmOpenTasks: bool` bị bỏ**, thay bằng
+  **`confirmedOpenTaskIds: uuid[]`** (tuỳ chọn, thiếu/`null` = rỗng, tối đa 500 phần tử):
+  - Server lấy các task đang mở của cây **không có** trong danh sách; còn task nào → `409 Plant.OpenTasksNotConfirmed`, extension
+    `openTasks` **chỉ gồm các task chưa xác nhận** (tối đa 100; cây có hơn 100 task mở thì xác nhận theo từng đợt). Id thừa (task đã đóng)
+    bị bỏ qua. Task tạo sau lúc cảnh báo phải được xác nhận lại.
+  - FE: gửi lại đúng các `id` trong `openTasks` người dùng đã xem trong `confirmedOpenTaskIds`.
+  - Ảnh hưởng client cũ: `confirmOpenTasks: true` bị bỏ qua (server không chặn property lạ) → cây còn task mở thì luôn nhận 409.
+  - `400` thêm mã validation `Plant.ConfirmedOpenTaskIds.TooLong` (danh sách > 500 phần tử).
+- 🔧 **CHANGED** (đính chính entry 2026-10-30 bên dưới): `Common.ConcurrencyConflict` / `Common.UniqueConstraintViolation` của
+  `Plants_Replace` chỉ chặn **hai lần lưu đúng cùng lúc**; yêu cầu dựa trên dữ liệu đã cũ được chặn bằng `Plant.CurrentPlantChanged`.
+  `rowVersion` vẫn chưa nhận từ client (cây hiện chỉ đổi trạng thái một lần nên `currentPlantId`/id trên route đủ thay thế).
+- **Bổ sung mã lỗi vào `x-error-catalog`**: Domain `Plant.CurrentPlantChanged` (409); Application `Plant.ConfirmedOpenTaskIds.TooLong`
+  (400). Catalog tăng từ 342 lên 344 mã (Domain 287 → 288, Application 45 → 46); số operations giữ nguyên 15.
+
 ### 2026-10-30 — UC-040 Record Plant Replacement: endpoint thay cây tại một vị trí
+
+> Request body và luồng xác nhận task của entry này đã đổi — xem entry "chặn yêu cầu dựa trên dữ liệu cũ" bên trên.
 
 - ➕ **ADDED** Endpoint mới `POST /api/plants/positions/{positionId}/replacements` (operationId `Plants_Replace`; UC-040 theo SPEC
   `feat-orchard-spatial` v1.2.0, Mục 11):
@@ -49,6 +87,8 @@
     (Domain 285 → 287, Application 42 → 45); số operations tăng từ 14 lên 15.
 
 ### 2026-10-29 — UC-039 Change Plant Status: endpoint đổi trạng thái cây
+
+> `confirmOpenTasks` của entry này đã được thay bằng `confirmedOpenTaskIds` — xem entry 2026-10-30 "chặn yêu cầu dựa trên dữ liệu cũ".
 
 - ➕ **ADDED** Endpoint mới `POST /api/plants/{id}/status-changes` (operationId `Plants_ChangeStatus`; UC-039 theo SPEC
   `feat-orchard-spatial`, mục Application/API bổ sung 2026-10-29):

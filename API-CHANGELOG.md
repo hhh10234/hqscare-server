@@ -14,6 +14,62 @@
 
 ## [Chưa phát hành]
 
+### 2026-10-30 — UC-041 Explore Orchard Map: endpoint bản đồ vườn
+
+> Endpoint này **chưa có trên `develop`** (đang ở nhánh `feat/uc40-record-plant-replacement`, PR #13).
+
+- ➕ **ADDED** Endpoint mới `GET /api/orchardmap` (operationId `OrchardMap_GetMap`; UC-041 theo SPEC `feat-orchard-spatial` v1.4.0,
+  Mục 12):
+  - **Chức năng**: Chủ vườn xem bản đồ **vườn của mình** — ranh giới, Zone, Luống, Vị trí cây (kèm cây `Active` hiện tại) — lọc theo
+    lớp và vùng quan tâm, cùng chỉ báo vận hành trên từng đối tượng. Chỉ đọc.
+  - **Phân quyền**: chỉ role `OrchardOwner`. Không có tham số chọn vườn — vườn luôn suy ra từ người gọi (JWT).
+  - **Tham số query** (đều tuỳ chọn; tên không phân biệt hoa thường, `openapi.json` ghi dạng PascalCase):
+    - `layers` — lặp lại để chọn nhiều lớp: `?layers=Zones&layers=Positions`. Giá trị: `Boundary` | `Zones` | `Rows` | `Positions`.
+      Bỏ trống = cả 4 lớp. Lớp không chọn → `boundary: null` / danh sách rỗng.
+    - `minLongitude`, `minLatitude`, `maxLongitude`, `maxLatitude` — khung chữ nhật vùng quan tâm (WGS 84, độ). Có thì phải đủ cả 4,
+      kinh độ trong `[-180, 180]`, vĩ độ trong `[-90, 90]`, max > min. Chỉ trả Zone/Luống/Vị trí **giao** với khung; ranh giới luôn
+      trả nguyên.
+  - **Phản hồi `200 OK`** — `OrchardMapDto`:
+    ```json
+    {
+      "orchardId": "uuid", "orchardCode": "ORC-01", "orchardName": "…", "status": "Active",
+      "hasBoundary": true,
+      "boundary": { "type": "Polygon", "coordinates": [[[106.0, 10.0], [106.5, 10.0], [106.5, 10.5], [106.0, 10.5], [106.0, 10.0]]] },
+      "zones": [{ "id": "uuid", "zoneCode": "ZN-01", "zoneName": "…", "polygon": { "type": "Polygon", "coordinates": [[[…]]] },
+                  "careAttentionCount": 0, "unresolvedFindingCount": 1 }],
+      "rows": [{ "id": "uuid", "zoneId": "uuid", "rowCode": "ROW-01", "rowName": "…",
+                 "line": { "type": "LineString", "coordinates": [[106.12, 10.12], [106.28, 10.28]] },
+                 "careAttentionCount": 0, "unresolvedFindingCount": 0 }],
+      "positions": [{ "id": "uuid", "rowId": "uuid", "positionCode": 1,
+                      "location": { "type": "Point", "coordinates": [106.15, 10.15] },
+                      "currentPlant": { "id": "uuid", "varietyId": "uuid", "varietyName": "…", "lifecycleStatus": "Active", "plantingDate": "2026-09-30" },
+                      "careAttentionCount": 1, "unresolvedFindingCount": 1 }],
+      "truncatedLayers": []
+    }
+    ```
+    - Hình học là **đối tượng GeoJSON geometry** (RFC 7946): `{ type, coordinates }`, mỗi điểm `[kinh độ, vĩ độ]` — đưa thẳng vào
+      Leaflet `L.geoJSON` / OpenLayers / MapLibre. **Lưu ý Leaflet `L.latLng` dùng thứ tự ngược `[vĩ độ, kinh độ]`.**
+    - `currentPlant`: cây `Active` của vị trí; `null` = vị trí trống (cây đã kết thúc hoặc chưa trồng).
+    - **Chỉ báo** (gắn đúng đối tượng mà task/Finding nhắm, **không cộng dồn** lên Zone/Luống cha — FE tự cộng nếu cần):
+      `careAttentionCount` = số CareTask `Scheduled`/`InProgress` có ngày thực hiện ≤ hôm nay giờ VN (đến hạn + quá hạn);
+      `unresolvedFindingCount` = số Finding chưa `Resolved`. Ở Vị trí, chỉ tính task/Finding nhắm cây `Active` của vị trí (gồm task
+      `SpecificPlants`).
+    - **Giới hạn mỗi lớp**: tối đa 500 Zone, 2 000 Luống, 5 000 Vị trí, sắp ổn định (mã Zone, mã Luống, số vị trí). Vượt giới hạn → lớp
+      đó có tên trong `truncatedLayers` và chỉ trả đúng giới hạn; FE nên yêu cầu thu hẹp vùng (zoom vào). Không phân trang.
+    - **Vườn chưa có ranh giới** (alt "No spatial data"): vẫn `200`, `hasBoundary: false`, `boundary: null`, 3 danh sách rỗng — FE hiện
+      thông báo cấu hình ranh giới trước (UC-033). `hasBoundary` tách khỏi `boundary` vì `boundary` cũng `null` khi không chọn lớp
+      `Boundary`.
+  - **Lỗi** (ProblemDetails):
+    - `400 Bad Request`: tên lớp sai / số sai kiểu → `errorCode` `Common.ValidationFailed`, `validationErrors[].code`
+      `Common.InvalidInputType`; mã validation `OrchardMap.Layers.InvalidValue`, `OrchardMap.{MinLongitude|MinLatitude|MaxLongitude|MaxLatitude}.Required`
+      (thiếu một bound khi đã gửi bound khác), `OrchardMap.{…}.OutOfRange` (ngoài khoảng hoặc max ≤ min).
+    - `401 Unauthorized`: `Auth.Unauthorized`. `403 Forbidden`: `Auth.Forbidden` (đăng nhập nhưng không phải `OrchardOwner`).
+    - `404 Not Found`: `MemberOrchard.NotFoundForOwner` (người gọi chưa được gán vườn).
+  - **Bổ sung mã lỗi vào `x-error-catalog`**: Domain `MemberOrchard.NotFoundForOwner` (404); Application 9 mã `OrchardMap.*` ở trên.
+    Catalog tăng từ 344 lên 354 mã (Domain 288 → 289, Application 46 → 55); số operations tăng từ 15 lên 16.
+  - Schema mới: `OrchardMapDto`, `MapZoneDto`, `MapRowDto`, `MapPositionDto`, `MapPlantDto`, `GeoJsonPolygonDto`,
+    `GeoJsonLineStringDto`, `GeoJsonPointDto`, enum `OrchardMapLayer`.
+
 ### 2026-10-30 — UC-039/UC-040: chặn yêu cầu dựa trên dữ liệu cũ (review PR #13)
 
 > Hai endpoint dưới **chưa có trên `develop`** (chỉ ở nhánh PR #13). Chỉ FE đã sync `openapi.json` từ nhánh đó bị ảnh hưởng.

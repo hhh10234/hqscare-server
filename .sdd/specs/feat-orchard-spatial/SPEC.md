@@ -1,12 +1,13 @@
 # SPEC — Phân cấp Không gian Vườn & Số hóa Cây trồng (Orchard Spatial Hierarchy & Plant Digitization)
 
-> Version: 1.3.0 | Owner: Writer hồ sơ được chỉ định | Ngày: 2026-10-30 (Mục 10–11: chặn yêu cầu dựa trên dữ liệu cũ — review PR #13)  
+> Version: 1.4.0 | Owner: Writer hồ sơ được chỉ định | Ngày: 2026-10-30 (Mục 12 — UC-041 Explore Orchard Map, tầng Application/API)  
 > Status: **APPROVED** — Đã được Navigator phê duyệt tại Duyệt Navigator ngày 2026-10-22 (`BE-domain-batch2-topology-acceptance-2026-10-22.md`) cho phạm vi Domain & Persistence Batch 2, cập nhật delta kỹ thuật Issue 24 ngày 2026-10-23 (`BE-domain-batch2-issue24-proposal-acceptance-2026-10-23.md`); chưa commit do chính sách cấm Git trong phiên.
 
 ## Lịch sử sửa đổi
 
 | Phiên bản | Ngày | Người sửa / Vai trò | Căn cứ duyệt & Nội dung thay đổi |
 | --- | --- | --- | --- |
+| 1.4.0 | 2026-10-30 | Người phụ trách UC-039–043 (duong0701) | Người phụ trách duyệt plan `2026-10-30-uc41-explore-orchard-map` và các quyết định thiết kế ngày 2026-10-30: triển khai UC-041 Explore Orchard Map (chỉ đọc) ở tầng Application/API. Bổ sung **Mục 12** (EARS, hợp đồng `GET /api/orchardmap`, cách trả hình học GeoJSON không thêm package, định nghĩa chỉ báo vận hành, giới hạn mỗi lớp, tiêu chí nghiệm thu và test, độ lệch so với thiết kế); cập nhật ghi chú đầu Mục 8. Không sửa Domain/Persistence đã duyệt, không migration, không thêm NuGet. |
 | 1.3.0 | 2026-10-30 | Người phụ trách UC-039–043 (duong0701) | Review của tech lead cho PR #13; người phụ trách duyệt ngày 2026-10-30 (plan `2026-10-30-uc40-fix-stale-replacement`): UC-040 nhận `currentPlantId` (cây `Active` người dùng đã thấy), lệch thì từ chối 409 `Plant.CurrentPlantChanged`; UC-039 và UC-040 xác nhận task đang mở theo danh sách id (`confirmedOpenTaskIds`) thay cho cờ `confirmOpenTasks`. Sửa §10.3, §10.4, §10.5, §10.6, §10.8, §11.3, §11.4, §11.5, §11.7, §11.9. Không sửa Domain/Persistence đã duyệt, không migration. |
 | 1.2.0 | 2026-10-30 | Người phụ trách UC-039–043 (duong0701) | Quyết định của người phụ trách 2026-10-29 (plan `2026-10-29-uc40-record-plant-replacement`): triển khai UC-040 Record Plant Replacement ở tầng Application/API, dùng nguyên `Plant.ReplacePlant` đã duyệt (TC-08, TC-09). Bổ sung **Mục 11** (EARS, hợp đồng API, `ChangeHistory`, tiêu chí nghiệm thu và test, độ lệch so với thiết kế); đóng mục còn mở về thứ tự lịch sử cây theo vị trí ở **§10.8** (sắp theo 4 khoá, khoá cuối `RowVersion` — §11.6); cập nhật ghi chú đầu Mục 8. Không sửa Domain/Persistence đã duyệt, không migration. |
 | 1.1.0 | 2026-10-29 | Người phụ trách UC-039–043 (duong0701) | Quyết định của người phụ trách 2026-10-29 (plan `2026-10-29-uc39-change-plant-status`): triển khai UC-039 Change Plant Status ở tầng Application/API trước, cập nhật SPEC sau. Bổ sung **Mục 10** (yêu cầu EARS, hợp đồng API, ghi `ChangeHistory`, tiêu chí nghiệm thu và test tương ứng, độ lệch so với thiết kế Report-3/drawio). Thêm ghi chú đầu Mục 8 về ngoại lệ UC-039. Không sửa nội dung Domain & Persistence đã duyệt ở 1.0.0/1.0.1. |
@@ -203,7 +204,9 @@
 > **Cập nhật 2026-10-29 (v1.1.0):** các mục dưới đây là ranh giới của Batch 2 và giữ nguyên. Riêng **UC-039 Change Plant
 > Status** đã được triển khai ở tầng Application/API (Command, Handler, Controller, `openapi.json`, `API-CHANGELOG.md`) — xem
 > **Mục 10**. **Cập nhật 2026-10-30 (v1.2.0):** **UC-040 Record Plant Replacement** cũng đã triển khai ở tầng Application/API —
-> xem **Mục 11**. UC-033–038 và UC-041–044 vẫn ngoài phạm vi cho tới khi có mục bổ sung tương ứng.
+> xem **Mục 11**. **Cập nhật 2026-10-30 (v1.4.0):** **UC-041 Explore Orchard Map** đã triển khai ở tầng Application/API (truy vấn
+> bản đồ GeoJSON, chỉ đọc) — xem **Mục 12**; gạch đầu dòng "KHÔNG xây dựng truy vấn GeoJSON bản đồ" dưới đây không còn áp dụng cho
+> UC-041. UC-033–038 và UC-042–044 vẫn ngoài phạm vi cho tới khi có mục bổ sung tương ứng.
 
 - KHÔNG tạo REST API Controllers, Endpoints hay Route HTTP cho phân hệ không gian vườn trong Đợt 2 — Lý do: Đợt 2 chỉ tập trung phạm vi cốt lõi Domain Model & Persistence (theo Mục 5.2 kế hoạch tổng thể); các API sẽ được xây dựng theo Feature SPEC độc lập tiếp theo.
 - KHÔNG khai báo Command / Query MediatR, DTOs hay AutoMapper cho `UC-033` đến `UC-044` trong Đợt 2 — Lý do: Hoãn (deferred) cho tầng Application của các đợt phát triển tính năng use case.
@@ -527,6 +530,117 @@ Không có migration mới.
 - `rowVersion` chưa nhận từ client; `currentPlantId` thay thế trong khi cây chỉ đổi trạng thái một lần — xem điều kiện cần giữ ở §10.8
   (sửa đổi 1.3.0; bản 1.2.0 coi đây là rủi ro thấp — sai với tình huống hai tab).
 - Header `Location` trỏ `/api/plants/{id}`; endpoint GET tương ứng chưa có cho tới UC-043.
+
+---
+
+## 12. Bổ sung tầng Application/API — UC-041 Explore Orchard Map (v1.4.0, 2026-10-30)
+
+> Trạng thái mục này: **đã triển khai và kiểm chứng** trên branch `feat/uc40-record-plant-replacement` (từ 2026-10-30 UC-041 làm
+> trên nhánh này; plan `.sdd/plans/2026-10-30-uc41-explore-orchard-map.md`). Quyết định thiết kế do người phụ trách UC-039–043 chốt
+> ngày 2026-10-30; chờ reviewer của nhóm xác nhận khi review PR.
+
+### 12.1 Bối cảnh & lý do bổ sung
+
+- UC-041 (Report-3 mục II.1.41, màn hình 5.1.1; sequence diagram "Sq - Explore Orchard Map") cho Chủ vườn xem vườn của mình trên bản
+  đồ cùng chỉ báo vận hành để biết chỗ cần chú ý (`GBR-04`, `GBR-34`, `GBR-60`, `GBR-69`, `GBR-75`).
+- Đây là endpoint **GET đầu tiên** của phân hệ không gian; nó chốt hai thứ UC-042 (tìm và định vị) và UC-044 (tổng hợp) sẽ dùng lại:
+  cách lấy vườn theo chủ hiện tại và cách trả hình học ra JSON. Không ghi dữ liệu nào.
+
+### 12.2 Actor & quyền
+
+- Chỉ **Chủ vườn (`OrchardOwner`)**; role khác (kể cả `CooperativeRepresentative`) nhận 403. Quyền xem (read-only) của HTX ở Mục 2
+  cần UC/thiết kế riêng (chọn vườn nào, `GBR-03`) — chưa làm.
+- Vườn **luôn suy ra từ người gọi**: `MemberOrchard.OwnerId == currentUser.Id` (`OwnerId` là unique có lọc → tối đa một vườn). Request
+  không có tham số chọn vườn, nên không thể xem vườn người khác. Người gọi chưa được gán vườn → 404 `MemberOrchard.NotFoundForOwner`.
+- Vườn `Inactive` vẫn xem được (chỉ chặn thay đổi dữ liệu — Mục 10); DTO trả `status`.
+
+### 12.3 Yêu cầu chức năng (EARS)
+
+- WHEN Chủ vườn yêu cầu bản đồ, THE hệ thống SHALL trả thông tin vườn và các lớp được chọn — `Boundary` (ranh giới), `Zones`, `Rows`,
+  `Positions` — theo phân cấp `GBR-34`; không chọn lớp nào = cả 4 lớp; lớp không chọn trả `boundary = null` hoặc danh sách rỗng.
+- WHERE request có vùng quan tâm (khung chữ nhật `minLongitude`, `minLatitude`, `maxLongitude`, `maxLatitude`), THE hệ thống SHALL chỉ
+  trả Zone/Luống/Vị trí có hình học **giao** với khung (`STIntersects`, SRID 4326); ranh giới luôn trả nguyên.
+- THE hệ thống SHALL trả mỗi Vị trí kèm `currentPlant` = cây `Active` của vị trí (id, giống, tên giống, trạng thái, ngày trồng), hoặc
+  `null` khi vị trí không có cây `Active`.
+- THE hệ thống SHALL trả trên mỗi Zone/Luống/Vị trí hai chỉ báo, tính trong SQL tại thời điểm truy vấn (không lưu trạng thái riêng —
+  `GBR-69`):
+  - `careAttentionCount` = số CareTask `Scheduled`/`InProgress` có `ExecutionDate` ≤ hôm nay theo giờ Việt Nam (đến hạn hoặc quá hạn,
+    `GBR-60`; ADR-010) nhắm thẳng vào đối tượng: Zone qua `TargetScope = Zone`, Luống qua `TargetScope = Row`, Vị trí qua cây `Active`
+    của nó (`TargetScope = Plant` hoặc `SpecificPlants`).
+  - `unresolvedFindingCount` = số Finding chưa `Resolved` (`OpenMonitoring`, `UnderTreatment`) nhắm thẳng vào đối tượng (`AffectedScope`
+    Zone/Row/Plant tương ứng; Vị trí qua cây `Active`). Finding chuyển `Resolved` thì mất khỏi chỉ báo, lịch sử giữ nguyên (`GBR-75`).
+  - Chỉ báo **không cộng dồn** lên cấp cha. Task/Finding nhắm cây đã kết thúc không hiện trên vị trí.
+- THE hệ thống SHALL giới hạn mỗi lớp (Zone 500, Luống 2 000, Vị trí 5 000) với thứ tự ổn định; WHERE số đối tượng vượt giới hạn, THE
+  hệ thống SHALL trả đúng giới hạn và ghi lớp đó vào `truncatedLayers` (`.rules/cqrs.md` — danh sách có cận trên cố định; không phân
+  trang vì bản đồ cần cả lớp một lần).
+- WHERE vườn chưa có ranh giới (UC-041 alt "No spatial data"), THE hệ thống SHALL trả 200 với `hasBoundary = false`, `boundary = null`
+  và các danh sách rỗng, không truy vấn các lớp (chưa có ranh giới thì chưa thể có Zone).
+- WHERE người gọi chưa được gán vườn, THE hệ thống SHALL từ chối với 404 `MemberOrchard.NotFoundForOwner`.
+- WHERE tên lớp không hợp lệ hoặc tham số số sai kiểu, THE hệ thống SHALL từ chối với 400 `Common.InvalidInputType` (model binding);
+  WHERE giá trị lớp ngoài enum, chỉ có một phần vùng quan tâm, toạ độ ngoài khoảng (kinh độ `[-180, 180]`, vĩ độ `[-90, 90]`) hoặc
+  max ≤ min, THE hệ thống SHALL từ chối với 400 và mã validation 3 đoạn `OrchardMap.{Field}.{Rule}` (ADR-016).
+
+### 12.4 Hợp đồng API
+
+- `GET /api/orchardmap` — operationId `OrchardMap_GetMap`; tham số query `layers` (lặp lại), `minLongitude`, `minLatitude`,
+  `maxLongitude`, `maxLatitude`; thành công **200** `OrchardMapDto` `{ orchardId, orchardCode, orchardName, status, hasBoundary, boundary,
+  zones[], rows[], positions[], truncatedLayers[] }`.
+- **Hình học = đối tượng GeoJSON geometry** (RFC 7946) `{ type: "Polygon" | "LineString" | "Point", coordinates }`, điểm `[kinh độ, vĩ độ]`
+  (ADR-020: X = kinh độ, Y = vĩ độ). Dựng tay trong `GeoJsonGeometryMapper` (Application) — **không thêm NuGet**. Đổi hình học sang
+  GeoJSON chạy sau khi đọc từ DB (SQL không sinh được GeoJSON); lọc, sắp xếp, giới hạn và đếm chỉ báo đều trong SQL.
+- Mã lỗi: 400 (`Common.ValidationFailed` + `Common.InvalidInputType`; `OrchardMap.Layers.InvalidValue`, `OrchardMap.MinLongitude.Required`,
+  `OrchardMap.MinLatitude.Required`, `OrchardMap.MaxLongitude.Required`, `OrchardMap.MaxLatitude.Required`,
+  `OrchardMap.MinLongitude.OutOfRange`, `OrchardMap.MinLatitude.OutOfRange`, `OrchardMap.MaxLongitude.OutOfRange`,
+  `OrchardMap.MaxLatitude.OutOfRange`), 401, 403, 404 (`MemberOrchard.NotFoundForOwner`). Chi tiết shape trong `API-CHANGELOG.md`
+  (entry 2026-10-30 UC-041).
+
+### 12.5 Thành phần đã thêm
+
+| Tầng | Thành phần |
+| --- | --- |
+| Domain | `MemberOrchardErrors.NotFoundForOwner` |
+| Application | `Features/OrchardMap/`: `IOrchardMapQueries` (`GetOrchardByOwnerIdAsync`, `GetMapLayersAsync`), `GetOrchardMapQuery` + `Validator` + `Handler`, `GeoJsonGeometryMapper`, `OrchardMapLayer`, `MapBoundingBox`, DTO (`OrchardMapDto`, `MapZoneDto`, `MapRowDto`, `MapPositionDto`, `MapPlantDto`, `OrchardMapHeaderDto`, `OrchardMapLayersDto`, `GeoJsonPolygonDto`, `GeoJsonLineStringDto`, `GeoJsonPointDto`); `OrchardMapValidationCodes` (9 mã) |
+| Infrastructure | `ZoneRepository` implement thêm `IOrchardMapQueries` (đường đọc ADR-001b, như class diagram), đăng ký DI dùng chung một instance |
+| Api | `OrchardMapController.GetMapAsync`, `GetOrchardMapRequest`; mapping lỗi trong `OpenApiErrorMappingRegistry` |
+
+Không có migration, không cache (ADR-012: chỉ báo phụ thuộc "hôm nay" và đổi theo task), không sửa code CareTask/Finding (chỉ đọc bảng).
+
+### 12.6 Tiêu chí nghiệm thu UC-041 và test
+
+| # | Tiêu chí | Test |
+| --- | --- | --- |
+| TC-41-01 | Đường thành công: 200, đủ 4 lớp, GeoJSON `[kinh độ, vĩ độ]`, `currentPlant` | `GetMap_WhenOwnerHasSpatialData_Returns200WithAllLayersAndGeoJson` (integration); `GeoJsonGeometryMapperTests` (6 unit) |
+| TC-41-02 | Chỉ thấy vườn của mình; chưa có vườn → 404 | `GetMap_DoesNotReturnAnotherOwnersObjects`, `GetMap_WhenOwnerHasNoOrchard_Returns404NotFoundForOwner`; `GetOrchardByOwnerIdAsync_WhenOrchardBelongsToAnotherOwner_ReturnsNull`, `GetMapLayersAsync_WithAllLayers_ReturnsZonesRowsAndPositionsOfOrchardOnly`; `Handle_UsesCurrentUserIdToFindOrchard`, `Handle_WhenCallerHasNoOrchard_ReturnsNotFoundForOwner`; kiểm thử đột biến bỏ lọc theo chủ (truy vấn → 2 test đỏ; handler → 8 test đỏ) |
+| TC-41-03 | Không token → 401; role khác → 403 | `GetMap_WithoutToken_Returns401`, `GetMap_WhenCallerIsCooperativeRepresentative_Returns403` |
+| TC-41-04 | Lọc lớp; lớp không chọn → `null`/rỗng; lớp trùng chỉ truy vấn một lần | `GetMap_WithLayersFilter_ReturnsOnlyRequestedLayers`, `GetMapLayersAsync_WithOnlyZonesLayer_ReturnsEmptyRowsAndPositions`; `Handle_WhenLayersEmpty_QueriesAllFourLayers`, `Handle_WhenLayersRepeated_QueriesEachLayerOnce`, `Handle_WhenBoundaryLayerNotRequested_ReturnsNullBoundaryButHasBoundaryTrue` |
+| TC-41-05 | Vùng quan tâm lọc bằng giao hình học | `GetMap_WithArea_ReturnsOnlyObjectsInArea`, `GetMapLayersAsync_WithArea_ExcludesObjectsOutsideArea`; `Handle_WhenAreaProvided_PassesBoundingBox`, `Handle_WhenAreaAbsent_PassesNullBoundingBox` |
+| TC-41-06 | Chỉ báo care attention: đến hạn/quá hạn/đang làm tính; tương lai/hoàn thành/huỷ không tính; không cộng dồn; Vị trí qua cây Active (gồm `SpecificPlants`) | `OrchardMapIndicatorsIntegrationTests` (`Zone_WhenTaskDueToday_…`, `Zone_WhenTaskOverdue_…`, `Zone_WhenTaskInFuture_…`, `Zone_WhenTaskInProgress_…`, `Zone_WhenTaskCompleted_…`, `Zone_WhenTaskCancelled_…`, `Row_WhenRowLevelTaskDue_CountsOnRowOnly`, `Position_WhenPlantLevelTaskDue_…`, `Position_WhenSpecificPlantsTaskDue_…`, `Position_WhenTaskTargetsEndedPlant_DoesNotCount`); `GetMap_WhenDueTaskAndOpenFinding_ReturnsIndicators`, `GetMap_WhenTaskNotYetDue_CountsOnlyUnresolvedFinding`; `Handle_PassesVietnamToday` |
+| TC-41-07 | Chỉ báo Finding: chưa xử lý tính (cả `UnderTreatment`); `Resolved` không tính; không cộng dồn | `Zone_WhenFindingUnresolved_CountsUnresolvedFinding`, `Zone_WhenFindingResolved_DoesNotCount`, `Row_WhenRowFindingUnresolved_CountsOnRowOnly`, `Position_WhenPlantFindingUnresolved_CountsOnPosition` |
+| TC-41-08 | `currentPlant` = cây Active hoặc `null` | `GetMapLayersAsync_WhenPositionHasActivePlant_ReturnsCurrentPlantWithVarietyName`, `GetMapLayersAsync_WhenPositionPlantEnded_ReturnsNullCurrentPlant` |
+| TC-41-09 | Giới hạn lớp + `truncatedLayers` | `GetMapLayersAsync_WhenZonesExceedLimit_ReturnsLimitAndMarksZonesTruncated` (501 Zone); `Handle_ReturnsLayersAndTruncatedLayersFromQueries` |
+| TC-41-10 | Chưa có ranh giới → 200 "No spatial data" | `GetMap_WhenBoundaryNotConfigured_Returns200WithNoSpatialData`, `GetOrchardByOwnerIdAsync_WhenBoundaryNotConfigured_ReturnsNullBoundary`, `Handle_WhenBoundaryMissing_ReturnsNoSpatialDataWithoutQueryingLayers` |
+| TC-41-11 | Tham số sai → 400 | `GetMap_WithUnknownLayerName_Returns400InvalidInputType`, `GetMap_WithIncompleteArea_Returns400Required`; `GetOrchardMapQueryValidatorTests` (13 unit) |
+
+### 12.7 Độ lệch so với thiết kế (Report-3, drawio "fixed") — đã chốt 2026-10-30
+
+1. **Đường đọc và tên:** sequence gọi `ZoneRepository.GetMapAsync(orchardId, layers, area)`; code giữ `ZoneRepository` nhưng qua interface
+   đọc `IOrchardMapQueries` (có sẵn trong class diagram) và tách thành `GetOrchardByOwnerIdAsync(ownerId)` +
+   `GetMapLayersAsync(orchardId, layers, area, today)` để handler kiểm "vườn của người gọi", xử lý "No spatial data" và truyền "hôm nay"
+   giờ VN. Route theo tên controller của diagram: `/api/orchardmap`.
+2. **Bổ sung so với thiết kế:** lấy vườn theo chủ hiện tại + 404 khi chưa có vườn; định nghĩa cụ thể cho "care attention" và Finding
+   chưa xử lý (§12.3); giới hạn mỗi lớp + `truncatedLayers`; validation vùng quan tâm.
+3. **"No spatial data" trả 200** (cờ `hasBoundary`) thay vì lỗi: vườn mới chưa cấu hình là trạng thái bình thường; cùng cách UC-044 "trả
+   số 0 và thông báo".
+4. **Không làm `GetMapObjectQuery` (alt 3.1 "Inspect a map object")**: thông tin Zone/Luống/Vị trí/cây hiện tại và số chỉ báo đã có trong
+   payload bản đồ; "related records such as plant details" là UC-043 (`GET /api/plants/{id}`); danh sách Finding/task theo Zone thuộc các
+   màn hình FE-04 của thành viên khác. Diagram sẽ cập nhật theo code.
+
+### 12.8 Còn mở / việc tiếp theo
+
+- Spatial index cho `PlantPositions.Coordinates` và `PlantingRows.RowLineGeometry` vẫn hoãn (Mục 8); lọc vùng trên hai lớp này chưa dùng
+  index — chấp nhận ở quy mô hiện tại, xem lại khi có dữ liệu thật.
+- Quyền xem bản đồ của Đại diện HTX (Mục 2) chưa có UC.
+- Giới hạn Vị trí (5 000) được kiểm gián tiếp qua giới hạn Zone (cùng cơ chế `Take(max + 1)`).
 
 ---
 

@@ -1,7 +1,8 @@
 namespace HQSCare.Api.Controllers;
 
 public sealed record ReplacePlantRequest(
+    Guid? CurrentPlantId,
     Guid VarietyId,
     DateOnly? PlantingDate,
     string? Reason,
-    bool ConfirmOpenTasks = false);
+    IReadOnlyList<Guid>? ConfirmedOpenTaskIds = null);

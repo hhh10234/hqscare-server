@@ -17,7 +17,7 @@ public class ReplacePlantCommandValidatorTests
     }
 
     private static ReplacePlantCommand ValidCommand() =>
-        new(Guid.NewGuid(), Guid.NewGuid(), new DateOnly(2026, 10, 20), "Old tree removed after storm damage.", false);
+        new(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), new DateOnly(2026, 10, 20), "Old tree removed after storm damage.", null);
 
     [Test]
     public void Validate_WhenCommandIsValid_ShouldNotHaveAnyValidationErrors()
@@ -104,13 +104,46 @@ public class ReplacePlantCommandValidatorTests
     }
 
     [Test]
-    public void Validate_WhenConfirmOpenTasksIsTrue_ShouldNotHaveAnyValidationErrors()
+    public void Validate_WhenCurrentPlantIdIsNull_ShouldNotHaveAnyValidationErrors()
     {
-        var command = ValidCommand() with { ConfirmOpenTasks = true };
+        var command = ValidCommand() with { CurrentPlantId = null };
 
         var result = _validator.TestValidate(command);
 
         result.ShouldNotHaveAnyValidationErrors();
     }
+
+    [Test]
+    public void Validate_WhenConfirmedOpenTaskIdsHasTwoItems_ShouldNotHaveAnyValidationErrors()
+    {
+        var command = ValidCommand() with { ConfirmedOpenTaskIds = NewIds(2) };
+
+        var result = _validator.TestValidate(command);
+
+        result.ShouldNotHaveAnyValidationErrors();
+    }
+
+    [Test]
+    public void Validate_WhenConfirmedOpenTaskIdsHas500Items_ShouldNotHaveValidationErrorForConfirmedOpenTaskIds()
+    {
+        var command = ValidCommand() with { ConfirmedOpenTaskIds = NewIds(500) };
+
+        var result = _validator.TestValidate(command);
+
+        result.ShouldNotHaveValidationErrorFor(x => x.ConfirmedOpenTaskIds);
+    }
+
+    [Test]
+    public void Validate_WhenConfirmedOpenTaskIdsHas501Items_ShouldHaveConfirmedOpenTaskIdsTooLongError()
+    {
+        var command = ValidCommand() with { ConfirmedOpenTaskIds = NewIds(501) };
+
+        var result = _validator.TestValidate(command);
+
+        result.ShouldHaveValidationErrorFor(x => x.ConfirmedOpenTaskIds)
+            .WithErrorCode(PlantValidationCodes.ConfirmedOpenTaskIdsTooLong);
+    }
+
+    private static List<Guid> NewIds(int count) => Enumerable.Range(0, count).Select(_ => Guid.NewGuid()).ToList();
 }
 

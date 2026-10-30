@@ -6,8 +6,9 @@ namespace HQSCare.Application.Features.Plants.Commands.ReplacePlant;
 
 public sealed record ReplacePlantCommand(
     Guid PlantPositionId,
+    Guid? CurrentPlantId,
     Guid VarietyId,
     DateOnly? PlantingDate,
     string? Reason,
-    bool ConfirmOpenTasks) : ICommand<Result<ReplacePlantResponseDto>>;
+    IReadOnlyList<Guid>? ConfirmedOpenTaskIds) : ICommand<Result<ReplacePlantResponseDto>>;
 

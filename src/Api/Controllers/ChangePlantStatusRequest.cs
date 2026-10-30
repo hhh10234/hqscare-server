@@ -6,4 +6,4 @@ public sealed record ChangePlantStatusRequest(
     PlantLifecycleStatus? NewStatus,
     DateOnly? EffectiveDate,
     string? Reason,
-    bool ConfirmOpenTasks = false);
+    IReadOnlyList<Guid>? ConfirmedOpenTaskIds = null);

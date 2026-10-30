@@ -42,13 +42,12 @@ internal sealed class ChangePlantStatusCommandHandler(
             return Result.Failure(PlantErrors.CannotChangeTerminalPlant);
         }
 
-        if (!request.ConfirmOpenTasks)
+        // Confirmation covers only the tasks the user was shown; a task created after the warning must be confirmed again.
+        var openTasks = await plantQueries.GetUnconfirmedOpenTasksTargetingPlantAsync(
+            plant.Id, request.ConfirmedOpenTaskIds ?? [], cancellationToken);
+        if (openTasks.Count > 0)
         {
-            var openTasks = await plantQueries.GetOpenTasksTargetingPlantAsync(plant.Id, cancellationToken);
-            if (openTasks.Count > 0)
-            {
-                return Result.Failure(new OpenTasksNotConfirmedError(openTasks));
-            }
+            return Result.Failure(new OpenTasksNotConfirmedError(openTasks));
         }
 
         var oldValues = PlantChangeHistory.SerializeStatus(plant.LifecycleStatus, plant.StatusEffectiveDate);

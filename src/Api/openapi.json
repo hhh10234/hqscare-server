@@ -2935,9 +2935,15 @@
               "string"
             ]
           },
-          "confirmOpenTasks": {
-            "type": "boolean",
-            "default": false
+          "confirmedOpenTaskIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         }
       },
@@ -3204,12 +3210,20 @@
       },
       "ReplacePlantRequest": {
         "required": [
+          "currentPlantId",
           "varietyId",
           "plantingDate",
           "reason"
         ],
         "type": "object",
         "properties": {
+          "currentPlantId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
           "varietyId": {
             "type": "string",
             "format": "uuid"
@@ -3227,9 +3241,15 @@
               "string"
             ]
           },
-          "confirmOpenTasks": {
-            "type": "boolean",
-            "default": false
+          "confirmedOpenTaskIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         }
       },
@@ -5068,6 +5088,15 @@
         "conditions": "The plant position has never had a plant; a first plant is registered through UC-037 instead.",
         "distinctions": "UC-040 precondition; distinct from PlantPosition.NotFound (position missing or owned by another owner)."
       },
+      "Plant.CurrentPlantChanged": {
+        "code": "Plant.CurrentPlantChanged",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "The plant at the position is not the one the request was based on.",
+        "conditions": "currentPlantId differs from the position's active plant, is set while the position has no active plant, or is null while it has one.",
+        "distinctions": "UC-040 stale-request guard: the client reloads the position and asks the user again. Distinct from Common.ConcurrencyConflict (two saves racing)."
+      },
       "Plant.NotFound": {
         "code": "Plant.NotFound",
         "layer": "Domain",
@@ -6111,6 +6140,15 @@
         "description": "Planting date is required.",
         "conditions": "Planting date field is missing or null.",
         "distinctions": "Field-level validation error for the new plant planting date (UC-040)."
+      },
+      "Plant.ConfirmedOpenTaskIds.TooLong": {
+        "code": "Plant.ConfirmedOpenTaskIds.TooLong",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Confirmed open task IDs must not exceed 500 items.",
+        "conditions": "The confirmedOpenTaskIds list has more than 500 items.",
+        "distinctions": "Field-level validation error for the open tasks the user confirmed (UC-039, UC-040)."
       },
       "User.Username.Required": {
         "code": "User.Username.Required",

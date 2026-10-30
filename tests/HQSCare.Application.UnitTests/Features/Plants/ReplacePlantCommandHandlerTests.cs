@@ -75,12 +75,21 @@ public class ReplacePlantCommandHandlerTests
         return plant;
     }
 
+    private Plant SeedEndedPlant(Guid positionId)
+    {
+        var plant = SeedActivePlant(positionId);
+        plant.EndPlant(PlantLifecycleStatus.Dead, new DateOnly(2026, 10, 1), "Died in drought.", _vietnamToday);
+        return plant;
+    }
+
+    // currentPlantId has no default so every test states which plant the user saw (null = no active plant).
     private ReplacePlantCommand Command(
         Guid positionId,
+        Guid? currentPlantId,
         DateOnly? plantingDate = null,
         string? reason = _reason,
-        bool confirmOpenTasks = false) =>
-        new(positionId, _varietyId, plantingDate ?? _newPlantingDate, reason, confirmOpenTasks);
+        IReadOnlyList<Guid>? confirmedOpenTaskIds = null) =>
+        new(positionId, currentPlantId, _varietyId, plantingDate ?? _newPlantingDate, reason, confirmedOpenTaskIds);
 
     private static PlantOpenTaskDto OpenTask() =>
         new(Guid.NewGuid(), CareTaskType.Corrective, CareTaskTargetScope.Plant, CareTaskStatus.Scheduled, new DateOnly(2026, 11, 2));
@@ -100,7 +109,7 @@ public class ReplacePlantCommandHandlerTests
     {
         var positionId = Guid.NewGuid();
 
-        var result = await CreateHandler().Handle(Command(positionId), CancellationToken.None);
+        var result = await CreateHandler().Handle(Command(positionId, null), CancellationToken.None);
 
         Assert.Multiple(() =>
         {
@@ -116,7 +125,7 @@ public class ReplacePlantCommandHandlerTests
         var positionId = SeedPosition(orchardOwnerId: Guid.NewGuid());
         var oldPlant = SeedActivePlant(positionId);
 
-        var result = await CreateHandler().Handle(Command(positionId), CancellationToken.None);
+        var result = await CreateHandler().Handle(Command(positionId, oldPlant.Id), CancellationToken.None);
 
         Assert.Multiple(() =>
         {
@@ -133,7 +142,7 @@ public class ReplacePlantCommandHandlerTests
         var positionId = SeedPosition(orchardInactive: true);
         var oldPlant = SeedActivePlant(positionId);
 
-        var result = await CreateHandler().Handle(Command(positionId), CancellationToken.None);
+        var result = await CreateHandler().Handle(Command(positionId, oldPlant.Id), CancellationToken.None);
 
         Assert.Multiple(() =>
         {
@@ -148,7 +157,7 @@ public class ReplacePlantCommandHandlerTests
     {
         var positionId = SeedPosition();
 
-        var result = await CreateHandler().Handle(Command(positionId), CancellationToken.None);
+        var result = await CreateHandler().Handle(Command(positionId, null), CancellationToken.None);
 
         Assert.Multiple(() =>
         {
@@ -160,13 +169,107 @@ public class ReplacePlantCommandHandlerTests
     }
 
     [Test]
+    public async Task Handle_WhenPositionHasNoPlantAndCurrentPlantIdSet_ReturnsNoPlantToReplace()
+    {
+        var positionId = SeedPosition();
+
+        var result = await CreateHandler().Handle(Command(positionId, Guid.NewGuid()), CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error, Is.EqualTo(PlantErrors.NoPlantToReplace));
+            Assert.That(_plantRepository.Plants, Is.Empty);
+            AssertNothingChanged();
+        });
+    }
+
+    [Test]
+    public async Task Handle_WhenActivePlantWasReplacedSinceRequest_ReturnsCurrentPlantChanged()
+    {
+        // Another tab already replaced X with Y; this request still names X.
+        var positionId = SeedPosition();
+        var plantX = SeedActivePlant(positionId);
+        plantX.EndPlant(PlantLifecycleStatus.Removed, _newPlantingDate, "Replaced in another tab.", _vietnamToday);
+        var plantY = SeedActivePlant(positionId);
+        _plantQueries.OpenTasksByPlantId[plantY.Id] = [OpenTask()];
+
+        var result = await CreateHandler().Handle(Command(positionId, plantX.Id), CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error, Is.EqualTo(PlantErrors.CurrentPlantChanged));
+            Assert.That(plantY.LifecycleStatus, Is.EqualTo(PlantLifecycleStatus.Active));
+            Assert.That(plantX.StatusReason, Is.EqualTo("Replaced in another tab."));
+            Assert.That(_plantRepository.Plants, Has.Count.EqualTo(2));
+            Assert.That(_changeHistoryRepository.Entries, Is.Empty);
+            Assert.That(_plantQueries.CallCount, Is.Zero);
+        });
+    }
+
+    [Test]
+    public async Task Handle_WhenCurrentPlantIdDiffersFromActivePlant_ReturnsCurrentPlantChanged()
+    {
+        var positionId = SeedPosition();
+        var oldPlant = SeedActivePlant(positionId);
+
+        var result = await CreateHandler().Handle(Command(positionId, Guid.NewGuid()), CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error, Is.EqualTo(PlantErrors.CurrentPlantChanged));
+            Assert.That(_plantQueries.CallCount, Is.Zero);
+            AssertNothingChanged(oldPlant);
+        });
+    }
+
+    [Test]
+    public async Task Handle_WhenCurrentPlantIdIsNullButPositionHasActivePlant_ReturnsCurrentPlantChanged()
+    {
+        var positionId = SeedPosition();
+        var oldPlant = SeedActivePlant(positionId);
+
+        var result = await CreateHandler().Handle(Command(positionId, null), CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error, Is.EqualTo(PlantErrors.CurrentPlantChanged));
+            Assert.That(_plantQueries.CallCount, Is.Zero);
+            AssertNothingChanged(oldPlant);
+        });
+    }
+
+    [Test]
+    public async Task Handle_WhenCurrentPlantIdSetButPositionHasOnlyEndedPlants_ReturnsCurrentPlantChanged()
+    {
+        // The user saw the plant as active, but it was ended (e.g. through UC-039) before this request arrived.
+        var positionId = SeedPosition();
+        var oldPlant = SeedEndedPlant(positionId);
+
+        var result = await CreateHandler().Handle(Command(positionId, oldPlant.Id), CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error, Is.EqualTo(PlantErrors.CurrentPlantChanged));
+            Assert.That(oldPlant.LifecycleStatus, Is.EqualTo(PlantLifecycleStatus.Dead));
+            Assert.That(oldPlant.StatusReason, Is.EqualTo("Died in drought."));
+            Assert.That(_plantRepository.Plants, Has.Count.EqualTo(1));
+            Assert.That(_changeHistoryRepository.Entries, Is.Empty);
+        });
+    }
+
+    [Test]
     public async Task Handle_WhenVarietyDoesNotExist_ReturnsVarietyNotFound()
     {
         var positionId = SeedPosition();
         var oldPlant = SeedActivePlant(positionId);
         _plantQueries.VarietyStatuses.Clear();
 
-        var result = await CreateHandler().Handle(Command(positionId), CancellationToken.None);
+        var result = await CreateHandler().Handle(Command(positionId, oldPlant.Id), CancellationToken.None);
 
         Assert.Multiple(() =>
         {
@@ -183,7 +286,7 @@ public class ReplacePlantCommandHandlerTests
         var oldPlant = SeedActivePlant(positionId);
         _plantQueries.VarietyStatuses[_varietyId] = MasterDataStatus.Inactive;
 
-        var result = await CreateHandler().Handle(Command(positionId), CancellationToken.None);
+        var result = await CreateHandler().Handle(Command(positionId, oldPlant.Id), CancellationToken.None);
 
         Assert.Multiple(() =>
         {
@@ -201,7 +304,7 @@ public class ReplacePlantCommandHandlerTests
         var openTask = OpenTask();
         _plantQueries.OpenTasksByPlantId[oldPlant.Id] = [openTask];
 
-        var result = await CreateHandler().Handle(Command(positionId), CancellationToken.None);
+        var result = await CreateHandler().Handle(Command(positionId, oldPlant.Id), CancellationToken.None);
 
         Assert.Multiple(() =>
         {
@@ -218,16 +321,60 @@ public class ReplacePlantCommandHandlerTests
     {
         var positionId = SeedPosition();
         var oldPlant = SeedActivePlant(positionId);
-        _plantQueries.OpenTasksByPlantId[oldPlant.Id] = [OpenTask()];
+        var openTask = OpenTask();
+        _plantQueries.OpenTasksByPlantId[oldPlant.Id] = [openTask];
 
-        var result = await CreateHandler().Handle(Command(positionId, confirmOpenTasks: true), CancellationToken.None);
+        var result = await CreateHandler().Handle(
+            Command(positionId, oldPlant.Id, confirmedOpenTaskIds: [openTask.Id]), CancellationToken.None);
 
         Assert.Multiple(() =>
         {
             Assert.That(result.IsSuccess, Is.True);
             Assert.That(oldPlant.LifecycleStatus, Is.EqualTo(PlantLifecycleStatus.Removed));
             Assert.That(_plantRepository.Plants, Has.Count.EqualTo(2));
-            Assert.That(_plantQueries.CallCount, Is.Zero);
+            Assert.That(_plantQueries.LastConfirmedTaskIds, Is.EqualTo(new[] { openTask.Id }));
+        });
+    }
+
+    [Test]
+    public async Task Handle_WhenTaskCreatedAfterWarningIsNotConfirmed_ReturnsOpenTasksNotConfirmedWithOnlyThatTask()
+    {
+        var positionId = SeedPosition();
+        var oldPlant = SeedActivePlant(positionId);
+        var warnedTask = OpenTask();
+        var laterTask = OpenTask();
+        _plantQueries.OpenTasksByPlantId[oldPlant.Id] = [warnedTask, laterTask];
+
+        var result = await CreateHandler().Handle(
+            Command(positionId, oldPlant.Id, confirmedOpenTaskIds: [warnedTask.Id]), CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error, Is.TypeOf<OpenTasksNotConfirmedError>());
+            Assert.That(((OpenTasksNotConfirmedError)result.Error).OpenTasks, Is.EqualTo(new[] { laterTask }));
+            AssertNothingChanged(oldPlant);
+        });
+    }
+
+    [Test]
+    public async Task Handle_WhenTasksOfAnotherPlantAreConfirmed_ReturnsOpenTasksNotConfirmed()
+    {
+        var positionId = SeedPosition();
+        var oldPlant = SeedActivePlant(positionId);
+        var openTask = OpenTask();
+        _plantQueries.OpenTasksByPlantId[oldPlant.Id] = [openTask];
+        var taskOfAnotherPlant = OpenTask();
+
+        var result = await CreateHandler().Handle(
+            Command(positionId, oldPlant.Id, confirmedOpenTaskIds: [taskOfAnotherPlant.Id]), CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error, Is.TypeOf<OpenTasksNotConfirmedError>());
+            Assert.That(((OpenTasksNotConfirmedError)result.Error).OpenTasks, Is.EqualTo(new[] { openTask }));
+            AssertNothingChanged(oldPlant);
         });
     }
 
@@ -237,7 +384,7 @@ public class ReplacePlantCommandHandlerTests
         var positionId = SeedPosition();
         var oldPlant = SeedActivePlant(positionId);
 
-        var result = await CreateHandler().Handle(Command(positionId), CancellationToken.None);
+        var result = await CreateHandler().Handle(Command(positionId, oldPlant.Id), CancellationToken.None);
 
         Assert.That(result.IsSuccess, Is.True);
         var newPlant = _plantRepository.Plants.Single(p => p.Id != oldPlant.Id);
@@ -289,7 +436,7 @@ public class ReplacePlantCommandHandlerTests
         oldPlant.EndPlant(PlantLifecycleStatus.Dead, new DateOnly(2026, 10, 1), "Died in drought.", _vietnamToday);
         _plantQueries.OpenTasksByPlantId[oldPlant.Id] = [OpenTask()];
 
-        var result = await CreateHandler().Handle(Command(positionId, reason: null), CancellationToken.None);
+        var result = await CreateHandler().Handle(Command(positionId, null, reason: null), CancellationToken.None);
 
         Assert.That(result.IsSuccess, Is.True);
         var newPlant = _plantRepository.Plants.Single(p => p.Id != oldPlant.Id);
@@ -313,7 +460,7 @@ public class ReplacePlantCommandHandlerTests
         var positionId = SeedPosition();
         var oldPlant = SeedActivePlant(positionId);
 
-        var result = await CreateHandler().Handle(Command(positionId, reason: "   "), CancellationToken.None);
+        var result = await CreateHandler().Handle(Command(positionId, oldPlant.Id, reason: "   "), CancellationToken.None);
 
         Assert.Multiple(() =>
         {
@@ -327,9 +474,9 @@ public class ReplacePlantCommandHandlerTests
     public async Task Handle_WhenPlantingDateIsVietnamTodayButUtcYesterday_Succeeds()
     {
         var positionId = SeedPosition();
-        SeedActivePlant(positionId);
+        var oldPlant = SeedActivePlant(positionId);
 
-        var result = await CreateHandler().Handle(Command(positionId, plantingDate: _vietnamToday), CancellationToken.None);
+        var result = await CreateHandler().Handle(Command(positionId, oldPlant.Id, plantingDate: _vietnamToday), CancellationToken.None);
 
         Assert.That(result.IsSuccess, Is.True);
     }
@@ -340,7 +487,7 @@ public class ReplacePlantCommandHandlerTests
         var positionId = SeedPosition();
         var oldPlant = SeedActivePlant(positionId);
 
-        var result = await CreateHandler().Handle(Command(positionId, plantingDate: _vietnamToday.AddDays(1)), CancellationToken.None);
+        var result = await CreateHandler().Handle(Command(positionId, oldPlant.Id, plantingDate: _vietnamToday.AddDays(1)), CancellationToken.None);
 
         Assert.Multiple(() =>
         {
@@ -356,7 +503,7 @@ public class ReplacePlantCommandHandlerTests
         var positionId = SeedPosition();
         var oldPlant = SeedActivePlant(positionId);
 
-        var result = await CreateHandler().Handle(Command(positionId, plantingDate: _oldPlantingDate.AddDays(-1)), CancellationToken.None);
+        var result = await CreateHandler().Handle(Command(positionId, oldPlant.Id, plantingDate: _oldPlantingDate.AddDays(-1)), CancellationToken.None);
 
         Assert.Multiple(() =>
         {
@@ -373,7 +520,7 @@ public class ReplacePlantCommandHandlerTests
         var oldPlant = SeedActivePlant(positionId);
         oldPlant.EndPlant(PlantLifecycleStatus.Dead, new DateOnly(2026, 10, 1), "Died in drought.", _vietnamToday);
 
-        var result = await CreateHandler().Handle(Command(positionId, plantingDate: new DateOnly(2026, 9, 30)), CancellationToken.None);
+        var result = await CreateHandler().Handle(Command(positionId, null, plantingDate: new DateOnly(2026, 9, 30)), CancellationToken.None);
 
         Assert.Multiple(() =>
         {

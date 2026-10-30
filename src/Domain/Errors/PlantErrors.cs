@@ -142,4 +142,13 @@ public static class PlantErrors
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error NoPlantToReplace =
         Error.Conflict("Plant.NoPlantToReplace", "The plant position has no current or ended plant to replace.");
+
+    [ErrorMetadata(
+        Description = "The plant at the position is not the one the request was based on.",
+        Conditions = "currentPlantId differs from the position's active plant, is set while the position has no active plant, or is null while it has one.",
+        Distinctions = "UC-040 stale-request guard: the client reloads the position and asks the user again. Distinct from Common.ConcurrencyConflict (two saves racing).",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error CurrentPlantChanged =
+        Error.Conflict("Plant.CurrentPlantChanged", "The plant at the position has changed since the request was prepared; reload and try again.");
 }

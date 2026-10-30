@@ -55,11 +55,18 @@ public sealed class FakePlantQueries : IPlantQueries
     public Dictionary<Guid, MasterDataStatus> VarietyStatuses { get; } = [];
 
     public int CallCount { get; private set; }
+    public IReadOnlyList<Guid>? LastConfirmedTaskIds { get; private set; }
 
-    public Task<IReadOnlyList<PlantOpenTaskDto>> GetOpenTasksTargetingPlantAsync(Guid plantId, CancellationToken ct = default)
+    public Task<IReadOnlyList<PlantOpenTaskDto>> GetUnconfirmedOpenTasksTargetingPlantAsync(
+        Guid plantId,
+        IReadOnlyList<Guid> confirmedTaskIds,
+        CancellationToken ct = default)
     {
         CallCount++;
-        IReadOnlyList<PlantOpenTaskDto> tasks = OpenTasksByPlantId.TryGetValue(plantId, out var list) ? list : [];
+        LastConfirmedTaskIds = confirmedTaskIds;
+        IReadOnlyList<PlantOpenTaskDto> tasks = OpenTasksByPlantId.TryGetValue(plantId, out var list)
+            ? list.Where(t => !confirmedTaskIds.Contains(t.Id)).ToList()
+            : [];
         return Task.FromResult(tasks);
     }
 

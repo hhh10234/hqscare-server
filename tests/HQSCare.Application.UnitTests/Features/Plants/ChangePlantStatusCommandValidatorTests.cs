@@ -18,7 +18,7 @@ public class ChangePlantStatusCommandValidatorTests
     }
 
     private static ChangePlantStatusCommand ValidCommand() =>
-        new(Guid.NewGuid(), PlantLifecycleStatus.Dead, new DateOnly(2026, 10, 20), "Tree died after flooding.", false);
+        new(Guid.NewGuid(), PlantLifecycleStatus.Dead, new DateOnly(2026, 10, 20), "Tree died after flooding.", []);
 
     [Test]
     public void Validate_WhenNewStatusIsDead_ShouldNotHaveAnyValidationErrors()
@@ -123,5 +123,38 @@ public class ChangePlantStatusCommandValidatorTests
         result.ShouldHaveValidationErrorFor(x => x.Reason)
             .WithErrorCode(PlantValidationCodes.ReasonTooLong);
     }
+
+    [Test]
+    public void Validate_WhenConfirmedOpenTaskIdsIsNull_ShouldNotHaveAnyValidationErrors()
+    {
+        var command = ValidCommand() with { ConfirmedOpenTaskIds = null };
+
+        var result = _validator.TestValidate(command);
+
+        result.ShouldNotHaveAnyValidationErrors();
+    }
+
+    [Test]
+    public void Validate_WhenConfirmedOpenTaskIdsHas500Items_ShouldNotHaveValidationErrorForConfirmedOpenTaskIds()
+    {
+        var command = ValidCommand() with { ConfirmedOpenTaskIds = NewIds(500) };
+
+        var result = _validator.TestValidate(command);
+
+        result.ShouldNotHaveValidationErrorFor(x => x.ConfirmedOpenTaskIds);
+    }
+
+    [Test]
+    public void Validate_WhenConfirmedOpenTaskIdsHas501Items_ShouldHaveConfirmedOpenTaskIdsTooLongError()
+    {
+        var command = ValidCommand() with { ConfirmedOpenTaskIds = NewIds(501) };
+
+        var result = _validator.TestValidate(command);
+
+        result.ShouldHaveValidationErrorFor(x => x.ConfirmedOpenTaskIds)
+            .WithErrorCode(PlantValidationCodes.ConfirmedOpenTaskIdsTooLong);
+    }
+
+    private static List<Guid> NewIds(int count) => Enumerable.Range(0, count).Select(_ => Guid.NewGuid()).ToList();
 }
 

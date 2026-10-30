@@ -42,6 +42,14 @@ internal sealed class ReplacePlantCommandHandler(
             return Result.Failure<ReplacePlantResponseDto>(PlantErrors.NoPlantToReplace);
         }
 
+        // The request names the active plant the user saw (null when they saw none); any other plant now at the position
+        // means the page is stale, so the user must reload and confirm again instead of ending a plant they never saw.
+        var expectedCurrentPlantId = oldPlant.LifecycleStatus == PlantLifecycleStatus.Active ? oldPlant.Id : (Guid?)null;
+        if (request.CurrentPlantId != expectedCurrentPlantId)
+        {
+            return Result.Failure<ReplacePlantResponseDto>(PlantErrors.CurrentPlantChanged);
+        }
+
         var varietyStatus = await plantQueries.GetVarietyStatusAsync(request.VarietyId, cancellationToken);
         if (varietyStatus is null)
         {
@@ -54,9 +62,10 @@ internal sealed class ReplacePlantCommandHandler(
         }
 
         // Replacing an active plant ends it, so it needs the same open-task confirmation as UC-039.
-        if (oldPlant.LifecycleStatus == PlantLifecycleStatus.Active && !request.ConfirmOpenTasks)
+        if (oldPlant.LifecycleStatus == PlantLifecycleStatus.Active)
         {
-            var openTasks = await plantQueries.GetOpenTasksTargetingPlantAsync(oldPlant.Id, cancellationToken);
+            var openTasks = await plantQueries.GetUnconfirmedOpenTasksTargetingPlantAsync(
+                oldPlant.Id, request.ConfirmedOpenTaskIds ?? [], cancellationToken);
             if (openTasks.Count > 0)
             {
                 return Result.Failure<ReplacePlantResponseDto>(new OpenTasksNotConfirmedError(openTasks));

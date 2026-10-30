@@ -795,8 +795,8 @@ public class OpenApiDiskArtifactTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(codeProperties, Has.Count.EqualTo(342),
-                "Root x-error-catalog.codes must contain exactly 342 unique error codes.");
+            Assert.That(codeProperties, Has.Count.EqualTo(344),
+                "Root x-error-catalog.codes must contain exactly 344 unique error codes.");
 
             foreach (var expectedCode in _expected77Codes)
             {
@@ -869,8 +869,8 @@ public class OpenApiDiskArtifactTests
         var codes = doc.RootElement.GetProperty("x-error-catalog").GetProperty("codes");
 
         var authoritativeCodes = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
-        Assert.That(authoritativeCodes, Has.Count.EqualTo(342),
-            "Authoritative catalog discovery must return exactly 342 codes.");
+        Assert.That(authoritativeCodes, Has.Count.EqualTo(344),
+            "Authoritative catalog discovery must return exactly 344 codes.");
 
         // 1. Every code must match its authoritative metadata definition field by field
         Assert.Multiple(() =>

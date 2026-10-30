@@ -69,8 +69,8 @@ public class ChangePlantStatusCommandHandlerTests
         Guid plantId,
         PlantLifecycleStatus newStatus = PlantLifecycleStatus.Dead,
         DateOnly? effectiveDate = null,
-        bool confirmOpenTasks = false) =>
-        new(plantId, newStatus, effectiveDate ?? new DateOnly(2026, 10, 20), "Tree died after flooding.", confirmOpenTasks);
+        IReadOnlyList<Guid>? confirmedOpenTaskIds = null) =>
+        new(plantId, newStatus, effectiveDate ?? new DateOnly(2026, 10, 20), "Tree died after flooding.", confirmedOpenTaskIds);
 
     private static PlantOpenTaskDto OpenTask() =>
         new(Guid.NewGuid(), CareTaskType.Corrective, CareTaskTargetScope.Plant, CareTaskStatus.Scheduled, new DateOnly(2026, 11, 2));
@@ -163,12 +163,13 @@ public class ChangePlantStatusCommandHandlerTests
     }
 
     [Test]
-    public async Task Handle_WhenOpenTasksExistAndConfirmed_EndsPlant()
+    public async Task Handle_WhenAllOpenTasksConfirmed_EndsPlant()
     {
         var plant = SeedPlant();
-        _plantQueries.OpenTasksByPlantId[plant.Id] = [OpenTask()];
+        var openTask = OpenTask();
+        _plantQueries.OpenTasksByPlantId[plant.Id] = [openTask];
 
-        var result = await CreateHandler().Handle(Command(plant.Id, confirmOpenTasks: true), CancellationToken.None);
+        var result = await CreateHandler().Handle(Command(plant.Id, confirmedOpenTaskIds: [openTask.Id]), CancellationToken.None);
 
         Assert.Multiple(() =>
         {
@@ -176,6 +177,37 @@ public class ChangePlantStatusCommandHandlerTests
             Assert.That(plant.LifecycleStatus, Is.EqualTo(PlantLifecycleStatus.Dead));
             Assert.That(_changeHistoryRepository.Entries, Has.Count.EqualTo(1));
         });
+    }
+
+    [Test]
+    public async Task Handle_WhenTaskCreatedAfterWarningIsNotConfirmed_ReturnsOpenTasksNotConfirmedWithOnlyThatTask()
+    {
+        var plant = SeedPlant();
+        var warnedTask = OpenTask();
+        var laterTask = OpenTask();
+        _plantQueries.OpenTasksByPlantId[plant.Id] = [warnedTask, laterTask];
+
+        var result = await CreateHandler().Handle(Command(plant.Id, confirmedOpenTaskIds: [warnedTask.Id]), CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error, Is.TypeOf<OpenTasksNotConfirmedError>());
+            Assert.That(((OpenTasksNotConfirmedError)result.Error).OpenTasks, Is.EqualTo(new[] { laterTask }));
+            Assert.That(plant.LifecycleStatus, Is.EqualTo(PlantLifecycleStatus.Active));
+            Assert.That(_changeHistoryRepository.Entries, Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task Handle_PassesConfirmedTaskIdsToQuery()
+    {
+        var plant = SeedPlant();
+        IReadOnlyList<Guid> confirmedTaskIds = [Guid.NewGuid(), Guid.NewGuid()];
+
+        await CreateHandler().Handle(Command(plant.Id, confirmedOpenTaskIds: confirmedTaskIds), CancellationToken.None);
+
+        Assert.That(_plantQueries.LastConfirmedTaskIds, Is.EqualTo(confirmedTaskIds));
     }
 
     [Test]

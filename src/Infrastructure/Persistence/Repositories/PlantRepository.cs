@@ -51,7 +51,10 @@ internal sealed class PlantRepository(ApplicationDbContext context) : IPlantRepo
             .ThenByDescending(p => p.RowVersion);
 
     // Read-side (IPlantQueries)
-    public async Task<IReadOnlyList<PlantOpenTaskDto>> GetOpenTasksTargetingPlantAsync(Guid plantId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<PlantOpenTaskDto>> GetUnconfirmedOpenTasksTargetingPlantAsync(
+        Guid plantId,
+        IReadOnlyList<Guid> confirmedTaskIds,
+        CancellationToken ct = default)
     {
         return await context.CareTasks
             .AsNoTracking()
@@ -59,6 +62,8 @@ internal sealed class PlantRepository(ApplicationDbContext context) : IPlantRepo
                 || t.Status == CareTaskStatus.InProgress
                 || t.Status == CareTaskStatus.Completed)
             .Where(t => t.TargetPlantId == plantId || t.TargetPlants.Any(tp => tp.PlantId == plantId))
+            // Filter before Take so tasks beyond the first page can still be confirmed in later rounds.
+            .Where(t => !confirmedTaskIds.Contains(t.Id))
             .OrderBy(t => t.ExecutionDate)
             .ThenBy(t => t.Id)
             .Take(_maxOpenTasks)

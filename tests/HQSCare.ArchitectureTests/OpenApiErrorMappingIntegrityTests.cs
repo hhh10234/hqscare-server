@@ -563,6 +563,7 @@ public class OpenApiErrorMappingIntegrityTests
                     ("Plant.EffectiveDate.Required", "validationErrorItem"),
                     ("Plant.Reason.Required", "validationErrorItem"),
                     ("Plant.Reason.TooLong", "validationErrorItem"),
+                    ("Plant.ConfirmedOpenTaskIds.TooLong", "validationErrorItem"),
                     ("Plant.StatusEffectiveDateBeforePlantingDate", "both"),
                     ("Plant.StatusEffectiveDateInFuture", "both")
                 ],
@@ -611,6 +612,7 @@ public class OpenApiErrorMappingIntegrityTests
                     ("Plant.VarietyId.Required", "validationErrorItem"),
                     ("Plant.PlantingDate.Required", "validationErrorItem"),
                     ("Plant.Reason.TooLong", "validationErrorItem"),
+                    ("Plant.ConfirmedOpenTaskIds.TooLong", "validationErrorItem"),
                     ("Plant.PlantingDateInFuture", "both"),
                     ("Plant.StatusReasonRequired", "both"),
                     ("Plant.StatusEffectiveDateBeforePlantingDate", "both"),
@@ -634,6 +636,7 @@ public class OpenApiErrorMappingIntegrityTests
                     ("Common.ConcurrencyConflict", "errorCode"),
                     ("Common.UniqueConstraintViolation", "errorCode"),
                     ("Plant.NoPlantToReplace", "errorCode"),
+                    ("Plant.CurrentPlantChanged", "errorCode"),
                     ("Variety.Inactive", "errorCode"),
                     ("Plant.OpenTasksNotConfirmed", "errorCode"),
                     ("MemberOrchard.OrchardInactive", "errorCode")

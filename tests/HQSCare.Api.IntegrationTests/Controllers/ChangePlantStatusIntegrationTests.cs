@@ -49,7 +49,7 @@ public class ChangePlantStatusIntegrationTests
         string? newStatus,
         DateOnly? effectiveDate,
         string? reason = "Tree died after flooding.",
-        bool confirmOpenTasks = false)
+        IReadOnlyList<Guid>? confirmedOpenTaskIds = null)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/plants/{plantId}/status-changes")
         {
@@ -58,7 +58,7 @@ public class ChangePlantStatusIntegrationTests
                 newStatus,
                 effectiveDate = effectiveDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                 reason,
-                confirmOpenTasks
+                confirmedOpenTaskIds
             })
         };
         if (token is not null)
@@ -242,7 +242,7 @@ public class ChangePlantStatusIntegrationTests
         var today = PlantSpatialSeeder.VietnamToday();
 
         // Act
-        var response = await PostChangeStatusAsync(seeded.PlantId, owner.Token, "Dead", today.AddDays(-1), confirmOpenTasks: false);
+        var response = await PostChangeStatusAsync(seeded.PlantId, owner.Token, "Dead", today.AddDays(-1));
 
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
@@ -277,7 +277,7 @@ public class ChangePlantStatusIntegrationTests
         var taskId = await PlantSpatialSeeder.SeedOpenCorrectiveTaskAsync(_factory.Services, seeded);
 
         // Act
-        var response = await PostChangeStatusAsync(seeded.PlantId, owner.Token, "Dead", PlantSpatialSeeder.VietnamToday().AddDays(-1), confirmOpenTasks: true);
+        var response = await PostChangeStatusAsync(seeded.PlantId, owner.Token, "Dead", PlantSpatialSeeder.VietnamToday().AddDays(-1), confirmedOpenTaskIds: [taskId]);
 
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));

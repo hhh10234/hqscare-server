@@ -406,7 +406,8 @@ public sealed class OpenApiErrorMappingRegistry
                     PlantValidationCodes.NewStatusInvalidValue,
                     PlantValidationCodes.EffectiveDateRequired,
                     PlantValidationCodes.ReasonRequired,
-                    PlantValidationCodes.ReasonTooLong);
+                    PlantValidationCodes.ReasonTooLong,
+                    PlantValidationCodes.ConfirmedOpenTaskIdsTooLong);
                 mapping.AddOperationError(
                     StatusCodes.Status400BadRequest,
                     PlantErrors.StatusEffectiveDateBeforePlantingDate.Code,
@@ -431,7 +432,7 @@ public sealed class OpenApiErrorMappingRegistry
                     StatusCodes.Status409Conflict,
                     PlantErrors.OpenTasksNotConfirmedCode,
                     ErrorPayloadLocation.ErrorCode,
-                    "Open care or corrective tasks target the plant and confirmOpenTasks is not true; the openTasks extension lists them.");
+                    "Open care or corrective tasks target the plant and are missing from confirmedOpenTaskIds; the openTasks extension lists them.");
                 mapping.AddOperationError(
                     StatusCodes.Status409Conflict,
                     MemberOrchardErrors.OrchardInactive.Code,
@@ -458,7 +459,8 @@ public sealed class OpenApiErrorMappingRegistry
                     PlantValidationCodes.PlantPositionIdRequired,
                     PlantValidationCodes.VarietyIdRequired,
                     PlantValidationCodes.PlantingDateRequired,
-                    PlantValidationCodes.ReasonTooLong);
+                    PlantValidationCodes.ReasonTooLong,
+                    PlantValidationCodes.ConfirmedOpenTaskIdsTooLong);
                 mapping.AddOperationError(
                     StatusCodes.Status400BadRequest,
                     PlantErrors.PlantingDateInFuture.Code,
@@ -496,6 +498,11 @@ public sealed class OpenApiErrorMappingRegistry
                     "The position has never had a plant; register a plant instead.");
                 mapping.AddOperationError(
                     StatusCodes.Status409Conflict,
+                    PlantErrors.CurrentPlantChanged.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "currentPlantId does not match the position's active plant (or the position has none); reload the position and confirm again.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
                     VarietyErrors.Inactive.Code,
                     ErrorPayloadLocation.ErrorCode,
                     "The variety is retired.");
@@ -503,7 +510,7 @@ public sealed class OpenApiErrorMappingRegistry
                     StatusCodes.Status409Conflict,
                     PlantErrors.OpenTasksNotConfirmedCode,
                     ErrorPayloadLocation.ErrorCode,
-                    "Open care or corrective tasks target the active old plant and confirmOpenTasks is not true; the openTasks extension lists them.");
+                    "Open care or corrective tasks target the active old plant and are missing from confirmedOpenTaskIds; the openTasks extension lists them.");
                 mapping.AddOperationError(
                     StatusCodes.Status409Conflict,
                     MemberOrchardErrors.OrchardInactive.Code,

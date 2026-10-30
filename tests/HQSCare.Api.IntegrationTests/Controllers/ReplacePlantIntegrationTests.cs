@@ -47,21 +47,31 @@ public class ReplacePlantIntegrationTests
     private async Task<HttpResponseMessage> PostReplaceAsync(
         Guid positionId,
         string? token,
+        Guid? currentPlantId,
         Guid? varietyId,
         DateOnly? plantingDate,
         string? reason = _reason,
-        bool confirmOpenTasks = false)
+        IReadOnlyList<Guid>? confirmedOpenTaskIds = null)
     {
         var body = new Dictionary<string, object?>
         {
             ["plantingDate"] = plantingDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-            ["reason"] = reason,
-            ["confirmOpenTasks"] = confirmOpenTasks
+            ["reason"] = reason
         };
+
+        if (currentPlantId.HasValue)
+        {
+            body["currentPlantId"] = currentPlantId.Value;
+        }
 
         if (varietyId.HasValue)
         {
             body["varietyId"] = varietyId.Value;
+        }
+
+        if (confirmedOpenTaskIds is not null)
+        {
+            body["confirmedOpenTaskIds"] = confirmedOpenTaskIds;
         }
 
         using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/plants/positions/{positionId}/replacements")
@@ -87,7 +97,7 @@ public class ReplacePlantIntegrationTests
         var plantingDate = today.AddDays(-1);
 
         // Act
-        var response = await PostReplaceAsync(seeded.PositionId, owner.Token, seeded.VarietyId, plantingDate, _reason);
+        var response = await PostReplaceAsync(seeded.PositionId, owner.Token, seeded.PlantId, seeded.VarietyId, plantingDate, _reason);
 
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
@@ -156,7 +166,7 @@ public class ReplacePlantIntegrationTests
         var plantingDate = today.AddDays(-1);
 
         // Act
-        var response = await PostReplaceAsync(seeded.PositionId, owner.Token, seeded.VarietyId, plantingDate, reason: null);
+        var response = await PostReplaceAsync(seeded.PositionId, owner.Token, null, seeded.VarietyId, plantingDate, reason: null);
 
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
@@ -210,7 +220,7 @@ public class ReplacePlantIntegrationTests
         var today = PlantSpatialSeeder.VietnamToday();
 
         // Act
-        var response = await PostReplaceAsync(seeded.PositionId, owner.Token, seeded.VarietyId, today.AddDays(-1));
+        var response = await PostReplaceAsync(seeded.PositionId, owner.Token, null, seeded.VarietyId, today.AddDays(-1));
 
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
@@ -228,7 +238,7 @@ public class ReplacePlantIntegrationTests
         var today = PlantSpatialSeeder.VietnamToday();
 
         // Act
-        var response = await PostReplaceAsync(seeded.PositionId, ownerB.Token, seeded.VarietyId, today.AddDays(-1));
+        var response = await PostReplaceAsync(seeded.PositionId, ownerB.Token, seeded.PlantId, seeded.VarietyId, today.AddDays(-1));
 
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
@@ -252,7 +262,7 @@ public class ReplacePlantIntegrationTests
         var today = PlantSpatialSeeder.VietnamToday();
 
         // Act
-        var response = await PostReplaceAsync(nonExistentPositionId, owner.Token, Guid.NewGuid(), today.AddDays(-1));
+        var response = await PostReplaceAsync(nonExistentPositionId, owner.Token, null, Guid.NewGuid(), today.AddDays(-1));
 
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
@@ -270,7 +280,7 @@ public class ReplacePlantIntegrationTests
         var today = PlantSpatialSeeder.VietnamToday();
 
         // Act
-        var response = await PostReplaceAsync(seeded.PositionId, adminToken, seeded.VarietyId, today.AddDays(-1));
+        var response = await PostReplaceAsync(seeded.PositionId, adminToken, seeded.PlantId, seeded.VarietyId, today.AddDays(-1));
 
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
@@ -287,7 +297,7 @@ public class ReplacePlantIntegrationTests
         var today = PlantSpatialSeeder.VietnamToday();
 
         // Act
-        var response = await PostReplaceAsync(seeded.PositionId, token: null, seeded.VarietyId, today.AddDays(-1));
+        var response = await PostReplaceAsync(seeded.PositionId, token: null, seeded.PlantId, seeded.VarietyId, today.AddDays(-1));
 
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
@@ -304,7 +314,7 @@ public class ReplacePlantIntegrationTests
         var today = PlantSpatialSeeder.VietnamToday();
 
         // Act
-        var response = await PostReplaceAsync(seeded.PositionId, owner.Token, seeded.VarietyId, today.AddDays(-1));
+        var response = await PostReplaceAsync(seeded.PositionId, owner.Token, seeded.PlantId, seeded.VarietyId, today.AddDays(-1));
 
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
@@ -322,7 +332,7 @@ public class ReplacePlantIntegrationTests
         var nonExistentVarietyId = Guid.NewGuid();
 
         // Act
-        var response = await PostReplaceAsync(seeded.PositionId, owner.Token, nonExistentVarietyId, today.AddDays(-1));
+        var response = await PostReplaceAsync(seeded.PositionId, owner.Token, seeded.PlantId, nonExistentVarietyId, today.AddDays(-1));
 
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
@@ -340,7 +350,7 @@ public class ReplacePlantIntegrationTests
         var today = PlantSpatialSeeder.VietnamToday();
 
         // Act
-        var response = await PostReplaceAsync(seeded.PositionId, owner.Token, retiredVarietyId, today.AddDays(-1));
+        var response = await PostReplaceAsync(seeded.PositionId, owner.Token, seeded.PlantId, retiredVarietyId, today.AddDays(-1));
 
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
@@ -358,7 +368,7 @@ public class ReplacePlantIntegrationTests
         var today = PlantSpatialSeeder.VietnamToday();
 
         // Act
-        var response = await PostReplaceAsync(seeded.PositionId, owner.Token, seeded.VarietyId, today.AddDays(-1), confirmOpenTasks: false);
+        var response = await PostReplaceAsync(seeded.PositionId, owner.Token, seeded.PlantId, seeded.VarietyId, today.AddDays(-1));
 
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
@@ -388,7 +398,7 @@ public class ReplacePlantIntegrationTests
         var today = PlantSpatialSeeder.VietnamToday();
 
         // Act
-        var response = await PostReplaceAsync(seeded.PositionId, owner.Token, seeded.VarietyId, today.AddDays(-1), confirmOpenTasks: true);
+        var response = await PostReplaceAsync(seeded.PositionId, owner.Token, seeded.PlantId, seeded.VarietyId, today.AddDays(-1), confirmedOpenTaskIds: [taskId]);
 
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
@@ -408,7 +418,7 @@ public class ReplacePlantIntegrationTests
         var today = PlantSpatialSeeder.VietnamToday();
 
         // Act
-        var response = await PostReplaceAsync(seeded.PositionId, owner.Token, seeded.VarietyId, today.AddDays(-1), reason: null);
+        var response = await PostReplaceAsync(seeded.PositionId, owner.Token, seeded.PlantId, seeded.VarietyId, today.AddDays(-1), reason: null);
 
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
@@ -431,7 +441,7 @@ public class ReplacePlantIntegrationTests
         var plantingDate = today.AddDays(-10);
 
         // Act
-        var response = await PostReplaceAsync(seeded.PositionId, owner.Token, seeded.VarietyId, plantingDate);
+        var response = await PostReplaceAsync(seeded.PositionId, owner.Token, null, seeded.VarietyId, plantingDate);
 
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
@@ -449,7 +459,7 @@ public class ReplacePlantIntegrationTests
         var futureDate = today.AddDays(2);
 
         // Act
-        var response = await PostReplaceAsync(seeded.PositionId, owner.Token, seeded.VarietyId, futureDate);
+        var response = await PostReplaceAsync(seeded.PositionId, owner.Token, seeded.PlantId, seeded.VarietyId, futureDate);
 
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
@@ -466,7 +476,7 @@ public class ReplacePlantIntegrationTests
         var today = PlantSpatialSeeder.VietnamToday();
 
         // Act: varietyId: null => key omitted from body
-        var response = await PostReplaceAsync(seeded.PositionId, owner.Token, varietyId: null, today.AddDays(-1));
+        var response = await PostReplaceAsync(seeded.PositionId, owner.Token, seeded.PlantId, varietyId: null, today.AddDays(-1));
 
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
@@ -478,5 +488,33 @@ public class ReplacePlantIntegrationTests
             .Select(e => e.GetProperty("code").GetString())
             .ToList();
         Assert.That(validationErrors, Does.Contain("Plant.VarietyId.Required"));
+    }
+
+    [Test]
+    public async Task Replace_WhenCurrentPlantIdOmittedForActivePlant_Returns409CurrentPlantChanged()
+    {
+        // Arrange
+        var owner = await _client.CreateAndLoginUserAsync(_factory);
+        var seeded = await PlantSpatialSeeder.SeedPlantAsync(_factory.Services, owner.UserId);
+        var today = PlantSpatialSeeder.VietnamToday();
+        var plantingDate = today.AddDays(-1);
+
+        // Act
+        var response = await PostReplaceAsync(seeded.PositionId, owner.Token, currentPlantId: null, seeded.VarietyId, plantingDate, _reason);
+
+        // Assert
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.That(doc.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo("Plant.CurrentPlantChanged"));
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var plants = await db.Plants.AsNoTracking().Where(p => p.PlantPositionId == seeded.PositionId).ToListAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(plants, Has.Count.EqualTo(1));
+            Assert.That(plants[0].Id, Is.EqualTo(seeded.PlantId));
+            Assert.That(plants[0].LifecycleStatus, Is.EqualTo(PlantLifecycleStatus.Active));
+        });
     }
 }

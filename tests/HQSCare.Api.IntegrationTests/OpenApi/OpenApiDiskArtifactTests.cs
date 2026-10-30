@@ -663,6 +663,7 @@ public class OpenApiDiskArtifactTests
                 ("Plant.EffectiveDate.Required", "validationErrorItem", "operation", null),
                 ("Plant.Reason.Required", "validationErrorItem", "operation", null),
                 ("Plant.Reason.TooLong", "validationErrorItem", "operation", null),
+                ("Plant.ConfirmedOpenTaskIds.TooLong", "validationErrorItem", "operation", null),
                 ("Plant.StatusEffectiveDateBeforePlantingDate", "both", "operation", "The effective date is earlier than the plant's planting date."),
                 ("Plant.StatusEffectiveDateInFuture", "both", "operation", "The effective date is after today in Vietnam time (UTC+7).")
             ],
@@ -682,7 +683,7 @@ public class OpenApiDiskArtifactTests
             [
                 ("Common.ConcurrencyConflict", "errorCode", "profile", null),
                 ("Plant.CannotChangeTerminalPlant", "errorCode", "operation", "The plant has already ended (Dead, Removed or Ended)."),
-                ("Plant.OpenTasksNotConfirmed", "errorCode", "operation", "Open care or corrective tasks target the plant and confirmOpenTasks is not true; the openTasks extension lists them."),
+                ("Plant.OpenTasksNotConfirmed", "errorCode", "operation", "Open care or corrective tasks target the plant and are missing from confirmedOpenTaskIds; the openTasks extension lists them."),
                 ("MemberOrchard.OrchardInactive", "errorCode", "operation", "The orchard owning the plant is inactive.")
             ],
             [415] =
@@ -703,6 +704,7 @@ public class OpenApiDiskArtifactTests
                 ("Plant.VarietyId.Required", "validationErrorItem", "operation", null),
                 ("Plant.PlantingDate.Required", "validationErrorItem", "operation", null),
                 ("Plant.Reason.TooLong", "validationErrorItem", "operation", null),
+                ("Plant.ConfirmedOpenTaskIds.TooLong", "validationErrorItem", "operation", null),
                 ("Plant.PlantingDateInFuture", "both", "operation", "The new planting date is after today in Vietnam time (UTC+7)."),
                 ("Plant.StatusReasonRequired", "both", "operation", "The position still has an active plant and no reason was given for ending it."),
                 ("Plant.StatusEffectiveDateBeforePlantingDate", "both", "operation", "The new planting date is earlier than the active old plant's planting date."),
@@ -726,8 +728,9 @@ public class OpenApiDiskArtifactTests
                 ("Common.ConcurrencyConflict", "errorCode", "profile", null),
                 ("Common.UniqueConstraintViolation", "errorCode", "profile", null),
                 ("Plant.NoPlantToReplace", "errorCode", "operation", "The position has never had a plant; register a plant instead."),
+                ("Plant.CurrentPlantChanged", "errorCode", "operation", "currentPlantId does not match the position's active plant (or the position has none); reload the position and confirm again."),
                 ("Variety.Inactive", "errorCode", "operation", "The variety is retired."),
-                ("Plant.OpenTasksNotConfirmed", "errorCode", "operation", "Open care or corrective tasks target the active old plant and confirmOpenTasks is not true; the openTasks extension lists them."),
+                ("Plant.OpenTasksNotConfirmed", "errorCode", "operation", "Open care or corrective tasks target the active old plant and are missing from confirmedOpenTaskIds; the openTasks extension lists them."),
                 ("MemberOrchard.OrchardInactive", "errorCode", "operation", "The orchard owning the position is inactive.")
             ],
             [415] =

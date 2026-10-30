@@ -785,6 +785,12 @@ public class OpenApiErrorMappingIntegrityTests
         Assert.That(response400.Description, Does.StartWith("Bad Request. Request validation or model binding failed."));
         Assert.That(response400.Description, Does.Contain("**Possible Error Codes:**"));
 
+        // Verify deterministic LF newline formatting without carriage return
+        Assert.That(response415.Description, Does.Not.Contain("\r"), "Response 415 Description must use deterministic LF line endings without carriage return.");
+        Assert.That(response400.Description, Does.Not.Contain("\r"), "Response 400 Description must use deterministic LF line endings without carriage return.");
+        Assert.That(response415.Description, Does.Contain("\n\n**Possible Error Codes:**\n"), "Response 415 Description must format sections with LF line endings.");
+        Assert.That(response400.Description, Does.Contain("\n\n**Possible Error Codes:**\n"), "Response 400 Description must format sections with LF line endings.");
+
         Assert.That(response400.Extensions, Is.Not.Null);
         Assert.That(response400.Extensions!.ContainsKey("x-error-codes"), Is.True);
         Assert.That(response400.Extensions!.ContainsKey("x-applied-profiles"), Is.True);
@@ -797,6 +803,43 @@ public class OpenApiErrorMappingIntegrityTests
         var serializedProfiles400 = JsonSerializer.Deserialize<List<string>>(profilesNode400!.ToJsonString(), _serializerOptions)!;
         Assert.That(serializedProfiles400, Does.Contain("common-model-binding-body"));
         Assert.That(serializedProfiles400, Does.Contain("common-validation-behaviour"));
+    }
+
+    [Test]
+    public void TransformerOutput_AllRenderedDescriptions_MustUseDeterministicLfNewline_AcrossPlatforms()
+    {
+        foreach (var (opId, spec) in _authoritativeExpectedErrorMatrix)
+        {
+            var cad = _discoveredActionDescriptors.First(d =>
+                d.ControllerTypeInfo.AsType() == spec.ControllerType && d.MethodInfo.Name == spec.ActionMethodName);
+
+            var operation = new OpenApiOperation
+            {
+                OperationId = spec.OperationId,
+                RequestBody = spec.HasRequestBody ? new OpenApiRequestBody() : null
+            };
+
+            OpenApiErrorMappingOperationTransformer.ApplyMappingCore(operation, cad, document: null);
+
+            Assert.That(operation.Responses, Is.Not.Null, $"Responses for operation '{opId}' must not be null.");
+            foreach (var (statusCode, resp) in operation.Responses!)
+            {
+                if (resp is OpenApiResponse apiResponse && !string.IsNullOrEmpty(apiResponse.Description))
+                {
+                    Assert.Multiple(() =>
+                    {
+                        Assert.That(apiResponse.Description, Does.Not.Contain("\r"),
+                            $"Operation '{opId}' status '{statusCode}' description must use strictly LF newline without carriage return.");
+
+                        if (apiResponse.Description.Contains("**Possible Error Codes:**", StringComparison.Ordinal))
+                        {
+                            Assert.That(apiResponse.Description, Does.Contain("\n\n**Possible Error Codes:**\n"),
+                                $"Operation '{opId}' status '{statusCode}' description must separate header with LF newlines.");
+                        }
+                    });
+                }
+            }
+        }
     }
 
     [Test]

@@ -44,6 +44,17 @@ public class CustomWebApplicationFactory(
     private readonly string _environment = environment;
     private readonly string _redisConnectionString = redisConnectionString;
 
+    public static string GetIntegrationConnectionString()
+    {
+        var envConn = Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection");
+        var connectionString = !string.IsNullOrWhiteSpace(envConn)
+            ? envConn
+            : DefaultIntegrationConnectionString;
+
+        AssertSafeIntegrationTestDatabase(connectionString);
+        return connectionString;
+    }
+
     public static void AssertSafeIntegrationTestDatabase(string connectionString)
     {
         var builder = new SqlConnectionStringBuilder(connectionString);
@@ -59,7 +70,7 @@ public class CustomWebApplicationFactory(
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment(_environment);
-        builder.UseSetting("ConnectionStrings:DefaultConnection", DefaultIntegrationConnectionString);
+        builder.UseSetting("ConnectionStrings:DefaultConnection", GetIntegrationConnectionString());
         builder.UseSetting("ConnectionStrings:Redis", _redisConnectionString);
         builder.UseSetting("Jwt:Key", JwtKey);
         builder.UseSetting("Redis:KeyPrefix", _redisKeyPrefix);

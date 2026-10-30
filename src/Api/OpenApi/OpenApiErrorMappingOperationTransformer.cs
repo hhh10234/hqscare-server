@@ -222,11 +222,11 @@ public sealed class OpenApiErrorMappingOperationTransformer : IOpenApiOperationT
                     response.Extensions["x-applied-profiles"] = new JsonNodeExtension(profilesJson);
                 }
 
-                // Render Markdown description
+                // Render Markdown description with deterministic newline ('\n') across operating systems
                 var sb = new StringBuilder();
-                sb.AppendLine(GetDefaultStatusDescription(statusCode));
-                sb.AppendLine();
-                sb.AppendLine("**Possible Error Codes:**");
+                sb.Append(GetDefaultStatusDescription(statusCode)).Append('\n');
+                sb.Append('\n');
+                sb.Append("**Possible Error Codes:**").Append('\n');
                 foreach (var item in effectiveCodes)
                 {
                     var meta = allCatalogCodes.GetValueOrDefault(item.Code);
@@ -238,7 +238,7 @@ public sealed class OpenApiErrorMappingOperationTransformer : IOpenApiOperationT
                     {
                         sb.Append(CultureInfo.InvariantCulture, $" Conditions: {cond}");
                     }
-                    sb.AppendLine();
+                    sb.Append('\n');
                 }
 
                 response.Description = sb.ToString().TrimEnd();

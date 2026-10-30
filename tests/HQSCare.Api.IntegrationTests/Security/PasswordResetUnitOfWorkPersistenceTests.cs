@@ -24,7 +24,7 @@ public class PasswordResetUnitOfWorkPersistenceTests
     [SetUp]
     public void SetUp()
     {
-        var connectionString = CustomWebApplicationFactory.DefaultIntegrationConnectionString;
+        var connectionString = CustomWebApplicationFactory.GetIntegrationConnectionString();
         CustomWebApplicationFactory.AssertSafeIntegrationTestDatabase(connectionString);
 
         var configuration = new ConfigurationBuilder()

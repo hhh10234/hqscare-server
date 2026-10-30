@@ -1,0 +1,321 @@
+name: Backend CI
+
+on:
+  pull_request:
+    branches: [ develop ]
+    types: [ opened, synchronize, reopened ]
+  push:
+    branches: [ develop ]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Build and Test (.NET 10)
+    runs-on: ubuntu-latest
+
+    env:
+      DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 'true'
+      DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+      DOTNET_NOLOGO: 'true'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Generate Ephemeral TLS Certificate for SQL Server
+        run: |
+          mkdir -p /tmp/mssql-cert
+          openssl req -x509 -nodes -newkey rsa:2048 -subj '/CN=localhost' \
+            -addext 'subjectAltName=DNS:localhost,IP:127.0.0.1' \
+            -addext 'extendedKeyUsage=serverAuth' \
+            -addext 'keyUsage=digitalSignature,keyEncipherment' \
+            -addext 'basicConstraints=critical,CA:FALSE' \
+            -days 1 \
+            -keyout /tmp/mssql-cert/mssql.key \
+            -out /tmp/mssql-cert/mssql.cer
+          chmod 600 /tmp/mssql-cert/mssql.key
+          chmod 644 /tmp/mssql-cert/mssql.cer
+          cat <<'EOF' > /tmp/mssql-cert/mssql.conf
+          [network]
+          tlscert = /var/opt/mssql/tls/mssql.cer
+          tlskey = /var/opt/mssql/tls/mssql.key
+          forceencryption = 1
+          EOF
+          chmod 644 /tmp/mssql-cert/mssql.conf
+          sudo chown -R 10001:0 /tmp/mssql-cert
+
+      - name: Generate Ephemeral Credentials for Job
+        run: |
+          SA_PASSWORD=$(openssl rand -base64 24 | tr -dc 'a-zA-Z0-9' | head -c 20)A1!
+          echo "::add-mask::$SA_PASSWORD"
+          echo "MSSQL_SA_PASSWORD=$SA_PASSWORD" >> $GITHUB_ENV
+
+          CONN_STR="Server=localhost;Database=HQSCareDb_IntegrationTests;User Id=sa;Password=$SA_PASSWORD;Encrypt=Strict;ServerCertificate=/tmp/mssql-cert/mssql.cer;MultipleActiveResultSets=true"
+          echo "::add-mask::$CONN_STR"
+          echo "ConnectionStrings__DefaultConnection=$CONN_STR" >> $GITHUB_ENV
+          echo "ConnectionStrings__Redis=localhost:6379" >> $GITHUB_ENV
+
+      - name: Start Ephemeral Redis Container
+        run: |
+          docker run -d --name test-redis --network host redis:7-alpine
+
+      - name: Start Ephemeral SQL Server 2025 Container with TLS Pinning
+        env:
+          SA_PASSWORD: ${{ env.MSSQL_SA_PASSWORD }}
+        run: |
+          docker run -d --name test-mssql --network host \
+            -e "ACCEPT_EULA=Y" \
+            -e "MSSQL_SA_PASSWORD=$SA_PASSWORD" \
+            -e "MSSQL_CERT_PATH=/var/opt/mssql/tls/mssql.cer" \
+            -e "MSSQL_KEY_PATH=/var/opt/mssql/tls/mssql.key" \
+            -e "MSSQL_TLS_ENFORCE=1" \
+            -v /tmp/mssql-cert:/var/opt/mssql/tls:ro \
+            -v /tmp/mssql-cert/mssql.conf:/var/opt/mssql/mssql.conf:ro \
+            mcr.microsoft.com/mssql/server:2025-latest
+
+      - name: Wait for Ephemeral Services Health
+        run: |
+          echo "Waiting for Redis to accept connections..."
+          REDIS_READY=false
+          for i in $(seq 1 30); do
+            if docker exec test-redis redis-cli ping 2>/dev/null | grep -q PONG; then
+              echo "Redis is ready."
+              REDIS_READY=true
+              break
+            fi
+            sleep 1
+          done
+          if [ "$REDIS_READY" != "true" ]; then
+            echo "Error: Timed out waiting for Redis (30s)."
+            exit 1
+          fi
+
+          echo "Waiting for SQL Server engine readiness..."
+          SQL_READY=false
+          for i in $(seq 1 60); do
+            if docker exec test-mssql grep -q "SQL Server is now ready for client connections" /var/opt/mssql/log/errorlog 2>/dev/null; then
+              echo "SQL Server engine is ready for client connections."
+              SQL_READY=true
+              break
+            fi
+            echo "Waiting for SQL Server engine milestone ($i/60)..."
+            sleep 1
+          done
+          if [ "$SQL_READY" != "true" ]; then
+            echo "Error: Timed out waiting for SQL Server engine (60s)."
+            docker logs test-mssql --tail 50
+            exit 1
+          fi
+
+      - name: Prepare CI Execution Plan and Evidence Directory
+        shell: pwsh
+        run: |
+          if (-not (Test-Path -LiteralPath .sdd/plans)) {
+            New-Item -ItemType Directory -Path .sdd/plans -Force | Out-Null
+          }
+          if (-not (Test-Path -LiteralPath .sdd/evidence/2026-10-29-backend-github-actions-ci)) {
+            New-Item -ItemType Directory -Path .sdd/evidence/2026-10-29-backend-github-actions-ci -Force | Out-Null
+          }
+
+          $planPath = '.sdd/plans/2026-10-29-backend-github-actions-ci.md'
+          if (-not (Test-Path -LiteralPath $planPath)) {
+            $planLines = @(
+              '# CI Execution Plan: 2026-10-29-backend-github-actions-ci',
+              '',
+              '**Status:** IN PROGRESS',
+              '**Source:** GitHub Actions Workflow (.github/workflows/backend-ci.yml)',
+              "**Commit SHA:** ${{ github.sha }}",
+              "**Run ID:** ${{ github.run_id }}",
+              "**Run Attempt:** ${{ github.run_attempt }}",
+              "**Event:** ${{ github.event_name }}",
+              "**Ref:** ${{ github.ref }}",
+              '',
+              '> **Thông báo:** Đây là CI execution plan được tạo tự động trong runtime môi trường GitHub Actions để phục vụ cơ chế ghi nhận bằng chứng kiểm thử của `run-evidence.ps1`.',
+              '> File này KHÔNG phải bản plan local đã được Navigator phê duyệt, KHÔNG mang ý nghĩa phê duyệt trước hay tuyên bố kết quả PASS trước khi thực thi.',
+              '',
+              '## Phạm vi thực thi kiểm thử CI',
+              '',
+              '1. **Build:** Biên dịch giải pháp `HQSCare.sln` ở cấu hình `Release` với `TreatWarningsAsErrors=true`.',
+              '2. **OpenAPI Drift:** Kiểm tra tính toàn vẹn và sai lệch của artifact hợp đồng `src/Api/openapi.json` (`git diff --exit-code`).',
+              '3. **Domain Unit Tests:** Kiểm thử đơn vị Domain (`tests/HQSCare.Domain.UnitTests`).',
+              '4. **Application Unit Tests:** Kiểm thử đơn vị Application (`tests/HQSCare.Application.UnitTests`).',
+              '5. **Architecture Tests:** Kiểm thử ranh giới kiến trúc Clean Architecture NetArchTest (`tests/HQSCare.ArchitectureTests`).',
+              '6. **API Integration Tests:** Kiểm thử tích hợp API và Persistence kết nối SQL Server 2025 và Redis 7 ephemeral containers với TLS certificate pinning (`Encrypt=Strict`, `ServerCertificate=/tmp/mssql-cert/mssql.cer`).'
+            )
+            Set-Content -Path $planPath -Value ($planLines -join "`n") -Encoding utf8
+          }
+
+      - name: Validate Ephemeral SQL Server Certificate Purpose
+        shell: pwsh
+        run: |
+          & ./.claude/tools/run-evidence.ps1 -WorkingDirectory . -LogPath .sdd/evidence/2026-10-29-backend-github-actions-ci/00-ci-certificate-profile.txt -FilePath openssl -CommandArgs @('verify', '-purpose', 'sslserver', '-CAfile', '/tmp/mssql-cert/mssql.cer', '/tmp/mssql-cert/mssql.cer')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build HQSCare.sln
+        id: build-solution
+        shell: pwsh
+        run: |
+          & ./.claude/tools/run-evidence.ps1 -WorkingDirectory . -LogPath .sdd/evidence/2026-10-29-backend-github-actions-ci/01-ci-build.txt -FilePath dotnet -CommandArgs @('build', 'HQSCare.sln', '-c', 'Release', '-p:TreatWarningsAsErrors=true')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Verify OpenAPI disk artifact drift
+        id: verify-openapi-drift
+        shell: pwsh
+        run: |
+          & ./.claude/tools/run-evidence.ps1 -WorkingDirectory . -LogPath .sdd/evidence/2026-10-29-backend-github-actions-ci/02-ci-openapi-drift.txt -FilePath git -CommandArgs @('diff', '--exit-code', 'src/Api/openapi.json')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Run Domain Unit Tests
+        id: run-domain-tests
+        shell: pwsh
+        run: |
+          & ./.claude/tools/run-evidence.ps1 -WorkingDirectory . -LogPath .sdd/evidence/2026-10-29-backend-github-actions-ci/03-ci-domain-tests.txt -FilePath dotnet -CommandArgs @('test', 'tests/HQSCare.Domain.UnitTests', '-c', 'Release', '--no-build', '--logger', 'trx;LogFileName=domain-unit-tests.trx')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Run Application Unit Tests
+        id: run-application-tests
+        shell: pwsh
+        run: |
+          & ./.claude/tools/run-evidence.ps1 -WorkingDirectory . -LogPath .sdd/evidence/2026-10-29-backend-github-actions-ci/04-ci-application-tests.txt -FilePath dotnet -CommandArgs @('test', 'tests/HQSCare.Application.UnitTests', '-c', 'Release', '--no-build', '--logger', 'trx;LogFileName=application-unit-tests.trx')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Run Architecture Tests
+        id: run-architecture-tests
+        shell: pwsh
+        run: |
+          & ./.claude/tools/run-evidence.ps1 -WorkingDirectory . -LogPath .sdd/evidence/2026-10-29-backend-github-actions-ci/05-ci-architecture-tests.txt -FilePath dotnet -CommandArgs @('test', 'tests/HQSCare.ArchitectureTests', '-c', 'Release', '--no-build', '--logger', 'trx;LogFileName=architecture-tests.trx')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Run API Integration Tests
+        id: run-integration-tests
+        shell: pwsh
+        run: |
+          & ./.claude/tools/run-evidence.ps1 -WorkingDirectory . -LogPath .sdd/evidence/2026-10-29-backend-github-actions-ci/06-ci-integration-tests.txt -FilePath dotnet -CommandArgs @('test', 'tests/HQSCare.Api.IntegrationTests', '-c', 'Release', '--no-build', '--logger', 'trx;LogFileName=api-integration-tests.trx')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Publish Test Summary
+        if: always()
+        shell: pwsh
+        env:
+          BUILD_OUTCOME: ${{ steps.build-solution.outcome }}
+          DRIFT_OUTCOME: ${{ steps.verify-openapi-drift.outcome }}
+          DOMAIN_OUTCOME: ${{ steps.run-domain-tests.outcome }}
+          APP_OUTCOME: ${{ steps.run-application-tests.outcome }}
+          ARCH_OUTCOME: ${{ steps.run-architecture-tests.outcome }}
+          INTEGRATION_OUTCOME: ${{ steps.run-integration-tests.outcome }}
+        run: |
+          $suites = @(
+            @{ Name = 'Domain Unit Tests'; Trx = 'domain-unit-tests.trx'; StepOutcome = $env:DOMAIN_OUTCOME },
+            @{ Name = 'Application Unit Tests'; Trx = 'application-unit-tests.trx'; StepOutcome = $env:APP_OUTCOME },
+            @{ Name = 'Architecture Tests'; Trx = 'architecture-tests.trx'; StepOutcome = $env:ARCH_OUTCOME },
+            @{ Name = 'API Integration Tests'; Trx = 'api-integration-tests.trx'; StepOutcome = $env:INTEGRATION_OUTCOME }
+          )
+
+          $summaryRows = @()
+          $summaryRows += '| Test Suite | Step Status | Test Outcome | Total | Passed | Failed | Skipped |'
+          $summaryRows += '| :--- | :---: | :---: | :---: | :---: | :---: | :---: |'
+
+          foreach ($s in $suites) {
+            $stepStatus = if ([string]::IsNullOrWhiteSpace($s.StepOutcome)) { 'Not Run' } else { $s.StepOutcome }
+
+            if ($s.StepOutcome -ne 'success' -and $s.StepOutcome -ne 'failure') {
+              $summaryRows += "| $($s.Name) | ⚠️ $stepStatus | ⚠️ Not Run (Chưa chạy) | - | - | - | - |"
+              continue
+            }
+
+            $trxFile = Get-ChildItem -Recurse -Filter $s.Trx -File -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($null -eq $trxFile) {
+              $summaryRows += "| $($s.Name) | ❌ $stepStatus | ❌ Report Missing | - | - | - | - |"
+              continue
+            }
+
+            try {
+              [xml]$xml = Get-Content $trxFile.FullName -Raw
+              $resultSummary = $xml.TestRun.ResultSummary
+              $summaryOutcome = $resultSummary.outcome
+              $counters = $resultSummary.Counters
+
+              $total = [int]$counters.total
+              $passed = [int]$counters.passed
+              $failed = [int]$counters.failed
+              $skipped = [int]$counters.notExecuted
+              $errorCount = if ($null -ne $counters.error) { [int]$counters.error } else { 0 }
+              $timeoutCount = if ($null -ne $counters.timeout) { [int]$counters.timeout } else { 0 }
+              $abortedCount = if ($null -ne $counters.aborted) { [int]$counters.aborted } else { 0 }
+
+              $isPassed = ($s.StepOutcome -eq 'success') -and
+                          ($summaryOutcome -in @('Completed', 'Passed')) -and
+                          ($total -gt 0) -and
+                          ($failed -eq 0) -and
+                          ($errorCount -eq 0) -and
+                          ($timeoutCount -eq 0) -and
+                          ($abortedCount -eq 0)
+
+              $outcomeLabel = if ($isPassed) {
+                '✅ Passed'
+              } elseif ($total -eq 0) {
+                '⚠️ Invalid / Zero Tests (0 total)'
+              } elseif ($summaryOutcome -in @('Error', 'Aborted', 'Timeout')) {
+                "❌ $summaryOutcome"
+              } else {
+                '❌ Failed'
+              }
+
+              $summaryRows += "| $($s.Name) | $stepStatus | $outcomeLabel | $total | $passed | $failed | $skipped |"
+            } catch {
+              $summaryRows += "| $($s.Name) | $stepStatus | ⚠️ Error parsing TRX | - | - | - | - |"
+            }
+          }
+
+          $summaryContent = @"
+          ## 📊 Backend CI Test Summary
+
+          $($summaryRows -join "`n")
+
+          > *Lưu ý: Báo cáo phân biệt rõ giữa test bị bỏ qua có chủ đích (Skipped) và test suite chưa kích hoạt (Not Run).*
+          "@
+
+          if ($env:GITHUB_STEP_SUMMARY) {
+            Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value $summaryContent -Encoding utf8
+          }
+          Write-Output $summaryContent
+
+      - name: Capture SQL Server Diagnostics on Failure
+        if: failure()
+        shell: pwsh
+        run: |
+          try {
+            & ./.claude/tools/run-evidence.ps1 -WorkingDirectory . -LogPath .sdd/evidence/2026-10-29-backend-github-actions-ci/07-ci-mssql-diagnostics.txt -FilePath bash -CommandArgs @('-c', 'sanitize() { grep -v -i -E ''password|pwd[[:space:]]*=|secret|token|user id[[:space:]]*=|uid[[:space:]]*=|server[[:space:]]*=|data source[[:space:]]*=|initial catalog[[:space:]]*=|connection[[:space:]]*string|defaultconnection|private key''; }; emit_head() { cap=$1; file=$2; cnt=$(wc -l < $file); if [ $cnt -gt $cap ]; then head -n $cap $file | sanitize; printf ''[TRUNCATED: showing %s of %s lines]\n'' $cap $cnt; else cat $file | sanitize; fi; }; emit_tail() { cap=$1; file=$2; cnt=$(wc -l < $file); if [ $cnt -gt $cap ]; then tail -n $cap $file | sanitize; printf ''[TRUNCATED: showing last %s of %s lines]\n'' $cap $cnt; else cat $file | sanitize; fi; }; printf ''%s\n'' ''=== SQL Server Diagnostics (Filtered & Sanitized) ===''; docker inspect test-mssql --format ''Image: {{.Config.Image}} (ID: {{.Id}})'' 2>/dev/null || printf ''%s\n'' ''[CMD_FAILED: docker inspect failed]''; printf ''%s\n'' ''--- Identity 10001:10001 Access & Metadata Check ---''; if docker inspect --format ''{{.State.Running}}'' test-mssql 2>/dev/null | grep -q ''^true$''; then out=$(docker exec --user 10001:10001 test-mssql sh -c ''test -x /var && echo PASS || echo FAIL'' 2>/dev/null); ec=$?; if [ $ec -eq 0 ]; then case $out in PASS) printf ''%s\n'' ''UID10001_DIR_VAR: PASS'' ;; FAIL) printf ''%s\n'' ''UID10001_DIR_VAR: FAIL'' ;; *) printf ''%s\n'' ''UID10001_DIR_VAR: [CMD_FAILED]'' ;; esac; else printf ''%s\n'' ''UID10001_DIR_VAR: [CMD_FAILED]''; fi; out=$(docker exec --user 10001:10001 test-mssql sh -c ''test -x /var/opt && echo PASS || echo FAIL'' 2>/dev/null); ec=$?; if [ $ec -eq 0 ]; then case $out in PASS) printf ''%s\n'' ''UID10001_DIR_VAR_OPT: PASS'' ;; FAIL) printf ''%s\n'' ''UID10001_DIR_VAR_OPT: FAIL'' ;; *) printf ''%s\n'' ''UID10001_DIR_VAR_OPT: [CMD_FAILED]'' ;; esac; else printf ''%s\n'' ''UID10001_DIR_VAR_OPT: [CMD_FAILED]''; fi; out=$(docker exec --user 10001:10001 test-mssql sh -c ''test -x /var/opt/mssql && echo PASS || echo FAIL'' 2>/dev/null); ec=$?; if [ $ec -eq 0 ]; then case $out in PASS) printf ''%s\n'' ''UID10001_DIR_VAR_OPT_MSSQL: PASS'' ;; FAIL) printf ''%s\n'' ''UID10001_DIR_VAR_OPT_MSSQL: FAIL'' ;; *) printf ''%s\n'' ''UID10001_DIR_VAR_OPT_MSSQL: [CMD_FAILED]'' ;; esac; else printf ''%s\n'' ''UID10001_DIR_VAR_OPT_MSSQL: [CMD_FAILED]''; fi; out=$(docker exec --user 10001:10001 test-mssql sh -c ''test -x /var/opt/mssql/tls && echo PASS || echo FAIL'' 2>/dev/null); ec=$?; if [ $ec -eq 0 ]; then case $out in PASS) printf ''%s\n'' ''UID10001_DIR_VAR_OPT_MSSQL_TLS: PASS'' ;; FAIL) printf ''%s\n'' ''UID10001_DIR_VAR_OPT_MSSQL_TLS: FAIL'' ;; *) printf ''%s\n'' ''UID10001_DIR_VAR_OPT_MSSQL_TLS: [CMD_FAILED]'' ;; esac; else printf ''%s\n'' ''UID10001_DIR_VAR_OPT_MSSQL_TLS: [CMD_FAILED]''; fi; out=$(docker exec --user 10001:10001 test-mssql sh -c ''test -r /var/opt/mssql/mssql.conf && echo PASS || echo FAIL'' 2>/dev/null); ec=$?; if [ $ec -eq 0 ]; then case $out in PASS) printf ''%s\n'' ''UID10001_READ_CONF: PASS'' ;; FAIL) printf ''%s\n'' ''UID10001_READ_CONF: FAIL'' ;; *) printf ''%s\n'' ''UID10001_READ_CONF: [CMD_FAILED]'' ;; esac; else printf ''%s\n'' ''UID10001_READ_CONF: [CMD_FAILED]''; fi; out=$(docker exec --user 10001:10001 test-mssql sh -c ''test -r /var/opt/mssql/tls/mssql.cer && echo PASS || echo FAIL'' 2>/dev/null); ec=$?; if [ $ec -eq 0 ]; then case $out in PASS) printf ''%s\n'' ''UID10001_READ_CER: PASS'' ;; FAIL) printf ''%s\n'' ''UID10001_READ_CER: FAIL'' ;; *) printf ''%s\n'' ''UID10001_READ_CER: [CMD_FAILED]'' ;; esac; else printf ''%s\n'' ''UID10001_READ_CER: [CMD_FAILED]''; fi; out=$(docker exec --user 10001:10001 test-mssql sh -c ''test -r /var/opt/mssql/tls/mssql.key && echo PASS || echo FAIL'' 2>/dev/null); ec=$?; if [ $ec -eq 0 ]; then case $out in PASS) printf ''%s\n'' ''UID10001_READ_KEY: PASS'' ;; FAIL) printf ''%s\n'' ''UID10001_READ_KEY: FAIL'' ;; *) printf ''%s\n'' ''UID10001_READ_KEY: [CMD_FAILED]'' ;; esac; else printf ''%s\n'' ''UID10001_READ_KEY: [CMD_FAILED]''; fi; docker exec test-mssql ls -ld /var /var/opt /var/opt/mssql /var/opt/mssql/mssql.conf /var/opt/mssql/tls /var/opt/mssql/tls/mssql.cer /var/opt/mssql/tls/mssql.key > /tmp/ls.tmp 2>/dev/null; ec=$?; if [ $ec -eq 0 ]; then emit_head 10 /tmp/ls.tmp; else printf ''%s\n'' ''[CMD_FAILED: ls -ld metadata inspection failed]''; fi; rm -f /tmp/ls.tmp; docker exec test-mssql ls -nd /var /var/opt /var/opt/mssql /var/opt/mssql/mssql.conf /var/opt/mssql/tls /var/opt/mssql/tls/mssql.cer /var/opt/mssql/tls/mssql.key > /tmp/lsn.tmp 2>/dev/null; ec=$?; if [ $ec -eq 0 ]; then emit_head 10 /tmp/lsn.tmp; else printf ''%s\n'' ''[CMD_FAILED: ls -nd metadata inspection failed]''; fi; rm -f /tmp/lsn.tmp; printf ''%s\n'' ''--- Access Test Process Identity ---''; docker exec --user 10001:10001 test-mssql sh -c ''id && grep -e ^Uid: -e ^Gid: -e ^Groups: /proc/$$/status'' > /tmp/test_proc.tmp 2>/dev/null; ec=$?; if [ $ec -eq 0 ]; then emit_head 6 /tmp/test_proc.tmp; else printf ''%s\n'' ''[CMD_FAILED: test process identity check failed]''; fi; rm -f /tmp/test_proc.tmp; printf ''%s\n'' ''--- Engine Process Identity ---''; pid_out=$(docker exec test-mssql sh -c ''found=0; err=0; cnt=0; for p in /proc/[0-9]*; do if [ -d $p ]; then cnt=1; if [ -f $p/comm ]; then grep -x sqlservr $p/comm >/dev/null 2>&1; gec=$?; if [ $gec -eq 0 ]; then basename $p; found=1; break; elif [ $gec -gt 1 ]; then err=1; fi; fi; fi; done; if [ $found -eq 0 ]; then if [ $cnt -eq 0 ] || [ $err -ne 0 ]; then exit 1; else echo NONE; fi; fi'' 2>/dev/null); pid_ec=$?; if [ $pid_ec -eq 0 ]; then case $pid_out in NONE) printf ''%s\n'' ''[NO_DATA: sqlservr process not found]'' ;; 0|*[1-9]*) case $pid_out in *[!0-9]*) printf ''%s\n'' ''[CMD_FAILED: engine pid search returned invalid output]'' ;; *) docker exec test-mssql grep -e ^Uid: -e ^Gid: -e ^Groups: /proc/$pid_out/status > /tmp/proc.tmp 2>/dev/null; ec=$?; if [ $ec -eq 0 ]; then emit_head 6 /tmp/proc.tmp; else printf ''%s\n'' ''[CMD_FAILED: grep /proc/status failed]''; fi; rm -f /tmp/proc.tmp ;; esac ;; *) printf ''%s\n'' ''[CMD_FAILED: engine pid search returned invalid output]'' ;; esac; else printf ''%s\n'' ''[CMD_FAILED: engine pid search failed]''; fi; else printf ''%s\n'' ''[CONTAINER_NOT_RUNNING_OR_INSPECT_FAILED]''; fi; if docker exec test-mssql test -f /var/opt/mssql/log/errorlog 2>/dev/null; then printf ''%s\n'' ''--- Engine Startup Summary ---''; docker exec test-mssql grep -i -E ''Microsoft SQL Server 2025|UTC|Authentication mode|Server is listening'' /var/opt/mssql/log/errorlog > /tmp/grep.tmp 2>/dev/null; ec=$?; if [ $ec -eq 0 ]; then emit_head 10 /tmp/grep.tmp; elif [ $ec -eq 1 ]; then printf ''%s\n'' ''[NO_DATA: startup pattern not matched]''; else printf ''%s\n'' ''[CMD_FAILED: errorlog startup grep failed]''; fi; rm -f /tmp/grep.tmp; printf ''%s\n'' ''--- Engine Startup TLS & Certificate Window ---''; docker exec test-mssql head -n 150 /var/opt/mssql/log/errorlog > /tmp/win.tmp 2>/dev/null; src_ec=$?; if [ $src_ec -eq 0 ]; then grep -q -i -E ''Server is listening on'' /tmp/win.tmp 2>/dev/null; ms_ec=$?; if [ $ms_ec -eq 1 ]; then printf ''%s\n'' ''[WINDOW_TRUNCATED: socket listening milestone not reached within prefix limit]''; elif [ $ms_ec -gt 1 ]; then printf ''%s\n'' ''[CMD_FAILED: milestone search command error (grep exit > 1)]''; fi; grep -i -E ''certificate|tls|ssl|crypto|openssl|tdssni|handshake|encryption|security|forceencryption|mssql\.conf'' /tmp/win.tmp > /tmp/grep.tmp 2>/dev/null; grep_ec=$?; if [ $grep_ec -eq 0 ]; then emit_head 35 /tmp/grep.tmp; elif [ $grep_ec -eq 1 ]; then printf ''%s\n'' ''[NO_DATA: no TLS/cert pattern matched within window]''; else printf ''%s\n'' ''[CMD_FAILED: search command error (grep exit > 1)]''; fi; rm -f /tmp/grep.tmp; else printf ''%s\n'' ''[CMD_FAILED: errorlog source missing or unreadable]''; fi; rm -f /tmp/win.tmp; printf ''%s\n'' ''--- Certificate Lifecycle Events ---''; q=$(printf ''\042''); docker exec test-mssql cat /var/opt/mssql/log/errorlog 2>/dev/null | grep -o -E ''The certificate \[Cert Hash\(sha1\) ''$q''[A-Fa-f0-9]{40}''$q''\] was successfully loaded for encryption\.|A self-generated certificate was successfully loaded for encryption\.|A valid TLS certificate is not configured to accept strict \(TDS 8\.0 and above\) connections\. The connection has been closed\.|Unable to load user-specified certificate \[Cert Hash\(sha1\) ''$q''[A-Fa-f0-9]{40}''$q''\]\. The server will not accept a connection\.|Unable to load user-specified certificate\. Because connection encryption is required, the server will not be able to accept any connections\.'' 2>/dev/null | awk ''NR <= 5 { print substr($0, 1, 150) }'' 2>/dev/null > /tmp/cert_lifecycle.tmp; pipe_status=(${PIPESTATUS[@]}); src_ec=${pipe_status[0]}; filter_ec=${pipe_status[1]}; cap_ec=${pipe_status[2]}; if [ $src_ec -ne 0 ]; then printf ''[CMD_FAILED: errorlog read failed (exit code %s)]\n'' $src_ec; elif [ $filter_ec -gt 1 ]; then printf ''[CMD_FAILED: filter tool execution error (exit code %s)]\n'' $filter_ec; elif [ $cap_ec -ne 0 ]; then printf ''[CMD_FAILED: stream cap execution error (exit code %s)]\n'' $cap_ec; elif ! test -f /tmp/cert_lifecycle.tmp; then printf ''%s\n'' ''[CMD_FAILED: temp file write failed]''; elif [ $filter_ec -eq 1 ]; then printf ''%s\n'' ''[NO_DATA: no certificate lifecycle event matched allowlist]''; elif [ $filter_ec -eq 0 ]; then if [ -s /tmp/cert_lifecycle.tmp ]; then emit_head 5 /tmp/cert_lifecycle.tmp; else printf ''%s\n'' ''[NO_DATA: no certificate lifecycle event matched allowlist]''; fi; fi; rm -f /tmp/cert_lifecycle.tmp; else printf ''%s\n'' ''--- Fallback Docker Logs ---''; docker logs test-mssql > /tmp/dlog.tmp 2>/dev/null; src_ec=$?; if [ $src_ec -eq 0 ]; then grep -i -E ''certificate|tls|ssl|crypto|openssl|tdssni|handshake|encryption|security'' /tmp/dlog.tmp > /tmp/grep.tmp 2>/dev/null; grep_ec=$?; if [ $grep_ec -eq 0 ]; then emit_tail 35 /tmp/grep.tmp; elif [ $grep_ec -eq 1 ]; then printf ''%s\n'' ''[NO_DATA: pattern not matched in docker logs]''; else printf ''%s\n'' ''[CMD_FAILED: docker logs grep failed]''; fi; rm -f /tmp/grep.tmp; else printf ''%s\n'' ''[CMD_FAILED: docker logs failed]''; fi; rm -f /tmp/dlog.tmp; fi; printf ''%s\n'' ''--- Server Certificate Public Metadata ---''; openssl x509 -in /tmp/mssql-cert/mssql.cer -noout -subject -issuer -dates -ext subjectAltName,extendedKeyUsage,keyUsage > /tmp/cert_meta.tmp 2>/dev/null; meta_ec=$?; if [ $meta_ec -eq 0 ]; then emit_head 15 /tmp/cert_meta.tmp; else printf ''%s\n'' ''[CMD_FAILED: openssl x509 metadata inspection failed]''; fi; rm -f /tmp/cert_meta.tmp; openssl x509 -in /tmp/mssql-cert/mssql.cer -noout -text > /tmp/cert_text.tmp 2>/dev/null; parse_ec=$?; if [ $parse_ec -eq 0 ]; then grep -i -E ''Signature Algorithm:|Public Key Algorithm:|Public-Key:'' /tmp/cert_text.tmp > /tmp/cert_pk.tmp 2>/dev/null; pk_ec=$?; if [ $pk_ec -eq 0 ]; then emit_head 5 /tmp/cert_pk.tmp; elif [ $pk_ec -eq 1 ]; then printf ''%s\n'' ''[NO_DATA: public key or signature algorithm pattern not matched]''; else printf ''%s\n'' ''[CMD_FAILED: public key attributes grep failed]''; fi; rm -f /tmp/cert_pk.tmp; grep -A 1 -i -E ''Basic Constraints'' /tmp/cert_text.tmp > /tmp/cert_bc.tmp 2>/dev/null; bc_ec=$?; if [ $bc_ec -eq 0 ]; then emit_head 5 /tmp/cert_bc.tmp; elif [ $bc_ec -eq 1 ]; then printf ''%s\n'' ''X509v3 Basic Constraints: [NOT_PRESENT]''; else printf ''%s\n'' ''[CMD_FAILED: basic constraints grep failed]''; fi; rm -f /tmp/cert_bc.tmp; else printf ''%s\n'' ''[CMD_FAILED: openssl x509 text parse failed]''; fi; rm -f /tmp/cert_text.tmp; openssl x509 -in /tmp/mssql-cert/mssql.cer -noout -fingerprint -sha1 > /tmp/cert_fp.tmp 2>/dev/null; fp_ec=$?; if [ $fp_ec -eq 0 ]; then emit_head 2 /tmp/cert_fp.tmp; else printf ''%s\n'' ''[CMD_FAILED: openssl x509 fingerprint failed]''; fi; rm -f /tmp/cert_fp.tmp; { openssl verify -CAfile /tmp/mssql-cert/mssql.cer -check_ss_sig /tmp/mssql-cert/mssql.cer > /tmp/cert_verify_out.tmp; } 2>&1 | grep -E ''^error [0-9]{1,3} at [0-9]{1,2} depth lookup: (certificate signature failure|self-signed certificate|self-signed certificate in certificate chain|unable to get local issuer certificate|unable to verify the first certificate|certificate has expired|certificate is not yet valid|invalid CA certificate|path length constraint exceeded|unsupported certificate purpose|certificate not trusted|certificate rejected|key usage does not include certificate signing|EE certificate key too weak|CA certificate key too weak|CA signature digest algorithm too weak)$'' > /tmp/cert_verify_reason.tmp; pipe_status=(${PIPESTATUS[@]}); verify_ec=${pipe_status[0]}; reason_ec=${pipe_status[1]}; if [ $verify_ec -eq 0 ]; then emit_head 2 /tmp/cert_verify_out.tmp; else if [ $reason_ec -gt 1 ]; then printf ''%s\n'' ''SELF_SIGNED_VERIFY: [FAILED: filter command error, reason unclassified]''; elif [ $reason_ec -eq 0 ] && [ -s /tmp/cert_verify_reason.tmp ]; then emit_head 2 /tmp/cert_verify_reason.tmp; else printf ''%s\n'' ''SELF_SIGNED_VERIFY: [FAILED: verification failed, reason unclassified]''; fi; fi; rm -f /tmp/cert_verify_out.tmp /tmp/cert_verify_reason.tmp; printf ''%s\n'' ''=== End SQL Server Diagnostics ===''')
+          } catch {
+            Write-Warning "Failed to capture SQL Server diagnostics: $_"
+          }
+
+      - name: Upload Test Results and Evidence Artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-ci-evidence-${{ github.sha }}-${{ github.run_id }}
+          include-hidden-files: true
+          path: |
+            **/*.trx
+            .sdd/evidence/2026-10-29-backend-github-actions-ci/*.txt
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Teardown Ephemeral Containers
+        if: always()
+        run: |
+          docker stop test-mssql test-redis 2>/dev/null || true
+          docker rm test-mssql test-redis 2>/dev/null || true
+          rm -rf /tmp/mssql-cert 2>/dev/null || true

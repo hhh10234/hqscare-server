@@ -4827,6 +4827,15 @@
         "conditions": "The orchard owning the target record has Status = Inactive.",
         "distinctions": "Inactive orchards are read-only for operational changes (decided 2026-10-29)."
       },
+      "MemberOrchard.NotFoundForOwner": {
+        "code": "MemberOrchard.NotFoundForOwner",
+        "layer": "Domain",
+        "defaultHttpStatus": 404,
+        "defaultLocation": "errorCode",
+        "description": "No member orchard is assigned to the current owner.",
+        "conditions": "The authenticated Orchard Owner is not the owner of any member orchard.",
+        "distinctions": "Distinct from MemberOrchard.NotFound (a requested orchard ID does not exist); used where the orchard is derived from the caller."
+      },
       "MemberOrchard.NotFound": {
         "code": "MemberOrchard.NotFound",
         "layer": "Domain",
@@ -6077,6 +6086,87 @@
         "description": "Search term must not exceed 100 characters.",
         "conditions": "Query parameter searchTerm exceeds the maximum length of 100 characters.",
         "distinctions": "Applied to search query requests."
+      },
+      "OrchardMap.Layers.InvalidValue": {
+        "code": "OrchardMap.Layers.InvalidValue",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Map layer is not a supported value.",
+        "conditions": "A layers item is not one of Boundary, Zones, Rows, Positions.",
+        "distinctions": "Field-level validation error for the orchard map query (UC-041)."
+      },
+      "OrchardMap.MinLongitude.Required": {
+        "code": "OrchardMap.MinLongitude.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Minimum longitude is required for an area of interest.",
+        "conditions": "Another area-of-interest bound is provided but minLongitude is missing.",
+        "distinctions": "Field-level validation error for the orchard map query (UC-041)."
+      },
+      "OrchardMap.MinLatitude.Required": {
+        "code": "OrchardMap.MinLatitude.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Minimum latitude is required for an area of interest.",
+        "conditions": "Another area-of-interest bound is provided but minLatitude is missing.",
+        "distinctions": "Field-level validation error for the orchard map query (UC-041)."
+      },
+      "OrchardMap.MaxLongitude.Required": {
+        "code": "OrchardMap.MaxLongitude.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Maximum longitude is required for an area of interest.",
+        "conditions": "Another area-of-interest bound is provided but maxLongitude is missing.",
+        "distinctions": "Field-level validation error for the orchard map query (UC-041)."
+      },
+      "OrchardMap.MaxLatitude.Required": {
+        "code": "OrchardMap.MaxLatitude.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Maximum latitude is required for an area of interest.",
+        "conditions": "Another area-of-interest bound is provided but maxLatitude is missing.",
+        "distinctions": "Field-level validation error for the orchard map query (UC-041)."
+      },
+      "OrchardMap.MinLongitude.OutOfRange": {
+        "code": "OrchardMap.MinLongitude.OutOfRange",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Minimum longitude is out of range.",
+        "conditions": "minLongitude is outside -180 to 180.",
+        "distinctions": "Field-level validation error for the orchard map query (UC-041)."
+      },
+      "OrchardMap.MinLatitude.OutOfRange": {
+        "code": "OrchardMap.MinLatitude.OutOfRange",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Minimum latitude is out of range.",
+        "conditions": "minLatitude is outside -90 to 90.",
+        "distinctions": "Field-level validation error for the orchard map query (UC-041)."
+      },
+      "OrchardMap.MaxLongitude.OutOfRange": {
+        "code": "OrchardMap.MaxLongitude.OutOfRange",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Maximum longitude is out of range.",
+        "conditions": "maxLongitude is outside -180 to 180 or is not greater than minLongitude.",
+        "distinctions": "Field-level validation error for the orchard map query (UC-041)."
+      },
+      "OrchardMap.MaxLatitude.OutOfRange": {
+        "code": "OrchardMap.MaxLatitude.OutOfRange",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Maximum latitude is out of range.",
+        "conditions": "maxLatitude is outside -90 to 90 or is not greater than minLatitude.",
+        "distinctions": "Field-level validation error for the orchard map query (UC-041)."
       },
       "Plant.Id.Required": {
         "code": "Plant.Id.Required",

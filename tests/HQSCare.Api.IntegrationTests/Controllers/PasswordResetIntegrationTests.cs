@@ -2661,7 +2661,7 @@ public class PasswordResetIntegrationTests
 
         // 2. Capture actual SQL Server Execution Plans (SET SHOWPLAN_TEXT ON) and Logical Reads (SET STATISTICS IO ON)
         // measured under identical initial condition (50 Discarded records: 25 eligible for purge, 25 fresh)
-        var connectionString = dbContext.Database.GetConnectionString() ?? CustomWebApplicationFactory.DefaultIntegrationConnectionString;
+        var connectionString = dbContext.Database.GetConnectionString() ?? CustomWebApplicationFactory.GetIntegrationConnectionString();
         using var sqlConn = new SqlConnection(connectionString);
         await sqlConn.OpenAsync();
 

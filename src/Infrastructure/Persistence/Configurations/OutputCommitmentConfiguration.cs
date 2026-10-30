@@ -1,0 +1,52 @@
+using HQSCare.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace HQSCare.Infrastructure.Persistence.Configurations;
+
+internal sealed class OutputCommitmentConfiguration : IEntityTypeConfiguration<OutputCommitment>
+{
+    public void Configure(EntityTypeBuilder<OutputCommitment> builder)
+    {
+        builder.ToTable("OutputCommitments");
+
+        builder.HasKey(x => x.Id);
+
+        builder.Property(x => x.Id)
+            .ValueGeneratedNever();
+
+        builder.Property(x => x.CommittedQuantity)
+            .HasPrecision(18, 4)
+            .IsRequired();
+
+        builder.Property(x => x.CommitmentDate)
+            .HasColumnType("date")
+            .IsRequired();
+
+        builder.Property(x => x.CommittedAt)
+            .IsRequired();
+
+        builder.Property(x => x.Notes)
+            .HasMaxLength(500);
+
+        builder.HasOne(x => x.MemberOrchard)
+            .WithMany()
+            .HasForeignKey(x => x.MemberOrchardId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(x => x.SupplyRequestItem)
+            .WithMany(x => x.OutputCommitments)
+            .HasForeignKey(x => x.SupplyRequestItemId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasIndex(x => new { x.MemberOrchardId, x.SupplyRequestItemId })
+            .IsUnique()
+            .HasDatabaseName("UX_OutputCommitments_MemberOrchardId_SupplyRequestItemId");
+
+        builder.HasIndex(x => x.MemberOrchardId)
+            .HasDatabaseName("IX_OutputCommitments_MemberOrchardId");
+
+        builder.HasIndex(x => x.SupplyRequestItemId)
+            .HasDatabaseName("IX_OutputCommitments_SupplyRequestItemId");
+    }
+}

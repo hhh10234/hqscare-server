@@ -10,7 +10,7 @@ namespace HQSCare.Api.IntegrationTests.Security;
 [TestFixture]
 public class PasswordResetGenerationInvariantTests
 {
-    private static readonly string ConnectionString = CustomWebApplicationFactory.DefaultIntegrationConnectionString;
+    private static readonly string ConnectionString = CustomWebApplicationFactory.GetIntegrationConnectionString();
     private ConnectionMultiplexer? _redisMultiplexer;
     private IDatabase _redisDb = null!;
 

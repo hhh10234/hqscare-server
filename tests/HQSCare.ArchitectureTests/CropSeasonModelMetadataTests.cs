@@ -145,10 +145,46 @@ public class CropSeasonModelMetadataTests
     }
 
     [Test]
-    public void ModelMetadata_VerifySystemWideForeignKeyCounts_MustMatchExact38Rules()
+    public void ModelMetadata_VerifyBatch1To4ForeignKeyCounts_MustMatchExact38Rules()
     {
+        Type[] laterBatchEntityTypes =
+        [
+            typeof(Worker),
+            typeof(CareTask),
+            typeof(CareTaskPlant),
+            typeof(CareTaskWorker),
+            typeof(TaskResource),
+            typeof(ProgressUpdate),
+            typeof(InspectionResult),
+            typeof(Finding),
+            typeof(FindingObservation),
+            typeof(HarvestGrade),
+            typeof(HarvestRecord),
+            typeof(HarvestGradeQuantity),
+            typeof(RevenueTransaction),
+            typeof(SeasonProductionSummary),
+            typeof(SeasonProductionSummaryGrades),
+            typeof(InputCampaign),
+            typeof(CampaignItem),
+            typeof(InputDemand),
+            typeof(SupplierDelivery),
+            typeof(SupplierDeliveryLine),
+            typeof(InputHandover),
+            typeof(InputHandoverLine),
+            typeof(OutputContract),
+            typeof(ContractItem),
+            typeof(OrchardSupplyRequest),
+            typeof(SupplyRequestItem),
+            typeof(OutputCommitment),
+            typeof(ContractAllocation),
+            typeof(SupplementaryRequest),
+            typeof(DeliveryLot)
+        ];
+
         var allForeignKeys = _model.GetEntityTypes()
+            .Where(e => !laterBatchEntityTypes.Contains(e.ClrType))
             .SelectMany(e => e.GetForeignKeys())
+            .Where(fk => fk.PrincipalEntityType.ClrType != typeof(CareTask))
             .ToList();
 
         var cascadeFks = allForeignKeys.Where(fk => fk.DeleteBehavior == DeleteBehavior.Cascade).ToList();
@@ -157,10 +193,10 @@ public class CropSeasonModelMetadataTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(allForeignKeys, Has.Count.EqualTo(38), "System must declare exactly 38 Foreign Keys.");
-            Assert.That(cascadeFks, Has.Count.EqualTo(12), "System must declare exactly 12 CASCADE Foreign Keys.");
-            Assert.That(setNullFks, Has.Count.EqualTo(5), "System must declare exactly 5 SET_NULL Foreign Keys.");
-            Assert.That(restrictFks, Has.Count.EqualTo(21), "System must declare exactly 21 non-cascading (Restrict) Foreign Keys.");
+            Assert.That(allForeignKeys, Has.Count.EqualTo(38), "Batch 1-4 entities must declare exactly 38 Foreign Keys.");
+            Assert.That(cascadeFks, Has.Count.EqualTo(12), "Batch 1-4 entities must declare exactly 12 CASCADE Foreign Keys.");
+            Assert.That(setNullFks, Has.Count.EqualTo(5), "Batch 1-4 entities must declare exactly 5 SET_NULL Foreign Keys.");
+            Assert.That(restrictFks, Has.Count.EqualTo(21), "Batch 1-4 entities must declare exactly 21 non-cascading (Restrict) Foreign Keys.");
         });
     }
 

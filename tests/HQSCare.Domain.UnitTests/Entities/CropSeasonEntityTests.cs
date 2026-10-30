@@ -1462,4 +1462,267 @@ public class CropSeasonEntityTests
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.EqualTo(CropSeasonErrors.UnfinishedTasksRemain));
     }
+
+    [Test]
+    public void AddStage_WithEmptyStageName_ShouldReturnStageNameRequired()
+    {
+        var season = CreateValidTestSeason();
+
+        var result = season.AddStage(Guid.NewGuid(), 10, "   ", Today.AddDays(30));
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo(VarietyLifecycleErrors.StageNameRequired));
+    }
+
+    [Test]
+    public void AddStage_WithReviewDateOutsideSeasonDates_ShouldReturnInvalidDates()
+    {
+        var season = CreateValidTestSeason(endDate: Today.AddDays(100));
+
+        // Date before StartDate
+        var beforeResult = season.AddStage(Guid.NewGuid(), 10, "Giai đoạn sớm", Today.AddDays(-1));
+        Assert.That(beforeResult.IsFailure, Is.True);
+        Assert.That(beforeResult.Error, Is.EqualTo(CropSeasonErrors.InvalidDates));
+
+        // Date after EndDate
+        var afterResult = season.AddStage(Guid.NewGuid(), 20, "Giai đoạn muộn", Today.AddDays(120));
+        Assert.That(afterResult.IsFailure, Is.True);
+        Assert.That(afterResult.Error, Is.EqualTo(CropSeasonErrors.InvalidDates));
+    }
+
+    [Test]
+    public void ActivateInitialStage_WhenSeasonNotActive_ShouldReturnSeasonNotActive()
+    {
+        var season = CreateValidTestSeason();
+        season.CloseSeason(Today.AddDays(180), allTasksFinishedOrCancelled: true);
+        Assert.That(season.Status, Is.EqualTo(CropSeasonStatus.Closed));
+
+        var result = season.ActivateInitialStage();
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo(CropSeasonErrors.SeasonNotActive));
+    }
+
+    [Test]
+    public void ActivateInitialStage_WhenAnotherStageAlreadyActive_ShouldReturnActiveStageAlreadyExists()
+    {
+        var orchardId = Guid.NewGuid();
+        var varietyId = Guid.NewGuid();
+        var (baseline, lStage, sStage1, sStage2, _, _) = CreateTestBaseline(orchardId, varietyId);
+        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+
+        var season = CropSeason.Create(
+            zone.Id,
+            varietyId,
+            lStage.Id,
+            baseline.Id,
+            sStage1.Id,
+            "Mùa vụ",
+            Today,
+            baselineLifecycle: baseline,
+            zone: zone).Value;
+
+        season.AddStage(sStage1.Id, 1, "Pha 1", Today.AddDays(30));
+        var stage2 = season.AddStage(sStage2.Id, 2, "Pha 2", Today.AddDays(60)).Value;
+
+        // Force stage2 to Active status via reflection while stage1 remains NotStarted
+        typeof(CropSeasonStage)
+            .GetProperty(nameof(CropSeasonStage.Status))!
+            .SetValue(stage2, CropSeasonStageStatus.Active);
+
+        // Attempting to activate initial stage (stage1) when stage2 is already active
+        var result = season.ActivateInitialStage(sStage1.Id, Today);
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo(CropSeasonErrors.ActiveStageAlreadyExists));
+    }
+
+    [Test]
+    public void AdjustCarePlan_WhenSeasonNotActive_ShouldReturnSeasonNotActive()
+    {
+        var season = CreateValidTestSeason();
+        season.CloseSeason(Today.AddDays(180), allTasksFinishedOrCancelled: true);
+
+        var result = season.AdjustCarePlan(Guid.NewGuid(), "Rule1", "Rule2", "Reason", Today.AddDays(10));
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo(CropSeasonErrors.SeasonNotActive));
+    }
+
+    [Test]
+    public void AdjustCarePlan_WhenCarePlanNotApplied_ShouldReturnNoCarePlanValidationError()
+    {
+        var season = CreateValidTestSeason();
+        Assert.That(season.CarePlan, Is.Null);
+
+        var result = season.AdjustCarePlan(Guid.NewGuid(), "Rule1", "Rule2", "Reason", Today.AddDays(10));
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error.Code, Is.EqualTo("CropSeason.NoCarePlan"));
+    }
+
+    [Test]
+    public void AdjustCarePlan_WithEffectiveDateOutsideSeasonDates_ShouldReturnInvalidDates()
+    {
+        var orchardId = Guid.NewGuid();
+        var varietyId = Guid.NewGuid();
+        var (baseline, lStage, sStage1, _, recAction, oneTimeAction) = CreateTestBaseline(orchardId, varietyId);
+        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+
+        var season = CropSeason.Create(
+            zone.Id,
+            varietyId,
+            lStage.Id,
+            baseline.Id,
+            sStage1.Id,
+            "Mùa vụ 2026",
+            Today,
+            endDate: Today.AddDays(100),
+            baselineLifecycle: baseline,
+            zone: zone).Value;
+
+        season.ApplyCarePlan(baseline, Today, new Dictionary<Guid, DateOnly> { [oneTimeAction.Id] = Today.AddDays(20) });
+
+        // Effective date before StartDate
+        var beforeResult = season.AdjustCarePlan(
+            recAction.Id,
+            "Original",
+            "Adjusted",
+            reason: "Ly do hop le",
+            effectiveDate: Today.AddDays(-5));
+        Assert.That(beforeResult.IsFailure, Is.True);
+        Assert.That(beforeResult.Error, Is.EqualTo(CropSeasonErrors.InvalidDates));
+
+        // Effective date after EndDate
+        var afterResult = season.AdjustCarePlan(
+            recAction.Id,
+            "Original",
+            "Adjusted",
+            reason: "Ly do hop le",
+            effectiveDate: Today.AddDays(150));
+        Assert.That(afterResult.IsFailure, Is.True);
+        Assert.That(afterResult.Error, Is.EqualTo(CropSeasonErrors.InvalidDates));
+    }
+
+    [Test]
+    public void ActivateInitialStage_StageNotFound_ShouldFail()
+    {
+        var season = CreateValidTestSeason();
+        Assert.That(season.Stages, Is.Empty);
+
+        var result = season.ActivateInitialStage(season.InitialSeasonalStageId, season.StartDate);
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo(CropSeasonErrors.StageNotFound));
+    }
+
+    [Test]
+    public void ApplyEffectiveAdjustment_WhenSeasonNotActive_ShouldFailSeasonInactive()
+    {
+        var season = CreateValidTestSeason();
+        season.CloseSeason(Today.AddDays(180), allTasksFinishedOrCancelled: true);
+        Assert.That(season.Status, Is.EqualTo(CropSeasonStatus.Closed));
+
+        var result = season.ApplyEffectiveAdjustment(Guid.NewGuid(), Today.AddDays(10));
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo(CropSeasonErrors.SeasonNotActive));
+    }
+
+    [Test]
+    public void ApplyEffectiveAdjustment_WhenNoCarePlan_ShouldFailNoCarePlan()
+    {
+        var season = CreateValidTestSeason();
+        Assert.That(season.Status, Is.EqualTo(CropSeasonStatus.Active));
+        Assert.That(season.CarePlan, Is.Null);
+
+        var result = season.ApplyEffectiveAdjustment(Guid.NewGuid(), Today.AddDays(10));
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error.Code, Is.EqualTo("CropSeason.NoCarePlan"));
+    }
+
+    [TestCase(null)]
+    [TestCase("")]
+    [TestCase("   ")]
+    public void ReviewStageTransition_ObservationsNullOrEmpty_ShouldFail(string? observations)
+    {
+        var orchardId = Guid.NewGuid();
+        var varietyId = Guid.NewGuid();
+        var (baseline, lStage, sStage1, _, _, oneTimeAction) = CreateTestBaseline(orchardId, varietyId);
+        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+
+        var season = CropSeason.Create(
+            zone.Id,
+            varietyId,
+            lStage.Id,
+            baseline.Id,
+            sStage1.Id,
+            "Mùa vụ 2026",
+            Today,
+            baselineLifecycle: baseline,
+            zone: zone).Value;
+
+        season.ApplyCarePlan(baseline, Today, new Dictionary<Guid, DateOnly>
+        {
+            [oneTimeAction.Id] = Today.AddDays(20)
+        });
+
+        var stage = season.Stages.First(s => s.SeasonalStageId == sStage1.Id);
+
+        var result = season.ReviewStageTransition(
+            stage.Id,
+            Today.AddDays(25),
+            observations: observations!,
+            decision: StageReviewDecision.Keep,
+            reason: "Kéo dài giai đoạn",
+            nextReviewDate: Today.AddDays(35),
+            allTasksFinishedOrCancelled: true);
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo(CropSeasonErrors.ObservationsRequired));
+        Assert.That(stage.Status, Is.EqualTo(CropSeasonStageStatus.Active));
+    }
+
+    [Test]
+    public void ReviewStageTransition_KeepActionWithNextReviewPastEndDate_ShouldFail()
+    {
+        var orchardId = Guid.NewGuid();
+        var varietyId = Guid.NewGuid();
+        var (baseline, lStage, sStage1, _, _, oneTimeAction) = CreateTestBaseline(orchardId, varietyId);
+        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var seasonEndDate = Today.AddDays(50);
+
+        var season = CropSeason.Create(
+            zone.Id,
+            varietyId,
+            lStage.Id,
+            baseline.Id,
+            sStage1.Id,
+            "Mùa vụ 2026",
+            Today,
+            endDate: seasonEndDate,
+            baselineLifecycle: baseline,
+            zone: zone).Value;
+
+        season.ApplyCarePlan(baseline, Today, new Dictionary<Guid, DateOnly>
+        {
+            [oneTimeAction.Id] = Today.AddDays(20)
+        });
+
+        var stage = season.Stages.First(s => s.SeasonalStageId == sStage1.Id);
+
+        var result = season.ReviewStageTransition(
+            stage.Id,
+            Today.AddDays(25),
+            observations: "Quan sát thực địa",
+            decision: StageReviewDecision.Keep,
+            reason: "Kéo dài giai đoạn",
+            nextReviewDate: Today.AddDays(60),
+            allTasksFinishedOrCancelled: true);
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo(CropSeasonErrors.InvalidDates));
+        Assert.That(stage.Status, Is.EqualTo(CropSeasonStageStatus.Active));
+    }
 }

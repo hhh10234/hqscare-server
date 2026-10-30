@@ -14,6 +14,13 @@
 
 ## [Chưa phát hành]
 
+### 2026-10-30 — Member orchard review fixes
+
+- 💥 **BREAKING:** `PUT /api/member-orchards/{id}/status` accepts optional `reason`; deactivation (`isActive: false`) now requires a nonblank reason. Activation permits omission. Supplied reasons are trimmed and limited to 500 characters, and recorded in ChangeHistory with the status change.
+- ➕ **ADDED:** Validation codes `MemberOrchard.Reason.Required` and `MemberOrchard.Reason.TooLong`. Domain error `MemberOrchard.ReasonRequired` applies only to deactivation.
+- 💥 **BREAKING:** Removed `MemberOrchard.NameAlreadyExists` from the error catalog and registration/update error mappings. Different orchard codes may share the same name; code uniqueness remains enforced.
+- No endpoint renaming, database schema changes, or new uniqueness constraints. Catalog name checks remain application prechecks and do not guarantee uniqueness under concurrent writes. Activity warnings and confirmation for deactivation remain deferred.
+
 ### 2026-10-29 — Công bố snapshot hợp đồng cho FE: password-reset và error catalog
 
 - **Nguồn được phép tiêu thụ:** `src/Api/openapi.json` từ repo `hhh10234/hqscare-server`, đã có trên `develop` tại commit nguồn đầy đủ `0c76214035dddd5b314972fd6850d69f250a261e`.

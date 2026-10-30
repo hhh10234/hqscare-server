@@ -84,16 +84,16 @@ public class RegisterMemberOrchardCommandTests
     }
 
     [Test]
-    public async Task Handle_WhenNameAlreadyUsed_IdentifiesConflictingOrchard()
+    public async Task Handle_WhenNameAlreadyUsedWithDifferentCode_CreatesOrchardAndHistory()
     {
         _orchards.Orchards.Add(MemberOrchard.Create("EXISTING", "Existing Orchard", "Address"));
         var result = await _handler.Handle(
             new RegisterMemberOrchardCommand("NEW", " Existing Orchard ", "Address", null, null),
             CancellationToken.None);
-        Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error.Code, Is.EqualTo(MemberOrchardErrors.NameAlreadyExistsCode));
-        Assert.That(result.Error.Description, Does.Contain("Existing Orchard").And.Contain("EXISTING"));
-        Assert.That(_histories.Histories, Is.Empty);
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(_orchards.Orchards, Has.Count.EqualTo(2));
+        Assert.That(_orchards.Orchards.Last().OrchardName, Is.EqualTo("Existing Orchard"));
+        Assert.That(_histories.Histories, Has.Count.EqualTo(1));
     }
 
     [Test]

@@ -422,10 +422,6 @@ public class CreateOrchardOwnerIntegrationTests
         public Task<MemberOrchard?> GetByCodeAsync(string normalizedCode, CancellationToken ct = default)
             => inner.GetByCodeAsync(normalizedCode, ct);
 
-        public Task<MemberOrchard?> GetByNameAsync(
-            string name, Guid? excludedId = null, CancellationToken ct = default)
-            => inner.GetByNameAsync(name, excludedId, ct);
-
         public Task AddAsync(MemberOrchard orchard, CancellationToken ct = default)
             => inner.AddAsync(orchard, ct);
 

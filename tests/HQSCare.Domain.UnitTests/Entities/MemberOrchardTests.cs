@@ -129,12 +129,12 @@ public class MemberOrchardTests
     }
 
     [Test]
-    public void MemberOrchard_StatusLifecycle_DeactivateAndActivate_WithoutReason_ValidatesState()
+    public void MemberOrchard_StatusLifecycle_DeactivateWithReasonAndActivateWithoutReason_ValidatesState()
     {
         var orchard = MemberOrchard.Create("VO-006", "Vườn Chanh", "Long An");
 
         // Deactivate success
-        var deactResult = orchard.Deactivate();
+        var deactResult = orchard.Deactivate("Maintenance");
         Assert.Multiple(() =>
         {
             Assert.That(deactResult.IsSuccess, Is.True);
@@ -142,7 +142,7 @@ public class MemberOrchardTests
         });
 
         // Already inactive
-        var alreadyInactiveResult = orchard.Deactivate();
+        var alreadyInactiveResult = orchard.Deactivate("Maintenance");
         Assert.Multiple(() =>
         {
             Assert.That(alreadyInactiveResult.IsFailure, Is.True);
@@ -171,5 +171,19 @@ public class MemberOrchardTests
     {
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             MemberOrchard.Create("VO-007", "Vườn Chôm Chôm", "Đồng Tháp", approximateArea: -10m));
+    }
+
+    [TestCase(null)]
+    [TestCase("")]
+    [TestCase("   ")]
+    public void Deactivate_WhenReasonMissing_ReturnsFailureAndPreservesStatus(string? reason)
+    {
+        var orchard = MemberOrchard.Create("REASON", "Orchard", "Address");
+
+        var result = orchard.Deactivate(reason);
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo(MemberOrchardErrors.ReasonRequired));
+        Assert.That(orchard.Status, Is.EqualTo(OrchardStatus.Active));
     }
 }

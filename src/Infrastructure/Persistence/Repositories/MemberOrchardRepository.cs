@@ -25,13 +25,6 @@ internal sealed class MemberOrchardRepository(ApplicationDbContext context)
             .FirstOrDefaultAsync(o => o.OrchardCode == normalizedCode, ct);
     }
 
-    public async Task<MemberOrchard?> GetByNameAsync(
-        string name, Guid? excludedId = null, CancellationToken ct = default)
-    {
-        return await context.MemberOrchards.AsNoTracking()
-            .FirstOrDefaultAsync(o => o.OrchardName == name && (!excludedId.HasValue || o.Id != excludedId.Value), ct);
-    }
-
     public async Task AddAsync(MemberOrchard orchard, CancellationToken ct = default)
     {
         await context.MemberOrchards.AddAsync(orchard, ct);

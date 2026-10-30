@@ -192,8 +192,13 @@ public sealed class MemberOrchard : BaseEntity
         return Result.Success();
     }
 
-    public Result Deactivate()
+    public Result Deactivate(string? reason)
     {
+        if (string.IsNullOrWhiteSpace(reason))
+        {
+            return Result.Failure(MemberOrchardErrors.ReasonRequired);
+        }
+
         if (Status == OrchardStatus.Inactive)
         {
             return Result.Failure(MemberOrchardErrors.AlreadyInactive);

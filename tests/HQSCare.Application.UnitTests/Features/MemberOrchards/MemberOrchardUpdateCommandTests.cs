@@ -84,16 +84,14 @@ public class MemberOrchardUpdateCommandTests
     }
 
     [Test]
-    public async Task Information_WhenNameAlreadyUsed_ReportsConflictBeforeChangingEntity()
+    public async Task Information_WhenNameAlreadyUsed_UpdatesNameAndRecordsHistory()
     {
         _repository.Orchards.Add(MemberOrchard.Create("OTHER", "Other Orchard", "Address"));
         var result = await _informationHandler.Handle(
             InformationCommand() with { OrchardName = " Other Orchard " }, CancellationToken.None);
-        Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error.Code, Is.EqualTo(MemberOrchardErrors.NameAlreadyExistsCode));
-        Assert.That(result.Error.Description, Does.Contain("Other Orchard").And.Contain("OTHER"));
-        Assert.That(_orchard.OrchardName, Is.EqualTo("Original"));
-        Assert.That(_history.Entries, Is.Empty);
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(_orchard.OrchardName, Is.EqualTo("Other Orchard"));
+        Assert.That(_history.Entries, Has.Count.EqualTo(1));
     }
 
     [Test]
@@ -150,14 +148,15 @@ public class MemberOrchardUpdateCommandTests
 
     [TestCase(true)]
     [TestCase(false)]
-    public async Task Status_WhenValid_TransitionsWithoutReasonAndRecordsBeforeAfter(bool active)
+    public async Task Status_WhenValid_RecordsDeactivationReasonAndOptionalActivationReason(bool active)
     {
         if (active)
         {
-            Assert.That(_orchard.Deactivate().IsSuccess, Is.True);
+            Assert.That(_orchard.Deactivate("Maintenance").IsSuccess, Is.True);
         }
         var originalStatus = _orchard.Status;
-        var command = new UpdateMemberOrchardStatusCommand(_orchard.Id, active, _orchard.RowVersion);
+        var command = new UpdateMemberOrchardStatusCommand(
+            _orchard.Id, active, _orchard.RowVersion, active ? null : " Maintenance ");
 
         var result = await _statusHandler.Handle(command, CancellationToken.None);
 
@@ -170,7 +169,7 @@ public class MemberOrchardUpdateCommandTests
             Assert.That(_orchard.Status, Is.EqualTo(active ? OrchardStatus.Active : OrchardStatus.Inactive));
             Assert.That(history.Action, Is.EqualTo("StatusChange"));
             Assert.That(history.ChangedFields, Is.EqualTo("Status"));
-            Assert.That(history.Reason, Is.Null);
+            Assert.That(history.Reason, Is.EqualTo(active ? null : "Maintenance"));
             Assert.That(history.ChangedBy, Is.EqualTo(_actorId));
             Assert.That(history.ActorType, Is.EqualTo(ActorType.User));
             Assert.That(history.ChangedAt, Is.EqualTo(_clock.GetUtcNow()));
@@ -185,9 +184,10 @@ public class MemberOrchardUpdateCommandTests
     {
         if (!active)
         {
-            Assert.That(_orchard.Deactivate().IsSuccess, Is.True);
+            Assert.That(_orchard.Deactivate("Maintenance").IsSuccess, Is.True);
         }
-        var command = new UpdateMemberOrchardStatusCommand(_orchard.Id, active, _orchard.RowVersion);
+        var command = new UpdateMemberOrchardStatusCommand(
+            _orchard.Id, active, _orchard.RowVersion, "Maintenance");
 
         var result = await _statusHandler.Handle(command, CancellationToken.None);
 
@@ -206,6 +206,34 @@ public class MemberOrchardUpdateCommandTests
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.EqualTo(MemberOrchardErrors.NotFound(id)));
         Assert.That(_history.Entries, Is.Empty);
+    }
+
+    [TestCase(null)]
+    [TestCase("")]
+    [TestCase("   ")]
+    public async Task Status_WhenDeactivatingWithoutReason_DoesNotMutateOrRecordHistory(string? reason)
+    {
+        var result = await _statusHandler.Handle(
+            new UpdateMemberOrchardStatusCommand(_orchard.Id, false, _orchard.RowVersion, reason),
+            CancellationToken.None);
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo(MemberOrchardErrors.ReasonRequired));
+        Assert.That(_orchard.Status, Is.EqualTo(OrchardStatus.Active));
+        Assert.That(_history.Entries, Is.Empty);
+    }
+
+    [Test]
+    public async Task Status_WhenActivatingWithReason_RecordsTrimmedOptionalReason()
+    {
+        Assert.That(_orchard.Deactivate("Maintenance").IsSuccess, Is.True);
+
+        var result = await _statusHandler.Handle(
+            new UpdateMemberOrchardStatusCommand(_orchard.Id, true, _orchard.RowVersion, " Reopened "),
+            CancellationToken.None);
+
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(_history.Entries.Single().Reason, Is.EqualTo("Reopened"));
     }
 
     [Test]

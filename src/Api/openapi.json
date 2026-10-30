@@ -2648,7 +2648,7 @@
             "x-applied-profiles": [ ]
           },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `MemberOrchard.NameAlreadyExists` (location: `errorCode`): The orchard name already exists. Conditions: Another orchard already uses the requested name.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2662,12 +2662,6 @@
                 "location": "errorCode",
                 "source": "profile",
                 "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
-              },
-              {
-                "code": "MemberOrchard.NameAlreadyExists",
-                "location": "errorCode",
-                "source": "operation",
-                "conditions": "Another orchard already uses the requested name."
               }
             ],
             "x-applied-profiles": [
@@ -2735,7 +2729,7 @@
             "description": "OK"
           },
           "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `MemberOrchard.Id.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The route identifier is an empty GUID.\n- `MemberOrchard.IsActive.Required` (location: `validationErrorItem`): Active status is required. Conditions: The isActive field is missing or null.\n- `MemberOrchard.RowVersion.InvalidFormat` (location: `validationErrorItem`): Row version has an invalid length. Conditions: The non-empty row version contains a number of bytes other than eight.\n- `MemberOrchard.RowVersion.Required` (location: `validationErrorItem`): Row version is required. Conditions: The original row version is missing, null, or empty.",
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `MemberOrchard.Id.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The route identifier is an empty GUID.\n- `MemberOrchard.IsActive.Required` (location: `validationErrorItem`): Active status is required. Conditions: The isActive field is missing or null.\n- `MemberOrchard.Reason.Required` (location: `validationErrorItem`): A reason is required when deactivating an orchard. Conditions: IsActive is false and reason is missing, null, empty, or whitespace.\n- `MemberOrchard.Reason.TooLong` (location: `validationErrorItem`): Reason exceeds the maximum length. Conditions: Trimmed reason exceeds 500 characters.\n- `MemberOrchard.ReasonRequired` (location: `errorCode`): Reason is required for orchard deactivation. Conditions: Deactivation requires a non-empty reason.\n- `MemberOrchard.RowVersion.InvalidFormat` (location: `validationErrorItem`): Row version has an invalid length. Conditions: The non-empty row version contains a number of bytes other than eight.\n- `MemberOrchard.RowVersion.Required` (location: `validationErrorItem`): Row version is required. Conditions: The original row version is missing, null, or empty.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2785,6 +2779,24 @@
                 "location": "validationErrorItem",
                 "source": "operation",
                 "conditions": "The isActive field is missing or null."
+              },
+              {
+                "code": "MemberOrchard.Reason.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "IsActive is false and reason is missing, null, empty, or whitespace."
+              },
+              {
+                "code": "MemberOrchard.Reason.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Trimmed reason exceeds 500 characters."
+              },
+              {
+                "code": "MemberOrchard.ReasonRequired",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Deactivation requires a non-empty reason."
               },
               {
                 "code": "MemberOrchard.RowVersion.InvalidFormat",
@@ -3091,7 +3103,7 @@
             ]
           },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.UniqueConstraintViolation` (location: `errorCode`): A record with the same unique key already exists. Conditions: Database unique constraint violation (SQL Server error 2601 or 2627) on insert or update.\n- `MemberOrchard.CodeAlreadyExists` (location: `errorCode`): The orchard code already exists. Conditions: The normalized orchard code is already in use.\n- `MemberOrchard.NameAlreadyExists` (location: `errorCode`): The orchard name already exists. Conditions: Another orchard already uses the requested name.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.UniqueConstraintViolation` (location: `errorCode`): A record with the same unique key already exists. Conditions: Database unique constraint violation (SQL Server error 2601 or 2627) on insert or update.\n- `MemberOrchard.CodeAlreadyExists` (location: `errorCode`): The orchard code already exists. Conditions: The normalized orchard code is already in use.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3111,12 +3123,6 @@
                 "location": "errorCode",
                 "source": "operation",
                 "conditions": "The normalized orchard code is already in use."
-              },
-              {
-                "code": "MemberOrchard.NameAlreadyExists",
-                "location": "errorCode",
-                "source": "operation",
-                "conditions": "Another orchard already uses the requested name."
               }
             ],
             "x-applied-profiles": [
@@ -6810,6 +6816,12 @@
           "rowVersion": {
             "type": "string",
             "format": "byte"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -8480,8 +8492,8 @@
         "layer": "Domain",
         "defaultHttpStatus": 400,
         "defaultLocation": "errorCode",
-        "description": "Reason is required for status change.",
-        "conditions": "Deactivating or activating an orchard requires a non-empty explanation.",
+        "description": "Reason is required for orchard deactivation.",
+        "conditions": "Deactivating an orchard requires a non-empty explanation; activation does not.",
         "distinctions": "Enforces audit and operational explanation requirements per UC-012."
       },
       "MemberOrchard.InvalidOwnerId": {
@@ -8492,6 +8504,15 @@
         "description": "Invalid owner identifier.",
         "conditions": "The supplied owner ID is Guid.Empty.",
         "distinctions": "Identifier validation failure."
+      },
+      "MemberOrchard.CodeAlreadyExists": {
+        "code": "MemberOrchard.CodeAlreadyExists",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "The orchard code already exists.",
+        "conditions": "Registering a member orchard with a normalized code that is already in use.",
+        "distinctions": "Distinct from invalid input and owner assignment conflicts."
       },
       "MemberOrchard.NotFound": {
         "code": "MemberOrchard.NotFound",
@@ -8585,24 +8606,6 @@
       },
       "OutputCommitment.ResponseDeadlineExpired": {
         "code": "OutputCommitment.ResponseDeadlineExpired",
-      "MemberOrchard.CodeAlreadyExists": {
-        "code": "MemberOrchard.CodeAlreadyExists",
-        "layer": "Domain",
-        "defaultHttpStatus": 409,
-        "defaultLocation": "errorCode",
-        "description": "The orchard code already exists.",
-        "conditions": "Registering a member orchard with a normalized code that is already in use.",
-        "distinctions": "Distinct from invalid input and owner assignment conflicts."
-      },
-      "MemberOrchard.NameAlreadyExists": {
-        "code": "MemberOrchard.NameAlreadyExists",
-        "layer": "Domain",
-        "defaultHttpStatus": 409,
-        "defaultLocation": "errorCode",
-        "description": "The orchard name already exists.",
-        "conditions": "Registering or renaming an orchard to a name already used by another orchard, including inactive orchards.",
-        "distinctions": "Name comparison follows the current database collation; excludes the orchard being updated."
-      },
         "layer": "Domain",
         "defaultHttpStatus": 400,
         "defaultLocation": "errorCode",
@@ -9852,6 +9855,24 @@
         "conditions": "The optional status filter is outside Active and Inactive.",
         "distinctions": "Null means no status filter."
       },
+      "MemberOrchard.Reason.Required": {
+        "code": "MemberOrchard.Reason.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "A reason is required when deactivating an orchard.",
+        "conditions": "IsActive is false and reason is missing, null, empty, or whitespace.",
+        "distinctions": "Activation does not require a reason."
+      },
+      "MemberOrchard.Reason.TooLong": {
+        "code": "MemberOrchard.Reason.TooLong",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Reason exceeds the maximum length.",
+        "conditions": "Trimmed reason exceeds 500 characters.",
+        "distinctions": "Applies to a supplied reason for either status transition."
+      },
       "MemberOrchard.Id.Required": {
         "code": "MemberOrchard.Id.Required",
         "layer": "Application",
@@ -9886,7 +9907,7 @@
         "defaultLocation": "validationErrorItem",
         "description": "Active status is required.",
         "conditions": "The isActive field is missing or null.",
-        "distinctions": "False is a valid request to deactivate the orchard; no reason is required."
+        "distinctions": "False requests deactivation and requires a reason."
       },
       "MemberOrchard.OrchardCode.Required": {
         "code": "MemberOrchard.OrchardCode.Required",

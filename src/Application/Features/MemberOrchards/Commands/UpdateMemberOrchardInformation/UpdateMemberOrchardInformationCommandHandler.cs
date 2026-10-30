@@ -36,14 +36,6 @@ internal sealed class UpdateMemberOrchardInformationCommandHandler(
             orchard.OrchardName, orchard.Address, orchard.ApproximateArea, orchard.ContactInformation
         };
 
-        var nameMatch = await orchardRepository.GetByNameAsync(
-            request.OrchardName.Trim(), request.Id, cancellationToken);
-        if (nameMatch is not null)
-        {
-            return Result.Failure(MemberOrchardErrors.NameAlreadyExists(
-                nameMatch.OrchardName, nameMatch.OrchardCode));
-        }
-
         orchard.UpdateDetails(
             request.OrchardName, request.Address, request.ApproximateArea, request.ContactInformation);
 

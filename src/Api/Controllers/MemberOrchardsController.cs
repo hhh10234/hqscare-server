@@ -58,7 +58,7 @@ public sealed class MemberOrchardsController : ApiControllerBase
         CancellationToken cancellationToken)
     {
         var result = await Sender.Send(
-            new UpdateMemberOrchardStatusCommand(id, request.IsActive, request.RowVersion),
+            new UpdateMemberOrchardStatusCommand(id, request.IsActive, request.RowVersion, request.Reason),
             cancellationToken);
         return HandleResult(result);
     }

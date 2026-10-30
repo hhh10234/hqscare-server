@@ -107,7 +107,7 @@ public class MemberOrchardUpdateIntegrationTests
     }
 
     [Test]
-    public async Task Status_WhenToggled_RequiresNoReasonAndRecordsBothTransitions()
+    public async Task Status_WhenToggled_RequiresDeactivationReasonAndRecordsBothTransitions()
     {
         await AuthenticateAsync();
         var orchard = await SeedAsync();
@@ -115,7 +115,7 @@ public class MemberOrchardUpdateIntegrationTests
 
         using var deactivated = await _client.PutAsJsonAsync(
             $"/api/member-orchards/{orchard.Id}/status",
-            new UpdateMemberOrchardStatusRequest(false, original.RowVersion));
+            new UpdateMemberOrchardStatusRequest(false, original.RowVersion, " Maintenance "));
 
         Assert.That(deactivated.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var inactive = await GetDetailAsync(orchard.Id);
@@ -131,7 +131,9 @@ public class MemberOrchardUpdateIntegrationTests
         var history = await db.ChangeHistories.AsNoTracking()
             .Where(h => h.EntityId == orchard.Id).ToListAsync();
         Assert.That(history, Has.Count.EqualTo(2));
-        Assert.That(history.All(h => h.Action == "StatusChange" && h.Reason == null), Is.True);
+        Assert.That(history.All(h => h.Action == "StatusChange"), Is.True);
+        Assert.That(history.Count(h => h.Reason == "Maintenance"), Is.EqualTo(1));
+        Assert.That(history.Count(h => h.Reason == null), Is.EqualTo(1));
     }
 
     [Test]
@@ -151,6 +153,79 @@ public class MemberOrchardUpdateIntegrationTests
         Assert.That(await db.ChangeHistories.AnyAsync(h => h.EntityId == orchard.Id), Is.False);
     }
 
+    [TestCase(null)]
+    [TestCase("")]
+    [TestCase("   ")]
+    public async Task Status_WhenDeactivatingWithoutReason_Returns400WithoutChanges(string? reason)
+    {
+        await AuthenticateAsync();
+        var orchard = await SeedAsync();
+        var original = await GetDetailAsync(orchard.Id);
+
+        using var response = await _client.PutAsJsonAsync(
+            $"/api/member-orchards/{orchard.Id}/status",
+            new UpdateMemberOrchardStatusRequest(false, original.RowVersion, reason));
+
+        await AssertProblemAsync(response, HttpStatusCode.BadRequest, "Common.ValidationFailed");
+        using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var errors = problem.RootElement.GetProperty("validationErrors").EnumerateArray();
+        Assert.That(errors.Any(error => error.GetProperty("field").GetString() == "reason" &&
+            error.GetProperty("code").GetString() == "MemberOrchard.Reason.Required"), Is.True);
+        var unchanged = await GetDetailAsync(orchard.Id);
+        Assert.That(unchanged.Status, Is.EqualTo(original.Status));
+        Assert.That(unchanged.RowVersion, Is.EqualTo(original.RowVersion));
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.That(await db.ChangeHistories.AnyAsync(h => h.EntityId == orchard.Id), Is.False);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task Status_WhenReasonTooLong_Returns400WithoutChanges(bool active)
+    {
+        await AuthenticateAsync();
+        var orchard = await SeedAsync();
+        var original = await GetDetailAsync(orchard.Id);
+
+        using var response = await _client.PutAsJsonAsync(
+            $"/api/member-orchards/{orchard.Id}/status",
+            new UpdateMemberOrchardStatusRequest(active, original.RowVersion, new string('R', 501)));
+
+        await AssertProblemAsync(response, HttpStatusCode.BadRequest, "Common.ValidationFailed");
+        Assert.That((await GetDetailAsync(orchard.Id)).RowVersion, Is.EqualTo(original.RowVersion));
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.That(await db.ChangeHistories.AnyAsync(h => h.EntityId == orchard.Id), Is.False);
+    }
+
+    [Test]
+    public async Task Information_WhenNameUsedByAnotherOrchard_UpdatesAndRecordsHistory()
+    {
+        await AuthenticateAsync();
+        var first = await SeedAsync();
+        var second = await SeedAsync();
+        var sharedName = $"Shared {first.Id:N}";
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var stored = await db.MemberOrchards.SingleAsync(o => o.Id == first.Id);
+            stored.UpdateDetails(sharedName, stored.Address, stored.ApproximateArea, stored.ContactInformation);
+            await db.SaveChangesAsync();
+        }
+        var detail = await GetDetailAsync(second.Id);
+
+        using var response = await _client.PutAsJsonAsync($"/api/member-orchards/{second.Id}",
+            new UpdateMemberOrchardInformationRequest(
+                sharedName, detail.Address, detail.ApproximateArea, detail.ContactInformation, detail.RowVersion));
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That((await GetDetailAsync(second.Id)).OrchardName, Is.EqualTo(sharedName));
+        using var verificationScope = _factory.Services.CreateScope();
+        var verificationDb = verificationScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.That(await verificationDb.MemberOrchards.CountAsync(o => o.OrchardName == sharedName), Is.EqualTo(2));
+        Assert.That(await verificationDb.ChangeHistories.CountAsync(h => h.EntityId == second.Id), Is.EqualTo(1));
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public async Task Updates_WhenVersionStale_Return409WithoutExtraHistory(bool status)
@@ -166,7 +241,7 @@ public class MemberOrchardUpdateIntegrationTests
 
         using var stale = status
             ? await _client.PutAsJsonAsync($"/api/member-orchards/{orchard.Id}/status",
-                new UpdateMemberOrchardStatusRequest(false, original.RowVersion))
+                new UpdateMemberOrchardStatusRequest(false, original.RowVersion, " Maintenance "))
             : await _client.PutAsJsonAsync($"/api/member-orchards/{orchard.Id}",
                 new UpdateMemberOrchardInformationRequest("Loser", "Address", 100m, null, original.RowVersion));
 
@@ -202,7 +277,7 @@ public class MemberOrchardUpdateIntegrationTests
         using var information = await _client.PutAsJsonAsync($"/api/member-orchards/{id}",
             new UpdateMemberOrchardInformationRequest("Name", "Address", null, null, new byte[8]));
         using var status = await _client.PutAsJsonAsync($"/api/member-orchards/{id}/status",
-            new UpdateMemberOrchardStatusRequest(false, new byte[8]));
+            new UpdateMemberOrchardStatusRequest(false, new byte[8], "Maintenance"));
 
         await AssertProblemAsync(get, HttpStatusCode.NotFound, "MemberOrchard.NotFound");
         await AssertProblemAsync(information, HttpStatusCode.NotFound, "MemberOrchard.NotFound");
@@ -224,7 +299,7 @@ public class MemberOrchardUpdateIntegrationTests
         using var information = await _client.PutAsJsonAsync($"/api/member-orchards/{id}",
             new UpdateMemberOrchardInformationRequest("Name", "Address", null, null, new byte[8]));
         using var status = await _client.PutAsJsonAsync($"/api/member-orchards/{id}/status",
-            new UpdateMemberOrchardStatusRequest(false, new byte[8]));
+            new UpdateMemberOrchardStatusRequest(false, new byte[8], "Maintenance"));
 
         var expectedStatus = authenticated ? HttpStatusCode.Forbidden : HttpStatusCode.Unauthorized;
         Assert.Multiple(() =>
@@ -251,7 +326,7 @@ public class MemberOrchardUpdateIntegrationTests
 
         using var response = status
             ? await client.PutAsJsonAsync($"/api/member-orchards/{orchard.Id}/status",
-                new UpdateMemberOrchardStatusRequest(false, original.RowVersion))
+                new UpdateMemberOrchardStatusRequest(false, original.RowVersion, " Maintenance "))
             : await client.PutAsJsonAsync($"/api/member-orchards/{orchard.Id}",
                 new UpdateMemberOrchardInformationRequest("Should Roll Back", "Address", 100m, null, original.RowVersion));
 
@@ -292,8 +367,8 @@ public class MemberOrchardUpdateIntegrationTests
         var route = $"/api/member-orchards/{orchard.Id}" + (status ? "/status" : string.Empty);
         Task<HttpResponseMessage>[] requests = status
             ? [
-                first.PutAsJsonAsync(route, new UpdateMemberOrchardStatusRequest(false, original.RowVersion)),
-                second.PutAsJsonAsync(route, new UpdateMemberOrchardStatusRequest(false, original.RowVersion))
+                first.PutAsJsonAsync(route, new UpdateMemberOrchardStatusRequest(false, original.RowVersion, " Maintenance ")),
+                second.PutAsJsonAsync(route, new UpdateMemberOrchardStatusRequest(false, original.RowVersion, " Maintenance "))
               ]
             : [
                 first.PutAsJsonAsync(route,
@@ -353,10 +428,6 @@ public class MemberOrchardUpdateIntegrationTests
 
         public Task<MemberOrchard?> GetByCodeAsync(string normalizedCode, CancellationToken ct = default)
             => inner.GetByCodeAsync(normalizedCode, ct);
-
-        public Task<MemberOrchard?> GetByNameAsync(
-            string name, Guid? excludedId = null, CancellationToken ct = default)
-            => inner.GetByNameAsync(name, excludedId, ct);
 
         public Task AddAsync(MemberOrchard orchard, CancellationToken ct = default)
             => inner.AddAsync(orchard, ct);

@@ -11,8 +11,5 @@ public interface IMemberOrchardRepository
 
     Task<MemberOrchard?> GetByCodeAsync(string normalizedCode, CancellationToken ct = default);
 
-    Task<MemberOrchard?> GetByNameAsync(
-        string name, Guid? excludedId = null, CancellationToken ct = default);
-
     Task AddAsync(MemberOrchard orchard, CancellationToken ct = default);
 }

@@ -128,11 +128,39 @@ public class MemberOrchardUpdateValidatorTests
             .WithErrorCode(MemberOrchardValidationCodes.IsActiveRequired);
     }
 
+    [Test]
+    public void Status_WhenActivating_IsValidWithoutReason()
+    {
+        _status.TestValidate(new UpdateMemberOrchardStatusCommand(Guid.NewGuid(), true, new byte[8]))
+            .ShouldNotHaveAnyValidationErrors();
+    }
+
+    [TestCase(null)]
+    [TestCase("")]
+    [TestCase("   ")]
+    public void Status_WhenDeactivatingWithoutReason_ReportsRequired(string? reason)
+    {
+        _status.TestValidate(new UpdateMemberOrchardStatusCommand(Guid.NewGuid(), false, new byte[8], reason))
+            .ShouldHaveValidationErrorFor(x => x.Reason)
+            .WithErrorCode(MemberOrchardValidationCodes.ReasonRequired);
+    }
+
     [TestCase(true)]
     [TestCase(false)]
-    public void Status_WhenIsActiveProvided_IsValidWithoutReason(bool active)
+    public void Status_WhenReasonExceedsLimit_ReportsTooLong(bool active)
     {
-        _status.TestValidate(new UpdateMemberOrchardStatusCommand(Guid.NewGuid(), active, new byte[8]))
+        _status.TestValidate(new UpdateMemberOrchardStatusCommand(
+                Guid.NewGuid(), active, new byte[8], new string('R', 501)))
+            .ShouldHaveValidationErrorFor(x => x.Reason)
+            .WithErrorCode(MemberOrchardValidationCodes.ReasonTooLong);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void Status_WhenTrimmedReasonAtLimit_AcceptsRequest(bool active)
+    {
+        _status.TestValidate(new UpdateMemberOrchardStatusCommand(
+                Guid.NewGuid(), active, new byte[8], $" {new string('R', 500)} "))
             .ShouldNotHaveAnyValidationErrors();
     }
 

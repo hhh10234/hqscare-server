@@ -405,9 +405,6 @@ public sealed class OpenApiErrorMappingRegistry
                 mapping.ApplyProfile("common-auth-challenge");
                 mapping.ApplyProfile("common-authz-forbid");
                 mapping.ApplyProfile("common-uow-concurrency");
-                mapping.AddOperationError(
-                    StatusCodes.Status409Conflict, MemberOrchardErrors.NameAlreadyExistsCode,
-                    ErrorPayloadLocation.ErrorCode, "Another orchard already uses the requested name.");
                 mapping.ApplyProfile("common-content-negotiation");
                 mapping.AddOperationErrors(
                     StatusCodes.Status400BadRequest,
@@ -445,7 +442,14 @@ public sealed class OpenApiErrorMappingRegistry
                     MemberOrchardValidationCodes.IdRequired,
                     MemberOrchardValidationCodes.RowVersionRequired,
                     MemberOrchardValidationCodes.RowVersionInvalidFormat,
-                    MemberOrchardValidationCodes.IsActiveRequired);
+                    MemberOrchardValidationCodes.IsActiveRequired,
+                    MemberOrchardValidationCodes.ReasonRequired,
+                    MemberOrchardValidationCodes.ReasonTooLong);
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest,
+                    MemberOrchardErrors.ReasonRequired.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Deactivation requires a non-empty reason.");
                 mapping.AddOperationError(
                     StatusCodes.Status404NotFound,
                     MemberOrchardErrors.NotFoundCode,
@@ -490,9 +494,6 @@ public sealed class OpenApiErrorMappingRegistry
                     MemberOrchardErrors.CodeAlreadyExistsCode,
                     ErrorPayloadLocation.ErrorCode,
                     "The normalized orchard code is already in use.");
-                mapping.AddOperationError(
-                    StatusCodes.Status409Conflict, MemberOrchardErrors.NameAlreadyExistsCode,
-                    ErrorPayloadLocation.ErrorCode, "Another orchard already uses the requested name.");
             });
 
         // 1. Users_CreateOrchardOwner

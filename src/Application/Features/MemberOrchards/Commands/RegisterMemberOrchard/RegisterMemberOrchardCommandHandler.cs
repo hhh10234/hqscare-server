@@ -30,14 +30,6 @@ internal sealed class RegisterMemberOrchardCommandHandler(
                 MemberOrchardErrors.CodeAlreadyExists(normalizedCode, codeMatch.OrchardName));
         }
 
-        var nameMatch = await orchardRepository.GetByNameAsync(
-            request.OrchardName.Trim(), ct: cancellationToken);
-        if (nameMatch is not null)
-        {
-            return Result.Failure<RegisterMemberOrchardResponseDto>(
-                MemberOrchardErrors.NameAlreadyExists(nameMatch.OrchardName, nameMatch.OrchardCode));
-        }
-
         var orchard = MemberOrchard.Create(
             normalizedCode,
             request.OrchardName,

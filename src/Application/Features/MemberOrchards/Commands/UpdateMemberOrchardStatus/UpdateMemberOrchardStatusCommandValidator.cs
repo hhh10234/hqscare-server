@@ -1,5 +1,6 @@
 using FluentValidation;
 using HQSCare.Application.Common.Validation;
+using HQSCare.Domain.Entities;
 
 namespace HQSCare.Application.Features.MemberOrchards.Commands.UpdateMemberOrchardStatus;
 
@@ -7,6 +8,17 @@ internal sealed class UpdateMemberOrchardStatusCommandValidator : AbstractValida
 {
     public UpdateMemberOrchardStatusCommandValidator()
     {
+        RuleFor(x => x.Reason)
+            .NotEmpty()
+            .WithErrorCode(MemberOrchardValidationCodes.ReasonRequired)
+            .WithMessage("A reason is required when deactivating an orchard.")
+            .When(x => x.IsActive == false);
+
+        RuleFor(x => x.Reason)
+            .Must(reason => reason is null || reason.Trim().Length <= ChangeHistory.MaxReasonLength)
+            .WithErrorCode(MemberOrchardValidationCodes.ReasonTooLong)
+            .WithMessage("Reason cannot exceed 500 characters.");
+
         RuleFor(x => x.Id)
             .NotEmpty()
             .WithErrorCode(MemberOrchardValidationCodes.IdRequired)

@@ -65,14 +65,6 @@ public sealed class FakeMemberOrchardRepository : IMemberOrchardRepository
         return Task.FromResult(Orchards.FirstOrDefault(o => o.OrchardCode == normalizedCode));
     }
 
-    public Task<MemberOrchard?> GetByNameAsync(
-        string name, Guid? excludedId = null, CancellationToken ct = default)
-    {
-        ct.ThrowIfCancellationRequested();
-        return Task.FromResult(Orchards.FirstOrDefault(
-            o => o.OrchardName == name && o.Id != excludedId));
-    }
-
     public Task AddAsync(MemberOrchard orchard, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();

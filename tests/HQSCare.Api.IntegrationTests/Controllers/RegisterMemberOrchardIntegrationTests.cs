@@ -105,7 +105,7 @@ public class RegisterMemberOrchardIntegrationTests
     }
 
     [Test]
-    public async Task Register_WhenNameDuplicate_ReturnsErrorCodeAndIdentifiesOrchard()
+    public async Task Register_WhenNameDuplicateAndCodeDifferent_CreatesBothOrchards()
     {
         await AuthenticateRepresentativeAsync();
         var original = CreateCommand();
@@ -113,13 +113,14 @@ public class RegisterMemberOrchardIntegrationTests
         Assert.That(first.StatusCode, Is.EqualTo(HttpStatusCode.Created));
         using var duplicate = await _client.PostAsJsonAsync(
             Endpoint, CreateCommand() with { OrchardName = original.OrchardName });
-        Assert.That(duplicate.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
-        using var problem = JsonDocument.Parse(await duplicate.Content.ReadAsStringAsync());
-        Assert.That(problem.RootElement.GetProperty("status").GetInt32(), Is.EqualTo(409));
-        Assert.That(problem.RootElement.GetProperty("errorCode").GetString(),
-            Is.EqualTo("MemberOrchard.NameAlreadyExists"));
-        Assert.That(problem.RootElement.GetProperty("detail").GetString(),
-            Does.Contain(original.OrchardName.Trim()).And.Contain(original.OrchardCode));
+        Assert.That(duplicate.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var name = original.OrchardName.Trim();
+        var orchards = await db.MemberOrchards.AsNoTracking()
+            .Where(o => o.OrchardName == name).ToListAsync();
+        Assert.That(orchards, Has.Count.EqualTo(2));
+        Assert.That(orchards.Select(o => o.OrchardCode).Distinct().Count(), Is.EqualTo(2));
     }
 
     [Test]
@@ -261,13 +262,9 @@ public class RegisterMemberOrchardIntegrationTests
         public Task AddAsync(MemberOrchard orchard, CancellationToken ct = default)
             => inner.AddAsync(orchard, ct);
 
-        public Task<MemberOrchard?> GetByCodeAsync(string normalizedCode, CancellationToken ct = default)
-            => inner.GetByCodeAsync(normalizedCode, ct);
-
-        public async Task<MemberOrchard?> GetByNameAsync(
-            string name, Guid? excludedId = null, CancellationToken ct = default)
+        public async Task<MemberOrchard?> GetByCodeAsync(string normalizedCode, CancellationToken ct = default)
         {
-            var match = await inner.GetByNameAsync(name, excludedId, ct);
+            var match = await inner.GetByCodeAsync(normalizedCode, ct);
             await gate.WaitAsync(ct);
             return match;
         }

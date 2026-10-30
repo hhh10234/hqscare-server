@@ -3,6 +3,18 @@ namespace HQSCare.Application.Common.Validation;
 public static class MemberOrchardValidationCodes
 {
     [ValidationCodeMetadata(
+        Description = "A reason is required when deactivating an orchard.",
+        Conditions = "IsActive is false and reason is missing, null, empty, or whitespace.",
+        Distinctions = "Activation does not require a reason.")]
+    public const string ReasonRequired = "MemberOrchard.Reason.Required";
+
+    [ValidationCodeMetadata(
+        Description = "Reason exceeds the maximum length.",
+        Conditions = "Trimmed reason exceeds 500 characters.",
+        Distinctions = "Applies to a supplied reason for either status transition.")]
+    public const string ReasonTooLong = "MemberOrchard.Reason.TooLong";
+
+    [ValidationCodeMetadata(
         Description = "Orchard identifier is required.",
         Conditions = "The route identifier is an empty GUID.",
         Distinctions = "Validates the target orchard identifier, not the actor identity.")]
@@ -23,7 +35,7 @@ public static class MemberOrchardValidationCodes
     [ValidationCodeMetadata(
         Description = "Active status is required.",
         Conditions = "The isActive field is missing or null.",
-        Distinctions = "False is a valid request to deactivate the orchard; no reason is required.")]
+        Distinctions = "False requests deactivation and requires a reason.")]
     public const string IsActiveRequired = "MemberOrchard.IsActive.Required";
 
     [ValidationCodeMetadata(

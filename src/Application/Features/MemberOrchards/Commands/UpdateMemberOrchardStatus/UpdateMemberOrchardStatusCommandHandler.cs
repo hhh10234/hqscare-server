@@ -34,7 +34,7 @@ internal sealed class UpdateMemberOrchardStatusCommandHandler(
         }
 
         var previousStatus = orchard.Status;
-        var transition = isActive ? orchard.Activate() : orchard.Deactivate();
+        var transition = isActive ? orchard.Activate() : orchard.Deactivate(request.Reason);
         if (transition.IsFailure)
         {
             return transition;
@@ -47,7 +47,7 @@ internal sealed class UpdateMemberOrchardStatusCommandHandler(
             changedFields: nameof(MemberOrchard.Status),
             oldValues: JsonSerializer.Serialize(new { Status = previousStatus.ToString() }),
             newValues: JsonSerializer.Serialize(new { Status = orchard.Status.ToString() }),
-            reason: null,
+            reason: request.Reason,
             changedBy: currentUser.Id,
             actorType: ActorType.User,
             changedAt: timeProvider.GetUtcNow());

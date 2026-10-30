@@ -40,6 +40,7 @@ jobs:
             -addext 'subjectAltName=DNS:localhost,IP:127.0.0.1' \
             -addext 'extendedKeyUsage=serverAuth' \
             -addext 'keyUsage=digitalSignature,keyEncipherment' \
+            -addext 'basicConstraints=critical,CA:FALSE' \
             -days 1 \
             -keyout /tmp/mssql-cert/mssql.key \
             -out /tmp/mssql-cert/mssql.cer
@@ -154,6 +155,12 @@ jobs:
             )
             Set-Content -Path $planPath -Value ($planLines -join "`n") -Encoding utf8
           }
+
+      - name: Validate Ephemeral SQL Server Certificate Purpose
+        shell: pwsh
+        run: |
+          & ./.claude/tools/run-evidence.ps1 -WorkingDirectory . -LogPath .sdd/evidence/2026-10-29-backend-github-actions-ci/00-ci-certificate-profile.txt -FilePath openssl -CommandArgs @('verify', '-purpose', 'sslserver', '-CAfile', '/tmp/mssql-cert/mssql.cer', '/tmp/mssql-cert/mssql.cer')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Build HQSCare.sln
         id: build-solution

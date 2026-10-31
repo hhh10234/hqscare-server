@@ -26,7 +26,7 @@ public class OrchardSearchQueriesIntegrationTests
     ];
 
     // The behaviour under test is Vietnamese diacritic matching, so this one variety name is Vietnamese ("Bưởi Diễn"); ADR-015 exception agreed in plan Issues #11.
-    private const string _vietnameseVarietyName = "Bưởi Diễn";
+    private const string _vietnameseVarietyName = "B\u01B0\u1EDFi Di\u1EC5n";
 
     [OneTimeSetUp]
     public void OneTimeSetUp()
@@ -226,7 +226,7 @@ public class OrchardSearchQueriesIntegrationTests
         var varietyId = await SeedVarietyAsync("VR-BD", _vietnameseVarietyName);
         var layout = await SeedLayoutAsync(orchardId, varietyId, 106.1, 10.1);
 
-        var result = await SearchAsync(orchardId, searchTerm: "bưởi");
+        var result = await SearchAsync(orchardId, searchTerm: "b\u01B0\u1EDFi");
 
         Assert.That(result.Plants.Select(p => p.Id), Is.EqualTo(new[] { layout.PlantId }));
     }

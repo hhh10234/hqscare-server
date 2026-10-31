@@ -1,12 +1,13 @@
 # SPEC — Phân cấp Không gian Vườn & Số hóa Cây trồng (Orchard Spatial Hierarchy & Plant Digitization)
 
-> Version: 1.5.0 | Owner: Writer hồ sơ được chỉ định | Ngày: 2026-10-31 (§10–§11 — xác nhận task đang mở bằng phiên bản, review lần 2 PR #13)  
+> Version: 1.6.0 | Owner: Writer hồ sơ được chỉ định | Ngày: 2026-10-31 (§13 — UC-042 Search and Locate Orchard Objects)  
 > Status: **APPROVED** — Đã được Navigator phê duyệt tại Duyệt Navigator ngày 2026-10-22 (`BE-domain-batch2-topology-acceptance-2026-10-22.md`) cho phạm vi Domain & Persistence Batch 2, cập nhật delta kỹ thuật Issue 24 ngày 2026-10-23 (`BE-domain-batch2-issue24-proposal-acceptance-2026-10-23.md`); chưa commit do chính sách cấm Git trong phiên.
 
 ## Lịch sử sửa đổi
 
 | Phiên bản | Ngày | Người sửa / Vai trò | Căn cứ duyệt & Nội dung thay đổi |
 | --- | --- | --- | --- |
+| 1.6.0 | 2026-10-31 | Người phụ trách UC-039–043 (duong0701) | Người phụ trách duyệt plan `2026-10-31-uc42-search-locate-orchard-objects` và các quyết định thiết kế ngày 2026-10-31: triển khai UC-042 Search and Locate Orchard Objects (chỉ đọc) ở tầng Application/API. Bổ sung **Mục 13** (EARS, hợp đồng `GET /api/orchardmap/search`, cách khớp từ khoá không phân biệt dấu bằng collation ép trong truy vấn, tiêu chí áp dụng theo loại, giới hạn mỗi loại, tiêu chí nghiệm thu và test, độ lệch so với thiết kế); cập nhật ghi chú đầu Mục 8. Không sửa Domain/Persistence đã duyệt, không migration, không thêm NuGet. |
 | 1.5.0 | 2026-10-31 | Người phụ trách UC-039–043 (duong0701) | Review lần 2 của PR #13; người phụ trách chốt hướng sửa ngày 2026-10-30 (plan `2026-10-30-uc40-fix-review-p2`): UC-039 và UC-040 xác nhận task đang mở bằng **phiên bản** của toàn bộ tập task (`confirmedOpenTasksVersion`, SHA-256 tính trong SQL) thay cho danh sách id tối đa 500 phần tử (cây có hơn 500 task không xác nhận được); 409 `Plant.OpenTasksNotConfirmed` thêm `openTaskCount`, `openTasksVersion`; mã `Plant.ConfirmedOpenTaskIds.TooLong` → `Plant.ConfirmedOpenTasksVersion.TooLong`. `reason` của UC-040 không còn `required` trong OpenAPI; `currentPlantId` vẫn `required` (FE luôn gửi). Sửa §10.3, §10.4, §10.5, §10.6, §10.8, §11.3, §11.4, §11.5, §11.7. Không sửa Domain/Persistence đã duyệt, không migration. |
 | 1.4.0 | 2026-10-30 | Người phụ trách UC-039–043 (duong0701) | Người phụ trách duyệt plan `2026-10-30-uc41-explore-orchard-map` và các quyết định thiết kế ngày 2026-10-30: triển khai UC-041 Explore Orchard Map (chỉ đọc) ở tầng Application/API. Bổ sung **Mục 12** (EARS, hợp đồng `GET /api/orchardmap`, cách trả hình học GeoJSON không thêm package, định nghĩa chỉ báo vận hành, giới hạn mỗi lớp, tiêu chí nghiệm thu và test, độ lệch so với thiết kế); cập nhật ghi chú đầu Mục 8. Không sửa Domain/Persistence đã duyệt, không migration, không thêm NuGet. |
 | 1.3.0 | 2026-10-30 | Người phụ trách UC-039–043 (duong0701) | Review của tech lead cho PR #13; người phụ trách duyệt ngày 2026-10-30 (plan `2026-10-30-uc40-fix-stale-replacement`): UC-040 nhận `currentPlantId` (cây `Active` người dùng đã thấy), lệch thì từ chối 409 `Plant.CurrentPlantChanged`; UC-039 và UC-040 xác nhận task đang mở theo danh sách id (`confirmedOpenTaskIds`) thay cho cờ `confirmOpenTasks`. Sửa §10.3, §10.4, §10.5, §10.6, §10.8, §11.3, §11.4, §11.5, §11.7, §11.9. Không sửa Domain/Persistence đã duyệt, không migration. |
@@ -207,7 +208,8 @@
 > **Mục 10**. **Cập nhật 2026-10-30 (v1.2.0):** **UC-040 Record Plant Replacement** cũng đã triển khai ở tầng Application/API —
 > xem **Mục 11**. **Cập nhật 2026-10-30 (v1.4.0):** **UC-041 Explore Orchard Map** đã triển khai ở tầng Application/API (truy vấn
 > bản đồ GeoJSON, chỉ đọc) — xem **Mục 12**; gạch đầu dòng "KHÔNG xây dựng truy vấn GeoJSON bản đồ" dưới đây không còn áp dụng cho
-> UC-041. UC-033–038 và UC-042–044 vẫn ngoài phạm vi cho tới khi có mục bổ sung tương ứng.
+> UC-041. **Cập nhật 2026-10-31 (v1.6.0):** **UC-042 Search and Locate Orchard Objects** đã triển khai ở tầng Application/API (tìm kiếm
+> chỉ đọc, kết quả kèm GeoJSON) — xem **Mục 13**. UC-033–038 và UC-043–044 vẫn ngoài phạm vi cho tới khi có mục bổ sung tương ứng.
 
 - KHÔNG tạo REST API Controllers, Endpoints hay Route HTTP cho phân hệ không gian vườn trong Đợt 2 — Lý do: Đợt 2 chỉ tập trung phạm vi cốt lõi Domain Model & Persistence (theo Mục 5.2 kế hoạch tổng thể); các API sẽ được xây dựng theo Feature SPEC độc lập tiếp theo.
 - KHÔNG khai báo Command / Query MediatR, DTOs hay AutoMapper cho `UC-033` đến `UC-044` trong Đợt 2 — Lý do: Hoãn (deferred) cho tầng Application của các đợt phát triển tính năng use case.
@@ -654,6 +656,112 @@ Không có migration, không cache (ADR-012: chỉ báo phụ thuộc "hôm nay"
   index — chấp nhận ở quy mô hiện tại, xem lại khi có dữ liệu thật.
 - Quyền xem bản đồ của Đại diện HTX (Mục 2) chưa có UC.
 - Giới hạn Vị trí (5 000) được kiểm gián tiếp qua giới hạn Zone (cùng cơ chế `Take(max + 1)`).
+
+---
+
+## 13. Bổ sung tầng Application/API — UC-042 Search and Locate Orchard Objects (v1.6.0, 2026-10-31)
+
+> Trạng thái mục này: **đã triển khai và kiểm chứng** trên branch `feat/uc40-record-plant-replacement` (plan
+> `.sdd/plans/2026-10-31-uc42-search-locate-orchard-objects.md`). Quyết định thiết kế do người phụ trách UC-039–043 chốt ngày 2026-10-31;
+> chờ reviewer của nhóm xác nhận khi review PR.
+
+### 13.1 Bối cảnh & lý do bổ sung
+
+- UC-042 (Report-3 mục 1.42, màn hình 5.1.1 — Search Keyword, Search Criteria, Search Results; sequence diagram "Sq - Search and Locate Orchard
+  Objects") cho Chủ vườn tìm Zone, Luống, Vị trí cây và Cây theo từ khoá hoặc tiêu chí (Zone, Luống, giống, trạng thái vòng đời — `GBR-40`)
+  trong vườn của mình (`GBR-04`), chọn một kết quả để định vị và tô sáng trên bản đồ. Không ghi dữ liệu nào.
+- Dùng lại nền của UC-041 (§12): lấy vườn theo chủ hiện tại (`GetOrchardByOwnerIdAsync`), hình học GeoJSON tự dựng (`GeoJsonGeometryMapper`,
+  các `GeoJson*Dto`), `MapPlantDto`, cơ chế giới hạn `Take(max + 1)`. Payload bản đồ không thay được tìm kiếm vì bị giới hạn theo lớp, lọc theo
+  vùng và không chứa cây đã kết thúc.
+
+### 13.2 Actor & quyền
+
+- Chỉ **Chủ vườn (`OrchardOwner`)**; role khác nhận 403. Vườn **luôn suy ra từ người gọi** như §12.2; người gọi chưa được gán vườn → 404
+  `MemberOrchard.NotFoundForOwner`. Vườn `Inactive` vẫn tìm được.
+- `zoneId`, `rowId`, `varietyId` chỉ là **bộ lọc trong vườn của người gọi**: id của vườn khác hoặc không tồn tại không khớp gì (200, danh sách
+  rỗng) — không lộ sự tồn tại dữ liệu của vườn khác.
+
+### 13.3 Yêu cầu chức năng (EARS)
+
+- WHEN Chủ vườn tìm đối tượng, THE hệ thống SHALL trả các Zone, Luống, Vị trí và Cây khớp tiêu chí trong vườn của người gọi, nhóm theo loại,
+  mỗi kết quả kèm hình học GeoJSON để định vị (Zone → `Polygon`, Luống → `LineString`, Vị trí và Cây → `Point` của vị trí) và mã/tên cấp cha.
+- THE hệ thống SHALL khớp từ khoá với **chữ của chính đối tượng**: Zone theo mã/tên, Luống theo mã/tên, Vị trí theo số vị trí (chỉ khi từ khoá
+  là số nguyên), Cây theo mã/tên giống; không phân biệt hoa thường; tên **không phân biệt dấu** (kể cả "đ"/"d"); ký tự `%`, `_`, `[` là ký tự
+  thường. Lọc, sắp xếp và giới hạn đều trong SQL.
+- WHERE một tiêu chí đã cho không áp dụng cho một loại đối tượng, THE hệ thống SHALL trả loại đó rỗng: `rowId` không áp dụng cho Zone;
+  `varietyId`, `lifecycleStatuses` chỉ áp dụng cho Cây; từ khoá không phải số không áp dụng cho Vị trí.
+- THE hệ thống SHALL trả cả cây đã kết thúc (`Dead`/`Removed`/`Ended`) trừ khi `lifecycleStatuses` lọc; cây đã kết thúc định vị tại điểm của vị
+  trí cũ (`GBR-36`).
+- THE hệ thống SHALL giới hạn mỗi loại 200 kết quả, thứ tự ổn định theo mã (Zone → Luống → số vị trí; cây `Active` trước, rồi ngày trồng mới
+  nhất, rồi id); WHERE vượt giới hạn, THE hệ thống SHALL trả đúng giới hạn và ghi loại đó vào `truncatedTypes`.
+- WHERE không có kết quả (UC-042 alt "No matching object"), THE hệ thống SHALL trả 200 với các danh sách rỗng (không phải 404).
+- WHERE vườn chưa có ranh giới, THE hệ thống SHALL trả 200 với `hasBoundary = false` và danh sách rỗng, không truy vấn.
+- WHERE request không có tiêu chí nào (`searchTerm` rỗng sau trim và không có `zoneId`/`rowId`/`varietyId`/`lifecycleStatuses`), THE hệ thống
+  SHALL từ chối với 400 `OrchardMap.SearchTerm.Required` (`objectTypes` không tính là tiêu chí). WHERE `searchTerm` > 100 ký tự → 400
+  `Common.SearchTerm.TooLong`; giá trị số ngoài enum → 400 `OrchardMap.LifecycleStatuses.InvalidValue` / `OrchardMap.ObjectTypes.InvalidValue`;
+  tên enum hoặc uuid sai dạng → 400 `Common.InvalidInputType` (model binding).
+
+### 13.4 Hợp đồng API
+
+- `GET /api/orchardmap/search` — operationId `OrchardMap_Search`; tham số query `searchTerm`, `zoneId`, `rowId`, `varietyId`,
+  `lifecycleStatuses` (lặp lại; `Active` | `Dead` | `Removed` | `Ended`), `objectTypes` (lặp lại; `Zone` | `Row` | `Position` | `Plant`; bỏ
+  trống = cả 4); thành công **200** `MapSearchResultDto` `{ hasBoundary, zones[], rows[], positions[], plants[], truncatedTypes[] }`.
+- Mã lỗi: 400 (`Common.ValidationFailed` + `Common.InvalidInputType`; `OrchardMap.SearchTerm.Required`, `Common.SearchTerm.TooLong`,
+  `OrchardMap.LifecycleStatuses.InvalidValue`, `OrchardMap.ObjectTypes.InvalidValue`), 401, 403, 404 (`MemberOrchard.NotFoundForOwner`).
+  Chi tiết shape trong `API-CHANGELOG.md` (entry 2026-10-31 UC-042).
+
+### 13.5 Thành phần đã thêm
+
+| Tầng | Thành phần |
+| --- | --- |
+| Application | `Features/OrchardMap/`: `IOrchardMapQueries.SearchAsync`, `OrchardObjectType`, `OrchardSearchCriteria`, `SearchOrchardObjectsQuery` + `Validator` + `Handler`, DTO (`MapSearchResultDto`, `MapSearchItemsDto`, `MapSearchZoneDto`, `MapSearchRowDto`, `MapSearchPositionDto`, `MapSearchPlantDto`); `OrchardMapValidationCodes` +3 mã; dùng lại `CommonValidationCodes.SearchTermTooLong` |
+| Infrastructure | `ZoneRepository.SearchAsync` (mỗi loại một truy vấn; khớp tên bằng `EF.Functions.Collate(…, "Latin1_General_100_CI_AI")`, mã bằng từ khoá in hoa) |
+| Api | `OrchardMapController.SearchAsync`, `SearchOrchardObjectsRequest`; mapping lỗi trong `OpenApiErrorMappingRegistry` |
+
+Không có migration, không cache (ADR-012), không index mới: `LIKE '%…%'` không dùng index nhưng mọi truy vấn luôn giới hạn trong một vườn và
+tối đa 201 dòng mỗi loại.
+
+**Vì sao ép collation trong truy vấn:** model không có `UseCollation`, collation mặc định khác nhau giữa máy dev (`Vietnamese_CI_AS`) và CI
+(`SQL_Latin1_General_CP1_CI_AS`). `Vietnamese_CI_AI` **không** dùng được: nó coi ư, ơ, đ là chữ riêng (chỉ bỏ dấu thanh) nên "buoi" không khớp
+"Bưởi" — đã kiểm trên SQL Server (plan, evidence `04-sql-collation-check.txt`). `Latin1_General_100_CI_AI` bỏ cả dấu thanh lẫn dấu mũ/móc và
+khớp "duong" với "Đường". Collation chỉ dùng để so khớp, không dùng để sắp xếp.
+
+### 13.6 Tiêu chí nghiệm thu UC-042 và test
+
+| # | Tiêu chí | Test |
+| --- | --- | --- |
+| TC-42-01 | Đường thành công: 200, nhóm theo loại, GeoJSON `[kinh độ, vĩ độ]`, mã cấp cha | `Search_ByVarietyId_Returns200WithPlantsAndPointLocation`, `Search_BySearchTerm_ReturnsMatchingZoneAndRowWithGeometry` (integration); `SearchAsync_ReturnsGeometryAsLongitudeLatitude`; `Handle_ReturnsItemsAndTruncatedTypesFromQueries` |
+| TC-42-02 | Chỉ vườn của người gọi; id vườn khác → rỗng; chưa có vườn → 404 | `Search_DoesNotReturnAnotherOwnersObjects`, `Search_WhenOwnerHasNoOrchard_Returns404NotFoundForOwner`; `SearchAsync_DoesNotReturnAnotherOrchardsObjects`, `SearchAsync_ByZoneIdOfAnotherOrchard_ReturnsEmpty`; `Handle_UsesCurrentUserIdToFindOrchard`, `Handle_SearchesInCallersOrchard`, `Handle_WhenCallerHasNoOrchard_ReturnsNotFoundForOwner`; kiểm thử đột biến bỏ lọc vườn ở từng truy vấn Zone/Row/Position/Plant → test đỏ cả 4 lần; handler dùng sai id → 7 test đỏ |
+| TC-42-03 | Không token → 401; role khác → 403 | `Search_WithoutToken_Returns401`, `Search_WhenCallerIsCooperativeRepresentative_Returns403` |
+| TC-42-04 | Khớp chữ của chính đối tượng; hoa thường; số vị trí; `%`/`_` là ký tự thường | `SearchAsync_BySearchTerm_MatchesZoneAndRowCodesCaseInsensitively`, `SearchAsync_BySearchTerm_MatchesOnlyTheObjectsOwnText`, `SearchAsync_ByNumericSearchTerm_MatchesPositionCode`, `SearchAsync_ByNonNumericSearchTerm_ReturnsNoPositions`, `SearchAsync_BySearchTermWithLikeWildcard_TreatsWildcardLiterally`; `Handle_TrimsAndNormalizesSearchTermToFormC`, `Handle_WhenSearchTermIsWhitespace_PassesNullSearchTerm` |
+| TC-42-05 | Không phân biệt dấu tiếng Việt | `SearchAsync_BySearchTermWithoutDiacritics_MatchesVarietyNameWithDiacritics`, `SearchAsync_BySearchTermWithDiacritics_MatchesVarietyName`, `Search_BySearchTermWithoutDiacritics_FindsVarietyWithDiacritics`; đột biến bỏ `Collate` → test đỏ |
+| TC-42-06 | Tiêu chí theo loại; lọc loại | `SearchAsync_ByZoneId_ReturnsZoneWithItsRowsPositionsAndPlants`, `SearchAsync_ByRowId_ReturnsRowPositionsAndPlantsButNoZones`, `SearchAsync_ByVarietyAndLifecycleStatus_ReturnsOnlyMatchingPlants`, `SearchAsync_WithObjectTypesFilter_ReturnsOnlyRequestedTypes`; `Handle_WhenObjectTypesEmpty_SearchesAllFourTypes`, `Handle_WhenObjectTypesRepeated_PassesDistinctTypes` |
+| TC-42-07 | Cây đã kết thúc tìm được, định vị tại vị trí cũ; `lifecycleStatuses` lặp lại | `SearchAsync_ByLifecycleStatus_ReturnsEndedPlantAtItsPosition`, `Search_WithRepeatedLifecycleStatuses_ReturnsPlantsOfEitherStatus`; `Handle_WhenLifecycleStatusesRepeated_PassesDistinctStatuses` |
+| TC-42-08 | Giới hạn 200 + `truncatedTypes`; thứ tự ổn định | `SearchAsync_WhenPlantsExceedLimit_ReturnsLimitAndMarksPlantsTruncated` (201 cây), `SearchAsync_ReturnsPositionsInStableCodeOrder` |
+| TC-42-09 | Không có kết quả → 200 rỗng; chưa có ranh giới → `hasBoundary = false` | `Search_WhenNothingMatches_Returns200WithEmptyGroups`, `Search_WhenBoundaryNotConfigured_Returns200WithHasBoundaryFalse`; `Handle_WhenBoundaryMissing_ReturnsHasBoundaryFalseWithoutSearching` |
+| TC-42-10 | Tham số sai → 400 | `Search_WithoutCriteria_Returns400SearchTermRequired`, `Search_WithUnknownLifecycleStatusName_Returns400InvalidInputType`, `Search_WithTooLongSearchTerm_Returns400SearchTermTooLong`; `SearchOrchardObjectsQueryValidatorTests` (11 unit) |
+
+### 13.7 Độ lệch so với thiết kế (Report-3, drawio "fixed", Report-5.1 UTC001–UTC023) — đã chốt 2026-10-31
+
+1. **Kết quả nhóm theo loại** thay cho danh sách phẳng `IReadOnlyList<MapSearchResultDto>` của class diagram: mỗi nhóm có kiểu hình học riêng
+   rõ ràng trong OpenAPI; danh sách phẳng có phân trang cần UNION 4 bảng với cột hình học khác kiểu. Tên `MapSearchResultDto` giữ cho object
+   gốc; đường đọc theo diagram (`IOrchardMapQueries.SearchAsync(orchardId, criteria)` trong `ZoneRepository`).
+2. **Từ khoá chỉ khớp chữ của chính đối tượng** — lệch Report-5.1 UTC001 ("R01" trả cả vị trí và cây của R01); dùng `rowId` để xem đối tượng
+   trong một luống.
+3. **Không có endpoint định vị** (`LocateObjectOnMapAsync`, UTC016–UTC023): drawio định vị phía FE (`locateAndHighlight`); kết quả đã mang
+   hình học, FE tự tính khung zoom.
+4. **id của vườn khác → 200 rỗng**, không `Forbidden` (UTC015, UTC022) — tránh lộ sự tồn tại dữ liệu (`.rules/auth.md`).
+5. **Vườn chưa có ranh giới → 200 `hasBoundary = false`**, không lỗi (UTC014) — cùng cách §12.7 mục 3.
+6. **Tên tham số `searchTerm`** (SRS: "Search Keyword") để dùng lại `Common.SearchTerm.TooLong` như các endpoint tìm kiếm khác.
+7. **Bổ sung so với thiết kế:** bắt buộc ít nhất một tiêu chí (khớp UTC013), giới hạn mỗi loại + `truncatedTypes`, tiêu chí áp dụng theo loại,
+   `objectTypes`, `lifecycleStatuses` nhận nhiều giá trị (cả 4 giá trị DB).
+
+### 13.8 Còn mở / việc tiếp theo
+
+- UC-044 (alt 4.1 "Locate a summary item") gọi lại endpoint này với zone/row/variety/status; tiêu chí "vị trí trống" và "loại trái cây" do
+  UC-044 thêm (➕ ADDED) khi triển khai.
+- UC-043: kết quả Cây chỉ mang `plantId`; chi tiết cây qua `GET /api/plants/{id}` (chưa có).
+- Diagram (class + "Sq - Search and Locate Orchard Objects") sẽ cập nhật theo code.
 
 ---
 

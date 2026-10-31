@@ -14,6 +14,69 @@
 
 ## [Chưa phát hành]
 
+### 2026-10-31 — UC-042 Search and Locate Orchard Objects: endpoint tìm và định vị đối tượng trong vườn
+
+> Endpoint này **chưa có trên `develop`** (đang ở nhánh `feat/uc40-record-plant-replacement`).
+
+- ➕ **ADDED** Endpoint mới `GET /api/orchardmap/search` (operationId `OrchardMap_Search`; UC-042 theo SPEC `feat-orchard-spatial` v1.6.0,
+  Mục 13):
+  - **Chức năng**: Chủ vườn tìm Zone, Luống, Vị trí cây và Cây trong **vườn của mình** theo từ khoá và/hoặc tiêu chí, rồi định vị kết quả trên
+    bản đồ. Kết quả mang sẵn hình học GeoJSON nên **không có endpoint "locate" riêng** — FE zoom/tô sáng bằng hình học trong kết quả. Chỉ đọc.
+  - **Phân quyền**: chỉ role `OrchardOwner`. Vườn luôn suy ra từ người gọi (JWT). `zoneId`/`rowId`/`varietyId` của vườn khác hoặc không tồn
+    tại **không** báo lỗi — chỉ là bộ lọc không khớp gì (200, danh sách rỗng).
+  - **Tham số query** (đều tuỳ chọn, nhưng phải có **ít nhất một tiêu chí**: `searchTerm` khác rỗng, hoặc `zoneId`/`rowId`/`varietyId`, hoặc
+    `lifecycleStatuses`; tên không phân biệt hoa thường, `openapi.json` ghi dạng PascalCase như `GET /api/orchardmap`):
+    - `searchTerm` — tối đa 100 ký tự, được trim. Khớp **chữ của chính đối tượng**: Zone theo mã/tên, Luống theo mã/tên, Vị trí theo số vị
+      trí (chỉ khi từ khoá là số nguyên), Cây theo mã/tên giống. Tìm "ROW-01" chỉ ra Luống ROW-01, không ra các vị trí/cây trong luống
+      (muốn vậy dùng `rowId`). Không phân biệt hoa thường; tên **không phân biệt dấu** ("buoi" ra "Bưởi Diễn", "duong" ra "Đường"); `%`, `_`
+      là ký tự thường.
+    - `zoneId`, `rowId`, `varietyId` — uuid.
+    - `lifecycleStatuses` — lặp lại: `?lifecycleStatuses=Removed&lifecycleStatuses=Ended`. Giá trị: `Active` | `Dead` | `Removed` | `Ended`.
+      Nhãn UI "Removed/Ended" nên gửi cả `Removed` và `Ended`. Bỏ trống = mọi trạng thái (cây đã kết thúc vẫn tìm được).
+    - `objectTypes` — lặp lại; `Zone` | `Row` | `Position` | `Plant`. Bỏ trống = cả 4 loại. Không tính là tiêu chí.
+  - **Tiêu chí áp dụng theo loại** — tiêu chí không áp dụng cho một loại thì loại đó rỗng:
+    | Loại | `searchTerm` | `zoneId` | `rowId` | `varietyId`, `lifecycleStatuses` |
+    | --- | --- | --- | --- | --- |
+    | Zone | mã, tên | ✅ | ❌ | ❌ |
+    | Row | mã, tên | ✅ | ✅ | ❌ |
+    | Position | số vị trí | ✅ | ✅ | ❌ |
+    | Plant | mã, tên giống | ✅ | ✅ | ✅ |
+  - **Phản hồi `200 OK`** — `MapSearchResultDto`:
+    ```json
+    {
+      "hasBoundary": true,
+      "zones": [{ "id": "uuid", "zoneCode": "ZN-01", "zoneName": "…", "polygon": { "type": "Polygon", "coordinates": [[[…]]] } }],
+      "rows": [{ "id": "uuid", "zoneId": "uuid", "zoneCode": "ZN-01", "rowCode": "ROW-01", "rowName": "…",
+                 "line": { "type": "LineString", "coordinates": [[106.12, 10.12], [106.28, 10.28]] } }],
+      "positions": [{ "id": "uuid", "zoneId": "uuid", "zoneCode": "ZN-01", "rowId": "uuid", "rowCode": "ROW-01", "positionCode": 1,
+                      "location": { "type": "Point", "coordinates": [106.15, 10.15] },
+                      "currentPlant": { "id": "uuid", "varietyId": "uuid", "varietyName": "…", "lifecycleStatus": "Active", "plantingDate": "2026-09-30" } }],
+      "plants": [{ "id": "uuid", "zoneId": "uuid", "zoneCode": "ZN-01", "rowId": "uuid", "rowCode": "ROW-01",
+                   "positionId": "uuid", "positionCode": 1, "varietyId": "uuid", "varietyCode": "VR-01", "varietyName": "…",
+                   "lifecycleStatus": "Removed", "plantingDate": "2025-01-10", "statusEffectiveDate": "2026-09-01",
+                   "location": { "type": "Point", "coordinates": [106.15, 10.15] } }],
+      "truncatedTypes": []
+    }
+    ```
+    - Hình học: GeoJSON geometry `[kinh độ, vĩ độ]`, cùng kiểu với `GET /api/orchardmap`. Cây (kể cả đã kết thúc) định vị tại điểm của vị
+      trí của nó; một vị trí có thể có nhiều cây (lịch sử thay cây) — cây `Active` đứng trước.
+    - **Giới hạn**: mỗi loại tối đa **200** kết quả, sắp ổn định theo mã (Zone → Luống → số vị trí). Vượt → loại đó có trong
+      `truncatedTypes`; FE nên đề nghị thu hẹp tiêu chí. Không phân trang, không trả tổng số.
+    - **Không có kết quả**: `200` với 4 danh sách rỗng (không phải 404) — FE hiện MSG-43 và giữ nguyên tiêu chí.
+    - **Vườn chưa có ranh giới**: `200`, `hasBoundary: false`, danh sách rỗng — FE hiện MSG-42 (cấu hình ranh giới trước).
+  - **Lỗi** (ProblemDetails):
+    - `400 Bad Request` (`errorCode` `Common.ValidationFailed`): không có tiêu chí → `validationErrors[].code` `OrchardMap.SearchTerm.Required`
+      (`field` `searchTerm`); từ khoá quá 100 ký tự → `Common.SearchTerm.TooLong`; giá trị số ngoài enum →
+      `OrchardMap.LifecycleStatuses.InvalidValue` / `OrchardMap.ObjectTypes.InvalidValue`; tên enum sai (vd. `Diseased`) hoặc uuid sai dạng →
+      `Common.InvalidInputType`.
+    - `401 Unauthorized`: `Auth.Unauthorized`. `403 Forbidden`: `Auth.Forbidden` (đăng nhập nhưng không phải `OrchardOwner`).
+    - `404 Not Found`: `MemberOrchard.NotFoundForOwner` (người gọi chưa được gán vườn).
+  - **Bổ sung mã lỗi vào `x-error-catalog`**: Application 3 mã `OrchardMap.SearchTerm.Required`, `OrchardMap.LifecycleStatuses.InvalidValue`,
+    `OrchardMap.ObjectTypes.InvalidValue`. Catalog tăng từ 374 lên 377 mã (Application 70 → 73); số operations tăng từ 23 lên 24.
+  - Schema mới: `MapSearchResultDto`, `MapSearchZoneDto`, `MapSearchRowDto`, `MapSearchPositionDto`, `MapSearchPlantDto`, enum
+    `OrchardObjectType`; dùng lại `MapPlantDto` và các `GeoJson*Dto`.
+  - FE: chạy `npm run api:sync` sau khi nhánh này được merge.
+
 ### 2026-10-31 — UC-039/UC-040: xác nhận task đang mở bằng phiên bản; `reason` tuỳ chọn (review lần 2 PR #13)
 
 > Hai endpoint dưới **chưa có trên `develop`** (chỉ ở nhánh PR #13). Chỉ FE đã sync `openapi.json` từ nhánh đó bị ảnh hưởng.

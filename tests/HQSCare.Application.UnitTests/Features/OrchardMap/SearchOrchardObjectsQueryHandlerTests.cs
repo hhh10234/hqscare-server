@@ -130,9 +130,9 @@ public class SearchOrchardObjectsQueryHandlerTests
         SeedOwnOrchard(_boundary);
 
         // "Cafe" + combining acute accent (NFD) must reach the query as the single precomposed "é" (NFC).
-        await CreateHandler().Handle(BySearchTerm("  Café  "), CancellationToken.None);
+        await CreateHandler().Handle(BySearchTerm("  Cafe\u0301  "), CancellationToken.None);
 
-        Assert.That(_orchardMapQueries.LastSearchCriteria?.SearchTerm, Is.EqualTo("Café"));
+        Assert.That(_orchardMapQueries.LastSearchCriteria?.SearchTerm, Is.EqualTo("Caf\u00E9"));
     }
 
     [Test]

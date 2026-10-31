@@ -10,6 +10,9 @@ namespace HQSCare.Api.IntegrationTests.OpenApi;
 [TestFixture]
 public class OpenApiDiskArtifactTests
 {
+    private static readonly string[] _expectedReplaceRequired = ["currentPlantId", "varietyId", "plantingDate"];
+    private static readonly string[] _expectedChangeStatusRequired = ["newStatus", "effectiveDate", "reason"];
+
     private static readonly string[] _expected77Codes =
     [
         // Domain - Baseline (13)
@@ -1236,6 +1239,33 @@ public class OpenApiDiskArtifactTests
                 "validationErrors.items.properties.code must NOT have 'anyOf'.");
             Assert.That(codeProp.TryGetProperty("allOf", out _), Is.False,
                 "validationErrors.items.properties.code must NOT have 'allOf'.");
+        });
+    }
+
+    [Test]
+    public void PlantRequestSchemas_DeclareRequiredFieldsAndConfirmedOpenTasksVersion()
+    {
+        using var doc = LoadDiskArtifact();
+        var schemas = doc.RootElement.GetProperty("components").GetProperty("schemas");
+        var replace = schemas.GetProperty("ReplacePlantRequest");
+        var changeStatus = schemas.GetProperty("ChangePlantStatusRequest");
+
+        static List<string?> Required(JsonElement schema) =>
+            schema.GetProperty("required").EnumerateArray().Select(e => e.GetString()).ToList();
+
+        Assert.Multiple(() =>
+        {
+            // reason is required only while the old plant is active, which the domain checks (SPEC §11.4).
+            Assert.That(Required(replace), Is.EquivalentTo(_expectedReplaceRequired));
+            Assert.That(Required(changeStatus), Is.EquivalentTo(_expectedChangeStatusRequired));
+
+            foreach (var schema in (JsonElement[])[replace, changeStatus])
+            {
+                var props = schema.GetProperty("properties");
+                Assert.That(props.TryGetProperty("confirmedOpenTasksVersion", out _), Is.True);
+                Assert.That(props.TryGetProperty("confirmedOpenTaskIds", out _), Is.False);
+                Assert.That(props.TryGetProperty("confirmOpenTasks", out _), Is.False);
+            }
         });
     }
 

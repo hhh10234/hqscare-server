@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Domain.Enums;
 using HQSCare.Infrastructure.Persistence;
@@ -19,6 +20,7 @@ public class ReplacePlantIntegrationTests
     private HttpClient _client = null!;
 
     private const string _reason = "Old tree removed after storm damage.";
+    private static readonly Regex _versionFormat = new("^[0-9A-F]{64}$");
 
     [OneTimeSetUp]
     public void OneTimeSetUp()
@@ -51,7 +53,7 @@ public class ReplacePlantIntegrationTests
         Guid? varietyId,
         DateOnly? plantingDate,
         string? reason = _reason,
-        IReadOnlyList<Guid>? confirmedOpenTaskIds = null)
+        string? confirmedOpenTasksVersion = null)
     {
         var body = new Dictionary<string, object?>
         {
@@ -69,9 +71,9 @@ public class ReplacePlantIntegrationTests
             body["varietyId"] = varietyId.Value;
         }
 
-        if (confirmedOpenTaskIds is not null)
+        if (confirmedOpenTasksVersion is not null)
         {
-            body["confirmedOpenTaskIds"] = confirmedOpenTaskIds;
+            body["confirmedOpenTasksVersion"] = confirmedOpenTasksVersion;
         }
 
         using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/plants/positions/{positionId}/replacements")
@@ -85,6 +87,13 @@ public class ReplacePlantIntegrationTests
         }
 
         return await _client.SendAsync(request);
+    }
+
+    private static async Task<(int OpenTaskCount, string? OpenTasksVersion)> ReadOpenTasksSummaryAsync(HttpResponseMessage response)
+    {
+        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var root = doc.RootElement;
+        return (root.GetProperty("openTaskCount").GetInt32(), root.GetProperty("openTasksVersion").GetString());
     }
 
     [Test]
@@ -208,6 +217,54 @@ public class ReplacePlantIntegrationTests
             Assert.That(newHist.Reason, Is.Null);
             Assert.That(newHist.ChangedBy, Is.EqualTo(owner.UserId));
             Assert.That(newHist.ActorType, Is.EqualTo(ActorType.User));
+        });
+    }
+
+    [Test]
+    public async Task Replace_WhenReasonKeyOmittedAndOldPlantAlreadyEnded_Returns201()
+    {
+        // Arrange
+        var owner = await _client.CreateAndLoginUserAsync(_factory);
+        var seeded = await PlantSpatialSeeder.SeedPlantAsync(_factory.Services, owner.UserId, plantAlreadyEnded: true);
+        var today = PlantSpatialSeeder.VietnamToday();
+        var plantingDate = today.AddDays(-1);
+
+        var body = new Dictionary<string, object?>
+        {
+            ["currentPlantId"] = null,
+            ["varietyId"] = seeded.VarietyId,
+            ["plantingDate"] = plantingDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+        };
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/plants/positions/{seeded.PositionId}/replacements")
+        {
+            Content = JsonContent.Create(body)
+        };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", owner.Token);
+
+        // Act
+        var response = await _client.SendAsync(request);
+
+        // Assert
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+
+        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var newPlantId = doc.RootElement.GetProperty("id").GetGuid();
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+
+        var oldPlant = await db.Plants.AsNoTracking().SingleAsync(p => p.Id == seeded.PlantId);
+        Assert.Multiple(() =>
+        {
+            Assert.That(oldPlant.LifecycleStatus, Is.EqualTo(PlantLifecycleStatus.Removed));
+            Assert.That(oldPlant.StatusReason, Is.EqualTo("Removed earlier."));
+        });
+
+        var newPlant = await db.Plants.AsNoTracking().SingleAsync(p => p.Id == newPlantId);
+        Assert.Multiple(() =>
+        {
+            Assert.That(newPlant.ReplacesPlantId, Is.EqualTo(seeded.PlantId));
+            Assert.That(newPlant.LifecycleStatus, Is.EqualTo(PlantLifecycleStatus.Active));
         });
     }
 
@@ -379,6 +436,8 @@ public class ReplacePlantIntegrationTests
         var openTasks = root.GetProperty("openTasks");
         Assert.That(openTasks.GetArrayLength(), Is.EqualTo(1));
         Assert.That(openTasks[0].GetProperty("id").GetGuid(), Is.EqualTo(taskId));
+        Assert.That(root.GetProperty("openTaskCount").GetInt32(), Is.EqualTo(1));
+        Assert.That(root.GetProperty("openTasksVersion").GetString(), Does.Match(_versionFormat));
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -396,17 +455,70 @@ public class ReplacePlantIntegrationTests
         var seeded = await PlantSpatialSeeder.SeedPlantAsync(_factory.Services, owner.UserId);
         var taskId = await PlantSpatialSeeder.SeedOpenCorrectiveTaskAsync(_factory.Services, seeded);
         var today = PlantSpatialSeeder.VietnamToday();
+        var date = today.AddDays(-1);
 
         // Act
-        var response = await PostReplaceAsync(seeded.PositionId, owner.Token, seeded.PlantId, seeded.VarietyId, today.AddDays(-1), confirmedOpenTaskIds: [taskId]);
+        var firstResponse = await PostReplaceAsync(seeded.PositionId, owner.Token, seeded.PlantId, seeded.VarietyId, date);
+        Assert.That(firstResponse.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+        var (_, version) = await ReadOpenTasksSummaryAsync(firstResponse);
+
+        var response = await PostReplaceAsync(seeded.PositionId, owner.Token, seeded.PlantId, seeded.VarietyId, date, confirmedOpenTasksVersion: version);
 
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var oldPlant = await db.Plants.AsNoTracking().SingleAsync(p => p.Id == seeded.PlantId);
+        Assert.That(oldPlant.LifecycleStatus, Is.EqualTo(PlantLifecycleStatus.Removed));
         var task = await db.CareTasks.AsNoTracking().SingleAsync(t => t.Id == taskId);
         Assert.That(task.Status, Is.EqualTo(CareTaskStatus.Scheduled));
+    }
+
+    [Test]
+    public async Task Replace_WhenMoreThan500OpenTasks_ConfirmsWithVersionAndReturns201()
+    {
+        // Arrange
+        var owner = await _client.CreateAndLoginUserAsync(_factory);
+        var seeded = await PlantSpatialSeeder.SeedPlantAsync(_factory.Services, owner.UserId);
+        var taskIds = await PlantSpatialSeeder.SeedOpenCorrectiveTasksAsync(_factory.Services, seeded, 501);
+        var date = PlantSpatialSeeder.VietnamToday().AddDays(-1);
+
+        // Act
+        var firstResponse = await PostReplaceAsync(seeded.PositionId, owner.Token, seeded.PlantId, seeded.VarietyId, date);
+
+        // Assert 1: unconfirmed returns 409 with full count, page-1 tasks, and version
+        Assert.That(firstResponse.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+        using (var doc = JsonDocument.Parse(await firstResponse.Content.ReadAsStringAsync()))
+        {
+            var root = doc.RootElement;
+            Assert.That(root.GetProperty("errorCode").GetString(), Is.EqualTo("Plant.OpenTasksNotConfirmed"));
+            Assert.That(root.GetProperty("openTaskCount").GetInt32(), Is.EqualTo(501));
+            Assert.That(root.GetProperty("openTasks").GetArrayLength(), Is.EqualTo(100));
+            var firstPageIds = root.GetProperty("openTasks").EnumerateArray().Select(t => t.GetProperty("id").GetGuid()).ToList();
+            Assert.That(firstPageIds, Is.EqualTo(taskIds.Take(100).ToList()));
+            Assert.That(root.GetProperty("openTasksVersion").GetString(), Does.Match(_versionFormat));
+        }
+
+        var (_, version) = await ReadOpenTasksSummaryAsync(firstResponse);
+
+        // Act 2: confirmed with version returns 201
+        var response = await PostReplaceAsync(seeded.PositionId, owner.Token, seeded.PlantId, seeded.VarietyId, date, confirmedOpenTasksVersion: version);
+
+        // Assert 2
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var oldPlant = await db.Plants.AsNoTracking().SingleAsync(p => p.Id == seeded.PlantId);
+        var totalPlants = await db.Plants.CountAsync(p => p.PlantPositionId == seeded.PositionId);
+        var scheduledTasksCount = await db.CareTasks.CountAsync(t => t.TargetPlantId == seeded.PlantId && t.Status == CareTaskStatus.Scheduled);
+        Assert.Multiple(() =>
+        {
+            Assert.That(oldPlant.LifecycleStatus, Is.EqualTo(PlantLifecycleStatus.Removed));
+            Assert.That(totalPlants, Is.EqualTo(2));
+            Assert.That(scheduledTasksCount, Is.EqualTo(501));
+        });
     }
 
     [Test]

@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Domain.Enums;
 using HQSCare.Infrastructure.Persistence;
@@ -18,6 +19,7 @@ public class PlantStaleRequestIntegrationTests
     private CustomWebApplicationFactory _factory = null!;
     private HttpClient _client = null!;
     private const string _reason = "Replaced due to age and low productivity.";
+    private static readonly Regex _versionFormat = new("^[0-9A-F]{64}$");
 
     [OneTimeSetUp]
     public void OneTimeSetUp()
@@ -50,7 +52,7 @@ public class PlantStaleRequestIntegrationTests
         Guid? varietyId,
         DateOnly? plantingDate,
         string? reason = _reason,
-        IReadOnlyList<Guid>? confirmedOpenTaskIds = null)
+        string? confirmedOpenTasksVersion = null)
     {
         var body = new Dictionary<string, object?>
         {
@@ -68,9 +70,9 @@ public class PlantStaleRequestIntegrationTests
             body["varietyId"] = varietyId.Value;
         }
 
-        if (confirmedOpenTaskIds is not null)
+        if (confirmedOpenTasksVersion is not null)
         {
-            body["confirmedOpenTaskIds"] = confirmedOpenTaskIds;
+            body["confirmedOpenTasksVersion"] = confirmedOpenTasksVersion;
         }
 
         using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/plants/positions/{positionId}/replacements")
@@ -92,7 +94,7 @@ public class PlantStaleRequestIntegrationTests
         string? newStatus,
         DateOnly? effectiveDate,
         string? reason,
-        IReadOnlyList<Guid>? confirmedOpenTaskIds = null)
+        string? confirmedOpenTasksVersion = null)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/plants/{plantId}/status-changes")
         {
@@ -101,7 +103,7 @@ public class PlantStaleRequestIntegrationTests
                 newStatus,
                 effectiveDate = effectiveDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                 reason,
-                confirmedOpenTaskIds
+                confirmedOpenTasksVersion
             })
         };
 
@@ -111,6 +113,13 @@ public class PlantStaleRequestIntegrationTests
         }
 
         return await _client.SendAsync(request);
+    }
+
+    private static async Task<(int OpenTaskCount, string? OpenTasksVersion)> ReadOpenTasksSummaryAsync(HttpResponseMessage response)
+    {
+        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var root = doc.RootElement;
+        return (root.GetProperty("openTaskCount").GetInt32(), root.GetProperty("openTasksVersion").GetString());
     }
 
     private static async Task<string?> ReadErrorCodeAsync(HttpResponseMessage response)
@@ -149,15 +158,16 @@ public class PlantStaleRequestIntegrationTests
         Assert.That(responseA1.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
         Assert.That(await ReadErrorCodeAsync(responseA1), Is.EqualTo("Plant.OpenTasksNotConfirmed"));
         Assert.That(await ReadOpenTaskIdsAsync(responseA1), Is.EqualTo([taskId]));
+        var (_, version) = await ReadOpenTasksSummaryAsync(responseA1);
 
         // Tab B: replace with confirmed task -> 201 Created (new plant Y)
-        var responseB = await PostReplaceAsync(seeded.PositionId, owner.Token, seeded.PlantId, seeded.VarietyId, date, reasonB, confirmedOpenTaskIds: [taskId]);
+        var responseB = await PostReplaceAsync(seeded.PositionId, owner.Token, seeded.PlantId, seeded.VarietyId, date, reasonB, confirmedOpenTasksVersion: version);
         Assert.That(responseB.StatusCode, Is.EqualTo(HttpStatusCode.Created));
         using var docB = JsonDocument.Parse(await responseB.Content.ReadAsStringAsync());
         var newPlantId = docB.RootElement.GetProperty("id").GetGuid();
 
         // Tab A sends again with confirmed task -> 409 CurrentPlantChanged
-        var responseA2 = await PostReplaceAsync(seeded.PositionId, owner.Token, seeded.PlantId, seeded.VarietyId, date, reasonA, confirmedOpenTaskIds: [taskId]);
+        var responseA2 = await PostReplaceAsync(seeded.PositionId, owner.Token, seeded.PlantId, seeded.VarietyId, date, reasonA, confirmedOpenTasksVersion: version);
         Assert.That(responseA2.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
         Assert.That(await ReadErrorCodeAsync(responseA2), Is.EqualTo("Plant.CurrentPlantChanged"));
 
@@ -247,7 +257,7 @@ public class PlantStaleRequestIntegrationTests
     }
 
     [Test]
-    public async Task Replace_WhenTaskCreatedAfterWarning_Returns409WithOnlyNewTask()
+    public async Task Replace_WhenTaskCreatedAfterWarning_Returns409WithNewVersion()
     {
         // Arrange
         var owner = await _client.CreateAndLoginUserAsync(_factory);
@@ -260,15 +270,23 @@ public class PlantStaleRequestIntegrationTests
         var responseA1 = await PostReplaceAsync(seeded.PositionId, owner.Token, seeded.PlantId, seeded.VarietyId, date, _reason);
         Assert.That(responseA1.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
         Assert.That(await ReadOpenTaskIdsAsync(responseA1), Is.EqualTo([task1Id]));
+        var (_, v1) = await ReadOpenTasksSummaryAsync(responseA1);
 
         // New task T2 created in background
         var task2Id = await PlantSpatialSeeder.SeedOpenCorrectiveTaskAsync(_factory.Services, seeded);
 
-        // Tab A: sends [T1] -> 409 OpenTasksNotConfirmed with only [T2]
-        var responseA2 = await PostReplaceAsync(seeded.PositionId, owner.Token, seeded.PlantId, seeded.VarietyId, date, _reason, confirmedOpenTaskIds: [task1Id]);
+        // Tab A: sends v1 -> 409 OpenTasksNotConfirmed with [T1, T2] and new version
+        var responseA2 = await PostReplaceAsync(seeded.PositionId, owner.Token, seeded.PlantId, seeded.VarietyId, date, _reason, confirmedOpenTasksVersion: v1);
         Assert.That(responseA2.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
         Assert.That(await ReadErrorCodeAsync(responseA2), Is.EqualTo("Plant.OpenTasksNotConfirmed"));
-        Assert.That(await ReadOpenTaskIdsAsync(responseA2), Is.EqualTo([task2Id]));
+        Assert.That(await ReadOpenTaskIdsAsync(responseA2), Is.EquivalentTo([task1Id, task2Id]));
+        var (count2, v2) = await ReadOpenTasksSummaryAsync(responseA2);
+        Assert.Multiple(() =>
+        {
+            Assert.That(count2, Is.EqualTo(2));
+            Assert.That(v2, Does.Match(_versionFormat));
+            Assert.That(v2, Is.Not.EqualTo(v1));
+        });
 
         using (var scope = _factory.Services.CreateScope())
         {
@@ -281,13 +299,13 @@ public class PlantStaleRequestIntegrationTests
             });
         }
 
-        // Tab A: sends [T1, T2] -> 201 Created
-        var responseA3 = await PostReplaceAsync(seeded.PositionId, owner.Token, seeded.PlantId, seeded.VarietyId, date, _reason, confirmedOpenTaskIds: [task1Id, task2Id]);
+        // Tab A: sends v2 -> 201 Created
+        var responseA3 = await PostReplaceAsync(seeded.PositionId, owner.Token, seeded.PlantId, seeded.VarietyId, date, _reason, confirmedOpenTasksVersion: v2);
         Assert.That(responseA3.StatusCode, Is.EqualTo(HttpStatusCode.Created));
     }
 
     [Test]
-    public async Task ChangeStatus_WhenTaskCreatedAfterWarning_Returns409WithOnlyNewTask()
+    public async Task ChangeStatus_WhenTaskCreatedAfterWarning_Returns409WithNewVersion()
     {
         // Arrange
         var owner = await _client.CreateAndLoginUserAsync(_factory);
@@ -301,15 +319,23 @@ public class PlantStaleRequestIntegrationTests
         var responseA1 = await PostChangeStatusAsync(seeded.PlantId, owner.Token, "Dead", date, reason);
         Assert.That(responseA1.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
         Assert.That(await ReadOpenTaskIdsAsync(responseA1), Is.EqualTo([task1Id]));
+        var (_, v1) = await ReadOpenTasksSummaryAsync(responseA1);
 
         // New task T2 created in background
         var task2Id = await PlantSpatialSeeder.SeedOpenCorrectiveTaskAsync(_factory.Services, seeded);
 
-        // Tab A: status change confirming [T1] -> 409 OpenTasksNotConfirmed with only [T2]
-        var responseA2 = await PostChangeStatusAsync(seeded.PlantId, owner.Token, "Dead", date, reason, confirmedOpenTaskIds: [task1Id]);
+        // Tab A: status change sending v1 -> 409 OpenTasksNotConfirmed with [T1, T2] and new version
+        var responseA2 = await PostChangeStatusAsync(seeded.PlantId, owner.Token, "Dead", date, reason, confirmedOpenTasksVersion: v1);
         Assert.That(responseA2.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
         Assert.That(await ReadErrorCodeAsync(responseA2), Is.EqualTo("Plant.OpenTasksNotConfirmed"));
-        Assert.That(await ReadOpenTaskIdsAsync(responseA2), Is.EqualTo([task2Id]));
+        Assert.That(await ReadOpenTaskIdsAsync(responseA2), Is.EquivalentTo([task1Id, task2Id]));
+        var (count2, v2) = await ReadOpenTasksSummaryAsync(responseA2);
+        Assert.Multiple(() =>
+        {
+            Assert.That(count2, Is.EqualTo(2));
+            Assert.That(v2, Does.Match(_versionFormat));
+            Assert.That(v2, Is.Not.EqualTo(v1));
+        });
 
         using (var scope = _factory.Services.CreateScope())
         {
@@ -318,8 +344,8 @@ public class PlantStaleRequestIntegrationTests
             Assert.That(plant.LifecycleStatus, Is.EqualTo(PlantLifecycleStatus.Active));
         }
 
-        // Tab A: status change confirming [T1, T2] -> 200 OK, plant is Dead
-        var responseA3 = await PostChangeStatusAsync(seeded.PlantId, owner.Token, "Dead", date, reason, confirmedOpenTaskIds: [task1Id, task2Id]);
+        // Tab A: status change sending v2 -> 200 OK, plant is Dead
+        var responseA3 = await PostChangeStatusAsync(seeded.PlantId, owner.Token, "Dead", date, reason, confirmedOpenTasksVersion: v2);
         Assert.That(responseA3.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
         using (var scope = _factory.Services.CreateScope())

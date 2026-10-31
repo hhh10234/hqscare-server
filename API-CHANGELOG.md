@@ -14,6 +14,34 @@
 
 ## [Chưa phát hành]
 
+### 2026-10-31 — UC-039/UC-040: xác nhận task đang mở bằng phiên bản; `reason` tuỳ chọn (review lần 2 PR #13)
+
+> Hai endpoint dưới **chưa có trên `develop`** (chỉ ở nhánh PR #13). Chỉ FE đã sync `openapi.json` từ nhánh đó bị ảnh hưởng.
+
+- 💥 **BREAKING** `Plants_ChangeStatus` và `Plants_Replace` — **`confirmedOpenTaskIds: uuid[]` bị bỏ**, thay bằng
+  **`confirmedOpenTasksVersion: string | null`** (tuỳ chọn, tối đa 64 ký tự):
+  - Lý do: danh sách id tối đa 500 phần tử và server không cộng dồn giữa các lần gửi, nên cây có hơn 500 task đang mở không bao giờ
+    xác nhận xong.
+  - `409 Plant.OpenTasksNotConfirmed` nay có 3 extension:
+    - `openTasks`: tối đa 100 task đang mở đầu tiên (sắp theo `executionDate`, rồi `id`), mỗi phần tử
+      `{ id, taskType, targetScope, status, executionDate }` như cũ. Nay luôn gồm **mọi** task đang mở (không còn lọc bỏ task đã xác nhận).
+    - `openTaskCount`: tổng số task đang mở nhắm vào cây (có thể lớn hơn 100).
+    - `openTasksVersion`: phiên bản của **toàn bộ** tập task đang mở — chuỗi 64 ký tự hex HOA. FE coi là chuỗi mờ, không tự tính.
+  - FE: nhận 409 → hiện `openTaskCount` và danh sách `openTasks` (thêm "và N task khác" khi `openTaskCount` lớn hơn số phần tử) →
+    người dùng xác nhận → gửi lại request với `confirmedOpenTasksVersion` = `openTasksVersion` vừa nhận.
+  - Server tính lại phiên bản lúc xử lý. Còn task đang mở mà phiên bản khác (có task được tạo hoặc bị đóng sau lúc cảnh báo) hoặc
+    không gửi → lại 409 với dữ liệu mới, không thay đổi gì. Cây không còn task đang mở → `confirmedOpenTasksVersion` bị bỏ qua.
+  - Ảnh hưởng client đã sync entry 2026-10-30: `confirmedOpenTaskIds` bị bỏ qua (server không chặn property lạ) → cây còn task đang
+    mở thì luôn nhận 409.
+  - `400`: mã validation `Plant.ConfirmedOpenTaskIds.TooLong` → **`Plant.ConfirmedOpenTasksVersion.TooLong`** (chuỗi dài hơn 64 ký tự).
+- 🔧 **CHANGED** `Plants_Replace` — schema `ReplacePlantRequest`: **`reason` không còn trong `required`** (`openapi.json` nay khớp
+  SPEC; server vốn đã nhận body không có `reason`). `required` = `currentPlantId`, `varietyId`, `plantingDate`. Cây cũ còn `Active`
+  mà thiếu `reason` vẫn `400 Plant.StatusReasonRequired`.
+- `currentPlantId` vẫn `required` (kiểu `uuid | null`): FE **luôn gửi**, `null` khi vị trí không còn cây `Active` (đính chính entry
+  2026-10-30 bên dưới).
+- **`x-error-catalog`**: Application đổi `Plant.ConfirmedOpenTaskIds.TooLong` → `Plant.ConfirmedOpenTasksVersion.TooLong`. Tổng giữ
+  nguyên 354 mã; số operations giữ nguyên 16.
+
 ### 2026-10-30 — UC-041 Explore Orchard Map: endpoint bản đồ vườn
 
 > Endpoint này **chưa có trên `develop`** (đang ở nhánh `feat/uc40-record-plant-replacement`, PR #13).
@@ -74,10 +102,12 @@
 
 > Hai endpoint dưới **chưa có trên `develop`** (chỉ ở nhánh PR #13). Chỉ FE đã sync `openapi.json` từ nhánh đó bị ảnh hưởng.
 
+> `confirmedOpenTaskIds` của entry này đã được thay bằng `confirmedOpenTasksVersion` — xem entry 2026-10-31.
+
 - 💥 **BREAKING** `POST /api/plants/positions/{positionId}/replacements` (`Plants_Replace`) — thêm trường **`currentPlantId`**:
   - **Request Body** mới: `{ "currentPlantId": "uuid" | null, "varietyId": "uuid", "plantingDate": "yyyy-MM-dd", "reason": "string" | null,
     "confirmedOpenTaskIds": ["uuid"] }`.
-  - `currentPlantId` = id cây `Active` người dùng **đang thấy** ở vị trí; `null` (hoặc bỏ trường) khi người dùng thấy vị trí không còn
+  - `currentPlantId` = id cây `Active` người dùng **đang thấy** ở vị trí; luôn gửi, `null` khi người dùng thấy vị trí không còn
     cây `Active`. Server so với cây hiện tại của vị trí:
 
     | Vị trí hiện có | `currentPlantId` | Kết quả |

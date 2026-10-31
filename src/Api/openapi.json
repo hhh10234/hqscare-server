@@ -1377,6 +1377,1441 @@
         }
       }
     },
+    "/api/orchards/{orchardId}/boundary": {
+      "get": {
+        "tags": [
+          "Orchards"
+        ],
+        "operationId": "Orchards_GetBoundary",
+        "parameters": [
+          {
+            "name": "orchardId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoundaryDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `MemberOrchard.OrchardId.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The orchard ID is Guid.Empty.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "MemberOrchard.OrchardId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The orchard ID is Guid.Empty."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `MemberOrchard.NotFound` (location: `errorCode`): The member orchard was not found. Conditions: The member orchard was not found or does not belong to the authenticated owner.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "MemberOrchard.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The member orchard was not found or does not belong to the authenticated owner."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Orchards"
+        ],
+        "operationId": "Orchards_ConfigureBoundary",
+        "parameters": [
+          {
+            "name": "orchardId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfigureBoundaryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoundaryDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `MemberOrchard.Boundary.InvalidFormat` (location: `validationErrorItem`): Boundary GeoJSON format is invalid. Conditions: Boundary does not match RFC 7946 GeoJSON Polygon format or coordinate ranges.\n- `MemberOrchard.Boundary.Required` (location: `validationErrorItem`): Boundary geometry is required. Conditions: Boundary payload is null or omitted in configure boundary request.\n- `MemberOrchard.OrchardId.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The orchard ID is Guid.Empty.\n- `MemberOrchard.RowVersion.InvalidFormat` (location: `validationErrorItem`): Row version token format is invalid. Conditions: RowVersion string is not valid base64 or does not decode to exactly 8 bytes.\n- `MemberOrchard.RowVersion.Required` (location: `validationErrorItem`): Row version token is required. Conditions: RowVersion field is missing, null, or empty string.\n- `MemberOrchard.ZonesOutsideCorrectedBoundary` (location: `errorCode`): The corrected orchard boundary does not cover all existing zones. Conditions: The corrected orchard boundary must cover all existing zones.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.InvalidJsonFormat",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body cannot be parsed as valid JSON."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "MemberOrchard.Boundary.InvalidFormat",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Boundary does not match RFC 7946 GeoJSON Polygon format or coordinate ranges."
+              },
+              {
+                "code": "MemberOrchard.Boundary.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Boundary payload is null or omitted in configure boundary request."
+              },
+              {
+                "code": "MemberOrchard.OrchardId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The orchard ID is Guid.Empty."
+              },
+              {
+                "code": "MemberOrchard.RowVersion.InvalidFormat",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "RowVersion string is not valid base64 or does not decode to exactly 8 bytes."
+              },
+              {
+                "code": "MemberOrchard.RowVersion.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "RowVersion field is missing, null, or empty string."
+              },
+              {
+                "code": "MemberOrchard.ZonesOutsideCorrectedBoundary",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The corrected orchard boundary must cover all existing zones."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-body",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `MemberOrchard.NotFound` (location: `errorCode`): The member orchard was not found. Conditions: The member orchard was not found or does not belong to the authenticated owner.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "MemberOrchard.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The member orchard was not found or does not belong to the authenticated owner."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: A concurrency conflict occurred.\n- `MemberOrchard.BoundaryRequiresActiveOrchard` (location: `errorCode`): Orchard must be active to configure boundary. Conditions: Orchard must be active to configure boundary.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.ConcurrencyConflict",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "A concurrency conflict occurred."
+              },
+              {
+                "code": "MemberOrchard.BoundaryRequiresActiveOrchard",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Orchard must be active to configure boundary."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-uow-concurrency"
+            ]
+          },
+          "415": {
+            "description": "Unsupported Media Type. Request body content type not supported.\n\n**Possible Error Codes:**\n- `Common.UnsupportedMediaType` (location: `errorCode`): Request Content-Type is not supported by the endpoint. Conditions: Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.UnsupportedMediaType",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-content-negotiation"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/orchards/{orchardId}/zones": {
+      "get": {
+        "tags": [
+          "Orchards"
+        ],
+        "operationId": "Orchards_GetZones",
+        "parameters": [
+          {
+            "name": "orchardId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "pageNumber",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 10
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedListOfZoneDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.PageNumber.OutOfRange` (location: `validationErrorItem`): Page number must be greater than or equal to 1 and offset must not overflow. Conditions: Query parameter pageNumber is less than 1 or causes integer overflow when calculating offset.\n- `Common.PageSize.OutOfRange` (location: `validationErrorItem`): Page size must be between 1 and 100. Conditions: Query parameter pageSize is less than 1 or greater than 100.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `Zone.OrchardId.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The orchard ID is Guid.Empty.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.PageNumber.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Query parameter pageNumber is less than 1 or causes integer overflow when calculating offset."
+              },
+              {
+                "code": "Common.PageSize.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Query parameter pageSize is less than 1 or greater than 100."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "Zone.OrchardId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The orchard ID is Guid.Empty."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-query",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `MemberOrchard.NotFound` (location: `errorCode`): The member orchard was not found. Conditions: The member orchard was not found or does not belong to the authenticated owner.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "MemberOrchard.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The member orchard was not found or does not belong to the authenticated owner."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Orchards"
+        ],
+        "operationId": "Orchards_CreateZone",
+        "parameters": [
+          {
+            "name": "orchardId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateZoneRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZoneDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `Zone.NotWithinOrchardBoundary` (location: `errorCode`): Zone polygon is not within member orchard boundary. Conditions: The zone polygon is not within the orchard boundary.\n- `Zone.OrchardId.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The orchard ID is Guid.Empty.\n- `Zone.ZoneCode.Required` (location: `validationErrorItem`): Zone code is required. Conditions: Zone code field is missing, null, or whitespace.\n- `Zone.ZoneCode.TooLong` (location: `validationErrorItem`): Zone code must not exceed 50 characters. Conditions: Zone code length exceeds 50 characters.\n- `Zone.ZoneName.Required` (location: `validationErrorItem`): Zone name is required. Conditions: Zone name field is missing, null, or whitespace.\n- `Zone.ZoneName.TooLong` (location: `validationErrorItem`): Zone name must not exceed 100 characters. Conditions: Zone name length exceeds 100 characters.\n- `Zone.ZonePolygon.InvalidFormat` (location: `validationErrorItem`): Zone polygon GeoJSON format is invalid. Conditions: Zone polygon does not match RFC 7946 GeoJSON Polygon format or coordinate ranges.\n- `Zone.ZonePolygon.Required` (location: `validationErrorItem`): Zone polygon is required. Conditions: Zone polygon payload is null or omitted.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.InvalidJsonFormat",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body cannot be parsed as valid JSON."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "Zone.NotWithinOrchardBoundary",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The zone polygon is not within the orchard boundary."
+              },
+              {
+                "code": "Zone.OrchardId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The orchard ID is Guid.Empty."
+              },
+              {
+                "code": "Zone.ZoneCode.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Zone code field is missing, null, or whitespace."
+              },
+              {
+                "code": "Zone.ZoneCode.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Zone code length exceeds 50 characters."
+              },
+              {
+                "code": "Zone.ZoneName.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Zone name field is missing, null, or whitespace."
+              },
+              {
+                "code": "Zone.ZoneName.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Zone name length exceeds 100 characters."
+              },
+              {
+                "code": "Zone.ZonePolygon.InvalidFormat",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Zone polygon does not match RFC 7946 GeoJSON Polygon format or coordinate ranges."
+              },
+              {
+                "code": "Zone.ZonePolygon.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Zone polygon payload is null or omitted."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-body",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `MemberOrchard.NotFound` (location: `errorCode`): The member orchard was not found. Conditions: The member orchard was not found or does not belong to the authenticated owner.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "MemberOrchard.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The member orchard was not found or does not belong to the authenticated owner."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: A concurrency conflict occurred.\n- `Zone.OrchardBoundaryRequired` (location: `errorCode`): Orchard boundary is required before configuring zones. Conditions: The member orchard must have a configured boundary before zones can be created or updated.\n- `Zone.OverlapsWithExistingZone` (location: `errorCode`): Zone polygon overlaps with an existing zone. Conditions: The zone polygon overlaps with an existing zone in the member orchard.\n- `Zone.ZoneCodeAlreadyExists` (location: `errorCode`): Zone code already exists in the orchard. Conditions: A zone with the specified code already exists in this orchard.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.ConcurrencyConflict",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "A concurrency conflict occurred."
+              },
+              {
+                "code": "Zone.OrchardBoundaryRequired",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The member orchard must have a configured boundary before zones can be created or updated."
+              },
+              {
+                "code": "Zone.OverlapsWithExistingZone",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The zone polygon overlaps with an existing zone in the member orchard."
+              },
+              {
+                "code": "Zone.ZoneCodeAlreadyExists",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "A zone with the specified code already exists in this orchard."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-uow-concurrency"
+            ]
+          },
+          "415": {
+            "description": "Unsupported Media Type. Request body content type not supported.\n\n**Possible Error Codes:**\n- `Common.UnsupportedMediaType` (location: `errorCode`): Request Content-Type is not supported by the endpoint. Conditions: Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.UnsupportedMediaType",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-content-negotiation"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/orchards/{orchardId}/zones/{zoneId}": {
+      "get": {
+        "tags": [
+          "Orchards"
+        ],
+        "operationId": "Orchards_GetZone",
+        "parameters": [
+          {
+            "name": "orchardId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "zoneId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZoneDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `Zone.OrchardId.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The orchard ID is Guid.Empty.\n- `Zone.ZoneId.Required` (location: `validationErrorItem`): Zone identifier is required. Conditions: The zone ID is Guid.Empty.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "Zone.OrchardId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The orchard ID is Guid.Empty."
+              },
+              {
+                "code": "Zone.ZoneId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The zone ID is Guid.Empty."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `MemberOrchard.NotFound` (location: `errorCode`): The member orchard was not found. Conditions: The member orchard was not found or does not belong to the authenticated owner.\n- `Zone.NotFound` (location: `errorCode`): The zone was not found. Conditions: The zone was not found or does not belong to the orchard.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "MemberOrchard.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The member orchard was not found or does not belong to the authenticated owner."
+              },
+              {
+                "code": "Zone.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The zone was not found or does not belong to the orchard."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Orchards"
+        ],
+        "operationId": "Orchards_UpdateZone",
+        "parameters": [
+          {
+            "name": "orchardId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "zoneId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateZoneRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZoneDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `Zone.DoesNotContainAllPlantingRows` (location: `errorCode`): Zone polygon does not contain all existing planting rows. Conditions: The updated zone polygon must continue to contain all existing planting rows.\n- `Zone.NotWithinOrchardBoundary` (location: `errorCode`): Zone polygon is not within member orchard boundary. Conditions: The zone polygon is not within the orchard boundary.\n- `Zone.OrchardId.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The orchard ID is Guid.Empty.\n- `Zone.RowVersion.InvalidFormat` (location: `validationErrorItem`): Row version token format is invalid. Conditions: RowVersion string is not valid base64 or does not decode to exactly 8 bytes.\n- `Zone.RowVersion.Required` (location: `validationErrorItem`): Row version token is required. Conditions: RowVersion field is missing, null, or empty string.\n- `Zone.ZoneId.Required` (location: `validationErrorItem`): Zone identifier is required. Conditions: The zone ID is Guid.Empty.\n- `Zone.ZoneName.Required` (location: `validationErrorItem`): Zone name is required. Conditions: Zone name field is missing, null, or whitespace.\n- `Zone.ZoneName.TooLong` (location: `validationErrorItem`): Zone name must not exceed 100 characters. Conditions: Zone name length exceeds 100 characters.\n- `Zone.ZonePolygon.InvalidFormat` (location: `validationErrorItem`): Zone polygon GeoJSON format is invalid. Conditions: Zone polygon does not match RFC 7946 GeoJSON Polygon format or coordinate ranges.\n- `Zone.ZonePolygon.Required` (location: `validationErrorItem`): Zone polygon is required. Conditions: Zone polygon payload is null or omitted.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.InvalidJsonFormat",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body cannot be parsed as valid JSON."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "Zone.DoesNotContainAllPlantingRows",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The updated zone polygon must continue to contain all existing planting rows."
+              },
+              {
+                "code": "Zone.NotWithinOrchardBoundary",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The zone polygon is not within the orchard boundary."
+              },
+              {
+                "code": "Zone.OrchardId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The orchard ID is Guid.Empty."
+              },
+              {
+                "code": "Zone.RowVersion.InvalidFormat",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "RowVersion string is not valid base64 or does not decode to exactly 8 bytes."
+              },
+              {
+                "code": "Zone.RowVersion.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "RowVersion field is missing, null, or empty string."
+              },
+              {
+                "code": "Zone.ZoneId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The zone ID is Guid.Empty."
+              },
+              {
+                "code": "Zone.ZoneName.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Zone name field is missing, null, or whitespace."
+              },
+              {
+                "code": "Zone.ZoneName.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Zone name length exceeds 100 characters."
+              },
+              {
+                "code": "Zone.ZonePolygon.InvalidFormat",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Zone polygon does not match RFC 7946 GeoJSON Polygon format or coordinate ranges."
+              },
+              {
+                "code": "Zone.ZonePolygon.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Zone polygon payload is null or omitted."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-body",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `MemberOrchard.NotFound` (location: `errorCode`): The member orchard was not found. Conditions: The member orchard was not found or does not belong to the authenticated owner.\n- `Zone.NotFound` (location: `errorCode`): The zone was not found. Conditions: The zone was not found or does not belong to the orchard.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "MemberOrchard.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The member orchard was not found or does not belong to the authenticated owner."
+              },
+              {
+                "code": "Zone.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The zone was not found or does not belong to the orchard."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: A concurrency conflict occurred.\n- `Zone.OrchardBoundaryRequired` (location: `errorCode`): Orchard boundary is required before configuring zones. Conditions: The member orchard must have a configured boundary before zones can be created or updated.\n- `Zone.OverlapsWithExistingZone` (location: `errorCode`): Zone polygon overlaps with an existing zone. Conditions: The zone polygon overlaps with an existing zone in the member orchard.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.ConcurrencyConflict",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "A concurrency conflict occurred."
+              },
+              {
+                "code": "Zone.OrchardBoundaryRequired",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The member orchard must have a configured boundary before zones can be created or updated."
+              },
+              {
+                "code": "Zone.OverlapsWithExistingZone",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The zone polygon overlaps with an existing zone in the member orchard."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-uow-concurrency"
+            ]
+          },
+          "415": {
+            "description": "Unsupported Media Type. Request body content type not supported.\n\n**Possible Error Codes:**\n- `Common.UnsupportedMediaType` (location: `errorCode`): Request Content-Type is not supported by the endpoint. Conditions: Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.UnsupportedMediaType",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-content-negotiation"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Orchards"
+        ],
+        "operationId": "Orchards_DeleteZone",
+        "parameters": [
+          {
+            "name": "orchardId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "zoneId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "rowVersion",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `Zone.OrchardId.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The orchard ID is Guid.Empty.\n- `Zone.RowVersion.InvalidFormat` (location: `validationErrorItem`): Row version token format is invalid. Conditions: RowVersion string is not valid base64 or does not decode to exactly 8 bytes.\n- `Zone.RowVersion.Required` (location: `validationErrorItem`): Row version token is required. Conditions: RowVersion field is missing, null, or empty string.\n- `Zone.ZoneId.Required` (location: `validationErrorItem`): Zone identifier is required. Conditions: The zone ID is Guid.Empty.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "Zone.OrchardId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The orchard ID is Guid.Empty."
+              },
+              {
+                "code": "Zone.RowVersion.InvalidFormat",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "RowVersion string is not valid base64 or does not decode to exactly 8 bytes."
+              },
+              {
+                "code": "Zone.RowVersion.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "RowVersion field is missing, null, or empty string."
+              },
+              {
+                "code": "Zone.ZoneId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The zone ID is Guid.Empty."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-query",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `MemberOrchard.NotFound` (location: `errorCode`): The member orchard was not found. Conditions: The member orchard was not found or does not belong to the authenticated owner.\n- `Zone.NotFound` (location: `errorCode`): The zone was not found. Conditions: The zone was not found or does not belong to the orchard.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "MemberOrchard.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The member orchard was not found or does not belong to the authenticated owner."
+              },
+              {
+                "code": "Zone.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The zone was not found or does not belong to the orchard."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: A concurrency conflict occurred.\n- `Zone.CannotDeleteWithHistory` (location: `errorCode`): Cannot delete zone that has associated history records. Conditions: Cannot delete a zone that has associated historical records.\n- `Zone.CannotDeleteWithRows` (location: `errorCode`): Cannot delete zone that contains planting rows. Conditions: Cannot delete a zone that contains planting rows.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.ConcurrencyConflict",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "A concurrency conflict occurred."
+              },
+              {
+                "code": "Zone.CannotDeleteWithHistory",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Cannot delete a zone that has associated historical records."
+              },
+              {
+                "code": "Zone.CannotDeleteWithRows",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Cannot delete a zone that contains planting rows."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-uow-concurrency"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/users/orchard-owners": {
       "post": {
         "tags": [
@@ -2355,6 +3790,28 @@
           }
         }
       },
+      "BoundaryDto": {
+        "type": "object",
+        "properties": {
+          "orchardId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "boundary": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/GeoJsonPolygonDto"
+              }
+            ]
+          },
+          "rowVersion": {
+            "type": "string"
+          }
+        }
+      },
       "ChangePasswordCommand": {
         "required": [
           "currentPassword",
@@ -2366,6 +3823,21 @@
             "type": "string"
           },
           "newPassword": {
+            "type": "string"
+          }
+        }
+      },
+      "ConfigureBoundaryRequest": {
+        "required": [
+          "boundary",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "boundary": {
+            "$ref": "#/components/schemas/GeoJsonPolygonDto"
+          },
+          "rowVersion": {
             "type": "string"
           }
         }
@@ -2464,6 +3936,46 @@
           }
         }
       },
+      "CreateZoneRequest": {
+        "required": [
+          "zoneCode",
+          "zoneName",
+          "zonePolygon"
+        ],
+        "type": "object",
+        "properties": {
+          "zoneCode": {
+            "type": "string"
+          },
+          "zoneName": {
+            "type": "string"
+          },
+          "zonePolygon": {
+            "$ref": "#/components/schemas/GeoJsonPolygonDto"
+          }
+        }
+      },
+      "GeoJsonPolygonDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "coordinates": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "format": "double"
+                }
+              }
+            }
+          }
+        }
+      },
       "LoginCommand": {
         "required": [
           "password",
@@ -2501,6 +4013,24 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/UserDto"
+            }
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/PaginationMetadata"
+          }
+        }
+      },
+      "PaginatedListOfZoneDto": {
+        "required": [
+          "items",
+          "metadata"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ZoneDto"
             }
           },
           "metadata": {
@@ -2665,6 +4195,25 @@
           }
         }
       },
+      "UpdateZoneRequest": {
+        "required": [
+          "zoneName",
+          "zonePolygon",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "zoneName": {
+            "type": "string"
+          },
+          "zonePolygon": {
+            "$ref": "#/components/schemas/GeoJsonPolygonDto"
+          },
+          "rowVersion": {
+            "type": "string"
+          }
+        }
+      },
       "UserDto": {
         "required": [
           "id",
@@ -2743,6 +4292,31 @@
             "type": "string"
           }
         }
+      },
+      "ZoneDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orchardId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "zoneCode": {
+            "type": "string"
+          },
+          "zoneName": {
+            "type": "string"
+          },
+          "zonePolygon": {
+            "$ref": "#/components/schemas/GeoJsonPolygonDto"
+          },
+          "rowVersion": {
+            "type": "string"
+          }
+        }
       }
     },
     "securitySchemes": {
@@ -2760,6 +4334,9 @@
     },
     {
       "name": "Auth"
+    },
+    {
+      "name": "Orchards"
     },
     {
       "name": "Users"
@@ -4154,6 +5731,24 @@
         "conditions": "The supplied owner ID is Guid.Empty.",
         "distinctions": "Identifier validation failure."
       },
+      "MemberOrchard.ZonesOutsideCorrectedBoundary": {
+        "code": "MemberOrchard.ZonesOutsideCorrectedBoundary",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "The corrected orchard boundary does not cover all existing zones.",
+        "conditions": "Attempting to update an orchard boundary such that one or more existing zones are not completely covered by the new boundary.",
+        "distinctions": "Enforces spatial containment hierarchy per UC-033."
+      },
+      "MemberOrchard.BoundaryRequiresActiveOrchard": {
+        "code": "MemberOrchard.BoundaryRequiresActiveOrchard",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "Orchard must be active to configure boundary.",
+        "conditions": "Attempting to configure boundary on an inactive orchard.",
+        "distinctions": "Enforces active orchard requirement per UC-033."
+      },
       "MemberOrchard.NotFound": {
         "code": "MemberOrchard.NotFound",
         "layer": "Domain",
@@ -5306,6 +6901,33 @@
         "conditions": "Attempting to delete a zone that still has associated planting rows.",
         "distinctions": "Enforces business rule GBR-13 and UC-034 alt flow 1.2."
       },
+      "Zone.OrchardBoundaryRequired": {
+        "code": "Zone.OrchardBoundaryRequired",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "Orchard boundary is required before configuring zones.",
+        "conditions": "Attempting to create or update a zone when the member orchard has no boundary configured.",
+        "distinctions": "Enforces boundary existence prerequisite per UC-034."
+      },
+      "Zone.ZoneCodeAlreadyExists": {
+        "code": "Zone.ZoneCodeAlreadyExists",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "Zone code already exists in the orchard.",
+        "conditions": "Attempting to create a zone with a code that already exists in the same member orchard.",
+        "distinctions": "Enforces uniqueness of zone code within orchard per UC-034."
+      },
+      "Zone.CannotDeleteWithHistory": {
+        "code": "Zone.CannotDeleteWithHistory",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "Cannot delete zone that has associated history records.",
+        "conditions": "Attempting to delete a zone that has associated records in crop seasons, care tasks, findings, delivery lots, inspection results, revenue transactions, harvest records, operational expenses, or change history.",
+        "distinctions": "Enforces business rule GBR-13 and UC-034 alt flow 1.2 history preservation."
+      },
       "Zone.NotFound": {
         "code": "Zone.NotFound",
         "layer": "Domain",
@@ -5368,6 +6990,51 @@
         "description": "Search term must not exceed 100 characters.",
         "conditions": "Query parameter searchTerm exceeds the maximum length of 100 characters.",
         "distinctions": "Applied to search query requests."
+      },
+      "MemberOrchard.OrchardId.Required": {
+        "code": "MemberOrchard.OrchardId.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Orchard identifier is required.",
+        "conditions": "The orchard ID is Guid.Empty.",
+        "distinctions": "Field-level validation error for orchard identifier."
+      },
+      "MemberOrchard.Boundary.Required": {
+        "code": "MemberOrchard.Boundary.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Boundary geometry is required.",
+        "conditions": "Boundary payload is null or omitted in configure boundary request.",
+        "distinctions": "Field-level validation error for boundary."
+      },
+      "MemberOrchard.Boundary.InvalidFormat": {
+        "code": "MemberOrchard.Boundary.InvalidFormat",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Boundary GeoJSON format is invalid.",
+        "conditions": "Boundary does not match RFC 7946 GeoJSON Polygon format or coordinate ranges.",
+        "distinctions": "Field-level validation error for boundary format."
+      },
+      "MemberOrchard.RowVersion.Required": {
+        "code": "MemberOrchard.RowVersion.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Row version token is required.",
+        "conditions": "RowVersion field is missing, null, or empty string.",
+        "distinctions": "Field-level validation error for optimistic concurrency token."
+      },
+      "MemberOrchard.RowVersion.InvalidFormat": {
+        "code": "MemberOrchard.RowVersion.InvalidFormat",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Row version token format is invalid.",
+        "conditions": "RowVersion string is not valid base64 or does not decode to exactly 8 bytes.",
+        "distinctions": "Field-level validation error for optimistic concurrency token format."
       },
       "User.Username.Required": {
         "code": "User.Username.Required",
@@ -5638,6 +7305,96 @@
         "description": "Validation failed on a rule with unspecified error code.",
         "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.",
         "distinctions": "Fallback child validation code used by ValidationBehaviour."
+      },
+      "Zone.OrchardId.Required": {
+        "code": "Zone.OrchardId.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Orchard identifier is required.",
+        "conditions": "The orchard ID is Guid.Empty.",
+        "distinctions": "Field-level validation error for orchard identifier."
+      },
+      "Zone.ZoneId.Required": {
+        "code": "Zone.ZoneId.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Zone identifier is required.",
+        "conditions": "The zone ID is Guid.Empty.",
+        "distinctions": "Field-level validation error for zone identifier."
+      },
+      "Zone.ZoneCode.Required": {
+        "code": "Zone.ZoneCode.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Zone code is required.",
+        "conditions": "Zone code field is missing, null, or whitespace.",
+        "distinctions": "Field-level validation error for zone code."
+      },
+      "Zone.ZoneCode.TooLong": {
+        "code": "Zone.ZoneCode.TooLong",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Zone code must not exceed 50 characters.",
+        "conditions": "Zone code length exceeds 50 characters.",
+        "distinctions": "Field-level validation error for maximum zone code length."
+      },
+      "Zone.ZoneName.Required": {
+        "code": "Zone.ZoneName.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Zone name is required.",
+        "conditions": "Zone name field is missing, null, or whitespace.",
+        "distinctions": "Field-level validation error for zone name."
+      },
+      "Zone.ZoneName.TooLong": {
+        "code": "Zone.ZoneName.TooLong",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Zone name must not exceed 100 characters.",
+        "conditions": "Zone name length exceeds 100 characters.",
+        "distinctions": "Field-level validation error for maximum zone name length."
+      },
+      "Zone.ZonePolygon.Required": {
+        "code": "Zone.ZonePolygon.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Zone polygon is required.",
+        "conditions": "Zone polygon payload is null or omitted.",
+        "distinctions": "Field-level validation error for zone polygon."
+      },
+      "Zone.ZonePolygon.InvalidFormat": {
+        "code": "Zone.ZonePolygon.InvalidFormat",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Zone polygon GeoJSON format is invalid.",
+        "conditions": "Zone polygon does not match RFC 7946 GeoJSON Polygon format or coordinate ranges.",
+        "distinctions": "Field-level validation error for zone polygon format."
+      },
+      "Zone.RowVersion.Required": {
+        "code": "Zone.RowVersion.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Row version token is required.",
+        "conditions": "RowVersion field is missing, null, or empty string.",
+        "distinctions": "Field-level validation error for optimistic concurrency token."
+      },
+      "Zone.RowVersion.InvalidFormat": {
+        "code": "Zone.RowVersion.InvalidFormat",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Row version token format is invalid.",
+        "conditions": "RowVersion string is not valid base64 or does not decode to exactly 8 bytes.",
+        "distinctions": "Field-level validation error for optimistic concurrency token format."
       },
       "Common.InvalidJsonFormat": {
         "code": "Common.InvalidJsonFormat",

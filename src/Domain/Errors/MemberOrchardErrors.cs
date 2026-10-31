@@ -77,4 +77,22 @@ public static class MemberOrchardErrors
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error InvalidOwnerId =
         Error.Validation("MemberOrchard.InvalidOwnerId", "Owner identifier cannot be empty.");
+
+    [ErrorMetadata(
+        Description = "The corrected orchard boundary does not cover all existing zones.",
+        Conditions = "Attempting to update an orchard boundary such that one or more existing zones are not completely covered by the new boundary.",
+        Distinctions = "Enforces spatial containment hierarchy per UC-033.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error ZonesOutsideCorrectedBoundary =
+        Error.Validation("MemberOrchard.ZonesOutsideCorrectedBoundary", "The corrected orchard boundary must cover all existing zones.");
+
+    [ErrorMetadata(
+        Description = "Orchard must be active to configure boundary.",
+        Conditions = "Attempting to configure boundary on an inactive orchard.",
+        Distinctions = "Enforces active orchard requirement per UC-033.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error BoundaryRequiresActiveOrchard =
+        Error.Conflict("MemberOrchard.BoundaryRequiresActiveOrchard", "Orchard must be active to configure boundary.");
 }

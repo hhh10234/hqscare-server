@@ -1,0 +1,86 @@
+using System.Text.Json;
+using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Common.Validation;
+using HQSCare.Application.Features.Orchards.Common;
+using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Domain.Common;
+using HQSCare.Domain.Entities;
+using HQSCare.Domain.Enums;
+using HQSCare.Domain.Errors;
+using HQSCare.Domain.Repositories;
+using MediatR;
+
+namespace HQSCare.Application.Features.Orchards.Commands.ConfigureOrchardBoundary;
+
+internal sealed class ConfigureOrchardBoundaryCommandHandler(
+    IMemberOrchardRepository memberOrchardRepository,
+    IZoneRepository zoneRepository,
+    IChangeHistoryRepository changeHistoryRepository,
+    ICurrentUser currentUser,
+    TimeProvider timeProvider)
+    : IRequestHandler<ConfigureOrchardBoundaryCommand, Result<BoundaryDto>>
+{
+    public async Task<Result<BoundaryDto>> Handle(
+        ConfigureOrchardBoundaryCommand request,
+        CancellationToken ct)
+    {
+        var orchard = await memberOrchardRepository.GetByIdAsync(request.OrchardId, ct);
+        if (orchard is null || orchard.OwnerId != currentUser.Id)
+        {
+            return Result.Failure<BoundaryDto>(MemberOrchardErrors.NotFound(request.OrchardId));
+        }
+
+        if (orchard.Status != OrchardStatus.Active)
+        {
+            return Result.Failure<BoundaryDto>(MemberOrchardErrors.BoundaryRequiresActiveOrchard);
+        }
+
+        if (!RowVersionHelper.TryParse(request.RowVersion, out var rowVersionBytes))
+        {
+            return Result.Failure<BoundaryDto>(Error.Validation(MemberOrchardValidationCodes.RowVersionInvalidFormat, "Invalid row version format."));
+        }
+
+        memberOrchardRepository.SetOriginalRowVersion(orchard, rowVersionBytes);
+
+        if (!GeoJsonPolygonParser.TryParse(request.Boundary, out var newBoundary))
+        {
+            return Result.Failure<BoundaryDto>(MemberOrchardErrors.InvalidBoundaryGeometry);
+        }
+
+        var existingZones = await zoneRepository.GetByMemberOrchardIdAsync(orchard.Id, ct);
+        var coverResult = MemberOrchard.ValidateCoversAllZones(newBoundary, existingZones.Select(z => z.ZonePolygon));
+        if (coverResult.IsFailure)
+        {
+            return Result.Failure<BoundaryDto>(coverResult.Error);
+        }
+
+        var oldBoundaryDto = GeoJsonPolygonParser.FromPolygon(orchard.Boundary);
+        var oldValuesJson = oldBoundaryDto is not null ? JsonSerializer.Serialize(oldBoundaryDto) : null;
+        var newValuesJson = JsonSerializer.Serialize(request.Boundary);
+
+        var updateResult = orchard.UpdateBoundary(newBoundary);
+        if (updateResult.IsFailure)
+        {
+            return Result.Failure<BoundaryDto>(updateResult.Error);
+        }
+
+        var history = ChangeHistory.Create(
+            entityType: "MemberOrchard",
+            entityId: orchard.Id,
+            action: "Update",
+            changedFields: "Boundary",
+            oldValues: oldValuesJson,
+            newValues: newValuesJson,
+            reason: null,
+            changedBy: currentUser.Id,
+            actorType: ActorType.User,
+            changedAt: timeProvider.GetUtcNow());
+
+        await changeHistoryRepository.AddAsync(history, ct);
+
+        return Result.Success(new BoundaryDto(
+            orchard.Id,
+            GeoJsonPolygonParser.ToGeoJson(newBoundary),
+            () => RowVersionHelper.ToBase64(orchard.RowVersion)));
+    }
+}

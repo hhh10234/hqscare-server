@@ -181,4 +181,89 @@ public class MemberOrchardTests
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             MemberOrchard.Create("VO-007", "Vườn Chôm Chôm", "Đồng Tháp", approximateArea: -10m));
     }
+
+    [Test]
+    public void MemberOrchard_UpdateBoundary_WhenInactive_ShouldReturnBoundaryRequiresActiveOrchard()
+    {
+        var orchard = MemberOrchard.Create("VO-008", "Vườn Cam", "Bến Tre");
+        orchard.Deactivate("Temporarily closed");
+
+        var coords = new[]
+        {
+            new Coordinate(105.78, 10.03),
+            new Coordinate(105.79, 10.03),
+            new Coordinate(105.79, 10.04),
+            new Coordinate(105.78, 10.04),
+            new Coordinate(105.78, 10.03)
+        };
+        var polygon = GeometryFactory.CreatePolygon(coords);
+
+        var result = orchard.UpdateBoundary(polygon);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error.Code, Is.EqualTo(MemberOrchardErrors.BoundaryRequiresActiveOrchard.Code));
+        });
+    }
+
+    [Test]
+    public void MemberOrchard_ValidateCoversAllZones_WhenAllZonesInside_ShouldReturnSuccess()
+    {
+        var outerCoords = new[]
+        {
+            new Coordinate(105.70, 10.00),
+            new Coordinate(105.80, 10.00),
+            new Coordinate(105.80, 10.10),
+            new Coordinate(105.70, 10.10),
+            new Coordinate(105.70, 10.00)
+        };
+        var boundary = GeometryFactory.CreatePolygon(outerCoords);
+
+        var zoneCoords = new[]
+        {
+            new Coordinate(105.72, 10.02),
+            new Coordinate(105.75, 10.02),
+            new Coordinate(105.75, 10.05),
+            new Coordinate(105.72, 10.05),
+            new Coordinate(105.72, 10.02)
+        };
+        var zonePolygon = GeometryFactory.CreatePolygon(zoneCoords);
+
+        var result = MemberOrchard.ValidateCoversAllZones(boundary, [zonePolygon]);
+
+        Assert.That(result.IsSuccess, Is.True);
+    }
+
+    [Test]
+    public void MemberOrchard_ValidateCoversAllZones_WhenZoneExtendsOutside_ShouldReturnZonesOutsideCorrectedBoundary()
+    {
+        var outerCoords = new[]
+        {
+            new Coordinate(105.70, 10.00),
+            new Coordinate(105.80, 10.00),
+            new Coordinate(105.80, 10.10),
+            new Coordinate(105.70, 10.10),
+            new Coordinate(105.70, 10.00)
+        };
+        var boundary = GeometryFactory.CreatePolygon(outerCoords);
+
+        var outsideZoneCoords = new[]
+        {
+            new Coordinate(105.75, 10.05),
+            new Coordinate(105.85, 10.05), // extends past 105.80
+            new Coordinate(105.85, 10.15),
+            new Coordinate(105.75, 10.15),
+            new Coordinate(105.75, 10.05)
+        };
+        var outsideZonePolygon = GeometryFactory.CreatePolygon(outsideZoneCoords);
+
+        var result = MemberOrchard.ValidateCoversAllZones(boundary, [outsideZonePolygon]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error.Code, Is.EqualTo(MemberOrchardErrors.ZonesOutsideCorrectedBoundary.Code));
+        });
+    }
 }

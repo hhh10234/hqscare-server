@@ -425,6 +425,11 @@ public class CreateOrchardOwnerIntegrationTests
 
             return orchard;
         }
+
+        public void SetOriginalRowVersion(MemberOrchard orchard, byte[] rowVersion)
+        {
+            inner.SetOriginalRowVersion(orchard, rowVersion);
+        }
     }
 
     [Test]

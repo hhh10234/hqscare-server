@@ -14,6 +14,68 @@
 
 ## [Chưa phát hành]
 
+### 2026-10-30 — Bổ sung API Quản lý Ranh giới và Phân khu Vườn (UC-033 & UC-034) [CANDIDATE — CHƯA PHÁT HÀNH]
+
+- ⚠️ **TRẠNG THÁI CÔNG BỐ (PUBLICATION STATUS):**
+  - Mục này là thông tin công bố hợp đồng API dự kiến cho FE issue #11 và **CHƯA PHÁT HÀNH CHÍNH THỨC (UNPUBLISHED)**.
+  - **Candidate working tree:** File `src/Api/openapi.json` trên working tree của nhánh `feat/uc033-034-orchard-spatial` có quy mô 372,108 bytes; SHA-256 raw bytes candidate: `2BF1DBDF2A5C66528FC00D916FBBD2F97F6D6670630ED79D28502DEFDBE72879`.
+  - **Giới hạn candidate:** Giá trị băm trên chỉ dùng để nhận diện bytes đang đối chiếu trong giai đoạn thiết kế/mock của FE, **KHÔNG PHẢI snapshot phát hành bất biến** và **TUYỆT ĐỐI KHÔNG ĐƯỢC PHÉP dùng cho `npm run api:sync`**.
+  - **Blocker phát hành:** Thao tác `api:sync` của FE hiện bị **BLOCKED** vì chưa có snapshot contract UC-033/034 bất biến được duyệt công bố theo quy trình FE, gồm commit nguồn thật, hash raw bytes tương ứng và thông tin CHANGELOG đã merge. Publication không chứng nhận deployment/integration/E2E hoặc task DONE; không tự cấp Git writes, không dựng URL commit giả định, không dùng hash password-reset cũ và không cấp ngoại lệ sync candidate working tree.
+- ➕ **ADDED** Bổ sung 7 endpoints mới cho Quản lý Ranh giới Vườn (`MemberOrchard`) và Phân khu (`Zone`) theo SPEC `feat-orchard-boundary-zones-api` v1.0.0 APPROVED, ADR-020 (NetTopologySuite geometry SRID 4326), ADR-014, ADR-018:
+  - **`GET /api/orchards/{orchardId}/boundary`** (`Orchards_GetBoundary`):
+    - **Chức năng**: Lấy thông tin ranh giới địa lý hiện tại của vườn thành viên. Nếu vườn chưa thiết lập ranh giới, trả về `200 OK` với body là object `BoundaryDto` có `orchardId`, `boundary: null`, và `rowVersion: "<base64 token>"` để phục vụ concurrency token cho lần cấu hình đầu tiên (không phải body null).
+    - **Phản hồi**: `200 OK` (`BoundaryDto`), `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Found`.
+  - **`POST /api/orchards/{orchardId}/boundary`** (`Orchards_ConfigureBoundary`):
+    - **Chức năng**: Thiết lập lần đầu hoặc hiệu chỉnh ranh giới địa lý vườn theo chuẩn GeoJSON Polygon (SRID 4326). Kiểm tra toàn vẹn không gian: vườn phải ở trạng thái Active (`MemberOrchard.BoundaryRequiresActiveOrchard` 409); ranh giới mới không được loại trừ các phân khu (`Zone`) hiện hữu (`MemberOrchard.ZonesOutsideCorrectedBoundary` 400).
+    - **Khoá đồng thời**: Sử dụng `RowVersion` optimistic concurrency và SQL Server advisory lock (`sp_getapplock` `Orchard_Spatial_{orchardId:N}`).
+    - **Phản hồi**: `200 OK` (`BoundaryDto`), `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Found`, `409 Conflict`, `415 Unsupported Media Type`.
+  - **`GET /api/orchards/{orchardId}/zones`** (`Orchards_GetZones`):
+    - **Chức năng**: Lấy danh sách phân khu của vườn hỗ trợ phân trang (`pageNumber`, `pageSize`). Sắp xếp ổn định theo `ZoneCode` rồi `Id`. (Không hỗ trợ `searchTerm`).
+    - **Phản hồi**: `200 OK` (`PaginatedList<ZoneDto>`), `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Found`.
+  - **`POST /api/orchards/{orchardId}/zones`** (`Orchards_CreateZone`):
+    - **Chức năng**: Tạo mới phân khu trong vườn. Bắt buộc vườn đã có ranh giới (`Zone.OrchardBoundaryRequired` 409), đa giác phân khu nằm hoàn toàn trong ranh giới vườn (`Zone.NotWithinOrchardBoundary` 400), và không giao cắt chồng lấn với bất kỳ phân khu hiện hữu nào của vườn (`Zone.OverlapsWithExistingZone` 409). Mã phân khu là duy nhất trong phạm vi vườn (`Zone.ZoneCodeAlreadyExists` 409).
+    - **Phản hồi**: `201 Created` (`ZoneDto`, `Location: /api/orchards/{orchardId}/zones/{zoneId}`), `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Found`, `409 Conflict`, `415 Unsupported Media Type`.
+  - **`GET /api/orchards/{orchardId}/zones/{zoneId}`** (`Orchards_GetZone`):
+    - **Chức năng**: Lấy thông tin chi tiết một phân khu theo ID.
+    - **Phản hồi**: `200 OK` (`ZoneDto`), `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Found`.
+  - **`PUT /api/orchards/{orchardId}/zones/{zoneId}`** (`Orchards_UpdateZone`):
+    - **Chức năng**: Cập nhật tên và toạ độ phân khu. Bắt buộc vườn đã có ranh giới (`Zone.OrchardBoundaryRequired` 409); đa giác mới nằm trong ranh giới vườn (`Zone.NotWithinOrchardBoundary` 400); không chồng lấn các phân khu khác (`Zone.OverlapsWithExistingZone` 409); và phải tiếp tục chứa trọn vẹn toàn bộ các luống cây hiện hữu của phân khu (`Zone.DoesNotContainAllPlantingRows` 400). Yêu cầu concurrency token `RowVersion` trong request body.
+    - **Phản hồi**: `200 OK` (`ZoneDto`), `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Found`, `409 Conflict`, `415 Unsupported Media Type`.
+  - **`DELETE /api/orchards/{orchardId}/zones/{zoneId}`** (`Orchards_DeleteZone`):
+    - **Chức năng**: Xoá phân khu. Concurrency token `rowVersion` được truyền qua query parameter `?rowVersion={token}` (bắt buộc URI-encode). Bảo vệ toàn vẹn dữ liệu: chặn xoá nếu phân khu có luống cây (`Zone.CannotDeleteWithRows` 409) hoặc có lịch sử phát sinh qua 9 thực thể Domain FK và `ChangeHistory` (`Zone.CannotDeleteWithHistory` 409).
+    - **Phản hồi**: `200 OK` (body rỗng), `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Found`, `409 Conflict`.
+  - **Danh mục mã lỗi và ánh xạ (Error Catalog & Mapping)**:
+    - **Domain Error Codes (trả trong ProblemDetails `errorCode`)**:
+      * `MemberOrchard.NotFound` (404)
+      * `MemberOrchard.BoundaryRequiresActiveOrchard` (409)
+      * `MemberOrchard.ZonesOutsideCorrectedBoundary` (400)
+      * `Zone.NotFound` (404)
+      * `Zone.OrchardBoundaryRequired` (409)
+      * `Zone.NotWithinOrchardBoundary` (400)
+      * `Zone.OverlapsWithExistingZone` (409)
+      * `Zone.ZoneCodeAlreadyExists` (409)
+      * `Zone.DoesNotContainAllPlantingRows` (400)
+      * `Zone.CannotDeleteWithRows` (409)
+      * `Zone.CannotDeleteWithHistory` (409)
+      * `Common.ConcurrencyConflict` (409)
+    - **Application Validation Codes (trả trong `validationErrors[].code` với ProblemDetails `Common.ValidationFailed` 400)**:
+      * `MemberOrchard.OrchardId.Required`
+      * `MemberOrchard.Boundary.Required`
+      * `MemberOrchard.Boundary.InvalidFormat`
+      * `MemberOrchard.RowVersion.Required`
+      * `MemberOrchard.RowVersion.InvalidFormat`
+      * `Zone.OrchardId.Required`
+      * `Zone.ZoneId.Required`
+      * `Zone.ZoneCode.Required`
+      * `Zone.ZoneCode.TooLong`
+      * `Zone.ZoneName.Required`
+      * `Zone.ZoneName.TooLong`
+      * `Zone.ZonePolygon.Required`
+      * `Zone.ZonePolygon.InvalidFormat`
+      * `Zone.RowVersion.Required`
+      * `Zone.RowVersion.InvalidFormat`
+    - ⚠️ **Mâu thuẫn SPEC đang mở (Cross-source Discrepancy):** Catalog mã nguồn và `openapi.json` thực tế chuẩn hoá mã validation là `InvalidFormat` (thay vì `InvalidGeometry`) và `TooLong` (thay vì `MaxLength`), trong khi SPEC §5.4 dòng 171 ghi `InvalidGeometry` và `MaxLength`. Mã nguồn BE và OpenAPI candidate giữ nguyên theo catalog thực tế; chênh lệch này đang được ghi nhận để writer/Navigator xử lý đồng bộ SPEC theo quy trình riêng. Không tự ý đổi code hoặc rename mã lỗi khi chưa có quyết định phê duyệt.
+
 ### 2026-10-29 — Công bố snapshot hợp đồng cho FE: password-reset và error catalog
 
 - **Nguồn được phép tiêu thụ:** `src/Api/openapi.json` từ repo `hhh10234/hqscare-server`, đã có trên `develop` tại commit nguồn đầy đủ `0c76214035dddd5b314972fd6850d69f250a261e`.

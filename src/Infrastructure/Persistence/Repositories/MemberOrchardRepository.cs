@@ -12,4 +12,9 @@ internal sealed class MemberOrchardRepository(ApplicationDbContext context)
         return await context.MemberOrchards
             .FirstOrDefaultAsync(o => o.Id == id, ct);
     }
+
+    public void SetOriginalRowVersion(MemberOrchard orchard, byte[] rowVersion)
+    {
+        context.Entry(orchard).Property(o => o.RowVersion).OriginalValue = rowVersion;
+    }
 }

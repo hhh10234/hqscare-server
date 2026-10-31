@@ -68,4 +68,31 @@ public static class ZoneErrors
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error CannotDeleteWithRows =
         Error.Conflict("Zone.CannotDeleteWithRows", "Cannot delete a zone that contains planting rows.");
+
+    [ErrorMetadata(
+        Description = "Orchard boundary is required before configuring zones.",
+        Conditions = "Attempting to create or update a zone when the member orchard has no boundary configured.",
+        Distinctions = "Enforces boundary existence prerequisite per UC-034.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error OrchardBoundaryRequired =
+        Error.Conflict("Zone.OrchardBoundaryRequired", "The member orchard must have a configured boundary before zones can be created or updated.");
+
+    [ErrorMetadata(
+        Description = "Zone code already exists in the orchard.",
+        Conditions = "Attempting to create a zone with a code that already exists in the same member orchard.",
+        Distinctions = "Enforces uniqueness of zone code within orchard per UC-034.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error ZoneCodeAlreadyExists =
+        Error.Conflict("Zone.ZoneCodeAlreadyExists", "A zone with the specified code already exists in this orchard.");
+
+    [ErrorMetadata(
+        Description = "Cannot delete zone that has associated history records.",
+        Conditions = "Attempting to delete a zone that has associated records in crop seasons, care tasks, findings, delivery lots, inspection results, revenue transactions, harvest records, operational expenses, or change history.",
+        Distinctions = "Enforces business rule GBR-13 and UC-034 alt flow 1.2 history preservation.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error CannotDeleteWithHistory =
+        Error.Conflict("Zone.CannotDeleteWithHistory", "Cannot delete a zone that has associated historical records.");
 }

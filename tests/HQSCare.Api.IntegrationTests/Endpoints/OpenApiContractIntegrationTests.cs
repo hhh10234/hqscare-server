@@ -29,6 +29,7 @@ public class OpenApiContractIntegrationTests
         ["post /api/plants/{id}/status-changes"] = "Plants_ChangeStatus",
         ["post /api/plants/positions/{positionId}/replacements"] = "Plants_Replace",
         ["get /api/orchardmap"] = "OrchardMap_GetMap",
+        ["get /api/orchardmap/search"] = "OrchardMap_Search",
         ["get /api/orchards/{orchardId}/boundary"] = "Orchards_GetBoundary",
         ["post /api/orchards/{orchardId}/boundary"] = "Orchards_ConfigureBoundary",
         ["get /api/orchards/{orchardId}/zones"] = "Orchards_GetZones",
@@ -152,7 +153,7 @@ public class OpenApiContractIntegrationTests
         Assert.Multiple(() =>
         {
             Assert.That(violations, Is.Empty, "2xx success responses with body must declare application/json, and empty responses must not declare content");
-            Assert.That(count, Is.EqualTo(14), "Exactly 14 operations must declare success response with body per contract matrix");
+            Assert.That(count, Is.EqualTo(15), "Exactly 15 operations must declare success response with body per contract matrix");
         });
     }
 

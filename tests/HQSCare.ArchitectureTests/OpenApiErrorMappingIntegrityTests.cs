@@ -967,6 +967,40 @@ public class OpenApiErrorMappingIntegrityTests
                     ("MemberOrchard.NotFoundForOwner", "errorCode")
                 ]
             }
+        },
+        ["OrchardMap_Search"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(OrchardMapController),
+            ActionMethodName = nameof(OrchardMapController.SearchAsync),
+            OperationId = "OrchardMap_Search",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("OrchardMap.SearchTerm.Required", "validationErrorItem"),
+                    ("Common.SearchTerm.TooLong", "validationErrorItem"),
+                    ("OrchardMap.LifecycleStatuses.InvalidValue", "validationErrorItem"),
+                    ("OrchardMap.ObjectTypes.InvalidValue", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFoundForOwner", "errorCode")
+                ]
+            }
         }
     };
 
@@ -975,7 +1009,7 @@ public class OpenApiErrorMappingIntegrityTests
     {
         var registry = OpenApiErrorMappingRegistry.Instance;
 
-        Assert.That(registry.Mappings, Has.Count.EqualTo(23), "Registry must contain exactly 23 mapped operations.");
+        Assert.That(registry.Mappings, Has.Count.EqualTo(24), "Registry must contain exactly 24 mapped operations.");
 
         foreach (var (opId, spec) in _authoritativeExpectedErrorMatrix)
         {
@@ -991,8 +1025,8 @@ public class OpenApiErrorMappingIntegrityTests
     {
         var discoveredActions = _discoveredActionDescriptors;
 
-        Assert.That(discoveredActions, Has.Count.EqualTo(23),
-            "Exactly 23 API controller actions must be discovered via MVC application model.");
+        Assert.That(discoveredActions, Has.Count.EqualTo(24),
+            "Exactly 24 API controller actions must be discovered via MVC application model.");
 
         var registry = OpenApiErrorMappingRegistry.Instance;
 

@@ -816,6 +816,30 @@ public sealed class OpenApiErrorMappingRegistry
                     ErrorPayloadLocation.ErrorCode,
                     "The authenticated Orchard Owner has no member orchard assigned.");
             });
+
+        // 22. OrchardMap_Search (UC-042)
+        ForAction<OrchardMapController>(
+            nameof(OrchardMapController.SearchAsync),
+            expectedOperationId: "OrchardMap_Search",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-query");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    OrchardMapValidationCodes.SearchTermRequired,
+                    CommonValidationCodes.SearchTermTooLong,
+                    OrchardMapValidationCodes.LifecycleStatusesInvalidValue,
+                    OrchardMapValidationCodes.ObjectTypesInvalidValue);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    MemberOrchardErrors.NotFoundForOwner.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The authenticated Orchard Owner has no member orchard assigned.");
+            });
     }
 
     public void ForAction<TController>(

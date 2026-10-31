@@ -133,7 +133,8 @@ public class OpenApiDiskArtifactTests
         ["Users_DeleteUser"] = ("delete", "/api/users/{id}", false),
         ["Plants_ChangeStatus"] = ("post", "/api/plants/{id}/status-changes", true),
         ["Plants_Replace"] = ("post", "/api/plants/positions/{positionId}/replacements", true),
-        ["OrchardMap_GetMap"] = ("get", "/api/orchardmap", false)
+        ["OrchardMap_GetMap"] = ("get", "/api/orchardmap", false),
+        ["OrchardMap_Search"] = ("get", "/api/orchardmap/search", false)
     };
 
     private static readonly Dictionary<string, Dictionary<int, string[]>> _expectedAppliedProfiles = new(StringComparer.Ordinal)
@@ -257,6 +258,13 @@ public class OpenApiDiskArtifactTests
             [415] = ["common-content-negotiation"]
         },
         ["OrchardMap_GetMap"] = new()
+        {
+            [400] = ["common-model-binding-query", "common-validation-behaviour"],
+            [401] = ["common-auth-challenge"],
+            [403] = ["common-authz-forbid"],
+            [404] = []
+        },
+        ["OrchardMap_Search"] = new()
         {
             [400] = ["common-model-binding-query", "common-validation-behaviour"],
             [401] = ["common-auth-challenge"],
@@ -766,6 +774,32 @@ public class OpenApiDiskArtifactTests
                 ("OrchardMap.MinLatitude.OutOfRange", "validationErrorItem", "operation", null),
                 ("OrchardMap.MaxLongitude.OutOfRange", "validationErrorItem", "operation", null),
                 ("OrchardMap.MaxLatitude.OutOfRange", "validationErrorItem", "operation", null)
+            ],
+            [401] =
+            [
+                ("Auth.Unauthorized", "errorCode", "profile", null)
+            ],
+            [403] =
+            [
+                ("Auth.Forbidden", "errorCode", "profile", null)
+            ],
+            [404] =
+            [
+                ("MemberOrchard.NotFoundForOwner", "errorCode", "operation", "The authenticated Orchard Owner has no member orchard assigned.")
+            ]
+        },
+        ["OrchardMap_Search"] = new()
+        {
+            [400] =
+            [
+                ("Common.ValidationFailed", "errorCode", "profile", null),
+                ("Common.InvalidInputType", "validationErrorItem", "profile", null),
+                ("Common.InvalidInput", "validationErrorItem", "profile", null),
+                ("Common.Validation", "validationErrorItem", "profile", null),
+                ("OrchardMap.SearchTerm.Required", "validationErrorItem", "operation", null),
+                ("Common.SearchTerm.TooLong", "validationErrorItem", "operation", null),
+                ("OrchardMap.LifecycleStatuses.InvalidValue", "validationErrorItem", "operation", null),
+                ("OrchardMap.ObjectTypes.InvalidValue", "validationErrorItem", "operation", null)
             ],
             [401] =
             [

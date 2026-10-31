@@ -7,7 +7,7 @@ namespace HQSCare.Domain.UnitTests.Entities;
 [TestFixture]
 public class CrossCuttingEntityTests
 {
-    private static readonly DateTimeOffset Now = new(2026, 10, 20, 10, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset _now = new(2026, 10, 20, 10, 0, 0, TimeSpan.Zero);
 
     [Test]
     public void Attachment_Create_WithValidParameters_ShouldInitializeCorrectly()
@@ -28,7 +28,7 @@ public class CrossCuttingEntityTests
             fileSize: 1024,
             uploadedBy: uploadedBy,
             actorType: ActorType.User,
-            uploadedAt: Now);
+            uploadedAt: _now);
 
         // Assert
         Assert.Multiple(() =>
@@ -44,7 +44,7 @@ public class CrossCuttingEntityTests
             Assert.That(attachment.FileSize, Is.EqualTo(1024));
             Assert.That(attachment.UploadedBy, Is.EqualTo(uploadedBy));
             Assert.That(attachment.ActorType, Is.EqualTo(ActorType.User));
-            Assert.That(attachment.UploadedAt, Is.EqualTo(Now));
+            Assert.That(attachment.UploadedAt, Is.EqualTo(_now));
         });
     }
 
@@ -60,7 +60,7 @@ public class CrossCuttingEntityTests
             userId,
             "  InspectionCompleted  ",
             "  Đã hoàn thành kiểm tra thực địa  ",
-            Now,
+            _now,
             "MemberOrchard",
             orchardId);
 
@@ -74,7 +74,7 @@ public class CrossCuttingEntityTests
             Assert.That(notification.ReferenceRecordType, Is.EqualTo("MemberOrchard"));
             Assert.That(notification.ReferenceRecordId, Is.EqualTo(orchardId));
             Assert.That(notification.IsRead, Is.False);
-            Assert.That(notification.CreatedAt, Is.EqualTo(Now));
+            Assert.That(notification.CreatedAt, Is.EqualTo(_now));
         });
 
         // Act 2
@@ -102,7 +102,7 @@ public class CrossCuttingEntityTests
             reason: "  Kích hoạt vườn  ",
             changedBy: changedBy,
             actorType: ActorType.WorkerToken,
-            changedAt: Now);
+            changedAt: _now);
 
         // Assert
         Assert.Multiple(() =>
@@ -112,7 +112,7 @@ public class CrossCuttingEntityTests
             Assert.That(history.EntityId, Is.EqualTo(entityId));
             Assert.That(history.Action, Is.EqualTo("Update"));
             Assert.That(history.ActorType, Is.EqualTo(ActorType.WorkerToken));
-            Assert.That(history.ChangedAt, Is.EqualTo(Now));
+            Assert.That(history.ChangedAt, Is.EqualTo(_now));
             Assert.That(history.ChangedBy, Is.EqualTo(changedBy));
             Assert.That(history.OldValues, Is.EqualTo("{\"status\": \"Inactive\"}"));
             Assert.That(history.NewValues, Is.EqualTo("{\"status\": \"Active\"}"));

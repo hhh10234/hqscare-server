@@ -134,7 +134,7 @@ public class JsonOptionsConfigurationTests
         });
     }
 
-    private static readonly Regex Hex32Regex = new("^[0-9a-f]{32}$", RegexOptions.Compiled);
+    private static readonly Regex _hex32Regex = new("^[0-9a-f]{32}$", RegexOptions.Compiled);
 
     [Test]
     public void CustomizeProblemDetails_FallbackAndPreserveBehavior()
@@ -174,7 +174,7 @@ public class JsonOptionsConfigurationTests
 
         // 4. traceId is always assigned as 32 hex chars
         Assert.That(pd422.Extensions.TryGetValue("traceId", out var traceId), Is.True);
-        Assert.That(Hex32Regex.IsMatch(traceId?.ToString() ?? string.Empty), Is.True);
+        Assert.That(_hex32Regex.IsMatch(traceId?.ToString() ?? string.Empty), Is.True);
     }
 
     [Test]

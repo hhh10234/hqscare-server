@@ -6,7 +6,7 @@ namespace HQSCare.Api.IntegrationTests.Security;
 [TestFixture]
 public class StartupConfigurationValidationIntegrationTests
 {
-    private const string UnreachableDatabaseConnectionString =
+    private const string _unreachableDatabaseConnectionString =
         "Server=127.0.0.1,1;Database=HQSCareDb_IntegrationTests;Trusted_Connection=True;TrustServerCertificate=True;Connect Timeout=2";
 
     [TestCase("Auth:Tokens:AccessTokenMinutes", "0")]
@@ -72,7 +72,7 @@ public class StartupConfigurationValidationIntegrationTests
         using var customFactory = factory.WithWebHostBuilder(builder =>
         {
             builder.UseSetting(configKey, invalidValue);
-            builder.UseSetting("ConnectionStrings:DefaultConnection", UnreachableDatabaseConnectionString);
+            builder.UseSetting("ConnectionStrings:DefaultConnection", _unreachableDatabaseConnectionString);
         });
 
         var ex = Assert.Catch<Exception>(() =>
@@ -92,7 +92,7 @@ public class StartupConfigurationValidationIntegrationTests
         using var factory = new CustomWebApplicationFactory(jwtKey: string.Empty);
         using var customFactory = factory.WithWebHostBuilder(builder =>
         {
-            builder.UseSetting("ConnectionStrings:DefaultConnection", UnreachableDatabaseConnectionString);
+            builder.UseSetting("ConnectionStrings:DefaultConnection", _unreachableDatabaseConnectionString);
         });
 
         var ex = Assert.Catch<Exception>(() =>
@@ -159,7 +159,7 @@ public class StartupConfigurationValidationIntegrationTests
         using var customFactory = factory.WithWebHostBuilder(builder =>
         {
             builder.UseSetting(configKey, invalidValue);
-            builder.UseSetting("ConnectionStrings:DefaultConnection", UnreachableDatabaseConnectionString);
+            builder.UseSetting("ConnectionStrings:DefaultConnection", _unreachableDatabaseConnectionString);
         });
 
         var ex = Assert.Catch<Exception>(() =>
@@ -203,7 +203,7 @@ public class StartupConfigurationValidationIntegrationTests
         using var customFactory = factory.WithWebHostBuilder(builder =>
         {
             builder.UseSetting(configKey, invalidValue);
-            builder.UseSetting("ConnectionStrings:DefaultConnection", UnreachableDatabaseConnectionString);
+            builder.UseSetting("ConnectionStrings:DefaultConnection", _unreachableDatabaseConnectionString);
         });
 
         var ex = Assert.Catch<Exception>(() =>
@@ -255,7 +255,7 @@ public class StartupConfigurationValidationIntegrationTests
         using var customFactory = factory.WithWebHostBuilder(builder =>
         {
             builder.UseSetting("ForwardedHeaders:KnownProxies:0", invalidIp);
-            builder.UseSetting("ConnectionStrings:DefaultConnection", UnreachableDatabaseConnectionString);
+            builder.UseSetting("ConnectionStrings:DefaultConnection", _unreachableDatabaseConnectionString);
         });
 
         var ex = Assert.Catch<Exception>(() =>
@@ -306,7 +306,7 @@ public class StartupConfigurationValidationIntegrationTests
         using var customFactory = factory.WithWebHostBuilder(builder =>
         {
             builder.UseSetting("ForwardedHeaders:KnownProxies", "10.0.0.5");
-            builder.UseSetting("ConnectionStrings:DefaultConnection", UnreachableDatabaseConnectionString);
+            builder.UseSetting("ConnectionStrings:DefaultConnection", _unreachableDatabaseConnectionString);
         });
 
         var ex = Assert.Catch<Exception>(() =>

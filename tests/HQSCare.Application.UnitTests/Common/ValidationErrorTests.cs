@@ -7,7 +7,7 @@ namespace HQSCare.Application.UnitTests.Common;
 [TestFixture]
 public class ValidationErrorTests
 {
-    private static readonly string[] ExpectedFieldOrder = ["fieldA", "fieldB", "fieldC"];
+    private static readonly string[] _expectedFieldOrder = ["fieldA", "fieldB", "fieldC"];
 
     [Test]
     public void ValidationError_Should_Contain_Errors_And_ValidationErrors()
@@ -56,7 +56,7 @@ public class ValidationErrorTests
         Assert.Multiple(() =>
         {
             // Thứ tự field giữ như đầu vào: fieldA, fieldB, fieldC
-            Assert.That(validationError.Errors.Keys, Is.EqualTo(ExpectedFieldOrder));
+            Assert.That(validationError.Errors.Keys, Is.EqualTo(_expectedFieldOrder));
 
             // Hai item cùng field, cùng message -> errors[field] có đúng 1 message
             Assert.That(validationError.Errors["fieldA"], Has.Length.EqualTo(1));

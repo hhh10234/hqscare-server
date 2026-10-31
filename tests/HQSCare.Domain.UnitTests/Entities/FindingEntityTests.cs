@@ -9,12 +9,12 @@ namespace HQSCare.Domain.UnitTests.Entities;
 [TestFixture]
 public class FindingEntityTests
 {
-    private static readonly DateOnly Today = new(2026, 10, 25);
-    private static readonly GeometryFactory GeometryFactory = new(new PrecisionModel(), 4326);
+    private static readonly DateOnly _today = new(2026, 10, 25);
+    private static readonly GeometryFactory _geometryFactory = new(new PrecisionModel(), 4326);
 
     private static Polygon CreatePolygon(double x1, double y1, double x2, double y2)
     {
-        return GeometryFactory.CreatePolygon([
+        return _geometryFactory.CreatePolygon([
             new Coordinate(x1, y1),
             new Coordinate(x2, y1),
             new Coordinate(x2, y2),
@@ -31,7 +31,7 @@ public class FindingEntityTests
 
         var result = Finding.Create(
             orchardId,
-            Today,
+            _today,
             InspectionScope.Zone,
             description: "Phat hien sau bo la tren dien rong",
             notes: "Can chu y xu ly",
@@ -45,7 +45,7 @@ public class FindingEntityTests
         {
             Assert.That(finding.Id, Is.Not.EqualTo(Guid.Empty));
             Assert.That(finding.MemberOrchardId, Is.EqualTo(orchardId));
-            Assert.That(finding.RecordedDate, Is.EqualTo(Today));
+            Assert.That(finding.RecordedDate, Is.EqualTo(_today));
             Assert.That(finding.AffectedScope, Is.EqualTo(InspectionScope.Zone));
             Assert.That(finding.AffectedZoneId, Is.EqualTo(zone.Id));
             Assert.That(finding.Status, Is.EqualTo(FindingStatus.OpenMonitoring));
@@ -62,7 +62,7 @@ public class FindingEntityTests
 
         var result = Finding.Create(
             orchardId,
-            Today,
+            _today,
             InspectionScope.Zone,
             description: "   ",
             affectedZoneId: zoneId);
@@ -80,7 +80,7 @@ public class FindingEntityTests
 
         var result = Finding.Create(
             orchardA,
-            Today,
+            _today,
             InspectionScope.Zone,
             description: "Sau benh",
             affectedZoneId: zoneB.Id,
@@ -97,7 +97,7 @@ public class FindingEntityTests
         var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106, 10, 106.1, 10.1));
         var findingResult = Finding.Create(
             orchardId,
-            Today,
+            _today,
             InspectionScope.Zone,
             description: "Nam la",
             affectedZoneId: zone.Id,
@@ -113,26 +113,26 @@ public class FindingEntityTests
         Assert.That(finding.Status, Is.EqualTo(FindingStatus.UnderTreatment));
 
         // Add observation
-        var obsResult = finding.AddObservation(Today.AddDays(1), "Trieu chung giam sau khi phun thuoc");
+        var obsResult = finding.AddObservation(_today.AddDays(1), "Trieu chung giam sau khi phun thuoc");
         Assert.That(obsResult.IsSuccess, Is.True);
         Assert.That(finding.Observations, Has.Count.EqualTo(1));
 
         // Resolve
-        var resolveResult = finding.Resolve(Today.AddDays(2), "Da het hoan toan benh nam");
+        var resolveResult = finding.Resolve(_today.AddDays(2), "Da het hoan toan benh nam");
         Assert.That(resolveResult.IsSuccess, Is.True);
         Assert.Multiple(() =>
         {
             Assert.That(finding.Status, Is.EqualTo(FindingStatus.Resolved));
-            Assert.That(finding.ResolvedDate, Is.EqualTo(Today.AddDays(2)));
+            Assert.That(finding.ResolvedDate, Is.EqualTo(_today.AddDays(2)));
             Assert.That(finding.Observations, Has.Count.EqualTo(2));
         });
 
         // After resolved, further actions must fail
-        var secondResolve = finding.Resolve(Today.AddDays(3));
+        var secondResolve = finding.Resolve(_today.AddDays(3));
         Assert.That(secondResolve.IsFailure, Is.True);
         Assert.That(secondResolve.Error, Is.EqualTo(FindingErrors.AlreadyResolved));
 
-        var furtherObs = finding.AddObservation(Today.AddDays(3), "Them ghi chu");
+        var furtherObs = finding.AddObservation(_today.AddDays(3), "Them ghi chu");
         Assert.That(furtherObs.IsFailure, Is.True);
         Assert.That(furtherObs.Error, Is.EqualTo(FindingErrors.AlreadyResolved));
     }

@@ -9,8 +9,8 @@ namespace HQSCare.Domain.UnitTests.Entities;
 [TestFixture]
 public class MemberOrchardTests
 {
-    private static readonly GeometryFactory GeometryFactory = new(new PrecisionModel(), 4326);
-    private static readonly GeometryFactory Srid3857Factory = new(new PrecisionModel(), 3857);
+    private static readonly GeometryFactory _geometryFactory = new(new PrecisionModel(), 4326);
+    private static readonly GeometryFactory _srid3857Factory = new(new PrecisionModel(), 3857);
 
     [Test]
     public void MemberOrchard_Create_WithValidParameters_ShouldInitializeCorrectlyWithoutBoundary()
@@ -93,7 +93,7 @@ public class MemberOrchardTests
             new Coordinate(105.78, 10.04),
             new Coordinate(105.78, 10.03)
         };
-        var polygon = GeometryFactory.CreatePolygon(coordinates);
+        var polygon = _geometryFactory.CreatePolygon(coordinates);
 
         var result = orchard.UpdateBoundary(polygon);
 
@@ -116,7 +116,7 @@ public class MemberOrchardTests
             new Coordinate(105.78, 10.04),
             new Coordinate(105.78, 10.03)
         };
-        var polygon3857 = Srid3857Factory.CreatePolygon(coordinates);
+        var polygon3857 = _srid3857Factory.CreatePolygon(coordinates);
 
         var result = orchard.UpdateBoundary(polygon3857);
 

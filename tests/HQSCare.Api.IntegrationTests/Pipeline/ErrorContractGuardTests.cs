@@ -16,7 +16,7 @@ namespace HQSCare.Api.IntegrationTests.Pipeline;
 [TestFixture]
 public class ErrorContractGuardTests
 {
-    private static readonly Regex Hex32Regex = new("^[0-9a-f]{32}$", RegexOptions.Compiled);
+    private static readonly Regex _hex32Regex = new("^[0-9a-f]{32}$", RegexOptions.Compiled);
 
     private CustomWebApplicationFactory _factory = null!;
     private HttpClient _client = null!;
@@ -53,7 +53,7 @@ public class ErrorContractGuardTests
             Assert.That(root.GetProperty("type").GetString(), Is.EqualTo("https://datatracker.ietf.org/doc/html/rfc9457"));
             Assert.That(root.GetProperty("errorCode").GetString(), Is.EqualTo(expectedErrorCode));
             Assert.That(root.TryGetProperty("traceId", out var traceIdProp), Is.True);
-            Assert.That(Hex32Regex.IsMatch(traceIdProp.GetString() ?? string.Empty), Is.True, $"traceId '{traceIdProp.GetString()}' must be 32 hex chars");
+            Assert.That(_hex32Regex.IsMatch(traceIdProp.GetString() ?? string.Empty), Is.True, $"traceId '{traceIdProp.GetString()}' must be 32 hex chars");
         });
     }
 

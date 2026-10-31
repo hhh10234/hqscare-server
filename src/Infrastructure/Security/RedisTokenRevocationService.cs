@@ -14,7 +14,7 @@ internal sealed class RedisTokenRevocationService(
 {
     private int TtlSeconds => tokenOptions.Value.RefreshTokenDays * 24 * 60 * 60;
 
-    private const string MonotonicUpdateLuaScript = @"
+    private const string _monotonicUpdateLuaScript = @"
 local current = redis.call('GET', KEYS[1])
 if not current or tonumber(ARGV[1]) > tonumber(current) then
     redis.call('SET', KEYS[1], ARGV[1], 'EX', ARGV[2])
@@ -48,7 +48,7 @@ return 0";
         var cutoffUnixMs = revokedAt.ToUnixTimeMilliseconds();
 
         await db.ScriptEvaluateAsync(
-            MonotonicUpdateLuaScript,
+            _monotonicUpdateLuaScript,
             keys: [key],
             values: [cutoffUnixMs, TtlSeconds]);
     }

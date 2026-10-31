@@ -9,9 +9,9 @@ namespace HQSCare.Api.IntegrationTests.Endpoints;
 [TestFixture]
 public class OpenApiContractIntegrationTests
 {
-    private static readonly Regex OperationIdRegex = new("^[A-Za-z0-9]+_[A-Za-z0-9]+$", RegexOptions.Compiled);
+    private static readonly Regex _operationIdRegex = new("^[A-Za-z0-9]+_[A-Za-z0-9]+$", RegexOptions.Compiled);
 
-    private static readonly Dictionary<string, string> ExpectedOperationIds = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly Dictionary<string, string> _expectedOperationIds = new(StringComparer.OrdinalIgnoreCase)
     {
         ["get /api/account/me"] = "Account_GetMyProfile",
         ["put /api/account/me"] = "Account_UpdateProfile",
@@ -25,7 +25,10 @@ public class OpenApiContractIntegrationTests
         ["get /api/users"] = "Users_GetUsers",
         ["get /api/users/{id}"] = "Users_GetUserById",
         ["delete /api/users/{id}"] = "Users_DeleteUser",
-        ["put /api/users/{id}/status"] = "Users_UpdateStatus"
+        ["put /api/users/{id}/status"] = "Users_UpdateStatus",
+        ["post /api/plants/{id}/status-changes"] = "Plants_ChangeStatus",
+        ["post /api/plants/positions/{positionId}/replacements"] = "Plants_Replace",
+        ["get /api/orchardmap"] = "OrchardMap_GetMap"
     };
 
     private CustomWebApplicationFactory _factory = null!;
@@ -128,7 +131,7 @@ public class OpenApiContractIntegrationTests
         Assert.Multiple(() =>
         {
             Assert.That(violations, Is.Empty, "Request bodies must declare exactly application/json with valid schema and required: true");
-            Assert.That(count, Is.EqualTo(9), "Exactly 9 operations must declare requestBody per contract matrix");
+            Assert.That(count, Is.EqualTo(11), "Exactly 11 operations must declare requestBody per contract matrix");
         });
     }
 
@@ -142,7 +145,7 @@ public class OpenApiContractIntegrationTests
         Assert.Multiple(() =>
         {
             Assert.That(violations, Is.Empty, "2xx success responses with body must declare application/json, and empty responses must not declare content");
-            Assert.That(count, Is.EqualTo(6), "Exactly 6 operations must declare success response with body per contract matrix");
+            Assert.That(count, Is.EqualTo(8), "Exactly 8 operations must declare success response with body per contract matrix");
         });
     }
 
@@ -175,19 +178,19 @@ public class OpenApiContractIntegrationTests
                 Assert.That(operation.Value.TryGetProperty("operationId", out var opIdProp), Is.True, $"{key} must have operationId");
                 var opId = opIdProp.GetString();
                 Assert.That(string.IsNullOrEmpty(opId), Is.False, $"{key} operationId must not be empty");
-                Assert.That(OperationIdRegex.IsMatch(opId!), Is.True, $"operationId '{opId}' must match {{Controller}}_{{Action}}");
+                Assert.That(_operationIdRegex.IsMatch(opId!), Is.True, $"operationId '{opId}' must match {{Controller}}_{{Action}}");
                 actualOperationIds[key] = opId!;
             }
         }
 
-        Assert.That(actualOperationIds, Has.Count.EqualTo(ExpectedOperationIds.Count));
-        Assert.That(actualOperationIds.Values.Distinct().Count(), Is.EqualTo(ExpectedOperationIds.Count), "All operationIds must be unique across the API");
-        Assert.That(ExpectedOperationIds.Keys, Is.EquivalentTo(OpenApiContractValidator.ContractMatrix.Keys),
+        Assert.That(actualOperationIds, Has.Count.EqualTo(_expectedOperationIds.Count));
+        Assert.That(actualOperationIds.Values.Distinct().Count(), Is.EqualTo(_expectedOperationIds.Count), "All operationIds must be unique across the API");
+        Assert.That(_expectedOperationIds.Keys, Is.EquivalentTo(OpenApiContractValidator.ContractMatrix.Keys),
             "ExpectedOperationIds must match ContractMatrix keys exactly");
 
         Assert.Multiple(() =>
         {
-            foreach (var (key, expectedOpId) in ExpectedOperationIds)
+            foreach (var (key, expectedOpId) in _expectedOperationIds)
             {
                 Assert.That(actualOperationIds.TryGetValue(key, out var actualOpId), Is.True, $"Operation '{key}' must exist in openapi.json");
                 Assert.That(actualOpId, Is.EqualTo(expectedOpId), $"Operation '{key}' must have operationId '{expectedOpId}'");

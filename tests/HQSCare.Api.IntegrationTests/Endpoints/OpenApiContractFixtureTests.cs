@@ -6,14 +6,14 @@ namespace HQSCare.Api.IntegrationTests.Endpoints;
 [TestFixture]
 public class OpenApiContractFixtureTests
 {
-    private static readonly IReadOnlyDictionary<string, ExpectedOperationContract> FixtureMatrix =
+    private static readonly IReadOnlyDictionary<string, ExpectedOperationContract> _fixtureMatrix =
         new Dictionary<string, ExpectedOperationContract>(StringComparer.OrdinalIgnoreCase)
         {
             ["post /api/test/items"] = new("post", "/api/test/items", true, 201, true),
             ["put /api/test/items/{id}"] = new("put", "/api/test/items/{id}", false, 200, false),
         };
 
-    private const string ValidDocumentJson = """
+    private const string _validDocumentJson = """
         {
           "paths": {
             "/api/test/items": {
@@ -74,7 +74,7 @@ public class OpenApiContractFixtureTests
         }
         """;
 
-    private const string MissingErrorResponseContentJson = """
+    private const string _missingErrorResponseContentJson = """
         {
           "paths": {
             "/api/test/items": {
@@ -107,7 +107,7 @@ public class OpenApiContractFixtureTests
         }
         """;
 
-    private const string MissingRequestBodyJson = """
+    private const string _missingRequestBodyJson = """
         {
           "paths": {
             "/api/test/items": {
@@ -129,7 +129,7 @@ public class OpenApiContractFixtureTests
         }
         """;
 
-    private const string MissingSuccessBodyJson = """
+    private const string _missingSuccessBodyJson = """
         {
           "paths": {
             "/api/test/items": {
@@ -154,7 +154,7 @@ public class OpenApiContractFixtureTests
         }
         """;
 
-    private const string UnexpectedBodyOnEmpty200Json = """
+    private const string _unexpectedBodyOnEmpty200Json = """
         {
           "paths": {
             "/api/test/items/{id}": {
@@ -176,7 +176,7 @@ public class OpenApiContractFixtureTests
         }
         """;
 
-    private const string WrongErrorMediaTypeJson = """
+    private const string _wrongErrorMediaTypeJson = """
         {
           "paths": {
             "/api/test/items": {
@@ -197,7 +197,7 @@ public class OpenApiContractFixtureTests
         }
         """;
 
-    private const string MultipleErrorMediaTypesJson = """
+    private const string _multipleErrorMediaTypesJson = """
         {
           "paths": {
             "/api/test/items": {
@@ -221,7 +221,7 @@ public class OpenApiContractFixtureTests
         }
         """;
 
-    private const string MissingErrorSchemaJson = """
+    private const string _missingErrorSchemaJson = """
         {
           "paths": {
             "/api/test/items": {
@@ -241,7 +241,7 @@ public class OpenApiContractFixtureTests
         }
         """;
 
-    private const string WrongErrorSchemaRefJson = """
+    private const string _wrongErrorSchemaRefJson = """
         {
           "paths": {
             "/api/test/items": {
@@ -262,7 +262,7 @@ public class OpenApiContractFixtureTests
         }
         """;
 
-    private const string WrongRequestBodyMediaTypeJson = """
+    private const string _wrongRequestBodyMediaTypeJson = """
         {
           "paths": {
             "/api/test/items": {
@@ -281,7 +281,7 @@ public class OpenApiContractFixtureTests
         }
         """;
 
-    private const string MissingRequestBodySchemaJson = """
+    private const string _missingRequestBodySchemaJson = """
         {
           "paths": {
             "/api/test/items": {
@@ -299,7 +299,7 @@ public class OpenApiContractFixtureTests
         }
         """;
 
-    private const string WrongSuccessMediaTypeJson = """
+    private const string _wrongSuccessMediaTypeJson = """
         {
           "paths": {
             "/api/test/items": {
@@ -320,7 +320,7 @@ public class OpenApiContractFixtureTests
         }
         """;
 
-    private const string MissingSuccessSchemaJson = """
+    private const string _missingSuccessSchemaJson = """
         {
           "paths": {
             "/api/test/items": {
@@ -340,7 +340,7 @@ public class OpenApiContractFixtureTests
         }
         """;
 
-    private const string MissingExpectedSuccessStatusCodeJson = """
+    private const string _missingExpectedSuccessStatusCodeJson = """
         {
           "paths": {
             "/api/test/items": {
@@ -356,7 +356,7 @@ public class OpenApiContractFixtureTests
         }
         """;
 
-    private const string Unexpected204StatusCodeJson = """
+    private const string _unexpected204StatusCodeJson = """
         {
           "paths": {
             "/api/test/items/{id}": {
@@ -372,7 +372,7 @@ public class OpenApiContractFixtureTests
         }
         """;
 
-    private const string UnmappedOperationJson = """
+    private const string _unmappedOperationJson = """
         {
           "paths": {
             "/api/test/items": {
@@ -398,7 +398,7 @@ public class OpenApiContractFixtureTests
         }
         """;
 
-    private const string MissingOperationFromDocumentJson = """
+    private const string _missingOperationFromDocumentJson = """
         {
           "paths": {
             "/api/test/items": {
@@ -412,7 +412,7 @@ public class OpenApiContractFixtureTests
         }
         """;
 
-    private const string RequestBodyNotRequiredJson = """
+    private const string _requestBodyNotRequiredJson = """
         {
           "paths": {
             "/api/test/items": {
@@ -436,7 +436,7 @@ public class OpenApiContractFixtureTests
         }
         """;
 
-    private const string RequestBodyMultipleMediaTypesJson = """
+    private const string _requestBodyMultipleMediaTypesJson = """
         {
           "paths": {
             "/api/test/items": {
@@ -463,7 +463,7 @@ public class OpenApiContractFixtureTests
         }
         """;
 
-    private const string SuccessResponseMultipleMediaTypesJson = """
+    private const string _successResponseMultipleMediaTypesJson = """
         {
           "paths": {
             "/api/test/items": {
@@ -487,7 +487,7 @@ public class OpenApiContractFixtureTests
         }
         """;
 
-    private const string ForbiddenRequestBodyDeclaredJson = """
+    private const string _forbiddenRequestBodyDeclaredJson = """
         {
           "paths": {
             "/api/test/items/{id}": {
@@ -511,7 +511,7 @@ public class OpenApiContractFixtureTests
         }
         """;
 
-    private const string RequestBodyLacksContentObjectJson = """
+    private const string _requestBodyLacksContentObjectJson = """
         {
           "paths": {
             "/api/test/items": {
@@ -530,7 +530,7 @@ public class OpenApiContractFixtureTests
         }
         """;
 
-    private const string ErrorResponseSchemaLacksRefJson = """
+    private const string _errorResponseSchemaLacksRefJson = """
         {
           "paths": {
             "/api/test/items": {
@@ -553,7 +553,7 @@ public class OpenApiContractFixtureTests
         }
         """;
 
-    private const string OperationLacksResponsesObjectJson = """
+    private const string _operationLacksResponsesObjectJson = """
         {
           "paths": {
             "/api/test/items": {
@@ -565,7 +565,7 @@ public class OpenApiContractFixtureTests
         }
         """;
 
-    private const string Error5xxResponseLacksContentJson = """
+    private const string _error5xxResponseLacksContentJson = """
         {
           "paths": {
             "/api/test/items": {
@@ -584,12 +584,12 @@ public class OpenApiContractFixtureTests
     [Test]
     public void Validator_WhenValidDocument_ShouldReportZeroViolations()
     {
-        using var doc = JsonDocument.Parse(ValidDocumentJson);
-        var operations = OpenApiContractValidator.GetOperationViolations(doc.RootElement, FixtureMatrix);
-        var statusCodes = OpenApiContractValidator.GetSuccessStatusCodeViolations(doc.RootElement, FixtureMatrix);
+        using var doc = JsonDocument.Parse(_validDocumentJson);
+        var operations = OpenApiContractValidator.GetOperationViolations(doc.RootElement, _fixtureMatrix);
+        var statusCodes = OpenApiContractValidator.GetSuccessStatusCodeViolations(doc.RootElement, _fixtureMatrix);
         var errors = OpenApiContractValidator.GetErrorResponseViolations(doc.RootElement);
-        var requestBodies = OpenApiContractValidator.GetRequestBodyViolations(doc.RootElement, FixtureMatrix);
-        var successResponses = OpenApiContractValidator.GetSuccessResponseViolations(doc.RootElement, FixtureMatrix);
+        var requestBodies = OpenApiContractValidator.GetRequestBodyViolations(doc.RootElement, _fixtureMatrix);
+        var successResponses = OpenApiContractValidator.GetSuccessResponseViolations(doc.RootElement, _fixtureMatrix);
 
         Assert.Multiple(() =>
         {
@@ -606,7 +606,7 @@ public class OpenApiContractFixtureTests
     [Test]
     public void Validator_WhenErrorResponseLacksContent_ShouldReportExactViolation()
     {
-        using var doc = JsonDocument.Parse(MissingErrorResponseContentJson);
+        using var doc = JsonDocument.Parse(_missingErrorResponseContentJson);
         var violations = OpenApiContractValidator.GetErrorResponseViolations(doc.RootElement);
 
         Assert.That(violations, Has.Count.EqualTo(1));
@@ -616,8 +616,8 @@ public class OpenApiContractFixtureTests
     [Test]
     public void Validator_WhenRequestBodyIsMissing_ShouldReportExactViolation()
     {
-        using var doc = JsonDocument.Parse(MissingRequestBodyJson);
-        var violations = OpenApiContractValidator.GetRequestBodyViolations(doc.RootElement, FixtureMatrix);
+        using var doc = JsonDocument.Parse(_missingRequestBodyJson);
+        var violations = OpenApiContractValidator.GetRequestBodyViolations(doc.RootElement, _fixtureMatrix);
 
         Assert.That(violations, Has.Count.EqualTo(1));
         Assert.That(violations[0], Is.EqualTo("/api/test/items post: requestBody is required by contract matrix but missing."));
@@ -626,8 +626,8 @@ public class OpenApiContractFixtureTests
     [Test]
     public void Validator_WhenSuccessResponseLacksContent_ShouldReportExactViolation()
     {
-        using var doc = JsonDocument.Parse(MissingSuccessBodyJson);
-        var violations = OpenApiContractValidator.GetSuccessResponseViolations(doc.RootElement, FixtureMatrix);
+        using var doc = JsonDocument.Parse(_missingSuccessBodyJson);
+        var violations = OpenApiContractValidator.GetSuccessResponseViolations(doc.RootElement, _fixtureMatrix);
 
         Assert.That(violations, Has.Count.EqualTo(1));
         Assert.That(violations[0], Is.EqualTo("/api/test/items post response 201: must declare content object."));
@@ -636,8 +636,8 @@ public class OpenApiContractFixtureTests
     [Test]
     public void Validator_WhenEmptySuccessResponseHasContent_ShouldReportExactViolation()
     {
-        using var doc = JsonDocument.Parse(UnexpectedBodyOnEmpty200Json);
-        var violations = OpenApiContractValidator.GetSuccessResponseViolations(doc.RootElement, FixtureMatrix);
+        using var doc = JsonDocument.Parse(_unexpectedBodyOnEmpty200Json);
+        var violations = OpenApiContractValidator.GetSuccessResponseViolations(doc.RootElement, _fixtureMatrix);
 
         Assert.That(violations, Has.Count.EqualTo(1));
         Assert.That(violations[0], Is.EqualTo("/api/test/items/{id} put response 200: must not declare content (expected empty body per contract)."));
@@ -648,7 +648,7 @@ public class OpenApiContractFixtureTests
     [Test]
     public void Validator_WhenErrorResponseHasWrongMediaType_ShouldReportExactViolation()
     {
-        using var doc = JsonDocument.Parse(WrongErrorMediaTypeJson);
+        using var doc = JsonDocument.Parse(_wrongErrorMediaTypeJson);
         var violations = OpenApiContractValidator.GetErrorResponseViolations(doc.RootElement);
 
         Assert.That(violations, Has.Count.EqualTo(1));
@@ -658,7 +658,7 @@ public class OpenApiContractFixtureTests
     [Test]
     public void Validator_WhenErrorResponseHasMultipleMediaTypes_ShouldReportExactViolation()
     {
-        using var doc = JsonDocument.Parse(MultipleErrorMediaTypesJson);
+        using var doc = JsonDocument.Parse(_multipleErrorMediaTypesJson);
         var violations = OpenApiContractValidator.GetErrorResponseViolations(doc.RootElement);
 
         Assert.That(violations, Has.Count.EqualTo(1));
@@ -668,7 +668,7 @@ public class OpenApiContractFixtureTests
     [Test]
     public void Validator_WhenErrorResponseLacksSchema_ShouldReportExactViolation()
     {
-        using var doc = JsonDocument.Parse(MissingErrorSchemaJson);
+        using var doc = JsonDocument.Parse(_missingErrorSchemaJson);
         var violations = OpenApiContractValidator.GetErrorResponseViolations(doc.RootElement);
 
         Assert.That(violations, Has.Count.EqualTo(1));
@@ -678,7 +678,7 @@ public class OpenApiContractFixtureTests
     [Test]
     public void Validator_WhenErrorResponseHasWrongSchemaRef_ShouldReportExactViolation()
     {
-        using var doc = JsonDocument.Parse(WrongErrorSchemaRefJson);
+        using var doc = JsonDocument.Parse(_wrongErrorSchemaRefJson);
         var violations = OpenApiContractValidator.GetErrorResponseViolations(doc.RootElement);
 
         Assert.That(violations, Has.Count.EqualTo(1));
@@ -688,8 +688,8 @@ public class OpenApiContractFixtureTests
     [Test]
     public void Validator_WhenRequestBodyHasWrongMediaType_ShouldReportExactViolation()
     {
-        using var doc = JsonDocument.Parse(WrongRequestBodyMediaTypeJson);
-        var violations = OpenApiContractValidator.GetRequestBodyViolations(doc.RootElement, FixtureMatrix);
+        using var doc = JsonDocument.Parse(_wrongRequestBodyMediaTypeJson);
+        var violations = OpenApiContractValidator.GetRequestBodyViolations(doc.RootElement, _fixtureMatrix);
 
         Assert.That(violations, Has.Count.EqualTo(1));
         Assert.That(violations[0], Is.EqualTo("/api/test/items post requestBody media type must be application/json"));
@@ -698,8 +698,8 @@ public class OpenApiContractFixtureTests
     [Test]
     public void Validator_WhenRequestBodyLacksSchema_ShouldReportExactViolation()
     {
-        using var doc = JsonDocument.Parse(MissingRequestBodySchemaJson);
-        var violations = OpenApiContractValidator.GetRequestBodyViolations(doc.RootElement, FixtureMatrix);
+        using var doc = JsonDocument.Parse(_missingRequestBodySchemaJson);
+        var violations = OpenApiContractValidator.GetRequestBodyViolations(doc.RootElement, _fixtureMatrix);
 
         Assert.That(violations, Has.Count.EqualTo(1));
         Assert.That(violations[0], Is.EqualTo("/api/test/items post requestBody must declare schema"));
@@ -708,8 +708,8 @@ public class OpenApiContractFixtureTests
     [Test]
     public void Validator_WhenSuccessResponseHasWrongMediaType_ShouldReportExactViolation()
     {
-        using var doc = JsonDocument.Parse(WrongSuccessMediaTypeJson);
-        var violations = OpenApiContractValidator.GetSuccessResponseViolations(doc.RootElement, FixtureMatrix);
+        using var doc = JsonDocument.Parse(_wrongSuccessMediaTypeJson);
+        var violations = OpenApiContractValidator.GetSuccessResponseViolations(doc.RootElement, _fixtureMatrix);
 
         Assert.That(violations, Has.Count.EqualTo(1));
         Assert.That(violations[0], Is.EqualTo("/api/test/items post response 201 media type must be application/json"));
@@ -718,8 +718,8 @@ public class OpenApiContractFixtureTests
     [Test]
     public void Validator_WhenSuccessResponseLacksSchema_ShouldReportExactViolation()
     {
-        using var doc = JsonDocument.Parse(MissingSuccessSchemaJson);
-        var violations = OpenApiContractValidator.GetSuccessResponseViolations(doc.RootElement, FixtureMatrix);
+        using var doc = JsonDocument.Parse(_missingSuccessSchemaJson);
+        var violations = OpenApiContractValidator.GetSuccessResponseViolations(doc.RootElement, _fixtureMatrix);
 
         Assert.That(violations, Has.Count.EqualTo(1));
         Assert.That(violations[0], Is.EqualTo("/api/test/items post response 201 must declare schema"));
@@ -730,8 +730,8 @@ public class OpenApiContractFixtureTests
     [Test]
     public void Validator_WhenSuccessStatusCodeDoesNotMatchMatrix_ShouldReportExactViolation()
     {
-        using var doc = JsonDocument.Parse(MissingExpectedSuccessStatusCodeJson);
-        var violations = OpenApiContractValidator.GetSuccessStatusCodeViolations(doc.RootElement, FixtureMatrix);
+        using var doc = JsonDocument.Parse(_missingExpectedSuccessStatusCodeJson);
+        var violations = OpenApiContractValidator.GetSuccessStatusCodeViolations(doc.RootElement, _fixtureMatrix);
 
         Assert.That(violations, Has.Count.EqualTo(2));
         Assert.That(violations[0], Is.EqualTo("post /api/test/items: missing expected success response HTTP 201."));
@@ -741,8 +741,8 @@ public class OpenApiContractFixtureTests
     [Test]
     public void Validator_WhenUnexpected204IsDeclared_ShouldReportExactViolation()
     {
-        using var doc = JsonDocument.Parse(Unexpected204StatusCodeJson);
-        var violations = OpenApiContractValidator.GetSuccessStatusCodeViolations(doc.RootElement, FixtureMatrix);
+        using var doc = JsonDocument.Parse(_unexpected204StatusCodeJson);
+        var violations = OpenApiContractValidator.GetSuccessStatusCodeViolations(doc.RootElement, _fixtureMatrix);
 
         Assert.That(violations, Has.Count.EqualTo(2));
         Assert.That(violations[0], Is.EqualTo("put /api/test/items/{id}: missing expected success response HTTP 200."));
@@ -752,8 +752,8 @@ public class OpenApiContractFixtureTests
     [Test]
     public void Validator_WhenOperationNotMappedInMatrix_ShouldReportExactViolation()
     {
-        using var doc = JsonDocument.Parse(UnmappedOperationJson);
-        var violations = OpenApiContractValidator.GetOperationViolations(doc.RootElement, FixtureMatrix);
+        using var doc = JsonDocument.Parse(_unmappedOperationJson);
+        var violations = OpenApiContractValidator.GetOperationViolations(doc.RootElement, _fixtureMatrix);
 
         Assert.That(violations, Has.Count.EqualTo(1));
         Assert.That(violations[0], Is.EqualTo("delete /api/test/items/{id}: exists in OpenAPI document but is missing from contract matrix."));
@@ -762,8 +762,8 @@ public class OpenApiContractFixtureTests
     [Test]
     public void Validator_WhenMatrixOperationMissingFromDocument_ShouldReportExactViolation()
     {
-        using var doc = JsonDocument.Parse(MissingOperationFromDocumentJson);
-        var violations = OpenApiContractValidator.GetOperationViolations(doc.RootElement, FixtureMatrix);
+        using var doc = JsonDocument.Parse(_missingOperationFromDocumentJson);
+        var violations = OpenApiContractValidator.GetOperationViolations(doc.RootElement, _fixtureMatrix);
 
         Assert.That(violations, Has.Count.EqualTo(1));
         Assert.That(violations[0], Is.EqualTo("put /api/test/items/{id}: defined in contract matrix but missing from OpenAPI document."));
@@ -772,8 +772,8 @@ public class OpenApiContractFixtureTests
     [Test]
     public void Validator_WhenRequestBodyLacksRequiredTrue_ShouldReportExactViolation()
     {
-        using var doc = JsonDocument.Parse(RequestBodyNotRequiredJson);
-        var violations = OpenApiContractValidator.GetRequestBodyViolations(doc.RootElement, FixtureMatrix);
+        using var doc = JsonDocument.Parse(_requestBodyNotRequiredJson);
+        var violations = OpenApiContractValidator.GetRequestBodyViolations(doc.RootElement, _fixtureMatrix);
 
         Assert.That(violations, Has.Count.EqualTo(1));
         Assert.That(violations[0], Is.EqualTo("/api/test/items post: requestBody must have 'required: true'."));
@@ -784,8 +784,8 @@ public class OpenApiContractFixtureTests
     [Test]
     public void Validator_WhenRequestBodyHasMultipleMediaTypes_ShouldReportExactViolation()
     {
-        using var doc = JsonDocument.Parse(RequestBodyMultipleMediaTypesJson);
-        var violations = OpenApiContractValidator.GetRequestBodyViolations(doc.RootElement, FixtureMatrix);
+        using var doc = JsonDocument.Parse(_requestBodyMultipleMediaTypesJson);
+        var violations = OpenApiContractValidator.GetRequestBodyViolations(doc.RootElement, _fixtureMatrix);
 
         Assert.That(violations, Has.Count.EqualTo(1));
         Assert.That(violations[0], Is.EqualTo("/api/test/items post requestBody must declare exactly 1 media type"));
@@ -794,8 +794,8 @@ public class OpenApiContractFixtureTests
     [Test]
     public void Validator_WhenSuccessResponseHasMultipleMediaTypes_ShouldReportExactViolation()
     {
-        using var doc = JsonDocument.Parse(SuccessResponseMultipleMediaTypesJson);
-        var violations = OpenApiContractValidator.GetSuccessResponseViolations(doc.RootElement, FixtureMatrix);
+        using var doc = JsonDocument.Parse(_successResponseMultipleMediaTypesJson);
+        var violations = OpenApiContractValidator.GetSuccessResponseViolations(doc.RootElement, _fixtureMatrix);
 
         Assert.That(violations, Has.Count.EqualTo(1));
         Assert.That(violations[0], Is.EqualTo("/api/test/items post response 201 must declare exactly 1 media type"));
@@ -804,8 +804,8 @@ public class OpenApiContractFixtureTests
     [Test]
     public void Validator_WhenForbiddenRequestBodyIsDeclared_ShouldReportExactViolation()
     {
-        using var doc = JsonDocument.Parse(ForbiddenRequestBodyDeclaredJson);
-        var violations = OpenApiContractValidator.GetRequestBodyViolations(doc.RootElement, FixtureMatrix);
+        using var doc = JsonDocument.Parse(_forbiddenRequestBodyDeclaredJson);
+        var violations = OpenApiContractValidator.GetRequestBodyViolations(doc.RootElement, _fixtureMatrix);
 
         Assert.That(violations, Has.Count.EqualTo(1));
         Assert.That(violations[0], Is.EqualTo("/api/test/items/{id} put: requestBody must not be declared (contract specifies no request body)."));
@@ -814,8 +814,8 @@ public class OpenApiContractFixtureTests
     [Test]
     public void Validator_WhenRequestBodyLacksContent_ShouldReportExactViolation()
     {
-        using var doc = JsonDocument.Parse(RequestBodyLacksContentObjectJson);
-        var violations = OpenApiContractValidator.GetRequestBodyViolations(doc.RootElement, FixtureMatrix);
+        using var doc = JsonDocument.Parse(_requestBodyLacksContentObjectJson);
+        var violations = OpenApiContractValidator.GetRequestBodyViolations(doc.RootElement, _fixtureMatrix);
 
         Assert.That(violations, Has.Count.EqualTo(1));
         Assert.That(violations[0], Is.EqualTo("/api/test/items post requestBody: must declare content object."));
@@ -824,7 +824,7 @@ public class OpenApiContractFixtureTests
     [Test]
     public void Validator_WhenErrorResponseSchemaLacksRef_ShouldReportExactViolation()
     {
-        using var doc = JsonDocument.Parse(ErrorResponseSchemaLacksRefJson);
+        using var doc = JsonDocument.Parse(_errorResponseSchemaLacksRefJson);
         var violations = OpenApiContractValidator.GetErrorResponseViolations(doc.RootElement);
 
         Assert.That(violations, Has.Count.EqualTo(1));
@@ -834,8 +834,8 @@ public class OpenApiContractFixtureTests
     [Test]
     public void Validator_WhenOperationLacksResponsesObject_ShouldReportExactViolation()
     {
-        using var doc = JsonDocument.Parse(OperationLacksResponsesObjectJson);
-        var violations = OpenApiContractValidator.GetSuccessStatusCodeViolations(doc.RootElement, FixtureMatrix);
+        using var doc = JsonDocument.Parse(_operationLacksResponsesObjectJson);
+        var violations = OpenApiContractValidator.GetSuccessStatusCodeViolations(doc.RootElement, _fixtureMatrix);
 
         Assert.That(violations, Has.Count.EqualTo(1));
         Assert.That(violations[0], Is.EqualTo("post /api/test/items: operation must declare 'responses' object."));
@@ -844,7 +844,7 @@ public class OpenApiContractFixtureTests
     [Test]
     public void Validator_When5xxResponseLacksContent_ShouldReportExactViolation()
     {
-        using var doc = JsonDocument.Parse(Error5xxResponseLacksContentJson);
+        using var doc = JsonDocument.Parse(_error5xxResponseLacksContentJson);
         var violations = OpenApiContractValidator.GetErrorResponseViolations(doc.RootElement);
 
         Assert.That(violations, Has.Count.EqualTo(1));

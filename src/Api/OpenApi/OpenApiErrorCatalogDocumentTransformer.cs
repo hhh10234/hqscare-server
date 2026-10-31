@@ -7,7 +7,7 @@ namespace HQSCare.Api.OpenApi;
 
 internal sealed class OpenApiErrorCatalogDocumentTransformer : IOpenApiDocumentTransformer
 {
-    private static readonly JsonSerializerOptions SerializerOptions = new()
+    private static readonly JsonSerializerOptions _serializerOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         WriteIndented = false
@@ -28,7 +28,7 @@ internal sealed class OpenApiErrorCatalogDocumentTransformer : IOpenApiDocumentT
             profiles = allProfiles
         };
 
-        var jsonString = JsonSerializer.Serialize(rootCatalog, SerializerOptions);
+        var jsonString = JsonSerializer.Serialize(rootCatalog, _serializerOptions);
 
         var jsonNode = JsonNode.Parse(jsonString);
         if (jsonNode != null)

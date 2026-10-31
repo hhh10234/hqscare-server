@@ -77,4 +77,22 @@ public static class MemberOrchardErrors
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error InvalidOwnerId =
         Error.Validation("MemberOrchard.InvalidOwnerId", "Owner identifier cannot be empty.");
+
+    [ErrorMetadata(
+        Description = "The member orchard is inactive.",
+        Conditions = "The orchard owning the target record has Status = Inactive.",
+        Distinctions = "Inactive orchards are read-only for operational changes (decided 2026-10-29).",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error OrchardInactive =
+        Error.Conflict("MemberOrchard.OrchardInactive", "The member orchard is inactive; its operational data cannot be changed.");
+
+    [ErrorMetadata(
+        Description = "No member orchard is assigned to the current owner.",
+        Conditions = "The authenticated Orchard Owner is not the owner of any member orchard.",
+        Distinctions = "Distinct from MemberOrchard.NotFound (a requested orchard ID does not exist); used where the orchard is derived from the caller.",
+        DefaultHttpStatus = 404,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error NotFoundForOwner =
+        Error.NotFound("MemberOrchard.NotFoundForOwner", "No member orchard is assigned to the current owner.");
 }

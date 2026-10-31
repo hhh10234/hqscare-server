@@ -10,11 +10,11 @@ namespace HQSCare.Api.IntegrationTests.Security;
 [TestFixture]
 public class PasswordResetGenerationInvariantTests
 {
-    private static readonly string ConnectionString = CustomWebApplicationFactory.GetIntegrationConnectionString();
+    private static readonly string _connectionString = CustomWebApplicationFactory.GetIntegrationConnectionString();
     private ConnectionMultiplexer? _redisMultiplexer;
     private IDatabase _redisDb = null!;
 
-    private const string ActivateLuaScript = @"
+    private const string _activateLuaScript = @"
 local pendingKey = KEYS[1]
 local activeKey = KEYS[2]
 local reqGen = tonumber(ARGV[1])
@@ -47,9 +47,9 @@ return 1";
     [OneTimeSetUp]
     public async Task OneTimeSetUpAsync()
     {
-        CustomWebApplicationFactory.AssertSafeIntegrationTestDatabase(ConnectionString);
+        CustomWebApplicationFactory.AssertSafeIntegrationTestDatabase(_connectionString);
 
-        await using var connection = new SqlConnection(ConnectionString);
+        await using var connection = new SqlConnection(_connectionString);
         await connection.OpenAsync();
 
         const string createTablesSql = @"
@@ -84,7 +84,7 @@ CREATE TABLE Test_PasswordResetJobs (
     {
         try
         {
-            await using var connection = new SqlConnection(ConnectionString);
+            await using var connection = new SqlConnection(_connectionString);
             await connection.OpenAsync();
             const string dropTablesSql = @"
 IF OBJECT_ID('Test_PasswordResetJobs', 'U') IS NOT NULL DROP TABLE Test_PasswordResetJobs;
@@ -125,7 +125,7 @@ IF OBJECT_ID('Test_PasswordResetCoordinations', 'U') IS NOT NULL DROP TABLE Test
         Guid? forcedJobId = null,
         CancellationToken cancellationToken = default)
     {
-        await using var connection = new SqlConnection(ConnectionString);
+        await using var connection = new SqlConnection(_connectionString);
         await connection.OpenAsync(cancellationToken);
 
         const string getSpidSql = "SELECT @@SPID;";
@@ -189,7 +189,7 @@ VALUES (@JobId, @UserId, @Generation, 0, 0, NULL, NULL);";
         DateTimeOffset now,
         CancellationToken cancellationToken = default)
     {
-        await using var connection = new SqlConnection(ConnectionString);
+        await using var connection = new SqlConnection(_connectionString);
         await connection.OpenAsync(cancellationToken);
 
         const string claimSql = @"
@@ -236,7 +236,7 @@ WHERE Id = @JobId AND (Status = 0 OR (Status = 1 AND LeaseExpiresAtUtc < @Now));
         bool failSqlAfterRedis = false,
         CancellationToken cancellationToken = default)
     {
-        await using var connection = new SqlConnection(ConnectionString);
+        await using var connection = new SqlConnection(_connectionString);
         await connection.OpenAsync(cancellationToken);
 
         const string getSpidSql = "SELECT @@SPID;";
@@ -329,7 +329,7 @@ WHERE Id = @JobId;";
             var activeKey = GetActiveKey(prefix, userId);
 
             var redisResult = (int)await _redisDb.ScriptEvaluateAsync(
-                ActivateLuaScript,
+                _activateLuaScript,
                 [pendingKey, activeKey],
                 [generation, attemptNumber, 600]);
 
@@ -510,7 +510,7 @@ WHERE Id = @JobId AND Generation = @Generation AND AttemptNumber = @AttemptNumbe
         var isBlockedByWorkerLock = false;
         string? observedWaitType = null;
 
-        await using (var monitorConn = new SqlConnection(ConnectionString))
+        await using (var monitorConn = new SqlConnection(_connectionString))
         {
             await monitorConn.OpenAsync(cts.Token);
 
@@ -612,7 +612,7 @@ WHERE w.blocking_session_id = @workerSpid;";
             Assert.That(errorMessage, Does.Contain("PRIMARY KEY").IgnoreCase.Or.Contain("duplicate key").IgnoreCase);
         });
 
-        await using var connection = new SqlConnection(ConnectionString);
+        await using var connection = new SqlConnection(_connectionString);
         await connection.OpenAsync();
 
         const string queryCoordination = "SELECT LatestCommittedGeneration FROM Test_PasswordResetCoordinations WHERE UserId = @UserId";
@@ -727,7 +727,7 @@ WHERE w.blocking_session_id = @workerSpid;";
         });
 
         // Verify SQL job status is NOT activated (remains Claimed = 1)
-        await using var connection = new SqlConnection(ConnectionString);
+        await using var connection = new SqlConnection(_connectionString);
         await connection.OpenAsync();
 
         const string queryStatus = "SELECT Status FROM Test_PasswordResetJobs WHERE Id = @JobId";
@@ -781,7 +781,7 @@ WHERE w.blocking_session_id = @workerSpid;";
         });
 
         // 1. Verify SQL state: job transaction rolled back and remains Claimed (1), NOT Activated (2)
-        await using var connection = new SqlConnection(ConnectionString);
+        await using var connection = new SqlConnection(_connectionString);
         await connection.OpenAsync();
 
         const string querySql = "SELECT Status FROM Test_PasswordResetJobs WHERE Id = @JobId;";

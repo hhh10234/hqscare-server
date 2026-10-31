@@ -16,7 +16,7 @@ internal sealed class RedisLoginAttemptService(
 {
     public int LockoutMinutes => lockoutOptions.Value.LockoutMinutes;
 
-    private const string RecordFailureLuaScript = @"
+    private const string _recordFailureLuaScript = @"
 local existingLockout = redis.call('GET', KEYS[2])
 if existingLockout then
     return {2, existingLockout}
@@ -60,7 +60,7 @@ return {0}";
         var lockoutEndUnixMs = lockoutEnd.ToUnixTimeMilliseconds();
 
         var result = await db.ScriptEvaluateAsync(
-            RecordFailureLuaScript,
+            _recordFailureLuaScript,
             keys: [failKey, lockoutKey],
             values: [
                 options.MaxFailedAttempts,

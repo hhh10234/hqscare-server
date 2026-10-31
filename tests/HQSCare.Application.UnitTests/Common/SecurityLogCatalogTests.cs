@@ -8,7 +8,7 @@ namespace HQSCare.Application.UnitTests.Common;
 [TestFixture]
 public class SecurityLogCatalogTests
 {
-    private static readonly (string EventName, int EventId, LogLevel Level)[] ExpectedEvents =
+    private static readonly (string EventName, int EventId, LogLevel Level)[] _expectedEvents =
     [
         ("LoginFailed", 9001, LogLevel.Warning),
         ("LoginLockedOut", 9002, LogLevel.Warning),
@@ -38,8 +38,8 @@ public class SecurityLogCatalogTests
             .Where(x => x.Attr is not null)
             .ToList();
 
-        Assert.That(methods, Has.Count.EqualTo(ExpectedEvents.Length),
-            $"Catalog must contain exactly {ExpectedEvents.Length} [LoggerMessage] methods.");
+        Assert.That(methods, Has.Count.EqualTo(_expectedEvents.Length),
+            $"Catalog must contain exactly {_expectedEvents.Length} [LoggerMessage] methods.");
 
         var discoveredEvents = methods.Select(x => (x.Attr!.EventName ?? x.Method.Name, x.Attr!.EventId, x.Attr!.Level)).ToList();
 
@@ -59,7 +59,7 @@ public class SecurityLogCatalogTests
         Assert.That(duplicateNames, Is.Empty, "All EventNames in SecurityLogMessages must be unique.");
 
         // Match expected metadata
-        foreach (var expected in ExpectedEvents)
+        foreach (var expected in _expectedEvents)
         {
             var match = discoveredEvents.FirstOrDefault(x => x.Item1 == expected.EventName);
             Assert.That(match, Is.Not.EqualTo(default((string, int, LogLevel))),

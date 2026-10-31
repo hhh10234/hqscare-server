@@ -12,13 +12,13 @@ internal sealed class RedisPasswordResetCodeService(
     IOptions<RedisOptions> redisOptions)
     : IPasswordResetCodeService
 {
-    private const int CooldownSeconds = 60;
-    private const int PendingTtlSeconds = 900;
-    private const int ActiveTtlSeconds = 600;
-    private const int LastActivatedTtlSeconds = 900;
-    private const int MaxFailedAttempts = 5;
+    private const int _cooldownSeconds = 60;
+    private const int _pendingTtlSeconds = 900;
+    private const int _activeTtlSeconds = 600;
+    private const int _lastActivatedTtlSeconds = 900;
+    private const int _maxFailedAttempts = 5;
 
-    private const string SetPendingCodeLuaScript = @"
+    private const string _setPendingCodeLuaScript = @"
 local existingGen = redis.call('HGET', KEYS[1], 'generation')
 local existingAtt = redis.call('HGET', KEYS[1], 'attempt')
 local newGen = tonumber(ARGV[1])
@@ -46,7 +46,7 @@ redis.call('HSET', KEYS[1], 'generation', ARGV[1], 'attempt', ARGV[2], 'codeHash
 redis.call('EXPIRE', KEYS[1], tonumber(ARGV[4]))
 return 1";
 
-    private const string ActivateCodeLuaScript = @"
+    private const string _activateCodeLuaScript = @"
 local pendingGen = redis.call('HGET', KEYS[1], 'generation')
 local pendingAttempt = redis.call('HGET', KEYS[1], 'attempt')
 local codeHash = redis.call('HGET', KEYS[1], 'codeHash')
@@ -69,7 +69,7 @@ redis.call('DEL', KEYS[1])
 redis.call('SET', KEYS[3], ARGV[1], 'EX', tonumber(ARGV[4]))
 return 1";
 
-    private const string ClearPendingLuaScript = @"
+    private const string _clearPendingLuaScript = @"
 local gen = redis.call('HGET', KEYS[1], 'generation')
 local att = redis.call('HGET', KEYS[1], 'attempt')
 if gen == ARGV[1] and att == ARGV[2] then
@@ -78,7 +78,7 @@ if gen == ARGV[1] and att == ARGV[2] then
 end
 return 0";
 
-    private const string VerifyAndConsumeLuaScript = @"
+    private const string _verifyAndConsumeLuaScript = @"
 local currentHash = redis.call('HGET', KEYS[1], 'codeHash')
 if not currentHash then
     return 0
@@ -97,7 +97,7 @@ else
     end
 end";
 
-    private const string IsGenerationActiveOrConsumedLuaScript = @"
+    private const string _isGenerationActiveOrConsumedLuaScript = @"
 local lastAct = redis.call('GET', KEYS[2])
 if lastAct and tonumber(lastAct) >= tonumber(ARGV[1]) then
     return 1
@@ -114,7 +114,7 @@ return 0";
     {
         var db = multiplexer.GetDatabase();
         var key = GetCooldownKey(normalizedEmail);
-        return await db.StringSetAsync(key, "1", TimeSpan.FromSeconds(CooldownSeconds), When.NotExists);
+        return await db.StringSetAsync(key, "1", TimeSpan.FromSeconds(_cooldownSeconds), When.NotExists);
     }
 
     public async Task<bool> SetPendingCodeAsync(string normalizedEmail, int generation, int attemptNumber, string codeHash, CancellationToken ct = default)
@@ -125,14 +125,14 @@ return 0";
         var lastActivatedKey = GetLastActivatedKey(normalizedEmail);
 
         var result = await db.ScriptEvaluateAsync(
-            SetPendingCodeLuaScript,
+            _setPendingCodeLuaScript,
             keys: [pendingKey, activeKey, lastActivatedKey],
             values:
             [
                 generation.ToString(CultureInfo.InvariantCulture),
                 attemptNumber.ToString(CultureInfo.InvariantCulture),
                 codeHash,
-                PendingTtlSeconds
+                _pendingTtlSeconds
             ]);
 
         return (int)result == 1;
@@ -144,7 +144,7 @@ return 0";
         var key = GetPendingKey(normalizedEmail);
 
         await db.ScriptEvaluateAsync(
-            ClearPendingLuaScript,
+            _clearPendingLuaScript,
             keys: [key],
             values:
             [
@@ -161,14 +161,14 @@ return 0";
         var lastActivatedKey = GetLastActivatedKey(normalizedEmail);
 
         var result = await db.ScriptEvaluateAsync(
-            ActivateCodeLuaScript,
+            _activateCodeLuaScript,
             keys: [pendingKey, activeKey, lastActivatedKey],
             values:
             [
                 generation.ToString(CultureInfo.InvariantCulture),
                 attemptNumber.ToString(CultureInfo.InvariantCulture),
-                ActiveTtlSeconds,
-                LastActivatedTtlSeconds
+                _activeTtlSeconds,
+                _lastActivatedTtlSeconds
             ]);
 
         return (int)result == 1;
@@ -180,12 +180,12 @@ return 0";
         var activeKey = GetActiveKey(normalizedEmail);
 
         var result = await db.ScriptEvaluateAsync(
-            VerifyAndConsumeLuaScript,
+            _verifyAndConsumeLuaScript,
             keys: [activeKey],
             values:
             [
                 codeHash,
-                MaxFailedAttempts
+                _maxFailedAttempts
             ]);
 
         return (int)result switch
@@ -204,7 +204,7 @@ return 0";
         var lastActivatedKey = GetLastActivatedKey(normalizedEmail);
 
         var result = await db.ScriptEvaluateAsync(
-            IsGenerationActiveOrConsumedLuaScript,
+            _isGenerationActiveOrConsumedLuaScript,
             keys: [activeKey, lastActivatedKey],
             values:
             [

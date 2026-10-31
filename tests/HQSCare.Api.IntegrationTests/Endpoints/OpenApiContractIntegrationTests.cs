@@ -28,7 +28,14 @@ public class OpenApiContractIntegrationTests
         ["put /api/users/{id}/status"] = "Users_UpdateStatus",
         ["post /api/plants/{id}/status-changes"] = "Plants_ChangeStatus",
         ["post /api/plants/positions/{positionId}/replacements"] = "Plants_Replace",
-        ["get /api/orchardmap"] = "OrchardMap_GetMap"
+        ["get /api/orchardmap"] = "OrchardMap_GetMap",
+        ["get /api/orchards/{orchardId}/boundary"] = "Orchards_GetBoundary",
+        ["post /api/orchards/{orchardId}/boundary"] = "Orchards_ConfigureBoundary",
+        ["get /api/orchards/{orchardId}/zones"] = "Orchards_GetZones",
+        ["post /api/orchards/{orchardId}/zones"] = "Orchards_CreateZone",
+        ["get /api/orchards/{orchardId}/zones/{zoneId}"] = "Orchards_GetZone",
+        ["put /api/orchards/{orchardId}/zones/{zoneId}"] = "Orchards_UpdateZone",
+        ["delete /api/orchards/{orchardId}/zones/{zoneId}"] = "Orchards_DeleteZone"
     };
 
     private CustomWebApplicationFactory _factory = null!;
@@ -131,7 +138,7 @@ public class OpenApiContractIntegrationTests
         Assert.Multiple(() =>
         {
             Assert.That(violations, Is.Empty, "Request bodies must declare exactly application/json with valid schema and required: true");
-            Assert.That(count, Is.EqualTo(11), "Exactly 11 operations must declare requestBody per contract matrix");
+            Assert.That(count, Is.EqualTo(14), "Exactly 14 operations must declare requestBody per contract matrix");
         });
     }
 
@@ -145,7 +152,7 @@ public class OpenApiContractIntegrationTests
         Assert.Multiple(() =>
         {
             Assert.That(violations, Is.Empty, "2xx success responses with body must declare application/json, and empty responses must not declare content");
-            Assert.That(count, Is.EqualTo(8), "Exactly 8 operations must declare success response with body per contract matrix");
+            Assert.That(count, Is.EqualTo(14), "Exactly 14 operations must declare success response with body per contract matrix");
         });
     }
 

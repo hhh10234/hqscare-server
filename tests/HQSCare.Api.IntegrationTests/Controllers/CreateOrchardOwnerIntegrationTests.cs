@@ -426,6 +426,11 @@ public class CreateOrchardOwnerIntegrationTests
             return orchard;
         }
 
+        public void SetOriginalRowVersion(MemberOrchard orchard, byte[] rowVersion)
+        {
+            inner.SetOriginalRowVersion(orchard, rowVersion);
+        }
+
         public Task<MemberOrchard?> GetByPlantIdAsync(Guid plantId, CancellationToken ct = default) =>
             inner.GetByPlantIdAsync(plantId, ct);
 

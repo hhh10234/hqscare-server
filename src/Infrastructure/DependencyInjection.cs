@@ -1,5 +1,6 @@
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Features.OrchardMap;
+using HQSCare.Application.Features.Orchards;
 using HQSCare.Application.Features.Plants;
 using HQSCare.Application.Features.Users;
 using HQSCare.Domain.Repositories;
@@ -7,6 +8,7 @@ using HQSCare.Infrastructure.Authentication;
 using HQSCare.Infrastructure.Persistence;
 using HQSCare.Infrastructure.Persistence.Interceptors;
 using HQSCare.Infrastructure.Persistence.Repositories;
+using HQSCare.Infrastructure.Persistence.Services;
 using HQSCare.Infrastructure.Security;
 using HQSCare.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
@@ -71,6 +73,8 @@ public static class DependencyInjection
         services.AddScoped<IPlantRepository>(sp => sp.GetRequiredService<PlantRepository>());
         services.AddScoped<IPlantQueries>(sp => sp.GetRequiredService<PlantRepository>());
         services.AddScoped<IChangeHistoryRepository, ChangeHistoryRepository>();
+        services.AddScoped<IOrchardQueries, OrchardQueries>();
+        services.AddScoped<ISpatialTransactionManager, SpatialTransactionManager>();
         services.AddScoped<IInventoryItemRepository, InventoryItemRepository>();
         services.AddScoped<IOperationalExpenseRepository, OperationalExpenseRepository>();
         services.AddScoped<IVarietyLifecycleRepository, VarietyLifecycleRepository>();

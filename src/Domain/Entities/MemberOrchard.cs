@@ -151,6 +151,11 @@ public sealed class MemberOrchard : BaseEntity
 
     public Result UpdateBoundary(Polygon? boundary)
     {
+        if (Status != OrchardStatus.Active)
+        {
+            return Result.Failure(MemberOrchardErrors.BoundaryRequiresActiveOrchard);
+        }
+
         if (boundary == null)
         {
             Boundary = null;
@@ -168,6 +173,22 @@ public sealed class MemberOrchard : BaseEntity
         }
 
         Boundary = boundary;
+        return Result.Success();
+    }
+
+    public static Result ValidateCoversAllZones(Polygon newBoundary, IEnumerable<Polygon> existingZonePolygons)
+    {
+        ArgumentNullException.ThrowIfNull(newBoundary);
+        ArgumentNullException.ThrowIfNull(existingZonePolygons);
+
+        foreach (var zonePolygon in existingZonePolygons)
+        {
+            if (!newBoundary.Covers(zonePolygon))
+            {
+                return Result.Failure(MemberOrchardErrors.ZonesOutsideCorrectedBoundary);
+            }
+        }
+
         return Result.Success();
     }
 

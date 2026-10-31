@@ -13,6 +13,11 @@ internal sealed class MemberOrchardRepository(ApplicationDbContext context)
             .FirstOrDefaultAsync(o => o.Id == id, ct);
     }
 
+    public void SetOriginalRowVersion(MemberOrchard orchard, byte[] rowVersion)
+    {
+        context.Entry(orchard).Property(o => o.RowVersion).OriginalValue = rowVersion;
+    }
+
     public async Task<MemberOrchard?> GetByPlantIdAsync(Guid plantId, CancellationToken ct = default)
     {
         // Ownership is resolved through the spatial hierarchy Plant → Position → Row → Zone → Orchard (GBR-34);

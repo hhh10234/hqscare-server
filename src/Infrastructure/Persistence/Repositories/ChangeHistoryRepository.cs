@@ -5,8 +5,8 @@ namespace HQSCare.Infrastructure.Persistence.Repositories;
 
 internal sealed class ChangeHistoryRepository(ApplicationDbContext context) : IChangeHistoryRepository
 {
-    public async Task AddAsync(ChangeHistory changeHistory, CancellationToken ct = default)
+    public async Task AddAsync(ChangeHistory history, CancellationToken ct = default)
     {
-        await context.ChangeHistories.AddAsync(changeHistory, ct);
+        await context.ChangeHistories.AddAsync(history, ct);
     }
 }

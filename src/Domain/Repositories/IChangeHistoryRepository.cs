@@ -4,5 +4,5 @@ namespace HQSCare.Domain.Repositories;
 
 public interface IChangeHistoryRepository
 {
-    Task AddAsync(ChangeHistory changeHistory, CancellationToken ct = default);
+    Task AddAsync(ChangeHistory history, CancellationToken ct = default);
 }

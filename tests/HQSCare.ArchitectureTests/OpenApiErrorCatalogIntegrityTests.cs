@@ -28,9 +28,9 @@ public class OpenApiErrorCatalogIntegrityTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(catalog, Has.Count.EqualTo(354), "Error catalog must contain exactly 354 unique codes.");
-            Assert.That(domainCount, Is.EqualTo(289), "Domain layer must declare exactly 289 error codes.");
-            Assert.That(appCount, Is.EqualTo(55), "Application layer must declare exactly 55 validation codes.");
+            Assert.That(catalog, Has.Count.EqualTo(374), "Error catalog must contain exactly 374 unique codes.");
+            Assert.That(domainCount, Is.EqualTo(294), "Domain layer must declare exactly 294 error codes.");
+            Assert.That(appCount, Is.EqualTo(70), "Application layer must declare exactly 70 validation codes.");
             Assert.That(apiCount, Is.EqualTo(10), "Api layer must declare exactly 10 error codes.");
         });
     }
@@ -71,6 +71,8 @@ public class OpenApiErrorCatalogIntegrityTests
         var harvestRecordNotFoundSample = HarvestRecordErrors.NotFound(Guid.NewGuid());
         var revenueTransactionNotFoundSample = RevenueTransactionErrors.NotFound(Guid.NewGuid());
         var seasonSummaryNotFoundSample = SeasonProductionSummaryErrors.NotFound(Guid.NewGuid());
+        var orchardNotFoundSample = MemberOrchardErrors.NotFound(Guid.NewGuid());
+        var zoneNotFoundSample = ZoneErrors.NotFound(Guid.NewGuid());
 
         Assert.Multiple(() =>
         {
@@ -102,6 +104,10 @@ public class OpenApiErrorCatalogIntegrityTests
                 "RevenueTransactionErrors.NotFound factory code must match RevenueTransactionErrors.NotFoundCode constant.");
             Assert.That(seasonSummaryNotFoundSample.Code, Is.EqualTo(SeasonProductionSummaryErrors.NotFoundCode),
                 "SeasonProductionSummaryErrors.NotFound factory code must match SeasonProductionSummaryErrors.NotFoundCode constant.");
+            Assert.That(orchardNotFoundSample.Code, Is.EqualTo(MemberOrchardErrors.NotFoundCode),
+                "MemberOrchardErrors.NotFound factory code must match MemberOrchardErrors.NotFoundCode constant.");
+            Assert.That(zoneNotFoundSample.Code, Is.EqualTo(ZoneErrors.NotFoundCode),
+                "ZoneErrors.NotFound factory code must match ZoneErrors.NotFoundCode constant.");
         });
     }
 

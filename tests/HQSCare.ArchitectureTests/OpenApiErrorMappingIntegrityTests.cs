@@ -541,6 +541,288 @@ public class OpenApiErrorMappingIntegrityTests
                 ]
             }
         },
+        ["Orchards_GetBoundary"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(OrchardsController),
+            ActionMethodName = nameof(OrchardsController.GetBoundaryAsync),
+            OperationId = "Orchards_GetBoundary",
+            HasRequestBody = false,
+            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("MemberOrchard.OrchardId.Required", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode")
+                ]
+            }
+        },
+        ["Orchards_ConfigureBoundary"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(OrchardsController),
+            ActionMethodName = nameof(OrchardsController.ConfigureBoundaryAsync),
+            OperationId = "Orchards_ConfigureBoundary",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("MemberOrchard.Boundary.Required", "validationErrorItem"),
+                    ("MemberOrchard.Boundary.InvalidFormat", "validationErrorItem"),
+                    ("MemberOrchard.RowVersion.Required", "validationErrorItem"),
+                    ("MemberOrchard.RowVersion.InvalidFormat", "validationErrorItem"),
+                    ("MemberOrchard.OrchardId.Required", "validationErrorItem"),
+                    ("MemberOrchard.ZonesOutsideCorrectedBoundary", "errorCode")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode")
+                ],
+                [409] =
+                [
+                    ("MemberOrchard.BoundaryRequiresActiveOrchard", "errorCode"),
+                    ("Common.ConcurrencyConflict", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ]
+            }
+        },
+        ["Orchards_GetZones"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(OrchardsController),
+            ActionMethodName = nameof(OrchardsController.GetZonesAsync),
+            OperationId = "Orchards_GetZones",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Zone.OrchardId.Required", "validationErrorItem"),
+                    ("Common.PageNumber.OutOfRange", "validationErrorItem"),
+                    ("Common.PageSize.OutOfRange", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode")
+                ]
+            }
+        },
+        ["Orchards_GetZone"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(OrchardsController),
+            ActionMethodName = nameof(OrchardsController.GetZoneAsync),
+            OperationId = "Orchards_GetZone",
+            HasRequestBody = false,
+            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Zone.OrchardId.Required", "validationErrorItem"),
+                    ("Zone.ZoneId.Required", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode"),
+                    ("Zone.NotFound", "errorCode")
+                ]
+            }
+        },
+        ["Orchards_CreateZone"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(OrchardsController),
+            ActionMethodName = nameof(OrchardsController.CreateZoneAsync),
+            OperationId = "Orchards_CreateZone",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Zone.ZoneCode.Required", "validationErrorItem"),
+                    ("Zone.ZoneCode.TooLong", "validationErrorItem"),
+                    ("Zone.ZoneName.Required", "validationErrorItem"),
+                    ("Zone.ZoneName.TooLong", "validationErrorItem"),
+                    ("Zone.ZonePolygon.Required", "validationErrorItem"),
+                    ("Zone.ZonePolygon.InvalidFormat", "validationErrorItem"),
+                    ("Zone.OrchardId.Required", "validationErrorItem"),
+                    ("Zone.NotWithinOrchardBoundary", "errorCode")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode")
+                ],
+                [409] =
+                [
+                    ("Zone.OrchardBoundaryRequired", "errorCode"),
+                    ("Zone.ZoneCodeAlreadyExists", "errorCode"),
+                    ("Zone.OverlapsWithExistingZone", "errorCode"),
+                    ("Common.ConcurrencyConflict", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ]
+            }
+        },
+        ["Orchards_UpdateZone"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(OrchardsController),
+            ActionMethodName = nameof(OrchardsController.UpdateZoneAsync),
+            OperationId = "Orchards_UpdateZone",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Zone.ZoneName.Required", "validationErrorItem"),
+                    ("Zone.ZoneName.TooLong", "validationErrorItem"),
+                    ("Zone.ZonePolygon.Required", "validationErrorItem"),
+                    ("Zone.ZonePolygon.InvalidFormat", "validationErrorItem"),
+                    ("Zone.RowVersion.Required", "validationErrorItem"),
+                    ("Zone.RowVersion.InvalidFormat", "validationErrorItem"),
+                    ("Zone.OrchardId.Required", "validationErrorItem"),
+                    ("Zone.ZoneId.Required", "validationErrorItem"),
+                    ("Zone.NotWithinOrchardBoundary", "errorCode"),
+                    ("Zone.DoesNotContainAllPlantingRows", "errorCode")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode"),
+                    ("Zone.NotFound", "errorCode")
+                ],
+                [409] =
+                [
+                    ("Zone.OrchardBoundaryRequired", "errorCode"),
+                    ("Zone.OverlapsWithExistingZone", "errorCode"),
+                    ("Common.ConcurrencyConflict", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ]
+            }
+        },
+        ["Orchards_DeleteZone"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(OrchardsController),
+            ActionMethodName = nameof(OrchardsController.DeleteZoneAsync),
+            OperationId = "Orchards_DeleteZone",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Zone.RowVersion.Required", "validationErrorItem"),
+                    ("Zone.RowVersion.InvalidFormat", "validationErrorItem"),
+                    ("Zone.OrchardId.Required", "validationErrorItem"),
+                    ("Zone.ZoneId.Required", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode"),
+                    ("Zone.NotFound", "errorCode")
+                ],
+                [409] =
+                [
+                    ("Zone.CannotDeleteWithRows", "errorCode"),
+                    ("Zone.CannotDeleteWithHistory", "errorCode"),
+                    ("Common.ConcurrencyConflict", "errorCode")
+                ]
+            }
+        },
         ["Plants_ChangeStatus"] = new ExpectedOperationSpec
         {
             ControllerType = typeof(PlantsController),
@@ -693,7 +975,7 @@ public class OpenApiErrorMappingIntegrityTests
     {
         var registry = OpenApiErrorMappingRegistry.Instance;
 
-        Assert.That(registry.Mappings, Has.Count.EqualTo(16), "Registry must contain exactly 16 mapped operations.");
+        Assert.That(registry.Mappings, Has.Count.EqualTo(23), "Registry must contain exactly 23 mapped operations.");
 
         foreach (var (opId, spec) in _authoritativeExpectedErrorMatrix)
         {
@@ -709,8 +991,8 @@ public class OpenApiErrorMappingIntegrityTests
     {
         var discoveredActions = _discoveredActionDescriptors;
 
-        Assert.That(discoveredActions, Has.Count.EqualTo(16),
-            "Exactly 16 API controller actions must be discovered via MVC application model.");
+        Assert.That(discoveredActions, Has.Count.EqualTo(23),
+            "Exactly 23 API controller actions must be discovered via MVC application model.");
 
         var registry = OpenApiErrorMappingRegistry.Instance;
 
@@ -755,7 +1037,7 @@ public class OpenApiErrorMappingIntegrityTests
             .Where(x => x.Value.HasRequestBody)
             .ToList();
 
-        Assert.That(bodyOps, Has.Count.EqualTo(11), "Exactly 11 operations must have a request body.");
+        Assert.That(bodyOps, Has.Count.EqualTo(14), "Exactly 14 operations must have a request body.");
 
         foreach (var (opId, spec) in bodyOps)
         {

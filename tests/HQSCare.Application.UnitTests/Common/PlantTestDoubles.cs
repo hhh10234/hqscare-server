@@ -74,14 +74,3 @@ public sealed class FakePlantQueries : IPlantQueries
         return Task.FromResult(status);
     }
 }
-
-public sealed class FakeChangeHistoryRepository : IChangeHistoryRepository
-{
-    public List<ChangeHistory> Entries { get; } = [];
-
-    public Task AddAsync(ChangeHistory changeHistory, CancellationToken ct = default)
-    {
-        Entries.Add(changeHistory);
-        return Task.CompletedTask;
-    }
-}

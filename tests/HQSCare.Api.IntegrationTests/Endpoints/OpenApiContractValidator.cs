@@ -38,6 +38,13 @@ internal static class OpenApiContractValidator
             ["post /api/plants/{id}/status-changes"] = new("post", "/api/plants/{id}/status-changes", true, 200, false),
             ["post /api/plants/positions/{positionId}/replacements"] = new("post", "/api/plants/positions/{positionId}/replacements", true, 201, true),
             ["get /api/orchardmap"] = new("get", "/api/orchardmap", false, 200, true),
+            ["get /api/orchards/{orchardId}/boundary"] = new("get", "/api/orchards/{orchardId}/boundary", false, 200, true),
+            ["post /api/orchards/{orchardId}/boundary"] = new("post", "/api/orchards/{orchardId}/boundary", true, 200, true),
+            ["get /api/orchards/{orchardId}/zones"] = new("get", "/api/orchards/{orchardId}/zones", false, 200, true),
+            ["post /api/orchards/{orchardId}/zones"] = new("post", "/api/orchards/{orchardId}/zones", true, 201, true),
+            ["get /api/orchards/{orchardId}/zones/{zoneId}"] = new("get", "/api/orchards/{orchardId}/zones/{zoneId}", false, 200, true),
+            ["put /api/orchards/{orchardId}/zones/{zoneId}"] = new("put", "/api/orchards/{orchardId}/zones/{zoneId}", true, 200, true),
+            ["delete /api/orchards/{orchardId}/zones/{zoneId}"] = new("delete", "/api/orchards/{orchardId}/zones/{zoneId}", false, 200, false),
         };
 
     // --- Detector v1 Implementation ---

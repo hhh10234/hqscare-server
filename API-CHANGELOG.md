@@ -42,14 +42,15 @@
 - **`x-error-catalog`**: Application đổi `Plant.ConfirmedOpenTaskIds.TooLong` → `Plant.ConfirmedOpenTasksVersion.TooLong`. Tổng giữ
   nguyên 354 mã; số operations giữ nguyên 16.
 
-### 2026-10-30 — Bổ sung API Quản lý Ranh giới và Phân khu Vườn (UC-033 & UC-034) [CANDIDATE — CHƯA PHÁT HÀNH]
+### 2026-10-31 — Công bố hợp đồng API Quản lý Ranh giới và Phân khu Vườn (UC-033 & UC-034) [PUBLISHED CONTRACT]
 
-- ⚠️ **TRẠNG THÁI CÔNG BỐ (PUBLICATION STATUS):**
-  - Mục này là thông tin công bố hợp đồng API dự kiến cho FE issue #11 và **CHƯA PHÁT HÀNH CHÍNH THỨC (UNPUBLISHED)**.
-  - **Candidate working tree:** File `src/Api/openapi.json` trên working tree của nhánh `feat/uc033-034-orchard-spatial` có quy mô 372,108 bytes; SHA-256 raw bytes candidate: `2BF1DBDF2A5C66528FC00D916FBBD2F97F6D6670630ED79D28502DEFDBE72879`.
-  - **Giới hạn candidate:** Giá trị băm trên chỉ dùng để nhận diện bytes đang đối chiếu trong giai đoạn thiết kế/mock của FE, **KHÔNG PHẢI snapshot phát hành bất biến** và **TUYỆT ĐỐI KHÔNG ĐƯỢC PHÉP dùng cho `npm run api:sync`**.
-  - **Blocker phát hành:** Thao tác `api:sync` của FE hiện bị **BLOCKED** vì chưa có snapshot contract UC-033/034 bất biến được duyệt công bố theo quy trình FE, gồm commit nguồn thật, hash raw bytes tương ứng và thông tin CHANGELOG đã merge. Publication không chứng nhận deployment/integration/E2E hoặc task DONE; không tự cấp Git writes, không dựng URL commit giả định, không dùng hash password-reset cũ và không cấp ngoại lệ sync candidate working tree.
-- ➕ **ADDED** Bổ sung 7 endpoints mới cho Quản lý Ranh giới Vườn (`MemberOrchard`) và Phân khu (`Zone`) theo SPEC `feat-orchard-boundary-zones-api` v1.0.0 APPROVED, ADR-020 (NetTopologySuite geometry SRID 4326), ADR-014, ADR-018:
+- **TRẠNG THÁI CÔNG BỐ (PUBLICATION STATUS):** Navigator duyệt công bố snapshot dưới đây ngày 2026-10-31 theo yêu cầu người dùng để FE issue #11 tiếp tục tích hợp. Mục này thay thế thông báo candidate/UNPUBLISHED trước đây; publication có hiệu lực khi bản cập nhật CHANGELOG này được merge vào `develop`.
+  - **Nguồn bất biến:** [PR #17](https://github.com/hhh10234/hqscare-server/pull/17) đã merge vào `develop`; commit nguồn `138b3dc573e441aa93b073056373ea0324a0e522`.
+  - **OpenAPI:** [src/Api/openapi.json tại commit nguồn](https://github.com/hhh10234/hqscare-server/blob/138b3dc573e441aa93b073056373ea0324a0e522/src/Api/openapi.json); [raw download](https://raw.githubusercontent.com/hhh10234/hqscare-server/138b3dc573e441aa93b073056373ea0324a0e522/src/Api/openapi.json).
+  - **Định danh raw bytes:** 434409 bytes; SHA-256 `5AEDF000316E9EC442E9BF1C7CDD741F83B38BBFB8E958B840D24277550BA549`; 23 operations / 17 paths / 374 error codes. Đây là toàn bộ contract tích hợp tại commit nguồn, gồm 7 endpoints UC-033/034 và phần UC-039/040 đã có trên `develop`.
+  - **FE `api:sync`:** Sau khi bản cập nhật CHANGELOG này đã merge, gỡ blocker thiếu publication BE của UC-033/034 và dùng đúng snapshot/kiểm SHA-256 ở trên theo quy trình FE. Không dùng working tree, đầu nhánh di động hoặc hash candidate cũ `2BF1…`; không suy thành quyền sửa/Git hoặc bỏ các gate riêng của FE.
+  - **Giới hạn:** Công bố contract không chứng nhận API đang deploy đúng commit, dữ liệu/prerequisites orchard registration/owner assignment đã sẵn sàng, FE integration/E2E đã PASS hoặc tự cấp quyền runtime. CI trước merge của PR #17 xanh với build 0 warning/error và 1559 tests passed, 0 failed/0 skipped; đây không phải bằng chứng deploy/E2E.
+- ➕ **ADDED** Bổ sung 7 endpoints mới cho Quản lý Ranh giới Vườn (`MemberOrchard`) và Phân khu (`Zone`) theo SPEC `feat-orchard-boundary-zones-api` v1.0.1 APPROVED, ADR-020 (NetTopologySuite geometry SRID 4326), ADR-014, ADR-018:
   - **`GET /api/orchards/{orchardId}/boundary`** (`Orchards_GetBoundary`):
     - **Chức năng**: Lấy thông tin ranh giới địa lý hiện tại của vườn thành viên. Nếu vườn chưa thiết lập ranh giới, trả về `200 OK` với body là object `BoundaryDto` có `orchardId`, `boundary: null`, và `rowVersion: "<base64 token>"` để phục vụ concurrency token cho lần cấu hình đầu tiên (không phải body null).
     - **Phản hồi**: `200 OK` (`BoundaryDto`), `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Found`.
@@ -102,7 +103,7 @@
       * `Zone.ZonePolygon.InvalidFormat`
       * `Zone.RowVersion.Required`
       * `Zone.RowVersion.InvalidFormat`
-    - ⚠️ **Mâu thuẫn SPEC đang mở (Cross-source Discrepancy):** Catalog mã nguồn và `openapi.json` thực tế chuẩn hoá mã validation là `InvalidFormat` (thay vì `InvalidGeometry`) và `TooLong` (thay vì `MaxLength`), trong khi SPEC §5.4 dòng 171 ghi `InvalidGeometry` và `MaxLength`. Mã nguồn BE và OpenAPI candidate giữ nguyên theo catalog thực tế; chênh lệch này đang được ghi nhận để writer/Navigator xử lý đồng bộ SPEC theo quy trình riêng. Không tự ý đổi code hoặc rename mã lỗi khi chưa có quyết định phê duyệt.
+    - **Đồng bộ SPEC:** SPEC v1.0.1 §5.4 đã được Navigator đồng bộ ngày 2026-10-31 theo catalog/validator/OpenAPI: mã validation 3 đoạn dùng `InvalidFormat` và `TooLong`. Không còn discrepancy tên mã validation nêu ở entry candidate cũ; các mã guard Domain 2 đoạn như `Zone.InvalidGeometry` giữ nguyên. Publication này không đổi hoặc rename mã lỗi trong source/artifact.
 
 ### 2026-10-30 — UC-041 Explore Orchard Map: endpoint bản đồ vườn
 

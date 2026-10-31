@@ -8328,6 +8328,33 @@
         "conditions": "maxLatitude is outside -90 to 90 or is not greater than minLatitude.",
         "distinctions": "Field-level validation error for the orchard map query (UC-041)."
       },
+      "OrchardMap.SearchTerm.Required": {
+        "code": "OrchardMap.SearchTerm.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "A search term or at least one search criterion is required.",
+        "conditions": "searchTerm is empty or whitespace and zoneId, rowId, varietyId and lifecycleStatuses are all absent.",
+        "distinctions": "Field-level validation error for the orchard object search query (UC-042)."
+      },
+      "OrchardMap.LifecycleStatuses.InvalidValue": {
+        "code": "OrchardMap.LifecycleStatuses.InvalidValue",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Plant lifecycle status is not a supported value.",
+        "conditions": "A lifecycleStatuses item is not one of Active, Dead, Removed, Ended.",
+        "distinctions": "Field-level validation error for the orchard object search query (UC-042)."
+      },
+      "OrchardMap.ObjectTypes.InvalidValue": {
+        "code": "OrchardMap.ObjectTypes.InvalidValue",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Orchard object type is not a supported value.",
+        "conditions": "An objectTypes item is not one of Zone, Row, Position, Plant.",
+        "distinctions": "Field-level validation error for the orchard object search query (UC-042)."
+      },
       "Plant.Id.Required": {
         "code": "Plant.Id.Required",
         "layer": "Application",

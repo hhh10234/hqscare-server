@@ -1,0 +1,15 @@
+using HQSCare.Application.Common.Messaging;
+using HQSCare.Application.Features.OrchardMap.DTOs;
+using HQSCare.Domain.Common;
+using HQSCare.Domain.Enums;
+
+namespace HQSCare.Application.Features.OrchardMap.Queries.SearchOrchardObjects;
+
+public sealed record SearchOrchardObjectsQuery(
+    string? SearchTerm,
+    Guid? ZoneId,
+    Guid? RowId,
+    Guid? VarietyId,
+    IReadOnlyList<PlantLifecycleStatus>? LifecycleStatuses,
+    IReadOnlyList<OrchardObjectType>? ObjectTypes) : IQuery<Result<MapSearchResultDto>>;
+

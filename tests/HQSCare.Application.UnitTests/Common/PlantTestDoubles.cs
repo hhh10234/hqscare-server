@@ -57,7 +57,6 @@ public sealed class FakePlantQueries : IPlantQueries
     public Dictionary<Guid, MasterDataStatus> VarietyStatuses { get; } = [];
 
     public int CallCount { get; private set; }
-    public IReadOnlyList<Guid>? LastConfirmedTaskIds { get; private set; }
 
     public Task<PlantOpenTasksSnapshotDto> GetOpenTasksSnapshotAsync(Guid plantId, CancellationToken ct = default)
     {
@@ -67,19 +66,6 @@ public sealed class FakePlantQueries : IPlantQueries
             ? null
             : Convert.ToHexString(SHA256.HashData(Encoding.ASCII.GetBytes(string.Join(",", tasks.Select(t => t.Id).Order()))));
         return Task.FromResult(new PlantOpenTasksSnapshotDto(tasks.Count, version, tasks.Take(100).ToList()));
-    }
-
-    public Task<IReadOnlyList<PlantOpenTaskDto>> GetUnconfirmedOpenTasksTargetingPlantAsync(
-        Guid plantId,
-        IReadOnlyList<Guid> confirmedTaskIds,
-        CancellationToken ct = default)
-    {
-        CallCount++;
-        LastConfirmedTaskIds = confirmedTaskIds;
-        IReadOnlyList<PlantOpenTaskDto> tasks = OpenTasksByPlantId.TryGetValue(plantId, out var list)
-            ? list.Where(t => !confirmedTaskIds.Contains(t.Id)).ToList()
-            : [];
-        return Task.FromResult(tasks);
     }
 
     public Task<MasterDataStatus?> GetVarietyStatusAsync(Guid varietyId, CancellationToken ct = default)

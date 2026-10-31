@@ -563,7 +563,7 @@ public class OpenApiErrorMappingIntegrityTests
                     ("Plant.EffectiveDate.Required", "validationErrorItem"),
                     ("Plant.Reason.Required", "validationErrorItem"),
                     ("Plant.Reason.TooLong", "validationErrorItem"),
-                    ("Plant.ConfirmedOpenTaskIds.TooLong", "validationErrorItem"),
+                    ("Plant.ConfirmedOpenTasksVersion.TooLong", "validationErrorItem"),
                     ("Plant.StatusEffectiveDateBeforePlantingDate", "both"),
                     ("Plant.StatusEffectiveDateInFuture", "both")
                 ],
@@ -612,7 +612,7 @@ public class OpenApiErrorMappingIntegrityTests
                     ("Plant.VarietyId.Required", "validationErrorItem"),
                     ("Plant.PlantingDate.Required", "validationErrorItem"),
                     ("Plant.Reason.TooLong", "validationErrorItem"),
-                    ("Plant.ConfirmedOpenTaskIds.TooLong", "validationErrorItem"),
+                    ("Plant.ConfirmedOpenTasksVersion.TooLong", "validationErrorItem"),
                     ("Plant.PlantingDateInFuture", "both"),
                     ("Plant.StatusReasonRequired", "both"),
                     ("Plant.StatusEffectiveDateBeforePlantingDate", "both"),

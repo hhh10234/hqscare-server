@@ -42,10 +42,10 @@ internal sealed class ChangePlantStatusCommandHandler(
             return Result.Failure(PlantErrors.CannotChangeTerminalPlant);
         }
 
-        // Confirmation covers only the tasks the user was shown; a task created after the warning must be confirmed again.
-        var openTasks = await plantQueries.GetUnconfirmedOpenTasksTargetingPlantAsync(
-            plant.Id, request.ConfirmedOpenTaskIds ?? [], cancellationToken);
-        if (openTasks.Count > 0)
+        // The version covers every open task, so a task created or closed after the warning changes it and must be confirmed again.
+        var openTasks = await plantQueries.GetOpenTasksSnapshotAsync(plant.Id, cancellationToken);
+        if (openTasks.OpenTaskCount > 0
+            && !string.Equals(openTasks.Version, request.ConfirmedOpenTasksVersion, StringComparison.Ordinal))
         {
             return Result.Failure(new OpenTasksNotConfirmedError(openTasks));
         }

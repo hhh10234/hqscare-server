@@ -407,7 +407,7 @@ public sealed class OpenApiErrorMappingRegistry
                     PlantValidationCodes.EffectiveDateRequired,
                     PlantValidationCodes.ReasonRequired,
                     PlantValidationCodes.ReasonTooLong,
-                    PlantValidationCodes.ConfirmedOpenTaskIdsTooLong);
+                    PlantValidationCodes.ConfirmedOpenTasksVersionTooLong);
                 mapping.AddOperationError(
                     StatusCodes.Status400BadRequest,
                     PlantErrors.StatusEffectiveDateBeforePlantingDate.Code,
@@ -432,7 +432,7 @@ public sealed class OpenApiErrorMappingRegistry
                     StatusCodes.Status409Conflict,
                     PlantErrors.OpenTasksNotConfirmedCode,
                     ErrorPayloadLocation.ErrorCode,
-                    "Open care or corrective tasks target the plant and are missing from confirmedOpenTaskIds; the openTasks extension lists them.");
+                    "Open care or corrective tasks target the plant and confirmedOpenTasksVersion does not match their current version; the openTasks, openTaskCount and openTasksVersion extensions describe them.");
                 mapping.AddOperationError(
                     StatusCodes.Status409Conflict,
                     MemberOrchardErrors.OrchardInactive.Code,
@@ -460,7 +460,7 @@ public sealed class OpenApiErrorMappingRegistry
                     PlantValidationCodes.VarietyIdRequired,
                     PlantValidationCodes.PlantingDateRequired,
                     PlantValidationCodes.ReasonTooLong,
-                    PlantValidationCodes.ConfirmedOpenTaskIdsTooLong);
+                    PlantValidationCodes.ConfirmedOpenTasksVersionTooLong);
                 mapping.AddOperationError(
                     StatusCodes.Status400BadRequest,
                     PlantErrors.PlantingDateInFuture.Code,
@@ -510,7 +510,7 @@ public sealed class OpenApiErrorMappingRegistry
                     StatusCodes.Status409Conflict,
                     PlantErrors.OpenTasksNotConfirmedCode,
                     ErrorPayloadLocation.ErrorCode,
-                    "Open care or corrective tasks target the active old plant and are missing from confirmedOpenTaskIds; the openTasks extension lists them.");
+                    "Open care or corrective tasks target the active old plant and confirmedOpenTasksVersion does not match their current version; the openTasks, openTaskCount and openTasksVersion extensions describe them.");
                 mapping.AddOperationError(
                     StatusCodes.Status409Conflict,
                     MemberOrchardErrors.OrchardInactive.Code,

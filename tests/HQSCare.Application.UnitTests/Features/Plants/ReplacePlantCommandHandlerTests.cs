@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Features.Plants;
 using HQSCare.Application.Features.Plants.Commands.ReplacePlant;
@@ -15,6 +16,8 @@ namespace HQSCare.Application.UnitTests.Features.Plants;
 [TestFixture]
 public class ReplacePlantCommandHandlerTests
 {
+    private static readonly Regex _versionFormat = new("^[0-9A-F]{64}$");
+
     // 2026-10-28 17:30 UTC is already 2026-10-29 in Vietnam (UTC+7).
     private static readonly DateTimeOffset _utcNow = new(2026, 10, 28, 17, 30, 0, TimeSpan.Zero);
     private static readonly DateOnly _vietnamToday = new(2026, 10, 29);
@@ -88,8 +91,8 @@ public class ReplacePlantCommandHandlerTests
         Guid? currentPlantId,
         DateOnly? plantingDate = null,
         string? reason = _reason,
-        IReadOnlyList<Guid>? confirmedOpenTaskIds = null) =>
-        new(positionId, currentPlantId, _varietyId, plantingDate ?? _newPlantingDate, reason, confirmedOpenTaskIds);
+        string? confirmedOpenTasksVersion = null) =>
+        new(positionId, currentPlantId, _varietyId, plantingDate ?? _newPlantingDate, reason, confirmedOpenTasksVersion);
 
     private static PlantOpenTaskDto OpenTask() =>
         new(Guid.NewGuid(), CareTaskType.Corrective, CareTaskTargetScope.Plant, CareTaskStatus.Scheduled, new DateOnly(2026, 11, 2));
@@ -311,7 +314,10 @@ public class ReplacePlantCommandHandlerTests
             Assert.That(result.IsFailure, Is.True);
             Assert.That(result.Error, Is.TypeOf<OpenTasksNotConfirmedError>());
             Assert.That(result.Error.Code, Is.EqualTo(PlantErrors.OpenTasksNotConfirmedCode));
-            Assert.That(((OpenTasksNotConfirmedError)result.Error).OpenTasks, Is.EqualTo(new[] { openTask }));
+            var error = (OpenTasksNotConfirmedError)result.Error;
+            Assert.That(error.OpenTasks, Is.EqualTo(new[] { openTask }));
+            Assert.That(error.OpenTaskCount, Is.EqualTo(1));
+            Assert.That(error.OpenTasksVersion, Does.Match(_versionFormat));
             AssertNothingChanged(oldPlant);
         });
     }
@@ -324,50 +330,65 @@ public class ReplacePlantCommandHandlerTests
         var openTask = OpenTask();
         _plantQueries.OpenTasksByPlantId[oldPlant.Id] = [openTask];
 
+        var firstResult = await CreateHandler().Handle(Command(positionId, oldPlant.Id), CancellationToken.None);
+        Assert.That(firstResult.IsFailure, Is.True);
+        var version = ((OpenTasksNotConfirmedError)firstResult.Error).OpenTasksVersion;
+
         var result = await CreateHandler().Handle(
-            Command(positionId, oldPlant.Id, confirmedOpenTaskIds: [openTask.Id]), CancellationToken.None);
+            Command(positionId, oldPlant.Id, confirmedOpenTasksVersion: version), CancellationToken.None);
 
         Assert.Multiple(() =>
         {
             Assert.That(result.IsSuccess, Is.True);
             Assert.That(oldPlant.LifecycleStatus, Is.EqualTo(PlantLifecycleStatus.Removed));
             Assert.That(_plantRepository.Plants, Has.Count.EqualTo(2));
-            Assert.That(_plantQueries.LastConfirmedTaskIds, Is.EqualTo(new[] { openTask.Id }));
         });
     }
 
     [Test]
-    public async Task Handle_WhenTaskCreatedAfterWarningIsNotConfirmed_ReturnsOpenTasksNotConfirmedWithOnlyThatTask()
+    public async Task Handle_WhenTaskCreatedAfterWarning_ReturnsOpenTasksNotConfirmedWithNewVersion()
     {
         var positionId = SeedPosition();
         var oldPlant = SeedActivePlant(positionId);
         var warnedTask = OpenTask();
+        _plantQueries.OpenTasksByPlantId[oldPlant.Id] = [warnedTask];
+
+        var firstResult = await CreateHandler().Handle(Command(positionId, oldPlant.Id), CancellationToken.None);
+        Assert.That(firstResult.IsFailure, Is.True);
+        var v1 = ((OpenTasksNotConfirmedError)firstResult.Error).OpenTasksVersion;
+
         var laterTask = OpenTask();
-        _plantQueries.OpenTasksByPlantId[oldPlant.Id] = [warnedTask, laterTask];
+        _plantQueries.OpenTasksByPlantId[oldPlant.Id].Add(laterTask);
 
         var result = await CreateHandler().Handle(
-            Command(positionId, oldPlant.Id, confirmedOpenTaskIds: [warnedTask.Id]), CancellationToken.None);
+            Command(positionId, oldPlant.Id, confirmedOpenTasksVersion: v1), CancellationToken.None);
 
         Assert.Multiple(() =>
         {
             Assert.That(result.IsFailure, Is.True);
             Assert.That(result.Error, Is.TypeOf<OpenTasksNotConfirmedError>());
-            Assert.That(((OpenTasksNotConfirmedError)result.Error).OpenTasks, Is.EqualTo(new[] { laterTask }));
+            var error = (OpenTasksNotConfirmedError)result.Error;
+            Assert.That(error.OpenTaskCount, Is.EqualTo(2));
+            Assert.That(error.OpenTasksVersion, Is.Not.EqualTo(v1));
+            Assert.That(error.OpenTasks, Has.Count.EqualTo(2));
             AssertNothingChanged(oldPlant);
         });
     }
 
     [Test]
-    public async Task Handle_WhenTasksOfAnotherPlantAreConfirmed_ReturnsOpenTasksNotConfirmed()
+    public async Task Handle_WhenVersionOfAnotherPlantIsSent_ReturnsOpenTasksNotConfirmed()
     {
         var positionId = SeedPosition();
         var oldPlant = SeedActivePlant(positionId);
         var openTask = OpenTask();
         _plantQueries.OpenTasksByPlantId[oldPlant.Id] = [openTask];
-        var taskOfAnotherPlant = OpenTask();
+
+        var otherPlantId = Guid.NewGuid();
+        _plantQueries.OpenTasksByPlantId[otherPlantId] = [OpenTask()];
+        var otherVersion = (await _plantQueries.GetOpenTasksSnapshotAsync(otherPlantId)).Version;
 
         var result = await CreateHandler().Handle(
-            Command(positionId, oldPlant.Id, confirmedOpenTaskIds: [taskOfAnotherPlant.Id]), CancellationToken.None);
+            Command(positionId, oldPlant.Id, confirmedOpenTasksVersion: otherVersion), CancellationToken.None);
 
         Assert.Multiple(() =>
         {

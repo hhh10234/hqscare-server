@@ -8,5 +8,5 @@ public sealed record ChangePlantStatusCommand(
     PlantLifecycleStatus? NewStatus,
     DateOnly? EffectiveDate,
     string? Reason,
-    IReadOnlyList<Guid>? ConfirmedOpenTaskIds) : ICommand;
+    string? ConfirmedOpenTasksVersion) : ICommand;
 

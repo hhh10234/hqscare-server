@@ -4,5 +4,5 @@ public sealed record ReplacePlantRequest(
     Guid? CurrentPlantId,
     Guid VarietyId,
     DateOnly? PlantingDate,
-    string? Reason,
-    IReadOnlyList<Guid>? ConfirmedOpenTaskIds = null);
+    string? Reason = null,
+    string? ConfirmedOpenTasksVersion = null);

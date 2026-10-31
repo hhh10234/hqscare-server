@@ -38,10 +38,10 @@ public sealed class ChangePlantStatusCommandValidator : AbstractValidator<Change
                 .WithErrorCode(PlantValidationCodes.ReasonTooLong)
                 .WithMessage("Reason must not exceed 500 characters.");
 
-        RuleFor(x => x.ConfirmedOpenTaskIds)
-            .Must(ids => ids is null || ids.Count <= OpenTaskConfirmation.MaxConfirmedOpenTaskIds)
-                .WithErrorCode(PlantValidationCodes.ConfirmedOpenTaskIdsTooLong)
-                .WithMessage("Confirmed open task IDs must not exceed 500 items.");
+        RuleFor(x => x.ConfirmedOpenTasksVersion)
+            .MaximumLength(OpenTaskConfirmation.VersionLength)
+                .WithErrorCode(PlantValidationCodes.ConfirmedOpenTasksVersionTooLong)
+                .WithMessage("Confirmed open tasks version must not exceed 64 characters.");
     }
 }
 

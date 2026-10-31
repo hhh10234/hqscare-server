@@ -64,9 +64,9 @@ internal sealed class ReplacePlantCommandHandler(
         // Replacing an active plant ends it, so it needs the same open-task confirmation as UC-039.
         if (oldPlant.LifecycleStatus == PlantLifecycleStatus.Active)
         {
-            var openTasks = await plantQueries.GetUnconfirmedOpenTasksTargetingPlantAsync(
-                oldPlant.Id, request.ConfirmedOpenTaskIds ?? [], cancellationToken);
-            if (openTasks.Count > 0)
+            var openTasks = await plantQueries.GetOpenTasksSnapshotAsync(oldPlant.Id, cancellationToken);
+            if (openTasks.OpenTaskCount > 0
+                && !string.Equals(openTasks.Version, request.ConfirmedOpenTasksVersion, StringComparison.Ordinal))
             {
                 return Result.Failure<ReplacePlantResponseDto>(new OpenTasksNotConfirmedError(openTasks));
             }

@@ -6,11 +6,17 @@ namespace HQSCare.Application.Features.Plants;
 
 public sealed record OpenTasksNotConfirmedError : Error
 {
-    public OpenTasksNotConfirmedError(IReadOnlyList<PlantOpenTaskDto> openTasks)
+    public OpenTasksNotConfirmedError(PlantOpenTasksSnapshotDto snapshot)
         : base(PlantErrors.OpenTasksNotConfirmed.Code, PlantErrors.OpenTasksNotConfirmed.Description, ErrorType.Conflict)
     {
-        OpenTasks = openTasks;
+        OpenTasks = snapshot.Tasks;
+        OpenTaskCount = snapshot.OpenTaskCount;
+        OpenTasksVersion = snapshot.Version;
     }
 
     public IReadOnlyList<PlantOpenTaskDto> OpenTasks { get; init; }
+
+    public int OpenTaskCount { get; init; }
+
+    public string? OpenTasksVersion { get; init; }
 }

@@ -27,7 +27,7 @@ public sealed class PlantsController : ApiControllerBase
             request.NewStatus,
             request.EffectiveDate,
             request.Reason,
-            request.ConfirmedOpenTaskIds);
+            request.ConfirmedOpenTasksVersion);
 
         var result = await Sender.Send(command, cancellationToken);
         return HandleResult(result);
@@ -51,7 +51,7 @@ public sealed class PlantsController : ApiControllerBase
             request.VarietyId,
             request.PlantingDate,
             request.Reason,
-            request.ConfirmedOpenTaskIds);
+            request.ConfirmedOpenTasksVersion);
 
         var result = await Sender.Send(command, cancellationToken);
         var location = result.IsSuccess ? $"/api/plants/{result.Value.Id}" : null;

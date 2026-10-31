@@ -79,6 +79,8 @@ public static class ResultExtensions
         else if (error is OpenTasksNotConfirmedError openTasksError)
         {
             problem.Extensions["openTasks"] = openTasksError.OpenTasks;
+            problem.Extensions["openTaskCount"] = openTasksError.OpenTaskCount;
+            problem.Extensions["openTasksVersion"] = openTasksError.OpenTasksVersion;
         }
         else if (error.Type == ErrorType.Validation)
         {

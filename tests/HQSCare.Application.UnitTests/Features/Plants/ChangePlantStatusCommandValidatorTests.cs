@@ -18,7 +18,7 @@ public class ChangePlantStatusCommandValidatorTests
     }
 
     private static ChangePlantStatusCommand ValidCommand() =>
-        new(Guid.NewGuid(), PlantLifecycleStatus.Dead, new DateOnly(2026, 10, 20), "Tree died after flooding.", []);
+        new(Guid.NewGuid(), PlantLifecycleStatus.Dead, new DateOnly(2026, 10, 20), "Tree died after flooding.", null);
 
     [Test]
     public void Validate_WhenNewStatusIsDead_ShouldNotHaveAnyValidationErrors()
@@ -125,9 +125,9 @@ public class ChangePlantStatusCommandValidatorTests
     }
 
     [Test]
-    public void Validate_WhenConfirmedOpenTaskIdsIsNull_ShouldNotHaveAnyValidationErrors()
+    public void Validate_WhenConfirmedOpenTasksVersionIsNull_ShouldNotHaveAnyValidationErrors()
     {
-        var command = ValidCommand() with { ConfirmedOpenTaskIds = null };
+        var command = ValidCommand() with { ConfirmedOpenTasksVersion = null };
 
         var result = _validator.TestValidate(command);
 
@@ -135,26 +135,23 @@ public class ChangePlantStatusCommandValidatorTests
     }
 
     [Test]
-    public void Validate_WhenConfirmedOpenTaskIdsHas500Items_ShouldNotHaveValidationErrorForConfirmedOpenTaskIds()
+    public void Validate_WhenConfirmedOpenTasksVersionHas64Characters_ShouldNotHaveValidationErrorForConfirmedOpenTasksVersion()
     {
-        var command = ValidCommand() with { ConfirmedOpenTaskIds = NewIds(500) };
+        var command = ValidCommand() with { ConfirmedOpenTasksVersion = new string('A', 64) };
 
         var result = _validator.TestValidate(command);
 
-        result.ShouldNotHaveValidationErrorFor(x => x.ConfirmedOpenTaskIds);
+        result.ShouldNotHaveValidationErrorFor(x => x.ConfirmedOpenTasksVersion);
     }
 
     [Test]
-    public void Validate_WhenConfirmedOpenTaskIdsHas501Items_ShouldHaveConfirmedOpenTaskIdsTooLongError()
+    public void Validate_WhenConfirmedOpenTasksVersionHas65Characters_ShouldHaveConfirmedOpenTasksVersionTooLongError()
     {
-        var command = ValidCommand() with { ConfirmedOpenTaskIds = NewIds(501) };
+        var command = ValidCommand() with { ConfirmedOpenTasksVersion = new string('A', 65) };
 
         var result = _validator.TestValidate(command);
 
-        result.ShouldHaveValidationErrorFor(x => x.ConfirmedOpenTaskIds)
-            .WithErrorCode(PlantValidationCodes.ConfirmedOpenTaskIdsTooLong);
+        result.ShouldHaveValidationErrorFor(x => x.ConfirmedOpenTasksVersion)
+            .WithErrorCode(PlantValidationCodes.ConfirmedOpenTasksVersionTooLong);
     }
-
-    private static List<Guid> NewIds(int count) => Enumerable.Range(0, count).Select(_ => Guid.NewGuid()).ToList();
 }
-

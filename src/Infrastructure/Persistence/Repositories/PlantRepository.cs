@@ -89,21 +89,6 @@ internal sealed class PlantRepository(ApplicationDbContext context) : IPlantRepo
         return new PlantOpenTasksSnapshotDto(row.OpenTaskCount, row.Version, tasks);
     }
 
-    public async Task<IReadOnlyList<PlantOpenTaskDto>> GetUnconfirmedOpenTasksTargetingPlantAsync(
-        Guid plantId,
-        IReadOnlyList<Guid> confirmedTaskIds,
-        CancellationToken ct = default)
-    {
-        return await OpenTasksTargeting(plantId)
-            // Filter before Take so tasks beyond the first page can still be confirmed in later rounds.
-            .Where(t => !confirmedTaskIds.Contains(t.Id))
-            .OrderBy(t => t.ExecutionDate)
-            .ThenBy(t => t.Id)
-            .Take(_maxOpenTasks)
-            .Select(t => new PlantOpenTaskDto(t.Id, t.TaskType, t.TargetScope, t.Status, t.ExecutionDate))
-            .ToListAsync(ct);
-    }
-
     public async Task<MasterDataStatus?> GetVarietyStatusAsync(Guid varietyId, CancellationToken ct = default)
     {
         return await context.Varieties

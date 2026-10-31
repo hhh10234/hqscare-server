@@ -127,8 +127,8 @@ public static class PlantErrors
 
     [ErrorMetadata(
         Description = "The plant has open tasks that must be confirmed before its status changes.",
-        Conditions = "The plant is targeted by Scheduled, InProgress or Completed (not Verified) care or corrective tasks and the request did not confirm.",
-        Distinctions = "UC-039 alt flow 4.1; the response carries the openTasks extension.",
+        Conditions = "The plant is targeted by Scheduled, InProgress or Completed (not Verified) care or corrective tasks and the request's confirmedOpenTasksVersion does not match the current set of open tasks.",
+        Distinctions = "UC-039 alt flow 4.1; the response carries the openTasks, openTaskCount and openTasksVersion extensions.",
         DefaultHttpStatus = 409,
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error OpenTasksNotConfirmed =

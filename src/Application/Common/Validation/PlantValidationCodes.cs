@@ -77,10 +77,10 @@ public static class PlantValidationCodes
     public const string PlantingDateRequired = "Plant.PlantingDate.Required";
 
     [ValidationCodeMetadata(
-        Description = "Confirmed open task IDs must not exceed 500 items.",
-        Conditions = "The confirmedOpenTaskIds list has more than 500 items.",
-        Distinctions = "Field-level validation error for the open tasks the user confirmed (UC-039, UC-040).",
+        Description = "Confirmed open tasks version must not exceed 64 characters.",
+        Conditions = "The confirmedOpenTasksVersion string is longer than 64 characters.",
+        Distinctions = "Field-level validation error for the open-task version the user confirmed (UC-039, UC-040).",
         DefaultHttpStatus = 400,
         Location = ErrorPayloadLocation.ValidationErrorItem)]
-    public const string ConfirmedOpenTaskIdsTooLong = "Plant.ConfirmedOpenTaskIds.TooLong";
+    public const string ConfirmedOpenTasksVersionTooLong = "Plant.ConfirmedOpenTasksVersion.TooLong";
 }

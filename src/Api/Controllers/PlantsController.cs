@@ -1,0 +1,60 @@
+using HQSCare.Application.Features.Plants.Commands.ChangePlantStatus;
+using HQSCare.Application.Features.Plants.Commands.ReplacePlant;
+using HQSCare.Application.Features.Plants.DTOs;
+using HQSCare.Domain.Constants;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace HQSCare.Api.Controllers;
+
+[Authorize(Roles = Roles.OrchardOwner)]
+public sealed class PlantsController : ApiControllerBase
+{
+    [HttpPost("{id:guid}/status-changes")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ChangeStatusAsync(
+        [FromRoute] Guid id,
+        [FromBody] ChangePlantStatusRequest request,
+        CancellationToken cancellationToken)
+    {
+        var command = new ChangePlantStatusCommand(
+            id,
+            request.NewStatus,
+            request.EffectiveDate,
+            request.Reason,
+            request.ConfirmedOpenTasksVersion);
+
+        var result = await Sender.Send(command, cancellationToken);
+        return HandleResult(result);
+    }
+
+    [HttpPost("positions/{positionId:guid}/replacements")]
+    [ProducesResponseType(typeof(ReplacePlantResponseDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ReplaceAsync(
+        [FromRoute] Guid positionId,
+        [FromBody] ReplacePlantRequest request,
+        CancellationToken cancellationToken)
+    {
+        var command = new ReplacePlantCommand(
+            positionId,
+            request.CurrentPlantId,
+            request.VarietyId,
+            request.PlantingDate,
+            request.Reason,
+            request.ConfirmedOpenTasksVersion);
+
+        var result = await Sender.Send(command, cancellationToken);
+        var location = result.IsSuccess ? $"/api/plants/{result.Value.Id}" : null;
+        return HandleCreatedResult(result, location);
+    }
+}

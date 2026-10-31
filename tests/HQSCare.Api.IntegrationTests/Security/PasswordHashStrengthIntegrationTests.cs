@@ -18,7 +18,7 @@ namespace HQSCare.Api.IntegrationTests.Security;
 [TestFixture]
 public class PasswordHashStrengthIntegrationTests
 {
-    private static readonly JsonSerializerOptions JsonOptions = TestJsonOptions.CaseInsensitive;
+    private static readonly JsonSerializerOptions _jsonOptions = TestJsonOptions.CaseInsensitive;
 
     private CustomWebApplicationFactory _factory = null!;
     private HttpClient _client = null!;
@@ -115,7 +115,7 @@ public class PasswordHashStrengthIntegrationTests
         // Establish an existing active session (Session 1) BEFORE the login that triggers rehash
         var firstLoginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = password });
         Assert.That(firstLoginResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var session1Auth = await firstLoginResponse.Content.ReadFromJsonAsync<AuthResponseDto>(JsonOptions);
+        var session1Auth = await firstLoginResponse.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
         Assert.That(session1Auth, Is.Not.Null);
 
         // Reset the hash back to legacyHash in DB to specifically test rehash during subsequent login
@@ -130,7 +130,7 @@ public class PasswordHashStrengthIntegrationTests
         // Act: Login with correct password -> triggers rehashing
         var loginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = password });
         Assert.That(loginResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var session2Auth = await loginResponse.Content.ReadFromJsonAsync<AuthResponseDto>(JsonOptions);
+        var session2Auth = await loginResponse.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
         Assert.That(session2Auth, Is.Not.Null);
 
         // Assert 1: Database hash is upgraded to >= 210,000 iterations

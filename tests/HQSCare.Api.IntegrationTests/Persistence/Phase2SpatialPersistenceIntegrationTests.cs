@@ -18,8 +18,8 @@ namespace HQSCare.Api.IntegrationTests.Persistence;
 public class Phase2SpatialPersistenceIntegrationTests
 {
     private CustomWebApplicationFactory _factory = null!;
-    private static readonly GeometryFactory GeometryFactory = new(new PrecisionModel(), 4326);
-    private static readonly DateOnly Today = new(2026, 10, 22);
+    private static readonly GeometryFactory _geometryFactory = new(new PrecisionModel(), 4326);
+    private static readonly DateOnly _today = new(2026, 10, 22);
 
     [SetUp]
     public void SetUp()
@@ -35,7 +35,7 @@ public class Phase2SpatialPersistenceIntegrationTests
 
     private static Polygon CreatePolygon(double x1, double y1, double x2, double y2)
     {
-        return GeometryFactory.CreatePolygon([
+        return _geometryFactory.CreatePolygon([
             new Coordinate(x1, y1),
             new Coordinate(x2, y1),
             new Coordinate(x2, y2),
@@ -46,7 +46,7 @@ public class Phase2SpatialPersistenceIntegrationTests
 
     private static LineString CreateLineString(double x1, double y1, double x2, double y2)
     {
-        return GeometryFactory.CreateLineString([
+        return _geometryFactory.CreateLineString([
             new Coordinate(x1, y1),
             new Coordinate(x2, y2)
         ]);
@@ -54,7 +54,7 @@ public class Phase2SpatialPersistenceIntegrationTests
 
     private static Point CreatePoint(double x, double y)
     {
-        return GeometryFactory.CreatePoint(new Coordinate(x, y));
+        return _geometryFactory.CreatePoint(new Coordinate(x, y));
     }
 
     [Test]
@@ -86,7 +86,7 @@ public class Phase2SpatialPersistenceIntegrationTests
         var position = PlantPosition.Create(row.Id, 1, CreatePoint(106.15, 10.15));
         await db.PlantPositions.AddAsync(position);
 
-        var plant = Plant.Create(position.Id, variety.Id, Today.AddDays(-10), Today, "Cay test").Value;
+        var plant = Plant.Create(position.Id, variety.Id, _today.AddDays(-10), _today, "Cay test").Value;
         await db.Plants.AddAsync(plant);
 
         await db.SaveChangesAsync();
@@ -113,7 +113,7 @@ public class Phase2SpatialPersistenceIntegrationTests
 
             Assert.That(loadedPlant, Is.Not.Null);
             Assert.That(loadedPlant!.LifecycleStatus, Is.EqualTo(PlantLifecycleStatus.Active));
-            Assert.That(loadedPlant.PlantingDate, Is.EqualTo(Today.AddDays(-10)));
+            Assert.That(loadedPlant.PlantingDate, Is.EqualTo(_today.AddDays(-10)));
         });
     }
 
@@ -142,20 +142,20 @@ public class Phase2SpatialPersistenceIntegrationTests
         await db.PlantPositions.AddAsync(position);
 
         // 1. Multiple terminal plants at same position are permitted per TC-10
-        var historicalEndedPlant = Plant.CreateHistorical(position.Id, variety.Id, Today.AddDays(-60), PlantLifecycleStatus.Ended, Today.AddDays(-40), Today, "Cây hết chu kỳ").Value;
-        var historicalDeadPlant = Plant.CreateHistorical(position.Id, variety.Id, Today.AddDays(-39), PlantLifecycleStatus.Dead, Today.AddDays(-30), Today, "Cây chết bệnh").Value;
-        var historicalRemovedPlant = Plant.CreateHistorical(position.Id, variety.Id, Today.AddDays(-29), PlantLifecycleStatus.Removed, Today.AddDays(-20), Today, "Cây chặt bỏ").Value;
+        var historicalEndedPlant = Plant.CreateHistorical(position.Id, variety.Id, _today.AddDays(-60), PlantLifecycleStatus.Ended, _today.AddDays(-40), _today, "Cây hết chu kỳ").Value;
+        var historicalDeadPlant = Plant.CreateHistorical(position.Id, variety.Id, _today.AddDays(-39), PlantLifecycleStatus.Dead, _today.AddDays(-30), _today, "Cây chết bệnh").Value;
+        var historicalRemovedPlant = Plant.CreateHistorical(position.Id, variety.Id, _today.AddDays(-29), PlantLifecycleStatus.Removed, _today.AddDays(-20), _today, "Cây chặt bỏ").Value;
 
         await db.Plants.AddRangeAsync(historicalEndedPlant, historicalDeadPlant, historicalRemovedPlant);
         await db.SaveChangesAsync();
 
         // 2. Exactly one Active plant at this position succeeds
-        var activePlant1 = Plant.Create(position.Id, variety.Id, Today.AddDays(-19), Today).Value;
+        var activePlant1 = Plant.Create(position.Id, variety.Id, _today.AddDays(-19), _today).Value;
         await db.Plants.AddAsync(activePlant1);
         await db.SaveChangesAsync();
 
         // 3. Attempting to insert a second active plant at same position must violate unique index
-        var activePlant2 = Plant.Create(position.Id, variety.Id, Today.AddDays(-5), Today).Value;
+        var activePlant2 = Plant.Create(position.Id, variety.Id, _today.AddDays(-5), _today).Value;
         await db.Plants.AddAsync(activePlant2);
 
         var ex = Assert.ThrowsAsync<DbUpdateException>(async () => await db.SaveChangesAsync());
@@ -278,7 +278,7 @@ public class Phase2SpatialPersistenceIntegrationTests
         var position = PlantPosition.Create(row.Id, 1, CreatePoint(106.15, 10.15));
         await db.PlantPositions.AddAsync(position);
 
-        var plant = Plant.Create(position.Id, variety.Id, Today.AddDays(-10), Today).Value;
+        var plant = Plant.Create(position.Id, variety.Id, _today.AddDays(-10), _today).Value;
         await db.Plants.AddAsync(plant);
 
         await db.SaveChangesAsync();
@@ -342,11 +342,11 @@ public class Phase2SpatialPersistenceIntegrationTests
         var position = PlantPosition.Create(row.Id, 1, CreatePoint(106.15, 10.15));
         await db.PlantPositions.AddAsync(position);
 
-        var oldPlant = Plant.CreateHistorical(position.Id, variety.Id, Today.AddDays(-50), PlantLifecycleStatus.Ended, Today.AddDays(-20), Today, "Hết chu kỳ").Value;
+        var oldPlant = Plant.CreateHistorical(position.Id, variety.Id, _today.AddDays(-50), PlantLifecycleStatus.Ended, _today.AddDays(-20), _today, "Hết chu kỳ").Value;
         await db.Plants.AddAsync(oldPlant);
         await db.SaveChangesAsync();
 
-        var replacementResult = Plant.ReplacePlant(oldPlant, variety.Id, Today.AddDays(-19), Today);
+        var replacementResult = Plant.ReplacePlant(oldPlant, variety.Id, _today.AddDays(-19), _today);
         Assert.That(replacementResult.IsSuccess, Is.True);
         var newPlant = replacementResult.Value.newPlant;
         await db.Plants.AddAsync(newPlant);
@@ -650,7 +650,7 @@ public class Phase2SpatialPersistenceIntegrationTests
             await context.PlantingRows.AddAsync(row);
             position = PlantPosition.Create(row.Id, 1, CreatePoint(106.15, 10.15));
             await context.PlantPositions.AddAsync(position);
-            plant = Plant.Create(position.Id, varietyId, Today.AddDays(-10), Today).Value;
+            plant = Plant.Create(position.Id, varietyId, _today.AddDays(-10), _today).Value;
             await context.Plants.AddAsync(plant);
             await context.SaveChangesAsync();
 

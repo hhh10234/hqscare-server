@@ -17,4 +17,23 @@ internal sealed class MemberOrchardRepository(ApplicationDbContext context)
     {
         context.Entry(orchard).Property(o => o.RowVersion).OriginalValue = rowVersion;
     }
+
+    public async Task<MemberOrchard?> GetByPlantIdAsync(Guid plantId, CancellationToken ct = default)
+    {
+        // Ownership is resolved through the spatial hierarchy Plant → Position → Row → Zone → Orchard (GBR-34);
+        // Plant itself carries no orchard id.
+        return await context.Plants
+            .Where(p => p.Id == plantId)
+            .Select(p => p.PlantPosition!.PlantingRow!.Zone!.MemberOrchard!)
+            .FirstOrDefaultAsync(ct);
+    }
+
+    public async Task<MemberOrchard?> GetByPlantPositionIdAsync(Guid plantPositionId, CancellationToken ct = default)
+    {
+        // Same hierarchy walk as GetByPlantIdAsync, starting one level lower: a position may have no plant yet.
+        return await context.PlantPositions
+            .Where(pp => pp.Id == plantPositionId)
+            .Select(pp => pp.PlantingRow!.Zone!.MemberOrchard!)
+            .FirstOrDefaultAsync(ct);
+    }
 }

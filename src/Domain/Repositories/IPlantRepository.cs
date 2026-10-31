@@ -7,5 +7,6 @@ public interface IPlantRepository
     Task<Plant?> GetByIdAsync(Guid id, CancellationToken ct = default);
     Task<Plant?> GetActiveByPositionIdAsync(Guid plantPositionId, CancellationToken ct = default);
     Task<IReadOnlyList<Plant>> GetHistoryByPositionIdAsync(Guid plantPositionId, CancellationToken ct = default);
+    Task<Plant?> GetLatestByPositionIdAsync(Guid plantPositionId, CancellationToken ct = default);
     Task AddAsync(Plant plant, CancellationToken ct = default);
 }

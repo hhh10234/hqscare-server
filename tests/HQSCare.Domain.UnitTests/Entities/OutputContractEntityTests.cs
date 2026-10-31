@@ -9,12 +9,12 @@ namespace HQSCare.Domain.UnitTests.Entities;
 [TestFixture]
 public class OutputContractEntityTests
 {
-    private static readonly DateOnly SigningDate = new(2026, 10, 15);
-    private static readonly DateOnly ExpiryDate = new(2026, 12, 31);
-    private static readonly Guid FruitTypeId = Guid.NewGuid();
-    private static readonly Guid VarietyId = Guid.NewGuid();
-    private static readonly Guid UnitId = Guid.NewGuid();
-    private static readonly Guid OrchardId = Guid.NewGuid();
+    private static readonly DateOnly _signingDate = new(2026, 10, 15);
+    private static readonly DateOnly _expiryDate = new(2026, 12, 31);
+    private static readonly Guid _fruitTypeId = Guid.NewGuid();
+    private static readonly Guid _varietyId = Guid.NewGuid();
+    private static readonly Guid _unitId = Guid.NewGuid();
+    private static readonly Guid _orchardId = Guid.NewGuid();
 
     private static (Zone zone, CropSeason season, OutputContract contract, ContractItem contractItem, SupplyRequestItem supplyRequestItem, ContractAllocation allocation) CreateFullContext(Guid orchardId)
     {
@@ -41,13 +41,13 @@ public class OutputContractEntityTests
             baselineLifecycle: lifecycle,
             zone: zone).Value;
 
-        var contract = OutputContract.Create("HD-CTX-01", "Bên Mua", SigningDate, ExpiryDate).Value;
-        var contractItem = contract.AddItem(FruitTypeId, UnitId, "GlobalGAP", 1000m, 35000m, new DateOnly(2026, 12, 1), varietyId).Value;
+        var contract = OutputContract.Create("HD-CTX-01", "Bên Mua", _signingDate, _expiryDate).Value;
+        var contractItem = contract.AddItem(_fruitTypeId, _unitId, "GlobalGAP", 1000m, 35000m, new DateOnly(2026, 12, 1), varietyId).Value;
 
         var supplyRequest = OrchardSupplyRequest.Create(contract.Id, "YCCU-01").Value;
         var supplyRequestItem = supplyRequest.AddItem(contractItem.Id, 1000m, "GlobalGAP", new DateOnly(2026, 11, 1), new DateOnly(2026, 12, 1)).Value;
 
-        var allocation = ContractAllocation.Create(orchardId, supplyRequestItem.Id, 500m, SigningDate).Value;
+        var allocation = ContractAllocation.Create(orchardId, supplyRequestItem.Id, 500m, _signingDate).Value;
 
         return (zone, season, contract, contractItem, supplyRequestItem, allocation);
     }
@@ -58,7 +58,7 @@ public class OutputContractEntityTests
         var result = OutputContract.Create(
             "HD-2026-001",
             "Công ty Xuất Nhập Khẩu",
-            SigningDate,
+            _signingDate,
             new DateOnly(2026, 10, 1));
 
         Assert.That(result.IsFailure, Is.True);
@@ -71,17 +71,17 @@ public class OutputContractEntityTests
         var contract = OutputContract.Create(
             "HD-2026-001",
             "Công ty Xuất Nhập Khẩu",
-            SigningDate,
-            ExpiryDate).Value;
+            _signingDate,
+            _expiryDate).Value;
 
         var item = contract.AddItem(
-            FruitTypeId,
-            UnitId,
+            _fruitTypeId,
+            _unitId,
             qualityCriteria: "Tiêu chuẩn GlobalGAP, độ ngọt > 12 Brix",
             requiredQuantity: 1000m,
             agreedUnitPrice: 35000m,
             deliveryDeadline: new DateOnly(2026, 12, 1),
-            varietyId: VarietyId).Value;
+            varietyId: _varietyId).Value;
 
         var deliveries = new Dictionary<Guid, decimal> { [item.Id] = 500m };
         var acceptedTotals = new Dictionary<Guid, decimal> { [item.Id] = 500m };
@@ -103,17 +103,17 @@ public class OutputContractEntityTests
         var contract = OutputContract.Create(
             "HD-2026-001",
             "Công ty Xuất Nhập Khẩu",
-            SigningDate,
-            ExpiryDate).Value;
+            _signingDate,
+            _expiryDate).Value;
 
         var item = contract.AddItem(
-            FruitTypeId,
-            UnitId,
+            _fruitTypeId,
+            _unitId,
             qualityCriteria: "Tiêu chuẩn GlobalGAP",
             requiredQuantity: 500m,
             agreedUnitPrice: 35000m,
             deliveryDeadline: new DateOnly(2026, 12, 1),
-            varietyId: VarietyId).Value;
+            varietyId: _varietyId).Value;
 
         var deliveries = new Dictionary<Guid, decimal> { [item.Id] = 500m };
         var acceptedTotals = new Dictionary<Guid, decimal> { [item.Id] = 500m };
@@ -137,9 +137,9 @@ public class OutputContractEntityTests
     [Test]
     public void OutputContract_Complete_PartialFailure_ShouldNotMutateBuyerDelivery()
     {
-        var contract = OutputContract.Create("HD-PARTIAL-01", "Bên Mua", SigningDate, ExpiryDate).Value;
-        var item1 = contract.AddItem(FruitTypeId, UnitId, "QC 1", 100m, 30000m, ExpiryDate).Value;
-        var item2 = contract.AddItem(FruitTypeId, UnitId, "QC 2", 200m, 40000m, ExpiryDate).Value;
+        var contract = OutputContract.Create("HD-PARTIAL-01", "Bên Mua", _signingDate, _expiryDate).Value;
+        var item1 = contract.AddItem(_fruitTypeId, _unitId, "QC 1", 100m, 30000m, _expiryDate).Value;
+        var item2 = contract.AddItem(_fruitTypeId, _unitId, "QC 2", 200m, 40000m, _expiryDate).Value;
 
         // Item 1 meets required quantity, but Item 2 fails (100 < 200)
         var deliveries = new Dictionary<Guid, decimal> { [item1.Id] = 100m, [item2.Id] = 100m };
@@ -159,8 +159,8 @@ public class OutputContractEntityTests
     [Test]
     public void ContractItem_UpdateBuyerDelivery_WhenContractCompleted_ShouldFail()
     {
-        var contract = OutputContract.Create("HD-LOCK-01", "Bên Mua", SigningDate, ExpiryDate).Value;
-        var item = contract.AddItem(FruitTypeId, UnitId, "QC 1", 100m, 30000m, ExpiryDate).Value;
+        var contract = OutputContract.Create("HD-LOCK-01", "Bên Mua", _signingDate, _expiryDate).Value;
+        var item = contract.AddItem(_fruitTypeId, _unitId, "QC 1", 100m, 30000m, _expiryDate).Value;
 
         var deliveries = new Dictionary<Guid, decimal> { [item.Id] = 100m };
         var acceptedTotals = new Dictionary<Guid, decimal> { [item.Id] = 100m };
@@ -176,7 +176,7 @@ public class OutputContractEntityTests
         Assert.That(item.QuantityDeliveredToBuyer, Is.EqualTo(100m), "Quantity must not be mutated on failure.");
 
         // 2. Passing an arbitrary open contract B cannot bypass completed parent contract
-        var contractBOpen = OutputContract.Create("HD-OPEN-B", "Bên Mua B", SigningDate, ExpiryDate).Value;
+        var contractBOpen = OutputContract.Create("HD-OPEN-B", "Bên Mua B", _signingDate, _expiryDate).Value;
         var updateWithContractB = item.UpdateBuyerDelivery(150m, contractBOpen);
         Assert.That(updateWithContractB.IsFailure, Is.True);
         Assert.That(updateWithContractB.Error.Code, Is.EqualTo(OutputContractErrors.NotFoundCode));
@@ -189,7 +189,7 @@ public class OutputContractEntityTests
         Assert.That(item.QuantityDeliveredToBuyer, Is.EqualTo(100m), "Quantity must not be mutated on failure.");
 
         // 4. Standalone item with no parent contract context fails-closed
-        var standaloneItem = ContractItem.Create(Guid.NewGuid(), FruitTypeId, UnitId, "QC Standalone", 100m, 30000m, ExpiryDate).Value;
+        var standaloneItem = ContractItem.Create(Guid.NewGuid(), _fruitTypeId, _unitId, "QC Standalone", 100m, 30000m, _expiryDate).Value;
         var updateStandalone = standaloneItem.UpdateBuyerDelivery(150m);
         Assert.That(updateStandalone.IsFailure, Is.True);
         Assert.That(updateStandalone.Error.Code, Is.EqualTo(OutputContractErrors.ContractAlreadyCompletedCode));
@@ -199,7 +199,7 @@ public class OutputContractEntityTests
     [Test]
     public void DeliveryLot_Create_WhenContractCompleted_ShouldFail()
     {
-        var (zone, season, contract, contractItem, requestItem, allocation) = CreateFullContext(OrchardId);
+        var (zone, season, contract, contractItem, requestItem, allocation) = CreateFullContext(_orchardId);
 
         var deliveries = new Dictionary<Guid, decimal> { [contractItem.Id] = 1000m };
         var acceptedTotals = new Dictionary<Guid, decimal> { [contractItem.Id] = 1000m };
@@ -207,7 +207,7 @@ public class OutputContractEntityTests
 
         var lotResult = DeliveryLot.Create(
             "LOT-COMPLETED-01",
-            OrchardId,
+            _orchardId,
             requestItem.Id,
             season.Id,
             zone.Id,
@@ -228,12 +228,12 @@ public class OutputContractEntityTests
     [Test]
     public void DeliveryLot_Create_ExceedsDecimal184_ShouldFailMassConservation()
     {
-        var (zone, season, contract, contractItem, requestItem, allocation) = CreateFullContext(OrchardId);
+        var (zone, season, contract, contractItem, requestItem, allocation) = CreateFullContext(_orchardId);
 
         // 10^14 = 100_000_000_000_000m > 99_999_999_999_999.9999m (14 integer digits bound)
         var lotResult = DeliveryLot.Create(
             "LOT-OVERFLOW-01",
-            OrchardId,
+            _orchardId,
             requestItem.Id,
             season.Id,
             zone.Id,
@@ -254,10 +254,10 @@ public class OutputContractEntityTests
     [Test]
     public void DeliveryLot_Inspect_ExceedsDecimal184_ShouldFailMassConservation()
     {
-        var (zone, season, contract, contractItem, requestItem, allocation) = CreateFullContext(OrchardId);
+        var (zone, season, contract, contractItem, requestItem, allocation) = CreateFullContext(_orchardId);
         var lot = DeliveryLot.Create(
             "LOT-DEC184-01",
-            OrchardId,
+            _orchardId,
             requestItem.Id,
             season.Id,
             zone.Id,
@@ -286,10 +286,10 @@ public class OutputContractEntityTests
     [Test]
     public void DeliveryLot_Inspect_MassConservationViolation_ShouldFail()
     {
-        var (zone, season, contract, contractItem, requestItem, allocation) = CreateFullContext(OrchardId);
+        var (zone, season, contract, contractItem, requestItem, allocation) = CreateFullContext(_orchardId);
         var lot = DeliveryLot.Create(
             "LOT-2026-001",
-            OrchardId,
+            _orchardId,
             supplyRequestItemId: requestItem.Id,
             cropSeasonId: season.Id,
             zoneId: zone.Id,
@@ -320,10 +320,10 @@ public class OutputContractEntityTests
     [Test]
     public void DeliveryLot_Inspect_DecimalOverflow_ShouldFailMassConservation()
     {
-        var (zone, season, contract, contractItem, requestItem, allocation) = CreateFullContext(OrchardId);
+        var (zone, season, contract, contractItem, requestItem, allocation) = CreateFullContext(_orchardId);
         var lot = DeliveryLot.Create(
             "LOT-DEC-01",
-            OrchardId,
+            _orchardId,
             supplyRequestItemId: requestItem.Id,
             cropSeasonId: season.Id,
             zoneId: zone.Id,
@@ -351,10 +351,10 @@ public class OutputContractEntityTests
     [Test]
     public void DeliveryLot_Inspect_ValidQuantities_ShouldTransitionToInspected()
     {
-        var (zone, season, contract, contractItem, requestItem, allocation) = CreateFullContext(OrchardId);
+        var (zone, season, contract, contractItem, requestItem, allocation) = CreateFullContext(_orchardId);
         var lot = DeliveryLot.Create(
             "LOT-2026-001",
-            OrchardId,
+            _orchardId,
             supplyRequestItemId: requestItem.Id,
             cropSeasonId: season.Id,
             zoneId: zone.Id,
@@ -393,10 +393,10 @@ public class OutputContractEntityTests
     [Test]
     public void DeliveryLot_Inspect_AlreadyInspected_ShouldFailAndPreserveData()
     {
-        var (zone, season, contract, contractItem, requestItem, allocation) = CreateFullContext(OrchardId);
+        var (zone, season, contract, contractItem, requestItem, allocation) = CreateFullContext(_orchardId);
         var lot = DeliveryLot.Create(
             "LOT-REQC-001",
-            OrchardId,
+            _orchardId,
             supplyRequestItemId: requestItem.Id,
             cropSeasonId: season.Id,
             zoneId: zone.Id,
@@ -452,10 +452,10 @@ public class OutputContractEntityTests
     [Test]
     public void DeliveryLot_Inspect_EmptyOrWhitespaceQualityResult_ShouldFailAndPreserveData()
     {
-        var (zone, season, contract, contractItem, requestItem, allocation) = CreateFullContext(OrchardId);
+        var (zone, season, contract, contractItem, requestItem, allocation) = CreateFullContext(_orchardId);
         var lot = DeliveryLot.Create(
             "LOT-EMPTY-QC",
-            OrchardId,
+            _orchardId,
             supplyRequestItemId: requestItem.Id,
             cropSeasonId: season.Id,
             zoneId: zone.Id,
@@ -494,7 +494,7 @@ public class OutputContractEntityTests
     public void OutputCommitment_Create_NonPositiveQuantity_ShouldFail()
     {
         var result = OutputCommitment.Create(
-            memberOrchardId: OrchardId,
+            memberOrchardId: _orchardId,
             supplyRequestItemId: Guid.NewGuid(),
             committedQuantity: 0m,
             commitmentDate: new DateOnly(2026, 11, 1),
@@ -509,7 +509,7 @@ public class OutputContractEntityTests
     public void OutputCommitment_Create_DeadlineExpired_ShouldFail()
     {
         var result = OutputCommitment.Create(
-            memberOrchardId: OrchardId,
+            memberOrchardId: _orchardId,
             supplyRequestItemId: Guid.NewGuid(),
             committedQuantity: 100m,
             commitmentDate: new DateOnly(2026, 11, 15),
@@ -523,7 +523,7 @@ public class OutputContractEntityTests
     [Test]
     public void OutputCommitment_Create_ValidParameters_ShouldSucceed()
     {
-        var memberId = OrchardId;
+        var memberId = _orchardId;
         var requestItemId = Guid.NewGuid();
         var commitmentDate = new DateOnly(2026, 11, 1);
         var committedAt = DateTimeOffset.UtcNow;
@@ -555,7 +555,7 @@ public class OutputContractEntityTests
     public void OutputCommitment_Revise_DeadlineExpired_ShouldFailAndPreserveData()
     {
         var commitment = OutputCommitment.Create(
-            OrchardId,
+            _orchardId,
             Guid.NewGuid(),
             100m,
             new DateOnly(2026, 11, 1),
@@ -583,7 +583,7 @@ public class OutputContractEntityTests
     public void OutputCommitment_Revise_NonPositiveQuantity_ShouldFailAndPreserveData()
     {
         var commitment = OutputCommitment.Create(
-            OrchardId,
+            _orchardId,
             Guid.NewGuid(),
             100m,
             new DateOnly(2026, 11, 1),
@@ -606,7 +606,7 @@ public class OutputContractEntityTests
     public void OutputCommitment_Revise_ValidParameters_ShouldSucceed()
     {
         var commitment = OutputCommitment.Create(
-            OrchardId,
+            _orchardId,
             Guid.NewGuid(),
             100m,
             new DateOnly(2026, 11, 1),
@@ -638,7 +638,7 @@ public class OutputContractEntityTests
     {
         var result = SupplementaryRequest.Create(
             contractItemId: Guid.NewGuid(),
-            memberOrchardId: OrchardId,
+            memberOrchardId: _orchardId,
             additionalQuantity: 0m,
             requestDate: new DateOnly(2026, 11, 1),
             deliveryDeadline: new DateOnly(2026, 11, 15),
@@ -654,7 +654,7 @@ public class OutputContractEntityTests
     {
         var result = SupplementaryRequest.Create(
             contractItemId: Guid.NewGuid(),
-            memberOrchardId: OrchardId,
+            memberOrchardId: _orchardId,
             additionalQuantity: 20m,
             requestDate: new DateOnly(2026, 11, 1),
             deliveryDeadline: new DateOnly(2026, 11, 15),
@@ -674,7 +674,7 @@ public class OutputContractEntityTests
 
         var result = SupplementaryRequest.Create(
             contractItemId,
-            OrchardId,
+            _orchardId,
             30m,
             requestDate,
             deadline,
@@ -687,7 +687,7 @@ public class OutputContractEntityTests
         Assert.Multiple(() =>
         {
             Assert.That(request.ContractItemId, Is.EqualTo(contractItemId));
-            Assert.That(request.MemberOrchardId, Is.EqualTo(OrchardId));
+            Assert.That(request.MemberOrchardId, Is.EqualTo(_orchardId));
             Assert.That(request.AdditionalQuantity, Is.EqualTo(30m));
             Assert.That(request.RequestDate, Is.EqualTo(requestDate));
             Assert.That(request.DeliveryDeadline, Is.EqualTo(deadline));
@@ -699,12 +699,12 @@ public class OutputContractEntityTests
     [Test]
     public void DeliveryLot_Create_HarvestRecordSpecified_NullOrWrongId_ShouldFailContextResolution()
     {
-        var (zone, season, contract, contractItem, requestItem, allocation) = CreateFullContext(OrchardId);
+        var (zone, season, contract, contractItem, requestItem, allocation) = CreateFullContext(_orchardId);
 
         // harvestRecordId is provided but harvestRecord object is null
         var nullRecordResult = DeliveryLot.Create(
             "LOT-HR-NULL",
-            OrchardId,
+            _orchardId,
             requestItem.Id,
             season.Id,
             zone.Id,
@@ -727,12 +727,12 @@ public class OutputContractEntityTests
     [Test]
     public void DeliveryLot_Create_HarvestRecordSpecified_MismatchedSeasonOrZone_ShouldFailHarvestRecordMismatch()
     {
-        var (zone, season, contract, contractItem, requestItem, allocation) = CreateFullContext(OrchardId);
+        var (zone, season, contract, contractItem, requestItem, allocation) = CreateFullContext(_orchardId);
 
-        var otherLifecycle = VarietyLifecycle.Create(OrchardId, season.VarietyId, new DateOnly(2026, 1, 1), 1).Value;
+        var otherLifecycle = VarietyLifecycle.Create(_orchardId, season.VarietyId, new DateOnly(2026, 1, 1), 1).Value;
         var otherLStage = otherLifecycle.AddLifecycleStage(10, "Kinh doanh").Value;
         var otherSStage = otherLStage.AddSeasonalStage(10, "Thu hoạch").Value;
-        var otherZone = Zone.Create(OrchardId, "Z02", "Khu 2", zone.ZonePolygon);
+        var otherZone = Zone.Create(_orchardId, "Z02", "Khu 2", zone.ZonePolygon);
         var otherSeason = CropSeason.Create(
             otherZone.Id,
             season.VarietyId,
@@ -747,7 +747,7 @@ public class OutputContractEntityTests
         var harvestRecord = HarvestRecord.Create(
             otherSeason.Id,
             otherZone.Id,
-            UnitId,
+            _unitId,
             "KG",
             new DateOnly(2026, 11, 10),
             100m,
@@ -755,7 +755,7 @@ public class OutputContractEntityTests
 
         var mismatchedResult = DeliveryLot.Create(
             "LOT-HR-MISMATCH",
-            OrchardId,
+            _orchardId,
             requestItem.Id,
             season.Id,
             zone.Id,
@@ -778,7 +778,7 @@ public class OutputContractEntityTests
     [Test]
     public void DeliveryLot_Create_SupplementaryRequestSpecified_Mismatched_ShouldFailSupplementaryRequestMismatch()
     {
-        var (zone, season, contract, contractItem, requestItem, _) = CreateFullContext(OrchardId);
+        var (zone, season, contract, contractItem, requestItem, _) = CreateFullContext(_orchardId);
         // Supplementary request belonging to another orchard
         var otherOrchardId = Guid.NewGuid();
         var suppRequest = SupplementaryRequest.Create(
@@ -792,7 +792,7 @@ public class OutputContractEntityTests
 
         var result = DeliveryLot.Create(
             "LOT-SUPP-MISMATCH",
-            OrchardId,
+            _orchardId,
             requestItem.Id,
             season.Id,
             zone.Id,
@@ -815,11 +815,11 @@ public class OutputContractEntityTests
     [Test]
     public void DeliveryLot_Create_NeitherAllocationNorSupplementary_ShouldFailOrchardNotEligibleForDelivery()
     {
-        var (zone, season, contract, contractItem, requestItem, _) = CreateFullContext(OrchardId);
+        var (zone, season, contract, contractItem, requestItem, _) = CreateFullContext(_orchardId);
 
         var result = DeliveryLot.Create(
             "LOT-NO-ELIGIBILITY",
-            OrchardId,
+            _orchardId,
             requestItem.Id,
             season.Id,
             zone.Id,
@@ -842,10 +842,10 @@ public class OutputContractEntityTests
     [Test]
     public void DeliveryLot_Inspect_RejectedQuantityPositiveWithoutReason_ShouldFailRejectionReasonRequired()
     {
-        var (zone, season, contract, contractItem, requestItem, allocation) = CreateFullContext(OrchardId);
+        var (zone, season, contract, contractItem, requestItem, allocation) = CreateFullContext(_orchardId);
         var lot = DeliveryLot.Create(
             "LOT-REJ-REASON",
-            OrchardId,
+            _orchardId,
             requestItem.Id,
             season.Id,
             zone.Id,
@@ -875,10 +875,10 @@ public class OutputContractEntityTests
     [Test]
     public void DeliveryLot_Create_SupplementaryRequestSpecified_NullOrWrongId_ShouldFailContextResolution()
     {
-        var (zone, season, contract, contractItem, requestItem, allocation) = CreateFullContext(OrchardId);
+        var (zone, season, contract, contractItem, requestItem, allocation) = CreateFullContext(_orchardId);
         var suppRequest = SupplementaryRequest.Create(
             contractItem.Id,
-            OrchardId,
+            _orchardId,
             50m,
             new DateOnly(2026, 11, 1),
             new DateOnly(2026, 11, 25),
@@ -888,7 +888,7 @@ public class OutputContractEntityTests
         // Case A: supplementaryRequestId specified, supplementaryRequest object is null
         var nullReqResult = DeliveryLot.Create(
             "LOT-SUPP-NULL",
-            OrchardId,
+            _orchardId,
             requestItem.Id,
             season.Id,
             zone.Id,
@@ -910,7 +910,7 @@ public class OutputContractEntityTests
         // Case B: supplementaryRequestId does not match supplementaryRequest.Id
         var wrongIdResult = DeliveryLot.Create(
             "LOT-SUPP-WRONG-ID",
-            OrchardId,
+            _orchardId,
             requestItem.Id,
             season.Id,
             zone.Id,
@@ -933,10 +933,10 @@ public class OutputContractEntityTests
     [Test]
     public void DeliveryLot_Create_WithoutAllocation_WithValidSupplementaryRequest_ShouldSucceed()
     {
-        var (zone, season, contract, contractItem, requestItem, _) = CreateFullContext(OrchardId);
+        var (zone, season, contract, contractItem, requestItem, _) = CreateFullContext(_orchardId);
         var suppRequest = SupplementaryRequest.Create(
             contractItem.Id,
-            OrchardId,
+            _orchardId,
             50m,
             new DateOnly(2026, 11, 1),
             new DateOnly(2026, 11, 25),
@@ -945,7 +945,7 @@ public class OutputContractEntityTests
 
         var result = DeliveryLot.Create(
             "LOT-SUPP-VALID",
-            OrchardId,
+            _orchardId,
             requestItem.Id,
             season.Id,
             zone.Id,
@@ -972,10 +972,10 @@ public class OutputContractEntityTests
     [Test]
     public void DeliveryLot_Inspect_QuantitiesExceedFourDecimalPlaces_ShouldFailMassConservationViolation()
     {
-        var (zone, season, contract, contractItem, requestItem, allocation) = CreateFullContext(OrchardId);
+        var (zone, season, contract, contractItem, requestItem, allocation) = CreateFullContext(_orchardId);
         var lot = DeliveryLot.Create(
             "LOT-SCALE-CHECK",
-            OrchardId,
+            _orchardId,
             requestItem.Id,
             season.Id,
             zone.Id,

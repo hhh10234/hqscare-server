@@ -34,7 +34,7 @@ public sealed record TaskResourceVerificationInput(
 
 public sealed class CareTask : BaseAuditableEntity
 {
-    private static readonly IReadOnlyList<TaskCompletionRecord> EmptyCompletionHistory =
+    private static readonly IReadOnlyList<TaskCompletionRecord> _emptyCompletionHistory =
         Array.AsReadOnly(Array.Empty<TaskCompletionRecord>());
 
     private readonly List<CareTaskPlant> _targetPlants = [];
@@ -148,7 +148,7 @@ public sealed class CareTask : BaseAuditableEntity
     public TaskCompletionRecord? CurrentCompletion => CompletionPayload?.Current;
 
     public IReadOnlyList<TaskCompletionRecord> CompletionHistory =>
-        CompletionPayload?.History ?? EmptyCompletionHistory;
+        CompletionPayload?.History ?? _emptyCompletionHistory;
 
     public decimal? TotalLaborCost { get; private set; }
 

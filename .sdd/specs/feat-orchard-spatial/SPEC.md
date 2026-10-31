@@ -1,12 +1,17 @@
 # SPEC — Phân cấp Không gian Vườn & Số hóa Cây trồng (Orchard Spatial Hierarchy & Plant Digitization)
 
-> Version: 1.0.1 | Owner: Writer hồ sơ được chỉ định | Ngày: 2026-10-23  
+> Version: 1.5.0 | Owner: Writer hồ sơ được chỉ định | Ngày: 2026-10-31 (§10–§11 — xác nhận task đang mở bằng phiên bản, review lần 2 PR #13)  
 > Status: **APPROVED** — Đã được Navigator phê duyệt tại Duyệt Navigator ngày 2026-10-22 (`BE-domain-batch2-topology-acceptance-2026-10-22.md`) cho phạm vi Domain & Persistence Batch 2, cập nhật delta kỹ thuật Issue 24 ngày 2026-10-23 (`BE-domain-batch2-issue24-proposal-acceptance-2026-10-23.md`); chưa commit do chính sách cấm Git trong phiên.
 
 ## Lịch sử sửa đổi
 
 | Phiên bản | Ngày | Người sửa / Vai trò | Căn cứ duyệt & Nội dung thay đổi |
 | --- | --- | --- | --- |
+| 1.5.0 | 2026-10-31 | Người phụ trách UC-039–043 (duong0701) | Review lần 2 của PR #13; người phụ trách chốt hướng sửa ngày 2026-10-30 (plan `2026-10-30-uc40-fix-review-p2`): UC-039 và UC-040 xác nhận task đang mở bằng **phiên bản** của toàn bộ tập task (`confirmedOpenTasksVersion`, SHA-256 tính trong SQL) thay cho danh sách id tối đa 500 phần tử (cây có hơn 500 task không xác nhận được); 409 `Plant.OpenTasksNotConfirmed` thêm `openTaskCount`, `openTasksVersion`; mã `Plant.ConfirmedOpenTaskIds.TooLong` → `Plant.ConfirmedOpenTasksVersion.TooLong`. `reason` của UC-040 không còn `required` trong OpenAPI; `currentPlantId` vẫn `required` (FE luôn gửi). Sửa §10.3, §10.4, §10.5, §10.6, §10.8, §11.3, §11.4, §11.5, §11.7. Không sửa Domain/Persistence đã duyệt, không migration. |
+| 1.4.0 | 2026-10-30 | Người phụ trách UC-039–043 (duong0701) | Người phụ trách duyệt plan `2026-10-30-uc41-explore-orchard-map` và các quyết định thiết kế ngày 2026-10-30: triển khai UC-041 Explore Orchard Map (chỉ đọc) ở tầng Application/API. Bổ sung **Mục 12** (EARS, hợp đồng `GET /api/orchardmap`, cách trả hình học GeoJSON không thêm package, định nghĩa chỉ báo vận hành, giới hạn mỗi lớp, tiêu chí nghiệm thu và test, độ lệch so với thiết kế); cập nhật ghi chú đầu Mục 8. Không sửa Domain/Persistence đã duyệt, không migration, không thêm NuGet. |
+| 1.3.0 | 2026-10-30 | Người phụ trách UC-039–043 (duong0701) | Review của tech lead cho PR #13; người phụ trách duyệt ngày 2026-10-30 (plan `2026-10-30-uc40-fix-stale-replacement`): UC-040 nhận `currentPlantId` (cây `Active` người dùng đã thấy), lệch thì từ chối 409 `Plant.CurrentPlantChanged`; UC-039 và UC-040 xác nhận task đang mở theo danh sách id (`confirmedOpenTaskIds`) thay cho cờ `confirmOpenTasks`. Sửa §10.3, §10.4, §10.5, §10.6, §10.8, §11.3, §11.4, §11.5, §11.7, §11.9. Không sửa Domain/Persistence đã duyệt, không migration. |
+| 1.2.0 | 2026-10-30 | Người phụ trách UC-039–043 (duong0701) | Quyết định của người phụ trách 2026-10-29 (plan `2026-10-29-uc40-record-plant-replacement`): triển khai UC-040 Record Plant Replacement ở tầng Application/API, dùng nguyên `Plant.ReplacePlant` đã duyệt (TC-08, TC-09). Bổ sung **Mục 11** (EARS, hợp đồng API, `ChangeHistory`, tiêu chí nghiệm thu và test, độ lệch so với thiết kế); đóng mục còn mở về thứ tự lịch sử cây theo vị trí ở **§10.8** (sắp theo 4 khoá, khoá cuối `RowVersion` — §11.6); cập nhật ghi chú đầu Mục 8. Không sửa Domain/Persistence đã duyệt, không migration. |
+| 1.1.0 | 2026-10-29 | Người phụ trách UC-039–043 (duong0701) | Quyết định của người phụ trách 2026-10-29 (plan `2026-10-29-uc39-change-plant-status`): triển khai UC-039 Change Plant Status ở tầng Application/API trước, cập nhật SPEC sau. Bổ sung **Mục 10** (yêu cầu EARS, hợp đồng API, ghi `ChangeHistory`, tiêu chí nghiệm thu và test tương ứng, độ lệch so với thiết kế Report-3/drawio). Thêm ghi chú đầu Mục 8 về ngoại lệ UC-039. Không sửa nội dung Domain & Persistence đã duyệt ở 1.0.0/1.0.1. |
 | 1.0.1 | 2026-10-23 | Writer hồ sơ được chỉ định | Duyệt Navigator 2026-10-23 (`BE-domain-batch2-issue24-proposal-acceptance-2026-10-23.md`): Điều chỉnh ràng buộc vật lý `ReplacesPlantId` từ `ON DELETE SET NULL` sang `ON DELETE NO ACTION` (tránh lỗi SQL Server 1785 do engine không hỗ trợ `SET NULL` trên self-referencing FK); cơ chế giải phóng liên kết `ReplacesPlantId` tự động qua EF Core `ClientSetNull` khi các dependents được nạp trong ChangeTracker; không bảo đảm xóa vật lý qua raw SQL khi có dependents tham chiếu; giữ nguyên bất biến lịch sử thay cây (không xóa cây cũ) và không mở thêm use case mới ở tầng Application. |
 | 1.0.0 | 2026-10-22 | Writer hồ sơ được chỉ định | Duyệt Navigator 2026-10-22 (`BE-domain-batch2-topology-acceptance-2026-10-22.md`): Phê duyệt toàn bộ nội dung SPEC spatial cho phạm vi Domain & Persistence Batch 2 (kế thừa W1–W4, P1–P4, quyết định Q1–Q4 và nghiệm thu F1). Mở triển khai Batch 2 có giới hạn thực thi; chưa commit do chính sách cấm Git. |
 | 0.1 | 2026-10-22 | Writer hồ sơ được chỉ định | Dự thảo ban đầu (DRAFT): Chuyển đổi nội dung đề xuất Mục 15.10 v0.2 sang cấu trúc SPEC chuẩn; đã xử lý W1–W4, P1–P4. Ngày 2026-10-22: Đồng bộ toàn bộ quyết định kỹ thuật của Navigator tại Duyệt `BE-domain-batch2-decisions-2026-10-22.md` và sửa hẹp ranh giới topology F1 theo Duyệt `BE-domain-batch2-record-decisions-review-2026-10-22.md`: (1) Chốt Bounding Box `(xmin = 102.0, ymin = 8.0, xmax = 110.0, ymax = 24.0)` cho 2 spatial index đa giác `Zones.ZonePolygon` và `MemberOrchards.Boundary` (căn cứ bounds WGS84 công khai từ EPSG:4756 và phép làm tròn bảo thủ ra ngoài của Navigator; giữ SRID 4326 / X=Longitude / Y=Latitude; bỏ nhãn placeholder); (2) Duyệt 2 factory methods (`Create` và `CreateHistorical`) của `Plant` đáp ứng 3 ràng buộc ngày độc lập và bộ 4 trạng thái schema; `Ended` giữ nguyên là nhãn terminal schema; (3) Chốt `Plant` là Aggregate Root độc lập có Repository riêng; (4) Chốt ranh giới Batch 2 theo F1: Giữ nguyên toàn bộ các quy tắc tiền kiểm / logic hình học và các AC hiện hành (Zone trong Boundary, Row trong Zone, Position trong Zone, không overlap); CHECK constraints + `RowVersion` bảo vệ mức hàng cục bộ; chỉ hoãn điều phối giao dịch đồng thời liên hàng (concurrency orchestration chống phantom overlap) sang Mục 8 Ngoài phạm vi cho tầng Application mà không tiền định cơ chế khóa cụ thể; đóng các câu hỏi Q1–Q4 cho phạm vi Batch 2. |
@@ -197,6 +202,13 @@
 
 ## 8. Ngoài phạm vi (Out of Scope)
 
+> **Cập nhật 2026-10-29 (v1.1.0):** các mục dưới đây là ranh giới của Batch 2 và giữ nguyên. Riêng **UC-039 Change Plant
+> Status** đã được triển khai ở tầng Application/API (Command, Handler, Controller, `openapi.json`, `API-CHANGELOG.md`) — xem
+> **Mục 10**. **Cập nhật 2026-10-30 (v1.2.0):** **UC-040 Record Plant Replacement** cũng đã triển khai ở tầng Application/API —
+> xem **Mục 11**. **Cập nhật 2026-10-30 (v1.4.0):** **UC-041 Explore Orchard Map** đã triển khai ở tầng Application/API (truy vấn
+> bản đồ GeoJSON, chỉ đọc) — xem **Mục 12**; gạch đầu dòng "KHÔNG xây dựng truy vấn GeoJSON bản đồ" dưới đây không còn áp dụng cho
+> UC-041. UC-033–038 và UC-042–044 vẫn ngoài phạm vi cho tới khi có mục bổ sung tương ứng.
+
 - KHÔNG tạo REST API Controllers, Endpoints hay Route HTTP cho phân hệ không gian vườn trong Đợt 2 — Lý do: Đợt 2 chỉ tập trung phạm vi cốt lõi Domain Model & Persistence (theo Mục 5.2 kế hoạch tổng thể); các API sẽ được xây dựng theo Feature SPEC độc lập tiếp theo.
 - KHÔNG khai báo Command / Query MediatR, DTOs hay AutoMapper cho `UC-033` đến `UC-044` trong Đợt 2 — Lý do: Hoãn (deferred) cho tầng Application của các đợt phát triển tính năng use case.
 - KHÔNG thay đổi hợp đồng API hiện hành, không cập nhật `openapi.json` hay `API-CHANGELOG.md` — Lý do: Đợt 2 chưa mở public contract mới.
@@ -268,6 +280,380 @@
       DROP INDEX [SI_Zones_ZonePolygon] ON [Zones];
       ```
   - *Căn cứ:* ADR-020:35–37, Microsoft Learn Spatial Indexes Overview, EPSG:4756 WGS84 bounds, Duyệt Navigator 2026-10-22.
+
+---
+
+## 10. Bổ sung tầng Application/API — UC-039 Change Plant Status (v1.1.0, 2026-10-29)
+
+> Trạng thái mục này: **đã triển khai và kiểm chứng** trên branch `feat/uc39-change-plant-status` (plan
+> `.sdd/plans/2026-10-29-uc39-change-plant-status.md`). Quyết định nghiệp vụ do người phụ trách UC-039–043 chốt ngày
+> 2026-10-29; chờ reviewer của nhóm xác nhận khi review PR.
+
+### 10.1 Bối cảnh & lý do bổ sung
+
+- UC-039 (Report-3 mục II.1.39; sequence diagram "Sq - Change Plant Status") là use case đầu tiên mở API cho phân hệ cây trồng.
+  Batch 2 (Mục 1–9) đã có Domain (`Plant.EndPlant`) và Persistence; mục này mô tả phần Application/API được thêm.
+- Người phụ trách quyết định làm UC-039 trước rồi cập nhật SPEC, vì UC-040 (thay cây) và UC-043 (chi tiết cây) dùng lại phần
+  lớn hạ tầng của UC-039 (kiểm tra chủ sở hữu, ghi `ChangeHistory`, "hôm nay" theo giờ VN).
+
+### 10.2 Actor & quyền
+
+- Chỉ **Chủ vườn (`OrchardOwner`)**. Đại diện HTX (`CooperativeRepresentative`) nhận 403.
+- Chủ sở hữu xác định qua chuỗi không gian `Plant → PlantPosition → PlantingRow → Zone → MemberOrchard.OwnerId`
+  (`GBR-04`, `GBR-34`); `Plant` không có cột vườn. Cây của vườn khác **hoặc** không tồn tại đều trả 404 (`.rules/auth.md`).
+
+### 10.3 Yêu cầu chức năng (EARS)
+
+- WHEN Chủ vườn gửi yêu cầu đổi trạng thái một cây `Active` của vườn mình với `newStatus` ∈ {`Dead`, `Removed`},
+  `effectiveDate` và `reason`, THE hệ thống SHALL chuyển cây sang trạng thái đó qua `Plant.EndPlant`, lưu `StatusEffectiveDate`,
+  `StatusReason`, giải phóng vị trí cho cây mới (`GBR-37`), và ghi **một** bản ghi `ChangeHistory` trong **cùng transaction**
+  (`EntityType = "Plant"`, `Action = "StatusChange"`, `ChangedFields = "LifecycleStatus,StatusEffectiveDate,StatusReason"`,
+  `OldValues`/`NewValues` là JSON `{ lifecycleStatus, statusEffectiveDate }`, `Reason`, `ChangedBy` = người gọi lấy từ JWT,
+  `ActorType = User`, `ChangedAt` = UTC) (`GBR-13`, ADR-021).
+- WHERE cây còn task chăm sóc/khắc phục **đang mở** nhắm thẳng vào cây (`TargetPlantId` hoặc `TargetPlants`; trạng thái
+  `Scheduled`, `InProgress`, `Completed` chưa `Verified`) mà `confirmedOpenTasksVersion` của request (thiếu/`null` cũng tính)
+  **khác phiên bản hiện tại** của tập task đó, THE hệ thống SHALL từ chối với 409 `Plant.OpenTasksNotConfirmed` và không đổi cây
+  (UC-039 alt 4.1). 409 kèm `openTasks` (tối đa 100 task đầu tiên, sắp theo `executionDate` rồi `id`), `openTaskCount` (tổng số
+  task đang mở) và `openTasksVersion`. Task cấp Row/Zone không tính. (Sửa đổi 1.5.0; bản 1.3.0 dùng danh sách id
+  `confirmedOpenTaskIds` tối đa 500 phần tử nên cây có hơn 500 task không bao giờ xác nhận xong.)
+- Phiên bản = SHA-256 của danh sách id **mọi** task đang mở của cây, sắp tăng dần, nối bằng dấu phẩy, tính trong SQL
+  (`HASHBYTES` + `STRING_AGG` trên `varchar(max)`), trả 64 ký tự hex HOA; cây không còn task đang mở → phiên bản `null`. Đích của
+  `CareTask` chỉ gán lúc tạo và task `Verified`/`Cancelled` không mở lại, nên tập task đang mở chỉ đổi khi tạo hoặc đóng task — task
+  tạo (hoặc đóng) sau lúc cảnh báo làm phiên bản đổi và phải được xác nhận lại.
+- WHEN `confirmedOpenTasksVersion` trùng phiên bản hiện tại (so khớp chính xác), hoặc cây không còn task đang mở, THE hệ thống SHALL
+  đổi trạng thái cây và **giữ nguyên** các task.
+- WHERE `confirmedOpenTasksVersion` dài hơn 64 ký tự, THE hệ thống SHALL từ chối với 400 `Plant.ConfirmedOpenTasksVersion.TooLong`.
+- WHERE vườn sở hữu cây ở trạng thái `Inactive`, THE hệ thống SHALL từ chối với 409 `MemberOrchard.OrchardInactive`.
+- WHERE cây đã ở trạng thái kết thúc (`Dead`/`Removed`/`Ended`), THE hệ thống SHALL từ chối với 409
+  `Plant.CannotChangeTerminalPlant` (không tra task).
+- WHERE `effectiveDate` trước `PlantingDate`, hoặc sau "hôm nay" tính theo giờ Việt Nam (`Asia/Ho_Chi_Minh`, ADR-010), THE hệ
+  thống SHALL từ chối với 400 `Plant.StatusEffectiveDateBeforePlantingDate` / `Plant.StatusEffectiveDateInFuture` (kiểm ở Domain).
+- WHERE thiếu `newStatus`/`effectiveDate`/`reason`, `reason` > 500 ký tự, hoặc `newStatus` ∉ {`Dead`, `Removed`}, THE hệ thống
+  SHALL từ chối với 400 và mã validation 3 đoạn (ADR-016).
+
+### 10.4 Hợp đồng API
+
+- `POST /api/plants/{id}/status-changes` — operationId `Plants_ChangeStatus`; body
+  `{ newStatus, effectiveDate (yyyy-MM-dd), reason, confirmedOpenTasksVersion? (string | null, ≤ 64 ký tự) }`; thành công **200**
+  body rỗng. (Trước 1.3.0 là cờ `confirmOpenTasks`; 1.3.0 là `confirmedOpenTaskIds` — đều đã bỏ.)
+- Mã lỗi: 400 (`Plant.Id.Required`, `Plant.NewStatus.Required`, `Plant.NewStatus.InvalidValue`, `Plant.EffectiveDate.Required`,
+  `Plant.Reason.Required`, `Plant.Reason.TooLong`, `Plant.ConfirmedOpenTasksVersion.TooLong`, `Plant.StatusEffectiveDateBeforePlantingDate`,
+  `Plant.StatusEffectiveDateInFuture`), 401, 403, 404 `Plant.NotFound`, 409 (`Plant.CannotChangeTerminalPlant`,
+  `Plant.OpenTasksNotConfirmed`, `MemberOrchard.OrchardInactive`, `Common.ConcurrencyConflict`), 415.
+- Extension của 409 `Plant.OpenTasksNotConfirmed`: `openTasks` (`{ id, taskType, targetScope, status, executionDate }`),
+  `openTaskCount` (số nguyên), `openTasksVersion` (chuỗi) — mô tả chi tiết trong `API-CHANGELOG.md` (2026-10-29, 2026-10-31); không
+  thêm vào schema `ProblemDetails` dùng chung.
+
+### 10.5 Thành phần đã thêm
+
+| Tầng | Thành phần |
+| --- | --- |
+| Domain | `PlantErrors.OpenTasksNotConfirmed`, `MemberOrchardErrors.OrchardInactive`; `IChangeHistoryRepository`; `IMemberOrchardRepository.GetByPlantIdAsync` |
+| Application | `ChangePlantStatusCommand` + `Validator` + `Handler`; `PlantValidationCodes` (6 mã); `IPlantQueries.GetOpenTasksTargetingPlantAsync` + `PlantOpenTaskDto` (1.5.0: thay bằng `GetOpenTasksSnapshotAsync(plantId)` trả `PlantOpenTasksSnapshotDto(OpenTaskCount, Version, Tasks)` — phiên bản tính trong SQL, tối đa 100 task; hằng `OpenTaskConfirmation.VersionLength = 64` và mã `Plant.ConfirmedOpenTasksVersion.TooLong`; bản 1.3.0 `GetUnconfirmedOpenTasksTargetingPlantAsync` + tối đa 500 id đã bỏ); `OpenTasksNotConfirmedError` (1.5.0: thêm `OpenTaskCount`, `OpenTasksVersion`); `VietnamTime.GetVietnamToday` (hằng múi giờ dùng chung) |
+| Infrastructure | `ChangeHistoryRepository`; `MemberOrchardRepository.GetByPlantIdAsync`; `PlantRepository` implement thêm `IPlantQueries`; đăng ký DI |
+| Api | `PlantsController.ChangeStatusAsync`, `ChangePlantStatusRequest`; `ResultExtensions` thêm extension `openTasks` (1.5.0: thêm `openTaskCount`, `openTasksVersion`); mapping lỗi trong `OpenApiErrorMappingRegistry` |
+
+Không có migration mới (bảng `ChangeHistories` và cột của `Plants` đã có từ trước).
+
+### 10.6 Tiêu chí nghiệm thu UC-039 và test
+
+| # | Tiêu chí | Test |
+| --- | --- | --- |
+| TC-39-01 | Chủ vườn đổi cây sang `Dead`: 200, DB lưu trạng thái/ngày/lý do và đúng 1 `ChangeHistory` | `ChangeStatus_WhenOwnerMarksPlantDead_Returns200AndPersistsStatusAndHistory` (integration); `Handle_WhenNoOpenTasks_EndsPlantAsDeadAndRecordsChangeHistory` (unit) |
+| TC-39-02 | Sau khi kết thúc, tạo được cây `Active` mới tại cùng vị trí (`GBR-37`) | `ChangeStatus_AfterPlantEnded_AllowsNewActivePlantAtSamePosition` |
+| TC-39-03 | Cây của vườn khác / không tồn tại → 404 | `ChangeStatus_WhenPlantBelongsToAnotherOwner_Returns404`, `ChangeStatus_WhenPlantDoesNotExist_Returns404`; unit tương ứng; kiểm thử đột biến bỏ điều kiện chủ sở hữu → test đỏ |
+| TC-39-04 | Không token → 401; role khác → 403 | `ChangeStatus_WithoutToken_Returns401`, `ChangeStatus_WhenCallerIsCooperativeRepresentative_Returns403`; kiểm thử đột biến nới role → test đỏ |
+| TC-39-05 | Cây đã kết thúc → 409; vườn Inactive → 409 | `ChangeStatus_WhenPlantAlreadyEnded_Returns409CannotChangeTerminalPlant`, `ChangeStatus_WhenOrchardInactive_Returns409OrchardInactive` |
+| TC-39-06 | Task đang mở chưa xác nhận → 409 kèm `openTasks`, `openTaskCount`, `openTasksVersion`; gửi lại đúng `openTasksVersion` → 200, task giữ nguyên | `ChangeStatus_WhenOpenTaskAndNotConfirmed_Returns409WithOpenTasks`, `ChangeStatus_WhenOpenTaskAndConfirmed_Returns200AndKeepsTask`; `Handle_WhenConfirmedVersionMatches_EndsPlant`, `Handle_WhenVersionSentButNoOpenTasks_EndsPlant` (unit); `PlantOpenTasksSnapshotIntegrationTests` (7 test, gồm 501 task và task `SpecificPlants`) |
+| TC-39-07 | Ngày hiệu lực trước ngày trồng / sau hôm nay giờ VN → 400 (kể cả biên UTC/UTC+7) | `ChangeStatus_WhenEffectiveDateBeforePlantingDate_Returns400`, `ChangeStatus_WhenEffectiveDateInFuture_Returns400`, `Handle_WhenEffectiveDateIsVietnamTodayButUtcYesterday_Succeeds`, `VietnamTimeTests` |
+| TC-39-08 | Thiếu/sai trường → 400 mã 3 đoạn; `Ended`/`Active` bị từ chối | `ChangePlantStatusCommandValidatorTests` (13 ca + 3 ca `confirmedOpenTasksVersion` ở 1.5.0), `ChangeStatus_WhenReasonMissing_Returns400ReasonRequired`, `ChangeStatus_WhenNewStatusEnded_Returns400InvalidValue` |
+| TC-39-09 | Task tạo sau lúc cảnh báo → phiên bản đổi → 409 với `openTaskCount`/`openTasksVersion` mới, cây không đổi; gửi phiên bản mới → 200 (1.5.0) | `ChangeStatus_WhenTaskCreatedAfterWarning_Returns409WithNewVersion` (integration, các request riêng); `Handle_WhenTaskCreatedAfterWarning_ReturnsOpenTasksNotConfirmedWithNewVersion` (unit) |
+| TC-39-10 | Cây có 501 task đang mở: 409 với `openTaskCount` = 501 và 100 phần tử `openTasks`; gửi `openTasksVersion` → 200, 501 task giữ nguyên (1.5.0) | `ChangeStatus_WhenMoreThan500OpenTasks_ConfirmsWithVersionAndReturns200` |
+
+### 10.7 Độ lệch so với thiết kế (Report-3, drawio "fixed") — đã chốt 2026-10-29
+
+1. **Trạng thái cây:** class diagram có `PlantStatus {Active, Dead, RemovedEnded}`; code/DB giữ 4 giá trị (Mục 5, không
+   migration). API UC-039 chỉ nhận `Dead`/`Removed`; "Removed/Ended" trên giao diện gửi `Removed`. Diagram sẽ cập nhật theo code.
+2. **Tên gọi:** diagram `ChangeStatus`/`StatusDate`/`PlantErrors.PlantingBeforeEnd` → code `EndPlant`/`StatusEffectiveDate`/
+   `ReplacementPlantingDateBeforeOldPlantEffectiveDate`; query task đặt ở `IPlantQueries` (không phải `ICareTaskQueries`) để
+   không đụng feature CareTask của thành viên khác. Diagram sẽ cập nhật theo code.
+3. **Mã HTTP:** sequence diagram trả 409 cho "ngày trước ngày trồng"; code trả 400 (lỗi Validation của Domain).
+4. **Bổ sung so với thiết kế:** kiểm tra chủ sở hữu + 404, chặn vườn Inactive, ghi `ChangeHistory`, danh sách `openTasks` trong
+   409 (`CareTask` không có trường tiêu đề → trả `taskType`/`targetScope`/`status`/`executionDate`).
+
+### 10.8 Còn mở / việc tiếp theo
+
+- `rowVersion` chưa nhận từ client ở UC-039 (chưa API nào trả `rowVersion` của cây). **Sửa đổi 1.3.0:** bỏ nhận định "rủi ro ghi đè
+  thấp". Thao tác trên một cây đã đổi bị chặn nhờ id cây trên route + 409 `Plant.CannotChangeTerminalPlant`, và ở UC-040 nhờ
+  `currentPlantId` (§11.3) — **chỉ vì** `Plant` hiện chỉ đổi trạng thái một lần (`Active` → kết thúc, cây đã kết thúc không bị sửa
+  nữa). Hai lần lưu đúng cùng lúc vẫn bị `RowVersion` phía server chặn (409 `Common.ConcurrencyConflict`).
+  **Điều kiện cần giữ:** khi thêm bất kỳ thao tác nào sửa cây `Active` mà không kết thúc nó (vd. sửa giống/ghi chú ở UC-043), id cây
+  không còn đủ để biết người dùng đang xem phiên bản nào → phải trả `rowVersion` trong DTO và nhận lại ở request (`.rules/api-contract.md`).
+- Xác nhận task đang mở gắn với **phiên bản** của tập task người dùng đã xem (`confirmedOpenTasksVersion`, sửa đổi 1.5.0 — §10.3; bản 1.3.0 dùng danh sách id).
+- ~~Cho UC-040/043: `PlantRepository.GetHistoryByPositionIdAsync` chỉ sắp theo `StatusEffectiveDate` — trùng ngày khi thay cây
+  nên thứ tự không xác định; cần tiêu chí sắp xếp ổn định.~~ **Đã đóng ở v1.2.0** — xem §11.6.
+- Lịch sử thu hoạch theo từng cây (UC-043) chưa liên kết được: `HarvestRecord` chỉ gắn Zone + mùa vụ.
+
+## 11. Bổ sung tầng Application/API — UC-040 Record Plant Replacement (v1.2.0, 2026-10-30)
+
+> Trạng thái mục này: **đã triển khai và kiểm chứng** trên branch `feat/uc40-record-plant-replacement` (tách từ
+> `feat/uc39-change-plant-status`; plan `.sdd/plans/2026-10-29-uc40-record-plant-replacement.md`). Quyết định nghiệp vụ do người
+> phụ trách UC-039–043 chốt ngày 2026-10-29; chờ reviewer của nhóm xác nhận khi review PR.
+
+### 11.1 Bối cảnh & lý do bổ sung
+
+- UC-040 (Report-3 mục II.1.40; sequence diagram "Sq - Record Plant Replacement") cho Chủ vườn thay cây tại một vị trí: kết
+  thúc cây cũ (nếu còn `Active`) mà không ghi đè bản ghi, và đăng ký cây mới là cây `Active` duy nhất của vị trí, liên kết với
+  cây cũ (`GBR-13`, `GBR-36`, `GBR-37`, `GBR-38`).
+- Nghiệp vụ Domain đã có và đã duyệt ở Batch 2: `Plant.ReplacePlant` với hai nhánh (Mục 3 "WHEN ghi nhận thay thế cây trồng",
+  Mục 6, TC-08, TC-09). Mục này chỉ thêm tầng Application/API, dùng lại hạ tầng của UC-039 (Mục 10).
+
+### 11.2 Actor & quyền
+
+- Chỉ **Chủ vườn (`OrchardOwner`)**; role khác nhận 403.
+- Chủ sở hữu xác định qua chuỗi `PlantPosition → PlantingRow → Zone → MemberOrchard.OwnerId` (`GBR-04`, `GBR-34`). Vị trí của
+  vườn khác **hoặc** không tồn tại đều trả 404 `PlantPosition.NotFound` (`.rules/auth.md`).
+
+### 11.3 Yêu cầu chức năng (EARS)
+
+- WHEN Chủ vườn gửi yêu cầu thay cây tại một vị trí của vườn mình với `currentPlantId`, `varietyId`, `plantingDate` và (khi cần)
+  `reason`, THE hệ thống SHALL lấy **cây gần nhất** của vị trí (§11.6), kiểm `currentPlantId` (gạch đầu dòng dưới) và gọi
+  `Plant.ReplacePlant` với trạng thái kết thúc `Removed`:
+  - Cây gần nhất đang `Active` (UC-040 Normal Flow): cây cũ chuyển `Removed`, `StatusEffectiveDate` = `plantingDate` của cây mới,
+    `StatusReason` = `reason`; tạo cây mới `Active` tại cùng vị trí, `ReplacesPlantId` = cây cũ.
+  - Cây gần nhất đã kết thúc (UC-040 alt 1.1): giữ nguyên trạng thái/ngày/lý do của cây cũ; chỉ tạo cây mới liên kết với cây đó;
+    `reason` trong request bị bỏ qua.
+- WHEN thay cây thành công, THE hệ thống SHALL ghi trong **cùng transaction** (ADR-021): một `ChangeHistory` cho cây mới
+  (`EntityType = "Plant"`, `Action = "Create"`, `ChangedFields = "ReplacesPlantId,VarietyId,PlantingDate"`, `OldValues = null`,
+  `NewValues` là JSON `{ replacesPlantId, varietyId, plantingDate }`, `Reason` = lý do khi cây cũ vừa được kết thúc, ngược lại
+  null), và nếu cây cũ vừa được kết thúc thì thêm một `ChangeHistory` `StatusChange` cho cây cũ cùng dạng UC-039 (§10.3).
+  `ChangedBy` = người gọi lấy từ JWT, `ActorType = User`, `ChangedAt` = UTC.
+- WHERE vị trí chưa từng có cây, THE hệ thống SHALL từ chối với 409 `Plant.NoPlantToReplace` (cây đầu tiên đăng ký qua UC-037).
+- WHERE `currentPlantId` (id cây `Active` người dùng đã thấy ở vị trí; FE luôn gửi trường này, `null` khi người dùng thấy vị trí
+  không còn cây `Active`; server coi trường thiếu là `null`) khác cây `Active` hiện tại của vị trí — có giá trị khi vị trí không
+  còn cây `Active`, hoặc `null` khi vị trí còn cây `Active` — THE hệ thống SHALL từ chối với 409 `Plant.CurrentPlantChanged` và
+  không thay đổi gì (không kết thúc cây nào, không tạo cây, không ghi `ChangeHistory`, không tra task). Kiểm sau
+  `Plant.NoPlantToReplace`. Id gửi lên không được tra trong DB, nên id không tồn tại hoặc thuộc vị trí/vườn khác cũng nhận mã này
+  (không lộ sự tồn tại). (Sửa đổi 1.3.0.)
+
+  | Vị trí hiện có | `currentPlantId` | Kết quả |
+  | --- | --- | --- |
+  | chưa từng có cây | bất kỳ | 409 `Plant.NoPlantToReplace` |
+  | cây `Active` X | `X` | luồng chính (kiểm task của X, kết thúc X, tạo cây mới) |
+  | cây `Active` X | khác X hoặc `null` | 409 `Plant.CurrentPlantChanged` |
+  | chỉ cây đã kết thúc | `null` | alt 1.1 (liên kết cây kết thúc gần nhất; `reason` bị bỏ qua) |
+  | chỉ cây đã kết thúc | có giá trị | 409 `Plant.CurrentPlantChanged` |
+- WHERE `varietyId` không tồn tại, THE hệ thống SHALL từ chối với 404 `Variety.NotFound`; WHERE giống đã ngưng (`Inactive`), THE
+  hệ thống SHALL từ chối với 409 `Variety.Inactive`.
+- WHERE cây cũ đang `Active` còn task đang mở nhắm thẳng vào nó (định nghĩa như §10.3) mà `confirmedOpenTasksVersion` khác phiên bản
+  hiện tại của tập task đó, THE hệ thống SHALL từ chối với 409 `Plant.OpenTasksNotConfirmed` kèm `openTasks`, `openTaskCount`,
+  `openTasksVersion` và không thay đổi gì; khi phiên bản trùng, các task giữ nguyên. Cùng quy tắc phiên bản như §10.3 (sửa đổi
+  1.5.0). Cây cũ đã kết thúc thì không tra task.
+- WHERE vườn sở hữu vị trí ở trạng thái `Inactive`, THE hệ thống SHALL từ chối với 409 `MemberOrchard.OrchardInactive`.
+- WHERE cây cũ đang `Active` mà thiếu `reason`, THE hệ thống SHALL từ chối với 400 `Plant.StatusReasonRequired`.
+- WHERE `plantingDate` sau "hôm nay" theo giờ Việt Nam (ADR-010), THE hệ thống SHALL từ chối với 400 `Plant.PlantingDateInFuture`;
+  WHERE `plantingDate` trước ngày trồng của cây cũ đang `Active`, hoặc trước ngày kết thúc của cây cũ đã kết thúc, THE hệ thống
+  SHALL từ chối với 400 `Plant.StatusEffectiveDateBeforePlantingDate` / `Plant.ReplacementPlantingDateBeforeOldPlantEffectiveDate`
+  (kiểm ở Domain).
+- WHERE thiếu `varietyId`/`plantingDate`, `positionId` rỗng, `reason` > 500 ký tự hoặc `confirmedOpenTasksVersion` > 64 ký tự, THE
+  hệ thống SHALL từ chối với 400 và mã validation 3 đoạn (ADR-016).
+- **Sửa đổi 1.3.0 — tách hai trường hợp đồng thời** (bản 1.2.0 khẳng định "chỉ chấp nhận một" là sai với yêu cầu gửi lại từ một tab
+  cũ: `RowVersion` không chặn được vì request đọc phiên bản mới nhất):
+  - WHERE yêu cầu dựa trên dữ liệu đã cũ (tab khác đã thay cây, đã kết thúc cây qua UC-039, hoặc đã trồng cây vào vị trí trống), THE
+    hệ thống SHALL từ chối với 409 `Plant.CurrentPlantChanged` theo bảng ở trên.
+  - WHERE hai yêu cầu cùng `currentPlantId` lưu đúng cùng lúc, THE hệ thống SHALL chỉ chấp nhận một: bên lưu sau nhận 409
+    `Common.ConcurrencyConflict` (cây cũ `Active`, theo `RowVersion`) hoặc `Common.UniqueConstraintViolation` (vị trí không còn cây
+    `Active`, chặn bởi `UQ_Plants_ActivePlant_Per_Position`).
+
+### 11.4 Hợp đồng API
+
+- `POST /api/plants/positions/{positionId}/replacements` — operationId `Plants_Replace`; body
+  `{ currentPlantId (uuid | null), varietyId, plantingDate (yyyy-MM-dd), reason?, confirmedOpenTasksVersion? (string | null) }`;
+  thành công **201**, body `{ id }` (id cây mới), header `Location: /api/plants/{id}` (endpoint GET chi tiết cây sẽ có ở UC-043).
+  `required` trong OpenAPI: `currentPlantId`, `varietyId`, `plantingDate` — `reason` tuỳ chọn vì chỉ bắt buộc khi cây cũ còn
+  `Active` (kiểm ở Domain, 400 `Plant.StatusReasonRequired`); `currentPlantId` bắt buộc có mặt (FE luôn gửi, có thể `null`).
+  (Trước 1.3.0: không có `currentPlantId`, xác nhận task bằng cờ `confirmOpenTasks`; 1.3.0: `confirmedOpenTaskIds` — đã bỏ ở 1.5.0.)
+- Mã lỗi: 400 (`Plant.PlantPositionId.Required`, `Plant.VarietyId.Required`, `Plant.PlantingDate.Required`, `Plant.Reason.TooLong`,
+  `Plant.ConfirmedOpenTasksVersion.TooLong`, `Plant.PlantingDateInFuture`, `Plant.StatusReasonRequired`,
+  `Plant.StatusEffectiveDateBeforePlantingDate`, `Plant.ReplacementPlantingDateBeforeOldPlantEffectiveDate`), 401, 403, 404
+  (`PlantPosition.NotFound`, `Variety.NotFound`), 409 (`Plant.NoPlantToReplace`, `Plant.CurrentPlantChanged`, `Variety.Inactive`,
+  `Plant.OpenTasksNotConfirmed`, `MemberOrchard.OrchardInactive`, `Common.ConcurrencyConflict`, `Common.UniqueConstraintViolation`),
+  415. Chi tiết trong `API-CHANGELOG.md` (hai entry 2026-10-30 và entry 2026-10-31).
+
+### 11.5 Thành phần đã thêm
+
+| Tầng | Thành phần |
+| --- | --- |
+| Domain | `PlantErrors.NoPlantToReplace`, `VarietyErrors.Inactive`, `PlantErrors.CurrentPlantChanged` (1.3.0); `IMemberOrchardRepository.GetByPlantPositionIdAsync`; `IPlantRepository.GetLatestByPositionIdAsync` |
+| Application | `ReplacePlantCommand` (1.3.0: `CurrentPlantId`; 1.5.0: `ConfirmedOpenTasksVersion` thay `ConfirmedOpenTaskIds`) + `Validator` + `Handler`; `ReplacePlantResponseDto`; `PlantValidationCodes` (+3 mã; 1.3.0: +`ConfirmedOpenTaskIdsTooLong`, 1.5.0 đổi thành `ConfirmedOpenTasksVersionTooLong`); `IPlantQueries.GetVarietyStatusAsync`; `PlantChangeHistory` (hằng action, danh sách trường, JSON dùng chung cho UC-039 và UC-040) |
+| Infrastructure | `MemberOrchardRepository.GetByPlantPositionIdAsync`; `PlantRepository`: `GetLatestByPositionIdAsync`, `GetVarietyStatusAsync`, thứ tự lịch sử mới (§11.6) |
+| Api | `PlantsController.ReplaceAsync`, `ReplacePlantRequest` (1.5.0: `Reason` mặc định `null` nên không `required` trong OpenAPI); mapping lỗi trong `OpenApiErrorMappingRegistry` |
+
+Không có migration mới.
+
+### 11.6 Thứ tự lịch sử cây theo vị trí (đóng §10.8)
+
+- `GetHistoryByPositionIdAsync` (mới nhất trước) và `GetLatestByPositionIdAsync` (phần tử đầu) sắp theo, trong SQL:
+  (1) cây `Active` trước, (2) `StatusEffectiveDate` giảm dần, (3) `PlantingDate` giảm dần, (4) `RowVersion` giảm dần.
+- Lý do: thay cây đặt ngày kết thúc cây cũ = ngày trồng cây mới nên các khoá ngày trùng nhau. `rowversion` tăng ở mỗi lần thêm/sửa
+  trong cả database và không trùng; cây đã kết thúc không bao giờ bị sửa nữa (Mục 3, State-driven), nên `RowVersion` của nó đánh
+  dấu thời điểm kết thúc. Thứ tự vì vậy xác định, đúng trình tự kể cả chuỗi nhiều cây cùng trồng và kết thúc trong một ngày.
+  Không sửa entity, không migration.
+- **Điều kiện cần giữ:** nếu sau này cho phép sửa cây đã kết thúc, hoặc sửa tay dữ liệu bằng SQL, khoá (4) phản ánh lần sửa cuối
+  thay vì lúc kết thúc — khi đó phải xem lại tiêu chí này.
+- Phương án đã loại: sắp theo liên kết `ReplacesPlantId` + `Id` (sai với chuỗi ≥ 4 cây cùng ngày), sắp trong bộ nhớ (vi phạm
+  `.rules/cqrs.md`), lấy giờ từ `ChangeHistories` (cây seed/UC-037 không có dòng lịch sử), CTE đệ quy SQL thô.
+
+### 11.7 Tiêu chí nghiệm thu UC-040 và test
+
+| # | Tiêu chí | Test |
+| --- | --- | --- |
+| TC-40-01 | Vị trí có cây `Active`: 201 + `Location`; cây cũ `Removed`/ngày/lý do; cây mới `Active` liên kết; 2 `ChangeHistory` (`StatusChange` cây cũ, `Create` cây mới) | `Replace_WhenActivePlant_Returns201EndsOldPlantAndLinksNewPlant` (integration); `Handle_WhenOldPlantIsActive_EndsOldPlantLinksNewPlantAndRecordsTwoHistories` (unit) |
+| TC-40-02 | Cây cũ đã kết thúc: cây cũ giữ nguyên, chỉ 1 `ChangeHistory` `Create` | `Replace_WhenOldPlantAlreadyEnded_Returns201AndKeepsOldPlantUnchanged`; `Handle_WhenOldPlantAlreadyEnded_AddsNewPlantWithoutChangingOldPlant` |
+| TC-40-03 | Vị trí của vườn khác / không tồn tại → 404 | `Replace_WhenPositionBelongsToAnotherOwner_Returns404`, `Replace_WhenPositionDoesNotExist_Returns404`; unit tương ứng; kiểm thử đột biến bỏ điều kiện chủ sở hữu → test đỏ |
+| TC-40-04 | Không token → 401; role khác → 403 | `Replace_WithoutToken_Returns401`, `Replace_WhenCallerIsCooperativeRepresentative_Returns403` |
+| TC-40-05 | Vị trí chưa có cây → 409; vườn Inactive → 409 | `Replace_WhenPositionHasNoPlant_Returns409NoPlantToReplace`, `Replace_WhenOrchardInactive_Returns409OrchardInactive` |
+| TC-40-06 | Giống không tồn tại → 404; giống đã ngưng → 409 | `Replace_WhenVarietyDoesNotExist_Returns404VarietyNotFound`, `Replace_WhenVarietyRetired_Returns409VarietyInactive` |
+| TC-40-07 | Task đang mở chưa xác nhận → 409 kèm `openTasks`, `openTaskCount`, `openTasksVersion`; gửi lại đúng `openTasksVersion` → 201, task giữ nguyên | `Replace_WhenOpenTaskAndNotConfirmed_Returns409WithOpenTasks`, `Replace_WhenOpenTaskAndConfirmed_Returns201`; `Handle_WhenOpenTasksExistAndConfirmed_ReplacesPlant`, `Handle_WhenVersionOfAnotherPlantIsSent_ReturnsOpenTasksNotConfirmed` (unit) |
+| TC-40-08 | Lỗi ngày/lý do của Domain → 400 (kể cả biên UTC/UTC+7) | `Replace_WhenReasonMissingForActivePlant_Returns400StatusReasonRequired`, `Replace_WhenPlantingDateBeforeOldPlantEndDate_Returns400`, `Replace_WhenPlantingDateInFuture_Returns400PlantingDateInFuture`; `Handle_WhenPlantingDateIsVietnamTodayButUtcYesterday_Succeeds` và các ca unit ngày khác |
+| TC-40-09 | Thiếu/sai trường → 400 mã 3 đoạn | `ReplacePlantCommandValidatorTests` (9 ca), `Replace_WhenVarietyIdMissing_Returns400VarietyIdRequired` |
+| TC-40-10 | Thứ tự lịch sử theo vị trí xác định, cây mới trước khi trùng ngày (§11.6) | `PlantPositionHistoryIntegrationTests` (8 test, gồm chuỗi 3 và 4 cây cùng ngày) |
+| TC-40-11 | Yêu cầu dựa trên dữ liệu cũ (`currentPlantId` lệch) → 409 `Plant.CurrentPlantChanged`, không thay đổi gì (1.3.0) | Integration hai tab, các request riêng: `Replace_WhenOtherTabAlreadyReplacedPlant_Returns409AndChangesNothing`, `Replace_WhenOtherTabEndedPlantViaStatusChange_Returns409AndKeepsOtherTabsReason`, `Replace_WhenPositionLookedEmptyButOtherTabPlanted_Returns409`, `Replace_WhenCurrentPlantIdOmittedForActivePlant_Returns409CurrentPlantChanged`; unit `Handle_WhenActivePlantWasReplacedSinceRequest_…`, `Handle_WhenCurrentPlantIdDiffersFromActivePlant_…`, `Handle_WhenCurrentPlantIdIsNullButPositionHasActivePlant_…`, `Handle_WhenCurrentPlantIdSetButPositionHasOnlyEndedPlants_…`, `Handle_WhenPositionHasNoPlantAndCurrentPlantIdSet_ReturnsNoPlantToReplace`; kiểm thử đột biến bỏ điều kiện so `currentPlantId` → 4 test đỏ |
+| TC-40-12 | Task tạo sau lúc cảnh báo → phiên bản đổi → 409 với `openTaskCount`/`openTasksVersion` mới, không thay đổi gì; gửi phiên bản mới → 201 (1.5.0) | `Replace_WhenTaskCreatedAfterWarning_Returns409WithNewVersion` (integration); `Handle_WhenTaskCreatedAfterWarning_ReturnsOpenTasksNotConfirmedWithNewVersion` (unit) |
+| TC-40-13 | Cây cũ có 501 task đang mở: 409 với `openTaskCount` = 501; gửi `openTasksVersion` → 201, 501 task giữ nguyên (1.5.0) | `Replace_WhenMoreThan500OpenTasks_ConfirmsWithVersionAndReturns201` |
+| TC-40-14 | Hợp đồng: `ReplacePlantRequest.required` đúng `currentPlantId`, `varietyId`, `plantingDate`; body không có key `reason` khi cây cũ đã kết thúc → 201 (1.5.0) | `PlantRequestSchemas_DeclareRequiredFieldsAndConfirmedOpenTasksVersion` (`OpenApiDiskArtifactTests`), `Replace_WhenReasonKeyOmittedAndOldPlantAlreadyEnded_Returns201` |
+
+### 11.8 Độ lệch so với thiết kế (Report-3, drawio "fixed") — đã chốt 2026-10-29
+
+1. **Tên theo code:** diagram `ChangeStatus(RemovedEnded, …)` + `CreateReplacement` → dùng nguyên `Plant.ReplacePlant`; trạng thái
+   kết thúc của cây cũ luôn `Removed` (giao diện "Removed/Ended", như §10.7). Body dùng `reason` (như UC-039) thay cho `endReason`;
+   không nhận `notes`. `GetLatestByPositionAsync(orchardId, positionId)` → `GetLatestByPositionIdAsync(positionId)` (chủ sở hữu kiểm
+   riêng). Diagram sẽ cập nhật theo code.
+2. **Mã HTTP:** diagram trả 409 `PlantingBeforeEnd` cho "ngày trồng mới trước ngày kết thúc cây cũ"; code trả 400
+   (`ReplacementPlantingDateBeforeOldPlantEffectiveDate` hoặc `StatusEffectiveDateBeforePlantingDate`). "Ngày trồng trong tương lai"
+   kiểm ở Domain (400 `PlantingDateInFuture`) thay vì validator, vì cần "hôm nay" theo giờ VN.
+3. **Bổ sung so với thiết kế:** kiểm tra chủ sở hữu + 404, chặn vườn Inactive, 409 cho vị trí chưa từng có cây, kiểm giống tồn
+   tại/đang hoạt động (không kiểm thì id sai thành lỗi khoá ngoại 500), luồng xác nhận task đang mở của cây cũ (dùng lại UC-039 để
+   UC-040 không thành đường vòng bỏ qua xác nhận), ghi `ChangeHistory`.
+4. **`ChangeHistory` của cây mới dùng `Action = "Create"`** (không phải `"Replacement"`): CHECK `CK_ChangeHistories_Action` chỉ
+   cho `Create`/`Update`/`Delete`/`StatusChange`; liên kết cây cũ nằm ở `NewValues.replacesPlantId`. Không đổi schema.
+
+### 11.9 Còn mở / việc tiếp theo
+
+- `rowVersion` chưa nhận từ client; `currentPlantId` thay thế trong khi cây chỉ đổi trạng thái một lần — xem điều kiện cần giữ ở §10.8
+  (sửa đổi 1.3.0; bản 1.2.0 coi đây là rủi ro thấp — sai với tình huống hai tab).
+- Header `Location` trỏ `/api/plants/{id}`; endpoint GET tương ứng chưa có cho tới UC-043.
+
+---
+
+## 12. Bổ sung tầng Application/API — UC-041 Explore Orchard Map (v1.4.0, 2026-10-30)
+
+> Trạng thái mục này: **đã triển khai và kiểm chứng** trên branch `feat/uc40-record-plant-replacement` (từ 2026-10-30 UC-041 làm
+> trên nhánh này; plan `.sdd/plans/2026-10-30-uc41-explore-orchard-map.md`). Quyết định thiết kế do người phụ trách UC-039–043 chốt
+> ngày 2026-10-30; chờ reviewer của nhóm xác nhận khi review PR.
+
+### 12.1 Bối cảnh & lý do bổ sung
+
+- UC-041 (Report-3 mục II.1.41, màn hình 5.1.1; sequence diagram "Sq - Explore Orchard Map") cho Chủ vườn xem vườn của mình trên bản
+  đồ cùng chỉ báo vận hành để biết chỗ cần chú ý (`GBR-04`, `GBR-34`, `GBR-60`, `GBR-69`, `GBR-75`).
+- Đây là endpoint **GET đầu tiên** của phân hệ không gian; nó chốt hai thứ UC-042 (tìm và định vị) và UC-044 (tổng hợp) sẽ dùng lại:
+  cách lấy vườn theo chủ hiện tại và cách trả hình học ra JSON. Không ghi dữ liệu nào.
+
+### 12.2 Actor & quyền
+
+- Chỉ **Chủ vườn (`OrchardOwner`)**; role khác (kể cả `CooperativeRepresentative`) nhận 403. Quyền xem (read-only) của HTX ở Mục 2
+  cần UC/thiết kế riêng (chọn vườn nào, `GBR-03`) — chưa làm.
+- Vườn **luôn suy ra từ người gọi**: `MemberOrchard.OwnerId == currentUser.Id` (`OwnerId` là unique có lọc → tối đa một vườn). Request
+  không có tham số chọn vườn, nên không thể xem vườn người khác. Người gọi chưa được gán vườn → 404 `MemberOrchard.NotFoundForOwner`.
+- Vườn `Inactive` vẫn xem được (chỉ chặn thay đổi dữ liệu — Mục 10); DTO trả `status`.
+
+### 12.3 Yêu cầu chức năng (EARS)
+
+- WHEN Chủ vườn yêu cầu bản đồ, THE hệ thống SHALL trả thông tin vườn và các lớp được chọn — `Boundary` (ranh giới), `Zones`, `Rows`,
+  `Positions` — theo phân cấp `GBR-34`; không chọn lớp nào = cả 4 lớp; lớp không chọn trả `boundary = null` hoặc danh sách rỗng.
+- WHERE request có vùng quan tâm (khung chữ nhật `minLongitude`, `minLatitude`, `maxLongitude`, `maxLatitude`), THE hệ thống SHALL chỉ
+  trả Zone/Luống/Vị trí có hình học **giao** với khung (`STIntersects`, SRID 4326); ranh giới luôn trả nguyên.
+- THE hệ thống SHALL trả mỗi Vị trí kèm `currentPlant` = cây `Active` của vị trí (id, giống, tên giống, trạng thái, ngày trồng), hoặc
+  `null` khi vị trí không có cây `Active`.
+- THE hệ thống SHALL trả trên mỗi Zone/Luống/Vị trí hai chỉ báo, tính trong SQL tại thời điểm truy vấn (không lưu trạng thái riêng —
+  `GBR-69`):
+  - `careAttentionCount` = số CareTask `Scheduled`/`InProgress` có `ExecutionDate` ≤ hôm nay theo giờ Việt Nam (đến hạn hoặc quá hạn,
+    `GBR-60`; ADR-010) nhắm thẳng vào đối tượng: Zone qua `TargetScope = Zone`, Luống qua `TargetScope = Row`, Vị trí qua cây `Active`
+    của nó (`TargetScope = Plant` hoặc `SpecificPlants`).
+  - `unresolvedFindingCount` = số Finding chưa `Resolved` (`OpenMonitoring`, `UnderTreatment`) nhắm thẳng vào đối tượng (`AffectedScope`
+    Zone/Row/Plant tương ứng; Vị trí qua cây `Active`). Finding chuyển `Resolved` thì mất khỏi chỉ báo, lịch sử giữ nguyên (`GBR-75`).
+  - Chỉ báo **không cộng dồn** lên cấp cha. Task/Finding nhắm cây đã kết thúc không hiện trên vị trí.
+- THE hệ thống SHALL giới hạn mỗi lớp (Zone 500, Luống 2 000, Vị trí 5 000) với thứ tự ổn định; WHERE số đối tượng vượt giới hạn, THE
+  hệ thống SHALL trả đúng giới hạn và ghi lớp đó vào `truncatedLayers` (`.rules/cqrs.md` — danh sách có cận trên cố định; không phân
+  trang vì bản đồ cần cả lớp một lần).
+- WHERE vườn chưa có ranh giới (UC-041 alt "No spatial data"), THE hệ thống SHALL trả 200 với `hasBoundary = false`, `boundary = null`
+  và các danh sách rỗng, không truy vấn các lớp (chưa có ranh giới thì chưa thể có Zone).
+- WHERE người gọi chưa được gán vườn, THE hệ thống SHALL từ chối với 404 `MemberOrchard.NotFoundForOwner`.
+- WHERE tên lớp không hợp lệ hoặc tham số số sai kiểu, THE hệ thống SHALL từ chối với 400 `Common.InvalidInputType` (model binding);
+  WHERE giá trị lớp ngoài enum, chỉ có một phần vùng quan tâm, toạ độ ngoài khoảng (kinh độ `[-180, 180]`, vĩ độ `[-90, 90]`) hoặc
+  max ≤ min, THE hệ thống SHALL từ chối với 400 và mã validation 3 đoạn `OrchardMap.{Field}.{Rule}` (ADR-016).
+
+### 12.4 Hợp đồng API
+
+- `GET /api/orchardmap` — operationId `OrchardMap_GetMap`; tham số query `layers` (lặp lại), `minLongitude`, `minLatitude`,
+  `maxLongitude`, `maxLatitude`; thành công **200** `OrchardMapDto` `{ orchardId, orchardCode, orchardName, status, hasBoundary, boundary,
+  zones[], rows[], positions[], truncatedLayers[] }`.
+- **Hình học = đối tượng GeoJSON geometry** (RFC 7946) `{ type: "Polygon" | "LineString" | "Point", coordinates }`, điểm `[kinh độ, vĩ độ]`
+  (ADR-020: X = kinh độ, Y = vĩ độ). Dựng tay trong `GeoJsonGeometryMapper` (Application) — **không thêm NuGet**. Đổi hình học sang
+  GeoJSON chạy sau khi đọc từ DB (SQL không sinh được GeoJSON); lọc, sắp xếp, giới hạn và đếm chỉ báo đều trong SQL.
+- Mã lỗi: 400 (`Common.ValidationFailed` + `Common.InvalidInputType`; `OrchardMap.Layers.InvalidValue`, `OrchardMap.MinLongitude.Required`,
+  `OrchardMap.MinLatitude.Required`, `OrchardMap.MaxLongitude.Required`, `OrchardMap.MaxLatitude.Required`,
+  `OrchardMap.MinLongitude.OutOfRange`, `OrchardMap.MinLatitude.OutOfRange`, `OrchardMap.MaxLongitude.OutOfRange`,
+  `OrchardMap.MaxLatitude.OutOfRange`), 401, 403, 404 (`MemberOrchard.NotFoundForOwner`). Chi tiết shape trong `API-CHANGELOG.md`
+  (entry 2026-10-30 UC-041).
+
+### 12.5 Thành phần đã thêm
+
+| Tầng | Thành phần |
+| --- | --- |
+| Domain | `MemberOrchardErrors.NotFoundForOwner` |
+| Application | `Features/OrchardMap/`: `IOrchardMapQueries` (`GetOrchardByOwnerIdAsync`, `GetMapLayersAsync`), `GetOrchardMapQuery` + `Validator` + `Handler`, `GeoJsonGeometryMapper`, `OrchardMapLayer`, `MapBoundingBox`, DTO (`OrchardMapDto`, `MapZoneDto`, `MapRowDto`, `MapPositionDto`, `MapPlantDto`, `OrchardMapHeaderDto`, `OrchardMapLayersDto`, `GeoJsonPolygonDto`, `GeoJsonLineStringDto`, `GeoJsonPointDto`); `OrchardMapValidationCodes` (9 mã) |
+| Infrastructure | `ZoneRepository` implement thêm `IOrchardMapQueries` (đường đọc ADR-001b, như class diagram), đăng ký DI dùng chung một instance |
+| Api | `OrchardMapController.GetMapAsync`, `GetOrchardMapRequest`; mapping lỗi trong `OpenApiErrorMappingRegistry` |
+
+Không có migration, không cache (ADR-012: chỉ báo phụ thuộc "hôm nay" và đổi theo task), không sửa code CareTask/Finding (chỉ đọc bảng).
+
+### 12.6 Tiêu chí nghiệm thu UC-041 và test
+
+| # | Tiêu chí | Test |
+| --- | --- | --- |
+| TC-41-01 | Đường thành công: 200, đủ 4 lớp, GeoJSON `[kinh độ, vĩ độ]`, `currentPlant` | `GetMap_WhenOwnerHasSpatialData_Returns200WithAllLayersAndGeoJson` (integration); `GeoJsonGeometryMapperTests` (6 unit) |
+| TC-41-02 | Chỉ thấy vườn của mình; chưa có vườn → 404 | `GetMap_DoesNotReturnAnotherOwnersObjects`, `GetMap_WhenOwnerHasNoOrchard_Returns404NotFoundForOwner`; `GetOrchardByOwnerIdAsync_WhenOrchardBelongsToAnotherOwner_ReturnsNull`, `GetMapLayersAsync_WithAllLayers_ReturnsZonesRowsAndPositionsOfOrchardOnly`; `Handle_UsesCurrentUserIdToFindOrchard`, `Handle_WhenCallerHasNoOrchard_ReturnsNotFoundForOwner`; kiểm thử đột biến bỏ lọc theo chủ (truy vấn → 2 test đỏ; handler → 8 test đỏ) |
+| TC-41-03 | Không token → 401; role khác → 403 | `GetMap_WithoutToken_Returns401`, `GetMap_WhenCallerIsCooperativeRepresentative_Returns403` |
+| TC-41-04 | Lọc lớp; lớp không chọn → `null`/rỗng; lớp trùng chỉ truy vấn một lần | `GetMap_WithLayersFilter_ReturnsOnlyRequestedLayers`, `GetMapLayersAsync_WithOnlyZonesLayer_ReturnsEmptyRowsAndPositions`; `Handle_WhenLayersEmpty_QueriesAllFourLayers`, `Handle_WhenLayersRepeated_QueriesEachLayerOnce`, `Handle_WhenBoundaryLayerNotRequested_ReturnsNullBoundaryButHasBoundaryTrue` |
+| TC-41-05 | Vùng quan tâm lọc bằng giao hình học | `GetMap_WithArea_ReturnsOnlyObjectsInArea`, `GetMapLayersAsync_WithArea_ExcludesObjectsOutsideArea`; `Handle_WhenAreaProvided_PassesBoundingBox`, `Handle_WhenAreaAbsent_PassesNullBoundingBox` |
+| TC-41-06 | Chỉ báo care attention: đến hạn/quá hạn/đang làm tính; tương lai/hoàn thành/huỷ không tính; không cộng dồn; Vị trí qua cây Active (gồm `SpecificPlants`) | `OrchardMapIndicatorsIntegrationTests` (`Zone_WhenTaskDueToday_…`, `Zone_WhenTaskOverdue_…`, `Zone_WhenTaskInFuture_…`, `Zone_WhenTaskInProgress_…`, `Zone_WhenTaskCompleted_…`, `Zone_WhenTaskCancelled_…`, `Row_WhenRowLevelTaskDue_CountsOnRowOnly`, `Position_WhenPlantLevelTaskDue_…`, `Position_WhenSpecificPlantsTaskDue_…`, `Position_WhenTaskTargetsEndedPlant_DoesNotCount`); `GetMap_WhenDueTaskAndOpenFinding_ReturnsIndicators`, `GetMap_WhenTaskNotYetDue_CountsOnlyUnresolvedFinding`; `Handle_PassesVietnamToday` |
+| TC-41-07 | Chỉ báo Finding: chưa xử lý tính (cả `UnderTreatment`); `Resolved` không tính; không cộng dồn | `Zone_WhenFindingUnresolved_CountsUnresolvedFinding`, `Zone_WhenFindingResolved_DoesNotCount`, `Row_WhenRowFindingUnresolved_CountsOnRowOnly`, `Position_WhenPlantFindingUnresolved_CountsOnPosition` |
+| TC-41-08 | `currentPlant` = cây Active hoặc `null` | `GetMapLayersAsync_WhenPositionHasActivePlant_ReturnsCurrentPlantWithVarietyName`, `GetMapLayersAsync_WhenPositionPlantEnded_ReturnsNullCurrentPlant` |
+| TC-41-09 | Giới hạn lớp + `truncatedLayers` | `GetMapLayersAsync_WhenZonesExceedLimit_ReturnsLimitAndMarksZonesTruncated` (501 Zone); `Handle_ReturnsLayersAndTruncatedLayersFromQueries` |
+| TC-41-10 | Chưa có ranh giới → 200 "No spatial data" | `GetMap_WhenBoundaryNotConfigured_Returns200WithNoSpatialData`, `GetOrchardByOwnerIdAsync_WhenBoundaryNotConfigured_ReturnsNullBoundary`, `Handle_WhenBoundaryMissing_ReturnsNoSpatialDataWithoutQueryingLayers` |
+| TC-41-11 | Tham số sai → 400 | `GetMap_WithUnknownLayerName_Returns400InvalidInputType`, `GetMap_WithIncompleteArea_Returns400Required`; `GetOrchardMapQueryValidatorTests` (13 unit) |
+
+### 12.7 Độ lệch so với thiết kế (Report-3, drawio "fixed") — đã chốt 2026-10-30
+
+1. **Đường đọc và tên:** sequence gọi `ZoneRepository.GetMapAsync(orchardId, layers, area)`; code giữ `ZoneRepository` nhưng qua interface
+   đọc `IOrchardMapQueries` (có sẵn trong class diagram) và tách thành `GetOrchardByOwnerIdAsync(ownerId)` +
+   `GetMapLayersAsync(orchardId, layers, area, today)` để handler kiểm "vườn của người gọi", xử lý "No spatial data" và truyền "hôm nay"
+   giờ VN. Route theo tên controller của diagram: `/api/orchardmap`.
+2. **Bổ sung so với thiết kế:** lấy vườn theo chủ hiện tại + 404 khi chưa có vườn; định nghĩa cụ thể cho "care attention" và Finding
+   chưa xử lý (§12.3); giới hạn mỗi lớp + `truncatedLayers`; validation vùng quan tâm.
+3. **"No spatial data" trả 200** (cờ `hasBoundary`) thay vì lỗi: vườn mới chưa cấu hình là trạng thái bình thường; cùng cách UC-044 "trả
+   số 0 và thông báo".
+4. **Không làm `GetMapObjectQuery` (alt 3.1 "Inspect a map object")**: thông tin Zone/Luống/Vị trí/cây hiện tại và số chỉ báo đã có trong
+   payload bản đồ; "related records such as plant details" là UC-043 (`GET /api/plants/{id}`); danh sách Finding/task theo Zone thuộc các
+   màn hình FE-04 của thành viên khác. Diagram sẽ cập nhật theo code.
+
+### 12.8 Còn mở / việc tiếp theo
+
+- Spatial index cho `PlantPositions.Coordinates` và `PlantingRows.RowLineGeometry` vẫn hoãn (Mục 8); lọc vùng trên hai lớp này chưa dùng
+  index — chấp nhận ở quy mô hiện tại, xem lại khi có dữ liệu thật.
+- Quyền xem bản đồ của Đại diện HTX (Mục 2) chưa có UC.
+- Giới hạn Vị trí (5 000) được kiểm gián tiếp qua giới hạn Zone (cùng cơ chế `Take(max + 1)`).
 
 ---
 

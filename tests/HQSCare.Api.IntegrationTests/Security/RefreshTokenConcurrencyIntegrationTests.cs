@@ -12,7 +12,7 @@ namespace HQSCare.Api.IntegrationTests.Security;
 [TestFixture]
 public class RefreshTokenConcurrencyIntegrationTests
 {
-    private static readonly JsonSerializerOptions JsonOptions = TestJsonOptions.CaseInsensitive;
+    private static readonly JsonSerializerOptions _jsonOptions = TestJsonOptions.CaseInsensitive;
 
     public sealed class ConcurrencyBarrierState
     {
@@ -134,7 +134,7 @@ public class RefreshTokenConcurrencyIntegrationTests
             Password = password
         });
         Assert.That(loginRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var authData = await loginRes.Content.ReadFromJsonAsync<AuthResponseDto>(JsonOptions);
+        var authData = await loginRes.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
         Assert.That(authData, Is.Not.Null);
         var initialRefreshToken = authData!.RefreshToken;
 
@@ -163,7 +163,7 @@ public class RefreshTokenConcurrencyIntegrationTests
 
         // 7. Assert child token from winning request can refresh successfully (409 did not kill session)
         var successResponse = responses.First(r => r.StatusCode == HttpStatusCode.OK);
-        var successData = await successResponse.Content.ReadFromJsonAsync<AuthResponseDto>(JsonOptions);
+        var successData = await successResponse.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
         Assert.That(successData, Is.Not.Null);
         var childRefreshToken = successData!.RefreshToken;
 

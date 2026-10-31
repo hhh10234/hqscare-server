@@ -53,6 +53,10 @@ public sealed class FakeMemberOrchardRepository : IMemberOrchardRepository
     public List<MemberOrchard> Orchards { get; } = [];
     public Dictionary<Guid, byte[]> OriginalRowVersions { get; } = [];
 
+    public Dictionary<Guid, MemberOrchard> OrchardsByPlantId { get; } = [];
+
+    public Dictionary<Guid, MemberOrchard> OrchardsByPlantPositionId { get; } = [];
+
     public Task<MemberOrchard?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
         return Task.FromResult(Orchards.FirstOrDefault(o => o.Id == id));
@@ -61,6 +65,16 @@ public sealed class FakeMemberOrchardRepository : IMemberOrchardRepository
     public void SetOriginalRowVersion(MemberOrchard orchard, byte[] rowVersion)
     {
         OriginalRowVersions[orchard.Id] = rowVersion;
+    }
+
+    public Task<MemberOrchard?> GetByPlantIdAsync(Guid plantId, CancellationToken ct = default)
+    {
+        return Task.FromResult(OrchardsByPlantId.GetValueOrDefault(plantId));
+    }
+
+    public Task<MemberOrchard?> GetByPlantPositionIdAsync(Guid plantPositionId, CancellationToken ct = default)
+    {
+        return Task.FromResult(OrchardsByPlantPositionId.GetValueOrDefault(plantPositionId));
     }
 }
 
@@ -114,6 +128,7 @@ public sealed class FakeZoneRepository : IZoneRepository
 public sealed class FakeChangeHistoryRepository : IChangeHistoryRepository
 {
     public List<ChangeHistory> Histories { get; } = [];
+    public List<ChangeHistory> Entries => Histories;
 
     public Task AddAsync(ChangeHistory history, CancellationToken ct = default)
     {

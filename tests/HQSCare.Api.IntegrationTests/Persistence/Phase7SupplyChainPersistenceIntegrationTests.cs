@@ -22,8 +22,8 @@ namespace HQSCare.Api.IntegrationTests.Persistence;
 public class Phase7SupplyChainPersistenceIntegrationTests
 {
     private CustomWebApplicationFactory _factory = null!;
-    private static readonly DateOnly Today = new(2026, 10, 27);
-    private static readonly DateTimeOffset Now = new(2026, 10, 27, 8, 0, 0, TimeSpan.FromHours(7));
+    private static readonly DateOnly _today = new(2026, 10, 27);
+    private static readonly DateTimeOffset _now = new(2026, 10, 27, 8, 0, 0, TimeSpan.FromHours(7));
 
     [SetUp]
     public void SetUp()
@@ -96,22 +96,22 @@ public class Phase7SupplyChainPersistenceIntegrationTests
         var baselineCustomerId = Guid.NewGuid();
         var tokenId = Guid.NewGuid();
         var sessionId = Guid.NewGuid();
-        var tokenExpiry = Now.AddDays(7);
+        var tokenExpiry = _now.AddDays(7);
 
         await db.Database.ExecuteSqlRawAsync(@"
             INSERT INTO [Users] ([Id], [Email], [FullName], [PasswordHash], [Role], [PhoneNumber], [IsActive], [IsDeleted], [CreatedAt])
             VALUES ({0}, {1}, {2}, {3}, {4}, {5}, {6}, {7}, {8})",
-            baselineAdminId, "admin@hqscare.com", "Coop Admin", "hash123", "Admin", "0901234567", true, false, Now);
+            baselineAdminId, "admin@hqscare.com", "Coop Admin", "hash123", "Admin", "0901234567", true, false, _now);
 
         await db.Database.ExecuteSqlRawAsync(@"
             INSERT INTO [Users] ([Id], [Email], [FullName], [PasswordHash], [Role], [PhoneNumber], [IsActive], [IsDeleted], [CreatedAt])
             VALUES ({0}, {1}, {2}, {3}, {4}, {5}, {6}, {7}, {8})",
-            baselineCustomerId, "customer@hqscare.com", "Orchard Customer", "hash456", "Customer", "0909876543", true, false, Now);
+            baselineCustomerId, "customer@hqscare.com", "Orchard Customer", "hash456", "Customer", "0909876543", true, false, _now);
 
         await db.Database.ExecuteSqlRawAsync(@"
             INSERT INTO [RefreshTokens] ([Id], [UserId], [TokenHash], [ExpiresAt], [CreatedAt], [SessionId])
             VALUES ({0}, {1}, {2}, {3}, {4}, {5})",
-            tokenId, baselineAdminId, "tokenhash_abc", tokenExpiry, Now, sessionId);
+            tokenId, baselineAdminId, "tokenhash_abc", tokenExpiry, _now, sessionId);
 
         // Step B: Upgrade to latest migration (applies Phase1B auth evolution & role transitions)
         var migrator = db.GetService<IMigrator>();
@@ -139,7 +139,7 @@ public class Phase7SupplyChainPersistenceIntegrationTests
                 Assert.That(token.TokenHash, Is.EqualTo("tokenhash_abc"));
                 Assert.That(token.SessionId, Is.EqualTo(sessionId), "RefreshToken SessionId must be preserved.");
                 Assert.That(token.ExpiresAt, Is.EqualTo(tokenExpiry), "RefreshToken ExpiresAt must be preserved.");
-                Assert.That(!token.IsRevoked && !token.IsExpired(Now), Is.True, "Valid refresh token must not drop session.");
+                Assert.That(!token.IsRevoked && !token.IsExpired(_now), Is.True, "Valid refresh token must not drop session.");
             });
 
             var reloadedCustomer = await freshDb.Users.AsNoTracking()
@@ -308,8 +308,8 @@ public class Phase7SupplyChainPersistenceIntegrationTests
         await db.FruitTypes.AddAsync(fruitType);
         await db.SaveChangesAsync();
 
-        var contract = OutputContract.Create("HD-DECIMAL-RT-01", "Ben Mua RT", Today, Today.AddMonths(3)).Value;
-        var item = contract.AddItem(fruitType.Id, unit.Id, "TCVN-99", 12345.6789m, 98765.43m, Today.AddMonths(1)).Value;
+        var contract = OutputContract.Create("HD-DECIMAL-RT-01", "Ben Mua RT", _today, _today.AddMonths(3)).Value;
+        var item = contract.AddItem(fruitType.Id, unit.Id, "TCVN-99", 12345.6789m, 98765.43m, _today.AddMonths(1)).Value;
 
         await db.OutputContracts.AddAsync(contract);
         await db.SaveChangesAsync();
@@ -389,22 +389,22 @@ public class Phase7SupplyChainPersistenceIntegrationTests
 
         // B. Seed 7 FE-01 Entities (Input Coordination)
         // 1. InputCampaign
-        var campaign = InputCampaign.Create("Chien dich P7", InputCampaignMode.DemandCollection, "NCC VN", Today.AddMonths(1)).Value;
+        var campaign = InputCampaign.Create("Chien dich P7", InputCampaignMode.DemandCollection, "NCC VN", _today.AddMonths(1)).Value;
         // 2. CampaignItem
         var campaignItem = campaign.AddItem(inputProduct.Id, unit.Id, 150000m).Value;
         campaignItem.RecordPurchase(100m, 140000m);
-        campaign.Publish(Today);
+        campaign.Publish(_today);
 
         // 3. InputDemand
-        var demand = InputDemand.Create(campaign.Id, campaignItem.Id, orchard.Id, 100m, Today, campaign).Value;
+        var demand = InputDemand.Create(campaign.Id, campaignItem.Id, orchard.Id, 100m, _today, campaign).Value;
 
         // 4. SupplierDelivery
-        var delivery = SupplierDelivery.Create(campaign.Id, "DELIV-P7-01", Today, "Giao du 100kg").Value;
+        var delivery = SupplierDelivery.Create(campaign.Id, "DELIV-P7-01", _today, "Giao du 100kg").Value;
         // 5. SupplierDeliveryLine
         var deliveryLine = delivery.AddLine(campaignItem.Id, 100m, campaignItem, 0m, "Line 1").Value;
 
         // 6. InputHandover
-        var handover = InputHandover.Create(campaign.Id, orchard.Id, "HO-P7-01", Today).Value;
+        var handover = InputHandover.Create(campaign.Id, orchard.Id, "HO-P7-01", _today).Value;
         // 7. InputHandoverLine
         var handoverLine = handover.AddLine(campaignItem.Id, 50m, 100m, 100m).Value;
 
@@ -416,27 +416,27 @@ public class Phase7SupplyChainPersistenceIntegrationTests
 
         // C. Seed 8 FE-02 Entities (Output Contract & Fulfillment)
         // 8. OutputContract
-        var contract = OutputContract.Create("HD-P7-01", "Cong ty XK P7", Today, Today.AddMonths(6)).Value;
+        var contract = OutputContract.Create("HD-P7-01", "Cong ty XK P7", _today, _today.AddMonths(6)).Value;
         // 9. ContractItem
-        var contractItem = contract.AddItem(fruitType.Id, unit.Id, "GlobalGAP", 500m, 35000m, Today.AddMonths(3), variety.Id).Value;
+        var contractItem = contract.AddItem(fruitType.Id, unit.Id, "GlobalGAP", 500m, 35000m, _today.AddMonths(3), variety.Id).Value;
 
         // 10. OrchardSupplyRequest
         var supplyRequest = OrchardSupplyRequest.Create(contract.Id, "YCCU-P7-01").Value;
         // 11. SupplyRequestItem
-        var requestItem = supplyRequest.AddItem(contractItem.Id, 500m, "GlobalGAP", Today.AddDays(10), Today.AddMonths(2)).Value;
+        var requestItem = supplyRequest.AddItem(contractItem.Id, 500m, "GlobalGAP", _today.AddDays(10), _today.AddMonths(2)).Value;
 
         // 12. OutputCommitment
-        var commitment = OutputCommitment.Create(orchard.Id, requestItem.Id, 250m, Today, Now, Today.AddDays(10)).Value;
+        var commitment = OutputCommitment.Create(orchard.Id, requestItem.Id, 250m, _today, _now, _today.AddDays(10)).Value;
         // 13. ContractAllocation
-        var allocation = ContractAllocation.Create(orchard.Id, requestItem.Id, 250m, Today).Value;
+        var allocation = ContractAllocation.Create(orchard.Id, requestItem.Id, 250m, _today).Value;
 
         // 14. SupplementaryRequest
         var supplementary = SupplementaryRequest.Create(
             contractItem.Id,
             orchard.Id,
             100m,
-            Today,
-            Today.AddDays(15),
+            _today,
+            _today.AddDays(15),
             acceptedQuantitySoFar: 0m,
             requiredQuantity: 500m,
             notes: "Can them hang").Value;
@@ -448,9 +448,9 @@ public class Phase7SupplyChainPersistenceIntegrationTests
             requestItem.Id,
             season.Id,
             zone.Id,
-            Today,
+            _today,
             200m,
-            Now,
+            _now,
             season,
             zone,
             contract,
@@ -458,7 +458,7 @@ public class Phase7SupplyChainPersistenceIntegrationTests
             contractItem,
             allocation).Value;
 
-        var inspectResult = deliveryLot.Inspect(180m, 20m, "Dat chuan xuat khau 90%", Now, Guid.NewGuid(), "Loai 1", "Dap nat 20kg");
+        var inspectResult = deliveryLot.Inspect(180m, 20m, "Dat chuan xuat khau 90%", _now, Guid.NewGuid(), "Loai 1", "Dap nat 20kg");
         Assert.That(inspectResult.IsSuccess, Is.True);
 
         await db.OutputContracts.AddAsync(contract);
@@ -553,7 +553,7 @@ public class Phase7SupplyChainPersistenceIntegrationTests
         Exception? caughtFault = null;
         await using (var tx = await db.Database.BeginTransactionAsync())
         {
-            var contract = OutputContract.Create("HD-ROLLBACK-ERR-01", "Ben Mua Err", Today, Today.AddMonths(1), id: contractId).Value;
+            var contract = OutputContract.Create("HD-ROLLBACK-ERR-01", "Ben Mua Err", _today, _today.AddMonths(1), id: contractId).Value;
             await db.OutputContracts.AddAsync(contract);
             var preFaultSaveResult = await db.SaveChangesAsync();
             Assert.That(preFaultSaveResult, Is.GreaterThan(0), "Pre-fault save within transaction must succeed before SQL fault.");

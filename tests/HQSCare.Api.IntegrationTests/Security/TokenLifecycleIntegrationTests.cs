@@ -17,7 +17,7 @@ namespace HQSCare.Api.IntegrationTests.Security;
 [TestFixture]
 public class TokenLifecycleIntegrationTests
 {
-    private static readonly JsonSerializerOptions JsonOptions = TestJsonOptions.CaseInsensitive;
+    private static readonly JsonSerializerOptions _jsonOptions = TestJsonOptions.CaseInsensitive;
 
     private CustomWebApplicationFactory _factory = null!;
     private HttpClient _client = null!;
@@ -109,7 +109,7 @@ public class TokenLifecycleIntegrationTests
 
         var loginRes = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = password });
         Assert.That(loginRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var authData = await loginRes.Content.ReadFromJsonAsync<AuthResponseDto>(JsonOptions);
+        var authData = await loginRes.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
         var rawActive = authData!.RefreshToken;
 
         var rawExpired = $"raw_exp_{Guid.NewGuid():N}";
@@ -183,7 +183,7 @@ public class TokenLifecycleIntegrationTests
         // Act 1: Login at T0
         var loginRes = await timeClient.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = password });
         Assert.That(loginRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var loginAuth = await loginRes.Content.ReadFromJsonAsync<AuthResponseDto>(JsonOptions);
+        var loginAuth = await loginRes.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
         Assert.That(loginAuth, Is.Not.Null);
 
         // Assert 1a: Access token expiresAt = T0 + 15 minutes
@@ -215,7 +215,7 @@ public class TokenLifecycleIntegrationTests
         // Act 3: Refresh token at T1
         var refreshRes = await timeClient.PostAsJsonAsync("/api/auth/refresh-token", new { RefreshToken = loginAuth.RefreshToken });
         Assert.That(refreshRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var refreshAuth = await refreshRes.Content.ReadFromJsonAsync<AuthResponseDto>(JsonOptions);
+        var refreshAuth = await refreshRes.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
         Assert.That(refreshAuth, Is.Not.Null);
 
         // Assert 2a: New access token expiresAt = T1 + 15 minutes

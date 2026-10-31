@@ -8,10 +8,10 @@ namespace HQSCare.Domain.UnitTests.Entities;
 [TestFixture]
 public class InputCampaignEntityTests
 {
-    private static readonly DateOnly FutureDeadline = new(2026, 11, 15);
-    private static readonly Guid ProductId = Guid.NewGuid();
-    private static readonly Guid UnitId = Guid.NewGuid();
-    private static readonly Guid OrchardId = Guid.NewGuid();
+    private static readonly DateOnly _futureDeadline = new(2026, 11, 15);
+    private static readonly Guid _productId = Guid.NewGuid();
+    private static readonly Guid _unitId = Guid.NewGuid();
+    private static readonly Guid _orchardId = Guid.NewGuid();
 
     [Test]
     public void CreateDemandCollection_ValidParameters_ShouldSucceedWithDraftStatus()
@@ -20,7 +20,7 @@ public class InputCampaignEntityTests
             "Chiến dịch phân bón vụ Đông",
             InputCampaignMode.DemandCollection,
             "Nhà cung cấp Việt Nhật",
-            FutureDeadline,
+            _futureDeadline,
             "Giao hàng tuần 4 tháng 11",
             "Ghi chú chiến dịch");
 
@@ -31,7 +31,7 @@ public class InputCampaignEntityTests
             Assert.That(campaign.CampaignName, Is.EqualTo("Chiến dịch phân bón vụ Đông"));
             Assert.That(campaign.Mode, Is.EqualTo(InputCampaignMode.DemandCollection));
             Assert.That(campaign.Status, Is.EqualTo(InputCampaignStatus.Draft));
-            Assert.That(campaign.RegistrationDeadline, Is.EqualTo(FutureDeadline));
+            Assert.That(campaign.RegistrationDeadline, Is.EqualTo(_futureDeadline));
         });
     }
 
@@ -42,11 +42,11 @@ public class InputCampaignEntityTests
             "Ưu đãi thuốc BVTV",
             InputCampaignMode.QuantityLimitedOffer,
             "Công ty Bayer",
-            FutureDeadline).Value;
+            _futureDeadline).Value;
 
         var result = campaign.AddItem(
-            ProductId,
-            UnitId,
+            _productId,
+            _unitId,
             estimatedUnitPrice: 150000m,
             offeredQuantity: 0m);
 
@@ -61,7 +61,7 @@ public class InputCampaignEntityTests
             "Chiến dịch",
             InputCampaignMode.DemandCollection,
             "Nhà cung cấp",
-            FutureDeadline).Value;
+            _futureDeadline).Value;
 
         var publishResult = campaign.Publish(new DateOnly(2026, 10, 27));
 
@@ -76,9 +76,9 @@ public class InputCampaignEntityTests
             "Chiến dịch",
             InputCampaignMode.DemandCollection,
             "Nhà cung cấp",
-            FutureDeadline).Value;
+            _futureDeadline).Value;
 
-        campaign.AddItem(ProductId, UnitId, 120000m);
+        campaign.AddItem(_productId, _unitId, 120000m);
 
         var publishResult = campaign.Publish(new DateOnly(2026, 10, 27));
 
@@ -96,7 +96,7 @@ public class InputCampaignEntityTests
             "Nhà cung cấp",
             registrationDeadline: today).Value;
 
-        campaign.AddItem(ProductId, UnitId, 100000m);
+        campaign.AddItem(_productId, _unitId, 100000m);
 
         var result = campaign.Publish(currentDate: today);
 
@@ -108,8 +108,8 @@ public class InputCampaignEntityTests
     public void CloseRegistration_PrematureDate_ShouldFail()
     {
         var today = new DateOnly(2026, 10, 27);
-        var campaign = InputCampaign.Create("Chiến dịch", InputCampaignMode.DemandCollection, "NCC", FutureDeadline).Value;
-        campaign.AddItem(ProductId, UnitId, 100000m);
+        var campaign = InputCampaign.Create("Chiến dịch", InputCampaignMode.DemandCollection, "NCC", _futureDeadline).Value;
+        campaign.AddItem(_productId, _unitId, 100000m);
         campaign.Publish(today);
 
         // Closing when today <= RegistrationDeadline (FutureDeadline: 2026-11-15) must fail
@@ -124,12 +124,12 @@ public class InputCampaignEntityTests
     public void CloseRegistration_AfterDeadline_ShouldSucceed()
     {
         var today = new DateOnly(2026, 10, 27);
-        var campaign = InputCampaign.Create("Chiến dịch", InputCampaignMode.DemandCollection, "NCC", FutureDeadline).Value;
-        campaign.AddItem(ProductId, UnitId, 100000m);
+        var campaign = InputCampaign.Create("Chiến dịch", InputCampaignMode.DemandCollection, "NCC", _futureDeadline).Value;
+        campaign.AddItem(_productId, _unitId, 100000m);
         campaign.Publish(today);
 
         // Closing when currentDate > RegistrationDeadline
-        var closeResult = campaign.CloseRegistration(currentDate: FutureDeadline.AddDays(1));
+        var closeResult = campaign.CloseRegistration(currentDate: _futureDeadline.AddDays(1));
 
         Assert.That(closeResult.IsSuccess, Is.True);
         Assert.That(campaign.Status, Is.EqualTo(InputCampaignStatus.RegistrationClosed));
@@ -142,15 +142,15 @@ public class InputCampaignEntityTests
             "Chiến dịch",
             InputCampaignMode.DemandCollection,
             "Nhà cung cấp",
-            FutureDeadline).Value;
+            _futureDeadline).Value;
 
-        var item = campaign.AddItem(ProductId, UnitId, 120000m).Value;
+        var item = campaign.AddItem(_productId, _unitId, 120000m).Value;
         campaign.Publish(new DateOnly(2026, 10, 27));
 
         var demandResult = InputDemand.Create(
             campaign.Id,
             item.Id,
-            OrchardId,
+            _orchardId,
             requestedQuantity: 0m,
             registrationDate: new DateOnly(2026, 10, 27),
             inputCampaign: campaign);
@@ -162,11 +162,11 @@ public class InputCampaignEntityTests
     [Test]
     public void InputDemand_Create_WhenCampaignNotOpen_ShouldFail()
     {
-        var campaign = InputCampaign.Create("Chiến dịch Draft", InputCampaignMode.DemandCollection, "NCC", FutureDeadline).Value;
-        var item = campaign.AddItem(ProductId, UnitId, 100000m).Value;
+        var campaign = InputCampaign.Create("Chiến dịch Draft", InputCampaignMode.DemandCollection, "NCC", _futureDeadline).Value;
+        var item = campaign.AddItem(_productId, _unitId, 100000m).Value;
 
         // Campaign is Draft
-        var result = InputDemand.Create(campaign.Id, item.Id, OrchardId, 100m, new DateOnly(2026, 10, 27), campaign);
+        var result = InputDemand.Create(campaign.Id, item.Id, _orchardId, 100m, new DateOnly(2026, 10, 27), campaign);
 
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error.Code, Is.EqualTo(InputCampaignErrors.CampaignNotOpenCode));
@@ -175,12 +175,12 @@ public class InputCampaignEntityTests
     [Test]
     public void InputDemand_Create_WhenRegistrationDeadlineExpired_ShouldFail()
     {
-        var campaign = InputCampaign.Create("Chiến dịch", InputCampaignMode.DemandCollection, "NCC", FutureDeadline).Value;
-        var item = campaign.AddItem(ProductId, UnitId, 100000m).Value;
+        var campaign = InputCampaign.Create("Chiến dịch", InputCampaignMode.DemandCollection, "NCC", _futureDeadline).Value;
+        var item = campaign.AddItem(_productId, _unitId, 100000m).Value;
         campaign.Publish(new DateOnly(2026, 10, 27));
 
         // Registration date is after FutureDeadline
-        var result = InputDemand.Create(campaign.Id, item.Id, OrchardId, 100m, FutureDeadline.AddDays(1), campaign);
+        var result = InputDemand.Create(campaign.Id, item.Id, _orchardId, 100m, _futureDeadline.AddDays(1), campaign);
 
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error.Code, Is.EqualTo(InputCampaignErrors.RegistrationDeadlineExpiredCode));
@@ -189,10 +189,10 @@ public class InputCampaignEntityTests
     [Test]
     public void InputDemand_Allocate_ExceedsPurchasedQuantity_ShouldFail()
     {
-        var campaign = InputCampaign.Create("Chiến dịch", InputCampaignMode.DemandCollection, "NCC", FutureDeadline).Value;
-        var item = campaign.AddItem(ProductId, UnitId, 100000m).Value;
+        var campaign = InputCampaign.Create("Chiến dịch", InputCampaignMode.DemandCollection, "NCC", _futureDeadline).Value;
+        var item = campaign.AddItem(_productId, _unitId, 100000m).Value;
         campaign.Publish(new DateOnly(2026, 10, 27));
-        var demand = InputDemand.Create(campaign.Id, item.Id, OrchardId, 100m, new DateOnly(2026, 10, 27), campaign).Value;
+        var demand = InputDemand.Create(campaign.Id, item.Id, _orchardId, 100m, new DateOnly(2026, 10, 27), campaign).Value;
 
         item.RecordPurchase(purchasedQuantity: 100m, unitPrice: 95000m);
 
@@ -206,8 +206,8 @@ public class InputCampaignEntityTests
     [Test]
     public void InputDemand_Allocate_CumulativeDemandsExceedPurchased_ShouldFail()
     {
-        var campaign = InputCampaign.Create("Chiến dịch", InputCampaignMode.DemandCollection, "NCC", FutureDeadline).Value;
-        var item = campaign.AddItem(ProductId, UnitId, 100000m).Value;
+        var campaign = InputCampaign.Create("Chiến dịch", InputCampaignMode.DemandCollection, "NCC", _futureDeadline).Value;
+        var item = campaign.AddItem(_productId, _unitId, 100000m).Value;
         campaign.Publish(new DateOnly(2026, 10, 27));
         var demand1 = InputDemand.Create(campaign.Id, item.Id, Guid.NewGuid(), 60m, new DateOnly(2026, 10, 27), campaign).Value;
         var demand2 = InputDemand.Create(campaign.Id, item.Id, Guid.NewGuid(), 60m, new DateOnly(2026, 10, 27), campaign).Value;
@@ -226,8 +226,8 @@ public class InputCampaignEntityTests
     [Test]
     public void InputDemand_Allocate_NegativeAllocatedQuantity_ShouldFail()
     {
-        var campaign = InputCampaign.Create("Chiến dịch", InputCampaignMode.DemandCollection, "NCC", FutureDeadline).Value;
-        var item = campaign.AddItem(ProductId, UnitId, 100000m).Value;
+        var campaign = InputCampaign.Create("Chiến dịch", InputCampaignMode.DemandCollection, "NCC", _futureDeadline).Value;
+        var item = campaign.AddItem(_productId, _unitId, 100000m).Value;
         campaign.Publish(new DateOnly(2026, 10, 27));
         var demand = InputDemand.Create(campaign.Id, item.Id, Guid.NewGuid(), 60m, new DateOnly(2026, 10, 27), campaign).Value;
 
@@ -241,13 +241,13 @@ public class InputCampaignEntityTests
     [Test]
     public void InputDemand_Allocate_UnresolvedOrMismatchedContext_ShouldFail()
     {
-        var campaign = InputCampaign.Create("Chiến dịch", InputCampaignMode.DemandCollection, "NCC", FutureDeadline).Value;
-        var itemResult = campaign.AddItem(ProductId, UnitId, 100000m);
+        var campaign = InputCampaign.Create("Chiến dịch", InputCampaignMode.DemandCollection, "NCC", _futureDeadline).Value;
+        var itemResult = campaign.AddItem(_productId, _unitId, 100000m);
         Assert.That(itemResult.IsSuccess, Is.True);
         var item = itemResult.Value;
 
         // Prepare foreign campaign item while still in Draft
-        var otherItemResult = campaign.AddItem(Guid.NewGuid(), UnitId, 50000m);
+        var otherItemResult = campaign.AddItem(Guid.NewGuid(), _unitId, 50000m);
         Assert.That(otherItemResult.IsSuccess, Is.True);
         var otherItem = otherItemResult.Value;
 
@@ -273,8 +273,8 @@ public class InputCampaignEntityTests
     [Test]
     public void InputDemand_Allocate_EmptyExistingDemands_CannotBypassItemDemands()
     {
-        var campaign = InputCampaign.Create("Chiến dịch", InputCampaignMode.DemandCollection, "NCC", FutureDeadline).Value;
-        var item = campaign.AddItem(ProductId, UnitId, 100000m).Value;
+        var campaign = InputCampaign.Create("Chiến dịch", InputCampaignMode.DemandCollection, "NCC", _futureDeadline).Value;
+        var item = campaign.AddItem(_productId, _unitId, 100000m).Value;
         campaign.Publish(new DateOnly(2026, 10, 27));
         var demand1 = InputDemand.Create(campaign.Id, item.Id, Guid.NewGuid(), 60m, new DateOnly(2026, 10, 27), campaign).Value;
         var demand2 = InputDemand.Create(campaign.Id, item.Id, Guid.NewGuid(), 60m, new DateOnly(2026, 10, 27), campaign).Value;
@@ -293,14 +293,14 @@ public class InputCampaignEntityTests
     [Test]
     public void InputCampaign_ConfirmPurchase_AutoAllocate_WhenPurchasedEqualsRequested()
     {
-        var campaign = InputCampaign.Create("Chiến dịch Auto", InputCampaignMode.DemandCollection, "NCC", FutureDeadline).Value;
-        var item = campaign.AddItem(ProductId, UnitId, 100000m).Value;
+        var campaign = InputCampaign.Create("Chiến dịch Auto", InputCampaignMode.DemandCollection, "NCC", _futureDeadline).Value;
+        var item = campaign.AddItem(_productId, _unitId, 100000m).Value;
         campaign.Publish(new DateOnly(2026, 10, 27));
 
         var demand1 = InputDemand.Create(campaign.Id, item.Id, Guid.NewGuid(), 60m, new DateOnly(2026, 10, 28), campaign).Value;
         var demand2 = InputDemand.Create(campaign.Id, item.Id, Guid.NewGuid(), 40m, new DateOnly(2026, 10, 28), campaign).Value;
 
-        campaign.CloseRegistration(FutureDeadline.AddDays(1));
+        campaign.CloseRegistration(_futureDeadline.AddDays(1));
         item.RecordPurchase(purchasedQuantity: 100m, unitPrice: 95000m);
 
         // Setup prior valid allocation on demand2 (100m equal to total purchased)
@@ -322,10 +322,10 @@ public class InputCampaignEntityTests
     [Test]
     public void InputCampaign_ConfirmPurchase_ResolvedEmptyDemands_ShouldSucceedWithoutMinimumDemandConstraint()
     {
-        var campaign = InputCampaign.Create("Chiến dịch No Demands", InputCampaignMode.DemandCollection, "NCC", FutureDeadline).Value;
-        var item = campaign.AddItem(ProductId, UnitId, 100000m).Value;
+        var campaign = InputCampaign.Create("Chiến dịch No Demands", InputCampaignMode.DemandCollection, "NCC", _futureDeadline).Value;
+        var item = campaign.AddItem(_productId, _unitId, 100000m).Value;
         campaign.Publish(new DateOnly(2026, 10, 27));
-        campaign.CloseRegistration(FutureDeadline.AddDays(1));
+        campaign.CloseRegistration(_futureDeadline.AddDays(1));
 
         // Negotiated purchase with 0 demands registered (totalRequested = 0, PurchasedQuantity = 100m)
         item.RecordPurchase(purchasedQuantity: 100m, unitPrice: 95000m);
@@ -339,10 +339,10 @@ public class InputCampaignEntityTests
     [Test]
     public void InputCampaign_ConfirmPurchase_UnresolvedOrForeignCampaignDemands_ShouldFail()
     {
-        var campaign = InputCampaign.Create("Chiến dịch Validation", InputCampaignMode.DemandCollection, "NCC", FutureDeadline).Value;
-        var item = campaign.AddItem(ProductId, UnitId, 100000m).Value;
+        var campaign = InputCampaign.Create("Chiến dịch Validation", InputCampaignMode.DemandCollection, "NCC", _futureDeadline).Value;
+        var item = campaign.AddItem(_productId, _unitId, 100000m).Value;
         campaign.Publish(new DateOnly(2026, 10, 27));
-        campaign.CloseRegistration(FutureDeadline.AddDays(1));
+        campaign.CloseRegistration(_futureDeadline.AddDays(1));
         item.RecordPurchase(purchasedQuantity: 100m, unitPrice: 95000m);
 
         // 1. Null context
@@ -351,8 +351,8 @@ public class InputCampaignEntityTests
         Assert.That(nullResult.Error.Code, Is.EqualTo(InputCampaignErrors.ContextResolutionFailedCode));
 
         // 2. Foreign demand belonging to another campaign
-        var otherCampaign = InputCampaign.Create("Khác", InputCampaignMode.DemandCollection, "NCC", FutureDeadline).Value;
-        var otherItem = otherCampaign.AddItem(ProductId, UnitId, 100000m).Value;
+        var otherCampaign = InputCampaign.Create("Khác", InputCampaignMode.DemandCollection, "NCC", _futureDeadline).Value;
+        var otherItem = otherCampaign.AddItem(_productId, _unitId, 100000m).Value;
         otherCampaign.Publish(new DateOnly(2026, 10, 27));
         var foreignDemand = InputDemand.Create(otherCampaign.Id, otherItem.Id, Guid.NewGuid(), 50m, new DateOnly(2026, 10, 27), otherCampaign).Value;
 
@@ -365,8 +365,8 @@ public class InputCampaignEntityTests
     [Test]
     public void SupplierDelivery_AddLine_ShouldAttachLineWithReceivedQuantity()
     {
-        var campaign = InputCampaign.Create("Chiến dịch", InputCampaignMode.DemandCollection, "NCC", FutureDeadline).Value;
-        var item = campaign.AddItem(ProductId, UnitId, 100000m).Value;
+        var campaign = InputCampaign.Create("Chiến dịch", InputCampaignMode.DemandCollection, "NCC", _futureDeadline).Value;
+        var item = campaign.AddItem(_productId, _unitId, 100000m).Value;
         item.RecordPurchase(purchasedQuantity: 100m, unitPrice: 95000m);
         var delivery = SupplierDelivery.Create(campaign.Id, "DELIV-001", new DateOnly(2026, 11, 20)).Value;
 
@@ -383,8 +383,8 @@ public class InputCampaignEntityTests
     [Test]
     public void SupplierDelivery_AddLine_NonPositiveReceivedQuantity_ShouldFail()
     {
-        var campaign = InputCampaign.Create("Chiến dịch", InputCampaignMode.DemandCollection, "NCC", FutureDeadline).Value;
-        var item = campaign.AddItem(ProductId, UnitId, 100000m).Value;
+        var campaign = InputCampaign.Create("Chiến dịch", InputCampaignMode.DemandCollection, "NCC", _futureDeadline).Value;
+        var item = campaign.AddItem(_productId, _unitId, 100000m).Value;
         item.RecordPurchase(purchasedQuantity: 100m, unitPrice: 95000m);
         var delivery = SupplierDelivery.Create(campaign.Id, "DELIV-POS", new DateOnly(2026, 11, 20)).Value;
 
@@ -409,8 +409,8 @@ public class InputCampaignEntityTests
     [Test]
     public void SupplierDelivery_AddLine_NegativePriorReceivedQuantity_ShouldFail()
     {
-        var campaign = InputCampaign.Create("Chiến dịch", InputCampaignMode.DemandCollection, "NCC", FutureDeadline).Value;
-        var item = campaign.AddItem(ProductId, UnitId, 100000m).Value;
+        var campaign = InputCampaign.Create("Chiến dịch", InputCampaignMode.DemandCollection, "NCC", _futureDeadline).Value;
+        var item = campaign.AddItem(_productId, _unitId, 100000m).Value;
         item.RecordPurchase(purchasedQuantity: 100m, unitPrice: 95000m);
         var delivery = SupplierDelivery.Create(campaign.Id, "DELIV-PRIOR-NEG", new DateOnly(2026, 11, 20)).Value;
 
@@ -422,8 +422,8 @@ public class InputCampaignEntityTests
     [Test]
     public void SupplierDelivery_AddLine_ExcessWithoutNote_ShouldFail()
     {
-        var campaign = InputCampaign.Create("Chiến dịch", InputCampaignMode.DemandCollection, "NCC", FutureDeadline).Value;
-        var item = campaign.AddItem(ProductId, UnitId, 100000m).Value;
+        var campaign = InputCampaign.Create("Chiến dịch", InputCampaignMode.DemandCollection, "NCC", _futureDeadline).Value;
+        var item = campaign.AddItem(_productId, _unitId, 100000m).Value;
         item.RecordPurchase(purchasedQuantity: 100m, unitPrice: 95000m);
 
         var delivery = SupplierDelivery.Create(campaign.Id, "DELIV-EXCESS", new DateOnly(2026, 11, 20)).Value;
@@ -438,8 +438,8 @@ public class InputCampaignEntityTests
     [Test]
     public void SupplierDelivery_AddLine_CumulativeExcessAcrossDeliveriesWithoutNote_ShouldFail()
     {
-        var campaign = InputCampaign.Create("Chiến dịch", InputCampaignMode.DemandCollection, "NCC", FutureDeadline).Value;
-        var item = campaign.AddItem(ProductId, UnitId, 100000m).Value;
+        var campaign = InputCampaign.Create("Chiến dịch", InputCampaignMode.DemandCollection, "NCC", _futureDeadline).Value;
+        var item = campaign.AddItem(_productId, _unitId, 100000m).Value;
         item.RecordPurchase(purchasedQuantity: 100m, unitPrice: 95000m);
 
         var deliveryA = SupplierDelivery.Create(campaign.Id, "DELIV-A", new DateOnly(2026, 11, 20)).Value;
@@ -456,8 +456,8 @@ public class InputCampaignEntityTests
     [Test]
     public void SupplierDelivery_AddLine_ExcessReceiptWithNoteButWithoutConfirmation_ShouldFail()
     {
-        var campaign = InputCampaign.Create("Chiến dịch", InputCampaignMode.DemandCollection, "NCC", FutureDeadline).Value;
-        var item = campaign.AddItem(ProductId, UnitId, 100000m).Value;
+        var campaign = InputCampaign.Create("Chiến dịch", InputCampaignMode.DemandCollection, "NCC", _futureDeadline).Value;
+        var item = campaign.AddItem(_productId, _unitId, 100000m).Value;
         item.RecordPurchase(purchasedQuantity: 100m, unitPrice: 95000m);
 
         var delivery = SupplierDelivery.Create(campaign.Id, "DELIV-CONFIRM", new DateOnly(2026, 11, 20), "Giao vuot muc do NCC du").Value;
@@ -472,8 +472,8 @@ public class InputCampaignEntityTests
     [Test]
     public void SupplierDelivery_AddLine_CumulativeExcessWithVoucherNoteAndConfirmation_ShouldSucceed()
     {
-        var campaign = InputCampaign.Create("Chiến dịch", InputCampaignMode.DemandCollection, "NCC", FutureDeadline).Value;
-        var item = campaign.AddItem(ProductId, UnitId, 100000m).Value;
+        var campaign = InputCampaign.Create("Chiến dịch", InputCampaignMode.DemandCollection, "NCC", _futureDeadline).Value;
+        var item = campaign.AddItem(_productId, _unitId, 100000m).Value;
         item.RecordPurchase(purchasedQuantity: 100m, unitPrice: 95000m);
 
         var deliveryA = SupplierDelivery.Create(campaign.Id, "DELIV-A", new DateOnly(2026, 11, 20)).Value;
@@ -488,7 +488,7 @@ public class InputCampaignEntityTests
     [Test]
     public void InputHandover_AddLine_ExceedsAllocation_ShouldFail()
     {
-        var handover = InputHandover.Create(Guid.NewGuid(), OrchardId, "HO-EXCEED-ALLOC", new DateOnly(2026, 11, 25)).Value;
+        var handover = InputHandover.Create(Guid.NewGuid(), _orchardId, "HO-EXCEED-ALLOC", new DateOnly(2026, 11, 25)).Value;
 
         // Handover 100m when remaining allocation is 50m
         var result = handover.AddLine(Guid.NewGuid(), handoverQuantity: 100m, remainingAllocation: 50m, availableStock: 200m);
@@ -500,7 +500,7 @@ public class InputCampaignEntityTests
     [Test]
     public void InputHandover_AddLine_ExceedsStock_ShouldFail()
     {
-        var handover = InputHandover.Create(Guid.NewGuid(), OrchardId, "HO-EXCEED-STOCK", new DateOnly(2026, 11, 25)).Value;
+        var handover = InputHandover.Create(Guid.NewGuid(), _orchardId, "HO-EXCEED-STOCK", new DateOnly(2026, 11, 25)).Value;
 
         // Handover 100m when available stock is 80m
         var result = handover.AddLine(Guid.NewGuid(), handoverQuantity: 100m, remainingAllocation: 200m, availableStock: 80m);
@@ -512,7 +512,7 @@ public class InputCampaignEntityTests
     [Test]
     public void InputHandover_Confirm_ShouldSetStatusConfirmedAndTimestamp()
     {
-        var handover = InputHandover.Create(Guid.NewGuid(), OrchardId, "HO-001", new DateOnly(2026, 11, 25)).Value;
+        var handover = InputHandover.Create(Guid.NewGuid(), _orchardId, "HO-001", new DateOnly(2026, 11, 25)).Value;
         var line = handover.AddLine(Guid.NewGuid(), 50m, remainingAllocation: 100m, availableStock: 100m).Value;
         var approverId = Guid.NewGuid();
         var confirmTime = DateTimeOffset.UtcNow;
@@ -536,7 +536,7 @@ public class InputCampaignEntityTests
     [Test]
     public void InputHandover_Confirm_PartialFailure_ShouldNotMutateAnyLine()
     {
-        var handover = InputHandover.Create(Guid.NewGuid(), OrchardId, "HO-PARTIAL", new DateOnly(2026, 11, 25)).Value;
+        var handover = InputHandover.Create(Guid.NewGuid(), _orchardId, "HO-PARTIAL", new DateOnly(2026, 11, 25)).Value;
         var line1 = handover.AddLine(Guid.NewGuid(), 50m, remainingAllocation: 100m, availableStock: 100m).Value;
         var line2 = handover.AddLine(Guid.NewGuid(), 30m, remainingAllocation: 100m, availableStock: 100m).Value;
 
@@ -561,7 +561,7 @@ public class InputCampaignEntityTests
     [Test]
     public void InputHandoverLine_Confirm_AfterHandoverConfirmed_ShouldFail()
     {
-        var handover = InputHandover.Create(Guid.NewGuid(), OrchardId, "HO-LOCK", new DateOnly(2026, 11, 25)).Value;
+        var handover = InputHandover.Create(Guid.NewGuid(), _orchardId, "HO-LOCK", new DateOnly(2026, 11, 25)).Value;
         var line = handover.AddLine(Guid.NewGuid(), 50m, remainingAllocation: 100m, availableStock: 100m).Value;
 
         handover.Confirm(Guid.NewGuid(), DateTimeOffset.UtcNow, new Dictionary<Guid, (decimal, string?)> { [line.Id] = (50m, null) });
@@ -576,12 +576,12 @@ public class InputCampaignEntityTests
     [Test]
     public void InputDemand_UpdateQuantity_CampaignNullOrMismatched_ShouldFailCampaignNotOpen()
     {
-        var campaign = InputCampaign.Create("Chiến dịch", InputCampaignMode.DemandCollection, "NCC", FutureDeadline).Value;
-        var item = campaign.AddItem(ProductId, UnitId, 100000m).Value;
+        var campaign = InputCampaign.Create("Chiến dịch", InputCampaignMode.DemandCollection, "NCC", _futureDeadline).Value;
+        var item = campaign.AddItem(_productId, _unitId, 100000m).Value;
         campaign.Publish(new DateOnly(2026, 10, 27));
-        var demand = InputDemand.Create(campaign.Id, item.Id, OrchardId, 50m, new DateOnly(2026, 10, 27), campaign).Value;
+        var demand = InputDemand.Create(campaign.Id, item.Id, _orchardId, 50m, new DateOnly(2026, 10, 27), campaign).Value;
 
-        var otherCampaign = InputCampaign.Create("Chiến dịch khác", InputCampaignMode.DemandCollection, "NCC", FutureDeadline).Value;
+        var otherCampaign = InputCampaign.Create("Chiến dịch khác", InputCampaignMode.DemandCollection, "NCC", _futureDeadline).Value;
 
         var nullResult = demand.UpdateQuantity(80m, null!, new DateOnly(2026, 10, 28));
         Assert.That(nullResult.IsFailure, Is.True);
@@ -595,13 +595,13 @@ public class InputCampaignEntityTests
     [Test]
     public void InputDemand_UpdateQuantity_CampaignNotOpen_ShouldFailCampaignNotOpen()
     {
-        var campaign = InputCampaign.Create("Chiến dịch", InputCampaignMode.DemandCollection, "NCC", FutureDeadline).Value;
-        var item = campaign.AddItem(ProductId, UnitId, 100000m).Value;
+        var campaign = InputCampaign.Create("Chiến dịch", InputCampaignMode.DemandCollection, "NCC", _futureDeadline).Value;
+        var item = campaign.AddItem(_productId, _unitId, 100000m).Value;
         campaign.Publish(new DateOnly(2026, 10, 27));
-        var demand = InputDemand.Create(campaign.Id, item.Id, OrchardId, 50m, new DateOnly(2026, 10, 27), campaign).Value;
+        var demand = InputDemand.Create(campaign.Id, item.Id, _orchardId, 50m, new DateOnly(2026, 10, 27), campaign).Value;
 
         // Close registration -> status != Open
-        campaign.CloseRegistration(FutureDeadline.AddDays(1));
+        campaign.CloseRegistration(_futureDeadline.AddDays(1));
 
         var result = demand.UpdateQuantity(80m, campaign, new DateOnly(2026, 10, 28));
         Assert.That(result.IsFailure, Is.True);
@@ -612,12 +612,12 @@ public class InputCampaignEntityTests
     [Test]
     public void InputDemand_UpdateQuantity_RegistrationDeadlineExpired_ShouldFail()
     {
-        var campaign = InputCampaign.Create("Chiến dịch", InputCampaignMode.DemandCollection, "NCC", FutureDeadline).Value;
-        var item = campaign.AddItem(ProductId, UnitId, 100000m).Value;
+        var campaign = InputCampaign.Create("Chiến dịch", InputCampaignMode.DemandCollection, "NCC", _futureDeadline).Value;
+        var item = campaign.AddItem(_productId, _unitId, 100000m).Value;
         campaign.Publish(new DateOnly(2026, 10, 27));
-        var demand = InputDemand.Create(campaign.Id, item.Id, OrchardId, 50m, new DateOnly(2026, 10, 27), campaign).Value;
+        var demand = InputDemand.Create(campaign.Id, item.Id, _orchardId, 50m, new DateOnly(2026, 10, 27), campaign).Value;
 
-        var result = demand.UpdateQuantity(80m, campaign, FutureDeadline.AddDays(1));
+        var result = demand.UpdateQuantity(80m, campaign, _futureDeadline.AddDays(1));
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.EqualTo(InputCampaignErrors.RegistrationDeadlineExpired));
         Assert.That(demand.RequestedQuantity, Is.EqualTo(50m));
@@ -626,10 +626,10 @@ public class InputCampaignEntityTests
     [Test]
     public void InputDemand_UpdateQuantity_NonPositiveQuantity_ShouldFail()
     {
-        var campaign = InputCampaign.Create("Chiến dịch", InputCampaignMode.DemandCollection, "NCC", FutureDeadline).Value;
-        var item = campaign.AddItem(ProductId, UnitId, 100000m).Value;
+        var campaign = InputCampaign.Create("Chiến dịch", InputCampaignMode.DemandCollection, "NCC", _futureDeadline).Value;
+        var item = campaign.AddItem(_productId, _unitId, 100000m).Value;
         campaign.Publish(new DateOnly(2026, 10, 27));
-        var demand = InputDemand.Create(campaign.Id, item.Id, OrchardId, 50m, new DateOnly(2026, 10, 27), campaign).Value;
+        var demand = InputDemand.Create(campaign.Id, item.Id, _orchardId, 50m, new DateOnly(2026, 10, 27), campaign).Value;
 
         var zeroResult = demand.UpdateQuantity(0m, campaign, new DateOnly(2026, 10, 28));
         Assert.That(zeroResult.IsFailure, Is.True);
@@ -645,10 +645,10 @@ public class InputCampaignEntityTests
     [Test]
     public void InputDemand_UpdateQuantity_ValidParameters_ShouldSucceed()
     {
-        var campaign = InputCampaign.Create("Chiến dịch", InputCampaignMode.DemandCollection, "NCC", FutureDeadline).Value;
-        var item = campaign.AddItem(ProductId, UnitId, 100000m).Value;
+        var campaign = InputCampaign.Create("Chiến dịch", InputCampaignMode.DemandCollection, "NCC", _futureDeadline).Value;
+        var item = campaign.AddItem(_productId, _unitId, 100000m).Value;
         campaign.Publish(new DateOnly(2026, 10, 27));
-        var demand = InputDemand.Create(campaign.Id, item.Id, OrchardId, 50m, new DateOnly(2026, 10, 27), campaign).Value;
+        var demand = InputDemand.Create(campaign.Id, item.Id, _orchardId, 50m, new DateOnly(2026, 10, 27), campaign).Value;
 
         var updateDate = new DateOnly(2026, 10, 29);
         var result = demand.UpdateQuantity(120m, campaign, updateDate);
@@ -664,12 +664,12 @@ public class InputCampaignEntityTests
     [Test]
     public void InputDemand_Withdraw_CampaignNullOrMismatched_ShouldFailCampaignNotOpen()
     {
-        var campaign = InputCampaign.Create("Chiến dịch", InputCampaignMode.DemandCollection, "NCC", FutureDeadline).Value;
-        var item = campaign.AddItem(ProductId, UnitId, 100000m).Value;
+        var campaign = InputCampaign.Create("Chiến dịch", InputCampaignMode.DemandCollection, "NCC", _futureDeadline).Value;
+        var item = campaign.AddItem(_productId, _unitId, 100000m).Value;
         campaign.Publish(new DateOnly(2026, 10, 27));
-        var demand = InputDemand.Create(campaign.Id, item.Id, OrchardId, 50m, new DateOnly(2026, 10, 27), campaign).Value;
+        var demand = InputDemand.Create(campaign.Id, item.Id, _orchardId, 50m, new DateOnly(2026, 10, 27), campaign).Value;
 
-        var otherCampaign = InputCampaign.Create("Chiến dịch khác", InputCampaignMode.DemandCollection, "NCC", FutureDeadline).Value;
+        var otherCampaign = InputCampaign.Create("Chiến dịch khác", InputCampaignMode.DemandCollection, "NCC", _futureDeadline).Value;
 
         var nullResult = demand.Withdraw(null!, new DateOnly(2026, 10, 28));
         Assert.That(nullResult.IsFailure, Is.True);
@@ -683,12 +683,12 @@ public class InputCampaignEntityTests
     [Test]
     public void InputDemand_Withdraw_CampaignNotOpen_ShouldFailCampaignNotOpen()
     {
-        var campaign = InputCampaign.Create("Chiến dịch", InputCampaignMode.DemandCollection, "NCC", FutureDeadline).Value;
-        var item = campaign.AddItem(ProductId, UnitId, 100000m).Value;
+        var campaign = InputCampaign.Create("Chiến dịch", InputCampaignMode.DemandCollection, "NCC", _futureDeadline).Value;
+        var item = campaign.AddItem(_productId, _unitId, 100000m).Value;
         campaign.Publish(new DateOnly(2026, 10, 27));
-        var demand = InputDemand.Create(campaign.Id, item.Id, OrchardId, 50m, new DateOnly(2026, 10, 27), campaign).Value;
+        var demand = InputDemand.Create(campaign.Id, item.Id, _orchardId, 50m, new DateOnly(2026, 10, 27), campaign).Value;
 
-        campaign.CloseRegistration(FutureDeadline.AddDays(1));
+        campaign.CloseRegistration(_futureDeadline.AddDays(1));
 
         var result = demand.Withdraw(campaign, new DateOnly(2026, 10, 28));
         Assert.That(result.IsFailure, Is.True);
@@ -699,12 +699,12 @@ public class InputCampaignEntityTests
     [Test]
     public void InputDemand_Withdraw_RegistrationDeadlineExpired_ShouldFail()
     {
-        var campaign = InputCampaign.Create("Chiến dịch", InputCampaignMode.DemandCollection, "NCC", FutureDeadline).Value;
-        var item = campaign.AddItem(ProductId, UnitId, 100000m).Value;
+        var campaign = InputCampaign.Create("Chiến dịch", InputCampaignMode.DemandCollection, "NCC", _futureDeadline).Value;
+        var item = campaign.AddItem(_productId, _unitId, 100000m).Value;
         campaign.Publish(new DateOnly(2026, 10, 27));
-        var demand = InputDemand.Create(campaign.Id, item.Id, OrchardId, 50m, new DateOnly(2026, 10, 27), campaign).Value;
+        var demand = InputDemand.Create(campaign.Id, item.Id, _orchardId, 50m, new DateOnly(2026, 10, 27), campaign).Value;
 
-        var result = demand.Withdraw(campaign, FutureDeadline.AddDays(1));
+        var result = demand.Withdraw(campaign, _futureDeadline.AddDays(1));
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.EqualTo(InputCampaignErrors.RegistrationDeadlineExpired));
         Assert.That(demand.RequestedQuantity, Is.EqualTo(50m));
@@ -713,10 +713,10 @@ public class InputCampaignEntityTests
     [Test]
     public void InputDemand_Withdraw_ValidParameters_ShouldSucceed()
     {
-        var campaign = InputCampaign.Create("Chiến dịch", InputCampaignMode.DemandCollection, "NCC", FutureDeadline).Value;
-        var item = campaign.AddItem(ProductId, UnitId, 100000m).Value;
+        var campaign = InputCampaign.Create("Chiến dịch", InputCampaignMode.DemandCollection, "NCC", _futureDeadline).Value;
+        var item = campaign.AddItem(_productId, _unitId, 100000m).Value;
         campaign.Publish(new DateOnly(2026, 10, 27));
-        var demand = InputDemand.Create(campaign.Id, item.Id, OrchardId, 50m, new DateOnly(2026, 10, 27), campaign).Value;
+        var demand = InputDemand.Create(campaign.Id, item.Id, _orchardId, 50m, new DateOnly(2026, 10, 27), campaign).Value;
 
         var withdrawDate = new DateOnly(2026, 10, 29);
         var result = demand.Withdraw(campaign, withdrawDate);
@@ -728,15 +728,15 @@ public class InputCampaignEntityTests
     [Test]
     public void InputDemand_Create_CampaignNullOrMismatched_ShouldFailCampaignNotOpen()
     {
-        var campaign = InputCampaign.Create("Chiến dịch", InputCampaignMode.DemandCollection, "NCC", FutureDeadline).Value;
-        var item = campaign.AddItem(ProductId, UnitId, 100000m).Value;
+        var campaign = InputCampaign.Create("Chiến dịch", InputCampaignMode.DemandCollection, "NCC", _futureDeadline).Value;
+        var item = campaign.AddItem(_productId, _unitId, 100000m).Value;
         campaign.Publish(new DateOnly(2026, 10, 27));
 
         // Case A: inputCampaign is null
         var nullCampaignResult = InputDemand.Create(
             campaign.Id,
             item.Id,
-            OrchardId,
+            _orchardId,
             50m,
             new DateOnly(2026, 10, 27),
             inputCampaign: null);
@@ -748,7 +748,7 @@ public class InputCampaignEntityTests
         var mismatchResult = InputDemand.Create(
             Guid.NewGuid(),
             item.Id,
-            OrchardId,
+            _orchardId,
             50m,
             new DateOnly(2026, 10, 27),
             inputCampaign: campaign);
@@ -760,12 +760,12 @@ public class InputCampaignEntityTests
     [Test]
     public void InputDemand_Allocate_CampaignItemNullOrMismatched_ShouldFailNotFound()
     {
-        var campaign = InputCampaign.Create("Chiến dịch", InputCampaignMode.DemandCollection, "NCC", FutureDeadline).Value;
-        var item = campaign.AddItem(ProductId, UnitId, 100000m).Value;
-        var otherItem = campaign.AddItem(Guid.NewGuid(), UnitId, 50000m).Value;
+        var campaign = InputCampaign.Create("Chiến dịch", InputCampaignMode.DemandCollection, "NCC", _futureDeadline).Value;
+        var item = campaign.AddItem(_productId, _unitId, 100000m).Value;
+        var otherItem = campaign.AddItem(Guid.NewGuid(), _unitId, 50000m).Value;
         campaign.Publish(new DateOnly(2026, 10, 27));
 
-        var demand = InputDemand.Create(campaign.Id, item.Id, OrchardId, 50m, new DateOnly(2026, 10, 27), campaign).Value;
+        var demand = InputDemand.Create(campaign.Id, item.Id, _orchardId, 50m, new DateOnly(2026, 10, 27), campaign).Value;
 
         // Case A: campaignItem is null
         var nullItemResult = demand.Allocate(30m, null!, []);
@@ -783,11 +783,11 @@ public class InputCampaignEntityTests
     [Test]
     public void InputDemand_Allocate_WhenPurchasedQuantityNull_ShouldFail()
     {
-        var campaign = InputCampaign.Create("Chiến dịch", InputCampaignMode.DemandCollection, "NCC", FutureDeadline).Value;
-        var item = campaign.AddItem(ProductId, UnitId, 100000m).Value;
+        var campaign = InputCampaign.Create("Chiến dịch", InputCampaignMode.DemandCollection, "NCC", _futureDeadline).Value;
+        var item = campaign.AddItem(_productId, _unitId, 100000m).Value;
         campaign.Publish(new DateOnly(2026, 10, 27));
 
-        var demand = InputDemand.Create(campaign.Id, item.Id, OrchardId, 50m, new DateOnly(2026, 10, 27), campaign).Value;
+        var demand = InputDemand.Create(campaign.Id, item.Id, _orchardId, 50m, new DateOnly(2026, 10, 27), campaign).Value;
 
         // item.PurchasedQuantity is null (RecordPurchase has not been called)
         Assert.That(item.PurchasedQuantity, Is.Null);

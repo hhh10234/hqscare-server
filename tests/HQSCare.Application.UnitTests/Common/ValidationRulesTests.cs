@@ -11,11 +11,11 @@ namespace HQSCare.Application.UnitTests.Common;
 [TestFixture]
 public class ValidationRulesTests
 {
-    private static readonly Regex ThreeSegmentRegex = new(
+    private static readonly Regex _threeSegmentRegex = new(
         @"^[A-Z][A-Za-z0-9]*\.[A-Z][A-Za-z0-9]*\.[A-Z][A-Za-z0-9]*$",
         RegexOptions.Compiled);
 
-    private static readonly Assembly ApplicationAssembly = typeof(AssemblyMarker).Assembly;
+    private static readonly Assembly _applicationAssembly = typeof(AssemblyMarker).Assembly;
 
     public sealed record MissingRuleCommandFixture(string RequiredField, string? OptionalField) : ICommand;
 
@@ -102,7 +102,7 @@ public class ValidationRulesTests
     [Test]
     public void All_Validators_Rules_Should_Have_Three_Segment_ErrorCode()
     {
-        var validatorTypes = ApplicationAssembly.GetTypes()
+        var validatorTypes = _applicationAssembly.GetTypes()
             .Where(t => t.IsClass && !t.IsAbstract && typeof(IValidator).IsAssignableFrom(t))
             .ToList();
 
@@ -122,7 +122,7 @@ public class ValidationRulesTests
                 {
                     var errorCode = component.ErrorCode;
 
-                    if (string.IsNullOrWhiteSpace(errorCode) || !ThreeSegmentRegex.IsMatch(errorCode))
+                    if (string.IsNullOrWhiteSpace(errorCode) || !_threeSegmentRegex.IsMatch(errorCode))
                     {
                         violations.Add(
                             $"{validatorType.Name}.{rule.PropertyName} -> Validator: {component.Validator.GetType().Name}, ErrorCode: '{errorCode ?? "<null>"}'");
@@ -176,11 +176,11 @@ public class ValidationRulesTests
     [Test]
     public void All_Application_Commands_And_Queries_NonNullableReferenceProperties_Must_Have_NotEmpty_Or_NotNull_Rule()
     {
-        var requestTypes = ApplicationAssembly.GetTypes()
+        var requestTypes = _applicationAssembly.GetTypes()
             .Where(t => t.IsClass && !t.IsAbstract && typeof(IBaseRequest).IsAssignableFrom(t))
             .ToList();
 
-        var validatorTypes = ApplicationAssembly.GetTypes()
+        var validatorTypes = _applicationAssembly.GetTypes()
             .Where(t => t.IsClass && !t.IsAbstract && typeof(IValidator).IsAssignableFrom(t))
             .ToList();
 

@@ -22,7 +22,7 @@ public class CustomWebApplicationFactory(
     : WebApplicationFactory<Program>
 {
     public const string DefaultIntegrationConnectionString =
-        "Server=localhost;Database=HQSCareDb_IntegrationTests;Trusted_Connection=True;MultipleActiveResultSets=true";
+        "Server=localhost;Database=HQSCareDb_IntegrationTests;Trusted_Connection=True;MultipleActiveResultSets=true;TrustServerCertificate=True";
 
     public const string DefaultTestAdminUsername = "test_admin";
     public const string DefaultTestAdminEmail = "test_admin@hqscare.com";

@@ -8,22 +8,22 @@ namespace HQSCare.ArchitectureTests;
 [TestFixture]
 public class ArchitectureTests
 {
-    private static readonly Assembly DomainAssembly = typeof(HQSCare.Domain.AssemblyMarker).Assembly;
-    private static readonly Assembly ApplicationAssembly = typeof(HQSCare.Application.AssemblyMarker).Assembly;
-    private static readonly Assembly InfrastructureAssembly = typeof(HQSCare.Infrastructure.AssemblyMarker).Assembly;
-    private static readonly Assembly ApiAssembly = typeof(HQSCare.Api.AssemblyMarker).Assembly;
+    private static readonly Assembly _domainAssembly = typeof(HQSCare.Domain.AssemblyMarker).Assembly;
+    private static readonly Assembly _applicationAssembly = typeof(HQSCare.Application.AssemblyMarker).Assembly;
+    private static readonly Assembly _infrastructureAssembly = typeof(HQSCare.Infrastructure.AssemblyMarker).Assembly;
+    private static readonly Assembly _apiAssembly = typeof(HQSCare.Api.AssemblyMarker).Assembly;
 
-    private const string ApplicationNamespace = "HQSCare.Application";
-    private const string InfrastructureNamespace = "HQSCare.Infrastructure";
-    private const string ApiNamespace = "HQSCare.Api";
-    private const string EntityFrameworkCoreNamespace = "Microsoft.EntityFrameworkCore";
+    private const string _applicationNamespace = "HQSCare.Application";
+    private const string _infrastructureNamespace = "HQSCare.Infrastructure";
+    private const string _apiNamespace = "HQSCare.Api";
+    private const string _entityFrameworkCoreNamespace = "Microsoft.EntityFrameworkCore";
 
     [Test]
     public void Domain_Should_Not_HaveDependencyOn_OtherProjects()
     {
-        var result = Types.InAssembly(DomainAssembly)
+        var result = Types.InAssembly(_domainAssembly)
             .ShouldNot()
-            .HaveDependencyOnAny(ApplicationNamespace, InfrastructureNamespace, ApiNamespace)
+            .HaveDependencyOnAny(_applicationNamespace, _infrastructureNamespace, _apiNamespace)
             .GetResult();
 
         Assert.That(result.IsSuccessful, Is.True,
@@ -33,9 +33,9 @@ public class ArchitectureTests
     [Test]
     public void Application_Should_Not_HaveDependencyOn_InfrastructureOrApi()
     {
-        var result = Types.InAssembly(ApplicationAssembly)
+        var result = Types.InAssembly(_applicationAssembly)
             .ShouldNot()
-            .HaveDependencyOnAny(InfrastructureNamespace, ApiNamespace)
+            .HaveDependencyOnAny(_infrastructureNamespace, _apiNamespace)
             .GetResult();
 
         Assert.That(result.IsSuccessful, Is.True,
@@ -45,9 +45,9 @@ public class ArchitectureTests
     [Test]
     public void Infrastructure_Should_Not_HaveDependencyOn_Api()
     {
-        var result = Types.InAssembly(InfrastructureAssembly)
+        var result = Types.InAssembly(_infrastructureAssembly)
             .ShouldNot()
-            .HaveDependencyOn(ApiNamespace)
+            .HaveDependencyOn(_apiNamespace)
             .GetResult();
 
         Assert.That(result.IsSuccessful, Is.True,
@@ -57,14 +57,14 @@ public class ArchitectureTests
     [Test]
     public void Domain_And_Application_Should_Not_Reference_EntityFrameworkCore()
     {
-        var domainResult = Types.InAssembly(DomainAssembly)
+        var domainResult = Types.InAssembly(_domainAssembly)
             .ShouldNot()
-            .HaveDependencyOn(EntityFrameworkCoreNamespace)
+            .HaveDependencyOn(_entityFrameworkCoreNamespace)
             .GetResult();
 
-        var applicationResult = Types.InAssembly(ApplicationAssembly)
+        var applicationResult = Types.InAssembly(_applicationAssembly)
             .ShouldNot()
-            .HaveDependencyOn(EntityFrameworkCoreNamespace)
+            .HaveDependencyOn(_entityFrameworkCoreNamespace)
             .GetResult();
 
         Assert.Multiple(() =>
@@ -79,7 +79,7 @@ public class ArchitectureTests
     [Test]
     public void Controllers_Should_Inherit_From_ControllerBase()
     {
-        var result = Types.InAssembly(ApiAssembly)
+        var result = Types.InAssembly(_apiAssembly)
             .That()
             .HaveNameEndingWith("Controller")
             .And()
@@ -97,7 +97,7 @@ public class ArchitectureTests
     [Test]
     public void Domain_Repositories_Should_Be_Interfaces()
     {
-        var result = Types.InAssembly(DomainAssembly)
+        var result = Types.InAssembly(_domainAssembly)
             .That()
             .HaveNameEndingWith("Repository")
             .Should()
@@ -111,7 +111,7 @@ public class ArchitectureTests
     [Test]
     public void ValidationCodes_Should_Only_Reside_In_Application()
     {
-        var nonApplicationAssemblies = new[] { DomainAssembly, InfrastructureAssembly, ApiAssembly };
+        var nonApplicationAssemblies = new[] { _domainAssembly, _infrastructureAssembly, _apiAssembly };
         var violations = nonApplicationAssemblies
             .SelectMany(a => a.GetTypes())
             .Where(t => t.Name.EndsWith("ValidationCodes", StringComparison.Ordinal))
@@ -125,7 +125,7 @@ public class ArchitectureTests
     [Test]
     public void Errors_Classes_Should_Only_Reside_In_Domain()
     {
-        var nonDomainAssemblies = new[] { ApplicationAssembly, InfrastructureAssembly, ApiAssembly };
+        var nonDomainAssemblies = new[] { _applicationAssembly, _infrastructureAssembly, _apiAssembly };
         var violations = nonDomainAssemblies
             .SelectMany(a => a.GetTypes())
             .Where(t => t.IsClass && t.Name.EndsWith("Errors", StringComparison.Ordinal))
@@ -139,7 +139,7 @@ public class ArchitectureTests
     [Test]
     public void ErrorCodes_Should_Not_Reside_In_Domain()
     {
-        var violations = DomainAssembly.GetTypes()
+        var violations = _domainAssembly.GetTypes()
             .Where(t => t.Name.EndsWith("ErrorCodes", StringComparison.Ordinal))
             .Select(t => t.FullName ?? t.Name)
             .ToList();
@@ -151,7 +151,7 @@ public class ArchitectureTests
     [Test]
     public void Domain_Should_Not_Contain_ValidationError()
     {
-        var violations = DomainAssembly.GetTypes()
+        var violations = _domainAssembly.GetTypes()
             .Where(t => t.Name == "ValidationError" || t.Name == "ValidationErrorItem")
             .Select(t => t.FullName ?? t.Name)
             .ToList();
@@ -173,7 +173,7 @@ public class ArchitectureTests
     [Test]
     public void Controllers_ShouldNotDependOn_DbContext()
     {
-        var controllerTypes = Types.InAssembly(ApiAssembly)
+        var controllerTypes = Types.InAssembly(_apiAssembly)
             .That().HaveNameEndingWith("Controller");
 
         Assert.That(controllerTypes.GetTypes().Count(), Is.GreaterThanOrEqualTo(3),
@@ -181,7 +181,7 @@ public class ArchitectureTests
 
         var result = controllerTypes
             .ShouldNot()
-            .HaveDependencyOn(EntityFrameworkCoreNamespace)
+            .HaveDependencyOn(_entityFrameworkCoreNamespace)
             .GetResult();
 
         AssertPasses(result, "Controllers must not access DbContext directly.");
@@ -190,7 +190,7 @@ public class ArchitectureTests
     [Test]
     public void Handlers_ShouldBe_InternalAndSealed()
     {
-        var handlerTypes = Types.InAssembly(ApplicationAssembly)
+        var handlerTypes = Types.InAssembly(_applicationAssembly)
             .That().ImplementInterface(typeof(MediatR.IRequestHandler<,>));
 
         Assert.That(handlerTypes.GetTypes().Count(), Is.GreaterThanOrEqualTo(11),
@@ -207,7 +207,7 @@ public class ArchitectureTests
     [Test]
     public void Handlers_ShouldHaveName_EndingWithHandler()
     {
-        var handlerTypes = Types.InAssembly(ApplicationAssembly)
+        var handlerTypes = Types.InAssembly(_applicationAssembly)
             .That().ImplementInterface(typeof(MediatR.IRequestHandler<,>));
 
         Assert.That(handlerTypes.GetTypes().Count(), Is.GreaterThanOrEqualTo(11),
@@ -223,7 +223,7 @@ public class ArchitectureTests
     [Test]
     public void Handlers_ShouldNotDependOn_IMediator()
     {
-        var handlerTypes = Types.InAssembly(ApplicationAssembly)
+        var handlerTypes = Types.InAssembly(_applicationAssembly)
             .That().HaveNameEndingWith("Handler");
 
         Assert.That(handlerTypes.GetTypes().Count(), Is.GreaterThanOrEqualTo(11),
@@ -240,7 +240,7 @@ public class ArchitectureTests
     [Test]
     public void DataAccessClasses_ShouldBe_InternalAndSealed()
     {
-        var dataAccessTypes = Types.InAssembly(InfrastructureAssembly)
+        var dataAccessTypes = Types.InAssembly(_infrastructureAssembly)
             .That().HaveNameEndingWith("Repository").Or().HaveNameEndingWith("Queries")
             .And().AreClasses();
 
@@ -255,7 +255,7 @@ public class ArchitectureTests
         AssertPasses(result, "Repository and Queries implementations must be internal sealed.");
     }
 
-    private static readonly string[] ForbiddenIdentityProperties =
+    private static readonly string[] _forbiddenIdentityProperties =
     [
         "UserId", "CurrentUserId", "CustomerId", "OwnerId",
         "CreatedBy", "CreatedById", "ModifiedBy", "TenantId", "AccountId",
@@ -264,7 +264,7 @@ public class ArchitectureTests
     [Test]
     public void CommandsAndQueries_ShouldNotAccept_UserIdentityFromRequest()
     {
-        var commandAndQueryTypes = ApplicationAssembly.GetTypes()
+        var commandAndQueryTypes = _applicationAssembly.GetTypes()
             .Where(t => t is { IsClass: true } or { IsValueType: true, IsEnum: false })
             .Where(t => t.Name.EndsWith("Command", StringComparison.Ordinal)
                      || t.Name.EndsWith("Query", StringComparison.Ordinal))
@@ -275,7 +275,7 @@ public class ArchitectureTests
 
         var offenders = commandAndQueryTypes
             .SelectMany(t => t.GetProperties().Select(p => new { Type = t, Prop = p }))
-            .Where(x => ForbiddenIdentityProperties.Contains(x.Prop.Name, StringComparer.Ordinal))
+            .Where(x => _forbiddenIdentityProperties.Contains(x.Prop.Name, StringComparer.Ordinal))
             .Select(x => $"{x.Type.Name}.{x.Prop.Name}")
             .OrderBy(x => x)
             .ToList();

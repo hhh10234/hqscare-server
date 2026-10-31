@@ -7,10 +7,10 @@ namespace HQSCare.Api.OpenApi;
 
 public sealed class OpenApiErrorMappingRegistry
 {
-    private static readonly Lazy<OpenApiErrorMappingRegistry> InstanceHolder =
+    private static readonly Lazy<OpenApiErrorMappingRegistry> _instanceHolder =
         new(() => new OpenApiErrorMappingRegistry());
 
-    public static OpenApiErrorMappingRegistry Instance => InstanceHolder.Value;
+    public static OpenApiErrorMappingRegistry Instance => _instanceHolder.Value;
 
     private readonly Dictionary<(Type ControllerType, string ActionMethodName), OperationMappingDefinition> _mappings = new();
 
@@ -654,6 +654,167 @@ public sealed class OpenApiErrorMappingRegistry
                     CommonErrors.ConcurrencyConflict.Code,
                     ErrorPayloadLocation.ErrorCode,
                     "A concurrency conflict occurred.");
+            });
+
+        // 19. Plants_ChangeStatus (UC-039)
+        ForAction<PlantsController>(
+            nameof(PlantsController.ChangeStatusAsync),
+            expectedOperationId: "Plants_ChangeStatus",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    PlantValidationCodes.IdRequired,
+                    PlantValidationCodes.NewStatusRequired,
+                    PlantValidationCodes.NewStatusInvalidValue,
+                    PlantValidationCodes.EffectiveDateRequired,
+                    PlantValidationCodes.ReasonRequired,
+                    PlantValidationCodes.ReasonTooLong,
+                    PlantValidationCodes.ConfirmedOpenTasksVersionTooLong);
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest,
+                    PlantErrors.StatusEffectiveDateBeforePlantingDate.Code,
+                    ErrorPayloadLocation.Both,
+                    "The effective date is earlier than the plant's planting date.");
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest,
+                    PlantErrors.StatusEffectiveDateInFuture.Code,
+                    ErrorPayloadLocation.Both,
+                    "The effective date is after today in Vietnam time (UTC+7).");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    PlantErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The plant does not exist or belongs to another owner's orchard.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    PlantErrors.CannotChangeTerminalPlant.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The plant has already ended (Dead, Removed or Ended).");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    PlantErrors.OpenTasksNotConfirmedCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Open care or corrective tasks target the plant and confirmedOpenTasksVersion does not match their current version; the openTasks, openTaskCount and openTasksVersion extensions describe them.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    MemberOrchardErrors.OrchardInactive.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The orchard owning the plant is inactive.");
+            });
+
+        // 20. Plants_Replace (UC-040)
+        ForAction<PlantsController>(
+            nameof(PlantsController.ReplaceAsync),
+            expectedOperationId: "Plants_Replace",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-uow-unique-constraint");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    PlantValidationCodes.PlantPositionIdRequired,
+                    PlantValidationCodes.VarietyIdRequired,
+                    PlantValidationCodes.PlantingDateRequired,
+                    PlantValidationCodes.ReasonTooLong,
+                    PlantValidationCodes.ConfirmedOpenTasksVersionTooLong);
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest,
+                    PlantErrors.PlantingDateInFuture.Code,
+                    ErrorPayloadLocation.Both,
+                    "The new planting date is after today in Vietnam time (UTC+7).");
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest,
+                    PlantErrors.StatusReasonRequired.Code,
+                    ErrorPayloadLocation.Both,
+                    "The position still has an active plant and no reason was given for ending it.");
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest,
+                    PlantErrors.StatusEffectiveDateBeforePlantingDate.Code,
+                    ErrorPayloadLocation.Both,
+                    "The new planting date is earlier than the active old plant's planting date.");
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest,
+                    PlantErrors.ReplacementPlantingDateBeforeOldPlantEffectiveDate.Code,
+                    ErrorPayloadLocation.Both,
+                    "The new planting date is earlier than the date the already-ended old plant ended.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    PlantPositionErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The plant position does not exist or belongs to another owner's orchard.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    VarietyErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The variety does not exist.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    PlantErrors.NoPlantToReplace.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The position has never had a plant; register a plant instead.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    PlantErrors.CurrentPlantChanged.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "currentPlantId does not match the position's active plant (or the position has none); reload the position and confirm again.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    VarietyErrors.Inactive.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The variety is retired.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    PlantErrors.OpenTasksNotConfirmedCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Open care or corrective tasks target the active old plant and confirmedOpenTasksVersion does not match their current version; the openTasks, openTaskCount and openTasksVersion extensions describe them.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    MemberOrchardErrors.OrchardInactive.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The orchard owning the position is inactive.");
+            });
+
+        // 21. OrchardMap_GetMap (UC-041)
+        ForAction<OrchardMapController>(
+            nameof(OrchardMapController.GetMapAsync),
+            expectedOperationId: "OrchardMap_GetMap",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-query");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    OrchardMapValidationCodes.LayersInvalidValue,
+                    OrchardMapValidationCodes.MinLongitudeRequired,
+                    OrchardMapValidationCodes.MinLatitudeRequired,
+                    OrchardMapValidationCodes.MaxLongitudeRequired,
+                    OrchardMapValidationCodes.MaxLatitudeRequired,
+                    OrchardMapValidationCodes.MinLongitudeOutOfRange,
+                    OrchardMapValidationCodes.MinLatitudeOutOfRange,
+                    OrchardMapValidationCodes.MaxLongitudeOutOfRange,
+                    OrchardMapValidationCodes.MaxLatitudeOutOfRange);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    MemberOrchardErrors.NotFoundForOwner.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The authenticated Orchard Owner has no member orchard assigned.");
             });
     }
 

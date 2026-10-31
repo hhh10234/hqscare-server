@@ -1,0 +1,14 @@
+using HQSCare.Application.Common.Messaging;
+using HQSCare.Application.Features.Plants.DTOs;
+using HQSCare.Domain.Common;
+
+namespace HQSCare.Application.Features.Plants.Commands.ReplacePlant;
+
+public sealed record ReplacePlantCommand(
+    Guid PlantPositionId,
+    Guid? CurrentPlantId,
+    Guid VarietyId,
+    DateOnly? PlantingDate,
+    string? Reason,
+    string? ConfirmedOpenTasksVersion) : ICommand<Result<ReplacePlantResponseDto>>;
+

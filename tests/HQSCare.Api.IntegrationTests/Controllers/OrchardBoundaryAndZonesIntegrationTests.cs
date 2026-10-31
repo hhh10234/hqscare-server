@@ -951,12 +951,15 @@ public class OrchardBoundaryAndZonesIntegrationTests
             await db.SaveChangesAsync();
             zoneId = zone.Id;
 
-            var expense = OperationalExpense.Create(
+            var expenseResult = OperationalExpense.Create(
                 orchard.Id,
                 new DateOnly(2026, 10, 30),
                 250000m,
                 ExpenseCategory.Other,
-                relatedZoneId: zoneId).Value;
+                relatedZoneId: zoneId,
+                relatedZone: zone);
+            Assert.That(expenseResult.IsSuccess, Is.True, expenseResult.Error.Description);
+            var expense = expenseResult.Value;
             db.OperationalExpenses.Add(expense);
             await db.SaveChangesAsync();
             expenseId = expense.Id;

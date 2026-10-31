@@ -10,14 +10,14 @@ namespace HQSCare.Domain.UnitTests.Entities;
 [TestFixture]
 public class RevenueTransactionEntityTests
 {
-    private static readonly GeometryFactory GeometryFactory = new(new PrecisionModel(), 4326);
-    private static readonly Guid OrchardId = Guid.NewGuid();
-    private static readonly Guid VarietyId = Guid.NewGuid();
-    private static readonly DateOnly TransactionDate = new(2026, 10, 22);
+    private static readonly GeometryFactory _geometryFactory = new(new PrecisionModel(), 4326);
+    private static readonly Guid _orchardId = Guid.NewGuid();
+    private static readonly Guid _varietyId = Guid.NewGuid();
+    private static readonly DateOnly _transactionDate = new(2026, 10, 22);
 
     private static Polygon CreatePolygon()
     {
-        return GeometryFactory.CreatePolygon([
+        return _geometryFactory.CreatePolygon([
             new Coordinate(106.1, 10.1),
             new Coordinate(106.2, 10.1),
             new Coordinate(106.2, 10.2),
@@ -30,8 +30,8 @@ public class RevenueTransactionEntityTests
         Guid? specifiedOrchardId = null,
         Guid? specifiedVarietyId = null)
     {
-        var orchardId = specifiedOrchardId ?? OrchardId;
-        var varietyId = specifiedVarietyId ?? VarietyId;
+        var orchardId = specifiedOrchardId ?? _orchardId;
+        var varietyId = specifiedVarietyId ?? _varietyId;
         var baseline = VarietyLifecycle.Create(orchardId, varietyId, new DateOnly(2026, 1, 1), 1).Value;
         var lStage = baseline.AddLifecycleStage(10, "Kinh doanh").Value;
         var sStage = lStage.AddSeasonalStage(10, "Thu hoạch").Value;
@@ -59,7 +59,7 @@ public class RevenueTransactionEntityTests
             zone.Id,
             RevenueSource.CooperativeContract,
             amount: 50_000_000.00m,
-            transactionDate: TransactionDate,
+            transactionDate: _transactionDate,
             cropSeason: season,
             quantity: 2500m,
             unitPrice: 20_000m,
@@ -87,7 +87,7 @@ public class RevenueTransactionEntityTests
             zone.Id,
             RevenueSource.Retail,
             amount: amount,
-            transactionDate: TransactionDate,
+            transactionDate: _transactionDate,
             cropSeason: season);
 
         Assert.That(result.IsFailure, Is.True);
@@ -104,7 +104,7 @@ public class RevenueTransactionEntityTests
             zone.Id,
             RevenueSource.Retail,
             amount: 1000.123m,
-            transactionDate: TransactionDate,
+            transactionDate: _transactionDate,
             cropSeason: season);
 
         Assert.That(result.IsFailure, Is.True);
@@ -121,7 +121,7 @@ public class RevenueTransactionEntityTests
             zone.Id,
             RevenueSource.Retail,
             amount: 10_000_000_000_000_000.00m, // 10 quadrillion > MaxAllowedAmount
-            transactionDate: TransactionDate,
+            transactionDate: _transactionDate,
             cropSeason: season);
 
         Assert.That(result.IsFailure, Is.True);
@@ -138,7 +138,7 @@ public class RevenueTransactionEntityTests
             zone.Id,
             RevenueSource.Retail,
             amount: 1000m,
-            transactionDate: TransactionDate,
+            transactionDate: _transactionDate,
             cropSeason: season,
             unitPrice: 10_000_000_000_000_000.00m);
 
@@ -156,7 +156,7 @@ public class RevenueTransactionEntityTests
             zone.Id,
             RevenueSource.Retail,
             amount: 1000m,
-            transactionDate: TransactionDate,
+            transactionDate: _transactionDate,
             cropSeason: season,
             quantity: 50_000_000m,
             unitPrice: 500_000_000_000m);
@@ -179,7 +179,7 @@ public class RevenueTransactionEntityTests
             zone.Id,
             RevenueSource.Retail,
             amount: boundaryAmount,
-            transactionDate: TransactionDate,
+            transactionDate: _transactionDate,
             cropSeason: season,
             unitPrice: boundaryAmount);
 
@@ -198,7 +198,7 @@ public class RevenueTransactionEntityTests
             zone.Id,
             (RevenueSource)999,
             amount: 1000m,
-            transactionDate: TransactionDate,
+            transactionDate: _transactionDate,
             cropSeason: season);
 
         Assert.That(result.IsFailure, Is.True);
@@ -230,7 +230,7 @@ public class RevenueTransactionEntityTests
             Guid.NewGuid(),
             RevenueSource.Retail,
             amount: 1000m,
-            transactionDate: TransactionDate,
+            transactionDate: _transactionDate,
             cropSeason: null!);
 
         Assert.That(result.IsFailure, Is.True);
@@ -247,7 +247,7 @@ public class RevenueTransactionEntityTests
             zone.Id,
             RevenueSource.Retail,
             amount: 1000m,
-            transactionDate: TransactionDate,
+            transactionDate: _transactionDate,
             cropSeason: season);
 
         Assert.That(result.IsFailure, Is.True);
@@ -264,7 +264,7 @@ public class RevenueTransactionEntityTests
             Guid.NewGuid(), // different zone ID
             RevenueSource.Retail,
             amount: 1000m,
-            transactionDate: TransactionDate,
+            transactionDate: _transactionDate,
             cropSeason: season);
 
         Assert.That(result.IsFailure, Is.True);
@@ -275,7 +275,7 @@ public class RevenueTransactionEntityTests
     public void Create_ClosedSeason_ShouldSucceed()
     {
         var (_, _, zone, season) = CreateValidCropSeasonContext();
-        var closeResult = season.CloseSeason(TransactionDate, allTasksFinishedOrCancelled: true);
+        var closeResult = season.CloseSeason(_transactionDate, allTasksFinishedOrCancelled: true);
         Assert.That(closeResult.IsSuccess, Is.True);
 
         var result = RevenueTransaction.Create(
@@ -283,7 +283,7 @@ public class RevenueTransactionEntityTests
             zone.Id,
             RevenueSource.Retail,
             amount: 1000m,
-            transactionDate: TransactionDate,
+            transactionDate: _transactionDate,
             cropSeason: season);
 
         Assert.That(result.IsSuccess, Is.True);
@@ -299,7 +299,7 @@ public class RevenueTransactionEntityTests
             zone.Id,
             RevenueSource.Retail,
             amount: 1000m,
-            transactionDate: TransactionDate,
+            transactionDate: _transactionDate,
             cropSeason: season,
             harvestGradeId: Guid.NewGuid(),
             harvestGrade: null);
@@ -319,7 +319,7 @@ public class RevenueTransactionEntityTests
             zone.Id,
             RevenueSource.Retail,
             amount: 1000m,
-            transactionDate: TransactionDate,
+            transactionDate: _transactionDate,
             cropSeason: season,
             harvestGradeId: Guid.NewGuid(), // mismatched
             harvestGrade: grade);
@@ -340,7 +340,7 @@ public class RevenueTransactionEntityTests
             zone.Id,
             RevenueSource.Retail,
             amount: 1000m,
-            transactionDate: TransactionDate,
+            transactionDate: _transactionDate,
             cropSeason: season,
             harvestGradeId: grade.Id,
             harvestGrade: grade);

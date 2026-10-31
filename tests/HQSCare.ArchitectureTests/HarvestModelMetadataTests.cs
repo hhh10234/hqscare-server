@@ -10,10 +10,10 @@ namespace HQSCare.ArchitectureTests;
 [TestFixture]
 public class HarvestModelMetadataTests
 {
-    private static readonly string[] ExpectedGradeUniqueProps = ["MemberOrchardId", "VarietyId", "GradeName"];
-    private static readonly string[] ExpectedRecordGradeUniqueProps = ["HarvestRecordId", "HarvestGradeId"];
-    private static readonly string[] ExpectedSeasonSummaryUniqueProps = ["CropSeasonId"];
-    private static readonly string[] ExpectedSummaryGradeUniqueProps = ["SeasonProductionSummaryId", "HarvestGradeId"];
+    private static readonly string[] _expectedGradeUniqueProps = ["MemberOrchardId", "VarietyId", "GradeName"];
+    private static readonly string[] _expectedRecordGradeUniqueProps = ["HarvestRecordId", "HarvestGradeId"];
+    private static readonly string[] _expectedSeasonSummaryUniqueProps = ["CropSeasonId"];
+    private static readonly string[] _expectedSummaryGradeUniqueProps = ["SeasonProductionSummaryId", "HarvestGradeId"];
 
     private ApplicationDbContext _dbContext = null!;
     private IModel _model = null!;
@@ -112,7 +112,7 @@ public class HarvestModelMetadataTests
         Assert.That(gradeUniqueIndex, Is.Not.Null);
         Assert.That(gradeUniqueIndex!.IsUnique, Is.True);
         Assert.That(gradeUniqueIndex.Properties.Select(p => p.Name).ToArray(),
-            Is.EqualTo(ExpectedGradeUniqueProps),
+            Is.EqualTo(_expectedGradeUniqueProps),
             "UQ_HarvestGrades_Orchard_Variety_Name must cover (MemberOrchardId, VarietyId, GradeName) in exact order.");
 
         // 2. HarvestGradeQuantities UQ_HarvestGradeQuantities_Record_Grade
@@ -121,7 +121,7 @@ public class HarvestModelMetadataTests
         Assert.That(recordGradeUniqueIndex, Is.Not.Null);
         Assert.That(recordGradeUniqueIndex!.IsUnique, Is.True);
         Assert.That(recordGradeUniqueIndex.Properties.Select(p => p.Name).ToArray(),
-            Is.EqualTo(ExpectedRecordGradeUniqueProps),
+            Is.EqualTo(_expectedRecordGradeUniqueProps),
             "UQ_HarvestGradeQuantities_Record_Grade must cover (HarvestRecordId, HarvestGradeId) in exact order.");
 
         // 3. SeasonProductionSummaries UQ_SeasonProductionSummaries_CropSeason
@@ -130,7 +130,7 @@ public class HarvestModelMetadataTests
         Assert.That(seasonSummaryIndex, Is.Not.Null);
         Assert.That(seasonSummaryIndex!.IsUnique, Is.True);
         Assert.That(seasonSummaryIndex.Properties.Select(p => p.Name).ToArray(),
-            Is.EqualTo(ExpectedSeasonSummaryUniqueProps),
+            Is.EqualTo(_expectedSeasonSummaryUniqueProps),
             "UQ_SeasonProductionSummaries_CropSeason must cover (CropSeasonId).");
 
         // 4. SeasonProductionSummaryGrades UQ_SeasonProductionSummaryGrades_Summary_Grade
@@ -139,7 +139,7 @@ public class HarvestModelMetadataTests
         Assert.That(summaryGradeIndex, Is.Not.Null);
         Assert.That(summaryGradeIndex!.IsUnique, Is.True);
         Assert.That(summaryGradeIndex.Properties.Select(p => p.Name).ToArray(),
-            Is.EqualTo(ExpectedSummaryGradeUniqueProps),
+            Is.EqualTo(_expectedSummaryGradeUniqueProps),
             "UQ_SeasonProductionSummaryGrades_Summary_Grade must cover (SeasonProductionSummaryId, HarvestGradeId) in exact order.");
 
         // 5. Verify that all 14 Batch 6 Foreign Keys have a leading index

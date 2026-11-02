@@ -18,7 +18,7 @@ namespace HQSCare.Api.IntegrationTests.Controllers;
 [TestFixture]
 public class CreateOrchardOwnerIntegrationTests
 {
-    private static readonly JsonSerializerOptions JsonOptions = TestJsonOptions.CaseInsensitive;
+    private static readonly JsonSerializerOptions _jsonOptions = TestJsonOptions.CaseInsensitive;
 
     private CustomWebApplicationFactory _factory = null!;
     private HttpClient _client = null!;
@@ -105,7 +105,7 @@ public class CreateOrchardOwnerIntegrationTests
             Assert.That(response.Headers.Location, Is.Not.Null);
         });
 
-        var createdDto = await response.Content.ReadFromJsonAsync<CreateOrchardOwnerResponseDto>(JsonOptions);
+        var createdDto = await response.Content.ReadFromJsonAsync<CreateOrchardOwnerResponseDto>(_jsonOptions);
         Assert.That(createdDto, Is.Not.Null);
         Assert.Multiple(() =>
         {
@@ -435,6 +435,17 @@ public class CreateOrchardOwnerIntegrationTests
 
             return orchard;
         }
+
+        public void SetOriginalRowVersion(MemberOrchard orchard, byte[] rowVersion)
+        {
+            inner.SetOriginalRowVersion(orchard, rowVersion);
+        }
+
+        public Task<MemberOrchard?> GetByPlantIdAsync(Guid plantId, CancellationToken ct = default) =>
+            inner.GetByPlantIdAsync(plantId, ct);
+
+        public Task<MemberOrchard?> GetByPlantPositionIdAsync(Guid plantPositionId, CancellationToken ct = default) =>
+            inner.GetByPlantPositionIdAsync(plantPositionId, ct);
     }
 
     [Test]
@@ -546,7 +557,7 @@ public class CreateOrchardOwnerIntegrationTests
 
         // 7. Assert: Database integrity — exactly ONE user created, ZERO orphan users, orchard assigned to winner
         var successResponse = responses.First(r => r.StatusCode == HttpStatusCode.Created);
-        var winnerDto = await successResponse.Content.ReadFromJsonAsync<CreateOrchardOwnerResponseDto>(JsonOptions);
+        var winnerDto = await successResponse.Content.ReadFromJsonAsync<CreateOrchardOwnerResponseDto>(_jsonOptions);
         Assert.That(winnerDto, Is.Not.Null);
 
         using (var scope = baseFactory.Services.CreateScope())

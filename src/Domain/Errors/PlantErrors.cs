@@ -122,4 +122,33 @@ public static class PlantErrors
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error InvalidReplacementTerminalStatus =
         Error.Validation("Plant.InvalidReplacementTerminalStatus", "Old plant terminal status on replacement must be Removed or Ended.");
+
+    public const string OpenTasksNotConfirmedCode = "Plant.OpenTasksNotConfirmed";
+
+    [ErrorMetadata(
+        Description = "The plant has open tasks that must be confirmed before its status changes.",
+        Conditions = "The plant is targeted by Scheduled, InProgress or Completed (not Verified) care or corrective tasks and the request's confirmedOpenTasksVersion does not match the current set of open tasks.",
+        Distinctions = "UC-039 alt flow 4.1; the response carries the openTasks, openTaskCount and openTasksVersion extensions.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error OpenTasksNotConfirmed =
+        Error.Conflict(OpenTasksNotConfirmedCode, "The plant has open care or corrective tasks; confirm to change its status.");
+
+    [ErrorMetadata(
+        Description = "The plant position has no plant to replace.",
+        Conditions = "The plant position has never had a plant; a first plant is registered through UC-037 instead.",
+        Distinctions = "UC-040 precondition; distinct from PlantPosition.NotFound (position missing or owned by another owner).",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error NoPlantToReplace =
+        Error.Conflict("Plant.NoPlantToReplace", "The plant position has no current or ended plant to replace.");
+
+    [ErrorMetadata(
+        Description = "The plant at the position is not the one the request was based on.",
+        Conditions = "currentPlantId differs from the position's active plant, is set while the position has no active plant, or is null while it has one.",
+        Distinctions = "UC-040 stale-request guard: the client reloads the position and asks the user again. Distinct from Common.ConcurrencyConflict (two saves racing).",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error CurrentPlantChanged =
+        Error.Conflict("Plant.CurrentPlantChanged", "The plant at the position has changed since the request was prepared; reload and try again.");
 }

@@ -16,8 +16,8 @@ namespace HQSCare.Api.IntegrationTests.Persistence;
 public class Phase4CropSeasonPersistenceIntegrationTests
 {
     private CustomWebApplicationFactory _factory = null!;
-    private static readonly GeometryFactory GeometryFactory = new(new PrecisionModel(), 4326);
-    private static readonly DateOnly Today = new(2026, 10, 23);
+    private static readonly GeometryFactory _geometryFactory = new(new PrecisionModel(), 4326);
+    private static readonly DateOnly _today = new(2026, 10, 23);
 
     [SetUp]
     public void SetUp()
@@ -33,7 +33,7 @@ public class Phase4CropSeasonPersistenceIntegrationTests
 
     private static Polygon CreatePolygon(double x1, double y1, double x2, double y2)
     {
-        return GeometryFactory.CreatePolygon([
+        return _geometryFactory.CreatePolygon([
             new Coordinate(x1, y1),
             new Coordinate(x2, y1),
             new Coordinate(x2, y2),
@@ -44,7 +44,7 @@ public class Phase4CropSeasonPersistenceIntegrationTests
 
     private static LineString CreateLineString(double x1, double y1, double x2, double y2)
     {
-        return GeometryFactory.CreateLineString([
+        return _geometryFactory.CreateLineString([
             new Coordinate(x1, y1),
             new Coordinate(x2, y2)
         ]);
@@ -52,7 +52,7 @@ public class Phase4CropSeasonPersistenceIntegrationTests
 
     private static Point CreatePoint(double x, double y)
     {
-        return GeometryFactory.CreatePoint(new Coordinate(x, y));
+        return _geometryFactory.CreatePoint(new Coordinate(x, y));
     }
 
     [Test]
@@ -88,7 +88,7 @@ public class Phase4CropSeasonPersistenceIntegrationTests
 
             await db.SaveChangesAsync();
 
-            var lifecycle = VarietyLifecycle.Create(orchardId, varietyId, Today, version: 1).Value;
+            var lifecycle = VarietyLifecycle.Create(orchardId, varietyId, _today, version: 1).Value;
             var lStage = lifecycle.AddLifecycleStage(10, "Kinh doanh", "Hướng dẫn chăm sóc vườn kinh doanh").Value;
             var sStage = lStage.AddSeasonalStage(10, "Ra hoa").Value;
             var action = sStage.AddCareAction(
@@ -169,7 +169,7 @@ public class Phase4CropSeasonPersistenceIntegrationTests
             var zone = Zone.Create(orchard.Id, "ZN-01", "Khu Bưởi 1", CreatePolygon(106.1, 10.1, 106.3, 10.3));
             await db.Zones.AddAsync(zone);
 
-            var lifecycle = VarietyLifecycle.Create(orchard.Id, variety.Id, Today, version: 1).Value;
+            var lifecycle = VarietyLifecycle.Create(orchard.Id, variety.Id, _today, version: 1).Value;
             var lStage = lifecycle.AddLifecycleStage(10, "Kinh doanh").Value;
             var sStage1 = lStage.AddSeasonalStage(10, "Làm đọt").Value;
             sStage1.AddCareAction("Bón lân", CareActionRecurrence.Recurring, 14, null);
@@ -190,16 +190,16 @@ public class Phase4CropSeasonPersistenceIntegrationTests
                 lifecycle.Id,
                 initialSeasonalStageId,
                 "Mùa vụ Bưởi Da Xanh 2026-2027",
-                Today,
+                _today,
                 baselineLifecycle: lifecycle,
                 zone: zone).Value;
 
             var oneTimeDates = new Dictionary<Guid, DateOnly>
             {
-                [oneTimeAction.Id] = Today.AddDays(10)
+                [oneTimeAction.Id] = _today.AddDays(10)
             };
 
-            var planResult = season.ApplyCarePlan(lifecycle, Today, oneTimeDates);
+            var planResult = season.ApplyCarePlan(lifecycle, _today, oneTimeDates);
             Assert.That(planResult.IsSuccess, Is.True);
 
             await db.CropSeasons.AddAsync(season);
@@ -232,7 +232,7 @@ public class Phase4CropSeasonPersistenceIntegrationTests
             var activeStage = loadedSeason.Stages.FirstOrDefault(s => s.Status == CropSeasonStageStatus.Active);
             Assert.That(activeStage, Is.Not.Null);
             Assert.That(activeStage!.SeasonalStageId, Is.EqualTo(initialSeasonalStageId));
-            Assert.That(activeStage.StartDate, Is.EqualTo(Today));
+            Assert.That(activeStage.StartDate, Is.EqualTo(_today));
             Assert.That(activeStage.ExpectedCares, Has.Count.EqualTo(2));
         }
     }
@@ -255,13 +255,13 @@ public class Phase4CropSeasonPersistenceIntegrationTests
         var zone = Zone.Create(orchard.Id, "ZN-U1", "Khu Xoài 1", CreatePolygon(106.1, 10.1, 106.3, 10.3));
         await db.Zones.AddAsync(zone);
 
-        var lifecycle = VarietyLifecycle.Create(orchard.Id, variety.Id, Today, 1).Value;
+        var lifecycle = VarietyLifecycle.Create(orchard.Id, variety.Id, _today, 1).Value;
         var lStage = lifecycle.AddLifecycleStage(10, "Kinh doanh").Value;
         var sStage = lStage.AddSeasonalStage(10, "Ra đọt").Value;
         await db.VarietyLifecycles.AddAsync(lifecycle);
 
-        var season1 = CropSeason.Create(zone.Id, variety.Id, lStage.Id, lifecycle.Id, sStage.Id, "Mùa vụ 1", Today, baselineLifecycle: lifecycle, zone: zone).Value;
-        var season2 = CropSeason.Create(zone.Id, variety.Id, lStage.Id, lifecycle.Id, sStage.Id, "Mùa vụ 2", Today, baselineLifecycle: lifecycle, zone: zone).Value;
+        var season1 = CropSeason.Create(zone.Id, variety.Id, lStage.Id, lifecycle.Id, sStage.Id, "Mùa vụ 1", _today, baselineLifecycle: lifecycle, zone: zone).Value;
+        var season2 = CropSeason.Create(zone.Id, variety.Id, lStage.Id, lifecycle.Id, sStage.Id, "Mùa vụ 2", _today, baselineLifecycle: lifecycle, zone: zone).Value;
 
         await db.CropSeasons.AddAsync(season1);
         await db.CropSeasons.AddAsync(season2);
@@ -290,18 +290,18 @@ public class Phase4CropSeasonPersistenceIntegrationTests
         var zone = Zone.Create(orchard.Id, "ZN-S1", "Khu Mít 1", CreatePolygon(106.1, 10.1, 106.3, 10.3));
         await db.Zones.AddAsync(zone);
 
-        var lifecycle = VarietyLifecycle.Create(orchard.Id, variety.Id, Today, 1).Value;
+        var lifecycle = VarietyLifecycle.Create(orchard.Id, variety.Id, _today, 1).Value;
         var lStage = lifecycle.AddLifecycleStage(10, "Kinh doanh").Value;
         var sStage = lStage.AddSeasonalStage(10, "Giai đoạn 1").Value;
         var sStage2 = lStage.AddSeasonalStage(20, "Giai đoạn 2").Value;
         await db.VarietyLifecycles.AddAsync(lifecycle);
 
-        var season = CropSeason.Create(zone.Id, variety.Id, lStage.Id, lifecycle.Id, sStage.Id, "Mùa Mít 2026", Today, baselineLifecycle: lifecycle, zone: zone).Value;
+        var season = CropSeason.Create(zone.Id, variety.Id, lStage.Id, lifecycle.Id, sStage.Id, "Mùa Mít 2026", _today, baselineLifecycle: lifecycle, zone: zone).Value;
 
-        var stage1 = season.AddStage(sStage.Id, 10, "Giai đoạn 1", Today.AddDays(30)).Value;
-        var stage2 = season.AddStage(sStage2.Id, 20, "Giai đoạn 2", Today.AddDays(60)).Value;
+        var stage1 = season.AddStage(sStage.Id, 10, "Giai đoạn 1", _today.AddDays(30)).Value;
+        var stage2 = season.AddStage(sStage2.Id, 20, "Giai đoạn 2", _today.AddDays(60)).Value;
 
-        season.ActivateInitialStage(sStage.Id, Today);
+        season.ActivateInitialStage(sStage.Id, _today);
 
         await db.CropSeasons.AddAsync(season);
         await db.SaveChangesAsync();
@@ -311,7 +311,7 @@ public class Phase4CropSeasonPersistenceIntegrationTests
         {
             await db.Database.ExecuteSqlRawAsync(
                 "UPDATE [CropSeasonStages] SET [Status] = 'Active', [StartDate] = {0} WHERE [Id] = {1}",
-                Today,
+                _today,
                 stage2.Id);
         });
         Assert.That(ex!.Number, Is.EqualTo(2601).Or.EqualTo(2627));
@@ -335,14 +335,14 @@ public class Phase4CropSeasonPersistenceIntegrationTests
         var zone = Zone.Create(orchard.Id, "ZN-CK1", "Khu CK 1", CreatePolygon(106.1, 10.1, 106.3, 10.3));
         await db.Zones.AddAsync(zone);
 
-        var lifecycle = VarietyLifecycle.Create(orchard.Id, variety.Id, Today, 1).Value;
+        var lifecycle = VarietyLifecycle.Create(orchard.Id, variety.Id, _today, 1).Value;
         var lStage = lifecycle.AddLifecycleStage(10, "Kinh doanh").Value;
         var sStage = lStage.AddSeasonalStage(10, "Ra đọt").Value;
         await db.VarietyLifecycles.AddAsync(lifecycle);
 
-        var season = CropSeason.Create(zone.Id, variety.Id, lStage.Id, lifecycle.Id, sStage.Id, "Mùa CK 2026", Today, baselineLifecycle: lifecycle, zone: zone).Value;
-        var stage1 = season.AddStage(sStage.Id, 10, "Ra đọt", Today.AddDays(30)).Value;
-        season.ActivateInitialStage(sStage.Id, Today);
+        var season = CropSeason.Create(zone.Id, variety.Id, lStage.Id, lifecycle.Id, sStage.Id, "Mùa CK 2026", _today, baselineLifecycle: lifecycle, zone: zone).Value;
+        var stage1 = season.AddStage(sStage.Id, 10, "Ra đọt", _today.AddDays(30)).Value;
+        season.ActivateInitialStage(sStage.Id, _today);
         await db.CropSeasons.AddAsync(season);
 
         await db.SaveChangesAsync();
@@ -366,7 +366,7 @@ public class Phase4CropSeasonPersistenceIntegrationTests
 
         var exReview = Assert.ThrowsAsync<SqlException>(async () =>
         {
-            await db.Database.ExecuteSqlRawAsync(invalidReviewSql, Guid.NewGuid(), stage1.Id, Today);
+            await db.Database.ExecuteSqlRawAsync(invalidReviewSql, Guid.NewGuid(), stage1.Id, _today);
         });
 
         Assert.That(exReview!.Number, Is.EqualTo(547), "SQL Server must return error 547 for CK_StageReviews_KeepRule CHECK constraint violation.");
@@ -394,18 +394,18 @@ public class Phase4CropSeasonPersistenceIntegrationTests
             var zone = Zone.Create(orchard.Id, "ZN-E1", "Khu Nhãn 1", CreatePolygon(106.1, 10.1, 106.3, 10.3));
             await db.Zones.AddAsync(zone);
 
-            var lifecycle = VarietyLifecycle.Create(orchard.Id, variety.Id, Today, 1).Value;
+            var lifecycle = VarietyLifecycle.Create(orchard.Id, variety.Id, _today, 1).Value;
             var lStage = lifecycle.AddLifecycleStage(10, "Kinh doanh").Value;
             var sStage = lStage.AddSeasonalStage(10, "Ra đọt").Value;
             await db.VarietyLifecycles.AddAsync(lifecycle);
 
-            var season = CropSeason.Create(zone.Id, variety.Id, lStage.Id, lifecycle.Id, sStage.Id, "Mùa Nhãn 2026", Today, baselineLifecycle: lifecycle, zone: zone).Value;
+            var season = CropSeason.Create(zone.Id, variety.Id, lStage.Id, lifecycle.Id, sStage.Id, "Mùa Nhãn 2026", _today, baselineLifecycle: lifecycle, zone: zone).Value;
             await db.CropSeasons.AddAsync(season);
             seasonId = season.Id;
 
             var expense = OperationalExpense.Create(
                 orchard.Id,
-                Today,
+                _today,
                 500000m,
                 ExpenseCategory.Transport,
                 "Chở vật tư mùa vụ",
@@ -450,12 +450,12 @@ public class Phase4CropSeasonPersistenceIntegrationTests
         var zone = Zone.Create(orchard.Id, "ZN-R1", "Khu Chanh 1", CreatePolygon(106.1, 10.1, 106.3, 10.3));
         await db.Zones.AddAsync(zone);
 
-        var lifecycle = VarietyLifecycle.Create(orchard.Id, variety.Id, Today, 1).Value;
+        var lifecycle = VarietyLifecycle.Create(orchard.Id, variety.Id, _today, 1).Value;
         var lStage = lifecycle.AddLifecycleStage(10, "Kinh doanh").Value;
         var sStage = lStage.AddSeasonalStage(10, "Ra đọt").Value;
         await db.VarietyLifecycles.AddAsync(lifecycle);
 
-        var season = CropSeason.Create(zone.Id, variety.Id, lStage.Id, lifecycle.Id, sStage.Id, "Mùa Chanh 2026", Today, baselineLifecycle: lifecycle, zone: zone).Value;
+        var season = CropSeason.Create(zone.Id, variety.Id, lStage.Id, lifecycle.Id, sStage.Id, "Mùa Chanh 2026", _today, baselineLifecycle: lifecycle, zone: zone).Value;
         await db.CropSeasons.AddAsync(season);
         await db.SaveChangesAsync();
 
@@ -492,7 +492,7 @@ public class Phase4CropSeasonPersistenceIntegrationTests
         var zone = Zone.Create(orchard.Id, "ZN-CKS1", "Khu CK Season 1", CreatePolygon(106.1, 10.1, 106.3, 10.3));
         await db.Zones.AddAsync(zone);
 
-        var lifecycle = VarietyLifecycle.Create(orchard.Id, variety.Id, Today, 1).Value;
+        var lifecycle = VarietyLifecycle.Create(orchard.Id, variety.Id, _today, 1).Value;
         var lStage = lifecycle.AddLifecycleStage(10, "Kinh doanh").Value;
         var sStage = lStage.AddSeasonalStage(10, "Ra đọt").Value;
         await db.VarietyLifecycles.AddAsync(lifecycle);
@@ -519,8 +519,8 @@ public class Phase4CropSeasonPersistenceIntegrationTests
                 lStage.Id,
                 lifecycle.Id,
                 sStage.Id,
-                Today,
-                Today.AddDays(-1));
+                _today,
+                _today.AddDays(-1));
         });
 
         Assert.That(ex!.Number, Is.EqualTo(547), "SQL Server must return error 547 for CK_CropSeasons_Dates CHECK constraint violation.");
@@ -590,7 +590,7 @@ public class Phase4CropSeasonPersistenceIntegrationTests
             await context.PlantPositions.AddAsync(pos);
             posId = pos.Id;
 
-            var plant = Plant.Create(pos.Id, variety.Id, Today.AddDays(-30), Today, "Cây trồng trước nâng cấp").Value;
+            var plant = Plant.Create(pos.Id, variety.Id, _today.AddDays(-30), _today, "Cây trồng trước nâng cấp").Value;
             await context.Plants.AddAsync(plant);
             plantId = plant.Id;
 
@@ -607,7 +607,7 @@ public class Phase4CropSeasonPersistenceIntegrationTests
 
             var expense = OperationalExpense.Create(
                 orchard.Id,
-                Today,
+                _today,
                 1500000.00m,
                 ExpenseCategory.EquipmentRental,
                 "Thuê máy xới đất",

@@ -3,8 +3,7 @@ using HQSCare.Domain.Repositories;
 
 namespace HQSCare.Infrastructure.Persistence.Repositories;
 
-internal sealed class ChangeHistoryRepository(ApplicationDbContext context)
-    : IChangeHistoryRepository
+internal sealed class ChangeHistoryRepository(ApplicationDbContext context) : IChangeHistoryRepository
 {
     public async Task AddAsync(ChangeHistory history, CancellationToken ct = default)
     {

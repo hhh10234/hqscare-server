@@ -15,12 +15,12 @@ public sealed class PasswordResetDeliveryWorker(
     ILogger<PasswordResetDeliveryWorker> logger)
     : BackgroundService
 {
-    private const int MaxAttempts = 3;
-    private static readonly TimeSpan PollingInterval = TimeSpan.FromSeconds(1);
-    private static readonly TimeSpan LeaseDuration = TimeSpan.FromMinutes(2);
-    private static readonly TimeSpan PurgeInterval = TimeSpan.FromMinutes(5);
-    private static readonly TimeSpan RetentionAge = TimeSpan.FromHours(1);
-    private const int PurgeBatchSize = 100;
+    private const int _maxAttempts = 3;
+    private static readonly TimeSpan _pollingInterval = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan _leaseDuration = TimeSpan.FromMinutes(2);
+    private static readonly TimeSpan _purgeInterval = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan _retentionAge = TimeSpan.FromHours(1);
+    private const int _purgeBatchSize = 100;
     private DateTimeOffset _nextPurgeUtc = DateTimeOffset.MinValue;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -39,7 +39,7 @@ public sealed class PasswordResetDeliveryWorker(
                 var processed = await ProcessNextJobAsync(stoppingToken);
                 if (!processed)
                 {
-                    await Task.Delay(PollingInterval, timeProvider, stoppingToken);
+                    await Task.Delay(_pollingInterval, timeProvider, stoppingToken);
                 }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -51,7 +51,7 @@ public sealed class PasswordResetDeliveryWorker(
                 logger.LogError(ex, "Unexpected error in password reset delivery worker execution cycle.");
                 try
                 {
-                    await Task.Delay(PollingInterval, timeProvider, stoppingToken);
+                    await Task.Delay(_pollingInterval, timeProvider, stoppingToken);
                 }
                 catch (OperationCanceledException)
                 {
@@ -78,7 +78,7 @@ public sealed class PasswordResetDeliveryWorker(
         }
 
         var leaseOwner = $"worker-{Environment.MachineName}";
-        delivery.Claim(leaseOwner, now.Add(LeaseDuration));
+        delivery.Claim(leaseOwner, now.Add(_leaseDuration));
 
         var claimResult = await uow.SaveChangesAsync(ct);
         if (claimResult.IsFailure)
@@ -167,7 +167,7 @@ public sealed class PasswordResetDeliveryWorker(
         }
         else
         {
-            if (delivery.AttemptNumber >= MaxAttempts)
+            if (delivery.AttemptNumber >= _maxAttempts)
             {
                 delivery.MarkFailed();
                 await uow.SaveChangesAsync(ct);
@@ -182,8 +182,8 @@ public sealed class PasswordResetDeliveryWorker(
         using var scope = scopeFactory.CreateScope();
         var passwordResetRepo = scope.ServiceProvider.GetRequiredService<IPasswordResetRepository>();
         var now = timeProvider.GetUtcNow();
-        var threshold = now.Subtract(RetentionAge);
-        return await passwordResetRepo.PurgeDiscardedDeliveriesAsync(threshold, PurgeBatchSize, ct);
+        var threshold = now.Subtract(_retentionAge);
+        return await passwordResetRepo.PurgeDiscardedDeliveriesAsync(threshold, _purgeBatchSize, ct);
     }
 
     private async Task TryPurgeDiscardedAsync(CancellationToken ct)
@@ -202,7 +202,7 @@ public sealed class PasswordResetDeliveryWorker(
                 logger.LogInformation("Purged {Count} expired discarded delivery records.", purged);
             }
 
-            _nextPurgeUtc = now.Add(PurgeInterval);
+            _nextPurgeUtc = now.Add(_purgeInterval);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {

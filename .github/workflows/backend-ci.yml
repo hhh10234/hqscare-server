@@ -114,11 +114,12 @@ jobs:
           done
           if [ "$SQL_READY" != "true" ]; then
             echo "Error: Timed out waiting for SQL Server engine (60s)."
-            docker logs test-mssql --tail 50
+            echo "SQL startup diagnostics will be captured by the failure step."
             exit 1
           fi
 
       - name: Prepare CI Execution Plan and Evidence Directory
+        if: ${{ !cancelled() }}
         shell: pwsh
         run: |
           if (-not (Test-Path -LiteralPath .sdd/plans)) {
@@ -290,6 +291,13 @@ jobs:
             Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value $summaryContent -Encoding utf8
           }
           Write-Output $summaryContent
+
+      - name: Capture SQL Server Startup Failure
+        if: failure()
+        shell: pwsh
+        run: |
+          & ./.claude/tools/run-evidence.ps1 -WorkingDirectory . -LogPath .sdd/evidence/2026-10-29-backend-github-actions-ci/07a-ci-mssql-startup.txt -FilePath bash -CommandArgs @('.github/scripts/sql-startup-diagnostics.sh')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Capture SQL Server Diagnostics on Failure
         if: failure()

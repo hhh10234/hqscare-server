@@ -9,11 +9,11 @@ namespace HQSCare.ArchitectureTests;
 [TestFixture]
 public class OpenApiErrorCatalogIntegrityTests
 {
-    private static readonly Regex TwoSegmentRegex = new(
+    private static readonly Regex _twoSegmentRegex = new(
         @"^[A-Z][A-Za-z0-9]*\.[A-Z][A-Za-z0-9]*$",
         RegexOptions.Compiled);
 
-    private static readonly Regex ThreeSegmentRegex = new(
+    private static readonly Regex _threeSegmentRegex = new(
         @"^[A-Z][A-Za-z0-9]*\.[A-Z][A-Za-z0-9]*\.[A-Z][A-Za-z0-9]*$",
         RegexOptions.Compiled);
 
@@ -28,9 +28,9 @@ public class OpenApiErrorCatalogIntegrityTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(catalog, Has.Count.EqualTo(329), "Error catalog must contain exactly 329 unique codes.");
-            Assert.That(domainCount, Is.EqualTo(283), "Domain layer must declare exactly 283 error codes.");
-            Assert.That(appCount, Is.EqualTo(36), "Application layer must declare exactly 36 validation codes.");
+            Assert.That(catalog, Has.Count.EqualTo(374), "Error catalog must contain exactly 374 unique codes.");
+            Assert.That(domainCount, Is.EqualTo(294), "Domain layer must declare exactly 294 error codes.");
+            Assert.That(appCount, Is.EqualTo(70), "Application layer must declare exactly 70 validation codes.");
             Assert.That(apiCount, Is.EqualTo(10), "Api layer must declare exactly 10 error codes.");
         });
     }
@@ -71,6 +71,8 @@ public class OpenApiErrorCatalogIntegrityTests
         var harvestRecordNotFoundSample = HarvestRecordErrors.NotFound(Guid.NewGuid());
         var revenueTransactionNotFoundSample = RevenueTransactionErrors.NotFound(Guid.NewGuid());
         var seasonSummaryNotFoundSample = SeasonProductionSummaryErrors.NotFound(Guid.NewGuid());
+        var orchardNotFoundSample = MemberOrchardErrors.NotFound(Guid.NewGuid());
+        var zoneNotFoundSample = ZoneErrors.NotFound(Guid.NewGuid());
 
         Assert.Multiple(() =>
         {
@@ -102,6 +104,10 @@ public class OpenApiErrorCatalogIntegrityTests
                 "RevenueTransactionErrors.NotFound factory code must match RevenueTransactionErrors.NotFoundCode constant.");
             Assert.That(seasonSummaryNotFoundSample.Code, Is.EqualTo(SeasonProductionSummaryErrors.NotFoundCode),
                 "SeasonProductionSummaryErrors.NotFound factory code must match SeasonProductionSummaryErrors.NotFoundCode constant.");
+            Assert.That(orchardNotFoundSample.Code, Is.EqualTo(MemberOrchardErrors.NotFoundCode),
+                "MemberOrchardErrors.NotFound factory code must match MemberOrchardErrors.NotFoundCode constant.");
+            Assert.That(zoneNotFoundSample.Code, Is.EqualTo(ZoneErrors.NotFoundCode),
+                "ZoneErrors.NotFound factory code must match ZoneErrors.NotFoundCode constant.");
         });
     }
 
@@ -458,19 +464,19 @@ public class OpenApiErrorCatalogIntegrityTests
         {
             if (entry.Layer == "Domain" || entry.Layer == "Api")
             {
-                Assert.That(TwoSegmentRegex.IsMatch(code), Is.True,
+                Assert.That(_twoSegmentRegex.IsMatch(code), Is.True,
                     $"{entry.Layer} code '{code}' must follow 2-segment format {{Aggregate}}.{{RuleName}}.");
             }
             else if (entry.Layer == "Application")
             {
                 if (code == ValidationErrorCodes.UnknownRule || code == ValidationErrorCodes.ValidationFailed)
                 {
-                    Assert.That(TwoSegmentRegex.IsMatch(code), Is.True,
+                    Assert.That(_twoSegmentRegex.IsMatch(code), Is.True,
                         $"Framework validation code '{code}' follows 2-segment format.");
                 }
                 else
                 {
-                    Assert.That(ThreeSegmentRegex.IsMatch(code), Is.True,
+                    Assert.That(_threeSegmentRegex.IsMatch(code), Is.True,
                         $"Application validation code '{code}' must follow 3-segment format {{Aggregate}}.{{Field}}.{{Rule}}.");
                 }
             }

@@ -12,7 +12,7 @@ namespace HQSCare.Api.OpenApi;
 
 public sealed class OpenApiErrorMappingOperationTransformer : IOpenApiOperationTransformer
 {
-    private static readonly JsonSerializerOptions SerializerOptions = new()
+    private static readonly JsonSerializerOptions _serializerOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         WriteIndented = false
@@ -210,13 +210,13 @@ public sealed class OpenApiErrorMappingOperationTransformer : IOpenApiOperationT
             {
                 response.Extensions ??= new Dictionary<string, IOpenApiExtension>();
 
-                var codesJson = JsonSerializer.SerializeToNode(effectiveCodes, SerializerOptions);
+                var codesJson = JsonSerializer.SerializeToNode(effectiveCodes, _serializerOptions);
                 if (codesJson != null)
                 {
                     response.Extensions["x-error-codes"] = new JsonNodeExtension(codesJson);
                 }
 
-                var profilesJson = JsonSerializer.SerializeToNode(appliedProfilesForStatus.OrderBy(p => p, StringComparer.Ordinal), SerializerOptions);
+                var profilesJson = JsonSerializer.SerializeToNode(appliedProfilesForStatus.OrderBy(p => p, StringComparer.Ordinal), _serializerOptions);
                 if (profilesJson != null)
                 {
                     response.Extensions["x-applied-profiles"] = new JsonNodeExtension(profilesJson);

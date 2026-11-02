@@ -133,8 +133,17 @@ public class MemberOrchardTests
     {
         var orchard = MemberOrchard.Create("VO-006", "Vườn Chanh", "Long An");
 
+        // Reason required
+        var emptyReasonResult = orchard.Deactivate("   ");
+        Assert.Multiple(() =>
+        {
+            Assert.That(emptyReasonResult.IsFailure, Is.True);
+            Assert.That(emptyReasonResult.Error.Code, Is.EqualTo(MemberOrchardErrors.ReasonRequired.Code));
+            Assert.That(orchard.Status, Is.EqualTo(OrchardStatus.Active));
+        });
+
         // Deactivate success
-        var deactResult = orchard.Deactivate("Maintenance");
+        var deactResult = orchard.Deactivate("Seasonal winter pause");
         Assert.Multiple(() =>
         {
             Assert.That(deactResult.IsSuccess, Is.True);
@@ -150,7 +159,7 @@ public class MemberOrchardTests
         });
 
         // Activate success
-        var actResult = orchard.Activate();
+        var actResult = orchard.Activate("Resuming spring season");
         Assert.Multiple(() =>
         {
             Assert.That(actResult.IsSuccess, Is.True);
@@ -185,5 +194,90 @@ public class MemberOrchardTests
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.EqualTo(MemberOrchardErrors.ReasonRequired));
         Assert.That(orchard.Status, Is.EqualTo(OrchardStatus.Active));
+    }
+
+    [Test]
+    public void MemberOrchard_UpdateBoundary_WhenInactive_ShouldReturnBoundaryRequiresActiveOrchard()
+    {
+        var orchard = MemberOrchard.Create("VO-008", "Vườn Cam", "Bến Tre");
+        orchard.Deactivate("Temporarily closed");
+
+        var coords = new[]
+        {
+            new Coordinate(105.78, 10.03),
+            new Coordinate(105.79, 10.03),
+            new Coordinate(105.79, 10.04),
+            new Coordinate(105.78, 10.04),
+            new Coordinate(105.78, 10.03)
+        };
+        var polygon = _geometryFactory.CreatePolygon(coords);
+
+        var result = orchard.UpdateBoundary(polygon);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error.Code, Is.EqualTo(MemberOrchardErrors.BoundaryRequiresActiveOrchard.Code));
+        });
+    }
+
+    [Test]
+    public void MemberOrchard_ValidateCoversAllZones_WhenAllZonesInside_ShouldReturnSuccess()
+    {
+        var outerCoords = new[]
+        {
+            new Coordinate(105.70, 10.00),
+            new Coordinate(105.80, 10.00),
+            new Coordinate(105.80, 10.10),
+            new Coordinate(105.70, 10.10),
+            new Coordinate(105.70, 10.00)
+        };
+        var boundary = _geometryFactory.CreatePolygon(outerCoords);
+
+        var zoneCoords = new[]
+        {
+            new Coordinate(105.72, 10.02),
+            new Coordinate(105.75, 10.02),
+            new Coordinate(105.75, 10.05),
+            new Coordinate(105.72, 10.05),
+            new Coordinate(105.72, 10.02)
+        };
+        var zonePolygon = _geometryFactory.CreatePolygon(zoneCoords);
+
+        var result = MemberOrchard.ValidateCoversAllZones(boundary, [zonePolygon]);
+
+        Assert.That(result.IsSuccess, Is.True);
+    }
+
+    [Test]
+    public void MemberOrchard_ValidateCoversAllZones_WhenZoneExtendsOutside_ShouldReturnZonesOutsideCorrectedBoundary()
+    {
+        var outerCoords = new[]
+        {
+            new Coordinate(105.70, 10.00),
+            new Coordinate(105.80, 10.00),
+            new Coordinate(105.80, 10.10),
+            new Coordinate(105.70, 10.10),
+            new Coordinate(105.70, 10.00)
+        };
+        var boundary = _geometryFactory.CreatePolygon(outerCoords);
+
+        var outsideZoneCoords = new[]
+        {
+            new Coordinate(105.75, 10.05),
+            new Coordinate(105.85, 10.05), // extends past 105.80
+            new Coordinate(105.85, 10.15),
+            new Coordinate(105.75, 10.15),
+            new Coordinate(105.75, 10.05)
+        };
+        var outsideZonePolygon = _geometryFactory.CreatePolygon(outsideZoneCoords);
+
+        var result = MemberOrchard.ValidateCoversAllZones(boundary, [outsideZonePolygon]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error.Code, Is.EqualTo(MemberOrchardErrors.ZonesOutsideCorrectedBoundary.Code));
+        });
     }
 }

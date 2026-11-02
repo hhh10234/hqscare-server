@@ -55,4 +55,13 @@ public static class VarietyErrors
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error AlreadyActive =
         Error.Conflict("Variety.AlreadyActive", "The variety is already active.");
+
+    [ErrorMetadata(
+        Description = "The variety is retired.",
+        Conditions = "A new plant references a variety whose Status is Inactive.",
+        Distinctions = "Distinct from Variety.AlreadyInactive (retiring an already retired variety).",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error Inactive =
+        Error.Conflict("Variety.Inactive", "The variety is retired and cannot be used for new plants.");
 }

@@ -8,17 +8,17 @@ namespace HQSCare.ArchitectureTests;
 [TestFixture]
 public class ErrorCodeCatalogTests
 {
-    private static readonly Regex TwoSegmentRegex = new(
+    private static readonly Regex _twoSegmentRegex = new(
         @"^[A-Z][A-Za-z0-9]*\.[A-Z][A-Za-z0-9]*$",
         RegexOptions.Compiled);
 
-    private static readonly Regex ThreeSegmentRegex = new(
+    private static readonly Regex _threeSegmentRegex = new(
         @"^[A-Z][A-Za-z0-9]*\.[A-Z][A-Za-z0-9]*\.[A-Z][A-Za-z0-9]*$",
         RegexOptions.Compiled);
 
-    private static readonly Assembly DomainAssembly = typeof(HQSCare.Domain.AssemblyMarker).Assembly;
-    private static readonly Assembly ApplicationAssembly = typeof(HQSCare.Application.AssemblyMarker).Assembly;
-    private static readonly Assembly ApiAssembly = typeof(HQSCare.Api.AssemblyMarker).Assembly;
+    private static readonly Assembly _domainAssembly = typeof(HQSCare.Domain.AssemblyMarker).Assembly;
+    private static readonly Assembly _applicationAssembly = typeof(HQSCare.Application.AssemblyMarker).Assembly;
+    private static readonly Assembly _apiAssembly = typeof(HQSCare.Api.AssemblyMarker).Assembly;
 
     [Test]
     public void Domain_Errors_Classes_Should_Only_Contain_Two_Segment_Codes()
@@ -29,7 +29,7 @@ public class ErrorCodeCatalogTests
 
         foreach (var (source, code) in domainErrors)
         {
-            Assert.That(TwoSegmentRegex.IsMatch(code), Is.True,
+            Assert.That(_twoSegmentRegex.IsMatch(code), Is.True,
                 $"Error code '{code}' from '{source}' must match 2-segment format {{Aggregate}}.{{RuleName}}");
         }
     }
@@ -43,7 +43,7 @@ public class ErrorCodeCatalogTests
 
         foreach (var (source, code) in errorCodes)
         {
-            Assert.That(TwoSegmentRegex.IsMatch(code), Is.True,
+            Assert.That(_twoSegmentRegex.IsMatch(code), Is.True,
                 $"Error code '{code}' from '{source}' must match 2-segment format {{Aggregate}}.{{RuleName}}");
         }
     }
@@ -57,7 +57,7 @@ public class ErrorCodeCatalogTests
 
         foreach (var (source, code) in validationCodes)
         {
-            Assert.That(ThreeSegmentRegex.IsMatch(code), Is.True,
+            Assert.That(_threeSegmentRegex.IsMatch(code), Is.True,
                 $"Validation code '{code}' from '{source}' must match 3-segment format {{Aggregate}}.{{Field}}.{{Rule}}");
         }
     }
@@ -85,7 +85,7 @@ public class ErrorCodeCatalogTests
     {
         var result = new List<(string Source, string Code)>();
 
-        var errorCatalogTypes = DomainAssembly.GetTypes()
+        var errorCatalogTypes = _domainAssembly.GetTypes()
             .Where(t => t.IsClass && t.Name.EndsWith("Errors", StringComparison.Ordinal));
 
         foreach (var type in errorCatalogTypes)
@@ -142,7 +142,7 @@ public class ErrorCodeCatalogTests
     private static List<(string Source, string Code)> GetErrorCodesConstants()
     {
         var result = new List<(string Source, string Code)>();
-        var assemblies = new[] { ApplicationAssembly, ApiAssembly };
+        var assemblies = new[] { _applicationAssembly, _apiAssembly };
 
         foreach (var assembly in assemblies)
         {
@@ -169,7 +169,7 @@ public class ErrorCodeCatalogTests
     {
         var result = new List<(string Source, string Code)>();
 
-        var types = ApplicationAssembly.GetTypes()
+        var types = _applicationAssembly.GetTypes()
             .Where(t => t.IsClass && t.Name.EndsWith("ValidationCodes", StringComparison.Ordinal));
 
         foreach (var type in types)

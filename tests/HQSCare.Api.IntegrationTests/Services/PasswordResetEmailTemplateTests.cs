@@ -6,16 +6,16 @@ namespace HQSCare.Api.IntegrationTests.Services;
 [TestFixture]
 public class PasswordResetEmailTemplateTests
 {
-    private const string SampleCode = "849201";
+    private const string _sampleCode = "849201";
 
     [Test]
     public void RenderHtml_WhenGivenCode_ContainsCodeAndGreen800Color()
     {
-        var html = PasswordResetEmailTemplate.RenderHtml(SampleCode);
+        var html = PasswordResetEmailTemplate.RenderHtml(_sampleCode);
 
         Assert.Multiple(() =>
         {
-            Assert.That(html, Does.Contain(SampleCode));
+            Assert.That(html, Does.Contain(_sampleCode));
             Assert.That(html, Does.Contain("#166534"));
             Assert.That(html, Does.Contain("HQSCare"));
             Assert.That(html, Does.Contain("Password Reset Verification Code"));
@@ -42,7 +42,7 @@ public class PasswordResetEmailTemplateTests
     [Test]
     public void RenderHtml_ShouldNotContainScriptTagsOrTailwindCdn()
     {
-        var html = PasswordResetEmailTemplate.RenderHtml(SampleCode);
+        var html = PasswordResetEmailTemplate.RenderHtml(_sampleCode);
 
         Assert.Multiple(() =>
         {
@@ -55,11 +55,11 @@ public class PasswordResetEmailTemplateTests
     [Test]
     public void RenderPlainText_WhenGivenCode_ContainsCodeAndExpirationNotice()
     {
-        var plainText = PasswordResetEmailTemplate.RenderPlainText(SampleCode);
+        var plainText = PasswordResetEmailTemplate.RenderPlainText(_sampleCode);
 
         Assert.Multiple(() =>
         {
-            Assert.That(plainText, Does.Contain(SampleCode));
+            Assert.That(plainText, Does.Contain(_sampleCode));
             Assert.That(plainText, Does.Contain("HQSCare"));
             Assert.That(plainText, Does.Contain("Password Reset Verification Code"));
             Assert.That(plainText, Does.Contain("This code is valid for 10 minutes."));

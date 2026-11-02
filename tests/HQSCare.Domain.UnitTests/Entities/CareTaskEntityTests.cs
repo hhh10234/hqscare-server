@@ -9,13 +9,13 @@ namespace HQSCare.Domain.UnitTests.Entities;
 [TestFixture]
 public class CareTaskEntityTests
 {
-    private static readonly DateOnly Today = new(2026, 10, 25);
-    private static readonly DateTimeOffset Now = new(2026, 10, 25, 8, 0, 0, TimeSpan.FromHours(7));
-    private static readonly GeometryFactory GeometryFactory = new(new PrecisionModel(), 4326);
+    private static readonly DateOnly _today = new(2026, 10, 25);
+    private static readonly DateTimeOffset _now = new(2026, 10, 25, 8, 0, 0, TimeSpan.FromHours(7));
+    private static readonly GeometryFactory _geometryFactory = new(new PrecisionModel(), 4326);
 
     private static Polygon CreatePolygon(double x1, double y1, double x2, double y2)
     {
-        return GeometryFactory.CreatePolygon([
+        return _geometryFactory.CreatePolygon([
             new Coordinate(x1, y1),
             new Coordinate(x2, y1),
             new Coordinate(x2, y2),
@@ -26,7 +26,7 @@ public class CareTaskEntityTests
 
     private static LineString CreateLineString(double x1, double y1, double x2, double y2)
     {
-        return GeometryFactory.CreateLineString([
+        return _geometryFactory.CreateLineString([
             new Coordinate(x1, y1),
             new Coordinate(x2, y2)
         ]);
@@ -71,7 +71,7 @@ public class CareTaskEntityTests
     {
         var orchardId = specifiedOrchardId ?? Guid.NewGuid();
         var varietyId = Guid.NewGuid();
-        var baseline = VarietyLifecycle.Create(orchardId, varietyId, Today, 1).Value;
+        var baseline = VarietyLifecycle.Create(orchardId, varietyId, _today, 1).Value;
         var lStage = baseline.AddLifecycleStage(10, "Kinh doanh").Value;
         var sStage = lStage.AddSeasonalStage(10, "Ra đọt").Value;
         var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
@@ -82,12 +82,12 @@ public class CareTaskEntityTests
             baseline.Id,
             sStage.Id,
             "Mùa vụ 2026",
-            Today,
+            _today,
             baselineLifecycle: baseline,
             zone: zone);
         Assert.That(seasonResult.IsSuccess, Is.True);
         var season = seasonResult.Value;
-        var stageResult = season.AddStage(sStage.Id, 10, "Giai đoạn 1", Today.AddDays(30));
+        var stageResult = season.AddStage(sStage.Id, 10, "Giai đoạn 1", _today.AddDays(30));
         Assert.That(stageResult.IsSuccess, Is.True);
         var stage = stageResult.Value;
         return (orchardId, zone, season, stage);
@@ -107,7 +107,7 @@ public class CareTaskEntityTests
             season.Id,
             stage.Id,
             CareTaskTargetScope.Zone,
-            executionDate: executionDate ?? Today.AddDays(1),
+            executionDate: executionDate ?? _today.AddDays(1),
             executionMethod: executionMethod,
             cropSeason: season,
             cropSeasonStage: stage,
@@ -128,7 +128,7 @@ public class CareTaskEntityTests
             season.Id,
             stage.Id,
             CareTaskTargetScope.Zone,
-            executionDate: Today.AddDays(1),
+            executionDate: _today.AddDays(1),
             executionMethod: CareTaskExecutionMethod.Personal,
             cropSeason: season,
             cropSeasonStage: stage,
@@ -168,7 +168,7 @@ public class CareTaskEntityTests
             orchardId,
             CareTaskType.RoutineCare,
             CareTaskTargetScope.Zone,
-            executionDate: Today.AddDays(1),
+            executionDate: _today.AddDays(1),
             cropSeasonId: null,
             cropSeasonStageId: null,
             targetZoneId: zoneId);
@@ -182,7 +182,7 @@ public class CareTaskEntityTests
     {
         var orchardId = Guid.NewGuid();
         var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106, 10, 106.1, 10.1));
-        var finding = Finding.Create(orchardId, Today, InspectionScope.Zone, "Sau rom", affectedZoneId: zone.Id, affectedZone: zone).Value;
+        var finding = Finding.Create(orchardId, _today, InspectionScope.Zone, "Sau rom", affectedZoneId: zone.Id, affectedZone: zone).Value;
 
         Assert.That(finding.Status, Is.EqualTo(FindingStatus.OpenMonitoring));
 
@@ -191,7 +191,7 @@ public class CareTaskEntityTests
             finding.Id,
             chosenTreatment: "Phun thuoc tru sau sinh hoc",
             CareTaskTargetScope.Zone,
-            executionDate: Today.AddDays(1),
+            executionDate: _today.AddDays(1),
             finding: finding,
             targetZoneId: zone.Id,
             targetZone: zone);
@@ -219,7 +219,7 @@ public class CareTaskEntityTests
             Guid.NewGuid(),
             chosenTreatment: "   ",
             CareTaskTargetScope.Zone,
-            executionDate: Today.AddDays(1),
+            executionDate: _today.AddDays(1),
             targetZoneId: zoneId);
 
         Assert.That(result.IsFailure, Is.True);
@@ -233,13 +233,13 @@ public class CareTaskEntityTests
         var task = CreateValidRoutineCareTask(orchardId, zone, season, stage);
 
         var material = InventoryItem.CreateConsumableMaterial(orchardId, "Phan NPK", Guid.NewGuid()).Value;
-        material.RecordStockReceipt(100m, 10000m, Now);
+        material.RecordStockReceipt(100m, 10000m, _now);
 
         var tool = InventoryItem.CreateReusableTool(orchardId, "Keo Cat", Guid.NewGuid()).Value;
-        tool.RecordToolPurchase(10, 50000m, Now);
+        tool.RecordToolPurchase(10, 50000m, _now);
 
         // Add planned material
-        var matResult = task.AddPlannedResource(material, 30m, Now);
+        var matResult = task.AddPlannedResource(material, 30m, _now);
         Assert.That(matResult.IsSuccess, Is.True);
         Assert.Multiple(() =>
         {
@@ -248,7 +248,7 @@ public class CareTaskEntityTests
         });
 
         // Add planned tool
-        var toolResult = task.AddPlannedResource(tool, 4m, Now);
+        var toolResult = task.AddPlannedResource(tool, 4m, _now);
         Assert.That(toolResult.IsSuccess, Is.True);
         Assert.Multiple(() =>
         {
@@ -270,7 +270,7 @@ public class CareTaskEntityTests
             season.Id,
             stage.Id,
             CareTaskTargetScope.Zone,
-            executionDate: Today.AddDays(1),
+            executionDate: _today.AddDays(1),
             executionMethod: CareTaskExecutionMethod.Worker,
             cropSeason: season,
             cropSeasonStage: stage,
@@ -281,32 +281,32 @@ public class CareTaskEntityTests
         var task = taskResult.Value;
 
         var material = InventoryItem.CreateConsumableMaterial(orchardId, "Phan Huu Co", Guid.NewGuid()).Value;
-        material.RecordStockReceipt(100m, 15000m, Now);
-        task.AddPlannedResource(material, 20m, Now);
+        material.RecordStockReceipt(100m, 15000m, _now);
+        task.AddPlannedResource(material, 20m, _now);
 
         var tool = InventoryItem.CreateReusableTool(orchardId, "Binh Phun", Guid.NewGuid()).Value;
-        tool.RecordToolPurchase(5, 200000m, Now);
-        task.AddPlannedResource(tool, 2m, Now);
+        tool.RecordToolPurchase(5, 200000m, _now);
+        task.AddPlannedResource(tool, 2m, _now);
 
         // 1. Start
         Assert.That(task.Status, Is.EqualTo(CareTaskStatus.Scheduled));
-        var startResult = task.Start(Now);
+        var startResult = task.Start(_now);
         Assert.That(startResult.IsSuccess, Is.True);
         Assert.That(task.Status, Is.EqualTo(CareTaskStatus.InProgress));
 
         // Attempting to add planned resource after start must fail
-        var lateResource = task.AddPlannedResource(material, 5m, Now);
+        var lateResource = task.AddPlannedResource(material, 5m, _now);
         Assert.That(lateResource.IsFailure, Is.True);
         Assert.That(lateResource.Error, Is.EqualTo(CareTaskErrors.DetailsLockedAfterStart));
 
         // 2. Add progress
-        var progressResult = task.AddProgress(workerUserId, Now.AddHours(2), "Hoan thanh 50% dien tich");
+        var progressResult = task.AddProgress(workerUserId, _now.AddHours(2), "Hoan thanh 50% dien tich");
         Assert.That(progressResult.IsSuccess, Is.True);
         Assert.That(task.ProgressUpdates, Has.Count.EqualTo(1));
 
         // 3. Report completion 1st time
         var photo1 = Guid.NewGuid();
-        var comp1Result = task.ReportCompletion(Now.AddHours(4), [photo1], "Hoan thanh cong viec lan 1", workerUserId);
+        var comp1Result = task.ReportCompletion(_now.AddHours(4), [photo1], "Hoan thanh cong viec lan 1", workerUserId);
         Assert.That(comp1Result.IsSuccess, Is.True);
         Assert.Multiple(() =>
         {
@@ -317,7 +317,7 @@ public class CareTaskEntityTests
         });
 
         // 4. Owner requests rework
-        var reworkResult = task.RequestRework(ownerUserId, ownerUserId, "Lam chua dat, con sot 3 hang cay", Now.AddHours(5));
+        var reworkResult = task.RequestRework(ownerUserId, ownerUserId, "Lam chua dat, con sot 3 hang cay", _now.AddHours(5));
         Assert.That(reworkResult.IsSuccess, Is.True);
         Assert.Multiple(() =>
         {
@@ -329,7 +329,7 @@ public class CareTaskEntityTests
 
         // 5. Report completion 2nd time
         var photo2 = Guid.NewGuid();
-        var comp2Result = task.ReportCompletion(Now.AddHours(7), [photo1, photo2], "Da lam lai 3 hang cay", workerUserId);
+        var comp2Result = task.ReportCompletion(_now.AddHours(7), [photo1, photo2], "Da lam lai 3 hang cay", workerUserId);
         Assert.That(comp2Result.IsSuccess, Is.True);
         Assert.Multiple(() =>
         {
@@ -345,11 +345,11 @@ public class CareTaskEntityTests
             TaskResourceVerificationInput.ForTool(tool, returnedQuantity: 2m, damagedQuantity: 0m, lostQuantity: 0m)
         };
 
-        var nonOwnerVerify = task.Verify(workerUserId, ownerUserId, Now.AddHours(8), verifications);
+        var nonOwnerVerify = task.Verify(workerUserId, ownerUserId, _now.AddHours(8), verifications);
         Assert.That(nonOwnerVerify.IsFailure, Is.True);
         Assert.That(nonOwnerVerify.Error, Is.EqualTo(CareTaskErrors.OnlyOwnerCanVerify));
 
-        var verifyResult = task.Verify(ownerUserId, ownerUserId, Now.AddHours(8), verifications, totalLaborCost: 500000m);
+        var verifyResult = task.Verify(ownerUserId, ownerUserId, _now.AddHours(8), verifications, totalLaborCost: 500000m);
         Assert.That(verifyResult.IsSuccess, Is.True);
 
         Assert.Multiple(() =>
@@ -378,11 +378,11 @@ public class CareTaskEntityTests
         var task = CreateValidRoutineCareTask(orchardId, zone, season, stage);
 
         var tool = InventoryItem.CreateReusableTool(orchardId, "Keo", Guid.NewGuid()).Value;
-        tool.RecordToolPurchase(5, 50000m, Now);
-        task.AddPlannedResource(tool, 3m, Now);
+        tool.RecordToolPurchase(5, 50000m, _now);
+        task.AddPlannedResource(tool, 3m, _now);
 
-        task.Start(Now);
-        task.ReportCompletion(Now.AddHours(2), [Guid.NewGuid()], "Done");
+        task.Start(_now);
+        task.ReportCompletion(_now.AddHours(2), [Guid.NewGuid()], "Done");
 
         // Returned 2, damaged 0, lost 0 => sum 2 != planned 3
         var verifications = new List<TaskResourceVerificationInput>
@@ -390,7 +390,7 @@ public class CareTaskEntityTests
             TaskResourceVerificationInput.ForTool(tool, returnedQuantity: 2m, damagedQuantity: 0m, lostQuantity: 0m)
         };
 
-        var result = task.Verify(ownerUserId, ownerUserId, Now.AddHours(3), verifications);
+        var result = task.Verify(ownerUserId, ownerUserId, _now.AddHours(3), verifications);
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.EqualTo(CareTaskErrors.ToolQuantityMismatch));
     }
@@ -403,17 +403,17 @@ public class CareTaskEntityTests
         var task = CreateValidRoutineCareTask(orchardId, zone, season, stage);
 
         var material = InventoryItem.CreateConsumableMaterial(orchardId, "Phan NPK", Guid.NewGuid()).Value;
-        material.RecordStockReceipt(50m, 10000m, Now);
-        task.AddPlannedResource(material, 10m, Now);
+        material.RecordStockReceipt(50m, 10000m, _now);
+        task.AddPlannedResource(material, 10m, _now);
 
         var tool = InventoryItem.CreateReusableTool(orchardId, "Cuoc", Guid.NewGuid()).Value;
-        tool.RecordToolPurchase(3, 80000m, Now);
-        task.AddPlannedResource(tool, 2m, Now);
+        tool.RecordToolPurchase(3, 80000m, _now);
+        task.AddPlannedResource(tool, 2m, _now);
 
         Assert.That(material.ReservedQuantity, Is.EqualTo(10m));
         Assert.That(tool.ReservedQuantity, Is.EqualTo(2m));
 
-        var cancelResult = task.Cancel("Mua bao lon khong the thi cong", Now.AddHours(1), [material, tool]);
+        var cancelResult = task.Cancel("Mua bao lon khong the thi cong", _now.AddHours(1), [material, tool]);
         Assert.That(cancelResult.IsSuccess, Is.True);
 
         Assert.Multiple(() =>
@@ -435,15 +435,15 @@ public class CareTaskEntityTests
         var task = CreateValidRoutineCareTask(orchardId, zone, season, stage);
 
         var material = InventoryItem.CreateConsumableMaterial(orchardId, "Phan NPK", Guid.NewGuid()).Value;
-        material.RecordStockReceipt(50m, 10000m, Now);
-        task.AddPlannedResource(material, 10m, Now);
+        material.RecordStockReceipt(50m, 10000m, _now);
+        task.AddPlannedResource(material, 10m, _now);
 
         var tool = InventoryItem.CreateReusableTool(orchardId, "Cuoc", Guid.NewGuid()).Value;
-        tool.RecordToolPurchase(5, 50000m, Now);
-        task.AddPlannedResource(tool, 2m, Now);
+        tool.RecordToolPurchase(5, 50000m, _now);
+        task.AddPlannedResource(tool, 2m, _now);
 
-        task.Start(Now);
-        task.ReportCompletion(Now.AddHours(2), [Guid.NewGuid()], "Done");
+        task.Start(_now);
+        task.ReportCompletion(_now.AddHours(2), [Guid.NewGuid()], "Done");
 
         // Only verifying material, missing tool verification record
         var verifications = new List<TaskResourceVerificationInput>
@@ -451,7 +451,7 @@ public class CareTaskEntityTests
             TaskResourceVerificationInput.ForMaterial(material, 10m)
         };
 
-        var result = task.Verify(ownerUserId, ownerUserId, Now.AddHours(3), verifications);
+        var result = task.Verify(ownerUserId, ownerUserId, _now.AddHours(3), verifications);
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.EqualTo(CareTaskErrors.InvalidResourceQuantity));
         Assert.That(task.Status, Is.EqualTo(CareTaskStatus.Completed));
@@ -468,18 +468,18 @@ public class CareTaskEntityTests
         var task = CreateValidRoutineCareTask(orchardId, zone, season, stage);
 
         var material = InventoryItem.CreateConsumableMaterial(orchardId, "Phan NPK", Guid.NewGuid()).Value;
-        material.RecordStockReceipt(50m, 10000m, Now);
-        task.AddPlannedResource(material, 10m, Now);
+        material.RecordStockReceipt(50m, 10000m, _now);
+        task.AddPlannedResource(material, 10m, _now);
 
-        task.Start(Now);
-        task.ReportCompletion(Now.AddHours(2), [Guid.NewGuid()], "Done");
+        task.Start(_now);
+        task.ReportCompletion(_now.AddHours(2), [Guid.NewGuid()], "Done");
 
         var verifications = new List<TaskResourceVerificationInput>
         {
             TaskResourceVerificationInput.ForMaterial(material, -5m)
         };
 
-        var result = task.Verify(ownerUserId, ownerUserId, Now.AddHours(3), verifications);
+        var result = task.Verify(ownerUserId, ownerUserId, _now.AddHours(3), verifications);
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.EqualTo(CareTaskErrors.InvalidResourceQuantity));
         Assert.That(task.Status, Is.EqualTo(CareTaskStatus.Completed));
@@ -494,11 +494,11 @@ public class CareTaskEntityTests
         var task = CreateValidRoutineCareTask(orchardId, zone, season, stage);
 
         var material = InventoryItem.CreateConsumableMaterial(orchardId, "Phan NPK", Guid.NewGuid()).Value;
-        material.RecordStockReceipt(50m, 10000m, Now);
-        task.AddPlannedResource(material, 10m, Now);
+        material.RecordStockReceipt(50m, 10000m, _now);
+        task.AddPlannedResource(material, 10m, _now);
 
         // Cancel without inventoryItems must fail because ReservedQuantity > 0
-        var cancelResult = task.Cancel("Huy vi mua", Now.AddHours(1), null);
+        var cancelResult = task.Cancel("Huy vi mua", _now.AddHours(1), null);
         Assert.That(cancelResult.IsFailure, Is.True);
         Assert.That(cancelResult.Error, Is.EqualTo(CareTaskErrors.InvalidResourceQuantity));
         Assert.That(task.Status, Is.EqualTo(CareTaskStatus.Scheduled));
@@ -513,9 +513,9 @@ public class CareTaskEntityTests
 
         var task = CreateValidRoutineCareTask(orchardId, zone, season, stage, notes: "Ghi chu ban dau");
 
-        task.Start(Now);
-        task.ReportCompletion(Now.AddHours(2), [Guid.NewGuid()], "Done");
-        var verifyRes = task.Verify(ownerUserId, ownerUserId, Now.AddHours(3));
+        task.Start(_now);
+        task.ReportCompletion(_now.AddHours(2), [Guid.NewGuid()], "Done");
+        var verifyRes = task.Verify(ownerUserId, ownerUserId, _now.AddHours(3));
         Assert.That(verifyRes.IsSuccess, Is.True);
         Assert.That(task.Status, Is.EqualTo(CareTaskStatus.Verified));
 
@@ -537,11 +537,11 @@ public class CareTaskEntityTests
             stage,
             executionMethod: CareTaskExecutionMethod.Worker);
 
-        var worker = Worker.Create(orchardId, "Nguyen Van A", "0912345678", Now).Value;
+        var worker = Worker.Create(orchardId, "Nguyen Van A", "0912345678", _now).Value;
 
         // IsInvitationActive is false initially
         Assert.That(task.IsInvitationActive, Is.False);
-        var joinRes = task.JoinWorker(worker, Now);
+        var joinRes = task.JoinWorker(worker, _now);
         Assert.That(joinRes.IsFailure, Is.True);
         Assert.That(joinRes.Error, Is.EqualTo(CareTaskErrors.InvitationInvalid));
         Assert.That(task.AssignedWorkers, Is.Empty);
@@ -549,7 +549,7 @@ public class CareTaskEntityTests
         // Activate invitation and try again
         task.ActivateInvitation("hash_123", "token_123");
         Assert.That(task.IsInvitationActive, Is.True);
-        var joinSuccess = task.JoinWorker(worker, Now);
+        var joinSuccess = task.JoinWorker(worker, _now);
         Assert.That(joinSuccess.IsSuccess, Is.True);
         Assert.That(task.AssignedWorkers, Has.Count.EqualTo(1));
     }
@@ -559,7 +559,7 @@ public class CareTaskEntityTests
     {
         var orchardId = Guid.NewGuid();
         var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106, 10, 106.1, 10.1));
-        var finding = Finding.Create(orchardId, Today, InspectionScope.Zone, "Sau benh", affectedZoneId: zone.Id, affectedZone: zone).Value;
+        var finding = Finding.Create(orchardId, _today, InspectionScope.Zone, "Sau benh", affectedZoneId: zone.Id, affectedZone: zone).Value;
 
         Assert.That(finding.Status, Is.EqualTo(FindingStatus.OpenMonitoring));
 
@@ -569,7 +569,7 @@ public class CareTaskEntityTests
             finding.Id,
             chosenTreatment: "Xu ly thuoc",
             CareTaskTargetScope.Zone,
-            executionDate: Today.AddDays(1),
+            executionDate: _today.AddDays(1),
             finding: finding,
             targetZoneId: null); // missing target zone id
 
@@ -585,30 +585,30 @@ public class CareTaskEntityTests
         var (orchardId, zone, season, stage) = CreateValidRoutineContext();
 
         var tool = InventoryItem.CreateReusableTool(orchardId, "May Bom", Guid.NewGuid()).Value;
-        tool.RecordToolPurchase(2, 500000m, Now); // OnHand=2, Available=2
+        tool.RecordToolPurchase(2, 500000m, _now); // OnHand=2, Available=2
 
         var taskA = CreateValidRoutineCareTask(orchardId, zone, season, stage);
         var taskB = CreateValidRoutineCareTask(orchardId, zone, season, stage);
 
         // Task A plans 2 tools -> reserves 2 tools. Available=0, Reserved=2
-        var resA = taskA.AddPlannedResource(tool, 2m, Now);
+        var resA = taskA.AddPlannedResource(tool, 2m, _now);
         Assert.That(resA.IsSuccess, Is.True);
         Assert.That(tool.ReservedQuantity, Is.EqualTo(2m));
         Assert.That(tool.AvailableQuantity, Is.EqualTo(0m));
 
         // Task B plans 2 tools -> available is 0, so reserved for B is 0 (shortage warning, but success)
-        var resB = taskB.AddPlannedResource(tool, 2m, Now);
+        var resB = taskB.AddPlannedResource(tool, 2m, _now);
         Assert.That(resB.IsSuccess, Is.True);
         Assert.That(tool.ReservedQuantity, Is.EqualTo(2m)); // Task A's 2 tools still reserved!
 
         // Task B cancels -> must NOT release Task A's 2 tools!
-        var cancelB = taskB.Cancel("Huy Task B", Now.AddHours(1), [tool]);
+        var cancelB = taskB.Cancel("Huy Task B", _now.AddHours(1), [tool]);
         Assert.That(cancelB.IsSuccess, Is.True);
         Assert.That(tool.ReservedQuantity, Is.EqualTo(2m));
         Assert.That(tool.AvailableQuantity, Is.EqualTo(0m));
 
         // Task A cancels -> now releases its own 2 tools
-        var cancelA = taskA.Cancel("Huy Task A", Now.AddHours(2), [tool]);
+        var cancelA = taskA.Cancel("Huy Task A", _now.AddHours(2), [tool]);
         Assert.That(cancelA.IsSuccess, Is.True);
         Assert.That(tool.ReservedQuantity, Is.EqualTo(0m));
         Assert.That(tool.AvailableQuantity, Is.EqualTo(2m));
@@ -623,15 +623,15 @@ public class CareTaskEntityTests
         var task = CreateValidRoutineCareTask(orchardId, zone, season, stage);
 
         var material = InventoryItem.CreateConsumableMaterial(orchardId, "Phan NPK", Guid.NewGuid()).Value;
-        material.RecordStockReceipt(100m, 10000m, Now);
-        task.AddPlannedResource(material, 20m, Now);
+        material.RecordStockReceipt(100m, 10000m, _now);
+        task.AddPlannedResource(material, 20m, _now);
 
         var tool = InventoryItem.CreateReusableTool(orchardId, "Keo", Guid.NewGuid()).Value;
-        tool.RecordToolPurchase(5, 50000m, Now);
-        task.AddPlannedResource(tool, 3m, Now);
+        tool.RecordToolPurchase(5, 50000m, _now);
+        task.AddPlannedResource(tool, 3m, _now);
 
-        task.Start(Now);
-        task.ReportCompletion(Now.AddHours(2), [Guid.NewGuid()], "Done");
+        task.Start(_now);
+        task.ReportCompletion(_now.AddHours(2), [Guid.NewGuid()], "Done");
 
         // Tool quantity mismatch: returned 1 + damaged 0 + lost 0 = 1 != 3 planned
         var verifications = new List<TaskResourceVerificationInput>
@@ -640,7 +640,7 @@ public class CareTaskEntityTests
             TaskResourceVerificationInput.ForTool(tool, returnedQuantity: 1m, damagedQuantity: 0m, lostQuantity: 0m)
         };
 
-        var verifyResult = task.Verify(ownerUserId, ownerUserId, Now.AddHours(3), verifications);
+        var verifyResult = task.Verify(ownerUserId, ownerUserId, _now.AddHours(3), verifications);
         Assert.That(verifyResult.IsFailure, Is.True);
         Assert.That(verifyResult.Error, Is.EqualTo(CareTaskErrors.ToolQuantityMismatch));
 
@@ -661,7 +661,7 @@ public class CareTaskEntityTests
             orchardId,
             CareTaskType.RoutineCare,
             CareTaskTargetScope.SpecificPlants,
-            Today.AddDays(1),
+            _today.AddDays(1),
             cropSeasonId: season.Id,
             cropSeason: season,
             cropSeasonStageId: stage.Id,
@@ -675,7 +675,7 @@ public class CareTaskEntityTests
             orchardId,
             CareTaskType.RoutineCare,
             CareTaskTargetScope.SpecificPlants,
-            Today.AddDays(1),
+            _today.AddDays(1),
             cropSeasonId: season.Id,
             cropSeason: season,
             cropSeasonStageId: stage.Id,
@@ -698,7 +698,7 @@ public class CareTaskEntityTests
         // Cross-orchard zone
         var findingFail = Finding.Create(
             orchardA,
-            Today,
+            _today,
             InspectionScope.Zone,
             "Sau benh",
             affectedZoneId: zoneB.Id,
@@ -708,10 +708,10 @@ public class CareTaskEntityTests
 
         var inspectionFail = InspectionResult.Create(
             orchardA,
-            Today,
+            _today,
             InspectionScope.Zone,
             InspectionOutcome.NoAbnormality,
-            Today,
+            _today,
             targetZoneId: zoneB.Id,
             targetZone: zoneB);
         Assert.That(inspectionFail.IsFailure, Is.True);
@@ -726,49 +726,49 @@ public class CareTaskEntityTests
 
         // 1. Material with sufficient stock: OnHand = 100, Planned = 30 -> No warning
         var matSufficient = InventoryItem.CreateConsumableMaterial(orchardId, "Phan NPK", Guid.NewGuid()).Value;
-        matSufficient.RecordStockReceipt(100m, 10000m, Now);
-        var res1 = task.AddPlannedResource(matSufficient, 30m, Now);
+        matSufficient.RecordStockReceipt(100m, 10000m, _now);
+        var res1 = task.AddPlannedResource(matSufficient, 30m, _now);
         Assert.That(res1.IsSuccess, Is.True);
         Assert.That(res1.Value.ShortageWarning, Is.Null);
         Assert.That(res1.Value.Resource.PlannedQuantity, Is.EqualTo(30m));
 
         // 2. Material with shortage: OnHand = 10, Planned = 25 -> MaterialAvailableQuantity = -15 -> Warning shortage 15
         var matShort = InventoryItem.CreateConsumableMaterial(orchardId, "Thuoc Tru Sau", Guid.NewGuid()).Value;
-        matShort.RecordStockReceipt(10m, 20000m, Now);
-        var res2 = task.AddPlannedResource(matShort, 25m, Now);
+        matShort.RecordStockReceipt(10m, 20000m, _now);
+        var res2 = task.AddPlannedResource(matShort, 25m, _now);
         Assert.That(res2.IsSuccess, Is.True);
         Assert.That(res2.Value.ShortageWarning, Is.Not.Null);
         Assert.That(res2.Value.ShortageWarning!.InventoryItemId, Is.EqualTo(matShort.Id));
         Assert.That(res2.Value.ShortageWarning.ShortageQuantity, Is.EqualTo(15m));
 
         // 3. Update material quantity to 40m -> MaterialAvailableQuantity = 10 - 40 = -30 -> Warning shortage 30
-        var updateMat = task.UpdatePlannedResourceQuantity(matShort, 40m, Now);
+        var updateMat = task.UpdatePlannedResourceQuantity(matShort, 40m, _now);
         Assert.That(updateMat.IsSuccess, Is.True);
         Assert.That(updateMat.Value.ShortageWarning, Is.Not.Null);
         Assert.That(updateMat.Value.ShortageWarning!.ShortageQuantity, Is.EqualTo(30m));
 
         // 4. Update material quantity down to 5m -> MaterialAvailableQuantity = 10 - 5 = 5 >= 0 -> No warning
-        var updateMatDown = task.UpdatePlannedResourceQuantity(matShort, 5m, Now);
+        var updateMatDown = task.UpdatePlannedResourceQuantity(matShort, 5m, _now);
         Assert.That(updateMatDown.IsSuccess, Is.True);
         Assert.That(updateMatDown.Value.ShortageWarning, Is.Null);
 
         // 5. Tool with sufficient pool: Available = 5, Planned = 3 -> own = 3 -> No warning
         var toolSufficient = InventoryItem.CreateReusableTool(orchardId, "Keo", Guid.NewGuid()).Value;
-        toolSufficient.RecordToolPurchase(5, 50000m, Now);
-        var res3 = task.AddPlannedResource(toolSufficient, 3m, Now);
+        toolSufficient.RecordToolPurchase(5, 50000m, _now);
+        var res3 = task.AddPlannedResource(toolSufficient, 3m, _now);
         Assert.That(res3.IsSuccess, Is.True);
         Assert.That(res3.Value.ShortageWarning, Is.Null);
 
         // 6. Tool with shortage: Available = 1, Planned = 4 -> own = 1, shortage = 3 -> Warning shortage 3
         var toolShort = InventoryItem.CreateReusableTool(orchardId, "May Bom", Guid.NewGuid()).Value;
-        toolShort.RecordToolPurchase(1, 150000m, Now);
-        var res4 = task.AddPlannedResource(toolShort, 4m, Now);
+        toolShort.RecordToolPurchase(1, 150000m, _now);
+        var res4 = task.AddPlannedResource(toolShort, 4m, _now);
         Assert.That(res4.IsSuccess, Is.True);
         Assert.That(res4.Value.ShortageWarning, Is.Not.Null);
         Assert.That(res4.Value.ShortageWarning!.ShortageQuantity, Is.EqualTo(3m));
 
         // 7. Update tool quantity up to 6m when Available is 0 -> shortage = 6 - 1 = 5 -> Warning shortage 5
-        var updateTool = task.UpdatePlannedResourceQuantity(toolShort, 6m, Now);
+        var updateTool = task.UpdatePlannedResourceQuantity(toolShort, 6m, _now);
         Assert.That(updateTool.IsSuccess, Is.True);
         Assert.That(updateTool.Value.ShortageWarning, Is.Not.Null);
         Assert.That(updateTool.Value.ShortageWarning!.ShortageQuantity, Is.EqualTo(5m));
@@ -781,15 +781,15 @@ public class CareTaskEntityTests
         var task = CreateValidRoutineCareTask(orchardId, zone, season, stage);
 
         var mat1 = InventoryItem.CreateConsumableMaterial(orchardId, "Phan NPK", Guid.NewGuid()).Value;
-        mat1.RecordStockReceipt(50m, 10000m, Now);
-        task.AddPlannedResource(mat1, 10m, Now);
+        mat1.RecordStockReceipt(50m, 10000m, _now);
+        task.AddPlannedResource(mat1, 10m, _now);
 
         var mat2 = InventoryItem.CreateConsumableMaterial(orchardId, "Voi bot", Guid.NewGuid()).Value;
-        mat2.RecordStockReceipt(50m, 5000m, Now);
-        task.AddPlannedResource(mat2, 10m, Now);
+        mat2.RecordStockReceipt(50m, 5000m, _now);
+        task.AddPlannedResource(mat2, 10m, _now);
 
         // Provide only mat1 in inventoryItems for Cancel -> mat2 is missing from input!
-        var cancelFail = task.Cancel("Huy task", Now.AddHours(1), [mat1]);
+        var cancelFail = task.Cancel("Huy task", _now.AddHours(1), [mat1]);
         Assert.That(cancelFail.IsFailure, Is.True);
         Assert.That(cancelFail.Error, Is.EqualTo(CareTaskErrors.InvalidResourceQuantity));
 
@@ -806,39 +806,39 @@ public class CareTaskEntityTests
         var ownerUserId = Guid.NewGuid();
 
         var tool = InventoryItem.CreateReusableTool(orchardId, "Keo", Guid.NewGuid()).Value;
-        tool.RecordToolPurchase(5, 50000m, Now); // Available = 5
+        tool.RecordToolPurchase(5, 50000m, _now); // Available = 5
 
         var taskA = CreateValidRoutineCareTask(orchardId, zone, season, stage);
         var taskB = CreateValidRoutineCareTask(orchardId, zone, season, stage);
 
         // Task A plans 4 tools -> Available becomes 1, Reserved becomes 4 (Task A own = 4)
-        taskA.AddPlannedResource(tool, 4m, Now);
+        taskA.AddPlannedResource(tool, 4m, _now);
 
         // Task B plans 3 tools -> Available is 1, so Task B reserves 1 (shortage = 2)
         // Global: Available = 0, Reserved = 5 (Task A own 4, Task B own 1)
-        taskB.AddPlannedResource(tool, 3m, Now);
+        taskB.AddPlannedResource(tool, 3m, _now);
 
-        taskB.Start(Now);
-        taskB.ReportCompletion(Now.AddHours(2), [Guid.NewGuid()], "Xong");
+        taskB.Start(_now);
+        taskB.ReportCompletion(_now.AddHours(2), [Guid.NewGuid()], "Xong");
 
         // Attempt verify Task B when Available is 0 (< shortage of 2) -> must reject with InsufficientSourcePool!
         var verificationsB = new List<TaskResourceVerificationInput>
         {
             TaskResourceVerificationInput.ForTool(tool, returnedQuantity: 2m, damagedQuantity: 1m, lostQuantity: 0m)
         };
-        var verifyFail = taskB.Verify(ownerUserId, ownerUserId, Now.AddHours(3), verificationsB);
+        var verifyFail = taskB.Verify(ownerUserId, ownerUserId, _now.AddHours(3), verificationsB);
         Assert.That(verifyFail.IsFailure, Is.True);
         Assert.That(verifyFail.Error, Is.EqualTo(InventoryItemErrors.InsufficientSourcePool));
 
         // Now purchase 2 more tools into Available pool -> Available = 2
-        tool.RecordToolPurchase(2, 50000m, Now.AddHours(3));
+        tool.RecordToolPurchase(2, 50000m, _now.AddHours(3));
         Assert.That(tool.AvailableQuantity, Is.EqualTo(2m));
         Assert.That(tool.ReservedQuantity, Is.EqualTo(5m)); // Task A own 4 + Task B own 1
 
         // Verify Task B now: shortage of 2 is allocated from Available (2 -> 0, Reserved becomes 7)
         // Returned 2 -> Available becomes 2
         // Damaged 1 -> Damaged becomes 1, Reserved becomes 4 (Task A's 4 tools remain reserved!)
-        var verifySuccess = taskB.Verify(ownerUserId, ownerUserId, Now.AddHours(4), verificationsB);
+        var verifySuccess = taskB.Verify(ownerUserId, ownerUserId, _now.AddHours(4), verificationsB);
         Assert.That(verifySuccess.IsSuccess, Is.True);
         Assert.That(taskB.Status, Is.EqualTo(CareTaskStatus.Verified));
 
@@ -856,7 +856,7 @@ public class CareTaskEntityTests
             orchardId,
             CareTaskType.RoutineCare,
             CareTaskTargetScope.Zone,
-            Today.AddDays(1),
+            _today.AddDays(1),
             cropSeasonId: season.Id,
             cropSeason: null, // ID supplied but related object is null
             cropSeasonStageId: stage.Id,
@@ -877,7 +877,7 @@ public class CareTaskEntityTests
             orchardId,
             CareTaskType.RoutineCare,
             CareTaskTargetScope.Zone,
-            Today.AddDays(1),
+            _today.AddDays(1),
             cropSeasonId: season.Id,
             cropSeason: season,
             cropSeasonStageId: stage.Id,
@@ -898,7 +898,7 @@ public class CareTaskEntityTests
             orchardId,
             CareTaskType.RoutineCare,
             CareTaskTargetScope.Zone,
-            Today.AddDays(1),
+            _today.AddDays(1),
             cropSeasonId: season.Id,
             cropSeason: season,
             cropSeasonStageId: stage.Id,
@@ -921,7 +921,7 @@ public class CareTaskEntityTests
             orchardId,
             CareTaskType.RoutineCare,
             CareTaskTargetScope.Zone,
-            Today.AddDays(1),
+            _today.AddDays(1),
             cropSeasonId: season.Id,
             cropSeason: season,
             cropSeasonStageId: stage.Id,
@@ -945,7 +945,7 @@ public class CareTaskEntityTests
             orchardId,
             CareTaskType.RoutineCare,
             CareTaskTargetScope.Row,
-            Today.AddDays(1),
+            _today.AddDays(1),
             cropSeasonId: season.Id,
             cropSeason: season,
             cropSeasonStageId: stage.Id,
@@ -961,7 +961,7 @@ public class CareTaskEntityTests
             orchardId,
             CareTaskType.RoutineCare,
             CareTaskTargetScope.Row,
-            Today.AddDays(1),
+            _today.AddDays(1),
             cropSeasonId: season.Id,
             cropSeason: season,
             cropSeasonStageId: stage.Id,
@@ -978,14 +978,14 @@ public class CareTaskEntityTests
     {
         var (orchardId, zone, season, stage) = CreateValidRoutineContext();
         var positionId = Guid.NewGuid();
-        var plant = Plant.Create(positionId, Guid.NewGuid(), Today, Today).Value;
+        var plant = Plant.Create(positionId, Guid.NewGuid(), _today, _today).Value;
 
         // Case A: targetPlantId supplied, targetPlant is null
         var failNullObject = CareTask.Create(
             orchardId,
             CareTaskType.RoutineCare,
             CareTaskTargetScope.Plant,
-            Today.AddDays(1),
+            _today.AddDays(1),
             cropSeasonId: season.Id,
             cropSeason: season,
             cropSeasonStageId: stage.Id,
@@ -1001,7 +1001,7 @@ public class CareTaskEntityTests
             orchardId,
             CareTaskType.RoutineCare,
             CareTaskTargetScope.Plant,
-            Today.AddDays(1),
+            _today.AddDays(1),
             cropSeasonId: season.Id,
             cropSeason: season,
             cropSeasonStageId: stage.Id,
@@ -1017,14 +1017,14 @@ public class CareTaskEntityTests
     {
         var (orchardId, zone, season, stage) = CreateValidRoutineContext();
         var positionId = Guid.NewGuid();
-        var plant = Plant.Create(positionId, Guid.NewGuid(), Today, Today).Value;
+        var plant = Plant.Create(positionId, Guid.NewGuid(), _today, _today).Value;
 
         // Case A: targetZone is null
         var failNullZone = CareTask.Create(
             orchardId,
             CareTaskType.RoutineCare,
             CareTaskTargetScope.SpecificPlants,
-            Today.AddDays(1),
+            _today.AddDays(1),
             cropSeasonId: season.Id,
             cropSeason: season,
             cropSeasonStageId: stage.Id,
@@ -1041,7 +1041,7 @@ public class CareTaskEntityTests
             orchardId,
             CareTaskType.RoutineCare,
             CareTaskTargetScope.SpecificPlants,
-            Today.AddDays(1),
+            _today.AddDays(1),
             cropSeasonId: season.Id,
             cropSeason: season,
             cropSeasonStageId: stage.Id,
@@ -1060,12 +1060,12 @@ public class CareTaskEntityTests
         var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
         var rowLine = CreateLineString(106.0, 10.0, 106.1, 10.1);
         var row = PlantingRow.Create(zone.Id, "ROW-01", "Hang 1", rowLine);
-        var plant = Plant.Create(Guid.NewGuid(), Guid.NewGuid(), Today, Today).Value;
+        var plant = Plant.Create(Guid.NewGuid(), Guid.NewGuid(), _today, _today).Value;
 
         // 1. Zone scope: affectedZoneId supplied, affectedZone is null
         var failZoneNull = Finding.Create(
             orchardId,
-            Today,
+            _today,
             InspectionScope.Zone,
             "Sau benh",
             affectedZoneId: zone.Id,
@@ -1076,7 +1076,7 @@ public class CareTaskEntityTests
         // 2. Row scope: affectedRowId supplied, affectedRow is null
         var failRowNull = Finding.Create(
             orchardId,
-            Today,
+            _today,
             InspectionScope.Row,
             "Sau benh",
             affectedRowId: row.Id,
@@ -1088,7 +1088,7 @@ public class CareTaskEntityTests
         Assert.That(row.Zone, Is.Null);
         var failRowMissingNav = Finding.Create(
             orchardId,
-            Today,
+            _today,
             InspectionScope.Row,
             "Sau benh",
             affectedRowId: row.Id,
@@ -1100,7 +1100,7 @@ public class CareTaskEntityTests
         // 4. Plant scope: affectedPlantId supplied, affectedPlant is null
         var failPlantNull = Finding.Create(
             orchardId,
-            Today,
+            _today,
             InspectionScope.Plant,
             "Sau benh",
             affectedPlantId: plant.Id,
@@ -1112,7 +1112,7 @@ public class CareTaskEntityTests
         Assert.That(plant.PlantPosition, Is.Null);
         var failPlantMissingNav = Finding.Create(
             orchardId,
-            Today,
+            _today,
             InspectionScope.Plant,
             "Sau benh",
             affectedPlantId: plant.Id,
@@ -1123,7 +1123,7 @@ public class CareTaskEntityTests
         // 6. inspectionResultId supplied, but inspectionResult is null
         var failInspectionNull = Finding.Create(
             orchardId,
-            Today,
+            _today,
             InspectionScope.Zone,
             "Sau benh",
             affectedZoneId: zone.Id,
@@ -1141,15 +1141,15 @@ public class CareTaskEntityTests
         var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
         var rowLine = CreateLineString(106.0, 10.0, 106.1, 10.1);
         var row = PlantingRow.Create(zone.Id, "ROW-01", "Hang 1", rowLine);
-        var plant = Plant.Create(Guid.NewGuid(), Guid.NewGuid(), Today, Today).Value;
+        var plant = Plant.Create(Guid.NewGuid(), Guid.NewGuid(), _today, _today).Value;
 
         // 1. Zone scope: targetZoneId supplied, targetZone is null
         var failZoneNull = InspectionResult.Create(
             orchardId,
-            Today,
+            _today,
             InspectionScope.Zone,
             InspectionOutcome.NoAbnormality,
-            Today,
+            _today,
             targetZoneId: zone.Id,
             targetZone: null);
         Assert.That(failZoneNull.IsFailure, Is.True);
@@ -1158,10 +1158,10 @@ public class CareTaskEntityTests
         // 2. Row scope: targetRowId supplied, targetRow is null
         var failRowNull = InspectionResult.Create(
             orchardId,
-            Today,
+            _today,
             InspectionScope.Row,
             InspectionOutcome.NoAbnormality,
-            Today,
+            _today,
             targetRowId: row.Id,
             targetRow: null);
         Assert.That(failRowNull.IsFailure, Is.True);
@@ -1171,10 +1171,10 @@ public class CareTaskEntityTests
         Assert.That(row.Zone, Is.Null);
         var failRowMissingNav = InspectionResult.Create(
             orchardId,
-            Today,
+            _today,
             InspectionScope.Row,
             InspectionOutcome.NoAbnormality,
-            Today,
+            _today,
             targetRowId: row.Id,
             targetRow: row,
             targetRowZone: null);
@@ -1184,10 +1184,10 @@ public class CareTaskEntityTests
         // 4. Plant scope: targetPlantId supplied, targetPlant is null
         var failPlantNull = InspectionResult.Create(
             orchardId,
-            Today,
+            _today,
             InspectionScope.Plant,
             InspectionOutcome.NoAbnormality,
-            Today,
+            _today,
             targetPlantId: plant.Id,
             targetPlant: null);
         Assert.That(failPlantNull.IsFailure, Is.True);
@@ -1197,10 +1197,10 @@ public class CareTaskEntityTests
         Assert.That(plant.PlantPosition, Is.Null);
         var failPlantMissingNav = InspectionResult.Create(
             orchardId,
-            Today,
+            _today,
             InspectionScope.Plant,
             InspectionOutcome.NoAbnormality,
-            Today,
+            _today,
             targetPlantId: plant.Id,
             targetPlant: plant);
         Assert.That(failPlantMissingNav.IsFailure, Is.True);
@@ -1209,10 +1209,10 @@ public class CareTaskEntityTests
         // 6. plannedCareActionId supplied, plannedCareAction is null
         var failCareActionNull = InspectionResult.Create(
             orchardId,
-            Today,
+            _today,
             InspectionScope.Zone,
             InspectionOutcome.NoAbnormality,
-            Today,
+            _today,
             targetZoneId: zone.Id,
             targetZone: zone,
             plannedCareActionId: Guid.NewGuid(),
@@ -1229,16 +1229,16 @@ public class CareTaskEntityTests
         var task = CreateValidRoutineCareTask(orchardId, zone, season, stage);
 
         var tool = InventoryItem.CreateReusableTool(orchardId, "Keo cat canh", Guid.NewGuid()).Value;
-        tool.RecordToolPurchase(5, 50000m, Now); // Available = 5, Reserved = 0
+        tool.RecordToolPurchase(5, 50000m, _now); // Available = 5, Reserved = 0
 
-        var addRes = task.AddPlannedResource(tool, 1m, Now);
+        var addRes = task.AddPlannedResource(tool, 1m, _now);
         Assert.That(addRes.IsSuccess, Is.True);
         // Tool pool state: Available = 4, Reserved = 1 (task own = 1)
         Assert.That(tool.AvailableQuantity, Is.EqualTo(4m));
         Assert.That(tool.ReservedQuantity, Is.EqualTo(1m));
 
-        task.Start(Now);
-        task.ReportCompletion(Now.AddHours(2), [Guid.NewGuid()], "Cat tia xong");
+        task.Start(_now);
+        task.ReportCompletion(_now.AddHours(2), [Guid.NewGuid()], "Cat tia xong");
         Assert.That(task.Status, Is.EqualTo(CareTaskStatus.Completed));
 
         // 466n counterexample: planned = 1, returned = 0, damaged = 0.5, lost = 0.5
@@ -1251,7 +1251,7 @@ public class CareTaskEntityTests
         var toolMovementsBefore = SnapshotMovements(tool);
         Assert.That(toolMovementsBefore, Has.Count.EqualTo(2)); // Purchase + Initial reservation
 
-        var verifyResult = task.Verify(ownerUserId, ownerUserId, Now.AddHours(3), verifications);
+        var verifyResult = task.Verify(ownerUserId, ownerUserId, _now.AddHours(3), verifications);
         Assert.That(verifyResult.IsFailure, Is.True);
         Assert.That(verifyResult.Error, Is.EqualTo(CareTaskErrors.InvalidResourceQuantity));
 
@@ -1283,15 +1283,15 @@ public class CareTaskEntityTests
         var task = CreateValidRoutineCareTask(orchardId, zone, season, stage);
 
         var material = InventoryItem.CreateConsumableMaterial(orchardId, "Phan NPK", Guid.NewGuid()).Value;
-        material.RecordStockReceipt(100m, 10000m, Now);
+        material.RecordStockReceipt(100m, 10000m, _now);
 
-        var addRes = task.AddPlannedResource(material, 10m, Now);
+        var addRes = task.AddPlannedResource(material, 10m, _now);
         Assert.That(addRes.IsSuccess, Is.True);
         Assert.That(material.OnHandQuantity, Is.EqualTo(100m));
         Assert.That(material.ReservedQuantity, Is.EqualTo(10m));
 
-        task.Start(Now);
-        task.ReportCompletion(Now.AddHours(2), [Guid.NewGuid()], "Bon phan xong");
+        task.Start(_now);
+        task.ReportCompletion(_now.AddHours(2), [Guid.NewGuid()], "Bon phan xong");
         Assert.That(task.Status, Is.EqualTo(CareTaskStatus.Completed));
 
         // 466n counterexample: Material task holds 10m own reservation,
@@ -1308,7 +1308,7 @@ public class CareTaskEntityTests
         var materialMovementsBefore = SnapshotMovements(material);
         Assert.That(materialMovementsBefore, Has.Count.EqualTo(1)); // Receipt
 
-        var verifyResult = task.Verify(ownerUserId, ownerUserId, Now.AddHours(3), verifications);
+        var verifyResult = task.Verify(ownerUserId, ownerUserId, _now.AddHours(3), verifications);
         Assert.That(verifyResult.IsFailure, Is.True);
         Assert.That(verifyResult.Error, Is.EqualTo(CareTaskErrors.InsufficientMaterialReservation));
 
@@ -1336,16 +1336,16 @@ public class CareTaskEntityTests
 
         // Resource 1: Material
         var material = InventoryItem.CreateConsumableMaterial(orchardId, "Phan NPK", Guid.NewGuid()).Value;
-        material.RecordStockReceipt(100m, 10000m, Now);
-        task.AddPlannedResource(material, 20m, Now); // OnHand 100, Reserved 20, own 20
+        material.RecordStockReceipt(100m, 10000m, _now);
+        task.AddPlannedResource(material, 20m, _now); // OnHand 100, Reserved 20, own 20
 
         // Resource 2: Tool with shortage
         var tool = InventoryItem.CreateReusableTool(orchardId, "May Bom", Guid.NewGuid()).Value;
-        tool.RecordToolPurchase(2, 50000m, Now); // Available = 2
-        task.AddPlannedResource(tool, 3m, Now); // Planned 3, own 2, shortage = 1, Available = 0
+        tool.RecordToolPurchase(2, 50000m, _now); // Available = 2
+        task.AddPlannedResource(tool, 3m, _now); // Planned 3, own 2, shortage = 1, Available = 0
 
-        task.Start(Now);
-        task.ReportCompletion(Now.AddHours(2), [Guid.NewGuid()], "Hoan thanh");
+        task.Start(_now);
+        task.ReportCompletion(_now.AddHours(2), [Guid.NewGuid()], "Hoan thanh");
 
         // Verify inputs: Material is valid (actual = 20), Tool returned 3 (requires 1 from Available, but Available is 0!)
         var verifications = new List<TaskResourceVerificationInput>
@@ -1359,7 +1359,7 @@ public class CareTaskEntityTests
         var toolMovementsBefore = SnapshotMovements(tool);
         Assert.That(toolMovementsBefore, Has.Count.EqualTo(2)); // Purchase + Reservation
 
-        var verifyResult = task.Verify(ownerUserId, ownerUserId, Now.AddHours(3), verifications);
+        var verifyResult = task.Verify(ownerUserId, ownerUserId, _now.AddHours(3), verifications);
         Assert.That(verifyResult.IsFailure, Is.True);
         Assert.That(verifyResult.Error, Is.EqualTo(InventoryItemErrors.InsufficientSourcePool));
 
@@ -1398,13 +1398,13 @@ public class CareTaskEntityTests
 
         // Resource 1: Material 1
         var mat1 = InventoryItem.CreateConsumableMaterial(orchardId, "Phan NPK", Guid.NewGuid()).Value;
-        mat1.RecordStockReceipt(50m, 10000m, Now);
-        task.AddPlannedResource(mat1, 10m, Now); // Reserved = 10, own = 10
+        mat1.RecordStockReceipt(50m, 10000m, _now);
+        task.AddPlannedResource(mat1, 10m, _now); // Reserved = 10, own = 10
 
         // Resource 2: Material 2
         var mat2 = InventoryItem.CreateConsumableMaterial(orchardId, "Voi bot", Guid.NewGuid()).Value;
-        mat2.RecordStockReceipt(50m, 5000m, Now);
-        task.AddPlannedResource(mat2, 10m, Now); // Reserved = 10, own = 10
+        mat2.RecordStockReceipt(50m, 5000m, _now);
+        task.AddPlannedResource(mat2, 10m, _now); // Reserved = 10, own = 10
 
         // Deplete mat2 global reservation pool externally so Validate fails
         mat2.ReleaseMaterial(10m);
@@ -1415,7 +1415,7 @@ public class CareTaskEntityTests
         var mat2MovementsBefore = SnapshotMovements(mat2);
         Assert.That(mat2MovementsBefore, Has.Count.EqualTo(1)); // Receipt
 
-        var cancelResult = task.Cancel("Huy task", Now.AddHours(1), [mat1, mat2]);
+        var cancelResult = task.Cancel("Huy task", _now.AddHours(1), [mat1, mat2]);
         Assert.That(cancelResult.IsFailure, Is.True);
         Assert.That(cancelResult.Error, Is.EqualTo(CareTaskErrors.InsufficientMaterialReservation));
 
@@ -1446,16 +1446,16 @@ public class CareTaskEntityTests
 
         // Material with actualQuantityUsed = 0m
         var material = InventoryItem.CreateConsumableMaterial(orchardId, "Phan NPK", Guid.NewGuid()).Value;
-        material.RecordStockReceipt(100m, 10000m, Now);
-        task.AddPlannedResource(material, 10m, Now);
+        material.RecordStockReceipt(100m, 10000m, _now);
+        task.AddPlannedResource(material, 10m, _now);
 
         // Tool with returnedQuantity = 2m, damagedQuantity = 0m, lostQuantity = 0m
         var tool = InventoryItem.CreateReusableTool(orchardId, "Keo", Guid.NewGuid()).Value;
-        tool.RecordToolPurchase(5, 50000m, Now); // Available = 5
-        task.AddPlannedResource(tool, 2m, Now); // Available = 3, Reserved = 2
+        tool.RecordToolPurchase(5, 50000m, _now); // Available = 5
+        task.AddPlannedResource(tool, 2m, _now); // Available = 3, Reserved = 2
 
-        task.Start(Now);
-        task.ReportCompletion(Now.AddHours(2), [Guid.NewGuid()], "Hoan thanh khong dung vat tu");
+        task.Start(_now);
+        task.ReportCompletion(_now.AddHours(2), [Guid.NewGuid()], "Hoan thanh khong dung vat tu");
 
         var verifications = new List<TaskResourceVerificationInput>
         {
@@ -1463,7 +1463,7 @@ public class CareTaskEntityTests
             TaskResourceVerificationInput.ForTool(tool, returnedQuantity: 2m, damagedQuantity: 0m, lostQuantity: 0m)
         };
 
-        var verifyResult = task.Verify(ownerUserId, ownerUserId, Now.AddHours(3), verifications);
+        var verifyResult = task.Verify(ownerUserId, ownerUserId, _now.AddHours(3), verifications);
         Assert.That(verifyResult.IsSuccess, Is.True);
         Assert.That(task.Status, Is.EqualTo(CareTaskStatus.Verified));
 
@@ -1510,9 +1510,9 @@ public class CareTaskEntityTests
 
         var tool = InventoryItem.CreateReusableTool(orchardId, "Bao bi chuyen dung", Guid.NewGuid()).Value;
         // Purchase int.MaxValue + 5 tools
-        var purchase1 = tool.RecordToolPurchase(int.MaxValue, 100m, Now);
+        var purchase1 = tool.RecordToolPurchase(int.MaxValue, 100m, _now);
         Assert.That(purchase1.IsSuccess, Is.True);
-        var purchase2 = tool.RecordToolPurchase(5, 100m, Now);
+        var purchase2 = tool.RecordToolPurchase(5, 100m, _now);
         Assert.That(purchase2.IsSuccess, Is.True);
 
         decimal largeQuantity = (decimal)int.MaxValue + 5m;
@@ -1520,7 +1520,7 @@ public class CareTaskEntityTests
 
         // 1. AddPlannedResource with largeQuantity chunks via MoveTool
         var taskA = CreateValidRoutineCareTask(orchardId, zone, season, stage);
-        var addRes = taskA.AddPlannedResource(tool, largeQuantity, Now);
+        var addRes = taskA.AddPlannedResource(tool, largeQuantity, _now);
         Assert.That(addRes.IsSuccess, Is.True);
         Assert.That(tool.AvailableQuantity, Is.EqualTo(0m));
         Assert.That(tool.ReservedQuantity, Is.EqualTo(largeQuantity));
@@ -1534,7 +1534,7 @@ public class CareTaskEntityTests
         Assert.That(addMovementsA.Sum(m => m.Quantity), Is.EqualTo(largeQuantity));
 
         // 2. Cancel releases largeQuantity in chunks without overflow
-        var cancelRes = taskA.Cancel("Huy task so luong lon", Now.AddHours(1), [tool]);
+        var cancelRes = taskA.Cancel("Huy task so luong lon", _now.AddHours(1), [tool]);
         Assert.That(cancelRes.IsSuccess, Is.True);
         Assert.That(tool.AvailableQuantity, Is.EqualTo(largeQuantity));
         Assert.That(tool.ReservedQuantity, Is.EqualTo(0m));
@@ -1549,7 +1549,7 @@ public class CareTaskEntityTests
 
         // 3. Add to Task B, complete and Verify largeQuantity in chunks
         var taskB = CreateValidRoutineCareTask(orchardId, zone, season, stage);
-        var addResB = taskB.AddPlannedResource(tool, largeQuantity, Now);
+        var addResB = taskB.AddPlannedResource(tool, largeQuantity, _now);
         Assert.That(addResB.IsSuccess, Is.True);
         Assert.That(tool.AvailableQuantity, Is.EqualTo(0m));
         Assert.That(tool.ReservedQuantity, Is.EqualTo(largeQuantity));
@@ -1561,14 +1561,14 @@ public class CareTaskEntityTests
         Assert.That(addMovementsB[1].Quantity, Is.EqualTo(5m));
         Assert.That(addMovementsB.Sum(m => m.Quantity), Is.EqualTo(largeQuantity));
 
-        taskB.Start(Now);
-        taskB.ReportCompletion(Now.AddHours(2), [Guid.NewGuid()], "Xong task lon");
+        taskB.Start(_now);
+        taskB.ReportCompletion(_now.AddHours(2), [Guid.NewGuid()], "Xong task lon");
 
         var verifications = new List<TaskResourceVerificationInput>
         {
             TaskResourceVerificationInput.ForTool(tool, returnedQuantity: largeQuantity, damagedQuantity: 0m, lostQuantity: 0m)
         };
-        var verifyRes = taskB.Verify(ownerUserId, ownerUserId, Now.AddHours(3), verifications);
+        var verifyRes = taskB.Verify(ownerUserId, ownerUserId, _now.AddHours(3), verifications);
         Assert.That(verifyRes.IsSuccess, Is.True);
         Assert.That(taskB.Status, Is.EqualTo(CareTaskStatus.Verified));
         Assert.That(tool.AvailableQuantity, Is.EqualTo(largeQuantity));
@@ -1595,9 +1595,9 @@ public class CareTaskEntityTests
     {
         var (orchardId, zone, season, stage) = CreateValidRoutineContext();
         var task = CreateValidRoutineCareTask(orchardId, zone, season, stage);
-        task.Start(Now);
+        task.Start(_now);
 
-        var result = task.Reschedule(Today.AddDays(5), Today);
+        var result = task.Reschedule(_today.AddDays(5), _today);
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.EqualTo(CareTaskErrors.DetailsLockedAfterStart));
     }
@@ -1608,7 +1608,7 @@ public class CareTaskEntityTests
         var (orchardId, zone, season, stage) = CreateValidRoutineContext();
         var task = CreateValidRoutineCareTask(orchardId, zone, season, stage);
 
-        var result = task.Reschedule(Today.AddDays(-1), Today);
+        var result = task.Reschedule(_today.AddDays(-1), _today);
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.EqualTo(CareTaskErrors.PastExecutionDateNotAllowed));
     }
@@ -1619,8 +1619,8 @@ public class CareTaskEntityTests
         var (orchardId, zone, season, stage) = CreateValidRoutineContext();
         var task = CreateValidRoutineCareTask(orchardId, zone, season, stage);
 
-        var newDate = Today.AddDays(5);
-        var result = task.Reschedule(newDate, Today);
+        var newDate = _today.AddDays(5);
+        var result = task.Reschedule(newDate, _today);
         Assert.That(result.IsSuccess, Is.True);
         Assert.That(task.ExecutionDate, Is.EqualTo(newDate));
     }
@@ -1630,7 +1630,7 @@ public class CareTaskEntityTests
     {
         var (orchardId, zone, season, stage) = CreateValidRoutineContext();
         var task = CreateValidRoutineCareTask(orchardId, zone, season, stage);
-        task.Start(Now);
+        task.Start(_now);
 
         var result = task.UpdateDetails("Huong dan", "Ghi chu", CareTaskExecutionMethod.Worker);
         Assert.That(result.IsFailure, Is.True);
@@ -1658,7 +1658,7 @@ public class CareTaskEntityTests
     {
         var (orchardId, zone, season, stage) = CreateValidRoutineContext();
         var task = CreateValidRoutineCareTask(orchardId, zone, season, stage);
-        task.Cancel("Huy cong viec", Now, null);
+        task.Cancel("Huy cong viec", _now, null);
         Assert.That(task.Status, Is.EqualTo(CareTaskStatus.Cancelled));
 
         var result = task.UpdateNotes("Ghi chu bi sua sau khi huy");
@@ -1690,8 +1690,8 @@ public class CareTaskEntityTests
 
         // Status Completed with Worker method
         var workerTask = CreateValidRoutineCareTask(orchardId, zone, season, stage, executionMethod: CareTaskExecutionMethod.Worker);
-        workerTask.Start(Now);
-        workerTask.ReportCompletion(Now.AddHours(2), [Guid.NewGuid()], "Done");
+        workerTask.Start(_now);
+        workerTask.ReportCompletion(_now.AddHours(2), [Guid.NewGuid()], "Done");
 
         var failStatus = workerTask.ActivateInvitation("hash_abc", "token_abc");
         Assert.That(failStatus.IsFailure, Is.True);
@@ -1718,10 +1718,10 @@ public class CareTaskEntityTests
     {
         var (orchardId, zone, season, stage) = CreateValidRoutineContext();
         var task = CreateValidRoutineCareTask(orchardId, zone, season, stage, executionMethod: CareTaskExecutionMethod.Worker);
-        task.Cancel("Huy", Now, null);
-        var worker = Worker.Create(orchardId, "Nguyen Van B", "0912345679", Now).Value;
+        task.Cancel("Huy", _now, null);
+        var worker = Worker.Create(orchardId, "Nguyen Van B", "0912345679", _now).Value;
 
-        var result = task.JoinWorker(worker, Now);
+        var result = task.JoinWorker(worker, _now);
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.EqualTo(CareTaskErrors.InvalidStatusTransition));
     }
@@ -1733,9 +1733,9 @@ public class CareTaskEntityTests
         var task = CreateValidRoutineCareTask(orchardId, zone, season, stage, executionMethod: CareTaskExecutionMethod.Worker);
         task.ActivateInvitation("hash_abc", "token_abc");
 
-        var foreignWorker = Worker.Create(Guid.NewGuid(), "Nguyen Van Foreign", "0912345680", Now).Value;
+        var foreignWorker = Worker.Create(Guid.NewGuid(), "Nguyen Van Foreign", "0912345680", _now).Value;
 
-        var result = task.JoinWorker(foreignWorker, Now);
+        var result = task.JoinWorker(foreignWorker, _now);
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.EqualTo(CareTaskErrors.CrossOrchardTarget));
     }
@@ -1747,12 +1747,12 @@ public class CareTaskEntityTests
         var task = CreateValidRoutineCareTask(orchardId, zone, season, stage, executionMethod: CareTaskExecutionMethod.Worker);
         task.ActivateInvitation("hash_abc", "token_abc");
 
-        var worker = Worker.Create(orchardId, "Nguyen Van C", "0912345681", Now).Value;
+        var worker = Worker.Create(orchardId, "Nguyen Van C", "0912345681", _now).Value;
 
-        var firstJoin = task.JoinWorker(worker, Now);
+        var firstJoin = task.JoinWorker(worker, _now);
         Assert.That(firstJoin.IsSuccess, Is.True);
 
-        var duplicateJoin = task.JoinWorker(worker, Now);
+        var duplicateJoin = task.JoinWorker(worker, _now);
         Assert.That(duplicateJoin.IsFailure, Is.True);
         Assert.That(duplicateJoin.Error, Is.EqualTo(CareTaskErrors.DuplicateAssignment));
     }
@@ -1764,10 +1764,10 @@ public class CareTaskEntityTests
         var ownerUserId = Guid.NewGuid();
         var foreignUserId = Guid.NewGuid();
         var task = CreateValidRoutineCareTask(orchardId, zone, season, stage);
-        task.Start(Now);
-        task.ReportCompletion(Now.AddHours(2), [Guid.NewGuid()], "Done");
+        task.Start(_now);
+        task.ReportCompletion(_now.AddHours(2), [Guid.NewGuid()], "Done");
 
-        var result = task.RequestRework(foreignUserId, ownerUserId, "Lam lai", Now.AddHours(3));
+        var result = task.RequestRework(foreignUserId, ownerUserId, "Lam lai", _now.AddHours(3));
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.EqualTo(CareTaskErrors.OnlyOwnerCanVerify));
     }
@@ -1780,7 +1780,7 @@ public class CareTaskEntityTests
         var task = CreateValidRoutineCareTask(orchardId, zone, season, stage);
         // Status is Scheduled, not Completed
 
-        var result = task.RequestRework(ownerUserId, ownerUserId, "Lam lai", Now.AddHours(3));
+        var result = task.RequestRework(ownerUserId, ownerUserId, "Lam lai", _now.AddHours(3));
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.EqualTo(CareTaskErrors.InvalidStatusTransition));
     }
@@ -1791,10 +1791,10 @@ public class CareTaskEntityTests
         var (orchardId, zone, season, stage) = CreateValidRoutineContext();
         var ownerUserId = Guid.NewGuid();
         var task = CreateValidRoutineCareTask(orchardId, zone, season, stage);
-        task.Start(Now);
-        task.ReportCompletion(Now.AddHours(2), [Guid.NewGuid()], "Done");
+        task.Start(_now);
+        task.ReportCompletion(_now.AddHours(2), [Guid.NewGuid()], "Done");
 
-        var result = task.RequestRework(ownerUserId, ownerUserId, "   ", Now.AddHours(3));
+        var result = task.RequestRework(ownerUserId, ownerUserId, "   ", _now.AddHours(3));
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.EqualTo(CareTaskErrors.ReworkReasonRequired));
     }
@@ -1807,7 +1807,7 @@ public class CareTaskEntityTests
         var task = CreateValidRoutineCareTask(orchardId, zone, season, stage);
         // Status is Scheduled
 
-        var result = task.Verify(ownerUserId, ownerUserId, Now.AddHours(3));
+        var result = task.Verify(ownerUserId, ownerUserId, _now.AddHours(3));
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.EqualTo(CareTaskErrors.InvalidStatusTransition));
     }
@@ -1818,10 +1818,10 @@ public class CareTaskEntityTests
         var (orchardId, zone, season, stage) = CreateValidRoutineContext();
         var ownerUserId = Guid.NewGuid();
         var task = CreateValidRoutineCareTask(orchardId, zone, season, stage);
-        task.Start(Now);
-        task.ReportCompletion(Now.AddHours(2), [Guid.NewGuid()], "Done");
+        task.Start(_now);
+        task.ReportCompletion(_now.AddHours(2), [Guid.NewGuid()], "Done");
 
-        var result = task.Verify(ownerUserId, ownerUserId, Now.AddHours(3), totalLaborCost: -50000m);
+        var result = task.Verify(ownerUserId, ownerUserId, _now.AddHours(3), totalLaborCost: -50000m);
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.EqualTo(CareTaskErrors.InvalidResourceQuantity));
     }
@@ -1834,14 +1834,14 @@ public class CareTaskEntityTests
         var task = CreateValidRoutineCareTask(orchardId, zone, season, stage);
 
         var material = InventoryItem.CreateConsumableMaterial(orchardId, "Phan NPK", Guid.NewGuid()).Value;
-        material.RecordStockReceipt(50m, 10000m, Now);
-        task.AddPlannedResource(material, 10m, Now);
+        material.RecordStockReceipt(50m, 10000m, _now);
+        task.AddPlannedResource(material, 10m, _now);
 
-        task.Start(Now);
-        task.ReportCompletion(Now.AddHours(2), [Guid.NewGuid()], "Done");
+        task.Start(_now);
+        task.ReportCompletion(_now.AddHours(2), [Guid.NewGuid()], "Done");
 
         // Pass null resourceVerifications while task has 1 resource
-        var result = task.Verify(ownerUserId, ownerUserId, Now.AddHours(3), resourceVerifications: null);
+        var result = task.Verify(ownerUserId, ownerUserId, _now.AddHours(3), resourceVerifications: null);
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.EqualTo(CareTaskErrors.InvalidResourceQuantity));
         Assert.That(task.Status, Is.EqualTo(CareTaskStatus.Completed));
@@ -1855,11 +1855,11 @@ public class CareTaskEntityTests
         var task = CreateValidRoutineCareTask(orchardId, zone, season, stage);
 
         var material = InventoryItem.CreateConsumableMaterial(orchardId, "Phan NPK", Guid.NewGuid()).Value;
-        material.RecordStockReceipt(50m, 10000m, Now);
-        task.AddPlannedResource(material, 10m, Now);
+        material.RecordStockReceipt(50m, 10000m, _now);
+        task.AddPlannedResource(material, 10m, _now);
 
-        task.Start(Now);
-        task.ReportCompletion(Now.AddHours(2), [Guid.NewGuid()], "Done");
+        task.Start(_now);
+        task.ReportCompletion(_now.AddHours(2), [Guid.NewGuid()], "Done");
 
         var foreignMaterial = InventoryItem.CreateConsumableMaterial(Guid.NewGuid(), "Phan ngoai", Guid.NewGuid()).Value;
 
@@ -1868,7 +1868,7 @@ public class CareTaskEntityTests
             TaskResourceVerificationInput.ForMaterial(foreignMaterial, 10m)
         };
 
-        var result = task.Verify(ownerUserId, ownerUserId, Now.AddHours(3), verifications);
+        var result = task.Verify(ownerUserId, ownerUserId, _now.AddHours(3), verifications);
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.EqualTo(CareTaskErrors.CrossOrchardTarget));
     }
@@ -1881,15 +1881,15 @@ public class CareTaskEntityTests
         var task = CreateValidRoutineCareTask(orchardId, zone, season, stage);
 
         var material = InventoryItem.CreateConsumableMaterial(orchardId, "Phan NPK", Guid.NewGuid()).Value;
-        material.RecordStockReceipt(50m, 10000m, Now);
-        task.AddPlannedResource(material, 10m, Now);
+        material.RecordStockReceipt(50m, 10000m, _now);
+        task.AddPlannedResource(material, 10m, _now);
 
         var material2 = InventoryItem.CreateConsumableMaterial(orchardId, "Voi bot", Guid.NewGuid()).Value;
-        material2.RecordStockReceipt(50m, 5000m, Now);
-        task.AddPlannedResource(material2, 5m, Now);
+        material2.RecordStockReceipt(50m, 5000m, _now);
+        task.AddPlannedResource(material2, 5m, _now);
 
-        task.Start(Now);
-        task.ReportCompletion(Now.AddHours(2), [Guid.NewGuid()], "Done");
+        task.Start(_now);
+        task.ReportCompletion(_now.AddHours(2), [Guid.NewGuid()], "Done");
 
         // Duplicate material in 2 verification inputs
         var verifications = new List<TaskResourceVerificationInput>
@@ -1898,7 +1898,7 @@ public class CareTaskEntityTests
             TaskResourceVerificationInput.ForMaterial(material, 5m)
         };
 
-        var result = task.Verify(ownerUserId, ownerUserId, Now.AddHours(3), verifications);
+        var result = task.Verify(ownerUserId, ownerUserId, _now.AddHours(3), verifications);
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.EqualTo(CareTaskErrors.DuplicateAssignment));
     }
@@ -1911,18 +1911,18 @@ public class CareTaskEntityTests
         var task = CreateValidRoutineCareTask(orchardId, zone, season, stage);
 
         var tool = InventoryItem.CreateReusableTool(orchardId, "Keo", Guid.NewGuid()).Value;
-        tool.RecordToolPurchase(5, 50000m, Now);
-        task.AddPlannedResource(tool, 2m, Now);
+        tool.RecordToolPurchase(5, 50000m, _now);
+        task.AddPlannedResource(tool, 2m, _now);
 
-        task.Start(Now);
-        task.ReportCompletion(Now.AddHours(2), [Guid.NewGuid()], "Done");
+        task.Start(_now);
+        task.ReportCompletion(_now.AddHours(2), [Guid.NewGuid()], "Done");
 
         var verifications = new List<TaskResourceVerificationInput>
         {
             TaskResourceVerificationInput.ForTool(tool, returnedQuantity: -1m, damagedQuantity: 0m, lostQuantity: 0m)
         };
 
-        var result = task.Verify(ownerUserId, ownerUserId, Now.AddHours(3), verifications);
+        var result = task.Verify(ownerUserId, ownerUserId, _now.AddHours(3), verifications);
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.EqualTo(CareTaskErrors.InvalidResourceQuantity));
     }
@@ -1932,11 +1932,11 @@ public class CareTaskEntityTests
     {
         var (orchardId, zone, season, stage) = CreateValidRoutineContext();
         var task = CreateValidRoutineCareTask(orchardId, zone, season, stage);
-        task.Start(Now);
-        task.ReportCompletion(Now.AddHours(2), [Guid.NewGuid()], "Done");
+        task.Start(_now);
+        task.ReportCompletion(_now.AddHours(2), [Guid.NewGuid()], "Done");
         // Status is Completed
 
-        var result = task.Cancel("Huy sau khi xong", Now.AddHours(3), null);
+        var result = task.Cancel("Huy sau khi xong", _now.AddHours(3), null);
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.EqualTo(CareTaskErrors.InvalidStatusTransition));
     }
@@ -1947,7 +1947,7 @@ public class CareTaskEntityTests
         var (orchardId, zone, season, stage) = CreateValidRoutineContext();
         var task = CreateValidRoutineCareTask(orchardId, zone, season, stage);
 
-        var result = task.Cancel("   ", Now, null);
+        var result = task.Cancel("   ", _now, null);
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.EqualTo(CareTaskErrors.CancellationReasonRequired));
     }
@@ -1960,7 +1960,7 @@ public class CareTaskEntityTests
 
         var foreignItem = InventoryItem.CreateConsumableMaterial(Guid.NewGuid(), "Vat tu ngoai", Guid.NewGuid()).Value;
 
-        var result = task.Cancel("Huy do troi mua", Now, [foreignItem]);
+        var result = task.Cancel("Huy do troi mua", _now, [foreignItem]);
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.EqualTo(CareTaskErrors.CrossOrchardTarget));
     }
@@ -1973,7 +1973,7 @@ public class CareTaskEntityTests
 
         var item = InventoryItem.CreateConsumableMaterial(orchardId, "Phan NPK", Guid.NewGuid()).Value;
 
-        var result = task.Cancel("Huy do troi mua", Now, [item, item]);
+        var result = task.Cancel("Huy do troi mua", _now, [item, item]);
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.EqualTo(CareTaskErrors.DuplicateAssignment));
     }
@@ -1985,13 +1985,13 @@ public class CareTaskEntityTests
         var task = CreateValidRoutineCareTask(orchardId, zone, season, stage);
 
         // Case A: null inventory item
-        var nullResult = task.AddPlannedResource(null!, 10m, Now);
+        var nullResult = task.AddPlannedResource(null!, 10m, _now);
         Assert.That(nullResult.IsFailure, Is.True);
         Assert.That(nullResult.Error, Is.EqualTo(CareTaskErrors.CrossOrchardTarget));
 
         // Case B: foreign orchard item
         var foreignItem = InventoryItem.CreateConsumableMaterial(Guid.NewGuid(), "Vat tu ngoai", Guid.NewGuid()).Value;
-        var foreignResult = task.AddPlannedResource(foreignItem, 10m, Now);
+        var foreignResult = task.AddPlannedResource(foreignItem, 10m, _now);
         Assert.That(foreignResult.IsFailure, Is.True);
         Assert.That(foreignResult.Error, Is.EqualTo(CareTaskErrors.CrossOrchardTarget));
         Assert.That(task.Resources, Is.Empty);
@@ -2004,12 +2004,12 @@ public class CareTaskEntityTests
         var task = CreateValidRoutineCareTask(orchardId, zone, season, stage);
 
         var item = InventoryItem.CreateConsumableMaterial(orchardId, "Phan NPK", Guid.NewGuid()).Value;
-        item.RecordStockReceipt(50m, 10000m, Now);
+        item.RecordStockReceipt(50m, 10000m, _now);
 
-        var firstAdd = task.AddPlannedResource(item, 5m, Now);
+        var firstAdd = task.AddPlannedResource(item, 5m, _now);
         Assert.That(firstAdd.IsSuccess, Is.True);
 
-        var dupAdd = task.AddPlannedResource(item, 5m, Now);
+        var dupAdd = task.AddPlannedResource(item, 5m, _now);
         Assert.That(dupAdd.IsFailure, Is.True);
         Assert.That(dupAdd.Error, Is.EqualTo(CareTaskErrors.DuplicateAssignment));
         Assert.That(task.Resources, Has.Count.EqualTo(1));
@@ -2022,13 +2022,13 @@ public class CareTaskEntityTests
         var task = CreateValidRoutineCareTask(orchardId, zone, season, stage);
 
         var item = InventoryItem.CreateConsumableMaterial(orchardId, "Phan NPK", Guid.NewGuid()).Value;
-        item.RecordStockReceipt(50m, 10000m, Now);
-        task.AddPlannedResource(item, 5m, Now);
+        item.RecordStockReceipt(50m, 10000m, _now);
+        task.AddPlannedResource(item, 5m, _now);
 
-        task.Start(Now);
+        task.Start(_now);
         Assert.That(task.Status, Is.EqualTo(CareTaskStatus.InProgress));
 
-        var result = task.UpdatePlannedResourceQuantity(item, 10m, Now);
+        var result = task.UpdatePlannedResourceQuantity(item, 10m, _now);
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.EqualTo(CareTaskErrors.DetailsLockedAfterStart));
     }
@@ -2041,10 +2041,10 @@ public class CareTaskEntityTests
         var task = CreateValidRoutineCareTask(orchardId, zone, season, stage);
 
         var item = InventoryItem.CreateConsumableMaterial(orchardId, "Phan NPK", Guid.NewGuid()).Value;
-        item.RecordStockReceipt(50m, 10000m, Now);
-        task.AddPlannedResource(item, 5m, Now);
+        item.RecordStockReceipt(50m, 10000m, _now);
+        task.AddPlannedResource(item, 5m, _now);
 
-        var result = task.UpdatePlannedResourceQuantity(item, invalidQuantity, Now);
+        var result = task.UpdatePlannedResourceQuantity(item, invalidQuantity, _now);
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.EqualTo(CareTaskErrors.InvalidResourceQuantity));
     }
@@ -2056,11 +2056,11 @@ public class CareTaskEntityTests
         var task = CreateValidRoutineCareTask(orchardId, zone, season, stage);
 
         var item = InventoryItem.CreateConsumableMaterial(orchardId, "Phan NPK", Guid.NewGuid()).Value;
-        item.RecordStockReceipt(50m, 10000m, Now);
-        task.AddPlannedResource(item, 5m, Now);
+        item.RecordStockReceipt(50m, 10000m, _now);
+        task.AddPlannedResource(item, 5m, _now);
 
         var foreignItem = InventoryItem.CreateConsumableMaterial(Guid.NewGuid(), "Vat tu ngoai", Guid.NewGuid()).Value;
-        var foreignResult = task.RemovePlannedResource(foreignItem, Now);
+        var foreignResult = task.RemovePlannedResource(foreignItem, _now);
         Assert.That(foreignResult.IsFailure, Is.True);
         Assert.That(foreignResult.Error, Is.EqualTo(CareTaskErrors.CrossOrchardTarget));
         Assert.That(task.Resources, Has.Count.EqualTo(1));
@@ -2073,13 +2073,13 @@ public class CareTaskEntityTests
         var task = CreateValidRoutineCareTask(orchardId, zone, season, stage);
 
         var material = InventoryItem.CreateConsumableMaterial(orchardId, "Phan NPK", Guid.NewGuid()).Value;
-        material.RecordStockReceipt(50m, 10000m, Now);
-        task.AddPlannedResource(material, 10m, Now);
+        material.RecordStockReceipt(50m, 10000m, _now);
+        task.AddPlannedResource(material, 10m, _now);
 
         Assert.That(material.ReservedQuantity, Is.EqualTo(10m));
         Assert.That(task.Resources, Has.Count.EqualTo(1));
 
-        var removeResult = task.RemovePlannedResource(material, Now);
+        var removeResult = task.RemovePlannedResource(material, _now);
         Assert.That(removeResult.IsSuccess, Is.True);
 
         Assert.That(material.ReservedQuantity, Is.EqualTo(0m));
@@ -2093,13 +2093,13 @@ public class CareTaskEntityTests
         var task = CreateValidRoutineCareTask(orchardId, zone, season, stage);
 
         var item = InventoryItem.CreateConsumableMaterial(orchardId, "Phan NPK", Guid.NewGuid()).Value;
-        var receiptResult = item.RecordStockReceipt(50m, 10000m, Now);
+        var receiptResult = item.RecordStockReceipt(50m, 10000m, _now);
         Assert.That(receiptResult.IsSuccess, Is.True);
 
-        var addResult = task.AddPlannedResource(item, 5m, Now);
+        var addResult = task.AddPlannedResource(item, 5m, _now);
         Assert.That(addResult.IsSuccess, Is.True);
 
-        var startResult = task.Start(Now);
+        var startResult = task.Start(_now);
         Assert.That(startResult.IsSuccess, Is.True);
         Assert.That(task.Status, Is.EqualTo(CareTaskStatus.InProgress));
 
@@ -2109,7 +2109,7 @@ public class CareTaskEntityTests
         Assert.That(assigned.ReservedQuantity, Is.EqualTo(5m));
         Assert.That(item.ReservedQuantity, Is.EqualTo(5m));
 
-        var result = task.RemovePlannedResource(item, Now);
+        var result = task.RemovePlannedResource(item, _now);
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.EqualTo(CareTaskErrors.DetailsLockedAfterStart));
         Assert.That(task.Resources, Has.Count.EqualTo(1));
@@ -2129,14 +2129,14 @@ public class CareTaskEntityTests
         var task = CreateValidRoutineCareTask(orchardId, zone, season, stage);
 
         var assignedItem = InventoryItem.CreateConsumableMaterial(orchardId, "Phan NPK", Guid.NewGuid()).Value;
-        var receiptResult = assignedItem.RecordStockReceipt(50m, 10000m, Now);
+        var receiptResult = assignedItem.RecordStockReceipt(50m, 10000m, _now);
         Assert.That(receiptResult.IsSuccess, Is.True);
 
-        var addResult = task.AddPlannedResource(assignedItem, 5m, Now);
+        var addResult = task.AddPlannedResource(assignedItem, 5m, _now);
         Assert.That(addResult.IsSuccess, Is.True);
 
         var unassignedItem = InventoryItem.CreateConsumableMaterial(orchardId, "Phan Kali", Guid.NewGuid()).Value;
-        var unassignedReceiptResult = unassignedItem.RecordStockReceipt(50m, 10000m, Now);
+        var unassignedReceiptResult = unassignedItem.RecordStockReceipt(50m, 10000m, _now);
         Assert.That(unassignedReceiptResult.IsSuccess, Is.True);
 
         var assigned = task.Resources.Single();
@@ -2146,7 +2146,7 @@ public class CareTaskEntityTests
         Assert.That(assignedItem.ReservedQuantity, Is.EqualTo(5m));
         Assert.That(unassignedItem.ReservedQuantity, Is.EqualTo(0m));
 
-        var result = task.RemovePlannedResource(unassignedItem, Now);
+        var result = task.RemovePlannedResource(unassignedItem, _now);
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.EqualTo(CareTaskErrors.NotFound(task.Id)));
         Assert.That(task.Resources, Has.Count.EqualTo(1));
@@ -2167,14 +2167,14 @@ public class CareTaskEntityTests
         var task = CreateValidRoutineCareTask(orchardId, zone, season, stage);
 
         var assignedItem = InventoryItem.CreateConsumableMaterial(orchardId, "Phan NPK", Guid.NewGuid()).Value;
-        var receiptResult = assignedItem.RecordStockReceipt(50m, 10000m, Now);
+        var receiptResult = assignedItem.RecordStockReceipt(50m, 10000m, _now);
         Assert.That(receiptResult.IsSuccess, Is.True);
 
-        var addResult = task.AddPlannedResource(assignedItem, 5m, Now);
+        var addResult = task.AddPlannedResource(assignedItem, 5m, _now);
         Assert.That(addResult.IsSuccess, Is.True);
 
         var unassignedItem = InventoryItem.CreateConsumableMaterial(orchardId, "Phan Kali", Guid.NewGuid()).Value;
-        var unassignedReceiptResult = unassignedItem.RecordStockReceipt(50m, 10000m, Now);
+        var unassignedReceiptResult = unassignedItem.RecordStockReceipt(50m, 10000m, _now);
         Assert.That(unassignedReceiptResult.IsSuccess, Is.True);
 
         var assigned = task.Resources.Single();
@@ -2184,7 +2184,7 @@ public class CareTaskEntityTests
         Assert.That(assignedItem.ReservedQuantity, Is.EqualTo(5m));
         Assert.That(unassignedItem.ReservedQuantity, Is.EqualTo(0m));
 
-        var result = task.UpdatePlannedResourceQuantity(unassignedItem, 10m, Now);
+        var result = task.UpdatePlannedResourceQuantity(unassignedItem, 10m, _now);
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.EqualTo(CareTaskErrors.NotFound(task.Id)));
         Assert.That(task.Resources, Has.Count.EqualTo(1));
@@ -2204,16 +2204,16 @@ public class CareTaskEntityTests
         var (orchardId, zone, season, stage) = CreateValidRoutineContext();
         var task = CreateValidRoutineCareTask(orchardId, zone, season, stage);
 
-        var firstStart = task.Start(Now);
+        var firstStart = task.Start(_now);
         Assert.That(firstStart.IsSuccess, Is.True);
         Assert.That(task.Status, Is.EqualTo(CareTaskStatus.InProgress));
-        Assert.That(task.StartedAt, Is.EqualTo(Now));
+        Assert.That(task.StartedAt, Is.EqualTo(_now));
 
-        var secondStart = task.Start(Now.AddMinutes(10));
+        var secondStart = task.Start(_now.AddMinutes(10));
         Assert.That(secondStart.IsFailure, Is.True);
         Assert.That(secondStart.Error, Is.EqualTo(CareTaskErrors.InvalidStatusTransition));
         Assert.That(task.Status, Is.EqualTo(CareTaskStatus.InProgress));
-        Assert.That(task.StartedAt, Is.EqualTo(Now));
+        Assert.That(task.StartedAt, Is.EqualTo(_now));
     }
 }
 

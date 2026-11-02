@@ -9,12 +9,12 @@ namespace HQSCare.Domain.UnitTests.Entities;
 [TestFixture]
 public class InspectionResultEntityTests
 {
-    private static readonly DateOnly Today = new(2026, 10, 25);
-    private static readonly GeometryFactory GeometryFactory = new(new PrecisionModel(), 4326);
+    private static readonly DateOnly _today = new(2026, 10, 25);
+    private static readonly GeometryFactory _geometryFactory = new(new PrecisionModel(), 4326);
 
     private static Polygon CreatePolygon(double x1, double y1, double x2, double y2)
     {
-        return GeometryFactory.CreatePolygon([
+        return _geometryFactory.CreatePolygon([
             new Coordinate(x1, y1),
             new Coordinate(x2, y1),
             new Coordinate(x2, y2),
@@ -32,10 +32,10 @@ public class InspectionResultEntityTests
 
         var result = InspectionResult.Create(
             orchardId,
-            Today,
+            _today,
             InspectionScope.Zone,
             InspectionOutcome.NoAbnormality,
-            todayInVietnam: Today,
+            todayInVietnam: _today,
             targetZoneId: zone.Id,
             targetZone: zone,
             notes: "Kiem tra dinh ky vuon");
@@ -47,7 +47,7 @@ public class InspectionResultEntityTests
         {
             Assert.That(inspection.Id, Is.Not.EqualTo(Guid.Empty));
             Assert.That(inspection.MemberOrchardId, Is.EqualTo(orchardId));
-            Assert.That(inspection.InspectionDate, Is.EqualTo(Today));
+            Assert.That(inspection.InspectionDate, Is.EqualTo(_today));
             Assert.That(inspection.Scope, Is.EqualTo(InspectionScope.Zone));
             Assert.That(inspection.TargetZoneId, Is.EqualTo(zone.Id));
             Assert.That(inspection.TargetRowId, Is.Null);
@@ -65,10 +65,10 @@ public class InspectionResultEntityTests
 
         var result = InspectionResult.Create(
             orchardId,
-            Today.AddDays(1),
+            _today.AddDays(1),
             InspectionScope.Zone,
             InspectionOutcome.NoAbnormality,
-            todayInVietnam: Today,
+            todayInVietnam: _today,
             targetZoneId: zoneId);
 
         Assert.That(result.IsFailure, Is.True);
@@ -85,20 +85,20 @@ public class InspectionResultEntityTests
         // Zone scope without targetZoneId
         var noTarget = InspectionResult.Create(
             orchardId,
-            Today,
+            _today,
             InspectionScope.Zone,
             InspectionOutcome.NoAbnormality,
-            todayInVietnam: Today);
+            todayInVietnam: _today);
         Assert.That(noTarget.IsFailure, Is.True);
         Assert.That(noTarget.Error, Is.EqualTo(InspectionResultErrors.InvalidScope));
 
         // Zone scope with both ZoneId and RowId
         var multipleTargets = InspectionResult.Create(
             orchardId,
-            Today,
+            _today,
             InspectionScope.Zone,
             InspectionOutcome.NoAbnormality,
-            todayInVietnam: Today,
+            todayInVietnam: _today,
             targetZoneId: zoneId,
             targetRowId: rowId);
         Assert.That(multipleTargets.IsFailure, Is.True);
@@ -114,10 +114,10 @@ public class InspectionResultEntityTests
 
         var result = InspectionResult.Create(
             orchardA,
-            Today,
+            _today,
             InspectionScope.Zone,
             InspectionOutcome.AbnormalityFound,
-            todayInVietnam: Today,
+            todayInVietnam: _today,
             targetZoneId: zoneB.Id,
             targetZone: zoneB);
 

@@ -8,7 +8,7 @@ namespace HQSCare.Domain.UnitTests.Entities;
 [TestFixture]
 public class PlantEntityTests
 {
-    private static readonly DateOnly Today = new(2026, 10, 22);
+    private static readonly DateOnly _today = new(2026, 10, 22);
 
     [Test]
     public void Plant_Create_WithValidParameters_ShouldInitializeActivePlant()
@@ -17,7 +17,7 @@ public class PlantEntityTests
         var varietyId = Guid.NewGuid();
         var plantingDate = new DateOnly(2026, 10, 15);
 
-        var result = Plant.Create(positionId, varietyId, plantingDate, Today, "Planting notes");
+        var result = Plant.Create(positionId, varietyId, plantingDate, _today, "Planting notes");
 
         Assert.Multiple(() =>
         {
@@ -40,9 +40,9 @@ public class PlantEntityTests
     {
         var positionId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
-        var futureDate = Today.AddDays(1);
+        var futureDate = _today.AddDays(1);
 
-        var result = Plant.Create(positionId, varietyId, futureDate, Today);
+        var result = Plant.Create(positionId, varietyId, futureDate, _today);
 
         Assert.Multiple(() =>
         {
@@ -65,7 +65,7 @@ public class PlantEntityTests
             plantingDate,
             PlantLifecycleStatus.Dead,
             effectiveDate,
-            Today,
+            _today,
             "Root disease");
 
         Assert.Multiple(() =>
@@ -89,17 +89,17 @@ public class PlantEntityTests
         // Invariant 1: PlantingDate <= today
         var fail1 = Plant.CreateHistorical(
             positionId, varietyId,
-            Today.AddDays(1), PlantLifecycleStatus.Active, Today.AddDays(1), Today);
+            _today.AddDays(1), PlantLifecycleStatus.Active, _today.AddDays(1), _today);
 
         // Invariant 2: PlantingDate <= StatusEffectiveDate
         var fail2 = Plant.CreateHistorical(
             positionId, varietyId,
-            new DateOnly(2026, 5, 10), PlantLifecycleStatus.Dead, new DateOnly(2026, 5, 1), Today, "Died early");
+            new DateOnly(2026, 5, 10), PlantLifecycleStatus.Dead, new DateOnly(2026, 5, 1), _today, "Died early");
 
         // Invariant 3: StatusEffectiveDate <= today
         var fail3 = Plant.CreateHistorical(
             positionId, varietyId,
-            new DateOnly(2026, 5, 1), PlantLifecycleStatus.Dead, Today.AddDays(2), Today, "Future death");
+            new DateOnly(2026, 5, 1), PlantLifecycleStatus.Dead, _today.AddDays(2), _today, "Future death");
 
         Assert.Multiple(() =>
         {
@@ -121,9 +121,9 @@ public class PlantEntityTests
         var varietyId = Guid.NewGuid();
         var date = new DateOnly(2026, 5, 1);
 
-        var failDead = Plant.CreateHistorical(positionId, varietyId, date, PlantLifecycleStatus.Dead, date, Today, null);
-        var failRemoved = Plant.CreateHistorical(positionId, varietyId, date, PlantLifecycleStatus.Removed, date, Today, "   ");
-        var failEnded = Plant.CreateHistorical(positionId, varietyId, date, PlantLifecycleStatus.Ended, date, Today, "");
+        var failDead = Plant.CreateHistorical(positionId, varietyId, date, PlantLifecycleStatus.Dead, date, _today, null);
+        var failRemoved = Plant.CreateHistorical(positionId, varietyId, date, PlantLifecycleStatus.Removed, date, _today, "   ");
+        var failEnded = Plant.CreateHistorical(positionId, varietyId, date, PlantLifecycleStatus.Ended, date, _today, "");
 
         Assert.Multiple(() =>
         {
@@ -139,10 +139,10 @@ public class PlantEntityTests
     [Test]
     public void Plant_EndPlant_FromActive_ShouldSucceedAndBecomeTerminal()
     {
-        var plant = Plant.Create(Guid.NewGuid(), Guid.NewGuid(), new DateOnly(2026, 1, 1), Today).Value;
+        var plant = Plant.Create(Guid.NewGuid(), Guid.NewGuid(), new DateOnly(2026, 1, 1), _today).Value;
         var endDate = new DateOnly(2026, 6, 1);
 
-        var result = plant.EndPlant(PlantLifecycleStatus.Removed, endDate, "Replaced for low yield", Today);
+        var result = plant.EndPlant(PlantLifecycleStatus.Removed, endDate, "Replaced for low yield", _today);
 
         Assert.Multiple(() =>
         {
@@ -154,7 +154,7 @@ public class PlantEntityTests
         });
 
         // Terminal plant cannot be ended again
-        var secondEnd = plant.EndPlant(PlantLifecycleStatus.Dead, Today, "Died later", Today);
+        var secondEnd = plant.EndPlant(PlantLifecycleStatus.Dead, _today, "Died later", _today);
         Assert.Multiple(() =>
         {
             Assert.That(secondEnd.IsFailure, Is.True);
@@ -165,7 +165,7 @@ public class PlantEntityTests
     [Test]
     public void Plant_ReplacePlant_Branch1_ActiveOldPlant_ShouldEndOldPlantAndCreateNewPlant()
     {
-        var oldPlant = Plant.Create(Guid.NewGuid(), Guid.NewGuid(), new DateOnly(2025, 1, 1), Today).Value;
+        var oldPlant = Plant.Create(Guid.NewGuid(), Guid.NewGuid(), new DateOnly(2025, 1, 1), _today).Value;
         var newVarietyId = Guid.NewGuid();
         var replaceDate = new DateOnly(2026, 5, 1);
 
@@ -173,7 +173,7 @@ public class PlantEntityTests
             oldPlant,
             newVarietyId,
             replaceDate,
-            Today,
+            _today,
             PlantLifecycleStatus.Removed,
             "Replaced due to age",
             "New disease-resistant tree");
@@ -208,7 +208,7 @@ public class PlantEntityTests
             new DateOnly(2025, 1, 1),
             PlantLifecycleStatus.Dead,
             oldEndDate,
-            Today,
+            _today,
             "Severe drought").Value;
 
         var newVarietyId = Guid.NewGuid();
@@ -218,7 +218,7 @@ public class PlantEntityTests
             oldPlant,
             newVarietyId,
             replaceDate,
-            Today,
+            _today,
             newPlantNotes: "Replanting dead tree");
 
         Assert.Multiple(() =>
@@ -250,12 +250,12 @@ public class PlantEntityTests
             new DateOnly(2025, 1, 1),
             PlantLifecycleStatus.Dead,
             oldEndDate,
-            Today,
+            _today,
             "Lightning").Value;
 
         var invalidReplaceDate = new DateOnly(2026, 5, 1); // before old plant ended!
 
-        var result = Plant.ReplacePlant(oldPlant, Guid.NewGuid(), invalidReplaceDate, Today);
+        var result = Plant.ReplacePlant(oldPlant, Guid.NewGuid(), invalidReplaceDate, _today);
 
         Assert.Multiple(() =>
         {
@@ -273,7 +273,7 @@ public class PlantEntityTests
 
         // 1. CreateHistorical with undefined enum status must fail
         var failUndefinedHistorical = Plant.CreateHistorical(
-            positionId, varietyId, date, (PlantLifecycleStatus)99, date, Today, "Invalid enum");
+            positionId, varietyId, date, (PlantLifecycleStatus)99, date, _today, "Invalid enum");
         Assert.Multiple(() =>
         {
             Assert.That(failUndefinedHistorical.IsFailure, Is.True);
@@ -281,8 +281,8 @@ public class PlantEntityTests
         });
 
         // 2. EndPlant with undefined enum status must fail
-        var activePlant1 = Plant.Create(positionId, varietyId, date, Today).Value;
-        var failUndefinedEnd = activePlant1.EndPlant((PlantLifecycleStatus)99, date, "Invalid terminal", Today);
+        var activePlant1 = Plant.Create(positionId, varietyId, date, _today).Value;
+        var failUndefinedEnd = activePlant1.EndPlant((PlantLifecycleStatus)99, date, "Invalid terminal", _today);
         Assert.Multiple(() =>
         {
             Assert.That(failUndefinedEnd.IsFailure, Is.True);
@@ -290,8 +290,8 @@ public class PlantEntityTests
         });
 
         // 3. EndPlant with Active status must fail
-        var activePlant2 = Plant.Create(positionId, varietyId, date, Today).Value;
-        var failActiveEnd = activePlant2.EndPlant(PlantLifecycleStatus.Active, date, "Active status", Today);
+        var activePlant2 = Plant.Create(positionId, varietyId, date, _today).Value;
+        var failActiveEnd = activePlant2.EndPlant(PlantLifecycleStatus.Active, date, "Active status", _today);
         Assert.Multiple(() =>
         {
             Assert.That(failActiveEnd.IsFailure, Is.True);
@@ -299,8 +299,8 @@ public class PlantEntityTests
         });
 
         // 4. Standalone EndPlant permits Dead
-        var activePlant3 = Plant.Create(positionId, varietyId, date, Today).Value;
-        var successDeadEnd = activePlant3.EndPlant(PlantLifecycleStatus.Dead, date, "Severe frost kill", Today);
+        var activePlant3 = Plant.Create(positionId, varietyId, date, _today).Value;
+        var successDeadEnd = activePlant3.EndPlant(PlantLifecycleStatus.Dead, date, "Severe frost kill", _today);
         Assert.Multiple(() =>
         {
             Assert.That(successDeadEnd.IsSuccess, Is.True);
@@ -308,12 +308,12 @@ public class PlantEntityTests
         });
 
         // 5. ReplacePlant Branch 1 (Active old plant) rejects Dead
-        var activeOldPlant = Plant.Create(positionId, varietyId, new DateOnly(2025, 1, 1), Today).Value;
+        var activeOldPlant = Plant.Create(positionId, varietyId, new DateOnly(2025, 1, 1), _today).Value;
         var failReplaceDead = Plant.ReplacePlant(
             activeOldPlant,
             Guid.NewGuid(),
             date,
-            Today,
+            _today,
             oldPlantTerminalStatus: PlantLifecycleStatus.Dead,
             oldPlantStatusReason: "Trying to mark dead on replace");
         Assert.Multiple(() =>
@@ -323,12 +323,12 @@ public class PlantEntityTests
         });
 
         // 6. ReplacePlant Branch 1 permits Ended
-        var activeOldPlant2 = Plant.Create(positionId, varietyId, new DateOnly(2025, 1, 1), Today).Value;
+        var activeOldPlant2 = Plant.Create(positionId, varietyId, new DateOnly(2025, 1, 1), _today).Value;
         var successReplaceEnded = Plant.ReplacePlant(
             activeOldPlant2,
             Guid.NewGuid(),
             date,
-            Today,
+            _today,
             oldPlantTerminalStatus: PlantLifecycleStatus.Ended,
             oldPlantStatusReason: "Cycle ended normally");
         Assert.Multiple(() =>
@@ -359,72 +359,72 @@ public class PlantEntityTests
         }
 
         // Scenario A: Invalid varietyId throws ArgumentException
-        var oldPlantA = Plant.Create(positionId, varietyId, originalPlantingDate, Today).Value;
+        var oldPlantA = Plant.Create(positionId, varietyId, originalPlantingDate, _today).Value;
         Assert.Throws<ArgumentException>(() => Plant.ReplacePlant(
             oldPlantA,
             Guid.Empty,
             replaceDate,
-            Today,
+            _today,
             PlantLifecycleStatus.Removed,
             "Valid reason"));
         AssertOldPlantUntouched(oldPlantA, originalPlantingDate);
 
         // Scenario B: Excessive newPlantNotes throws ArgumentException
-        var oldPlantB = Plant.Create(positionId, varietyId, originalPlantingDate, Today).Value;
+        var oldPlantB = Plant.Create(positionId, varietyId, originalPlantingDate, _today).Value;
         var longNotes = new string('x', 501);
         Assert.Throws<ArgumentException>(() => Plant.ReplacePlant(
             oldPlantB,
             varietyId,
             replaceDate,
-            Today,
+            _today,
             PlantLifecycleStatus.Removed,
             "Valid reason",
             newPlantNotes: longNotes));
         AssertOldPlantUntouched(oldPlantB, originalPlantingDate);
 
         // Scenario C: Future newPlantingDate fails Result
-        var oldPlantC = Plant.Create(positionId, varietyId, originalPlantingDate, Today).Value;
+        var oldPlantC = Plant.Create(positionId, varietyId, originalPlantingDate, _today).Value;
         var failFuture = Plant.ReplacePlant(
             oldPlantC,
             varietyId,
-            Today.AddDays(5),
-            Today,
+            _today.AddDays(5),
+            _today,
             PlantLifecycleStatus.Removed,
             "Valid reason");
         Assert.That(failFuture.IsFailure, Is.True);
         AssertOldPlantUntouched(oldPlantC, originalPlantingDate);
 
         // Scenario D: Dead status in Branch 1 fails Result
-        var oldPlantD = Plant.Create(positionId, varietyId, originalPlantingDate, Today).Value;
+        var oldPlantD = Plant.Create(positionId, varietyId, originalPlantingDate, _today).Value;
         var failDead = Plant.ReplacePlant(
             oldPlantD,
             varietyId,
             replaceDate,
-            Today,
+            _today,
             PlantLifecycleStatus.Dead,
             "Dead not allowed on active replace");
         Assert.That(failDead.IsFailure, Is.True);
         AssertOldPlantUntouched(oldPlantD, originalPlantingDate);
 
         // Scenario E: Missing reason in Branch 1 fails Result
-        var oldPlantE = Plant.Create(positionId, varietyId, originalPlantingDate, Today).Value;
+        var oldPlantE = Plant.Create(positionId, varietyId, originalPlantingDate, _today).Value;
         var failNoReason = Plant.ReplacePlant(
             oldPlantE,
             varietyId,
             replaceDate,
-            Today,
+            _today,
             PlantLifecycleStatus.Removed,
             "   ");
         Assert.That(failNoReason.IsFailure, Is.True);
         AssertOldPlantUntouched(oldPlantE, originalPlantingDate);
 
         // Scenario F: newPlantingDate before old plant planting date fails Result
-        var oldPlantF = Plant.Create(positionId, varietyId, originalPlantingDate, Today).Value;
+        var oldPlantF = Plant.Create(positionId, varietyId, originalPlantingDate, _today).Value;
         var failDateBefore = Plant.ReplacePlant(
             oldPlantF,
             varietyId,
             originalPlantingDate.AddDays(-10),
-            Today,
+            _today,
             PlantLifecycleStatus.Removed,
             "Valid reason");
         Assert.That(failDateBefore.IsFailure, Is.True);
@@ -439,21 +439,21 @@ public class PlantEntityTests
         var date = new DateOnly(2026, 5, 1);
 
         // 1. Plant.Create always sets ReplacesPlantId to null
-        var plantCreate = Plant.Create(positionA, varietyId, date, Today).Value;
+        var plantCreate = Plant.Create(positionA, varietyId, date, _today).Value;
         Assert.That(plantCreate.ReplacesPlantId, Is.Null);
 
         // 2. Plant.CreateHistorical always sets ReplacesPlantId to null
         var plantHistorical = Plant.CreateHistorical(
-            positionA, varietyId, date, PlantLifecycleStatus.Active, date, Today).Value;
+            positionA, varietyId, date, PlantLifecycleStatus.Active, date, _today).Value;
         Assert.That(plantHistorical.ReplacesPlantId, Is.Null);
 
         // 3. Replacement link is exclusively established through ReplacePlant with position and date invariants
-        var oldPlant = Plant.Create(positionA, varietyId, new DateOnly(2025, 1, 1), Today).Value;
+        var oldPlant = Plant.Create(positionA, varietyId, new DateOnly(2025, 1, 1), _today).Value;
         var replaceResult = Plant.ReplacePlant(
             oldPlant,
             varietyId,
             date,
-            Today,
+            _today,
             PlantLifecycleStatus.Removed,
             "Normal replacement");
 

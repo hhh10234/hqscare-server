@@ -9,7 +9,7 @@ namespace HQSCare.Domain.UnitTests.Entities;
 [TestFixture]
 public class VarietyLifecycleEntityTests
 {
-    private static readonly DateOnly Today = new(2026, 10, 23);
+    private static readonly DateOnly _today = new(2026, 10, 23);
 
     [Test]
     public void Create_WithValidParameters_ShouldSucceed()
@@ -17,13 +17,13 @@ public class VarietyLifecycleEntityTests
         var orchardId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
 
-        var result = VarietyLifecycle.Create(orchardId, varietyId, Today, version: 1);
+        var result = VarietyLifecycle.Create(orchardId, varietyId, _today, version: 1);
 
         Assert.That(result.IsSuccess, Is.True);
         Assert.That(result.Value.MemberOrchardId, Is.EqualTo(orchardId));
         Assert.That(result.Value.VarietyId, Is.EqualTo(varietyId));
         Assert.That(result.Value.Version, Is.EqualTo(1));
-        Assert.That(result.Value.EffectiveDate, Is.EqualTo(Today));
+        Assert.That(result.Value.EffectiveDate, Is.EqualTo(_today));
         Assert.That(result.Value.IsCurrent, Is.True);
         Assert.That(result.Value.Stages, Is.Empty);
     }
@@ -34,11 +34,11 @@ public class VarietyLifecycleEntityTests
         var orchardId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
 
-        var zeroResult = VarietyLifecycle.Create(orchardId, varietyId, Today, version: 0);
+        var zeroResult = VarietyLifecycle.Create(orchardId, varietyId, _today, version: 0);
         Assert.That(zeroResult.IsFailure, Is.True);
         Assert.That(zeroResult.Error, Is.EqualTo(VarietyLifecycleErrors.InvalidVersion));
 
-        var negativeResult = VarietyLifecycle.Create(orchardId, varietyId, Today, version: -1);
+        var negativeResult = VarietyLifecycle.Create(orchardId, varietyId, _today, version: -1);
         Assert.That(negativeResult.IsFailure, Is.True);
         Assert.That(negativeResult.Error, Is.EqualTo(VarietyLifecycleErrors.InvalidVersion));
     }
@@ -46,7 +46,7 @@ public class VarietyLifecycleEntityTests
     [Test]
     public void AddLifecycleStage_WithValidStage_ShouldSucceed()
     {
-        var lifecycle = VarietyLifecycle.Create(Guid.NewGuid(), Guid.NewGuid(), Today, 1).Value;
+        var lifecycle = VarietyLifecycle.Create(Guid.NewGuid(), Guid.NewGuid(), _today, 1).Value;
 
         var stageResult = lifecycle.AddLifecycleStage(1, "Kiến thiết cơ bản", "Hướng dẫn chăm sóc năm đầu");
 
@@ -60,7 +60,7 @@ public class VarietyLifecycleEntityTests
     [Test]
     public void AddLifecycleStage_WithDuplicateStageOrder_ShouldReturnDuplicateStageOrderError()
     {
-        var lifecycle = VarietyLifecycle.Create(Guid.NewGuid(), Guid.NewGuid(), Today, 1).Value;
+        var lifecycle = VarietyLifecycle.Create(Guid.NewGuid(), Guid.NewGuid(), _today, 1).Value;
         lifecycle.AddLifecycleStage(1, "Giai đoạn 1");
 
         var duplicateResult = lifecycle.AddLifecycleStage(1, "Giai đoạn 1 trùng lặp");
@@ -72,7 +72,7 @@ public class VarietyLifecycleEntityTests
     [Test]
     public void AddLifecycleStage_WithInvalidStageOrder_ShouldReturnInvalidStageOrderError()
     {
-        var lifecycle = VarietyLifecycle.Create(Guid.NewGuid(), Guid.NewGuid(), Today, 1).Value;
+        var lifecycle = VarietyLifecycle.Create(Guid.NewGuid(), Guid.NewGuid(), _today, 1).Value;
 
         var zeroResult = lifecycle.AddLifecycleStage(0, "Stage 0");
         Assert.That(zeroResult.IsFailure, Is.True);
@@ -86,7 +86,7 @@ public class VarietyLifecycleEntityTests
     [Test]
     public void AddLifecycleStage_WithEmptyStageName_ShouldReturnStageNameRequiredError()
     {
-        var lifecycle = VarietyLifecycle.Create(Guid.NewGuid(), Guid.NewGuid(), Today, 1).Value;
+        var lifecycle = VarietyLifecycle.Create(Guid.NewGuid(), Guid.NewGuid(), _today, 1).Value;
 
         var result = lifecycle.AddLifecycleStage(1, "   ");
 
@@ -97,7 +97,7 @@ public class VarietyLifecycleEntityTests
     [Test]
     public void SeasonalStage_AddCareAction_Recurring_WithValidInterval_ShouldSucceed()
     {
-        var lifecycle = VarietyLifecycle.Create(Guid.NewGuid(), Guid.NewGuid(), Today, 1).Value;
+        var lifecycle = VarietyLifecycle.Create(Guid.NewGuid(), Guid.NewGuid(), _today, 1).Value;
         var lifecycleStage = lifecycle.AddLifecycleStage(1, "Kinh doanh").Value;
         var seasonalStageResult = lifecycleStage.AddSeasonalStage(1, "Nuôi trái");
         Assert.That(seasonalStageResult.IsSuccess, Is.True);
@@ -122,7 +122,7 @@ public class VarietyLifecycleEntityTests
     [Test]
     public void SeasonalStage_AddCareAction_OneTime_WithValidMilestone_ShouldSucceed()
     {
-        var lifecycle = VarietyLifecycle.Create(Guid.NewGuid(), Guid.NewGuid(), Today, 1).Value;
+        var lifecycle = VarietyLifecycle.Create(Guid.NewGuid(), Guid.NewGuid(), _today, 1).Value;
         var lifecycleStage = lifecycle.AddLifecycleStage(1, "Kinh doanh").Value;
         var seasonalStage = lifecycleStage.AddSeasonalStage(1, "Nuôi trái").Value;
 
@@ -144,7 +144,7 @@ public class VarietyLifecycleEntityTests
     [Test]
     public void SeasonalStage_AddCareAction_Recurring_WithoutCycleInterval_ShouldReturnInvalidRecurrenceRule()
     {
-        var lifecycle = VarietyLifecycle.Create(Guid.NewGuid(), Guid.NewGuid(), Today, 1).Value;
+        var lifecycle = VarietyLifecycle.Create(Guid.NewGuid(), Guid.NewGuid(), _today, 1).Value;
         var lifecycleStage = lifecycle.AddLifecycleStage(1, "Kinh doanh").Value;
         var seasonalStage = lifecycleStage.AddSeasonalStage(1, "Nuôi trái").Value;
 
@@ -164,7 +164,7 @@ public class VarietyLifecycleEntityTests
     [Test]
     public void SeasonalStage_AddCareAction_OneTime_WithoutMilestone_ShouldReturnInvalidRecurrenceRule()
     {
-        var lifecycle = VarietyLifecycle.Create(Guid.NewGuid(), Guid.NewGuid(), Today, 1).Value;
+        var lifecycle = VarietyLifecycle.Create(Guid.NewGuid(), Guid.NewGuid(), _today, 1).Value;
         var lifecycleStage = lifecycle.AddLifecycleStage(1, "Kinh doanh").Value;
         var seasonalStage = lifecycleStage.AddSeasonalStage(1, "Nuôi trái").Value;
 
@@ -184,7 +184,7 @@ public class VarietyLifecycleEntityTests
     [Test]
     public void SeasonalStage_AddCareAction_WithNegativeQuantity_ShouldReturnInvalidDefaultQuantity()
     {
-        var lifecycle = VarietyLifecycle.Create(Guid.NewGuid(), Guid.NewGuid(), Today, 1).Value;
+        var lifecycle = VarietyLifecycle.Create(Guid.NewGuid(), Guid.NewGuid(), _today, 1).Value;
         var lifecycleStage = lifecycle.AddLifecycleStage(1, "Kinh doanh").Value;
         var seasonalStage = lifecycleStage.AddSeasonalStage(1, "Nuôi trái").Value;
 
@@ -204,9 +204,9 @@ public class VarietyLifecycleEntityTests
     [Test]
     public void CreateNewVersion_ShouldIncrementVersionAndDeactivatePrevious()
     {
-        var lifecycle = VarietyLifecycle.Create(Guid.NewGuid(), Guid.NewGuid(), Today, 1).Value;
+        var lifecycle = VarietyLifecycle.Create(Guid.NewGuid(), Guid.NewGuid(), _today, 1).Value;
 
-        var nextVersionDate = Today.AddDays(30);
+        var nextVersionDate = _today.AddDays(30);
         var nextVersionResult = lifecycle.CreateNewVersion(nextVersionDate);
 
         Assert.That(nextVersionResult.IsSuccess, Is.True);
@@ -225,13 +225,13 @@ public class VarietyLifecycleEntityTests
         var unitId = Guid.NewGuid();
         var item = InventoryItem.CreateReusableTool(orchardId, "Dụng cụ tưới", unitId).Value;
 
-        var v1 = VarietyLifecycle.Create(orchardId, varietyId, Today, 1).Value;
+        var v1 = VarietyLifecycle.Create(orchardId, varietyId, _today, 1).Value;
         var stage1 = v1.AddLifecycleStage(1, "Kiến thiết cơ bản", "Guidance 1").Value;
         var sstage1 = stage1.AddSeasonalStage(1, "Giai đoạn 1").Value;
         sstage1.AddCareAction("Tưới nước", CareActionRecurrence.Recurring, 7, null, "20L", item.Id, 10m, defaultInventoryItem: item);
         sstage1.AddCareAction("Tỉa cành", CareActionRecurrence.OneTime, null, "Sau thu hoạch", "Tỉa kỹ", null, null);
 
-        var v2Date = Today.AddDays(60);
+        var v2Date = _today.AddDays(60);
         var v2Result = v1.CreateNewVersion(v2Date);
 
         Assert.That(v2Result.IsSuccess, Is.True);
@@ -278,9 +278,9 @@ public class VarietyLifecycleEntityTests
     [Test]
     public void CreateNewVersion_WithEffectiveDateBeforeCurrent_ShouldReturnInvalidEffectiveDate()
     {
-        var lifecycle = VarietyLifecycle.Create(Guid.NewGuid(), Guid.NewGuid(), Today, 1).Value;
+        var lifecycle = VarietyLifecycle.Create(Guid.NewGuid(), Guid.NewGuid(), _today, 1).Value;
 
-        var result = lifecycle.CreateNewVersion(Today.AddDays(-1));
+        var result = lifecycle.CreateNewVersion(_today.AddDays(-1));
 
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error.Code, Is.EqualTo("VarietyLifecycle.InvalidEffectiveDate"));
@@ -294,7 +294,7 @@ public class VarietyLifecycleEntityTests
         var varietyId = Guid.NewGuid();
         var unitId = Guid.NewGuid();
 
-        var lifecycle = VarietyLifecycle.Create(orchardA, varietyId, Today, 1).Value;
+        var lifecycle = VarietyLifecycle.Create(orchardA, varietyId, _today, 1).Value;
         var lStage = lifecycle.AddLifecycleStage(1, "Kinh doanh").Value;
         var sStage = lStage.AddSeasonalStage(1, "Nuôi trái").Value;
 
@@ -321,7 +321,7 @@ public class VarietyLifecycleEntityTests
         var varietyId = Guid.NewGuid();
         var unitId = Guid.NewGuid();
 
-        var lifecycle = VarietyLifecycle.Create(orchardA, varietyId, Today, 1).Value;
+        var lifecycle = VarietyLifecycle.Create(orchardA, varietyId, _today, 1).Value;
         var lStage = lifecycle.AddLifecycleStage(1, "Kinh doanh").Value;
         var sStage = lStage.AddSeasonalStage(1, "Nuôi trái").Value;
 
@@ -347,7 +347,7 @@ public class VarietyLifecycleEntityTests
         var orchardId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
 
-        var lifecycle = VarietyLifecycle.Create(orchardId, varietyId, Today, 1).Value;
+        var lifecycle = VarietyLifecycle.Create(orchardId, varietyId, _today, 1).Value;
         var lStage = lifecycle.AddLifecycleStage(1, "Kinh doanh").Value;
         var sStage = lStage.AddSeasonalStage(1, "Nuôi trái").Value;
 
@@ -372,7 +372,7 @@ public class VarietyLifecycleEntityTests
         var varietyId = Guid.NewGuid();
         var unitId = Guid.NewGuid();
 
-        var lifecycle = VarietyLifecycle.Create(orchardId, varietyId, Today, 1).Value;
+        var lifecycle = VarietyLifecycle.Create(orchardId, varietyId, _today, 1).Value;
         var lStage = lifecycle.AddLifecycleStage(1, "Kinh doanh").Value;
         var sStage = lStage.AddSeasonalStage(1, "Nuôi trái").Value;
 

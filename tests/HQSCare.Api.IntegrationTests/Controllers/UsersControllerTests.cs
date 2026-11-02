@@ -18,7 +18,7 @@ namespace HQSCare.Api.IntegrationTests.Controllers;
 [TestFixture]
 public class UsersControllerTests
 {
-    private static readonly JsonSerializerOptions JsonOptions = TestJsonOptions.CaseInsensitive;
+    private static readonly JsonSerializerOptions _jsonOptions = TestJsonOptions.CaseInsensitive;
 
     private CustomWebApplicationFactory _factory = null!;
     private HttpClient _client = null!;
@@ -56,7 +56,7 @@ public class UsersControllerTests
 
         // Act
         var response = await _client.GetAsync("/api/users?pageNumber=1&pageSize=10");
-        var result = await response.Content.ReadFromJsonAsync<PaginatedList<UserDto>>(JsonOptions);
+        var result = await response.Content.ReadFromJsonAsync<PaginatedList<UserDto>>(_jsonOptions);
 
         // Assert
         Assert.Multiple(() =>
@@ -99,11 +99,11 @@ public class UsersControllerTests
 
         // Act 1: Request page 1 with pageSize = 2
         var responsePage1 = await _client.GetAsync($"/api/users?searchTerm={prefix}&pageNumber=1&pageSize=2");
-        var resultPage1 = await responsePage1.Content.ReadFromJsonAsync<PaginatedList<UserDto>>(JsonOptions);
+        var resultPage1 = await responsePage1.Content.ReadFromJsonAsync<PaginatedList<UserDto>>(_jsonOptions);
 
         // Act 2: Request page 2 with pageSize = 2
         var responsePage2 = await _client.GetAsync($"/api/users?searchTerm={prefix}&pageNumber=2&pageSize=2");
-        var resultPage2 = await responsePage2.Content.ReadFromJsonAsync<PaginatedList<UserDto>>(JsonOptions);
+        var resultPage2 = await responsePage2.Content.ReadFromJsonAsync<PaginatedList<UserDto>>(_jsonOptions);
 
         // Assert
         Assert.Multiple(() =>
@@ -180,7 +180,7 @@ public class UsersControllerTests
 
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
         var usersResponse = await _client.GetAsync($"/api/users?searchTerm={email}");
-        var userList = await usersResponse.Content.ReadFromJsonAsync<PaginatedList<UserDto>>(JsonOptions);
+        var userList = await usersResponse.Content.ReadFromJsonAsync<PaginatedList<UserDto>>(_jsonOptions);
         var targetUser = userList!.Items.First(u => u.Email == email);
 
         // Act: Admin deactivates user
@@ -209,7 +209,7 @@ public class UsersControllerTests
 
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
         var usersResponse = await _client.GetAsync($"/api/users?searchTerm={email}");
-        var userList = await usersResponse.Content.ReadFromJsonAsync<PaginatedList<UserDto>>(JsonOptions);
+        var userList = await usersResponse.Content.ReadFromJsonAsync<PaginatedList<UserDto>>(_jsonOptions);
         var targetUser = userList!.Items.First(u => u.Email == email);
 
         // Act: Admin sends empty object {}
@@ -245,7 +245,7 @@ public class UsersControllerTests
 
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
         var usersResponse = await _client.GetAsync($"/api/users?searchTerm={email}");
-        var userList = await usersResponse.Content.ReadFromJsonAsync<PaginatedList<UserDto>>(JsonOptions);
+        var userList = await usersResponse.Content.ReadFromJsonAsync<PaginatedList<UserDto>>(_jsonOptions);
         var targetUser = userList!.Items.First(u => u.Email == email);
 
         // Act: Admin sends {"isActive": null}
@@ -276,7 +276,7 @@ public class UsersControllerTests
 
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
         var usersResponse = await _client.GetAsync($"/api/users?searchTerm={email}");
-        var userList = await usersResponse.Content.ReadFromJsonAsync<PaginatedList<UserDto>>(JsonOptions);
+        var userList = await usersResponse.Content.ReadFromJsonAsync<PaginatedList<UserDto>>(_jsonOptions);
         var targetUser = userList!.Items.First(u => u.Email == email);
 
         // Act: Admin sends string for boolean: {"isActive": "true"}
@@ -309,11 +309,11 @@ public class UsersControllerTests
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
         var adminProfileResponse = await _client.GetAsync("/api/account/me");
         Assert.That(adminProfileResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var adminProfile = await adminProfileResponse.Content.ReadFromJsonAsync<UserProfileDto>(JsonOptions);
+        var adminProfile = await adminProfileResponse.Content.ReadFromJsonAsync<UserProfileDto>(_jsonOptions);
         var adminId = adminProfile!.Id;
 
         var usersResponse = await _client.GetAsync($"/api/users?searchTerm={email}");
-        var userList = await usersResponse.Content.ReadFromJsonAsync<PaginatedList<UserDto>>(JsonOptions);
+        var userList = await usersResponse.Content.ReadFromJsonAsync<PaginatedList<UserDto>>(_jsonOptions);
         var targetUser = userList!.Items.First(u => u.Email == email);
 
         // Act: Admin deletes user (keeping existing 200 OK status code)
@@ -323,7 +323,7 @@ public class UsersControllerTests
         // Assert 1: User no longer appears in normal queries (search by email)
         var usersAfterDeleteResponse = await _client.GetAsync($"/api/users?searchTerm={email}");
         Assert.That(usersAfterDeleteResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var usersAfterDeleteList = await usersAfterDeleteResponse.Content.ReadFromJsonAsync<PaginatedList<UserDto>>(JsonOptions);
+        var usersAfterDeleteList = await usersAfterDeleteResponse.Content.ReadFromJsonAsync<PaginatedList<UserDto>>(_jsonOptions);
         Assert.That(usersAfterDeleteList!.Items.Any(u => u.Id == targetUser.Id), Is.False);
 
         // Assert 2: GET /api/users/{id} returns 404 User.NotFound
@@ -365,7 +365,7 @@ public class UsersControllerTests
 
         var profileResponse = await _client.GetAsync("/api/account/me");
         Assert.That(profileResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var profile = await profileResponse.Content.ReadFromJsonAsync<UserProfileDto>(JsonOptions);
+        var profile = await profileResponse.Content.ReadFromJsonAsync<UserProfileDto>(_jsonOptions);
         var adminId = profile!.Id;
 
         // Act: Admin attempts to deactivate themselves
@@ -544,7 +544,7 @@ public class UsersControllerTests
 
         // Act: Request far page 1000 with pageSize = 10, filtered by unique prefix
         var response = await _client.GetAsync($"/api/users?searchTerm={prefix}&pageNumber=1000&pageSize=10");
-        var result = await response.Content.ReadFromJsonAsync<PaginatedList<UserDto>>(JsonOptions);
+        var result = await response.Content.ReadFromJsonAsync<PaginatedList<UserDto>>(_jsonOptions);
 
         // Assert
         Assert.Multiple(() =>

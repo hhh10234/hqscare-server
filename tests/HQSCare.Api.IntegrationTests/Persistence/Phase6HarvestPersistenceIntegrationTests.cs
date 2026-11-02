@@ -23,8 +23,8 @@ namespace HQSCare.Api.IntegrationTests.Persistence;
 public class Phase6HarvestPersistenceIntegrationTests
 {
     private CustomWebApplicationFactory _factory = null!;
-    private static readonly DateOnly Today = new(2026, 10, 26);
-    private static readonly DateTimeOffset Now = new(2026, 10, 26, 8, 0, 0, TimeSpan.FromHours(7));
+    private static readonly DateOnly _today = new(2026, 10, 26);
+    private static readonly DateTimeOffset _now = new(2026, 10, 26, 8, 0, 0, TimeSpan.FromHours(7));
 
     [SetUp]
     public void SetUp()
@@ -109,7 +109,7 @@ public class Phase6HarvestPersistenceIntegrationTests
               JOIN LifecycleStages ls ON ls.VarietyLifecycleId = vl.Id
               JOIN SeasonalStages ss ON ss.LifecycleStageId = ls.Id
               WHERE vl.MemberOrchardId = @p0;",
-            orchardId, varietyId, zoneId, unitId, userId, Now, seasonId, Today);
+            orchardId, varietyId, zoneId, unitId, userId, _now, seasonId, _today);
 
         var loadedSeason = await db.CropSeasons.Include(s => s.Zone).FirstAsync(s => s.Id == seasonId);
 
@@ -126,7 +126,7 @@ public class Phase6HarvestPersistenceIntegrationTests
             zoneId,
             unitId,
             "KG",
-            Today,
+            _today,
             150.0000m,
             loadedSeason,
             estimatedDiscardedQuantity: 10.0000m,
@@ -142,7 +142,7 @@ public class Phase6HarvestPersistenceIntegrationTests
             zoneId,
             RevenueSource.DirectWholesale,
             5000000.00m,
-            Today,
+            _today,
             loadedSeason,
             quantity: 120.0000m,
             harvestGradeId: grade.Id,
@@ -159,8 +159,8 @@ public class Phase6HarvestPersistenceIntegrationTests
         var summaryResult = SeasonProductionSummary.Create(
             seasonId,
             150.0000m,
-            Today,
-            Now,
+            _today,
+            _now,
             userId,
             summaryGrades: [(grade.Id, grade.GradeName, 120.0000m)],
             hasHarvestRecords: true);
@@ -198,7 +198,7 @@ public class Phase6HarvestPersistenceIntegrationTests
             Assert.That(queriedRecord.EnteredQuantity, Is.EqualTo(150.0000m));
             Assert.That(queriedRecord.TotalHarvestedQuantity, Is.EqualTo(150.0000m));
             Assert.That(queriedRecord.EstimatedDiscardedQuantity, Is.EqualTo(10.0000m));
-            Assert.That(queriedRecord.HarvestDate, Is.EqualTo(Today));
+            Assert.That(queriedRecord.HarvestDate, Is.EqualTo(_today));
             Assert.That(queriedRecord.GradeQuantities, Has.Count.EqualTo(1));
 
             var queriedHgq = queriedRecord.GradeQuantities.First();
@@ -221,7 +221,7 @@ public class Phase6HarvestPersistenceIntegrationTests
             Assert.That(queriedRevenue.UnitPrice, Is.EqualTo(40000.00m));
             Assert.That(queriedRevenue.Reference, Is.EqualTo("HD-001"));
             Assert.That(queriedRevenue.Note, Is.EqualTo("Bán buôn đợt 1"));
-            Assert.That(queriedRevenue.TransactionDate, Is.EqualTo(Today));
+            Assert.That(queriedRevenue.TransactionDate, Is.EqualTo(_today));
         });
 
         // 6.5 Reload SeasonProductionSummary and 6.6 SeasonProductionSummaryGrades
@@ -233,8 +233,8 @@ public class Phase6HarvestPersistenceIntegrationTests
         {
             Assert.That(queriedSummary!.CropSeasonId, Is.EqualTo(seasonId));
             Assert.That(queriedSummary.TotalYield, Is.EqualTo(150.0000m));
-            Assert.That(queriedSummary.PublicationDate, Is.EqualTo(Today));
-            Assert.That(queriedSummary.PublishedAt, Is.EqualTo(Now));
+            Assert.That(queriedSummary.PublicationDate, Is.EqualTo(_today));
+            Assert.That(queriedSummary.PublishedAt, Is.EqualTo(_now));
             Assert.That(queriedSummary.PublishedByUserId, Is.EqualTo(userId));
             Assert.That(queriedSummary.IsPublished, Is.True);
             Assert.That(queriedSummary.SummaryGrades, Has.Count.EqualTo(1));
@@ -392,10 +392,10 @@ public class Phase6HarvestPersistenceIntegrationTests
               WHERE z.ZoneCode = 'Z-UQ3' AND v.Code = 'VAR-UQ3' AND vl.VarietyId = v.Id AND ls.VarietyLifecycleId = vl.Id AND ss.LifecycleStageId = ls.Id;
               INSERT INTO Users (Id, Username, Email, PasswordHash, FullName, Role, IsActive, IsDeleted, CreatedAt)
               VALUES (@p1, 'user_uq3', 'user_uq3@test.com', 'pwd_hash', N'User UQ3', 'OrchardOwner', 1, 0, @p2);",
-            seasonId, userId, Now);
+            seasonId, userId, _now);
 
-        var summary1 = SeasonProductionSummary.Create(seasonId, 100.0000m, Today, Now, userId, [], true).Value;
-        var summary2 = SeasonProductionSummary.Create(seasonId, 120.0000m, Today, Now, userId, [], true).Value;
+        var summary1 = SeasonProductionSummary.Create(seasonId, 100.0000m, _today, _now, userId, [], true).Value;
+        var summary2 = SeasonProductionSummary.Create(seasonId, 120.0000m, _today, _now, userId, [], true).Value;
 
         db.SeasonProductionSummaries.Add(summary1);
         await db.SaveChangesAsync();
@@ -690,7 +690,7 @@ public class Phase6HarvestPersistenceIntegrationTests
               VALUES (@p8, @p7, @p3, @p4, '2026-10-26', 100.0000, 100.0000);
               INSERT INTO HarvestGradeQuantities (Id, HarvestRecordId, HarvestGradeId, Quantity)
               VALUES (NEWID(), @p8, @p2, 80.0000);",
-            orchardId, varietyId, gradeId, zoneId, unitId, userId, Now, seasonId, recordId);
+            orchardId, varietyId, gradeId, zoneId, unitId, userId, _now, seasonId, recordId);
 
         var loadedSeason = await db.CropSeasons.Include(s => s.Zone).FirstAsync(s => s.Id == seasonId);
         var loadedGrade = await db.HarvestGrades.FirstAsync(g => g.Id == gradeId);
@@ -734,7 +734,7 @@ public class Phase6HarvestPersistenceIntegrationTests
                 snapshot.CorrectionReason,
                 userId,
                 ActorType.User,
-                Now);
+                _now);
             db.ChangeHistories.Add(audit);
             await db.SaveChangesAsync();
             await tx.CommitAsync();
@@ -802,7 +802,7 @@ public class Phase6HarvestPersistenceIntegrationTests
                 "Cập nhật thử nghiệm rollback",
                 userId,
                 ActorType.User,
-                Now);
+                _now);
             db.ChangeHistories.Add(failingAudit);
 
             var ex = Assert.ThrowsAsync<DbUpdateException>(async () => await db.SaveChangesAsync());
@@ -930,7 +930,7 @@ public class Phase6HarvestPersistenceIntegrationTests
               VALUES (@p0, @p1, 'pwd_hash', 'Baseline User', 'Customer', 1, 0, @p2);
               INSERT INTO RefreshTokens (Id, UserId, TokenHash, ExpiresAt, CreatedAt, SessionId)
               VALUES (@p3, @p0, @p4, @p5, @p2, @p6);",
-            userId, email, Now, Guid.NewGuid(), tokenHash, Now.AddDays(7), sessionId);
+            userId, email, _now, Guid.NewGuid(), tokenHash, _now.AddDays(7), sessionId);
 
         // 3. Migrate forward to intermediate checkpoint where Batches 1–5 exist (pre-Batch 6)
         var migrator = db.GetService<IMigrator>();
@@ -985,7 +985,7 @@ public class Phase6HarvestPersistenceIntegrationTests
               VALUES (@p12, @p11, @p5, 10.0000, 5.0000);",
             orchardId, fruitTypeId, varietyId, unitId, zoneId,
             inventoryItemId, expenseId, lifecycleId, lStageId, sStageId,
-            seasonId, careTaskId, taskResourceId, Now);
+            seasonId, careTaskId, taskResourceId, _now);
 
         // 5. Migrate forward across all migrations to latest (Batch 6)
         await migrator.MigrateAsync();
@@ -1219,7 +1219,7 @@ public class Phase6HarvestPersistenceIntegrationTests
               VALUES (@p0, @p1, @p2, 'pwd_hash', 'Group6 User', 'OrchardOwner', 1, 0, @p3);
               INSERT INTO RefreshTokens (Id, UserId, TokenHash, ExpiresAt, CreatedAt, SessionId)
               VALUES (NEWID(), @p0, @p4, @p5, @p3, @p6);",
-            userId, username, email, Now, tokenHash, Now.AddDays(7), sessionId);
+            userId, username, email, _now, tokenHash, _now.AddDays(7), sessionId);
 
         var loadedUser = await db.Users.Include(u => u.RefreshTokens).FirstOrDefaultAsync(u => u.Id == userId);
         Assert.That(loadedUser, Is.Not.Null, "User must be retrievable.");
@@ -1232,7 +1232,7 @@ public class Phase6HarvestPersistenceIntegrationTests
             Assert.That(loadedUser.RefreshTokens, Has.Count.EqualTo(1));
             Assert.That(loadedUser.RefreshTokens.First().SessionId, Is.EqualTo(sessionId));
             Assert.That(loadedUser.RefreshTokens.First().IsRevoked, Is.False);
-            Assert.That(loadedUser.RefreshTokens.First().ExpiresAt, Is.GreaterThan(Now));
+            Assert.That(loadedUser.RefreshTokens.First().ExpiresAt, Is.GreaterThan(_now));
         });
     }
 }

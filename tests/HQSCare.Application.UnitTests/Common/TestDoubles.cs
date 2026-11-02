@@ -1,4 +1,7 @@
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Common.Models;
+using HQSCare.Application.Features.Orchards;
+using HQSCare.Application.Features.Orchards.DTOs;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Repositories;
 
@@ -48,6 +51,11 @@ public sealed class FakeUserRepository : IUserRepository
 public sealed class FakeMemberOrchardRepository : IMemberOrchardRepository
 {
     public List<MemberOrchard> Orchards { get; } = [];
+    public Dictionary<Guid, byte[]> OriginalRowVersions { get; } = [];
+
+    public Dictionary<Guid, MemberOrchard> OrchardsByPlantId { get; } = [];
+
+    public Dictionary<Guid, MemberOrchard> OrchardsByPlantPositionId { get; } = [];
 
     public Task<MemberOrchard?> GetForUpdateAsync(
         Guid id, byte[] originalRowVersion, CancellationToken ct = default)
@@ -75,6 +83,108 @@ public sealed class FakeMemberOrchardRepository : IMemberOrchardRepository
     public Task<MemberOrchard?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
         return Task.FromResult(Orchards.FirstOrDefault(o => o.Id == id));
+    }
+
+    public void SetOriginalRowVersion(MemberOrchard orchard, byte[] rowVersion)
+    {
+        OriginalRowVersions[orchard.Id] = rowVersion;
+    }
+
+    public Task<MemberOrchard?> GetByPlantIdAsync(Guid plantId, CancellationToken ct = default)
+    {
+        return Task.FromResult(OrchardsByPlantId.GetValueOrDefault(plantId));
+    }
+
+    public Task<MemberOrchard?> GetByPlantPositionIdAsync(Guid plantPositionId, CancellationToken ct = default)
+    {
+        return Task.FromResult(OrchardsByPlantPositionId.GetValueOrDefault(plantPositionId));
+    }
+}
+
+public sealed class FakeZoneRepository : IZoneRepository
+{
+    public List<Zone> Zones { get; } = [];
+    public Dictionary<Guid, byte[]> OriginalRowVersions { get; } = [];
+    public bool HasHistoryResponse { get; set; }
+
+    public Task<Zone?> GetByIdAsync(Guid id, CancellationToken ct = default)
+    {
+        return Task.FromResult(Zones.FirstOrDefault(z => z.Id == id));
+    }
+
+    public Task<IReadOnlyList<Zone>> GetByMemberOrchardIdAsync(Guid memberOrchardId, CancellationToken ct = default)
+    {
+        IReadOnlyList<Zone> list = Zones.Where(z => z.MemberOrchardId == memberOrchardId).ToList();
+        return Task.FromResult(list);
+    }
+
+    public Task<bool> ExistsByCodeAsync(Guid memberOrchardId, string normalizedCode, CancellationToken ct = default)
+    {
+        var exists = Zones.Any(z =>
+            z.MemberOrchardId == memberOrchardId &&
+            z.ZoneCode == normalizedCode);
+        return Task.FromResult(exists);
+    }
+
+    public Task<bool> HasAssociatedHistoryAsync(Guid zoneId, CancellationToken ct = default)
+    {
+        return Task.FromResult(HasHistoryResponse);
+    }
+
+    public Task AddAsync(Zone zone, CancellationToken ct = default)
+    {
+        Zones.Add(zone);
+        return Task.CompletedTask;
+    }
+
+    public void Remove(Zone zone)
+    {
+        Zones.Remove(zone);
+    }
+
+    public void SetOriginalRowVersion(Zone zone, byte[] rowVersion)
+    {
+        OriginalRowVersions[zone.Id] = rowVersion;
+    }
+}
+
+public sealed class FakeChangeHistoryRepository : IChangeHistoryRepository
+{
+    public List<ChangeHistory> Histories { get; } = [];
+    public List<ChangeHistory> Entries => Histories;
+
+    public Task AddAsync(ChangeHistory history, CancellationToken ct = default)
+    {
+        Histories.Add(history);
+        return Task.CompletedTask;
+    }
+}
+
+public sealed class FakeOrchardQueries : IOrchardQueries
+{
+    public BoundaryDto? BoundaryResponse { get; set; }
+    public ZoneDto? ZoneResponse { get; set; }
+    public PaginatedList<ZoneDto>? ZonesPagedResponse { get; set; }
+    public bool OrchardBelongsToOwnerResult { get; set; } = true;
+
+    public Task<BoundaryDto?> GetBoundaryAsync(Guid orchardId, Guid ownerId, CancellationToken ct = default)
+    {
+        return Task.FromResult(BoundaryResponse);
+    }
+
+    public Task<ZoneDto?> GetZoneByIdAsync(Guid orchardId, Guid zoneId, Guid ownerId, CancellationToken ct = default)
+    {
+        return Task.FromResult(ZoneResponse);
+    }
+
+    public Task<PaginatedList<ZoneDto>> GetZonesPagedAsync(Guid orchardId, Guid ownerId, int pageNumber, int pageSize, CancellationToken ct = default)
+    {
+        return Task.FromResult(ZonesPagedResponse ?? new PaginatedList<ZoneDto>([], 0, pageNumber, pageSize));
+    }
+
+    public Task<bool> OrchardBelongsToOwnerAsync(Guid orchardId, Guid ownerId, CancellationToken ct = default)
+    {
+        return Task.FromResult(OrchardBelongsToOwnerResult);
     }
 }
 

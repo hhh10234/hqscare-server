@@ -89,4 +89,40 @@ public static class MemberOrchardErrors
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error InvalidOwnerId =
         Error.Validation("MemberOrchard.InvalidOwnerId", "Owner identifier cannot be empty.");
+
+    [ErrorMetadata(
+        Description = "The corrected orchard boundary does not cover all existing zones.",
+        Conditions = "Attempting to update an orchard boundary such that one or more existing zones are not completely covered by the new boundary.",
+        Distinctions = "Enforces spatial containment hierarchy per UC-033.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error ZonesOutsideCorrectedBoundary =
+        Error.Validation("MemberOrchard.ZonesOutsideCorrectedBoundary", "The corrected orchard boundary must cover all existing zones.");
+
+    [ErrorMetadata(
+        Description = "Orchard must be active to configure boundary.",
+        Conditions = "Attempting to configure boundary on an inactive orchard.",
+        Distinctions = "Enforces active orchard requirement per UC-033.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error BoundaryRequiresActiveOrchard =
+        Error.Conflict("MemberOrchard.BoundaryRequiresActiveOrchard", "Orchard must be active to configure boundary.");
+
+    [ErrorMetadata(
+        Description = "The member orchard is inactive.",
+        Conditions = "The orchard owning the target record has Status = Inactive.",
+        Distinctions = "Inactive orchards are read-only for operational changes (decided 2026-10-29).",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error OrchardInactive =
+        Error.Conflict("MemberOrchard.OrchardInactive", "The member orchard is inactive; its operational data cannot be changed.");
+
+    [ErrorMetadata(
+        Description = "No member orchard is assigned to the current owner.",
+        Conditions = "The authenticated Orchard Owner is not the owner of any member orchard.",
+        Distinctions = "Distinct from MemberOrchard.NotFound (a requested orchard ID does not exist); used where the orchard is derived from the caller.",
+        DefaultHttpStatus = 404,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error NotFoundForOwner =
+        Error.NotFound("MemberOrchard.NotFoundForOwner", "No member orchard is assigned to the current owner.");
 }

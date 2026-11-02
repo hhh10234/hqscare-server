@@ -41,7 +41,6 @@
 - `main` được bảo vệ: không push trực tiếp.
 - Nhánh: `feat/` `fix/` `spec/` `chore/`
 - Commit: Conventional Commits — `feat(orders): thêm endpoint huỷ đơn`
-- PR tối đa ~400 dòng thay đổi. Lớn hơn thì tách.
 - PR cần tối thiểu 1 approval. Không tự duyệt PR của mình.
 
 ## ĐIỀU 5 — CHẤT LƯỢNG

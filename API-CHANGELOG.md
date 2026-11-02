@@ -14,6 +14,78 @@
 
 ## [Chưa phát hành]
 
+### 2026-11-02 — UC-043 View Plant Details and History: chi tiết và lịch sử cây
+
+> Hai endpoint này **chưa có trên `develop`** (đang ở nhánh `feat/uc40-record-plant-replacement`).
+
+- ➕ **ADDED** Endpoint mới `GET /api/plants/{id}` (operationId `Plants_GetById`; UC-043 theo SPEC `feat-orchard-spatial` v1.7.0, Mục 14):
+  - **Chức năng**: Chủ vườn xem thông tin hiện tại của một cây cùng lịch sử trạng thái, lịch sử thay cây tại vị trí và lịch sử chăm sóc,
+    khắc phục, kiểm tra, finding nhắm vào cây — trong một request. Chỉ đọc. Header `Location` của `Plants_Replace`
+    (`/api/plants/{id}`) nay mở được bằng endpoint này.
+  - **Phân quyền**: chỉ role `OrchardOwner`. Cây của vườn khác, cây không tồn tại, hoặc người gọi chưa được gán vườn → **404
+    `Plant.NotFound`** (không 403, không lộ sự tồn tại). Vườn `Inactive` vẫn xem được.
+  - **Phản hồi `200 OK`** — `PlantDetailDto`:
+    ```json
+    {
+      "id": "uuid",
+      "rowVersion": "AAAAAAAAB9E=",
+      "location": { "positionId": "uuid", "positionCode": 1, "rowId": "uuid", "rowCode": "ROW-01", "rowName": "…",
+                    "zoneId": "uuid", "zoneCode": "ZN-01", "zoneName": "…", "location": { "type": "Point", "coordinates": [106.15, 10.15] } },
+      "varietyId": "uuid", "varietyCode": "VR-01", "varietyName": "…",
+      "plantingDate": "2025-01-10", "lifecycleStatus": "Dead", "isEnded": true,
+      "statusEffectiveDate": "2026-09-01", "statusReason": "…", "notes": null, "replacesPlantId": null,
+      "statusHistory": [{ "status": "Dead", "effectiveDate": "2026-09-01", "reason": "…" },
+                        { "status": "Active", "effectiveDate": "2025-01-10", "reason": null }],
+      "positionHistory": [{ "plantId": "uuid", "varietyId": "uuid", "varietyCode": "VR-02", "varietyName": "…", "plantingDate": "2026-10-01",
+                            "lifecycleStatus": "Active", "statusEffectiveDate": "2026-10-01", "statusReason": null, "replacesPlantId": "uuid" }],
+      "positionHistoryCount": 2,
+      "linkedHistory": {
+        "careTasks": [{ "id": "uuid", "taskType": "RoutineCare", "targetScope": "Plant", "status": "Completed", "executionDate": "2026-08-20",
+                        "completedAt": "2026-08-20T09:00:00+00:00", "verifiedAt": null, "careType": "Fertilizing", "findingId": null }],
+        "careTaskCount": 3,
+        "correctiveTasks": [], "correctiveTaskCount": 0,
+        "inspections": [{ "id": "uuid", "inspectionDate": "2026-08-15", "result": "AbnormalityFound", "notes": "…" }],
+        "inspectionCount": 1,
+        "findings": [{ "id": "uuid", "recordedDate": "2026-08-15", "status": "Resolved", "description": "…", "resolvedDate": "2026-08-30",
+                       "inspectionResultId": "uuid" }],
+        "findingCount": 1,
+        "harvestHistoryAvailable": false
+      }
+    }
+    ```
+    - `rowVersion`: base64 của `rowversion` cây. **Chỉ trả ra** — chưa request nào nhận lại (`Plants_ChangeStatus`/`Plants_Replace` chưa có
+      `rowVersion`; sẽ thêm dạng tuỳ chọn cùng UC-038 Update Plant Information). FE nên giữ giá trị này cùng cây đang xem.
+    - `isEnded` = `lifecycleStatus` khác `Active` (UC-043 alt 2.1: cây đã kết thúc vẫn xem được, kèm trạng thái/ngày/lý do kết thúc).
+    - `statusHistory`: dựng từ chính bản ghi cây — `Active` tại ngày trồng, và trạng thái kết thúc tại `statusEffectiveDate` nếu có. **Mới nhất
+      trước.** Luôn có ít nhất một phần tử.
+    - `positionHistory`: mọi cây từng ở vị trí (kể cả cây đang xem), **mới nhất trước** — cây `Active` đầu tiên, rồi theo ngày kết thúc, ngày
+      trồng. `replacesPlantId` của từng cây cho phép vẽ chuỗi thay cây.
+    - `linkedHistory`: chỉ bản ghi **nhắm thẳng vào cây** — task có `targetPlantId` hoặc chọn cây trong `SpecificPlants`, lần kiểm tra
+      phạm vi `Plant`, finding phạm vi `Plant`. Bản ghi cấp Row/Zone và bản ghi của cây trước ở cùng vị trí **không** có. Mọi trạng thái (kể cả
+      `Cancelled`, `Verified`, `Resolved`). Mới nhất trước (theo `executionDate` / `inspectionDate` / `recordedDate`).
+    - **Giới hạn**: mỗi danh sách (`positionHistory`, `careTasks`, `correctiveTasks`, `inspections`, `findings`) tối đa **50** phần tử mới
+      nhất; `*Count` là **tổng số** — bị cắt khi `*Count` lớn hơn số phần tử. Không phân trang.
+    - `harvestHistoryAvailable` luôn `false`: bản ghi thu hoạch chỉ gắn Zone + mùa vụ, không tách được theo cây. FE hiện "chưa hỗ trợ
+      lịch sử thu hoạch theo cây".
+    - **Chưa có lịch sử** (UC-043 alt 4): `200`, các danh sách `linkedHistory` rỗng, `*Count` = 0 — FE hiện "chưa có lịch sử".
+  - **Lỗi** (ProblemDetails): `400` `Common.ValidationFailed` + `validationErrors[].code` `Plant.Id.Required` (id rỗng
+    `00000000-…`); `401` `Auth.Unauthorized`; `403` `Auth.Forbidden` (không phải `OrchardOwner`); `404` `Plant.NotFound`. id không phải uuid
+    → `404` `Common.EndpointNotFound` (ràng buộc route).
+- ➕ **ADDED** Endpoint mới `GET /api/plants/positions/{positionId}/history` (operationId `Plants_GetPositionHistory`):
+  - **Chức năng**: lịch sử thay cây của một vị trí — dùng khi vị trí **không còn cây `Active`** (bản đồ `GET /api/orchardmap` trả
+    `currentPlant: null`), nên FE không có id cây để gọi `Plants_GetById`.
+  - **Phản hồi `200 OK`** — `PlantPositionHistoryDto` `{ "location": { …như trên… }, "plants": [ …như positionHistory… ], "plantCount": 1 }`;
+    cùng thứ tự và giới hạn 50 như `positionHistory`. Vị trí chưa từng có cây → `200`, `plants: []`, `plantCount: 0`.
+  - **Phân quyền / lỗi**: như trên; vị trí của vườn khác hoặc không tồn tại → `404` `PlantPosition.NotFound`; id rỗng → `400`
+    `Plant.PlantPositionId.Required`.
+- **Không có mã lỗi mới** (catalog giữ 377 mã); số operations tăng từ 24 lên 26.
+- Schema mới: `PlantDetailDto`, `PlantPositionHistoryDto`, `PlantLocationDto`, `PlantStatusHistoryItemDto`, `PlantPositionHistoryItemDto`,
+  `PlantLinkedHistoryDto`, `PlantTaskHistoryItemDto`, `PlantInspectionHistoryItemDto`, `PlantFindingHistoryItemDto`; enum mới trong schema
+  (chuỗi): `CareTaskType` (`RoutineCare` | `Corrective`), `CareTaskTargetScope` (`Zone` | `Row` | `Plant` | `SpecificPlants`), `CareTaskStatus`
+  (`Scheduled` | `InProgress` | `Completed` | `Verified` | `Cancelled`), `InspectionOutcome` (`NoAbnormality` | `AbnormalityFound`), `FindingStatus`
+  (`OpenMonitoring` | `UnderTreatment` | `Resolved`).
+- FE: chạy `npm run api:sync` sau khi nhánh này được merge.
+
 ### 2026-10-31 — UC-042 Search and Locate Orchard Objects: endpoint tìm và định vị đối tượng trong vườn
 
 > Endpoint này **chưa có trên `develop`** (đang ở nhánh `feat/uc40-record-plant-replacement`).

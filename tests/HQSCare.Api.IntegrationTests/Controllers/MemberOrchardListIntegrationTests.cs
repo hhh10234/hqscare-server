@@ -7,7 +7,6 @@ using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.MemberOrchards.DTOs;
 using HQSCare.Domain.Entities;
-using HQSCare.Domain.Enums;
 using HQSCare.Infrastructure.Persistence;
 using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
@@ -63,7 +62,7 @@ public class MemberOrchardListIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            db.MemberOrchards.AddRange(first, second);
+            await db.MemberOrchards.AddRangeAsync(first, second);
             await db.SaveChangesAsync();
         }
 
@@ -105,7 +104,7 @@ public class MemberOrchardListIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            db.MemberOrchards.AddRange(first, second);
+            await db.MemberOrchards.AddRangeAsync(first, second);
             await db.SaveChangesAsync();
         }
 

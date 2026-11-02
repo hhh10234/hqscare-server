@@ -840,6 +840,48 @@ public sealed class OpenApiErrorMappingRegistry
                     ErrorPayloadLocation.ErrorCode,
                     "The authenticated Orchard Owner has no member orchard assigned.");
             });
+
+        // 23. Plants_GetById (UC-043)
+        ForAction<PlantsController>(
+            nameof(PlantsController.GetByIdAsync),
+            expectedOperationId: "Plants_GetById",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest,
+                    PlantValidationCodes.IdRequired,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    "Plant ID route parameter is empty (Guid.Empty).");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    PlantErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The plant does not exist or does not belong to the authenticated owner's orchard.");
+            });
+
+        // 24. Plants_GetPositionHistory (UC-043)
+        ForAction<PlantsController>(
+            nameof(PlantsController.GetPositionHistoryAsync),
+            expectedOperationId: "Plants_GetPositionHistory",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest,
+                    PlantValidationCodes.PlantPositionIdRequired,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    "Plant position ID route parameter is empty (Guid.Empty).");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    PlantPositionErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The plant position does not exist or does not belong to the authenticated owner's orchard.");
+            });
     }
 
     public void ForAction<TController>(

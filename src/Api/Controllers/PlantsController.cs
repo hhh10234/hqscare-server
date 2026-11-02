@@ -1,6 +1,8 @@
 using HQSCare.Application.Features.Plants.Commands.ChangePlantStatus;
 using HQSCare.Application.Features.Plants.Commands.ReplacePlant;
 using HQSCare.Application.Features.Plants.DTOs;
+using HQSCare.Application.Features.Plants.Queries.GetPlantDetail;
+using HQSCare.Application.Features.Plants.Queries.GetPlantPositionHistory;
 using HQSCare.Domain.Constants;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -10,6 +12,34 @@ namespace HQSCare.Api.Controllers;
 [Authorize(Roles = Roles.OrchardOwner)]
 public sealed class PlantsController : ApiControllerBase
 {
+    [HttpGet("{id:guid}")]
+    [ProducesResponseType(typeof(PlantDetailDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetByIdAsync(
+        [FromRoute] Guid id,
+        CancellationToken cancellationToken)
+    {
+        var result = await Sender.Send(new GetPlantDetailQuery(id), cancellationToken);
+        return HandleResult(result);
+    }
+
+    [HttpGet("positions/{positionId:guid}/history")]
+    [ProducesResponseType(typeof(PlantPositionHistoryDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetPositionHistoryAsync(
+        [FromRoute] Guid positionId,
+        CancellationToken cancellationToken)
+    {
+        var result = await Sender.Send(new GetPlantPositionHistoryQuery(positionId), cancellationToken);
+        return HandleResult(result);
+    }
+
     [HttpPost("{id:guid}/status-changes")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]

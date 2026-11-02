@@ -1001,6 +1001,64 @@ public class OpenApiErrorMappingIntegrityTests
                     ("MemberOrchard.NotFoundForOwner", "errorCode")
                 ]
             }
+        },
+        ["Plants_GetById"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(PlantsController),
+            ActionMethodName = nameof(PlantsController.GetByIdAsync),
+            OperationId = "Plants_GetById",
+            HasRequestBody = false,
+            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Plant.Id.Required", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("Plant.NotFound", "errorCode")
+                ]
+            }
+        },
+        ["Plants_GetPositionHistory"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(PlantsController),
+            ActionMethodName = nameof(PlantsController.GetPositionHistoryAsync),
+            OperationId = "Plants_GetPositionHistory",
+            HasRequestBody = false,
+            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Plant.PlantPositionId.Required", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("PlantPosition.NotFound", "errorCode")
+                ]
+            }
         }
     };
 
@@ -1009,7 +1067,7 @@ public class OpenApiErrorMappingIntegrityTests
     {
         var registry = OpenApiErrorMappingRegistry.Instance;
 
-        Assert.That(registry.Mappings, Has.Count.EqualTo(24), "Registry must contain exactly 24 mapped operations.");
+        Assert.That(registry.Mappings, Has.Count.EqualTo(26), "Registry must contain exactly 26 mapped operations.");
 
         foreach (var (opId, spec) in _authoritativeExpectedErrorMatrix)
         {
@@ -1025,8 +1083,8 @@ public class OpenApiErrorMappingIntegrityTests
     {
         var discoveredActions = _discoveredActionDescriptors;
 
-        Assert.That(discoveredActions, Has.Count.EqualTo(24),
-            "Exactly 24 API controller actions must be discovered via MVC application model.");
+        Assert.That(discoveredActions, Has.Count.EqualTo(26),
+            "Exactly 26 API controller actions must be discovered via MVC application model.");
 
         var registry = OpenApiErrorMappingRegistry.Instance;
 

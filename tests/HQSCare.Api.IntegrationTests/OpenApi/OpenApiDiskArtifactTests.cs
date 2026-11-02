@@ -134,7 +134,9 @@ public class OpenApiDiskArtifactTests
         ["Plants_ChangeStatus"] = ("post", "/api/plants/{id}/status-changes", true),
         ["Plants_Replace"] = ("post", "/api/plants/positions/{positionId}/replacements", true),
         ["OrchardMap_GetMap"] = ("get", "/api/orchardmap", false),
-        ["OrchardMap_Search"] = ("get", "/api/orchardmap/search", false)
+        ["OrchardMap_Search"] = ("get", "/api/orchardmap/search", false),
+        ["Plants_GetById"] = ("get", "/api/plants/{id}", false),
+        ["Plants_GetPositionHistory"] = ("get", "/api/plants/positions/{positionId}/history", false)
     };
 
     private static readonly Dictionary<string, Dictionary<int, string[]>> _expectedAppliedProfiles = new(StringComparer.Ordinal)
@@ -267,6 +269,20 @@ public class OpenApiDiskArtifactTests
         ["OrchardMap_Search"] = new()
         {
             [400] = ["common-model-binding-query", "common-validation-behaviour"],
+            [401] = ["common-auth-challenge"],
+            [403] = ["common-authz-forbid"],
+            [404] = []
+        },
+        ["Plants_GetById"] = new()
+        {
+            [400] = ["common-validation-behaviour"],
+            [401] = ["common-auth-challenge"],
+            [403] = ["common-authz-forbid"],
+            [404] = []
+        },
+        ["Plants_GetPositionHistory"] = new()
+        {
+            [400] = ["common-validation-behaviour"],
             [401] = ["common-auth-challenge"],
             [403] = ["common-authz-forbid"],
             [404] = []
@@ -812,6 +828,48 @@ public class OpenApiDiskArtifactTests
             [404] =
             [
                 ("MemberOrchard.NotFoundForOwner", "errorCode", "operation", "The authenticated Orchard Owner has no member orchard assigned.")
+            ]
+        },
+        ["Plants_GetById"] = new()
+        {
+            [400] =
+            [
+                ("Common.ValidationFailed", "errorCode", "profile", null),
+                ("Common.Validation", "validationErrorItem", "profile", null),
+                ("Plant.Id.Required", "validationErrorItem", "operation", "Plant ID route parameter is empty (Guid.Empty).")
+            ],
+            [401] =
+            [
+                ("Auth.Unauthorized", "errorCode", "profile", null)
+            ],
+            [403] =
+            [
+                ("Auth.Forbidden", "errorCode", "profile", null)
+            ],
+            [404] =
+            [
+                ("Plant.NotFound", "errorCode", "operation", "The plant does not exist or does not belong to the authenticated owner's orchard.")
+            ]
+        },
+        ["Plants_GetPositionHistory"] = new()
+        {
+            [400] =
+            [
+                ("Common.ValidationFailed", "errorCode", "profile", null),
+                ("Common.Validation", "validationErrorItem", "profile", null),
+                ("Plant.PlantPositionId.Required", "validationErrorItem", "operation", "Plant position ID route parameter is empty (Guid.Empty).")
+            ],
+            [401] =
+            [
+                ("Auth.Unauthorized", "errorCode", "profile", null)
+            ],
+            [403] =
+            [
+                ("Auth.Forbidden", "errorCode", "profile", null)
+            ],
+            [404] =
+            [
+                ("PlantPosition.NotFound", "errorCode", "operation", "The plant position does not exist or does not belong to the authenticated owner's orchard.")
             ]
         }
     };

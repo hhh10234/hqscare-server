@@ -23,6 +23,23 @@ public sealed class OpenApiErrorMappingRegistry
 
     private void RegisterAll()
     {
+        ForAction<MemberOrchardsController>(
+            nameof(MemberOrchardsController.GetPagedAsync),
+            expectedOperationId: "MemberOrchards_GetPaged",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-query");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    CommonValidationCodes.PageNumberOutOfRange,
+                    CommonValidationCodes.PageSizeOutOfRange,
+                    CommonValidationCodes.SearchTermTooLong,
+                    MemberOrchardValidationCodes.StatusInvalidValue);
+            });
+
         ForAction<UnitsController>(
             nameof(UnitsController.GetPagedAsync),
             expectedOperationId: "Units_GetPaged",

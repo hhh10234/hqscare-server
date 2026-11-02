@@ -1,4 +1,5 @@
 using System.Text.Json;
+using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.MemberOrchards;
 using HQSCare.Application.Features.MemberOrchards.Commands.UpdateMemberOrchardInformation;
 using HQSCare.Application.Features.MemberOrchards.Commands.UpdateMemberOrchardStatus;
@@ -303,6 +304,10 @@ public class GetMemberOrchardByIdQueryTests
 
     private sealed class StubQueries(MemberOrchardDetailDto? detail) : IMemberOrchardQueries
     {
+        public Task<PaginatedList<MemberOrchardDetailDto>> GetPagedListAsync(
+            int pageNumber, int pageSize, string? searchTerm, OrchardStatus? status,
+            CancellationToken ct = default) => throw new NotSupportedException();
+
         public Task<MemberOrchardDetailDto?> GetByIdAsync(Guid id, CancellationToken ct = default)
         {
             ct.ThrowIfCancellationRequested();

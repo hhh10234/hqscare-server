@@ -14,6 +14,17 @@
 
 ## [Chưa phát hành]
 
+### 2026-11-02 — Danh sách vườn thành viên (UC-010/011/012)
+
+- ➕ **ADDED:** `GET /api/member-orchards` (`MemberOrchards_GetPaged`), chỉ dành cho `CooperativeRepresentative`.
+  - Query: `PageNumber` mặc định 1, `PageSize` mặc định 20 (1–100), `SearchTerm` nullable tối đa 100 ký tự, `Status` nullable (`Active`/`Inactive`). Không lọc trạng thái thì trả cả hai trạng thái.
+  - Tìm chứa theo mã hoặc tên vườn; sắp tên vườn rồi ID; phân trang tại database, từ chối offset vượt `int.MaxValue`.
+  - `200 OK`: `{ items, metadata }`; mỗi item là `MemberOrchardDetailDto`, bao gồm `rowVersion`. Không có kết quả vẫn trả 200 với `items: []`.
+  - `400`, `401`, `403`: ProblemDetails. Validation dùng các mã phân trang/tìm kiếm chung và mã mới `MemberOrchard.Status.InvalidValue`; lỗi không bind được query dùng mã model binding chung.
+- **FE cần:** xem [hướng dẫn tích hợp UC-010–013](docs/frontend-uc-010-013.md#danh-sách-vườn--api-bổ-trợ-cho-uc-0101112), dùng ID từ danh sách để mở chi tiết; giữ nguyên rowVersion khi cập nhật.
+- **OpenAPI:** đã bổ sung thủ công theo yêu cầu người dùng: operation `MemberOrchards_GetPaged`, schema `PaginatedListOfMemberOrchardDetailDto` và catalog `MemberOrchard.Status.InvalidValue`; dùng lại `OrchardStatus`, `MemberOrchardDetailDto`, `PaginationMetadata` và `ProblemDetails` hiện có.
+- **Trạng thái:** chưa chạy build/test hoặc đối chiếu bản cập nhật thủ công với OpenAPI sinh tự động vì máy thiếu PowerShell và yêu cầu cài đặt đã bị từ chối. FE có thể tham khảo contract trong working tree; chưa công bố snapshot đã merge/kiểm chứng để đồng bộ chính thức.
+
 ### 2026-10-30 — Member orchard review fixes
 
 - 💥 **BREAKING:** `PUT /api/member-orchards/{id}/status` accepts optional `reason`; deactivation (`isActive: false`) now requires a nonblank reason. Activation permits omission. Supplied reasons are trimmed and limited to 500 characters, and recorded in ChangeHistory with the status change.

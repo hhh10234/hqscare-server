@@ -1,8 +1,10 @@
+using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.MemberOrchards.Commands.RegisterMemberOrchard;
 using HQSCare.Application.Features.MemberOrchards.Commands.UpdateMemberOrchardInformation;
 using HQSCare.Application.Features.MemberOrchards.Commands.UpdateMemberOrchardStatus;
 using HQSCare.Application.Features.MemberOrchards.DTOs;
 using HQSCare.Application.Features.MemberOrchards.Queries.GetMemberOrchardById;
+using HQSCare.Application.Features.MemberOrchards.Queries.GetMemberOrchardsPaged;
 using HQSCare.Domain.Constants;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -12,6 +14,17 @@ namespace HQSCare.Api.Controllers;
 [Authorize(Roles = Roles.CooperativeRepresentative)]
 public sealed class MemberOrchardsController : ApiControllerBase
 {
+    [HttpGet("~/api/member-orchards")]
+    [ProducesResponseType(typeof(PaginatedList<MemberOrchardDetailDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> GetPagedAsync(
+        [FromQuery] GetMemberOrchardsPagedQuery query, CancellationToken cancellationToken)
+    {
+        return HandleResult(await Sender.Send(query, cancellationToken));
+    }
+
     [HttpGet("~/api/member-orchards/{id:guid}")]
     [ProducesResponseType(typeof(MemberOrchardDetailDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]

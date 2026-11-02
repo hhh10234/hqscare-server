@@ -3,6 +3,12 @@ namespace HQSCare.Application.Common.Validation;
 public static class MemberOrchardValidationCodes
 {
     [ValidationCodeMetadata(
+        Description = "Orchard status is invalid.",
+        Conditions = "The supplied status is not Active or Inactive.",
+        Distinctions = "Applies to the optional orchard list status filter.")]
+    public const string StatusInvalidValue = "MemberOrchard.Status.InvalidValue";
+
+    [ValidationCodeMetadata(
         Description = "A reason is required when deactivating an orchard.",
         Conditions = "IsActive is false and reason is missing, null, empty, or whitespace.",
         Distinctions = "Activation does not require a reason.")]

@@ -12,4 +12,10 @@ public interface IMemberOrchardRepository
     Task<MemberOrchard?> GetByCodeAsync(string normalizedCode, CancellationToken ct = default);
 
     Task AddAsync(MemberOrchard orchard, CancellationToken ct = default);
+
+    void SetOriginalRowVersion(MemberOrchard orchard, byte[] rowVersion);
+
+    Task<MemberOrchard?> GetByPlantIdAsync(Guid plantId, CancellationToken ct = default);
+
+    Task<MemberOrchard?> GetByPlantPositionIdAsync(Guid plantPositionId, CancellationToken ct = default);
 }

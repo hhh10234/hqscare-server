@@ -159,7 +159,7 @@ public class MemberOrchardTests
         });
 
         // Activate success
-        var actResult = orchard.Activate("Resuming spring season");
+        var actResult = orchard.Activate();
         Assert.Multiple(() =>
         {
             Assert.That(actResult.IsSuccess, Is.True);
@@ -210,7 +210,7 @@ public class MemberOrchardTests
             new Coordinate(105.78, 10.04),
             new Coordinate(105.78, 10.03)
         };
-        var polygon = _geometryFactory.CreatePolygon(coords);
+        var polygon = GeometryFactory.CreatePolygon(coords);
 
         var result = orchard.UpdateBoundary(polygon);
 
@@ -232,7 +232,7 @@ public class MemberOrchardTests
             new Coordinate(105.70, 10.10),
             new Coordinate(105.70, 10.00)
         };
-        var boundary = _geometryFactory.CreatePolygon(outerCoords);
+        var boundary = GeometryFactory.CreatePolygon(outerCoords);
 
         var zoneCoords = new[]
         {
@@ -242,7 +242,7 @@ public class MemberOrchardTests
             new Coordinate(105.72, 10.05),
             new Coordinate(105.72, 10.02)
         };
-        var zonePolygon = _geometryFactory.CreatePolygon(zoneCoords);
+        var zonePolygon = GeometryFactory.CreatePolygon(zoneCoords);
 
         var result = MemberOrchard.ValidateCoversAllZones(boundary, [zonePolygon]);
 
@@ -260,7 +260,7 @@ public class MemberOrchardTests
             new Coordinate(105.70, 10.10),
             new Coordinate(105.70, 10.00)
         };
-        var boundary = _geometryFactory.CreatePolygon(outerCoords);
+        var boundary = GeometryFactory.CreatePolygon(outerCoords);
 
         var outsideZoneCoords = new[]
         {
@@ -270,7 +270,7 @@ public class MemberOrchardTests
             new Coordinate(105.75, 10.15),
             new Coordinate(105.75, 10.05)
         };
-        var outsideZonePolygon = _geometryFactory.CreatePolygon(outsideZoneCoords);
+        var outsideZonePolygon = GeometryFactory.CreatePolygon(outsideZoneCoords);
 
         var result = MemberOrchard.ValidateCoversAllZones(boundary, [outsideZonePolygon]);
 

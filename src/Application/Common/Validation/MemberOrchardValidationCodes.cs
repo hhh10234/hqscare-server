@@ -15,6 +15,8 @@ public static class MemberOrchardValidationCodes
         Conditions = "IsActive is false and reason is missing, null, empty, or whitespace.",
         Distinctions = "Activation does not require a reason.")]
     public const string ReasonRequired = "MemberOrchard.Reason.Required";
+
+    [ValidationCodeMetadata(
         Description = "Orchard identifier is required.",
         Conditions = "The orchard ID is Guid.Empty.",
         Distinctions = "Field-level validation error for orchard identifier.",
@@ -27,6 +29,8 @@ public static class MemberOrchardValidationCodes
         Conditions = "Trimmed reason exceeds 500 characters.",
         Distinctions = "Applies to a supplied reason for either status transition.")]
     public const string ReasonTooLong = "MemberOrchard.Reason.TooLong";
+
+    [ValidationCodeMetadata(
         Description = "Boundary geometry is required.",
         Conditions = "Boundary payload is null or omitted in configure boundary request.",
         Distinctions = "Field-level validation error for boundary.",
@@ -39,6 +43,8 @@ public static class MemberOrchardValidationCodes
         Conditions = "The route identifier is an empty GUID.",
         Distinctions = "Validates the target orchard identifier, not the actor identity.")]
     public const string IdRequired = "MemberOrchard.Id.Required";
+
+    [ValidationCodeMetadata(
         Description = "Boundary GeoJSON format is invalid.",
         Conditions = "Boundary does not match RFC 7946 GeoJSON Polygon format or coordinate ranges.",
         Distinctions = "Field-level validation error for boundary format.",
@@ -50,22 +56,12 @@ public static class MemberOrchardValidationCodes
         Description = "Row version is required.",
         Conditions = "The original row version is missing, null, or empty.",
         Distinctions = "Required concurrency token; stale versions return a conflict instead.")]
-        Description = "Row version token is required.",
-        Conditions = "RowVersion field is missing, null, or empty string.",
-        Distinctions = "Field-level validation error for optimistic concurrency token.",
-        DefaultHttpStatus = 400,
-        Location = ErrorPayloadLocation.ValidationErrorItem)]
     public const string RowVersionRequired = "MemberOrchard.RowVersion.Required";
 
     [ValidationCodeMetadata(
         Description = "Row version has an invalid length.",
         Conditions = "The non-empty row version contains a number of bytes other than eight.",
         Distinctions = "Validates decoded SQL Server rowversion length; malformed base64 is a model binding error.")]
-        Description = "Row version token format is invalid.",
-        Conditions = "RowVersion string is not valid base64 or does not decode to exactly 8 bytes.",
-        Distinctions = "Field-level validation error for optimistic concurrency token format.",
-        DefaultHttpStatus = 400,
-        Location = ErrorPayloadLocation.ValidationErrorItem)]
     public const string RowVersionInvalidFormat = "MemberOrchard.RowVersion.InvalidFormat";
 
     [ValidationCodeMetadata(

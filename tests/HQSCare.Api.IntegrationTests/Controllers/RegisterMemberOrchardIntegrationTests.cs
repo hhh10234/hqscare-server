@@ -252,6 +252,15 @@ public class RegisterMemberOrchardIntegrationTests
         IMemberOrchardRepository inner,
         RegistrationGate gate) : IMemberOrchardRepository
     {
+        public void SetOriginalRowVersion(MemberOrchard orchard, byte[] rowVersion)
+            => inner.SetOriginalRowVersion(orchard, rowVersion);
+
+        public Task<MemberOrchard?> GetByPlantIdAsync(Guid plantId, CancellationToken ct = default)
+            => inner.GetByPlantIdAsync(plantId, ct);
+
+        public Task<MemberOrchard?> GetByPlantPositionIdAsync(Guid plantPositionId, CancellationToken ct = default)
+            => inner.GetByPlantPositionIdAsync(plantPositionId, ct);
+
         public Task<MemberOrchard?> GetForUpdateAsync(
             Guid id, byte[] originalRowVersion, CancellationToken ct = default)
             => inner.GetForUpdateAsync(id, originalRowVersion, ct);

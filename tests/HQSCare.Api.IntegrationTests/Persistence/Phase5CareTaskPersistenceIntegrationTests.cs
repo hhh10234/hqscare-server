@@ -171,7 +171,7 @@ public class Phase5CareTaskPersistenceIntegrationTests
                 @"INSERT INTO MemberOrchards (Id, OrchardCode, OrchardName, Address, ApproximateArea, Status)
                   VALUES (@p0, @p1, 'Vườn Test Spatial', N'123 Đường Vườn, Bến Tre', 5000.0000, 'Active');
                   INSERT INTO FruitTypes (Id, Code, Name)
-                  VALUES (@p2, @p3, N'Bưởi Da Xanh');
+                  VALUES (@p2, @p3, N'Fruit ' + CONVERT(nvarchar(36), NEWID()));
                   INSERT INTO Varieties (Id, FruitTypeId, Code, Name)
                   VALUES (@p4, @p2, @p5, N'Bưởi Da Xanh Bến Tre');
                   INSERT INTO Zones (Id, MemberOrchardId, ZoneCode, ZoneName, ZonePolygon)
@@ -346,7 +346,7 @@ public class Phase5CareTaskPersistenceIntegrationTests
                   INSERT INTO Zones (Id, MemberOrchardId, ZoneCode, ZoneName, ZonePolygon)
                   VALUES (@p2, @p0, 'Z-LC', N'Khu Mùa Vụ', geometry::STGeomFromText('POLYGON((106.1 10.1, 106.2 10.1, 106.2 10.2, 106.1 10.2, 106.1 10.1))', 4326));
                   INSERT INTO FruitTypes (Id, Code, Name)
-                  VALUES (@p3, @p4, N'Xoài Cát Chu');
+                  VALUES (@p3, @p4, N'Fruit ' + CONVERT(nvarchar(36), NEWID()));
                   INSERT INTO Varieties (Id, FruitTypeId, Code, Name)
                   VALUES (@p5, @p3, @p6, N'Xoài Cát Chu Cao Lãnh');
                   INSERT INTO VarietyLifecycles (Id, MemberOrchardId, VarietyId, Version, EffectiveDate, IsCurrent)
@@ -676,7 +676,7 @@ public class Phase5CareTaskPersistenceIntegrationTests
             await db.Zones.AddAsync(zone);
 
             // 3. VarietyLifecycle, CropSeason, CropSeasonStage
-            var fruitType = FruitType.Create($"FT-{Guid.NewGuid():N}"[..10], "Bưởi Da Xanh");
+            var fruitType = FruitType.Create($"FT-{Guid.NewGuid():N}"[..10], $"Fruit {Guid.NewGuid():N}");
             await db.FruitTypes.AddAsync(fruitType);
 
             var variety = Variety.Create(fruitType.Id, $"VR-{Guid.NewGuid():N}"[..10], "Bưởi DX Bến Tre");

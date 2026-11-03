@@ -303,7 +303,7 @@ public class Phase7SupplyChainPersistenceIntegrationTests
 
         // Check 3: Decimal Precision Round-Trip (18,2) Currency and (18,4) Quantities
         var unit = Unit.Create("UNIT-DEC-01", "Decimal Unit");
-        var fruitType = FruitType.Create("FT-DEC-01", "Fruit Dec");
+        var fruitType = FruitType.Create("FT-DEC-01", $"Fruit {Guid.NewGuid():N}");
         await db.Units.AddAsync(unit);
         await db.FruitTypes.AddAsync(fruitType);
         await db.SaveChangesAsync();
@@ -348,7 +348,7 @@ public class Phase7SupplyChainPersistenceIntegrationTests
         // A. Seed Master Data & Spatial Principals
         var unit = Unit.Create("KG-P7", "Kilogram P7");
         var inputProduct = InputProduct.Create("NPK-P7", "Phan bon", "Bao 50kg");
-        var fruitType = FruitType.Create("FT-P7", "Xoai P7");
+        var fruitType = FruitType.Create("FT-P7", $"Fruit {Guid.NewGuid():N}");
         await db.Units.AddAsync(unit);
         await db.InputProducts.AddAsync(inputProduct);
         await db.FruitTypes.AddAsync(fruitType);

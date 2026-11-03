@@ -9,8 +9,8 @@ namespace HQSCare.Domain.UnitTests.Entities;
 [TestFixture]
 public class MemberOrchardTests
 {
-    private static readonly GeometryFactory _geometryFactory = new(new PrecisionModel(), 4326);
-    private static readonly GeometryFactory _srid3857Factory = new(new PrecisionModel(), 3857);
+    private static readonly GeometryFactory GeometryFactory = new(new PrecisionModel(), 4326);
+    private static readonly GeometryFactory Srid3857Factory = new(new PrecisionModel(), 3857);
 
     [Test]
     public void MemberOrchard_Create_WithValidParameters_ShouldInitializeCorrectlyWithoutBoundary()
@@ -93,7 +93,7 @@ public class MemberOrchardTests
             new Coordinate(105.78, 10.04),
             new Coordinate(105.78, 10.03)
         };
-        var polygon = _geometryFactory.CreatePolygon(coordinates);
+        var polygon = GeometryFactory.CreatePolygon(coordinates);
 
         var result = orchard.UpdateBoundary(polygon);
 
@@ -116,7 +116,7 @@ public class MemberOrchardTests
             new Coordinate(105.78, 10.04),
             new Coordinate(105.78, 10.03)
         };
-        var polygon3857 = _srid3857Factory.CreatePolygon(coordinates);
+        var polygon3857 = Srid3857Factory.CreatePolygon(coordinates);
 
         var result = orchard.UpdateBoundary(polygon3857);
 
@@ -129,7 +129,7 @@ public class MemberOrchardTests
     }
 
     [Test]
-    public void MemberOrchard_StatusLifecycle_DeactivateAndActivate_RequiresReasonAndValidatesState()
+    public void MemberOrchard_StatusLifecycle_DeactivateWithReasonAndActivateWithoutReason_ValidatesState()
     {
         var orchard = MemberOrchard.Create("VO-006", "Vườn Chanh", "Long An");
 
@@ -151,7 +151,7 @@ public class MemberOrchardTests
         });
 
         // Already inactive
-        var alreadyInactiveResult = orchard.Deactivate("Another pause");
+        var alreadyInactiveResult = orchard.Deactivate("Maintenance");
         Assert.Multiple(() =>
         {
             Assert.That(alreadyInactiveResult.IsFailure, Is.True);
@@ -159,7 +159,7 @@ public class MemberOrchardTests
         });
 
         // Activate success
-        var actResult = orchard.Activate("Resuming spring season");
+        var actResult = orchard.Activate();
         Assert.Multiple(() =>
         {
             Assert.That(actResult.IsSuccess, Is.True);
@@ -167,7 +167,7 @@ public class MemberOrchardTests
         });
 
         // Already active
-        var alreadyActiveResult = orchard.Activate("Resuming again");
+        var alreadyActiveResult = orchard.Activate();
         Assert.Multiple(() =>
         {
             Assert.That(alreadyActiveResult.IsFailure, Is.True);
@@ -180,6 +180,20 @@ public class MemberOrchardTests
     {
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             MemberOrchard.Create("VO-007", "Vườn Chôm Chôm", "Đồng Tháp", approximateArea: -10m));
+    }
+
+    [TestCase(null)]
+    [TestCase("")]
+    [TestCase("   ")]
+    public void Deactivate_WhenReasonMissing_ReturnsFailureAndPreservesStatus(string? reason)
+    {
+        var orchard = MemberOrchard.Create("REASON", "Orchard", "Address");
+
+        var result = orchard.Deactivate(reason);
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo(MemberOrchardErrors.ReasonRequired));
+        Assert.That(orchard.Status, Is.EqualTo(OrchardStatus.Active));
     }
 
     [Test]
@@ -196,7 +210,7 @@ public class MemberOrchardTests
             new Coordinate(105.78, 10.04),
             new Coordinate(105.78, 10.03)
         };
-        var polygon = _geometryFactory.CreatePolygon(coords);
+        var polygon = GeometryFactory.CreatePolygon(coords);
 
         var result = orchard.UpdateBoundary(polygon);
 
@@ -218,7 +232,7 @@ public class MemberOrchardTests
             new Coordinate(105.70, 10.10),
             new Coordinate(105.70, 10.00)
         };
-        var boundary = _geometryFactory.CreatePolygon(outerCoords);
+        var boundary = GeometryFactory.CreatePolygon(outerCoords);
 
         var zoneCoords = new[]
         {
@@ -228,7 +242,7 @@ public class MemberOrchardTests
             new Coordinate(105.72, 10.05),
             new Coordinate(105.72, 10.02)
         };
-        var zonePolygon = _geometryFactory.CreatePolygon(zoneCoords);
+        var zonePolygon = GeometryFactory.CreatePolygon(zoneCoords);
 
         var result = MemberOrchard.ValidateCoversAllZones(boundary, [zonePolygon]);
 
@@ -246,7 +260,7 @@ public class MemberOrchardTests
             new Coordinate(105.70, 10.10),
             new Coordinate(105.70, 10.00)
         };
-        var boundary = _geometryFactory.CreatePolygon(outerCoords);
+        var boundary = GeometryFactory.CreatePolygon(outerCoords);
 
         var outsideZoneCoords = new[]
         {
@@ -256,7 +270,7 @@ public class MemberOrchardTests
             new Coordinate(105.75, 10.15),
             new Coordinate(105.75, 10.05)
         };
-        var outsideZonePolygon = _geometryFactory.CreatePolygon(outsideZoneCoords);
+        var outsideZonePolygon = GeometryFactory.CreatePolygon(outsideZoneCoords);
 
         var result = MemberOrchard.ValidateCoversAllZones(boundary, [outsideZonePolygon]);
 

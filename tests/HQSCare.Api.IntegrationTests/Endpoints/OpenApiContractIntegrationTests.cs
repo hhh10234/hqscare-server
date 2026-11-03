@@ -35,7 +35,27 @@ public class OpenApiContractIntegrationTests
         ["post /api/orchards/{orchardId}/zones"] = "Orchards_CreateZone",
         ["get /api/orchards/{orchardId}/zones/{zoneId}"] = "Orchards_GetZone",
         ["put /api/orchards/{orchardId}/zones/{zoneId}"] = "Orchards_UpdateZone",
-        ["delete /api/orchards/{orchardId}/zones/{zoneId}"] = "Orchards_DeleteZone"
+        ["delete /api/orchards/{orchardId}/zones/{zoneId}"] = "Orchards_DeleteZone",
+        ["get /api/fruit-types"] = "FruitTypes_GetPaged",
+        ["get /api/fruit-types/{id}"] = "FruitTypes_GetById",
+        ["post /api/fruit-types"] = "FruitTypes_Create",
+        ["put /api/fruit-types/{id}"] = "FruitTypes_Update",
+        ["put /api/fruit-types/{id}/status"] = "FruitTypes_UpdateStatus",
+        ["get /api/units"] = "Units_GetPaged",
+        ["get /api/units/{id}"] = "Units_GetById",
+        ["post /api/units"] = "Units_Create",
+        ["put /api/units/{id}"] = "Units_Update",
+        ["put /api/units/{id}/status"] = "Units_UpdateStatus",
+        ["get /api/varieties"] = "Varieties_GetPaged",
+        ["get /api/varieties/{id}"] = "Varieties_GetById",
+        ["post /api/varieties"] = "Varieties_Create",
+        ["put /api/varieties/{id}"] = "Varieties_Update",
+        ["put /api/varieties/{id}/status"] = "Varieties_UpdateStatus",
+        ["get /api/member-orchards"] = "MemberOrchards_GetPaged",
+        ["get /api/member-orchards/{id}"] = "MemberOrchards_GetMemberOrchardById",
+        ["put /api/member-orchards/{id}"] = "MemberOrchards_UpdateInformation",
+        ["put /api/member-orchards/{id}/status"] = "MemberOrchards_UpdateStatus",
+        ["post /api/member-orchards-register"] = "MemberOrchards_RegisterMemberOrchard"
     };
 
     private CustomWebApplicationFactory _factory = null!;
@@ -138,7 +158,8 @@ public class OpenApiContractIntegrationTests
         Assert.Multiple(() =>
         {
             Assert.That(violations, Is.Empty, "Request bodies must declare exactly application/json with valid schema and required: true");
-            Assert.That(count, Is.EqualTo(14), "Exactly 14 operations must declare requestBody per contract matrix");
+            Assert.That(count, Is.EqualTo(OpenApiContractValidator.ContractMatrix.Values.Count(operation => operation.HasRequestBody)),
+                "Request body count must match the expected contract matrix");
         });
     }
 
@@ -152,7 +173,8 @@ public class OpenApiContractIntegrationTests
         Assert.Multiple(() =>
         {
             Assert.That(violations, Is.Empty, "2xx success responses with body must declare application/json, and empty responses must not declare content");
-            Assert.That(count, Is.EqualTo(14), "Exactly 14 operations must declare success response with body per contract matrix");
+            Assert.That(count, Is.EqualTo(OpenApiContractValidator.ContractMatrix.Values.Count(operation => operation.SuccessHasBody)),
+                "Success response body count must match the expected contract matrix");
         });
     }
 

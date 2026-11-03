@@ -136,7 +136,7 @@ public class OrchardMapQueriesIntegrationTests
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var suffix = Guid.NewGuid().ToString("N")[..8];
 
-        var fruitType = FruitType.Create($"FT-{suffix}", "Pomelo");
+        var fruitType = FruitType.Create($"FT-{suffix}", $"Fruit {Guid.NewGuid():N}");
         var variety = Variety.Create(fruitType.Id, $"VR-{suffix}", "Phuc Trach Pomelo");
         var zone = Zone.Create(orchardId, $"ZN-{suffix}", "Zone 1", CreatePolygon(x, y, x + 0.05, y + 0.05));
         var row = PlantingRow.Create(zone.Id, $"ROW-{suffix}", "Row 1", CreateLineString(x + 0.01, y + 0.01, x + 0.04, y + 0.04));

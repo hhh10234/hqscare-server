@@ -13,7 +13,7 @@ public class OpenApiDiskArtifactTests
     private static readonly string[] _expectedReplaceRequired = ["currentPlantId", "varietyId", "plantingDate"];
     private static readonly string[] _expectedChangeStatusRequired = ["newStatus", "effectiveDate", "reason"];
 
-    private static readonly string[] _expected77Codes =
+    private static readonly string[] _expectedBaselineCodes =
     [
         // Domain - Baseline (13)
         "User.NotFound",
@@ -824,7 +824,7 @@ public class OpenApiDiskArtifactTests
     }
 
     [Test]
-    public void RootErrorCatalog_MustDeclare_Exact77Codes_And_11Profiles()
+    public void RootErrorCatalog_MustDeclareAuthoritativeCodesAndExpectedProfiles()
     {
         using var doc = LoadDiskArtifact();
         var root = doc.RootElement;
@@ -840,10 +840,10 @@ public class OpenApiDiskArtifactTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(codeProperties, Has.Count.EqualTo(374),
-                "Root x-error-catalog.codes must contain exactly 374 unique error codes.");
+            Assert.That(codeProperties, Is.EquivalentTo(OpenApiErrorCatalogDiscovery.DiscoverAllCodes().Keys),
+                "Root error catalog must contain exactly the authoritative error codes.");
 
-            foreach (var expectedCode in _expected77Codes)
+            foreach (var expectedCode in _expectedBaselineCodes)
             {
                 Assert.That(codeProperties, Does.Contain(expectedCode),
                     $"Catalog must declare code '{expectedCode}'.");
@@ -914,8 +914,8 @@ public class OpenApiDiskArtifactTests
         var codes = doc.RootElement.GetProperty("x-error-catalog").GetProperty("codes");
 
         var authoritativeCodes = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
-        Assert.That(authoritativeCodes, Has.Count.EqualTo(374),
-            "Authoritative catalog discovery must return exactly 374 codes.");
+        Assert.That(codes.EnumerateObject().Select(property => property.Name), Is.EquivalentTo(authoritativeCodes.Keys),
+            "Artifact and authoritative catalog must contain the same error codes.");
 
         // 1. Every code must match its authoritative metadata definition field by field
         Assert.Multiple(() =>

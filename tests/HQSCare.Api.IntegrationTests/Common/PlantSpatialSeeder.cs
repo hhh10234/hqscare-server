@@ -44,7 +44,7 @@ internal static class PlantSpatialSeeder
             orchard.Deactivate("Suspended by cooperative.");
         }
 
-        var fruitType = FruitType.Create($"FT{suffix}", "Cam");
+        var fruitType = FruitType.Create($"FT{suffix}", $"Fruit {Guid.NewGuid():N}");
         var variety = Variety.Create(fruitType.Id, $"VR{suffix}", "Cam Sanh");
         var zone = Zone.Create(orchard.Id, "ZN-01", "Zone 1", Square(106.1, 10.1, 106.3, 10.3));
         var row = PlantingRow.Create(zone.Id, "ROW-01", "Row 1",
@@ -128,7 +128,7 @@ internal static class PlantSpatialSeeder
         var orchard = MemberOrchard.Create($"ORC_{suffix}", $"Orchard {suffix}", $"Address {suffix}", ownerId: ownerId);
         orchard.UpdateBoundary(Square(106.0, 10.0, 106.5, 10.5));
 
-        var fruitType = FruitType.Create($"FT{suffix}", "Cam");
+        var fruitType = FruitType.Create($"FT{suffix}", $"Fruit {Guid.NewGuid():N}");
         var variety = Variety.Create(fruitType.Id, $"VR{suffix}", "Cam Sanh");
         var zone = Zone.Create(orchard.Id, "ZN-01", "Zone 1", Square(106.1, 10.1, 106.3, 10.3));
         var row = PlantingRow.Create(zone.Id, "ROW-01", "Row 1",
@@ -152,7 +152,7 @@ internal static class PlantSpatialSeeder
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var suffix = Guid.NewGuid().ToString("N")[..8];
 
-        var fruitType = FruitType.Create($"FT{suffix}", "Cam");
+        var fruitType = FruitType.Create($"FT{suffix}", $"Fruit {Guid.NewGuid():N}");
         var variety = Variety.Create(fruitType.Id, $"VR{suffix}", "Cam Sanh");
         if (retired)
         {

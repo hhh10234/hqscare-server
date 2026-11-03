@@ -67,6 +67,7 @@ public static class ResultExtensions
         {
             Status = status,
             Title = error.Description,
+            Detail = error.Description,
         };
 
         ProblemDetailsDefaults.Apply(problem, httpContext, error.Code);

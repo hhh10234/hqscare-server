@@ -1,6 +1,9 @@
 # Quy tắc mặc định: xử lý text tự động và chuẩn hoá xuống dòng CRLF khớp với .editorconfig
 * text=auto eol=crlf
 
+# Shell scripts must use LF so Bash can execute them on CI runners.
+*.sh text eol=lf
+
 # Ngoại lệ cho file hợp đồng OpenAPI: generator sinh với LF, giữ nguyên LF để bảo toàn SHA-256
 src/Api/openapi.json text eol=lf
 

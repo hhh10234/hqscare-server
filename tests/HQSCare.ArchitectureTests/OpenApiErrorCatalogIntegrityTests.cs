@@ -28,10 +28,138 @@ public class OpenApiErrorCatalogIntegrityTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(catalog, Has.Count.EqualTo(374), "Error catalog must contain exactly 374 unique codes.");
-            Assert.That(domainCount, Is.EqualTo(294), "Domain layer must declare exactly 294 error codes.");
-            Assert.That(appCount, Is.EqualTo(70), "Application layer must declare exactly 70 validation codes.");
+            Assert.That(catalog, Has.Count.EqualTo(426), "Error catalog must contain exactly 426 unique codes.");
+            Assert.That(domainCount, Is.EqualTo(302), "Domain layer must declare exactly 302 error codes.");
+            Assert.That(appCount, Is.EqualTo(114), "Application layer must declare exactly 114 validation codes.");
             Assert.That(apiCount, Is.EqualTo(10), "Api layer must declare exactly 10 error codes.");
+        });
+    }
+
+    [Test]
+    public void ErrorCatalog_MasterDataAndOrchardCodes_MustMatchReviewedBaseline()
+    {
+        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
+        Dictionary<(string Layer, string Aggregate), string[]> expectedGroups = new()
+        {
+            [("Domain", "Orchard")] =
+            [
+                "Orchard.BoundaryModificationForbidden"
+            ],
+            [("Domain", "FruitType")] =
+            [
+                "FruitType.CodeAlreadyExists",
+                "FruitType.NameAlreadyExists",
+                "FruitType.NotFound",
+                "FruitType.AlreadyInactive",
+                "FruitType.AlreadyActive"
+            ],
+            [("Domain", "Variety")] =
+            [
+                "Variety.CodeAlreadyExists",
+                "Variety.NameAlreadyExists",
+                "Variety.NotFound",
+                "Variety.AlreadyInactive",
+                "Variety.AlreadyActive",
+                "Variety.Inactive"
+            ],
+            [("Domain", "Unit")] =
+            [
+                "Unit.CodeAlreadyExists",
+                "Unit.NameAlreadyExists",
+                "Unit.NotFound",
+                "Unit.AlreadyInactive",
+                "Unit.AlreadyActive"
+            ],
+            [("Domain", "MemberOrchard")] =
+            [
+                "MemberOrchard.CodeAlreadyExists",
+                "MemberOrchard.NotFound",
+                "MemberOrchard.AlreadyHasOwner",
+                "MemberOrchard.InvalidBoundaryGeometry",
+                "MemberOrchard.InvalidBoundarySrid",
+                "MemberOrchard.AlreadyInactive",
+                "MemberOrchard.AlreadyActive",
+                "MemberOrchard.ReasonRequired",
+                "MemberOrchard.InvalidOwnerId",
+                "MemberOrchard.ZonesOutsideCorrectedBoundary",
+                "MemberOrchard.BoundaryRequiresActiveOrchard",
+                "MemberOrchard.OrchardInactive",
+                "MemberOrchard.NotFoundForOwner"
+            ],
+            [("Application", "FruitType")] =
+            [
+                "FruitType.IsActive.Required",
+                "FruitType.Code.Required",
+                "FruitType.Code.TooLong",
+                "FruitType.Name.Required",
+                "FruitType.Name.TooLong",
+                "FruitType.Description.TooLong",
+                "FruitType.Id.Required",
+                "FruitType.RowVersion.Required",
+                "FruitType.RowVersion.InvalidFormat",
+                "FruitType.Status.InvalidValue"
+            ],
+            [("Application", "Variety")] =
+            [
+                "Variety.FruitTypeId.Required",
+                "Variety.IsActive.Required",
+                "Variety.Code.Required",
+                "Variety.Code.TooLong",
+                "Variety.Name.Required",
+                "Variety.Name.TooLong",
+                "Variety.Description.TooLong",
+                "Variety.Id.Required",
+                "Variety.RowVersion.Required",
+                "Variety.RowVersion.InvalidFormat",
+                "Variety.Status.InvalidValue"
+            ],
+            [("Application", "Unit")] =
+            [
+                "Unit.IsActive.Required",
+                "Unit.Code.Required",
+                "Unit.Code.TooLong",
+                "Unit.Name.Required",
+                "Unit.Name.TooLong",
+                "Unit.Description.TooLong",
+                "Unit.Id.Required",
+                "Unit.RowVersion.Required",
+                "Unit.RowVersion.InvalidFormat",
+                "Unit.Status.InvalidValue"
+            ],
+            [("Application", "MemberOrchard")] =
+            [
+                "MemberOrchard.Status.InvalidValue",
+                "MemberOrchard.Reason.Required",
+                "MemberOrchard.OrchardId.Required",
+                "MemberOrchard.Reason.TooLong",
+                "MemberOrchard.Boundary.Required",
+                "MemberOrchard.Id.Required",
+                "MemberOrchard.Boundary.InvalidFormat",
+                "MemberOrchard.RowVersion.Required",
+                "MemberOrchard.RowVersion.InvalidFormat",
+                "MemberOrchard.IsActive.Required",
+                "MemberOrchard.OrchardCode.Required",
+                "MemberOrchard.OrchardCode.TooLong",
+                "MemberOrchard.OrchardName.Required",
+                "MemberOrchard.OrchardName.TooLong",
+                "MemberOrchard.Address.Required",
+                "MemberOrchard.Address.TooLong",
+                "MemberOrchard.ApproximateArea.OutOfRange",
+                "MemberOrchard.ContactInformation.TooLong"
+            ]
+        };
+
+        Assert.Multiple(() =>
+        {
+            foreach (var ((layer, aggregate), expectedCodes) in expectedGroups)
+            {
+                var actualCodes = catalog.Values
+                    .Where(entry => entry.Layer == layer
+                        && entry.Code.StartsWith(aggregate + ".", StringComparison.Ordinal))
+                    .Select(entry => entry.Code);
+                Assert.That(actualCodes, Is.EquivalentTo(expectedCodes),
+                    $"The {layer} {aggregate} catalog must match the reviewed code set.");
+            }
         });
     }
 

@@ -1114,7 +1114,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
             var zone = Zone.Create(orchard.Id, "ZN-CROP", "Khu Có Mùa Vụ", CreateNtsPolygon(105.71, 10.01, 105.74, 10.04));
             db.Zones.Add(zone);
 
-            var fruitType = FruitType.Create($"FT-{Guid.NewGuid():N}"[..10], "Bưởi");
+            var fruitType = FruitType.Create($"FT-{Guid.NewGuid():N}"[..10], $"Fruit {Guid.NewGuid():N}");
             db.FruitTypes.Add(fruitType);
             var variety = Variety.Create(fruitType.Id, $"VR-{Guid.NewGuid():N}"[..10], "Da Xanh");
             db.Varieties.Add(variety);
@@ -1251,7 +1251,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
             var zone = Zone.Create(orchard.Id, "ZN-REV", "Khu Có Giao Dịch", CreateNtsPolygon(105.71, 10.01, 105.74, 10.04));
             db.Zones.Add(zone);
 
-            var fruitType = FruitType.Create($"FT-{Guid.NewGuid():N}"[..10], "Xoài");
+            var fruitType = FruitType.Create($"FT-{Guid.NewGuid():N}"[..10], $"Fruit {Guid.NewGuid():N}");
             db.FruitTypes.Add(fruitType);
             var variety = Variety.Create(fruitType.Id, $"VR-{Guid.NewGuid():N}"[..10], "Cát Chu");
             db.Varieties.Add(variety);
@@ -1329,7 +1329,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
             var zone = Zone.Create(orchard.Id, "ZN-HARV", "Khu Có Thu Hoạch", CreateNtsPolygon(105.71, 10.01, 105.74, 10.04));
             db.Zones.Add(zone);
 
-            var fruitType = FruitType.Create($"FT-{Guid.NewGuid():N}"[..10], "Mận");
+            var fruitType = FruitType.Create($"FT-{Guid.NewGuid():N}"[..10], $"Fruit {Guid.NewGuid():N}");
             db.FruitTypes.Add(fruitType);
             var variety = Variety.Create(fruitType.Id, $"VR-{Guid.NewGuid():N}"[..10], "An Phước");
             db.Varieties.Add(variety);
@@ -1411,7 +1411,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
             var zone = Zone.Create(orchard.Id, "ZN-LOT", "Khu Có Lô Giao", CreateNtsPolygon(105.71, 10.01, 105.74, 10.04));
             db.Zones.Add(zone);
 
-            var fruitType = FruitType.Create($"FT-{Guid.NewGuid():N}"[..10], "Nhãn");
+            var fruitType = FruitType.Create($"FT-{Guid.NewGuid():N}"[..10], $"Fruit {Guid.NewGuid():N}");
             db.FruitTypes.Add(fruitType);
             var variety = Variety.Create(fruitType.Id, $"VR-{Guid.NewGuid():N}"[..10], "Xuồng");
             db.Varieties.Add(variety);

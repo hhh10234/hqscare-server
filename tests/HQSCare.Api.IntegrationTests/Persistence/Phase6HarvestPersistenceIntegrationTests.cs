@@ -88,7 +88,7 @@ public class Phase6HarvestPersistenceIntegrationTests
             @"INSERT INTO MemberOrchards (Id, OrchardCode, OrchardName, Address, ApproximateArea, Status)
               VALUES (@p0, 'ORC-001', N'Vườn Mẫu', N'Bến Tre', 5000.0000, 'Active');
               INSERT INTO FruitTypes (Id, Code, Name)
-              VALUES (NEWID(), 'FT-01', N'Bưởi');
+              VALUES (NEWID(), 'FT-01', N'Fruit ' + CONVERT(nvarchar(36), NEWID()));
               INSERT INTO Varieties (Id, FruitTypeId, Code, Name)
               SELECT @p1, Id, 'VAR-01', N'Bưởi Da Xanh' FROM FruitTypes WHERE Code = 'FT-01';
               INSERT INTO Zones (Id, MemberOrchardId, ZoneCode, ZoneName, ZonePolygon)
@@ -283,7 +283,7 @@ public class Phase6HarvestPersistenceIntegrationTests
         await db.Database.ExecuteSqlRawAsync(
             @"INSERT INTO MemberOrchards (Id, OrchardCode, OrchardName, Address, ApproximateArea, Status)
               VALUES (@p0, 'ORC-UQ1', N'Vườn UQ', N'Bến Tre', 1000.0000, 'Active');
-              INSERT INTO FruitTypes (Id, Code, Name) VALUES (NEWID(), 'FT-UQ1', N'Bưởi');
+              INSERT INTO FruitTypes (Id, Code, Name) VALUES (NEWID(), 'FT-UQ1', N'Fruit ' + CONVERT(nvarchar(36), NEWID()));
               INSERT INTO Varieties (Id, FruitTypeId, Code, Name)
               SELECT @p1, Id, 'VAR-UQ1', N'Bưởi Da Xanh' FROM FruitTypes WHERE Code = 'FT-UQ1';",
             orchardId, varietyId);
@@ -312,7 +312,7 @@ public class Phase6HarvestPersistenceIntegrationTests
         await db.Database.ExecuteSqlRawAsync(
             @"INSERT INTO MemberOrchards (Id, OrchardCode, OrchardName, Address, ApproximateArea, Status)
               VALUES (NEWID(), 'ORC-UQ2', N'Vườn UQ2', N'Bến Tre', 1000.0000, 'Active');
-              INSERT INTO FruitTypes (Id, Code, Name) VALUES (NEWID(), 'FT-UQ2', N'Bưởi');
+              INSERT INTO FruitTypes (Id, Code, Name) VALUES (NEWID(), 'FT-UQ2', N'Fruit ' + CONVERT(nvarchar(36), NEWID()));
               INSERT INTO Varieties (Id, FruitTypeId, Code, Name)
               SELECT NEWID(), Id, 'VAR-UQ2', N'Bưởi Da Xanh' FROM FruitTypes WHERE Code = 'FT-UQ2';
               INSERT INTO HarvestGrades (Id, MemberOrchardId, VarietyId, GradeName, GradeOrder, Status)
@@ -370,7 +370,7 @@ public class Phase6HarvestPersistenceIntegrationTests
         await db.Database.ExecuteSqlRawAsync(
             @"INSERT INTO MemberOrchards (Id, OrchardCode, OrchardName, Address, ApproximateArea, Status)
               VALUES (NEWID(), 'ORC-UQ3', N'Vườn UQ3', N'Bến Tre', 1000.0000, 'Active');
-              INSERT INTO FruitTypes (Id, Code, Name) VALUES (NEWID(), 'FT-UQ3', N'Bưởi');
+              INSERT INTO FruitTypes (Id, Code, Name) VALUES (NEWID(), 'FT-UQ3', N'Fruit ' + CONVERT(nvarchar(36), NEWID()));
               INSERT INTO Varieties (Id, FruitTypeId, Code, Name)
               SELECT NEWID(), Id, 'VAR-UQ3', N'Bưởi Da Xanh' FROM FruitTypes WHERE Code = 'FT-UQ3';
               INSERT INTO Zones (Id, MemberOrchardId, ZoneCode, ZoneName, ZonePolygon)
@@ -418,7 +418,7 @@ public class Phase6HarvestPersistenceIntegrationTests
         await db.Database.ExecuteSqlRawAsync(
             @"INSERT INTO MemberOrchards (Id, OrchardCode, OrchardName, Address, ApproximateArea, Status)
               VALUES (NEWID(), 'ORC-UQ4', N'Vườn UQ4', N'Bến Tre', 1000.0000, 'Active');
-              INSERT INTO FruitTypes (Id, Code, Name) VALUES (NEWID(), 'FT-UQ4', N'Bưởi');
+              INSERT INTO FruitTypes (Id, Code, Name) VALUES (NEWID(), 'FT-UQ4', N'Fruit ' + CONVERT(nvarchar(36), NEWID()));
               INSERT INTO Varieties (Id, FruitTypeId, Code, Name)
               SELECT NEWID(), Id, 'VAR-UQ4', N'Bưởi Da Xanh' FROM FruitTypes WHERE Code = 'FT-UQ4';
               INSERT INTO HarvestGrades (Id, MemberOrchardId, VarietyId, GradeName, GradeOrder, Status)
@@ -500,7 +500,7 @@ public class Phase6HarvestPersistenceIntegrationTests
         await db.Database.ExecuteSqlRawAsync(
             @"INSERT INTO MemberOrchards (Id, OrchardCode, OrchardName, Address, ApproximateArea, Status)
               VALUES (NEWID(), 'ORC-CAS1', N'Vườn Cas1', N'Bến Tre', 1000.0000, 'Active');
-              INSERT INTO FruitTypes (Id, Code, Name) VALUES (NEWID(), 'FT-CAS1', N'Bưởi');
+              INSERT INTO FruitTypes (Id, Code, Name) VALUES (NEWID(), 'FT-CAS1', N'Fruit ' + CONVERT(nvarchar(36), NEWID()));
               INSERT INTO Varieties (Id, FruitTypeId, Code, Name)
               SELECT NEWID(), Id, 'VAR-CAS1', N'Bưởi Da Xanh' FROM FruitTypes WHERE Code = 'FT-CAS1';
               INSERT INTO HarvestGrades (Id, MemberOrchardId, VarietyId, GradeName, GradeOrder, Status)
@@ -553,7 +553,7 @@ public class Phase6HarvestPersistenceIntegrationTests
         await db.Database.ExecuteSqlRawAsync(
             @"INSERT INTO MemberOrchards (Id, OrchardCode, OrchardName, Address, ApproximateArea, Status)
               VALUES (NEWID(), 'ORC-CAS2', N'Vườn Cas2', N'Bến Tre', 1000.0000, 'Active');
-              INSERT INTO FruitTypes (Id, Code, Name) VALUES (NEWID(), 'FT-CAS2', N'Bưởi');
+              INSERT INTO FruitTypes (Id, Code, Name) VALUES (NEWID(), 'FT-CAS2', N'Fruit ' + CONVERT(nvarchar(36), NEWID()));
               INSERT INTO Varieties (Id, FruitTypeId, Code, Name)
               SELECT NEWID(), Id, 'VAR-CAS2', N'Bưởi Da Xanh' FROM FruitTypes WHERE Code = 'FT-CAS2';
               INSERT INTO HarvestGrades (Id, MemberOrchardId, VarietyId, GradeName, GradeOrder, Status)
@@ -606,7 +606,7 @@ public class Phase6HarvestPersistenceIntegrationTests
         await db.Database.ExecuteSqlRawAsync(
             @"INSERT INTO MemberOrchards (Id, OrchardCode, OrchardName, Address, ApproximateArea, Status)
               VALUES (NEWID(), 'ORC-RES1', N'Vườn Res1', N'Bến Tre', 1000.0000, 'Active');
-              INSERT INTO FruitTypes (Id, Code, Name) VALUES (NEWID(), 'FT-RES1', N'Bưởi');
+              INSERT INTO FruitTypes (Id, Code, Name) VALUES (NEWID(), 'FT-RES1', N'Fruit ' + CONVERT(nvarchar(36), NEWID()));
               INSERT INTO Varieties (Id, FruitTypeId, Code, Name)
               SELECT NEWID(), Id, 'VAR-RES1', N'Bưởi Da Xanh' FROM FruitTypes WHERE Code = 'FT-RES1';
               INSERT INTO HarvestGrades (Id, MemberOrchardId, VarietyId, GradeName, GradeOrder, Status)
@@ -664,7 +664,7 @@ public class Phase6HarvestPersistenceIntegrationTests
         await db.Database.ExecuteSqlRawAsync(
             @"INSERT INTO MemberOrchards (Id, OrchardCode, OrchardName, Address, ApproximateArea, Status)
               VALUES (@p0, 'ORC-AUD1', N'Vườn Aud1', N'Bến Tre', 1000.0000, 'Active');
-              INSERT INTO FruitTypes (Id, Code, Name) VALUES (NEWID(), 'FT-AUD1', N'Bưởi');
+              INSERT INTO FruitTypes (Id, Code, Name) VALUES (NEWID(), 'FT-AUD1', N'Fruit ' + CONVERT(nvarchar(36), NEWID()));
               INSERT INTO Varieties (Id, FruitTypeId, Code, Name)
               SELECT @p1, Id, 'VAR-AUD1', N'Bưởi Da Xanh' FROM FruitTypes WHERE Code = 'FT-AUD1';
               INSERT INTO HarvestGrades (Id, MemberOrchardId, VarietyId, GradeName, GradeOrder, Status)
@@ -843,7 +843,7 @@ public class Phase6HarvestPersistenceIntegrationTests
         await db1.Database.ExecuteSqlRawAsync(
             @"INSERT INTO MemberOrchards (Id, OrchardCode, OrchardName, Address, ApproximateArea, Status)
               VALUES (@p0, 'ORC-OCC1', N'Vườn Occ1', N'Bến Tre', 1000.0000, 'Active');
-              INSERT INTO FruitTypes (Id, Code, Name) VALUES (NEWID(), 'FT-OCC1', N'Bưởi');
+              INSERT INTO FruitTypes (Id, Code, Name) VALUES (NEWID(), 'FT-OCC1', N'Fruit ' + CONVERT(nvarchar(36), NEWID()));
               INSERT INTO Varieties (Id, FruitTypeId, Code, Name)
               SELECT @p1, Id, 'VAR-OCC1', N'Bưởi Da Xanh' FROM FruitTypes WHERE Code = 'FT-OCC1';
               INSERT INTO Zones (Id, MemberOrchardId, ZoneCode, ZoneName, ZonePolygon)
@@ -954,7 +954,7 @@ public class Phase6HarvestPersistenceIntegrationTests
         await db.Database.ExecuteSqlRawAsync(
             @"INSERT INTO MemberOrchards (Id, OrchardCode, OrchardName, Address, ApproximateArea, Status)
               VALUES (@p0, 'ORC-B15', N'Vườn B1-5', N'Đồng Nai', 2000.0000, 'Active');
-              INSERT INTO FruitTypes (Id, Code, Name) VALUES (@p1, 'FT-B15', N'Sầu riêng');
+              INSERT INTO FruitTypes (Id, Code, Name) VALUES (@p1, 'FT-B15', N'Fruit ' + CONVERT(nvarchar(36), NEWID()));
               INSERT INTO Varieties (Id, FruitTypeId, Code, Name) VALUES (@p2, @p1, 'VAR-B15', N'Ri6');
               INSERT INTO Units (Id, Code, Name, Description, Status) VALUES (@p3, 'KG-B15', N'Kilogram', N'kg', 'Active');
               INSERT INTO Zones (Id, MemberOrchardId, ZoneCode, ZoneName, ZonePolygon)

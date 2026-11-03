@@ -213,7 +213,7 @@ public sealed class MemberOrchard : BaseEntity
         return Result.Success();
     }
 
-    public Result Deactivate(string reason)
+    public Result Deactivate(string? reason)
     {
         if (string.IsNullOrWhiteSpace(reason))
         {
@@ -229,13 +229,8 @@ public sealed class MemberOrchard : BaseEntity
         return Result.Success();
     }
 
-    public Result Activate(string reason)
+    public Result Activate()
     {
-        if (string.IsNullOrWhiteSpace(reason))
-        {
-            return Result.Failure(MemberOrchardErrors.ReasonRequired);
-        }
-
         if (Status == OrchardStatus.Active)
         {
             return Result.Failure(MemberOrchardErrors.AlreadyActive);

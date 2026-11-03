@@ -1103,6 +1103,9 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.HasIndex("Code")
                         .IsUnique();
 
+                    b.HasIndex("Name")
+                        .IsUnique();
+
                     b.ToTable("FruitTypes", null, t =>
                         {
                             t.HasCheckConstraint("CK_FruitTypes_Status", "[Status] IN ('Active', 'Inactive')");

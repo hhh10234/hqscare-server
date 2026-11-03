@@ -2614,157 +2614,173 @@ public class PasswordResetIntegrationTests
     [Test]
     public async Task PasswordResetDeliveries_BacklogQueryPlanAndLogicalReads_Analysis()
     {
-        // Arrange: Seed 1 Pending job, 1 Claimed job with expired lease, and 50 Discarded records (25 eligible for purge, 25 fresh)
-        var u1 = Guid.NewGuid().ToString("N")[..8];
-        var email1 = $"active_pend_{u1}@hqscare.com";
-        var user1Id = await TestAuthHelpers.SeedUserAsync(_factory, $"u1_{u1}", email1, "Pass@123456!", role: Roles.OrchardOwner);
+        var backgroundWorker = _factory.Services.GetServices<IHostedService>()
+            .OfType<PasswordResetDeliveryWorker>().Single();
+        await backgroundWorker.StopAsync(CancellationToken.None);
 
-        var u2 = Guid.NewGuid().ToString("N")[..8];
-        var email2 = $"active_claim_{u2}@hqscare.com";
-        var user2Id = await TestAuthHelpers.SeedUserAsync(_factory, $"u2_{u2}", email2, "Pass@123456!", role: Roles.OrchardOwner);
-
-        var utcNow = DateTimeOffset.UtcNow;
-        var purgeThreshold = utcNow.AddHours(-1);
-
-        using (var setupScope = _factory.Services.CreateScope())
+        try
         {
-            var db = setupScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            await db.Database.ExecuteSqlRawAsync("UPDATE PasswordResetDeliveries SET Status = 3 WHERE Status IN (0, 1)");
+            // Arrange: Seed 1 Pending job, 1 Claimed job with expired lease, and 50 Discarded records (25 eligible for purge, 25 fresh)
+            var u1 = Guid.NewGuid().ToString("N")[..8];
+            var email1 = $"active_pend_{u1}@hqscare.com";
+            var user1Id = await TestAuthHelpers.SeedUserAsync(_factory, $"u1_{u1}", email1, "Pass@123456!", role: Roles.OrchardOwner);
 
-            // Real active Pending delivery
-            var coord1 = PasswordResetCoordination.Create(user1Id, 1);
-            var d1 = PasswordResetDelivery.Create(user1Id, 1, utcNow);
-            await db.PasswordResetCoordinations.AddAsync(coord1);
-            await db.PasswordResetDeliveries.AddAsync(d1);
+            var u2 = Guid.NewGuid().ToString("N")[..8];
+            var email2 = $"active_claim_{u2}@hqscare.com";
+            var user2Id = await TestAuthHelpers.SeedUserAsync(_factory, $"u2_{u2}", email2, "Pass@123456!", role: Roles.OrchardOwner);
 
-            // Real active Claimed delivery with expired lease
-            var coord2 = PasswordResetCoordination.Create(user2Id, 1);
-            var d2 = PasswordResetDelivery.Create(user2Id, 1, utcNow.AddMinutes(-10));
-            d2.Claim("prior-worker", utcNow.AddMinutes(-8)); // Expired 8 minutes ago
-            await db.PasswordResetCoordinations.AddAsync(coord2);
-            await db.PasswordResetDeliveries.AddAsync(d2);
+            var clock = new FakeTimeProvider(new DateTimeOffset(2026, 11, 3, 0, 0, 0, TimeSpan.Zero));
+            var utcNow = clock.GetUtcNow();
+            var purgeThreshold = utcNow.AddHours(-1);
+            Guid expiredClaimId;
 
-            // 25 Discarded records older than 1 hour (eligible for purge)
-            var expiredSynthetics = Enumerable.Range(1, 25)
-                .Select(i => PasswordResetDelivery.CreateSynthetic(utcNow.AddHours(-2).AddMinutes(-i)))
-                .ToList();
-            await db.PasswordResetDeliveries.AddRangeAsync(expiredSynthetics);
+            using (var setupScope = _factory.Services.CreateScope())
+            {
+                var db = setupScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                // Retire prior jobs and discarded backlogs so this measurement owns the eligible rows.
+                await db.Database.ExecuteSqlRawAsync("UPDATE PasswordResetDeliveries SET Status = 3 WHERE Status IN (0, 1, 4)");
 
-            // 25 Discarded records newer than 1 hour (fresh, not eligible for purge)
-            var freshSynthetics = Enumerable.Range(1, 25)
-                .Select(i => PasswordResetDelivery.CreateSynthetic(utcNow.AddMinutes(-i)))
-                .ToList();
-            await db.PasswordResetDeliveries.AddRangeAsync(freshSynthetics);
+                // Real active Pending delivery
+                var coord1 = PasswordResetCoordination.Create(user1Id, 1);
+                var d1 = PasswordResetDelivery.Create(user1Id, 1, utcNow);
+                await db.PasswordResetCoordinations.AddAsync(coord1);
+                await db.PasswordResetDeliveries.AddAsync(d1);
 
-            await db.SaveChangesAsync();
+                // Real active Claimed delivery with expired lease
+                var coord2 = PasswordResetCoordination.Create(user2Id, 1);
+                var d2 = PasswordResetDelivery.Create(user2Id, 1, utcNow.AddMinutes(-10));
+                d2.Claim("prior-worker", utcNow.AddMinutes(-8)); // Expired 8 minutes ago
+                expiredClaimId = d2.Id;
+                await db.PasswordResetCoordinations.AddAsync(coord2);
+                await db.PasswordResetDeliveries.AddAsync(d2);
+
+                // 25 Discarded records older than 1 hour (eligible for purge)
+                var expiredSynthetics = Enumerable.Range(1, 25)
+                    .Select(i => PasswordResetDelivery.CreateSynthetic(utcNow.AddHours(-2).AddMinutes(-i)))
+                    .ToList();
+                await db.PasswordResetDeliveries.AddRangeAsync(expiredSynthetics);
+
+                // 25 Discarded records newer than 1 hour (fresh, not eligible for purge)
+                var freshSynthetics = Enumerable.Range(1, 25)
+                    .Select(i => PasswordResetDelivery.CreateSynthetic(utcNow.AddMinutes(-i)))
+                    .ToList();
+                await db.PasswordResetDeliveries.AddRangeAsync(freshSynthetics);
+
+                await db.SaveChangesAsync();
+            }
+
+            using var scope = _factory.Services.CreateScope();
+            var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var repo = scope.ServiceProvider.GetRequiredService<IPasswordResetRepository>();
+
+            // 1. Capture actual EF Core SQL statements for production-equivalent queries under initial 50-row backlog
+            // Worker active job query equivalent to production FirstOrDefaultAsync with row goal TOP (1)
+            var workerQuery = dbContext.PasswordResetDeliveries
+                .Where(d => d.Status == PasswordResetDeliveryStatus.Pending
+                    || (d.Status == PasswordResetDeliveryStatus.Claimed && d.LeaseExpiresAtUtc <= utcNow))
+                .OrderBy(d => d.CreatedAt)
+                .Take(1);
+            var actualWorkerSql = workerQuery.ToQueryString();
+
+            // Purge batch selection query equivalent to Phase A of production PurgeDiscardedDeliveriesAsync with row goal TOP (20)
+            var purgeSelectQuery = dbContext.PasswordResetDeliveries
+                .Where(d => d.Status == PasswordResetDeliveryStatus.Discarded && d.CreatedAt < purgeThreshold)
+                .OrderBy(d => d.CreatedAt)
+                .Take(20);
+            var actualPurgeSelectSql = purgeSelectQuery.ToQueryString();
+
+            // 2. Capture actual SQL Server Execution Plans (SET SHOWPLAN_TEXT ON) and Logical Reads (SET STATISTICS IO ON)
+            // measured under identical initial condition (50 Discarded records: 25 eligible for purge, 25 fresh)
+            var connectionString = dbContext.Database.GetConnectionString() ?? CustomWebApplicationFactory.GetIntegrationConnectionString();
+            using var sqlConn = new SqlConnection(connectionString);
+            await sqlConn.OpenAsync();
+
+            var workerPlan = await GetShowPlanAsync(sqlConn, actualWorkerSql);
+            var purgePlan = await GetShowPlanAsync(sqlConn, actualPurgeSelectSql);
+
+            var workerIo = await GetStatisticsIoAsync(sqlConn, actualWorkerSql);
+            var purgeIo = await GetStatisticsIoAsync(sqlConn, actualPurgeSelectSql);
+
+            // Assert presence of operator tree and I/O statistics to guarantee helper actually captured SQL Server output
+            Assert.That(workerPlan, Is.Not.Empty, "Worker execution plan must be captured.");
+            Assert.That(workerPlan.Any(l => l.Contains("|--", StringComparison.Ordinal)), Is.True, "Worker execution plan must contain query operator tree.");
+            Assert.That(workerIo, Is.Not.Empty, "Worker query logical reads must be captured.");
+
+            Assert.That(purgePlan, Is.Not.Empty, "Purge execution plan must be captured.");
+            Assert.That(purgePlan.Any(l => l.Contains("|--", StringComparison.Ordinal)), Is.True, "Purge execution plan must contain query operator tree.");
+            Assert.That(purgeIo, Is.Not.Empty, "Purge query logical reads must be captured.");
+
+            // 3. Worker active job retrieval execution via production repository under backlog
+            var activeDelivery = await repo.GetPendingOrExpiredLeaseDeliveryAsync(utcNow);
+            Assert.That(activeDelivery, Is.Not.Null, "Worker active query must find an active job.");
+            Assert.That(activeDelivery!.Id, Is.EqualTo(expiredClaimId), "The oldest eligible delivery must be the seeded expired claim.");
+            Assert.That(activeDelivery.Status, Is.EqualTo(PasswordResetDeliveryStatus.Claimed));
+
+            // 4. Purge execution via production repository: Phase A (SELECT TOP 20) + Phase B (RemoveRange & SaveChangesAsync)
+            var purgedCount = await repo.PurgeDiscardedDeliveriesAsync(purgeThreshold, batchSize: 20);
+            Assert.That(purgedCount, Is.EqualTo(20), "Purge query must delete exactly batchSize (20) eligible records.");
+
+            // Verify remaining data condition: 5 eligible and 25 fresh records remain
+            var remainingEligible = await dbContext.PasswordResetDeliveries
+                .CountAsync(d => d.Status == PasswordResetDeliveryStatus.Discarded && d.CreatedAt < purgeThreshold);
+            var remainingFresh = await dbContext.PasswordResetDeliveries
+                .CountAsync(d => d.Status == PasswordResetDeliveryStatus.Discarded && d.CreatedAt >= purgeThreshold);
+            Assert.That(remainingEligible, Is.EqualTo(5), "Exactly 5 eligible discarded records must remain after batch purge of 20.");
+            Assert.That(remainingFresh, Is.EqualTo(25), "All 25 fresh discarded records must remain untouched.");
+
+            // 5. Check filtered index in SQL Server catalog
+            var indexExists = await dbContext.Database.SqlQueryRaw<int>(
+                @"SELECT COUNT(*) as Value
+                  FROM sys.indexes i
+                  INNER JOIN sys.tables t ON i.object_id = t.object_id
+                  WHERE t.name = 'PasswordResetDeliveries'
+                    AND i.name = 'IX_PasswordResetDeliveries_ActiveJobs'
+                    AND i.has_filter = 1")
+                .FirstOrDefaultAsync();
+            Assert.That(indexExists, Is.EqualTo(1), "Filtered index IX_PasswordResetDeliveries_ActiveJobs must exist on SQL Server.");
+
+            var report = new StringBuilder();
+            report.AppendLine("[SQL Execution Plan & Logical Reads under Backlog]");
+            report.AppendLine("=== Worker Query (GetPendingOrExpiredLeaseDeliveryAsync with TOP 1) ===");
+            report.AppendLine(CultureInfo.InvariantCulture, $"SQL: {actualWorkerSql}");
+            report.AppendLine("Execution Plan (SET SHOWPLAN_TEXT ON):");
+            foreach (var line in workerPlan)
+            {
+                report.AppendLine(CultureInfo.InvariantCulture, $"  {line}");
+            }
+            report.AppendLine("Logical Reads (SET STATISTICS IO ON):");
+            foreach (var line in workerIo)
+            {
+                report.AppendLine(CultureInfo.InvariantCulture, $"  {line}");
+            }
+
+            report.AppendLine("=== Purge Selection Query (PurgeDiscardedDeliveriesAsync Phase A: SELECT TOP 20) ===");
+            report.AppendLine(CultureInfo.InvariantCulture, $"SQL: {actualPurgeSelectSql}");
+            report.AppendLine("Execution Plan (SET SHOWPLAN_TEXT ON):");
+            foreach (var line in purgePlan)
+            {
+                report.AppendLine(CultureInfo.InvariantCulture, $"  {line}");
+            }
+            report.AppendLine("Logical Reads (SET STATISTICS IO ON):");
+            foreach (var line in purgeIo)
+            {
+                report.AppendLine(CultureInfo.InvariantCulture, $"  {line}");
+            }
+
+            report.AppendLine("=== Data Condition & Analysis of Claims ===");
+            report.AppendLine("1. Data condition: Initially seeded 50 Discarded records (25 older than 1h eligible for purge, 25 fresh within 1h) and 2 real active deliveries (1 Pending, 1 Claimed expired).");
+            report.AppendLine("2. Worker Query: Production uses FirstOrDefaultAsync with row goal TOP (1) on active jobs (Status IN (0, 1)). Optimizer plan and actual I/O captured above under full 50 Discarded backlog.");
+            report.AppendLine("3. Purge Query: Production PurgeDiscardedDeliveriesAsync executes a two-phase process: Phase A selects batchSize records (TOP (batchSize)) matching Status = 4 AND CreatedAt < olderThanUtc, and Phase B removes them via RemoveRange and commits via SaveChangesAsync. It is NOT a single DELETE TOP statement.");
+            report.AppendLine("4. CLAIM RECTIFICATION: TOP / Take(batchSize) bounds the number of selected/deleted rows, NOT the number of rows scanned by SQL Server. When searching for Discarded records not covered by an active index, SQL Server scans clustered index pages until batchSize qualifying records are found or the table scan completes.");
+
+            var output = report.ToString();
+            await TestContext.Out.WriteLineAsync(output);
+            await TestContext.Progress.WriteLineAsync(output);
         }
-
-        using var scope = _factory.Services.CreateScope();
-        var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var repo = scope.ServiceProvider.GetRequiredService<IPasswordResetRepository>();
-
-        // 1. Capture actual EF Core SQL statements for production-equivalent queries under initial 50-row backlog
-        // Worker active job query equivalent to production FirstOrDefaultAsync with row goal TOP (1)
-        var workerQuery = dbContext.PasswordResetDeliveries
-            .Where(d => d.Status == PasswordResetDeliveryStatus.Pending
-                || (d.Status == PasswordResetDeliveryStatus.Claimed && d.LeaseExpiresAtUtc <= utcNow))
-            .OrderBy(d => d.CreatedAt)
-            .Take(1);
-        var actualWorkerSql = workerQuery.ToQueryString();
-
-        // Purge batch selection query equivalent to Phase A of production PurgeDiscardedDeliveriesAsync with row goal TOP (20)
-        var purgeSelectQuery = dbContext.PasswordResetDeliveries
-            .Where(d => d.Status == PasswordResetDeliveryStatus.Discarded && d.CreatedAt < purgeThreshold)
-            .OrderBy(d => d.CreatedAt)
-            .Take(20);
-        var actualPurgeSelectSql = purgeSelectQuery.ToQueryString();
-
-        // 2. Capture actual SQL Server Execution Plans (SET SHOWPLAN_TEXT ON) and Logical Reads (SET STATISTICS IO ON)
-        // measured under identical initial condition (50 Discarded records: 25 eligible for purge, 25 fresh)
-        var connectionString = dbContext.Database.GetConnectionString() ?? CustomWebApplicationFactory.GetIntegrationConnectionString();
-        using var sqlConn = new SqlConnection(connectionString);
-        await sqlConn.OpenAsync();
-
-        var workerPlan = await GetShowPlanAsync(sqlConn, actualWorkerSql);
-        var purgePlan = await GetShowPlanAsync(sqlConn, actualPurgeSelectSql);
-
-        var workerIo = await GetStatisticsIoAsync(sqlConn, actualWorkerSql);
-        var purgeIo = await GetStatisticsIoAsync(sqlConn, actualPurgeSelectSql);
-
-        // Assert presence of operator tree and I/O statistics to guarantee helper actually captured SQL Server output
-        Assert.That(workerPlan, Is.Not.Empty, "Worker execution plan must be captured.");
-        Assert.That(workerPlan.Any(l => l.Contains("|--", StringComparison.Ordinal)), Is.True, "Worker execution plan must contain query operator tree.");
-        Assert.That(workerIo, Is.Not.Empty, "Worker query logical reads must be captured.");
-
-        Assert.That(purgePlan, Is.Not.Empty, "Purge execution plan must be captured.");
-        Assert.That(purgePlan.Any(l => l.Contains("|--", StringComparison.Ordinal)), Is.True, "Purge execution plan must contain query operator tree.");
-        Assert.That(purgeIo, Is.Not.Empty, "Purge query logical reads must be captured.");
-
-        // 3. Worker active job retrieval execution via production repository under backlog
-        var activeDelivery = await repo.GetPendingOrExpiredLeaseDeliveryAsync(utcNow);
-        Assert.That(activeDelivery, Is.Not.Null, "Worker active query must find an active job.");
-        Assert.That(activeDelivery!.Status, Is.EqualTo(PasswordResetDeliveryStatus.Pending).Or.EqualTo(PasswordResetDeliveryStatus.Claimed));
-
-        // 4. Purge execution via production repository: Phase A (SELECT TOP 20) + Phase B (RemoveRange & SaveChangesAsync)
-        var purgedCount = await repo.PurgeDiscardedDeliveriesAsync(purgeThreshold, batchSize: 20);
-        Assert.That(purgedCount, Is.EqualTo(20), "Purge query must delete exactly batchSize (20) eligible records.");
-
-        // Verify remaining data condition: 5 eligible and 25 fresh records remain
-        var remainingEligible = await dbContext.PasswordResetDeliveries
-            .CountAsync(d => d.Status == PasswordResetDeliveryStatus.Discarded && d.CreatedAt < purgeThreshold);
-        var remainingFresh = await dbContext.PasswordResetDeliveries
-            .CountAsync(d => d.Status == PasswordResetDeliveryStatus.Discarded && d.CreatedAt >= purgeThreshold);
-        Assert.That(remainingEligible, Is.EqualTo(5), "Exactly 5 eligible discarded records must remain after batch purge of 20.");
-        Assert.That(remainingFresh, Is.EqualTo(25), "All 25 fresh discarded records must remain untouched.");
-
-        // 5. Check filtered index in SQL Server catalog
-        var indexExists = await dbContext.Database.SqlQueryRaw<int>(
-            @"SELECT COUNT(*) as Value
-              FROM sys.indexes i
-              INNER JOIN sys.tables t ON i.object_id = t.object_id
-              WHERE t.name = 'PasswordResetDeliveries'
-                AND i.name = 'IX_PasswordResetDeliveries_ActiveJobs'
-                AND i.has_filter = 1")
-            .FirstOrDefaultAsync();
-        Assert.That(indexExists, Is.EqualTo(1), "Filtered index IX_PasswordResetDeliveries_ActiveJobs must exist on SQL Server.");
-
-        var report = new StringBuilder();
-        report.AppendLine("[SQL Execution Plan & Logical Reads under Backlog]");
-        report.AppendLine("=== Worker Query (GetPendingOrExpiredLeaseDeliveryAsync with TOP 1) ===");
-        report.AppendLine(CultureInfo.InvariantCulture, $"SQL: {actualWorkerSql}");
-        report.AppendLine("Execution Plan (SET SHOWPLAN_TEXT ON):");
-        foreach (var line in workerPlan)
+        finally
         {
-            report.AppendLine(CultureInfo.InvariantCulture, $"  {line}");
+            await backgroundWorker.StartAsync(CancellationToken.None);
         }
-        report.AppendLine("Logical Reads (SET STATISTICS IO ON):");
-        foreach (var line in workerIo)
-        {
-            report.AppendLine(CultureInfo.InvariantCulture, $"  {line}");
-        }
-
-        report.AppendLine("=== Purge Selection Query (PurgeDiscardedDeliveriesAsync Phase A: SELECT TOP 20) ===");
-        report.AppendLine(CultureInfo.InvariantCulture, $"SQL: {actualPurgeSelectSql}");
-        report.AppendLine("Execution Plan (SET SHOWPLAN_TEXT ON):");
-        foreach (var line in purgePlan)
-        {
-            report.AppendLine(CultureInfo.InvariantCulture, $"  {line}");
-        }
-        report.AppendLine("Logical Reads (SET STATISTICS IO ON):");
-        foreach (var line in purgeIo)
-        {
-            report.AppendLine(CultureInfo.InvariantCulture, $"  {line}");
-        }
-
-        report.AppendLine("=== Data Condition & Analysis of Claims ===");
-        report.AppendLine("1. Data condition: Initially seeded 50 Discarded records (25 older than 1h eligible for purge, 25 fresh within 1h) and 2 real active deliveries (1 Pending, 1 Claimed expired).");
-        report.AppendLine("2. Worker Query: Production uses FirstOrDefaultAsync with row goal TOP (1) on active jobs (Status IN (0, 1)). Optimizer plan and actual I/O captured above under full 50 Discarded backlog.");
-        report.AppendLine("3. Purge Query: Production PurgeDiscardedDeliveriesAsync executes a two-phase process: Phase A selects batchSize records (TOP (batchSize)) matching Status = 4 AND CreatedAt < olderThanUtc, and Phase B removes them via RemoveRange and commits via SaveChangesAsync. It is NOT a single DELETE TOP statement.");
-        report.AppendLine("4. CLAIM RECTIFICATION: TOP / Take(batchSize) bounds the number of selected/deleted rows, NOT the number of rows scanned by SQL Server. When searching for Discarded records not covered by an active index, SQL Server scans clustered index pages until batchSize qualifying records are found or the table scan completes.");
-
-        var output = report.ToString();
-        await TestContext.Out.WriteLineAsync(output);
-        await TestContext.Progress.WriteLineAsync(output);
     }
 
     private static async Task<List<string>> GetShowPlanAsync(SqlConnection connection, string sql)

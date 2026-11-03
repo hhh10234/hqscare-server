@@ -92,7 +92,7 @@ public class FruitTypesIntegrationTests
         var command = NewCommand();
         var created = await CreateAsync(command with { Code = $" {command.Code.ToLowerInvariant()} ", Name = $" {command.Name} " });
 
-        Assert.That(created.Code, Is.EqualTo(command.Code));
+        Assert.That(created.Code, Is.EqualTo(command.Code.ToUpperInvariant()));
         Assert.That(created.Name, Is.EqualTo(command.Name));
         Assert.That(created.Status, Is.EqualTo(MasterDataStatus.Active));
         using var scope = _factory.Services.CreateScope();
@@ -318,6 +318,7 @@ public class FruitTypesIntegrationTests
         first.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         second.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var command = NewCommand();
+        var expectedCode = command.Code.ToUpperInvariant();
 
         Task<HttpResponseMessage>[] requests =
         [
@@ -332,14 +333,14 @@ public class FruitTypesIntegrationTests
         var detail = await AssertProblemAsync(
             responses.Single(r => r.StatusCode == HttpStatusCode.Conflict),
             HttpStatusCode.Conflict, "FruitType.CodeAlreadyExists");
-        Assert.That(detail, Does.Contain(command.Code).And.Contain(command.Name));
+        Assert.That(detail, Does.Contain(expectedCode).And.Contain(command.Name));
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var entity = await db.FruitTypes.SingleAsync(f => f.Code == command.Code);
+        var entity = await db.FruitTypes.SingleAsync(f => f.Code == expectedCode);
         Assert.That(await db.ChangeHistories.CountAsync(h => h.EntityId == entity.Id), Is.EqualTo(1));
         Assert.That(await db.ChangeHistories.CountAsync(h =>
             h.EntityType == nameof(FruitType) && h.NewValues != null &&
-            EF.Functions.Like(h.NewValues, $"%{command.Code}%")), Is.EqualTo(1));
+            EF.Functions.Like(h.NewValues, $"%{expectedCode}%")), Is.EqualTo(1));
     }
 
     private sealed class CreateGate

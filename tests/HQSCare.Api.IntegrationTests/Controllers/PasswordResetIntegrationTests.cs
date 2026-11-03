@@ -1165,115 +1165,135 @@ public class PasswordResetIntegrationTests
     [Test]
     public async Task TwoWorkers_CompetingForSamePendingJob_LosingWorkerFailsClaimWithConcurrencyConflictAndDoesNotSend()
     {
-        // Arrange
-        var unique = Guid.NewGuid().ToString("N")[..8];
-        var username = $"claim_race_{unique}";
-        var email = $"claim_race_{unique}@hqscare.com";
-        var normalizedEmail = User.NormalizeEmail(email);
-        var userId = await TestAuthHelpers.SeedUserAsync(_factory, username, email, "Pass@123456!", role: Roles.OrchardOwner);
+        var backgroundWorker = _factory.Services.GetServices<IHostedService>()
+            .OfType<PasswordResetDeliveryWorker>().Single();
+        await backgroundWorker.StopAsync(CancellationToken.None);
 
-        _factory.FakeSmtpSender.Reset();
-
-        Guid deliveryId;
-        using (var setupScope = _factory.Services.CreateScope())
+        try
         {
-            var db = setupScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            await db.Database.ExecuteSqlRawAsync("UPDATE PasswordResetDeliveries SET Status = 3 WHERE Status IN (0, 1)");
+            // Arrange
+            var unique = Guid.NewGuid().ToString("N")[..8];
+            var username = $"claim_race_{unique}";
+            var email = $"claim_race_{unique}@hqscare.com";
+            var normalizedEmail = User.NormalizeEmail(email);
+            var userId = await TestAuthHelpers.SeedUserAsync(_factory, username, email, "Pass@123456!", role: Roles.OrchardOwner);
 
-            var coordination = PasswordResetCoordination.Create(userId, initialGeneration: 1);
-            await db.PasswordResetCoordinations.AddAsync(coordination);
+            _factory.FakeSmtpSender.Reset();
 
-            var delivery = PasswordResetDelivery.Create(userId, generation: 1, DateTimeOffset.UtcNow);
-            await db.PasswordResetDeliveries.AddAsync(delivery);
-            await db.SaveChangesAsync();
-            deliveryId = delivery.Id;
+            var timeProvider = _factory.Services.GetRequiredService<TimeProvider>();
+            Guid deliveryId;
+            using (var setupScope = _factory.Services.CreateScope())
+            {
+                var db = setupScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                await db.Database.ExecuteSqlRawAsync("UPDATE PasswordResetDeliveries SET Status = 3 WHERE Status IN (0, 1)");
 
-            var codeService = setupScope.ServiceProvider.GetRequiredService<IPasswordResetCodeService>();
-            var codeHash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes("654321")));
-            await codeService.SetPendingCodeAsync(normalizedEmail, generation: 1, attemptNumber: 1, codeHash);
+                var coordination = PasswordResetCoordination.Create(userId, initialGeneration: 1);
+                await db.PasswordResetCoordinations.AddAsync(coordination);
+
+                var delivery = PasswordResetDelivery.Create(userId, generation: 1, timeProvider.GetUtcNow());
+                await db.PasswordResetDeliveries.AddAsync(delivery);
+                await db.SaveChangesAsync();
+                deliveryId = delivery.Id;
+
+                var codeService = setupScope.ServiceProvider.GetRequiredService<IPasswordResetCodeService>();
+                var codeHash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes("654321")));
+                await codeService.SetPendingCodeAsync(normalizedEmail, generation: 1, attemptNumber: 1, codeHash);
+            }
+
+            // One-shot gates keep both readers on the original row version before the winning claim commits.
+            var worker1LoadedPending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var worker2LoadedPending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var worker1CommittedClaim = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            byte[]? originalRowVersion = null;
+            Result? worker2ClaimResult = null;
+
+            var scopeFactory1 = new InterceptingScopeFactory(
+                _factory.Services.GetRequiredService<IServiceScopeFactory>(),
+                repoWrap: repo => new SynchronizedPasswordResetRepository(
+                    repo,
+                    onAfterGetPending: async delivery =>
+                    {
+                        Assert.That(delivery, Is.Not.Null, "Worker 1 must load the pending job.");
+                        Assert.That(delivery!.Id, Is.EqualTo(deliveryId));
+                        originalRowVersion = delivery.RowVersion.ToArray();
+                        worker1LoadedPending.TrySetResult();
+                        await worker2LoadedPending.Task.WaitAsync(timeout.Token);
+                    }),
+                uowWrap: uow => new SynchronizedUnitOfWork(
+                    uow,
+                    onAfterSave: result =>
+                    {
+                        if (result.IsSuccess)
+                        {
+                            worker1CommittedClaim.TrySetResult();
+                        }
+                    }));
+
+            var scopeFactory2 = new InterceptingScopeFactory(
+                _factory.Services.GetRequiredService<IServiceScopeFactory>(),
+                repoWrap: repo => new SynchronizedPasswordResetRepository(
+                    repo,
+                    onBeforeGetPending: async () =>
+                    {
+                        await worker1LoadedPending.Task.WaitAsync(timeout.Token);
+                    },
+                    onAfterGetPending: delivery =>
+                    {
+                        Assert.That(delivery, Is.Not.Null, "Worker 2 must load the same pending job before claim.");
+                        Assert.That(delivery!.Id, Is.EqualTo(deliveryId));
+                        Assert.That(delivery.RowVersion, Is.EqualTo(originalRowVersion));
+                        worker2LoadedPending.TrySetResult();
+                        return Task.CompletedTask;
+                    }),
+                uowWrap: uow => new SynchronizedUnitOfWork(
+                    uow,
+                    onBeforeSave: async () =>
+                    {
+                        await worker1CommittedClaim.Task.WaitAsync(timeout.Token);
+                    },
+                    onAfterSave: result => worker2ClaimResult = result));
+
+            var logger1 = _factory.Services.GetRequiredService<ILogger<PasswordResetDeliveryWorker>>();
+            var logger2 = _factory.Services.GetRequiredService<ILogger<PasswordResetDeliveryWorker>>();
+
+            var worker1 = new PasswordResetDeliveryWorker(scopeFactory1, timeProvider, logger1);
+            var worker2 = new PasswordResetDeliveryWorker(scopeFactory2, timeProvider, logger2);
+
+            // Act: Run both production workers concurrently
+            var worker1Task = Task.Run(() => worker1.ProcessNextJobAsync(timeout.Token));
+            var worker2Task = Task.Run(() => worker2.ProcessNextJobAsync(timeout.Token));
+
+            var results = await Task.WhenAll(worker1Task, worker2Task);
+            var worker1Processed = results[0];
+            var worker2Processed = results[1];
+
+            // Assert:
+            // Worker 1 won claim, dispatched email, and activated code -> returns true
+            Assert.That(worker1Processed, Is.True, "Worker 1 must successfully claim and process the job.");
+
+            Assert.That(worker2ClaimResult, Is.Not.Null, "Worker 2 must attempt to commit its stale claim.");
+            Assert.That(worker2ClaimResult!.IsFailure, Is.True);
+            Assert.That(worker2ClaimResult.Error.Code, Is.EqualTo(CommonErrors.ConcurrencyConflict.Code));
+            Assert.That(worker2Processed, Is.True, "Worker 2 evaluates claim failure and exits gracefully.");
+
+            // Losing worker dispatched ZERO emails; exactly 1 email was sent across both workers
+            Assert.That(_factory.FakeSmtpSender.SentEmails.Count(e => e.Email == email), Is.EqualTo(1),
+                "Losing worker must NOT send email upon concurrency claim failure.");
+
+            // Delivery in SQL was marked Activated by Worker 1
+            using (var verifyScope = _factory.Services.CreateScope())
+            {
+                var db = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                var delivery = await db.PasswordResetDeliveries.FirstOrDefaultAsync(d => d.Id == deliveryId);
+                Assert.That(delivery, Is.Not.Null);
+                Assert.That(delivery!.Status, Is.EqualTo(PasswordResetDeliveryStatus.Activated));
+                Assert.That(delivery.LeaseOwner, Is.EqualTo($"worker-{Environment.MachineName}"));
+            }
         }
-
-        // Synchronization points using SemaphoreSlim to guarantee both production workers load the same pending job
-        // with the original RowVersion before either worker commits claim via UnitOfWork.
-        using var worker1LoadedPending = new SemaphoreSlim(0, 1);
-        using var worker2LoadedPending = new SemaphoreSlim(0, 1);
-        using var worker1CommittedClaim = new SemaphoreSlim(0, 1);
-
-        // Worker 1 Scope Factory: pauses after loading pending job until Worker 2 has also loaded it;
-        // signals when its claim commit succeeds in UnitOfWork.
-        var scopeFactory1 = new InterceptingScopeFactory(
-            _factory.Services.GetRequiredService<IServiceScopeFactory>(),
-            repoWrap: repo => new SynchronizedPasswordResetRepository(
-                repo,
-                onAfterGetPending: async () =>
-                {
-                    worker1LoadedPending.Release();
-                    await worker2LoadedPending.WaitAsync();
-                }),
-            uowWrap: uow => new SynchronizedUnitOfWork(
-                uow,
-                onAfterSaveSuccess: () =>
-                {
-                    worker1CommittedClaim.Release();
-                }));
-
-        // Worker 2 Scope Factory: waits until Worker 1 loads pending job, loads same pending job,
-        // signals Worker 1 to proceed, and waits until Worker 1 commits claim before attempting to commit its own claim.
-        var scopeFactory2 = new InterceptingScopeFactory(
-            _factory.Services.GetRequiredService<IServiceScopeFactory>(),
-            repoWrap: repo => new SynchronizedPasswordResetRepository(
-                repo,
-                onBeforeGetPending: async () =>
-                {
-                    await worker1LoadedPending.WaitAsync();
-                },
-                onAfterGetPending: () =>
-                {
-                    worker2LoadedPending.Release();
-                    return Task.CompletedTask;
-                }),
-            uowWrap: uow => new SynchronizedUnitOfWork(
-                uow,
-                onBeforeSave: async () =>
-                {
-                    await worker1CommittedClaim.WaitAsync();
-                }));
-
-        var timeProvider = _factory.Services.GetRequiredService<TimeProvider>();
-        var logger1 = _factory.Services.GetRequiredService<ILogger<PasswordResetDeliveryWorker>>();
-        var logger2 = _factory.Services.GetRequiredService<ILogger<PasswordResetDeliveryWorker>>();
-
-        var worker1 = new PasswordResetDeliveryWorker(scopeFactory1, timeProvider, logger1);
-        var worker2 = new PasswordResetDeliveryWorker(scopeFactory2, timeProvider, logger2);
-
-        // Act: Run both production workers concurrently
-        var worker1Task = Task.Run(() => worker1.ProcessNextJobAsync(CancellationToken.None));
-        var worker2Task = Task.Run(() => worker2.ProcessNextJobAsync(CancellationToken.None));
-
-        var results = await Task.WhenAll(worker1Task, worker2Task);
-        var worker1Processed = results[0];
-        var worker2Processed = results[1];
-
-        // Assert:
-        // Worker 1 won claim, dispatched email, and activated code -> returns true
-        Assert.That(worker1Processed, Is.True, "Worker 1 must successfully claim and process the job.");
-
-        // Worker 2 encountered DbUpdateConcurrencyException in production UnitOfWork,
-        // evaluated claimResult.IsFailure (line 78 of PasswordResetDeliveryWorker), and exited -> returns true
-        Assert.That(worker2Processed, Is.True, "Worker 2 evaluates claim failure and exits gracefully.");
-
-        // Losing worker dispatched ZERO emails; exactly 1 email was sent across both workers
-        Assert.That(_factory.FakeSmtpSender.SentEmails.Count(e => e.Email == email), Is.EqualTo(1),
-            "Losing worker must NOT send email upon concurrency claim failure.");
-
-        // Delivery in SQL was marked Activated by Worker 1
-        using (var verifyScope = _factory.Services.CreateScope())
+        finally
         {
-            var db = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var delivery = await db.PasswordResetDeliveries.FirstOrDefaultAsync(d => d.Id == deliveryId);
-            Assert.That(delivery, Is.Not.Null);
-            Assert.That(delivery!.Status, Is.EqualTo(PasswordResetDeliveryStatus.Activated));
-            Assert.That(delivery.LeaseOwner, Is.EqualTo($"worker-{Environment.MachineName}"));
+            await backgroundWorker.StartAsync(CancellationToken.None);
         }
     }
 
@@ -2957,7 +2977,7 @@ public class PasswordResetIntegrationTests
     private sealed class SynchronizedPasswordResetRepository(
         IPasswordResetRepository inner,
         Func<Task>? onBeforeGetPending = null,
-        Func<Task>? onAfterGetPending = null)
+        Func<PasswordResetDelivery?, Task>? onAfterGetPending = null)
         : DelegatingPasswordResetRepository(inner)
     {
         public override async Task<PasswordResetDelivery?> GetPendingOrExpiredLeaseDeliveryAsync(DateTimeOffset utcNow, CancellationToken ct = default)
@@ -2971,7 +2991,7 @@ public class PasswordResetIntegrationTests
 
             if (onAfterGetPending is not null)
             {
-                await onAfterGetPending();
+                await onAfterGetPending(result);
             }
 
             return result;
@@ -2981,7 +3001,7 @@ public class PasswordResetIntegrationTests
     private sealed class SynchronizedUnitOfWork(
         IUnitOfWork inner,
         Func<Task>? onBeforeSave = null,
-        Action? onAfterSaveSuccess = null)
+        Action<Result>? onAfterSave = null)
         : IUnitOfWork
     {
         public async Task<Result> SaveChangesAsync(CancellationToken ct = default)
@@ -2993,10 +3013,7 @@ public class PasswordResetIntegrationTests
 
             var result = await inner.SaveChangesAsync(ct);
 
-            if (result.IsSuccess && onAfterSaveSuccess is not null)
-            {
-                onAfterSaveSuccess();
-            }
+            onAfterSave?.Invoke(result);
 
             return result;
         }

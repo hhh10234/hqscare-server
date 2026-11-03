@@ -48,12 +48,19 @@ public class RegisterMemberOrchardIntegrationTests
     {
         await AuthenticateRepresentativeAsync();
         var command = CreateCommand();
+        _client.DefaultRequestHeaders.Add("Origin", "http://localhost:4200");
 
         using var response = await _client.PostAsJsonAsync(Endpoint, command);
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         var orchardId = body.RootElement.GetProperty("id").GetGuid();
+        Assert.That(response.Headers.Location?.ToString(), Is.EqualTo($"/api/member-orchards/{orchardId}"));
+        Assert.That(response.Headers.GetValues("Access-Control-Expose-Headers").Single(), Does.Contain("Location"));
+        using var detailResponse = await _client.GetAsync(response.Headers.Location);
+        Assert.That(detailResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        using var detail = JsonDocument.Parse(await detailResponse.Content.ReadAsStringAsync());
+        Assert.That(detail.RootElement.GetProperty("id").GetGuid(), Is.EqualTo(orchardId));
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var orchard = await db.MemberOrchards.AsNoTracking().SingleAsync(o => o.Id == orchardId);

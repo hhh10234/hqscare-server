@@ -28,8 +28,8 @@ public class OpenApiErrorCatalogIntegrityTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(catalog, Has.Count.EqualTo(425), "Error catalog must contain exactly 425 unique codes.");
-            Assert.That(domainCount, Is.EqualTo(301), "Domain layer must declare exactly 301 error codes.");
+            Assert.That(catalog, Has.Count.EqualTo(426), "Error catalog must contain exactly 426 unique codes.");
+            Assert.That(domainCount, Is.EqualTo(302), "Domain layer must declare exactly 302 error codes.");
             Assert.That(appCount, Is.EqualTo(114), "Application layer must declare exactly 114 validation codes.");
             Assert.That(apiCount, Is.EqualTo(10), "Api layer must declare exactly 10 error codes.");
         });
@@ -41,6 +41,10 @@ public class OpenApiErrorCatalogIntegrityTests
         var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
         Dictionary<(string Layer, string Aggregate), string[]> expectedGroups = new()
         {
+            [("Domain", "Orchard")] =
+            [
+                "Orchard.BoundaryModificationForbidden"
+            ],
             [("Domain", "FruitType")] =
             [
                 "FruitType.CodeAlreadyExists",

@@ -8,4 +8,5 @@ public sealed record UpdateMemberOrchardInformationCommand(
     string Address,
     decimal? ApproximateArea,
     string? ContactInformation,
-    byte[] RowVersion) : ICommand;
+    byte[] RowVersion,
+    bool BoundaryModificationRequested = false) : ICommand;

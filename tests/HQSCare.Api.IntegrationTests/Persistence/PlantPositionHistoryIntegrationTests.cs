@@ -52,7 +52,7 @@ public class PlantPositionHistoryIntegrationTests
         var orchard = MemberOrchard.Create($"PH-{Guid.NewGuid():N}"[..10], "History Orchard", "History Address");
         await db.MemberOrchards.AddAsync(orchard);
 
-        var fruitType = FruitType.Create($"FT-{Guid.NewGuid():N}"[..10], "Pomelo");
+        var fruitType = FruitType.Create($"FT-{Guid.NewGuid():N}"[..10], $"Fruit {Guid.NewGuid():N}");
         await db.FruitTypes.AddAsync(fruitType);
 
         var variety = Variety.Create(fruitType.Id, $"VR-{Guid.NewGuid():N}"[..10], "Phuc Trach Pomelo");

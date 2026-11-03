@@ -50,6 +50,25 @@ public class MemberOrchardUpdateCommandTests
             _orchard.RowVersion.ToArray());
 
     [Test]
+    public async Task Information_WhenBoundaryModificationRequested_ReturnsForbiddenWithoutChanges()
+    {
+        var result = await _informationHandler.Handle(
+            InformationCommand() with { BoundaryModificationRequested = true }, CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error, Is.EqualTo(OrchardErrors.BoundaryModificationForbidden));
+            Assert.That(_orchard.OrchardName, Is.EqualTo("Original"));
+            Assert.That(_orchard.Address, Is.EqualTo("Address"));
+            Assert.That(_orchard.ApproximateArea, Is.EqualTo(100m));
+            Assert.That(_orchard.ContactInformation, Is.EqualTo("Contact"));
+            Assert.That(_history.Entries, Is.Empty);
+            Assert.That(_repository.LastOriginalRowVersion, Is.Null);
+        });
+    }
+
+    [Test]
     public async Task Information_WhenValid_UpdatesAllowedFieldsAndRecordsActualChanges()
     {
         var command = InformationCommand();
@@ -100,7 +119,9 @@ public class MemberOrchardUpdateCommandTests
     {
         var command = InformationCommand() with
         {
-            Address = " Address ", ApproximateArea = 100m, ContactInformation = "Contact"
+            Address = " Address ",
+            ApproximateArea = 100m,
+            ContactInformation = "Contact"
         };
         var result = await _informationHandler.Handle(command, CancellationToken.None);
 
@@ -113,8 +134,10 @@ public class MemberOrchardUpdateCommandTests
     {
         var command = InformationCommand() with
         {
-            OrchardName = " Original ", Address = "Address",
-            ApproximateArea = 100m, ContactInformation = "Contact"
+            OrchardName = " Original ",
+            Address = "Address",
+            ApproximateArea = 100m,
+            ContactInformation = "Contact"
         };
 
         var result = await _informationHandler.Handle(command, CancellationToken.None);

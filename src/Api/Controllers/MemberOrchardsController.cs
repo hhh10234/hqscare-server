@@ -53,7 +53,7 @@ public sealed class MemberOrchardsController : ApiControllerBase
     {
         var result = await Sender.Send(new UpdateMemberOrchardInformationCommand(
             id, request.OrchardName, request.Address, request.ApproximateArea,
-            request.ContactInformation, request.RowVersion), cancellationToken);
+            request.ContactInformation, request.RowVersion, request.BoundaryModificationRequested), cancellationToken);
         return HandleResult(result);
     }
 
@@ -88,6 +88,11 @@ public sealed class MemberOrchardsController : ApiControllerBase
         CancellationToken cancellationToken)
     {
         var result = await Sender.Send(command, cancellationToken);
-        return HandleCreatedResult(result);
+        if (result.IsFailure)
+        {
+            return HandleResult(result);
+        }
+
+        return HandleCreatedResult(result, $"/api/member-orchards/{result.Value.Id}");
     }
 }

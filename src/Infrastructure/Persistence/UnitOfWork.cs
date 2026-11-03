@@ -43,6 +43,21 @@ internal sealed class UnitOfWork(ApplicationDbContext context) : IUnitOfWork
             }
         }
 
+        if (sqlException.Message.Contains("'IX_FruitTypes_Name'", StringComparison.Ordinal))
+        {
+            var candidate = exception.Entries.Select(e => e.Entity).OfType<FruitType>().FirstOrDefault();
+            if (candidate is not null)
+            {
+                var existing = await context.FruitTypes.AsNoTracking()
+                    .Where(f => f.Name == candidate.Name)
+                    .Select(f => new { f.Name, f.Code }).FirstOrDefaultAsync(ct);
+                if (existing is not null)
+                {
+                    return FruitTypeErrors.NameAlreadyExists(existing.Name, existing.Code);
+                }
+            }
+        }
+
         if (sqlException.Message.Contains("'IX_MemberOrchards_OrchardCode'", StringComparison.Ordinal))
         {
             var candidate = exception.Entries.Select(e => e.Entity).OfType<MemberOrchard>().FirstOrDefault();

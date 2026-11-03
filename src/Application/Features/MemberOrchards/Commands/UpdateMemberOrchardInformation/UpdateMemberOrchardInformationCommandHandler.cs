@@ -19,6 +19,12 @@ internal sealed class UpdateMemberOrchardInformationCommandHandler(
     public async Task<Result> Handle(
         UpdateMemberOrchardInformationCommand request, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (request.BoundaryModificationRequested)
+        {
+            return Result.Failure(OrchardErrors.BoundaryModificationForbidden);
+        }
+
         var orchard = await orchardRepository.GetForUpdateAsync(
             request.Id, request.RowVersion, cancellationToken);
         if (orchard is null)
@@ -33,7 +39,10 @@ internal sealed class UpdateMemberOrchardInformationCommandHandler(
 
         var before = new
         {
-            orchard.OrchardName, orchard.Address, orchard.ApproximateArea, orchard.ContactInformation
+            orchard.OrchardName,
+            orchard.Address,
+            orchard.ApproximateArea,
+            orchard.ContactInformation
         };
 
         orchard.UpdateDetails(
@@ -67,7 +76,10 @@ internal sealed class UpdateMemberOrchardInformationCommandHandler(
 
         var after = new
         {
-            orchard.OrchardName, orchard.Address, orchard.ApproximateArea, orchard.ContactInformation
+            orchard.OrchardName,
+            orchard.Address,
+            orchard.ApproximateArea,
+            orchard.ContactInformation
         };
         var history = ChangeHistory.Create(
             entityType: nameof(MemberOrchard),

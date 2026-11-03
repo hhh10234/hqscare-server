@@ -103,7 +103,7 @@ public static class DependencyInjection
                     .AllowAnyHeader()
                     .AllowAnyMethod()
                     .AllowCredentials()
-                    .WithExposedHeaders("Retry-After");
+                    .WithExposedHeaders("Retry-After", "Location");
             });
         });
 

@@ -765,7 +765,8 @@ public class OpenApiErrorMappingIntegrityTests
                 ],
                 [403] =
                 [
-                    ("Auth.Forbidden", "errorCode")
+                    ("Auth.Forbidden", "errorCode"),
+                    ("Orchard.BoundaryModificationForbidden", "errorCode")
                 ],
                 [404] =
                 [

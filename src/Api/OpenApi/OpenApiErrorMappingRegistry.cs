@@ -436,6 +436,11 @@ public sealed class OpenApiErrorMappingRegistry
                     MemberOrchardValidationCodes.ApproximateAreaOutOfRange,
                     MemberOrchardValidationCodes.ContactInformationTooLong);
                 mapping.AddOperationError(
+                    StatusCodes.Status403Forbidden,
+                    OrchardErrors.BoundaryModificationForbidden.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The administrative update includes a boundaryPolygon property.");
+                mapping.AddOperationError(
                     StatusCodes.Status404NotFound,
                     MemberOrchardErrors.NotFoundCode,
                     ErrorPayloadLocation.ErrorCode,

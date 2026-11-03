@@ -298,8 +298,9 @@ public class FruitTypesIntegrationTests
         Assert.That(await db.ChangeHistories.CountAsync(h => h.EntityId == original.Id), Is.EqualTo(1));
     }
 
-    [Test]
-    public async Task Create_WhenCodeRaceOccurs_ReturnsSpecificErrorAndCommitsOnlyOneHistory()
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Create_WhenCodeOrNameRaceOccurs_ReturnsSpecificErrorAndCommitsOnlyOneHistory(bool duplicateName)
     {
         var gate = new CreateGate();
         using var factory = _factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
@@ -318,12 +319,14 @@ public class FruitTypesIntegrationTests
         first.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         second.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var command = NewCommand();
-        var expectedCode = command.Code.ToUpperInvariant();
+        var competing = duplicateName
+            ? NewCommand() with { Name = command.Name }
+            : NewCommand() with { Code = command.Code };
 
         Task<HttpResponseMessage>[] requests =
         [
             first.PostAsJsonAsync(Route, command),
-            second.PostAsJsonAsync(Route, command)
+            second.PostAsJsonAsync(Route, competing)
         ];
         var responses = await Task.WhenAll(requests);
         using var firstResponse = responses[0];
@@ -332,15 +335,19 @@ public class FruitTypesIntegrationTests
         Assert.That(responses.Select(r => r.StatusCode), Is.EquivalentTo(statuses));
         var detail = await AssertProblemAsync(
             responses.Single(r => r.StatusCode == HttpStatusCode.Conflict),
-            HttpStatusCode.Conflict, "FruitType.CodeAlreadyExists");
-        Assert.That(detail, Does.Contain(expectedCode).And.Contain(command.Name));
+            HttpStatusCode.Conflict, duplicateName ? "FruitType.NameAlreadyExists" : "FruitType.CodeAlreadyExists");
+        var created = await responses.Single(r => r.StatusCode == HttpStatusCode.Created)
+            .Content.ReadFromJsonAsync<CreateFruitTypeResponseDto>(JsonOptions);
+        Assert.That(created, Is.Not.Null);
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var entity = await db.FruitTypes.SingleAsync(f => f.Code == expectedCode);
+        var entity = await db.FruitTypes.SingleAsync(f => f.Id == created!.Id);
+        Assert.That(detail, Does.Contain(entity.Code).And.Contain(entity.Name));
+        Assert.That(await db.FruitTypes.CountAsync(f => f.Name == command.Name || f.Name == competing.Name), Is.EqualTo(1));
         Assert.That(await db.ChangeHistories.CountAsync(h => h.EntityId == entity.Id), Is.EqualTo(1));
         Assert.That(await db.ChangeHistories.CountAsync(h =>
             h.EntityType == nameof(FruitType) && h.NewValues != null &&
-            EF.Functions.Like(h.NewValues, $"%{expectedCode}%")), Is.EqualTo(1));
+            EF.Functions.Like(h.NewValues, $"%{entity.Code}%")), Is.EqualTo(1));
     }
 
     private sealed class CreateGate

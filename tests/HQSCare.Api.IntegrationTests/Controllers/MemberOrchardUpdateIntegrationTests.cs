@@ -106,6 +106,48 @@ public class MemberOrchardUpdateIntegrationTests
         Assert.That(after.RootElement.GetProperty("OrchardName").GetString(), Is.EqualTo(updatedName));
     }
 
+    [TestCase("boundaryPolygon", "null")]
+    [TestCase("boundaryPolygon", "{}")]
+    [TestCase("BoundaryPolygon", "[]")]
+    [TestCase("BOUNDARYPOLYGON", "true")]
+    public async Task Information_WhenBoundaryPropertyIsPresent_Returns403WithoutChanges(
+        string propertyName, string boundaryJson)
+    {
+        await AuthenticateAsync();
+        var orchard = await SeedAsync();
+        var original = await GetDetailAsync(orchard.Id);
+        Dictionary<string, object?> request = new()
+        {
+            ["orchardName"] = "Forbidden update",
+            ["address"] = "New address",
+            ["approximateArea"] = 200m,
+            ["contactInformation"] = "New contact",
+            ["rowVersion"] = original.RowVersion,
+            [propertyName] = JsonSerializer.Deserialize<JsonElement>(boundaryJson)
+        };
+
+        using var response = await _client.PutAsJsonAsync($"/api/member-orchards/{orchard.Id}", request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+        Assert.That(response.Content.Headers.ContentType?.MediaType, Is.EqualTo("application/problem+json"));
+        using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.That(problem.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo("Orchard.BoundaryModificationForbidden"));
+        Assert.That(problem.RootElement.GetProperty("traceId").GetString(), Is.Not.Empty);
+        var unchanged = await GetDetailAsync(orchard.Id);
+        Assert.Multiple(() =>
+        {
+            Assert.That(unchanged.OrchardName, Is.EqualTo(original.OrchardName));
+            Assert.That(unchanged.Address, Is.EqualTo(original.Address));
+            Assert.That(unchanged.ApproximateArea, Is.EqualTo(original.ApproximateArea));
+            Assert.That(unchanged.ContactInformation, Is.EqualTo(original.ContactInformation));
+            Assert.That(unchanged.RowVersion, Is.EqualTo(original.RowVersion));
+        });
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.That(await db.ChangeHistories.CountAsync(h => h.EntityId == orchard.Id), Is.Zero);
+        Assert.That((await db.MemberOrchards.AsNoTracking().SingleAsync(o => o.Id == orchard.Id)).Boundary, Is.Null);
+    }
+
     [Test]
     public async Task Status_WhenToggled_RequiresDeactivationReasonAndRecordsBothTransitions()
     {

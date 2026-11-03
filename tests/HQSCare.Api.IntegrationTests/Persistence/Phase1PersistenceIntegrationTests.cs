@@ -261,8 +261,8 @@ public class Phase1PersistenceIntegrationTests
         var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
         // 1. FruitType unique Code
-        var ft1 = FruitType.Create($"FT_UQ_{testSuffix}", "Cam 1");
-        var ft2 = FruitType.Create($"FT_UQ_{testSuffix}", "Cam 2");
+        var ft1 = FruitType.Create($"FT_UQ_{testSuffix}", $"Fruit {Guid.NewGuid():N}");
+        var ft2 = FruitType.Create($"FT_UQ_{testSuffix}", $"Fruit {Guid.NewGuid():N}");
         context.FruitTypes.Add(ft1);
         await context.SaveChangesAsync();
 
@@ -291,8 +291,8 @@ public class Phase1PersistenceIntegrationTests
         context.ChangeTracker.Clear();
 
         // 4. Composite unique index: UQ_Varieties_FruitType_Code
-        var ftTarget = FruitType.Create($"FT_VAR_{testSuffix}", "Bưởi");
-        var ftOther = FruitType.Create($"FT_VAR2_{testSuffix}", "Xoài");
+        var ftTarget = FruitType.Create($"FT_VAR_{testSuffix}", $"Fruit {Guid.NewGuid():N}");
+        var ftOther = FruitType.Create($"FT_VAR2_{testSuffix}", $"Fruit {Guid.NewGuid():N}");
         await context.FruitTypes.AddRangeAsync(ftTarget, ftOther);
         await context.SaveChangesAsync();
 

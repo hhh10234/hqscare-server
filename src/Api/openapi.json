@@ -2771,7 +2771,7 @@
             ]
           },
           "403": {
-            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.\n- `Orchard.BoundaryModificationForbidden` (location: `errorCode`): Boundary changes are forbidden when updating administrative orchard information. Conditions: The administrative update includes a boundaryPolygon property.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2785,6 +2785,12 @@
                 "location": "errorCode",
                 "source": "profile",
                 "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              },
+              {
+                "code": "Orchard.BoundaryModificationForbidden",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The administrative update includes a boundaryPolygon property."
               }
             ],
             "x-applied-profiles": [
@@ -11530,6 +11536,15 @@
         "description": "The operational expense was not found.",
         "conditions": "The requested operational expense ID does not exist in the database.",
         "distinctions": "Distinct from validation and authorization errors."
+      },
+      "Orchard.BoundaryModificationForbidden": {
+        "code": "Orchard.BoundaryModificationForbidden",
+        "layer": "Domain",
+        "defaultHttpStatus": 403,
+        "defaultLocation": "errorCode",
+        "description": "Boundary changes are forbidden when updating administrative orchard information.",
+        "conditions": "An administrative orchard update includes the boundaryPolygon property, including an explicit null value.",
+        "distinctions": "Distinct from role-based authorization; boundary changes must use the dedicated spatial workflow."
       },
       "OrchardSupplyRequest.InvalidStatusTransition": {
         "code": "OrchardSupplyRequest.InvalidStatusTransition",

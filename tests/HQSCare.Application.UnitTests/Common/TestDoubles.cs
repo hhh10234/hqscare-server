@@ -166,6 +166,9 @@ public sealed class FakeOrchardQueries : IOrchardQueries
     public ZoneDto? ZoneResponse { get; set; }
     public PaginatedList<ZoneDto>? ZonesPagedResponse { get; set; }
     public bool OrchardBelongsToOwnerResult { get; set; } = true;
+    public PlantingRowDto? PlantingRowResponse { get; set; }
+    public PaginatedList<PlantingRowDto>? PlantingRowsPagedResponse { get; set; }
+    public bool ZoneBelongsToOrchardResult { get; set; } = true;
 
     public Task<BoundaryDto?> GetBoundaryAsync(Guid orchardId, Guid ownerId, CancellationToken ct = default)
     {
@@ -185,6 +188,80 @@ public sealed class FakeOrchardQueries : IOrchardQueries
     public Task<bool> OrchardBelongsToOwnerAsync(Guid orchardId, Guid ownerId, CancellationToken ct = default)
     {
         return Task.FromResult(OrchardBelongsToOwnerResult);
+    }
+
+    public Task<PlantingRowDto?> GetPlantingRowByIdAsync(Guid orchardId, Guid zoneId, Guid rowId, Guid ownerId, CancellationToken ct = default)
+    {
+        return Task.FromResult(PlantingRowResponse);
+    }
+
+    public Task<PaginatedList<PlantingRowDto>> GetPlantingRowsPagedAsync(Guid orchardId, Guid zoneId, Guid ownerId, int pageNumber, int pageSize, CancellationToken ct = default)
+    {
+        return Task.FromResult(PlantingRowsPagedResponse ?? new PaginatedList<PlantingRowDto>([], 0, pageNumber, pageSize));
+    }
+
+    public Task<bool> ZoneBelongsToOrchardAsync(Guid orchardId, Guid zoneId, CancellationToken ct = default)
+    {
+        return Task.FromResult(ZoneBelongsToOrchardResult);
+    }
+}
+
+public sealed class FakePlantingRowRepository : IPlantingRowRepository
+{
+    public List<PlantingRow> PlantingRows { get; } = [];
+    public Dictionary<Guid, byte[]> OriginalRowVersions { get; } = [];
+    public bool HasHistoryResponse { get; set; }
+
+    public Task<PlantingRow?> GetByIdAsync(Guid id, CancellationToken ct = default)
+    {
+        return Task.FromResult(PlantingRows.FirstOrDefault(r => r.Id == id));
+    }
+
+    public Task<IReadOnlyList<PlantingRow>> GetByZoneIdAsync(Guid zoneId, CancellationToken ct = default)
+    {
+        IReadOnlyList<PlantingRow> list = PlantingRows.Where(r => r.ZoneId == zoneId).ToList();
+        return Task.FromResult(list);
+    }
+
+    public Task<bool> ExistsByCodeAsync(Guid zoneId, string normalizedCode, CancellationToken ct = default)
+    {
+        var exists = PlantingRows.Any(r => r.ZoneId == zoneId && r.RowCode == normalizedCode);
+        return Task.FromResult(exists);
+    }
+
+    public Task<bool> HasAssociatedHistoryAsync(Guid plantingRowId, CancellationToken ct = default)
+    {
+        return Task.FromResult(HasHistoryResponse);
+    }
+
+    public Task AddAsync(PlantingRow plantingRow, CancellationToken ct = default)
+    {
+        PlantingRows.Add(plantingRow);
+        return Task.CompletedTask;
+    }
+
+    public void Remove(PlantingRow plantingRow)
+    {
+        PlantingRows.Remove(plantingRow);
+    }
+
+    public void SetOriginalRowVersion(PlantingRow plantingRow, byte[] rowVersion)
+    {
+        OriginalRowVersions[plantingRow.Id] = rowVersion;
+    }
+}
+
+public sealed class FakeGeodeticDistanceCalculator : HQSCare.Application.Features.Orchards.Common.IGeodeticDistanceCalculator
+{
+    public HQSCare.Domain.Common.Result<IReadOnlyList<HQSCare.Application.Features.Orchards.Common.PlantPositionDistanceResult>> Response { get; set; } =
+        HQSCare.Domain.Common.Result.Success<IReadOnlyList<HQSCare.Application.Features.Orchards.Common.PlantPositionDistanceResult>>([]);
+
+    public Task<HQSCare.Domain.Common.Result<IReadOnlyList<HQSCare.Application.Features.Orchards.Common.PlantPositionDistanceResult>>> CalculateDistancesAsync(
+        NetTopologySuite.Geometries.LineString rowLineGeometry,
+        IReadOnlyList<(Guid PositionId, int PositionCode, NetTopologySuite.Geometries.Point Coordinates)> positions,
+        CancellationToken ct = default)
+    {
+        return Task.FromResult(Response);
     }
 }
 

@@ -59,4 +59,31 @@ public static class PlantingRowErrors
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error CannotDeleteWithPositions =
         Error.Conflict("PlantingRow.CannotDeleteWithPositions", "Cannot delete a planting row that contains plant positions.");
+
+    [ErrorMetadata(
+        Description = "Cannot delete planting row that has associated historical records.",
+        Conditions = "Attempting to delete a planting row that has associated care tasks, inspection results, or findings.",
+        Distinctions = "Enforces business rule GBR-13 and UC-035 alt flow 1.2.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error CannotDeleteWithHistory =
+        Error.Conflict("PlantingRow.CannotDeleteWithHistory", "Cannot delete a planting row that has associated historical records.");
+
+    [ErrorMetadata(
+        Description = "Planting row code already exists in zone.",
+        Conditions = "A planting row with the same normalized code already exists in the same zone.",
+        Distinctions = "Enforces row code uniqueness per zone under GBR-35 and UC-035.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error RowCodeAlreadyExists =
+        Error.Conflict("PlantingRow.RowCodeAlreadyExists", "A planting row with this row code already exists in the zone.");
+
+    [ErrorMetadata(
+        Description = "Geodetic distance calculation failed.",
+        Conditions = "Resource budget exhaustion, timeout, or solver failure during geodetic distance evaluation.",
+        Distinctions = "Internal server failure during branch-and-bound computation per SPEC Section 6.",
+        DefaultHttpStatus = 500,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error DistanceCalculationFailed =
+        Error.Failure("PlantingRow.DistanceCalculationFailed", "Geodetic distance calculation failed due to resource or time limit exhaustion.");
 }

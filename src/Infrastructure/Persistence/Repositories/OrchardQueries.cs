@@ -108,6 +108,93 @@ internal sealed class OrchardQueries(ApplicationDbContext context) : IOrchardQue
         return new PaginatedList<ZoneDto>(dtos, totalCount, pageNumber, pageSize);
     }
 
+    public async Task<PlantingRowDto?> GetPlantingRowByIdAsync(
+        Guid orchardId,
+        Guid zoneId,
+        Guid rowId,
+        Guid ownerId,
+        CancellationToken ct = default)
+    {
+        var row = await context.PlantingRows
+            .AsNoTracking()
+            .Where(r => r.Id == rowId && r.ZoneId == zoneId && r.Zone!.MemberOrchardId == orchardId && r.Zone.MemberOrchard!.OwnerId == ownerId)
+            .Select(r => new
+            {
+                r.Id,
+                r.ZoneId,
+                r.RowCode,
+                r.RowName,
+                r.RowLineGeometry,
+                r.RowVersion
+            })
+            .FirstOrDefaultAsync(ct);
+
+        if (row is null)
+        {
+            return null;
+        }
+
+        return new PlantingRowDto
+        {
+            Id = row.Id,
+            ZoneId = row.ZoneId,
+            RowCode = row.RowCode,
+            RowName = row.RowName,
+            RowLineGeometry = GeoJsonLineStringParser.FromLineString(row.RowLineGeometry)!,
+            RowVersion = RowVersionHelper.ToBase64(row.RowVersion)
+        };
+    }
+
+    public async Task<PaginatedList<PlantingRowDto>> GetPlantingRowsPagedAsync(
+        Guid orchardId,
+        Guid zoneId,
+        Guid ownerId,
+        int pageNumber,
+        int pageSize,
+        CancellationToken ct = default)
+    {
+        var query = context.PlantingRows
+            .AsNoTracking()
+            .Where(r => r.ZoneId == zoneId && r.Zone!.MemberOrchardId == orchardId && r.Zone.MemberOrchard!.OwnerId == ownerId);
+
+        var totalCount = await query.CountAsync(ct);
+
+        var items = await query
+            .OrderBy(r => r.RowCode)
+            .ThenBy(r => r.Id)
+            .Skip((pageNumber - 1) * pageSize)
+            .Take(pageSize)
+            .Select(r => new
+            {
+                r.Id,
+                r.ZoneId,
+                r.RowCode,
+                r.RowName,
+                r.RowLineGeometry,
+                r.RowVersion
+            })
+            .ToListAsync(ct);
+
+        var dtos = items.Select(r => new PlantingRowDto
+        {
+            Id = r.Id,
+            ZoneId = r.ZoneId,
+            RowCode = r.RowCode,
+            RowName = r.RowName,
+            RowLineGeometry = GeoJsonLineStringParser.FromLineString(r.RowLineGeometry)!,
+            RowVersion = RowVersionHelper.ToBase64(r.RowVersion)
+        }).ToList();
+
+        return new PaginatedList<PlantingRowDto>(dtos, totalCount, pageNumber, pageSize);
+    }
+
+    public async Task<bool> ZoneBelongsToOrchardAsync(Guid orchardId, Guid zoneId, CancellationToken ct = default)
+    {
+        return await context.Zones
+            .AsNoTracking()
+            .AnyAsync(z => z.Id == zoneId && z.MemberOrchardId == orchardId, ct);
+    }
+
     public async Task<bool> OrchardBelongsToOwnerAsync(Guid orchardId, Guid ownerId, CancellationToken ct = default)
     {
         return await context.MemberOrchards

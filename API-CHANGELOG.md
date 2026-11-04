@@ -14,11 +14,14 @@
 
 ## [Chưa phát hành]
 
-### 2026-11-04 — UC-035: Quản lý Luống cây trong Phân khu Vườn (Planting Rows Management) [CHƯA PHÁT HÀNH / UNPUBLISHED CANDIDATE]
+### 2026-11-05 — UC-035: Quản lý Luống cây trong Phân khu Vườn (Planting Rows Management) [CHƯA PHÁT HÀNH / UNPUBLISHED CANDIDATE]
 
-> **TRẠNG THÁI CÔNG BỐ (PUBLICATION STATUS):** **Chưa phát hành / Chưa công bố (UNPUBLISHED CANDIDATE)**. Mục này mô tả hợp đồng API của UC-035 dựa trên mã nguồn controller, DTO, OpenAPI và catalog mã lỗi đã được duyệt.
-> Hợp đồng này **chưa có trên `develop`** (đang ở nhánh feature `feat/uc033-034-orchard-spatial`, Issue #19). Chưa có commit nguồn bất biến hay SHA-256 raw bytes công bố; commit nguồn và hash chính thức sẽ được chốt trong cùng feature PR khi được cấp quyền Git sau khi Navigator nghiệm thu trọn vẹn task.
-> Kết quả kiểm thử tích hợp và toàn bộ regression đã được kiểm chứng đạt hai lần liên tiếp độc lập (1.715/1.715 tests PASS toàn bộ solution theo Duyệt Sau865/Sau876). Thông báo này không chứng nhận API đang deploy trên môi trường máy chủ sản xuất; commit nguồn bất biến và SHA-256 raw bytes chính thức sẽ được chốt cùng feature PR khi được Navigator xử lý sau rà soát publication manifest.
+> **TRẠNG THÁI CÔNG BỐ (PUBLICATION STATUS):** **Chưa phát hành / Chưa công bố (UNPUBLISHED CANDIDATE)**. Mục này mô tả hợp đồng API của UC-035 dựa trên mã nguồn controller, DTO, OpenAPI và catalog mã lỗi đã được nghiệm thu kỹ thuật.
+> Hợp đồng này nằm trên nhánh feature `feat/uc035-planting-row-integration` (Issue [#19](https://github.com/hhh10234/hqscare-server/issues/19)), xây dựng trên nền `develop` commit `37610c2a56152111644c20a179e3b38ddae725c1`. Hợp đồng **có hiệu lực công bố chính thức khi feature PR chứa source commit được merge vào `develop`**; hiện tại nhánh tính năng **chưa merge** vào `develop`.
+> **Source Commit:** [`0da1eb85cfbeaa03abce6ade1634586ddf7982e1`](https://github.com/hhh10234/hqscare-server/commit/0da1eb85cfbeaa03abce6ade1634586ddf7982e1)  
+> **Schema Hợp đồng (`src/Api/openapi.json`):** Kích thước 730.131 bytes, raw SHA-256 `2d1c338ba67535620a3500d1033a242517a93843e953d2312a90655212ae3b1a`, blob bất biến tại [`openapi.json` at 0da1eb8](https://github.com/hhh10234/hqscare-server/blob/0da1eb85cfbeaa03abce6ade1634586ddf7982e1/src/Api/openapi.json).  
+> **Snapshot OpenAPI Hợp nhất:** Cây hợp nhất gồm **48 operations** (28 operations có request body). Snapshot kế tiếp này bao gồm cả 20 operations danh mục và vườn thành viên từ PR #4 (UC-010/011/012/013) đã được tích hợp trên `develop` nhưng chưa công bố snapshot trước đó, cùng 5 operations mới của UC-035 (không quy đổi/claim UC-035 chỉ có 5 operations so với snapshot cũ 23 operations).  
+> **Kết quả Kiểm chứng Kỹ thuật:** Đạt **1.968 / 1.968 tests PASS** toàn bộ solution hai lượt liên tiếp độc lập (thỏa mãn `.rules/nunit.md:124`), trong đó tập hợp con 21 integration tests của UC-035 nằm trong 679 tests tích hợp của solution (không cộng trùng). Thông báo này không chứng nhận API đang deploy trên môi trường máy chủ sản xuất.
 
 - ➕ **ADDED** Bổ sung 5 endpoints mới cho Quản lý Luống cây (`PlantingRow`) trong Phân khu (`Zone`) theo Feature SPEC UC-035 APPROVED, ADR-020 (NetTopologySuite LineString SRID 4326), ADR-014, ADR-016, ADR-017, ADR-018:
   - **`GET /api/orchards/{orchardId}/zones/{zoneId}/rows`** (`PlantingRows_GetRows`):

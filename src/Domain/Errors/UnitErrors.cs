@@ -4,6 +4,28 @@ namespace HQSCare.Domain.Errors;
 
 public static class UnitErrors
 {
+    public const string CodeAlreadyExistsCode = "Unit.CodeAlreadyExists";
+    public const string NameAlreadyExistsCode = "Unit.NameAlreadyExists";
+
+    [ErrorMetadata(CodeAlreadyExistsCode,
+        Description = "The unit code already exists.",
+        Conditions = "The normalized code is already used by another unit, including inactive units.",
+        Distinctions = "Distinct from a duplicate unit name.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static Error CodeAlreadyExists(string code, string existingName) =>
+        Error.Conflict(CodeAlreadyExistsCode,
+            $"Unit code '{code}' is already used by unit '{existingName}'. Please enter a different code.");
+
+    [ErrorMetadata(NameAlreadyExistsCode,
+        Description = "The unit name already exists.",
+        Conditions = "The trimmed name is already used by another unit, excluding the record being updated.",
+        Distinctions = "Comparison follows the current DB collation; no unique name constraint is added.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static Error NameAlreadyExists(string name, string existingCode) =>
+        Error.Conflict(NameAlreadyExistsCode,
+            $"Unit name '{name}' is already used by unit with code '{existingCode}'. Please enter a different name.");
     public const string NotFoundCode = "Unit.NotFound";
 
     [ErrorMetadata(NotFoundCode,

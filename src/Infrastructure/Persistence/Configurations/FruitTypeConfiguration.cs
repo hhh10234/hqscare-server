@@ -28,6 +28,9 @@ internal sealed class FruitTypeConfiguration : IEntityTypeConfiguration<FruitTyp
             .HasMaxLength(FruitType.MaxNameLength)
             .IsRequired();
 
+        builder.HasIndex(x => x.Name)
+            .IsUnique();
+
         builder.Property(x => x.Description)
             .HasMaxLength(FruitType.MaxDescriptionLength);
 

@@ -71,7 +71,7 @@ public class Phase2SpatialPersistenceIntegrationTests
         orchard.UpdateBoundary(CreatePolygon(106.0, 10.0, 106.5, 10.5));
         await db.MemberOrchards.AddAsync(orchard);
 
-        var fruitType = FruitType.Create($"FT-{Guid.NewGuid():N}"[..10], "Cam");
+        var fruitType = FruitType.Create($"FT-{Guid.NewGuid():N}"[..10], $"Fruit {Guid.NewGuid():N}");
         await db.FruitTypes.AddAsync(fruitType);
 
         var variety = Variety.Create(fruitType.Id, $"VR-{Guid.NewGuid():N}"[..10], "Cam Sành");
@@ -126,7 +126,7 @@ public class Phase2SpatialPersistenceIntegrationTests
         var orchard = MemberOrchard.Create($"VO-{Guid.NewGuid():N}"[..10], "Vườn Test", "Địa chỉ");
         await db.MemberOrchards.AddAsync(orchard);
 
-        var fruitType = FruitType.Create($"FT-{Guid.NewGuid():N}"[..10], "Bưởi");
+        var fruitType = FruitType.Create($"FT-{Guid.NewGuid():N}"[..10], $"Fruit {Guid.NewGuid():N}");
         await db.FruitTypes.AddAsync(fruitType);
 
         var variety = Variety.Create(fruitType.Id, $"VR-{Guid.NewGuid():N}"[..10], "Bưởi Da Xanh");
@@ -263,7 +263,7 @@ public class Phase2SpatialPersistenceIntegrationTests
         var orchard = MemberOrchard.Create($"VO-{Guid.NewGuid():N}"[..10], "Vườn Test Restrict", "Địa chỉ");
         await db.MemberOrchards.AddAsync(orchard);
 
-        var fruitType = FruitType.Create($"FT-{Guid.NewGuid():N}"[..10], "Cam");
+        var fruitType = FruitType.Create($"FT-{Guid.NewGuid():N}"[..10], $"Fruit {Guid.NewGuid():N}");
         await db.FruitTypes.AddAsync(fruitType);
 
         var variety = Variety.Create(fruitType.Id, $"VR-{Guid.NewGuid():N}"[..10], "Cam Xã Đoài");
@@ -327,7 +327,7 @@ public class Phase2SpatialPersistenceIntegrationTests
         var orchard = MemberOrchard.Create($"VO-{Guid.NewGuid():N}"[..10], "Vườn NoAction", "Địa chỉ");
         await db.MemberOrchards.AddAsync(orchard);
 
-        var fruitType = FruitType.Create($"FT-{Guid.NewGuid():N}"[..10], "Bưởi");
+        var fruitType = FruitType.Create($"FT-{Guid.NewGuid():N}"[..10], $"Fruit {Guid.NewGuid():N}");
         await db.FruitTypes.AddAsync(fruitType);
 
         var variety = Variety.Create(fruitType.Id, $"VR-{Guid.NewGuid():N}"[..10], "Bưởi Phúc Trạch");

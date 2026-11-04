@@ -23,6 +23,501 @@ public sealed class OpenApiErrorMappingRegistry
 
     private void RegisterAll()
     {
+        ForAction<MemberOrchardsController>(
+            nameof(MemberOrchardsController.GetPagedAsync),
+            expectedOperationId: "MemberOrchards_GetPaged",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-query");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    CommonValidationCodes.PageNumberOutOfRange,
+                    CommonValidationCodes.PageSizeOutOfRange,
+                    CommonValidationCodes.SearchTermTooLong,
+                    MemberOrchardValidationCodes.StatusInvalidValue);
+            });
+
+        ForAction<UnitsController>(
+            nameof(UnitsController.GetPagedAsync),
+            expectedOperationId: "Units_GetPaged",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-query");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    CommonValidationCodes.PageNumberOutOfRange,
+                    CommonValidationCodes.PageSizeOutOfRange,
+                    CommonValidationCodes.SearchTermTooLong,
+                    UnitValidationCodes.StatusInvalidValue);
+
+            });
+
+        ForAction<UnitsController>(
+            nameof(UnitsController.GetByIdAsync),
+            expectedOperationId: "Units_GetById",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    UnitValidationCodes.IdRequired);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound, UnitErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode, "The requested unit does not exist.");
+
+            });
+
+        ForAction<UnitsController>(
+            nameof(UnitsController.CreateAsync),
+            expectedOperationId: "Units_Create",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-unique-constraint");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    UnitValidationCodes.CodeRequired,
+                    UnitValidationCodes.CodeTooLong,
+                    UnitValidationCodes.NameRequired,
+                    UnitValidationCodes.NameTooLong,
+                    UnitValidationCodes.DescriptionTooLong);
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, UnitErrors.CodeAlreadyExistsCode,
+                    ErrorPayloadLocation.ErrorCode, "The request conflicts with an existing unit.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, UnitErrors.NameAlreadyExistsCode,
+                    ErrorPayloadLocation.ErrorCode, "The request conflicts with an existing unit.");
+            });
+
+        ForAction<UnitsController>(
+            nameof(UnitsController.UpdateAsync),
+            expectedOperationId: "Units_Update",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    UnitValidationCodes.IdRequired,
+                    UnitValidationCodes.NameRequired,
+                    UnitValidationCodes.NameTooLong,
+                    UnitValidationCodes.DescriptionTooLong,
+                    UnitValidationCodes.RowVersionRequired,
+                    UnitValidationCodes.RowVersionInvalidFormat);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound, UnitErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode, "The requested unit does not exist.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, UnitErrors.NameAlreadyExistsCode,
+                    ErrorPayloadLocation.ErrorCode, "The request conflicts with an existing unit.");
+            });
+
+        ForAction<UnitsController>(
+            nameof(UnitsController.UpdateStatusAsync),
+            expectedOperationId: "Units_UpdateStatus",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    UnitValidationCodes.IdRequired,
+                    UnitValidationCodes.IsActiveRequired,
+                    UnitValidationCodes.RowVersionRequired,
+                    UnitValidationCodes.RowVersionInvalidFormat);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound, UnitErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode, "The requested unit does not exist.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, UnitErrors.AlreadyActive.Code,
+                    ErrorPayloadLocation.ErrorCode, "The request conflicts with an existing unit.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, UnitErrors.AlreadyInactive.Code,
+                    ErrorPayloadLocation.ErrorCode, "The request conflicts with an existing unit.");
+            });
+
+        ForAction<VarietiesController>(
+            nameof(VarietiesController.GetPagedAsync),
+            expectedOperationId: "Varieties_GetPaged",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-query");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    CommonValidationCodes.PageNumberOutOfRange,
+                    CommonValidationCodes.PageSizeOutOfRange,
+                    CommonValidationCodes.SearchTermTooLong,
+                    VarietyValidationCodes.StatusInvalidValue,
+                    VarietyValidationCodes.FruitTypeIdRequired);
+
+            });
+
+        ForAction<VarietiesController>(
+            nameof(VarietiesController.GetByIdAsync),
+            expectedOperationId: "Varieties_GetById",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    VarietyValidationCodes.IdRequired);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound, VarietyErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode, "The requested variety does not exist.");
+
+            });
+
+        ForAction<VarietiesController>(
+            nameof(VarietiesController.CreateAsync),
+            expectedOperationId: "Varieties_Create",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-unique-constraint");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    VarietyValidationCodes.FruitTypeIdRequired,
+                    VarietyValidationCodes.CodeRequired,
+                    VarietyValidationCodes.CodeTooLong,
+                    VarietyValidationCodes.NameRequired,
+                    VarietyValidationCodes.NameTooLong,
+                    VarietyValidationCodes.DescriptionTooLong);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound, FruitTypeErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode, "The selected fruit type does not exist.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, VarietyErrors.CodeAlreadyExistsCode,
+                    ErrorPayloadLocation.ErrorCode, "The request conflicts with an existing variety.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, VarietyErrors.NameAlreadyExistsCode,
+                    ErrorPayloadLocation.ErrorCode, "The request conflicts with an existing variety.");
+            });
+
+        ForAction<VarietiesController>(
+            nameof(VarietiesController.UpdateAsync),
+            expectedOperationId: "Varieties_Update",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    VarietyValidationCodes.IdRequired,
+                    VarietyValidationCodes.NameRequired,
+                    VarietyValidationCodes.NameTooLong,
+                    VarietyValidationCodes.DescriptionTooLong,
+                    VarietyValidationCodes.RowVersionRequired,
+                    VarietyValidationCodes.RowVersionInvalidFormat);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound, VarietyErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode, "The requested variety does not exist.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, VarietyErrors.NameAlreadyExistsCode,
+                    ErrorPayloadLocation.ErrorCode, "The request conflicts with an existing variety.");
+            });
+
+        ForAction<VarietiesController>(
+            nameof(VarietiesController.UpdateStatusAsync),
+            expectedOperationId: "Varieties_UpdateStatus",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    VarietyValidationCodes.IdRequired,
+                    VarietyValidationCodes.IsActiveRequired,
+                    VarietyValidationCodes.RowVersionRequired,
+                    VarietyValidationCodes.RowVersionInvalidFormat);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound, VarietyErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode, "The requested variety does not exist.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, VarietyErrors.AlreadyActive.Code,
+                    ErrorPayloadLocation.ErrorCode, "The request conflicts with an existing variety.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, VarietyErrors.AlreadyInactive.Code,
+                    ErrorPayloadLocation.ErrorCode, "The request conflicts with an existing variety.");
+            });
+
+        ForAction<FruitTypesController>(
+            nameof(FruitTypesController.GetPagedAsync),
+            expectedOperationId: "FruitTypes_GetPaged",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-query");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    CommonValidationCodes.PageNumberOutOfRange,
+                    CommonValidationCodes.PageSizeOutOfRange,
+                    CommonValidationCodes.SearchTermTooLong,
+                    FruitTypeValidationCodes.StatusInvalidValue);
+
+            });
+
+        ForAction<FruitTypesController>(
+            nameof(FruitTypesController.GetByIdAsync),
+            expectedOperationId: "FruitTypes_GetById",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    FruitTypeValidationCodes.IdRequired);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound, FruitTypeErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode, "The requested fruit type does not exist.");
+
+            });
+
+        ForAction<FruitTypesController>(
+            nameof(FruitTypesController.CreateAsync),
+            expectedOperationId: "FruitTypes_Create",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-unique-constraint");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    FruitTypeValidationCodes.CodeRequired,
+                    FruitTypeValidationCodes.CodeTooLong,
+                    FruitTypeValidationCodes.NameRequired,
+                    FruitTypeValidationCodes.NameTooLong,
+                    FruitTypeValidationCodes.DescriptionTooLong);
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, FruitTypeErrors.CodeAlreadyExistsCode,
+                    ErrorPayloadLocation.ErrorCode, "The request conflicts with an existing fruit type.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, FruitTypeErrors.NameAlreadyExistsCode,
+                    ErrorPayloadLocation.ErrorCode, "The request conflicts with an existing fruit type.");
+            });
+
+        ForAction<FruitTypesController>(
+            nameof(FruitTypesController.UpdateAsync),
+            expectedOperationId: "FruitTypes_Update",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    FruitTypeValidationCodes.IdRequired,
+                    FruitTypeValidationCodes.NameRequired,
+                    FruitTypeValidationCodes.NameTooLong,
+                    FruitTypeValidationCodes.DescriptionTooLong,
+                    FruitTypeValidationCodes.RowVersionRequired,
+                    FruitTypeValidationCodes.RowVersionInvalidFormat);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound, FruitTypeErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode, "The requested fruit type does not exist.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, FruitTypeErrors.NameAlreadyExistsCode,
+                    ErrorPayloadLocation.ErrorCode, "The request conflicts with an existing fruit type.");
+            });
+
+        ForAction<FruitTypesController>(
+            nameof(FruitTypesController.UpdateStatusAsync),
+            expectedOperationId: "FruitTypes_UpdateStatus",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    FruitTypeValidationCodes.IdRequired,
+                    FruitTypeValidationCodes.IsActiveRequired,
+                    FruitTypeValidationCodes.RowVersionRequired,
+                    FruitTypeValidationCodes.RowVersionInvalidFormat);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound, FruitTypeErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode, "The requested fruit type does not exist.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, FruitTypeErrors.AlreadyActive.Code,
+                    ErrorPayloadLocation.ErrorCode, "The request conflicts with an existing fruit type.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, FruitTypeErrors.AlreadyInactive.Code,
+                    ErrorPayloadLocation.ErrorCode, "The request conflicts with an existing fruit type.");
+            });
+
+        ForAction<MemberOrchardsController>(
+            nameof(MemberOrchardsController.GetMemberOrchardByIdAsync),
+            expectedOperationId: "MemberOrchards_GetMemberOrchardById",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    MemberOrchardValidationCodes.IdRequired);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    MemberOrchardErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The target member orchard does not exist.");
+            });
+
+        ForAction<MemberOrchardsController>(
+            nameof(MemberOrchardsController.UpdateInformationAsync),
+            expectedOperationId: "MemberOrchards_UpdateInformation",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    MemberOrchardValidationCodes.IdRequired,
+                    MemberOrchardValidationCodes.RowVersionRequired,
+                    MemberOrchardValidationCodes.RowVersionInvalidFormat,
+                    MemberOrchardValidationCodes.OrchardNameRequired,
+                    MemberOrchardValidationCodes.OrchardNameTooLong,
+                    MemberOrchardValidationCodes.AddressRequired,
+                    MemberOrchardValidationCodes.AddressTooLong,
+                    MemberOrchardValidationCodes.ApproximateAreaOutOfRange,
+                    MemberOrchardValidationCodes.ContactInformationTooLong);
+                mapping.AddOperationError(
+                    StatusCodes.Status403Forbidden,
+                    OrchardErrors.BoundaryModificationForbidden.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The administrative update includes a boundaryPolygon property.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    MemberOrchardErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The target member orchard does not exist.");
+            });
+
+        ForAction<MemberOrchardsController>(
+            nameof(MemberOrchardsController.UpdateStatusAsync),
+            expectedOperationId: "MemberOrchards_UpdateStatus",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    MemberOrchardValidationCodes.IdRequired,
+                    MemberOrchardValidationCodes.RowVersionRequired,
+                    MemberOrchardValidationCodes.RowVersionInvalidFormat,
+                    MemberOrchardValidationCodes.IsActiveRequired,
+                    MemberOrchardValidationCodes.ReasonRequired,
+                    MemberOrchardValidationCodes.ReasonTooLong);
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest,
+                    MemberOrchardErrors.ReasonRequired.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Deactivation requires a non-empty reason.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    MemberOrchardErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The target member orchard does not exist.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    MemberOrchardErrors.AlreadyActive.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The requested orchard status is already set.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    MemberOrchardErrors.AlreadyInactive.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The requested orchard status is already set.");
+            });
+
+        ForAction<MemberOrchardsController>(
+            nameof(MemberOrchardsController.RegisterMemberOrchardAsync),
+            expectedOperationId: "MemberOrchards_RegisterMemberOrchard",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-unique-constraint");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    MemberOrchardValidationCodes.OrchardCodeRequired,
+                    MemberOrchardValidationCodes.OrchardCodeTooLong,
+                    MemberOrchardValidationCodes.OrchardNameRequired,
+                    MemberOrchardValidationCodes.OrchardNameTooLong,
+                    MemberOrchardValidationCodes.AddressRequired,
+                    MemberOrchardValidationCodes.AddressTooLong,
+                    MemberOrchardValidationCodes.ApproximateAreaOutOfRange,
+                    MemberOrchardValidationCodes.ContactInformationTooLong);
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    MemberOrchardErrors.CodeAlreadyExistsCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The normalized orchard code is already in use.");
+            });
+
         // 1. Users_CreateOrchardOwner
         ForAction<UsersController>(
             nameof(UsersController.CreateOrchardOwnerAsync),

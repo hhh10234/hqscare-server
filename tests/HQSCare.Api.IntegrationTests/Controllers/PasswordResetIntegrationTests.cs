@@ -1165,115 +1165,135 @@ public class PasswordResetIntegrationTests
     [Test]
     public async Task TwoWorkers_CompetingForSamePendingJob_LosingWorkerFailsClaimWithConcurrencyConflictAndDoesNotSend()
     {
-        // Arrange
-        var unique = Guid.NewGuid().ToString("N")[..8];
-        var username = $"claim_race_{unique}";
-        var email = $"claim_race_{unique}@hqscare.com";
-        var normalizedEmail = User.NormalizeEmail(email);
-        var userId = await TestAuthHelpers.SeedUserAsync(_factory, username, email, "Pass@123456!", role: Roles.OrchardOwner);
+        var backgroundWorker = _factory.Services.GetServices<IHostedService>()
+            .OfType<PasswordResetDeliveryWorker>().Single();
+        await backgroundWorker.StopAsync(CancellationToken.None);
 
-        _factory.FakeSmtpSender.Reset();
-
-        Guid deliveryId;
-        using (var setupScope = _factory.Services.CreateScope())
+        try
         {
-            var db = setupScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            await db.Database.ExecuteSqlRawAsync("UPDATE PasswordResetDeliveries SET Status = 3 WHERE Status IN (0, 1)");
+            // Arrange
+            var unique = Guid.NewGuid().ToString("N")[..8];
+            var username = $"claim_race_{unique}";
+            var email = $"claim_race_{unique}@hqscare.com";
+            var normalizedEmail = User.NormalizeEmail(email);
+            var userId = await TestAuthHelpers.SeedUserAsync(_factory, username, email, "Pass@123456!", role: Roles.OrchardOwner);
 
-            var coordination = PasswordResetCoordination.Create(userId, initialGeneration: 1);
-            await db.PasswordResetCoordinations.AddAsync(coordination);
+            _factory.FakeSmtpSender.Reset();
 
-            var delivery = PasswordResetDelivery.Create(userId, generation: 1, DateTimeOffset.UtcNow);
-            await db.PasswordResetDeliveries.AddAsync(delivery);
-            await db.SaveChangesAsync();
-            deliveryId = delivery.Id;
+            var timeProvider = _factory.Services.GetRequiredService<TimeProvider>();
+            Guid deliveryId;
+            using (var setupScope = _factory.Services.CreateScope())
+            {
+                var db = setupScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                await db.Database.ExecuteSqlRawAsync("UPDATE PasswordResetDeliveries SET Status = 3 WHERE Status IN (0, 1)");
 
-            var codeService = setupScope.ServiceProvider.GetRequiredService<IPasswordResetCodeService>();
-            var codeHash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes("654321")));
-            await codeService.SetPendingCodeAsync(normalizedEmail, generation: 1, attemptNumber: 1, codeHash);
+                var coordination = PasswordResetCoordination.Create(userId, initialGeneration: 1);
+                await db.PasswordResetCoordinations.AddAsync(coordination);
+
+                var delivery = PasswordResetDelivery.Create(userId, generation: 1, timeProvider.GetUtcNow());
+                await db.PasswordResetDeliveries.AddAsync(delivery);
+                await db.SaveChangesAsync();
+                deliveryId = delivery.Id;
+
+                var codeService = setupScope.ServiceProvider.GetRequiredService<IPasswordResetCodeService>();
+                var codeHash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes("654321")));
+                await codeService.SetPendingCodeAsync(normalizedEmail, generation: 1, attemptNumber: 1, codeHash);
+            }
+
+            // One-shot gates keep both readers on the original row version before the winning claim commits.
+            var worker1LoadedPending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var worker2LoadedPending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var worker1CommittedClaim = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            byte[]? originalRowVersion = null;
+            Result? worker2ClaimResult = null;
+
+            var scopeFactory1 = new InterceptingScopeFactory(
+                _factory.Services.GetRequiredService<IServiceScopeFactory>(),
+                repoWrap: repo => new SynchronizedPasswordResetRepository(
+                    repo,
+                    onAfterGetPending: async delivery =>
+                    {
+                        Assert.That(delivery, Is.Not.Null, "Worker 1 must load the pending job.");
+                        Assert.That(delivery!.Id, Is.EqualTo(deliveryId));
+                        originalRowVersion = delivery.RowVersion.ToArray();
+                        worker1LoadedPending.TrySetResult();
+                        await worker2LoadedPending.Task.WaitAsync(timeout.Token);
+                    }),
+                uowWrap: uow => new SynchronizedUnitOfWork(
+                    uow,
+                    onAfterSave: result =>
+                    {
+                        if (result.IsSuccess)
+                        {
+                            worker1CommittedClaim.TrySetResult();
+                        }
+                    }));
+
+            var scopeFactory2 = new InterceptingScopeFactory(
+                _factory.Services.GetRequiredService<IServiceScopeFactory>(),
+                repoWrap: repo => new SynchronizedPasswordResetRepository(
+                    repo,
+                    onBeforeGetPending: async () =>
+                    {
+                        await worker1LoadedPending.Task.WaitAsync(timeout.Token);
+                    },
+                    onAfterGetPending: delivery =>
+                    {
+                        Assert.That(delivery, Is.Not.Null, "Worker 2 must load the same pending job before claim.");
+                        Assert.That(delivery!.Id, Is.EqualTo(deliveryId));
+                        Assert.That(delivery.RowVersion, Is.EqualTo(originalRowVersion));
+                        worker2LoadedPending.TrySetResult();
+                        return Task.CompletedTask;
+                    }),
+                uowWrap: uow => new SynchronizedUnitOfWork(
+                    uow,
+                    onBeforeSave: async () =>
+                    {
+                        await worker1CommittedClaim.Task.WaitAsync(timeout.Token);
+                    },
+                    onAfterSave: result => worker2ClaimResult = result));
+
+            var logger1 = _factory.Services.GetRequiredService<ILogger<PasswordResetDeliveryWorker>>();
+            var logger2 = _factory.Services.GetRequiredService<ILogger<PasswordResetDeliveryWorker>>();
+
+            var worker1 = new PasswordResetDeliveryWorker(scopeFactory1, timeProvider, logger1);
+            var worker2 = new PasswordResetDeliveryWorker(scopeFactory2, timeProvider, logger2);
+
+            // Act: Run both production workers concurrently
+            var worker1Task = Task.Run(() => worker1.ProcessNextJobAsync(timeout.Token));
+            var worker2Task = Task.Run(() => worker2.ProcessNextJobAsync(timeout.Token));
+
+            var results = await Task.WhenAll(worker1Task, worker2Task);
+            var worker1Processed = results[0];
+            var worker2Processed = results[1];
+
+            // Assert:
+            // Worker 1 won claim, dispatched email, and activated code -> returns true
+            Assert.That(worker1Processed, Is.True, "Worker 1 must successfully claim and process the job.");
+
+            Assert.That(worker2ClaimResult, Is.Not.Null, "Worker 2 must attempt to commit its stale claim.");
+            Assert.That(worker2ClaimResult!.IsFailure, Is.True);
+            Assert.That(worker2ClaimResult.Error.Code, Is.EqualTo(CommonErrors.ConcurrencyConflict.Code));
+            Assert.That(worker2Processed, Is.True, "Worker 2 evaluates claim failure and exits gracefully.");
+
+            // Losing worker dispatched ZERO emails; exactly 1 email was sent across both workers
+            Assert.That(_factory.FakeSmtpSender.SentEmails.Count(e => e.Email == email), Is.EqualTo(1),
+                "Losing worker must NOT send email upon concurrency claim failure.");
+
+            // Delivery in SQL was marked Activated by Worker 1
+            using (var verifyScope = _factory.Services.CreateScope())
+            {
+                var db = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                var delivery = await db.PasswordResetDeliveries.FirstOrDefaultAsync(d => d.Id == deliveryId);
+                Assert.That(delivery, Is.Not.Null);
+                Assert.That(delivery!.Status, Is.EqualTo(PasswordResetDeliveryStatus.Activated));
+                Assert.That(delivery.LeaseOwner, Is.EqualTo($"worker-{Environment.MachineName}"));
+            }
         }
-
-        // Synchronization points using SemaphoreSlim to guarantee both production workers load the same pending job
-        // with the original RowVersion before either worker commits claim via UnitOfWork.
-        using var worker1LoadedPending = new SemaphoreSlim(0, 1);
-        using var worker2LoadedPending = new SemaphoreSlim(0, 1);
-        using var worker1CommittedClaim = new SemaphoreSlim(0, 1);
-
-        // Worker 1 Scope Factory: pauses after loading pending job until Worker 2 has also loaded it;
-        // signals when its claim commit succeeds in UnitOfWork.
-        var scopeFactory1 = new InterceptingScopeFactory(
-            _factory.Services.GetRequiredService<IServiceScopeFactory>(),
-            repoWrap: repo => new SynchronizedPasswordResetRepository(
-                repo,
-                onAfterGetPending: async () =>
-                {
-                    worker1LoadedPending.Release();
-                    await worker2LoadedPending.WaitAsync();
-                }),
-            uowWrap: uow => new SynchronizedUnitOfWork(
-                uow,
-                onAfterSaveSuccess: () =>
-                {
-                    worker1CommittedClaim.Release();
-                }));
-
-        // Worker 2 Scope Factory: waits until Worker 1 loads pending job, loads same pending job,
-        // signals Worker 1 to proceed, and waits until Worker 1 commits claim before attempting to commit its own claim.
-        var scopeFactory2 = new InterceptingScopeFactory(
-            _factory.Services.GetRequiredService<IServiceScopeFactory>(),
-            repoWrap: repo => new SynchronizedPasswordResetRepository(
-                repo,
-                onBeforeGetPending: async () =>
-                {
-                    await worker1LoadedPending.WaitAsync();
-                },
-                onAfterGetPending: () =>
-                {
-                    worker2LoadedPending.Release();
-                    return Task.CompletedTask;
-                }),
-            uowWrap: uow => new SynchronizedUnitOfWork(
-                uow,
-                onBeforeSave: async () =>
-                {
-                    await worker1CommittedClaim.WaitAsync();
-                }));
-
-        var timeProvider = _factory.Services.GetRequiredService<TimeProvider>();
-        var logger1 = _factory.Services.GetRequiredService<ILogger<PasswordResetDeliveryWorker>>();
-        var logger2 = _factory.Services.GetRequiredService<ILogger<PasswordResetDeliveryWorker>>();
-
-        var worker1 = new PasswordResetDeliveryWorker(scopeFactory1, timeProvider, logger1);
-        var worker2 = new PasswordResetDeliveryWorker(scopeFactory2, timeProvider, logger2);
-
-        // Act: Run both production workers concurrently
-        var worker1Task = Task.Run(() => worker1.ProcessNextJobAsync(CancellationToken.None));
-        var worker2Task = Task.Run(() => worker2.ProcessNextJobAsync(CancellationToken.None));
-
-        var results = await Task.WhenAll(worker1Task, worker2Task);
-        var worker1Processed = results[0];
-        var worker2Processed = results[1];
-
-        // Assert:
-        // Worker 1 won claim, dispatched email, and activated code -> returns true
-        Assert.That(worker1Processed, Is.True, "Worker 1 must successfully claim and process the job.");
-
-        // Worker 2 encountered DbUpdateConcurrencyException in production UnitOfWork,
-        // evaluated claimResult.IsFailure (line 78 of PasswordResetDeliveryWorker), and exited -> returns true
-        Assert.That(worker2Processed, Is.True, "Worker 2 evaluates claim failure and exits gracefully.");
-
-        // Losing worker dispatched ZERO emails; exactly 1 email was sent across both workers
-        Assert.That(_factory.FakeSmtpSender.SentEmails.Count(e => e.Email == email), Is.EqualTo(1),
-            "Losing worker must NOT send email upon concurrency claim failure.");
-
-        // Delivery in SQL was marked Activated by Worker 1
-        using (var verifyScope = _factory.Services.CreateScope())
+        finally
         {
-            var db = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var delivery = await db.PasswordResetDeliveries.FirstOrDefaultAsync(d => d.Id == deliveryId);
-            Assert.That(delivery, Is.Not.Null);
-            Assert.That(delivery!.Status, Is.EqualTo(PasswordResetDeliveryStatus.Activated));
-            Assert.That(delivery.LeaseOwner, Is.EqualTo($"worker-{Environment.MachineName}"));
+            await backgroundWorker.StartAsync(CancellationToken.None);
         }
     }
 
@@ -2594,157 +2614,173 @@ public class PasswordResetIntegrationTests
     [Test]
     public async Task PasswordResetDeliveries_BacklogQueryPlanAndLogicalReads_Analysis()
     {
-        // Arrange: Seed 1 Pending job, 1 Claimed job with expired lease, and 50 Discarded records (25 eligible for purge, 25 fresh)
-        var u1 = Guid.NewGuid().ToString("N")[..8];
-        var email1 = $"active_pend_{u1}@hqscare.com";
-        var user1Id = await TestAuthHelpers.SeedUserAsync(_factory, $"u1_{u1}", email1, "Pass@123456!", role: Roles.OrchardOwner);
+        var backgroundWorker = _factory.Services.GetServices<IHostedService>()
+            .OfType<PasswordResetDeliveryWorker>().Single();
+        await backgroundWorker.StopAsync(CancellationToken.None);
 
-        var u2 = Guid.NewGuid().ToString("N")[..8];
-        var email2 = $"active_claim_{u2}@hqscare.com";
-        var user2Id = await TestAuthHelpers.SeedUserAsync(_factory, $"u2_{u2}", email2, "Pass@123456!", role: Roles.OrchardOwner);
-
-        var utcNow = DateTimeOffset.UtcNow;
-        var purgeThreshold = utcNow.AddHours(-1);
-
-        using (var setupScope = _factory.Services.CreateScope())
+        try
         {
-            var db = setupScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            await db.Database.ExecuteSqlRawAsync("UPDATE PasswordResetDeliveries SET Status = 3 WHERE Status IN (0, 1)");
+            // Arrange: Seed 1 Pending job, 1 Claimed job with expired lease, and 50 Discarded records (25 eligible for purge, 25 fresh)
+            var u1 = Guid.NewGuid().ToString("N")[..8];
+            var email1 = $"active_pend_{u1}@hqscare.com";
+            var user1Id = await TestAuthHelpers.SeedUserAsync(_factory, $"u1_{u1}", email1, "Pass@123456!", role: Roles.OrchardOwner);
 
-            // Real active Pending delivery
-            var coord1 = PasswordResetCoordination.Create(user1Id, 1);
-            var d1 = PasswordResetDelivery.Create(user1Id, 1, utcNow);
-            await db.PasswordResetCoordinations.AddAsync(coord1);
-            await db.PasswordResetDeliveries.AddAsync(d1);
+            var u2 = Guid.NewGuid().ToString("N")[..8];
+            var email2 = $"active_claim_{u2}@hqscare.com";
+            var user2Id = await TestAuthHelpers.SeedUserAsync(_factory, $"u2_{u2}", email2, "Pass@123456!", role: Roles.OrchardOwner);
 
-            // Real active Claimed delivery with expired lease
-            var coord2 = PasswordResetCoordination.Create(user2Id, 1);
-            var d2 = PasswordResetDelivery.Create(user2Id, 1, utcNow.AddMinutes(-10));
-            d2.Claim("prior-worker", utcNow.AddMinutes(-8)); // Expired 8 minutes ago
-            await db.PasswordResetCoordinations.AddAsync(coord2);
-            await db.PasswordResetDeliveries.AddAsync(d2);
+            var clock = new FakeTimeProvider(new DateTimeOffset(2026, 11, 3, 0, 0, 0, TimeSpan.Zero));
+            var utcNow = clock.GetUtcNow();
+            var purgeThreshold = utcNow.AddHours(-1);
+            Guid expiredClaimId;
 
-            // 25 Discarded records older than 1 hour (eligible for purge)
-            var expiredSynthetics = Enumerable.Range(1, 25)
-                .Select(i => PasswordResetDelivery.CreateSynthetic(utcNow.AddHours(-2).AddMinutes(-i)))
-                .ToList();
-            await db.PasswordResetDeliveries.AddRangeAsync(expiredSynthetics);
+            using (var setupScope = _factory.Services.CreateScope())
+            {
+                var db = setupScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                // Retire prior jobs and discarded backlogs so this measurement owns the eligible rows.
+                await db.Database.ExecuteSqlRawAsync("UPDATE PasswordResetDeliveries SET Status = 3 WHERE Status IN (0, 1, 4)");
 
-            // 25 Discarded records newer than 1 hour (fresh, not eligible for purge)
-            var freshSynthetics = Enumerable.Range(1, 25)
-                .Select(i => PasswordResetDelivery.CreateSynthetic(utcNow.AddMinutes(-i)))
-                .ToList();
-            await db.PasswordResetDeliveries.AddRangeAsync(freshSynthetics);
+                // Real active Pending delivery
+                var coord1 = PasswordResetCoordination.Create(user1Id, 1);
+                var d1 = PasswordResetDelivery.Create(user1Id, 1, utcNow);
+                await db.PasswordResetCoordinations.AddAsync(coord1);
+                await db.PasswordResetDeliveries.AddAsync(d1);
 
-            await db.SaveChangesAsync();
+                // Real active Claimed delivery with expired lease
+                var coord2 = PasswordResetCoordination.Create(user2Id, 1);
+                var d2 = PasswordResetDelivery.Create(user2Id, 1, utcNow.AddMinutes(-10));
+                d2.Claim("prior-worker", utcNow.AddMinutes(-8)); // Expired 8 minutes ago
+                expiredClaimId = d2.Id;
+                await db.PasswordResetCoordinations.AddAsync(coord2);
+                await db.PasswordResetDeliveries.AddAsync(d2);
+
+                // 25 Discarded records older than 1 hour (eligible for purge)
+                var expiredSynthetics = Enumerable.Range(1, 25)
+                    .Select(i => PasswordResetDelivery.CreateSynthetic(utcNow.AddHours(-2).AddMinutes(-i)))
+                    .ToList();
+                await db.PasswordResetDeliveries.AddRangeAsync(expiredSynthetics);
+
+                // 25 Discarded records newer than 1 hour (fresh, not eligible for purge)
+                var freshSynthetics = Enumerable.Range(1, 25)
+                    .Select(i => PasswordResetDelivery.CreateSynthetic(utcNow.AddMinutes(-i)))
+                    .ToList();
+                await db.PasswordResetDeliveries.AddRangeAsync(freshSynthetics);
+
+                await db.SaveChangesAsync();
+            }
+
+            using var scope = _factory.Services.CreateScope();
+            var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var repo = scope.ServiceProvider.GetRequiredService<IPasswordResetRepository>();
+
+            // 1. Capture actual EF Core SQL statements for production-equivalent queries under initial 50-row backlog
+            // Worker active job query equivalent to production FirstOrDefaultAsync with row goal TOP (1)
+            var workerQuery = dbContext.PasswordResetDeliveries
+                .Where(d => d.Status == PasswordResetDeliveryStatus.Pending
+                    || (d.Status == PasswordResetDeliveryStatus.Claimed && d.LeaseExpiresAtUtc <= utcNow))
+                .OrderBy(d => d.CreatedAt)
+                .Take(1);
+            var actualWorkerSql = workerQuery.ToQueryString();
+
+            // Purge batch selection query equivalent to Phase A of production PurgeDiscardedDeliveriesAsync with row goal TOP (20)
+            var purgeSelectQuery = dbContext.PasswordResetDeliveries
+                .Where(d => d.Status == PasswordResetDeliveryStatus.Discarded && d.CreatedAt < purgeThreshold)
+                .OrderBy(d => d.CreatedAt)
+                .Take(20);
+            var actualPurgeSelectSql = purgeSelectQuery.ToQueryString();
+
+            // 2. Capture actual SQL Server Execution Plans (SET SHOWPLAN_TEXT ON) and Logical Reads (SET STATISTICS IO ON)
+            // measured under identical initial condition (50 Discarded records: 25 eligible for purge, 25 fresh)
+            var connectionString = dbContext.Database.GetConnectionString() ?? CustomWebApplicationFactory.GetIntegrationConnectionString();
+            using var sqlConn = new SqlConnection(connectionString);
+            await sqlConn.OpenAsync();
+
+            var workerPlan = await GetShowPlanAsync(sqlConn, actualWorkerSql);
+            var purgePlan = await GetShowPlanAsync(sqlConn, actualPurgeSelectSql);
+
+            var workerIo = await GetStatisticsIoAsync(sqlConn, actualWorkerSql);
+            var purgeIo = await GetStatisticsIoAsync(sqlConn, actualPurgeSelectSql);
+
+            // Assert presence of operator tree and I/O statistics to guarantee helper actually captured SQL Server output
+            Assert.That(workerPlan, Is.Not.Empty, "Worker execution plan must be captured.");
+            Assert.That(workerPlan.Any(l => l.Contains("|--", StringComparison.Ordinal)), Is.True, "Worker execution plan must contain query operator tree.");
+            Assert.That(workerIo, Is.Not.Empty, "Worker query logical reads must be captured.");
+
+            Assert.That(purgePlan, Is.Not.Empty, "Purge execution plan must be captured.");
+            Assert.That(purgePlan.Any(l => l.Contains("|--", StringComparison.Ordinal)), Is.True, "Purge execution plan must contain query operator tree.");
+            Assert.That(purgeIo, Is.Not.Empty, "Purge query logical reads must be captured.");
+
+            // 3. Worker active job retrieval execution via production repository under backlog
+            var activeDelivery = await repo.GetPendingOrExpiredLeaseDeliveryAsync(utcNow);
+            Assert.That(activeDelivery, Is.Not.Null, "Worker active query must find an active job.");
+            Assert.That(activeDelivery!.Id, Is.EqualTo(expiredClaimId), "The oldest eligible delivery must be the seeded expired claim.");
+            Assert.That(activeDelivery.Status, Is.EqualTo(PasswordResetDeliveryStatus.Claimed));
+
+            // 4. Purge execution via production repository: Phase A (SELECT TOP 20) + Phase B (RemoveRange & SaveChangesAsync)
+            var purgedCount = await repo.PurgeDiscardedDeliveriesAsync(purgeThreshold, batchSize: 20);
+            Assert.That(purgedCount, Is.EqualTo(20), "Purge query must delete exactly batchSize (20) eligible records.");
+
+            // Verify remaining data condition: 5 eligible and 25 fresh records remain
+            var remainingEligible = await dbContext.PasswordResetDeliveries
+                .CountAsync(d => d.Status == PasswordResetDeliveryStatus.Discarded && d.CreatedAt < purgeThreshold);
+            var remainingFresh = await dbContext.PasswordResetDeliveries
+                .CountAsync(d => d.Status == PasswordResetDeliveryStatus.Discarded && d.CreatedAt >= purgeThreshold);
+            Assert.That(remainingEligible, Is.EqualTo(5), "Exactly 5 eligible discarded records must remain after batch purge of 20.");
+            Assert.That(remainingFresh, Is.EqualTo(25), "All 25 fresh discarded records must remain untouched.");
+
+            // 5. Check filtered index in SQL Server catalog
+            var indexExists = await dbContext.Database.SqlQueryRaw<int>(
+                @"SELECT COUNT(*) as Value
+                  FROM sys.indexes i
+                  INNER JOIN sys.tables t ON i.object_id = t.object_id
+                  WHERE t.name = 'PasswordResetDeliveries'
+                    AND i.name = 'IX_PasswordResetDeliveries_ActiveJobs'
+                    AND i.has_filter = 1")
+                .FirstOrDefaultAsync();
+            Assert.That(indexExists, Is.EqualTo(1), "Filtered index IX_PasswordResetDeliveries_ActiveJobs must exist on SQL Server.");
+
+            var report = new StringBuilder();
+            report.AppendLine("[SQL Execution Plan & Logical Reads under Backlog]");
+            report.AppendLine("=== Worker Query (GetPendingOrExpiredLeaseDeliveryAsync with TOP 1) ===");
+            report.AppendLine(CultureInfo.InvariantCulture, $"SQL: {actualWorkerSql}");
+            report.AppendLine("Execution Plan (SET SHOWPLAN_TEXT ON):");
+            foreach (var line in workerPlan)
+            {
+                report.AppendLine(CultureInfo.InvariantCulture, $"  {line}");
+            }
+            report.AppendLine("Logical Reads (SET STATISTICS IO ON):");
+            foreach (var line in workerIo)
+            {
+                report.AppendLine(CultureInfo.InvariantCulture, $"  {line}");
+            }
+
+            report.AppendLine("=== Purge Selection Query (PurgeDiscardedDeliveriesAsync Phase A: SELECT TOP 20) ===");
+            report.AppendLine(CultureInfo.InvariantCulture, $"SQL: {actualPurgeSelectSql}");
+            report.AppendLine("Execution Plan (SET SHOWPLAN_TEXT ON):");
+            foreach (var line in purgePlan)
+            {
+                report.AppendLine(CultureInfo.InvariantCulture, $"  {line}");
+            }
+            report.AppendLine("Logical Reads (SET STATISTICS IO ON):");
+            foreach (var line in purgeIo)
+            {
+                report.AppendLine(CultureInfo.InvariantCulture, $"  {line}");
+            }
+
+            report.AppendLine("=== Data Condition & Analysis of Claims ===");
+            report.AppendLine("1. Data condition: Initially seeded 50 Discarded records (25 older than 1h eligible for purge, 25 fresh within 1h) and 2 real active deliveries (1 Pending, 1 Claimed expired).");
+            report.AppendLine("2. Worker Query: Production uses FirstOrDefaultAsync with row goal TOP (1) on active jobs (Status IN (0, 1)). Optimizer plan and actual I/O captured above under full 50 Discarded backlog.");
+            report.AppendLine("3. Purge Query: Production PurgeDiscardedDeliveriesAsync executes a two-phase process: Phase A selects batchSize records (TOP (batchSize)) matching Status = 4 AND CreatedAt < olderThanUtc, and Phase B removes them via RemoveRange and commits via SaveChangesAsync. It is NOT a single DELETE TOP statement.");
+            report.AppendLine("4. CLAIM RECTIFICATION: TOP / Take(batchSize) bounds the number of selected/deleted rows, NOT the number of rows scanned by SQL Server. When searching for Discarded records not covered by an active index, SQL Server scans clustered index pages until batchSize qualifying records are found or the table scan completes.");
+
+            var output = report.ToString();
+            await TestContext.Out.WriteLineAsync(output);
+            await TestContext.Progress.WriteLineAsync(output);
         }
-
-        using var scope = _factory.Services.CreateScope();
-        var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var repo = scope.ServiceProvider.GetRequiredService<IPasswordResetRepository>();
-
-        // 1. Capture actual EF Core SQL statements for production-equivalent queries under initial 50-row backlog
-        // Worker active job query equivalent to production FirstOrDefaultAsync with row goal TOP (1)
-        var workerQuery = dbContext.PasswordResetDeliveries
-            .Where(d => d.Status == PasswordResetDeliveryStatus.Pending
-                || (d.Status == PasswordResetDeliveryStatus.Claimed && d.LeaseExpiresAtUtc <= utcNow))
-            .OrderBy(d => d.CreatedAt)
-            .Take(1);
-        var actualWorkerSql = workerQuery.ToQueryString();
-
-        // Purge batch selection query equivalent to Phase A of production PurgeDiscardedDeliveriesAsync with row goal TOP (20)
-        var purgeSelectQuery = dbContext.PasswordResetDeliveries
-            .Where(d => d.Status == PasswordResetDeliveryStatus.Discarded && d.CreatedAt < purgeThreshold)
-            .OrderBy(d => d.CreatedAt)
-            .Take(20);
-        var actualPurgeSelectSql = purgeSelectQuery.ToQueryString();
-
-        // 2. Capture actual SQL Server Execution Plans (SET SHOWPLAN_TEXT ON) and Logical Reads (SET STATISTICS IO ON)
-        // measured under identical initial condition (50 Discarded records: 25 eligible for purge, 25 fresh)
-        var connectionString = dbContext.Database.GetConnectionString() ?? CustomWebApplicationFactory.GetIntegrationConnectionString();
-        using var sqlConn = new SqlConnection(connectionString);
-        await sqlConn.OpenAsync();
-
-        var workerPlan = await GetShowPlanAsync(sqlConn, actualWorkerSql);
-        var purgePlan = await GetShowPlanAsync(sqlConn, actualPurgeSelectSql);
-
-        var workerIo = await GetStatisticsIoAsync(sqlConn, actualWorkerSql);
-        var purgeIo = await GetStatisticsIoAsync(sqlConn, actualPurgeSelectSql);
-
-        // Assert presence of operator tree and I/O statistics to guarantee helper actually captured SQL Server output
-        Assert.That(workerPlan, Is.Not.Empty, "Worker execution plan must be captured.");
-        Assert.That(workerPlan.Any(l => l.Contains("|--", StringComparison.Ordinal)), Is.True, "Worker execution plan must contain query operator tree.");
-        Assert.That(workerIo, Is.Not.Empty, "Worker query logical reads must be captured.");
-
-        Assert.That(purgePlan, Is.Not.Empty, "Purge execution plan must be captured.");
-        Assert.That(purgePlan.Any(l => l.Contains("|--", StringComparison.Ordinal)), Is.True, "Purge execution plan must contain query operator tree.");
-        Assert.That(purgeIo, Is.Not.Empty, "Purge query logical reads must be captured.");
-
-        // 3. Worker active job retrieval execution via production repository under backlog
-        var activeDelivery = await repo.GetPendingOrExpiredLeaseDeliveryAsync(utcNow);
-        Assert.That(activeDelivery, Is.Not.Null, "Worker active query must find an active job.");
-        Assert.That(activeDelivery!.Status, Is.EqualTo(PasswordResetDeliveryStatus.Pending).Or.EqualTo(PasswordResetDeliveryStatus.Claimed));
-
-        // 4. Purge execution via production repository: Phase A (SELECT TOP 20) + Phase B (RemoveRange & SaveChangesAsync)
-        var purgedCount = await repo.PurgeDiscardedDeliveriesAsync(purgeThreshold, batchSize: 20);
-        Assert.That(purgedCount, Is.EqualTo(20), "Purge query must delete exactly batchSize (20) eligible records.");
-
-        // Verify remaining data condition: 5 eligible and 25 fresh records remain
-        var remainingEligible = await dbContext.PasswordResetDeliveries
-            .CountAsync(d => d.Status == PasswordResetDeliveryStatus.Discarded && d.CreatedAt < purgeThreshold);
-        var remainingFresh = await dbContext.PasswordResetDeliveries
-            .CountAsync(d => d.Status == PasswordResetDeliveryStatus.Discarded && d.CreatedAt >= purgeThreshold);
-        Assert.That(remainingEligible, Is.EqualTo(5), "Exactly 5 eligible discarded records must remain after batch purge of 20.");
-        Assert.That(remainingFresh, Is.EqualTo(25), "All 25 fresh discarded records must remain untouched.");
-
-        // 5. Check filtered index in SQL Server catalog
-        var indexExists = await dbContext.Database.SqlQueryRaw<int>(
-            @"SELECT COUNT(*) as Value
-              FROM sys.indexes i
-              INNER JOIN sys.tables t ON i.object_id = t.object_id
-              WHERE t.name = 'PasswordResetDeliveries'
-                AND i.name = 'IX_PasswordResetDeliveries_ActiveJobs'
-                AND i.has_filter = 1")
-            .FirstOrDefaultAsync();
-        Assert.That(indexExists, Is.EqualTo(1), "Filtered index IX_PasswordResetDeliveries_ActiveJobs must exist on SQL Server.");
-
-        var report = new StringBuilder();
-        report.AppendLine("[SQL Execution Plan & Logical Reads under Backlog]");
-        report.AppendLine("=== Worker Query (GetPendingOrExpiredLeaseDeliveryAsync with TOP 1) ===");
-        report.AppendLine(CultureInfo.InvariantCulture, $"SQL: {actualWorkerSql}");
-        report.AppendLine("Execution Plan (SET SHOWPLAN_TEXT ON):");
-        foreach (var line in workerPlan)
+        finally
         {
-            report.AppendLine(CultureInfo.InvariantCulture, $"  {line}");
+            await backgroundWorker.StartAsync(CancellationToken.None);
         }
-        report.AppendLine("Logical Reads (SET STATISTICS IO ON):");
-        foreach (var line in workerIo)
-        {
-            report.AppendLine(CultureInfo.InvariantCulture, $"  {line}");
-        }
-
-        report.AppendLine("=== Purge Selection Query (PurgeDiscardedDeliveriesAsync Phase A: SELECT TOP 20) ===");
-        report.AppendLine(CultureInfo.InvariantCulture, $"SQL: {actualPurgeSelectSql}");
-        report.AppendLine("Execution Plan (SET SHOWPLAN_TEXT ON):");
-        foreach (var line in purgePlan)
-        {
-            report.AppendLine(CultureInfo.InvariantCulture, $"  {line}");
-        }
-        report.AppendLine("Logical Reads (SET STATISTICS IO ON):");
-        foreach (var line in purgeIo)
-        {
-            report.AppendLine(CultureInfo.InvariantCulture, $"  {line}");
-        }
-
-        report.AppendLine("=== Data Condition & Analysis of Claims ===");
-        report.AppendLine("1. Data condition: Initially seeded 50 Discarded records (25 older than 1h eligible for purge, 25 fresh within 1h) and 2 real active deliveries (1 Pending, 1 Claimed expired).");
-        report.AppendLine("2. Worker Query: Production uses FirstOrDefaultAsync with row goal TOP (1) on active jobs (Status IN (0, 1)). Optimizer plan and actual I/O captured above under full 50 Discarded backlog.");
-        report.AppendLine("3. Purge Query: Production PurgeDiscardedDeliveriesAsync executes a two-phase process: Phase A selects batchSize records (TOP (batchSize)) matching Status = 4 AND CreatedAt < olderThanUtc, and Phase B removes them via RemoveRange and commits via SaveChangesAsync. It is NOT a single DELETE TOP statement.");
-        report.AppendLine("4. CLAIM RECTIFICATION: TOP / Take(batchSize) bounds the number of selected/deleted rows, NOT the number of rows scanned by SQL Server. When searching for Discarded records not covered by an active index, SQL Server scans clustered index pages until batchSize qualifying records are found or the table scan completes.");
-
-        var output = report.ToString();
-        await TestContext.Out.WriteLineAsync(output);
-        await TestContext.Progress.WriteLineAsync(output);
     }
 
     private static async Task<List<string>> GetShowPlanAsync(SqlConnection connection, string sql)
@@ -2957,7 +2993,7 @@ public class PasswordResetIntegrationTests
     private sealed class SynchronizedPasswordResetRepository(
         IPasswordResetRepository inner,
         Func<Task>? onBeforeGetPending = null,
-        Func<Task>? onAfterGetPending = null)
+        Func<PasswordResetDelivery?, Task>? onAfterGetPending = null)
         : DelegatingPasswordResetRepository(inner)
     {
         public override async Task<PasswordResetDelivery?> GetPendingOrExpiredLeaseDeliveryAsync(DateTimeOffset utcNow, CancellationToken ct = default)
@@ -2971,7 +3007,7 @@ public class PasswordResetIntegrationTests
 
             if (onAfterGetPending is not null)
             {
-                await onAfterGetPending();
+                await onAfterGetPending(result);
             }
 
             return result;
@@ -2981,7 +3017,7 @@ public class PasswordResetIntegrationTests
     private sealed class SynchronizedUnitOfWork(
         IUnitOfWork inner,
         Func<Task>? onBeforeSave = null,
-        Action? onAfterSaveSuccess = null)
+        Action<Result>? onAfterSave = null)
         : IUnitOfWork
     {
         public async Task<Result> SaveChangesAsync(CancellationToken ct = default)
@@ -2993,10 +3029,7 @@ public class PasswordResetIntegrationTests
 
             var result = await inner.SaveChangesAsync(ct);
 
-            if (result.IsSuccess && onAfterSaveSuccess is not null)
-            {
-                onAfterSaveSuccess();
-            }
+            onAfterSave?.Invoke(result);
 
             return result;
         }

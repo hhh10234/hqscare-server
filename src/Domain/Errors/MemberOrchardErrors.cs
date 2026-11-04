@@ -4,6 +4,18 @@ namespace HQSCare.Domain.Errors;
 
 public static class MemberOrchardErrors
 {
+    public const string CodeAlreadyExistsCode = "MemberOrchard.CodeAlreadyExists";
+
+    [ErrorMetadata(CodeAlreadyExistsCode,
+        Description = "The orchard code already exists.",
+        Conditions = "Registering a member orchard with a normalized code that is already in use.",
+        Distinctions = "Distinct from invalid input and owner assignment conflicts.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static Error CodeAlreadyExists(string code, string existingName) =>
+        Error.Conflict(CodeAlreadyExistsCode,
+            $"Orchard code '{code}' is already used by orchard '{existingName}'. Please enter a different code.");
+
     public const string NotFoundCode = "MemberOrchard.NotFound";
 
     [ErrorMetadata(NotFoundCode,
@@ -61,13 +73,13 @@ public static class MemberOrchardErrors
         Error.Conflict("MemberOrchard.AlreadyActive", "The orchard is already active.");
 
     [ErrorMetadata(
-        Description = "Reason is required for status change.",
-        Conditions = "Deactivating or activating an orchard requires a non-empty explanation.",
+        Description = "Reason is required for orchard deactivation.",
+        Conditions = "Deactivating an orchard requires a non-empty explanation; activation does not.",
         Distinctions = "Enforces audit and operational explanation requirements per UC-012.",
         DefaultHttpStatus = 400,
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error ReasonRequired =
-        Error.Validation("MemberOrchard.ReasonRequired", "A reason is required when changing orchard status.");
+        Error.Validation("MemberOrchard.ReasonRequired", "A reason is required when deactivating an orchard.");
 
     [ErrorMetadata(
         Description = "Invalid owner identifier.",

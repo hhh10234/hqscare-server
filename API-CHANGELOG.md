@@ -14,6 +14,36 @@
 
 ## [Chưa phát hành]
 
+### 2026-11-03 — UC-010/011/012/013: danh mục và vườn thành viên, sửa review PR #4
+
+- ➕ **ADDED** Ghi nhận 20 operations đã triển khai trong PR; đây là contract chưa phát hành, không thay thế snapshot công bố bất biến ngày 2026-10-31. Không đổi tên operationId hiện có.
+
+  | Tài nguyên | Đọc | Tạo | Cập nhật | Trạng thái |
+  | --- | --- | --- | --- | --- |
+  | Loại quả | `GET /api/fruit-types`, `GET /api/fruit-types/{id}` | `POST /api/fruit-types` | `PUT /api/fruit-types/{id}` | `PUT /api/fruit-types/{id}/status` |
+  | Đơn vị | `GET /api/units`, `GET /api/units/{id}` | `POST /api/units` | `PUT /api/units/{id}` | `PUT /api/units/{id}/status` |
+  | Giống cây | `GET /api/varieties`, `GET /api/varieties/{id}` | `POST /api/varieties` | `PUT /api/varieties/{id}` | `PUT /api/varieties/{id}/status` |
+  | Vườn thành viên | `GET /api/member-orchards`, `GET /api/member-orchards/{id}` | `POST /api/member-orchards-register` | `PUT /api/member-orchards/{id}` | `PUT /api/member-orchards/{id}/status` |
+
+- **Quyền:** nhóm danh mục đọc dành cho các vai trò được controller cho phép; ghi dành cho `CooperativeRepresentative`. Nhóm `/api/member-orchards` và đăng ký vườn dành cho `CooperativeRepresentative`; actor audit luôn từ JWT. Token thiếu/sai trả 401; thiếu quyền trả 403.
+- **Request/response:** tên JSON camelCase, status là chuỗi, `rowVersion` là base64. Đọc trả 200; danh sách dùng `items` + `metadata`. Tạo danh mục trả 201 + `Location` và `{ id }`; đăng ký vườn trả 201 + `Location` và `{ id, orchardCode, orchardName, address, approximateArea, contactInformation, status }`. Cập nhật thông tin/trạng thái trả 200 body rỗng.
+  - `FruitTypeDto` và `UnitDto`: `{ id, code, name, description, status, rowVersion }`.
+  - `VarietyDto`: `{ id, fruitTypeId, fruitTypeName, code, name, description, status, rowVersion }`.
+  - `MemberOrchardDetailDto`: `{ id, orchardCode, orchardName, address, approximateArea, contactInformation, status, rowVersion }`.
+  - Tạo danh mục nhận `code`, `name`, `description`; tạo giống thêm `fruitTypeId`. Mã được trim/uppercase; tên được trim. Cập nhật danh mục nhận `name`, `description`, `rowVersion`; cập nhật trạng thái nhận `isActive`, `rowVersion`.
+  - Đăng ký vườn nhận `orchardCode`, `orchardName`, `address`, `approximateArea`, `contactInformation`; vườn mới Active, chưa gán chủ và chưa có ranh giới. Cập nhật hành chính nhận `orchardName`, `address`, `approximateArea`, `contactInformation`, `rowVersion`. Đổi trạng thái nhận `isActive`, `rowVersion`, `reason`; ngưng vườn phải có lý do.
+  - Phân trang, bộ lọc và giới hạn trường lấy từ schema từng query trong `src/Api/openapi.json`. Lỗi trả ProblemDetails; 400 cho input/validation, 404 khi tài nguyên không có, 409 cho duplicate/concurrency, 415 cho media type không hỗ trợ. Không đổi success codes của contract đã công bố.
+- 💥 **BREAKING — sửa từ chối yêu cầu:** `PUT /api/member-orchards/{id}` có property `boundaryPolygon` nay trả **403 `Orchard.BoundaryModificationForbidden`** thay vì bỏ qua property rồi cập nhật hành chính. Áp dụng cả giá trị `null` và tên property khác hoa/thường. Không thay đổi dữ liệu hoặc lịch sử khi bị từ chối; không dùng endpoint này để sửa hình học. Payload sai cú pháp hoặc sai các trường hành chính vẫn chịu model binding/validation 400.
+- 🔧 **CHANGED:** đăng ký vườn trả `Location: /api/member-orchards/{id}`; FE có thể GET URI này lấy detail và `rowVersion`. Header `Location` được expose qua CORS.
+- 🔧 **CHANGED:** tên FruitType duy nhất ở persistence bằng index `IX_FruitTypes_Name`, bao gồm bản ghi inactive. Cạnh tranh khác code/cùng tên trả 409 `FruitType.NameAlreadyExists`, không commit thêm entity/history. Migration mới chỉ thêm unique index; nếu dữ liệu hiện có trùng tên thì phải xử lý có chủ đích trước khi áp dụng, không tự xoá dữ liệu.
+- ➕ **ADDED — mã lỗi:** so với snapshot công bố trong mục 2026-10-31, PR bổ sung các mã sau (metadata/status/location đầy đủ trong `x-error-catalog`):
+  - FruitType: `FruitType.Code.Required`, `FruitType.Code.TooLong`, `FruitType.CodeAlreadyExists`, `FruitType.Description.TooLong`, `FruitType.Id.Required`, `FruitType.IsActive.Required`, `FruitType.Name.Required`, `FruitType.Name.TooLong`, `FruitType.NameAlreadyExists`, `FruitType.RowVersion.InvalidFormat`, `FruitType.RowVersion.Required`, `FruitType.Status.InvalidValue`.
+  - MemberOrchard: `MemberOrchard.Address.Required`, `MemberOrchard.Address.TooLong`, `MemberOrchard.ApproximateArea.OutOfRange`, `MemberOrchard.CodeAlreadyExists`, `MemberOrchard.ContactInformation.TooLong`, `MemberOrchard.Id.Required`, `MemberOrchard.IsActive.Required`, `MemberOrchard.OrchardCode.Required`, `MemberOrchard.OrchardCode.TooLong`, `MemberOrchard.OrchardName.Required`, `MemberOrchard.OrchardName.TooLong`, `MemberOrchard.Reason.Required`, `MemberOrchard.Reason.TooLong`, `MemberOrchard.Status.InvalidValue`.
+  - Orchard: `Orchard.BoundaryModificationForbidden`.
+  - Unit: `Unit.Code.Required`, `Unit.Code.TooLong`, `Unit.CodeAlreadyExists`, `Unit.Description.TooLong`, `Unit.Id.Required`, `Unit.IsActive.Required`, `Unit.Name.Required`, `Unit.Name.TooLong`, `Unit.NameAlreadyExists`, `Unit.RowVersion.InvalidFormat`, `Unit.RowVersion.Required`, `Unit.Status.InvalidValue`.
+  - Variety: `Variety.Code.Required`, `Variety.Code.TooLong`, `Variety.CodeAlreadyExists`, `Variety.Description.TooLong`, `Variety.FruitTypeId.Required`, `Variety.Id.Required`, `Variety.IsActive.Required`, `Variety.Name.Required`, `Variety.Name.TooLong`, `Variety.NameAlreadyExists`, `Variety.RowVersion.InvalidFormat`, `Variety.RowVersion.Required`, `Variety.Status.InvalidValue`.
+- **FE:** sau khi thay đổi được merge và chọn đúng revision contract, chạy `npm run api:sync`; bổ sung xử lý mã 403 mới và không gửi `boundaryPolygon` trong luồng cập nhật hành chính. Mục này không tuyên bố deployment hoặc E2E đã đạt.
+
 ### 2026-11-02 — UC-043 View Plant Details and History: chi tiết và lịch sử cây
 
 > Hai endpoint này **chưa có trên `develop`** (đang ở nhánh `feat/uc40-record-plant-replacement`).

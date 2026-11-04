@@ -24,7 +24,7 @@ public static class DependencyInjection
             (serviceProvider, cfg) => cfg.LicenseKey =
                 serviceProvider.GetRequiredService<IOptions<AutoMapperLicenseOptions>>().Value.LicenseKey,
             assembly);
-        services.AddValidatorsFromAssembly(assembly);
+        services.AddValidatorsFromAssembly(assembly, includeInternalTypes: true);
 
         services.AddSingleton<IValidateOptions<RequestLoggingOptions>, RequestLoggingOptionsValidator>();
         services.AddOptions<RequestLoggingOptions>().ValidateOnStart();

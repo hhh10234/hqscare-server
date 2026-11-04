@@ -1,5 +1,6 @@
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Domain.Common;
+using HQSCare.Domain.Entities;
 using HQSCare.Domain.Errors;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -21,8 +22,87 @@ internal sealed class UnitOfWork(ApplicationDbContext context) : IUnitOfWork
         }
         catch (DbUpdateException ex) when (IsUniqueConstraintViolation(ex))
         {
-            return Result.Failure(CommonErrors.UniqueConstraintViolation);
+            return Result.Failure(await ResolveUniqueConflictAsync(ex, ct));
         }
+    }
+
+    private async Task<Error> ResolveUniqueConflictAsync(DbUpdateException exception, CancellationToken ct)
+    {
+        var sqlException = (SqlException)exception.InnerException!;
+        if (sqlException.Message.Contains("'IX_FruitTypes_Code'", StringComparison.Ordinal))
+        {
+            var candidate = exception.Entries.Select(e => e.Entity).OfType<FruitType>().FirstOrDefault();
+            if (candidate is not null)
+            {
+                var name = await context.FruitTypes.AsNoTracking()
+                    .Where(f => f.Code == candidate.Code).Select(f => f.Name).FirstOrDefaultAsync(ct);
+                if (name is not null)
+                {
+                    return FruitTypeErrors.CodeAlreadyExists(candidate.Code, name);
+                }
+            }
+        }
+
+        if (sqlException.Message.Contains("'IX_FruitTypes_Name'", StringComparison.Ordinal))
+        {
+            var candidate = exception.Entries.Select(e => e.Entity).OfType<FruitType>().FirstOrDefault();
+            if (candidate is not null)
+            {
+                var existing = await context.FruitTypes.AsNoTracking()
+                    .Where(f => f.Name == candidate.Name)
+                    .Select(f => new { f.Name, f.Code }).FirstOrDefaultAsync(ct);
+                if (existing is not null)
+                {
+                    return FruitTypeErrors.NameAlreadyExists(existing.Name, existing.Code);
+                }
+            }
+        }
+
+        if (sqlException.Message.Contains("'IX_MemberOrchards_OrchardCode'", StringComparison.Ordinal))
+        {
+            var candidate = exception.Entries.Select(e => e.Entity).OfType<MemberOrchard>().FirstOrDefault();
+            if (candidate is not null)
+            {
+                var name = await context.MemberOrchards.AsNoTracking()
+                    .Where(o => o.OrchardCode == candidate.OrchardCode)
+                    .Select(o => o.OrchardName).FirstOrDefaultAsync(ct);
+                if (name is not null)
+                {
+                    return MemberOrchardErrors.CodeAlreadyExists(candidate.OrchardCode, name);
+                }
+            }
+        }
+
+        if (sqlException.Message.Contains("'IX_Units_Code'", StringComparison.Ordinal))
+        {
+            var candidate = exception.Entries.Select(e => e.Entity).OfType<Unit>().FirstOrDefault();
+            if (candidate is not null)
+            {
+                var name = await context.Units.AsNoTracking()
+                    .Where(u => u.Code == candidate.Code).Select(u => u.Name).FirstOrDefaultAsync(ct);
+                if (name is not null)
+                {
+                    return UnitErrors.CodeAlreadyExists(candidate.Code, name);
+                }
+            }
+        }
+
+        if (sqlException.Message.Contains("'UQ_Varieties_FruitType_Code'", StringComparison.Ordinal))
+        {
+            var candidate = exception.Entries.Select(e => e.Entity).OfType<Variety>().FirstOrDefault();
+            if (candidate is not null)
+            {
+                var name = await context.Varieties.AsNoTracking()
+                    .Where(v => v.FruitTypeId == candidate.FruitTypeId && v.Code == candidate.Code)
+                    .Select(v => v.Name).FirstOrDefaultAsync(ct);
+                if (name is not null)
+                {
+                    return VarietyErrors.CodeAlreadyExists(candidate.Code, name);
+                }
+            }
+        }
+
+        return CommonErrors.UniqueConstraintViolation;
     }
 
     private static bool IsUniqueConstraintViolation(DbUpdateException ex)

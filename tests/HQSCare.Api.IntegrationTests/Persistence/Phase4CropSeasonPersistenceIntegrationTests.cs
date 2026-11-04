@@ -73,7 +73,7 @@ public class Phase4CropSeasonPersistenceIntegrationTests
             await db.MemberOrchards.AddAsync(orchard);
             orchardId = orchard.Id;
 
-            var fruitType = FruitType.Create($"FT-{Guid.NewGuid():N}"[..10], "Sầu riêng");
+            var fruitType = FruitType.Create($"FT-{Guid.NewGuid():N}"[..10], $"Fruit {Guid.NewGuid():N}");
             await db.FruitTypes.AddAsync(fruitType);
 
             var variety = Variety.Create(fruitType.Id, $"VR-{Guid.NewGuid():N}"[..10], "Ri6");
@@ -160,7 +160,7 @@ public class Phase4CropSeasonPersistenceIntegrationTests
             var orchard = MemberOrchard.Create($"VO-{Guid.NewGuid():N}"[..10], "Vườn Mùa Vụ Test", "Bến Tre", 12000m);
             await db.MemberOrchards.AddAsync(orchard);
 
-            var fruitType = FruitType.Create($"FT-{Guid.NewGuid():N}"[..10], "Bưởi");
+            var fruitType = FruitType.Create($"FT-{Guid.NewGuid():N}"[..10], $"Fruit {Guid.NewGuid():N}");
             await db.FruitTypes.AddAsync(fruitType);
 
             var variety = Variety.Create(fruitType.Id, $"VR-{Guid.NewGuid():N}"[..10], "Da Xanh");
@@ -246,7 +246,7 @@ public class Phase4CropSeasonPersistenceIntegrationTests
         var orchard = MemberOrchard.Create($"VO-{Guid.NewGuid():N}"[..10], "Vườn Unique Test", "Đồng Tháp", 5000m);
         await db.MemberOrchards.AddAsync(orchard);
 
-        var fruitType = FruitType.Create($"FT-{Guid.NewGuid():N}"[..10], "Xoài");
+        var fruitType = FruitType.Create($"FT-{Guid.NewGuid():N}"[..10], $"Fruit {Guid.NewGuid():N}");
         await db.FruitTypes.AddAsync(fruitType);
 
         var variety = Variety.Create(fruitType.Id, $"VR-{Guid.NewGuid():N}"[..10], "Cát Chu");
@@ -281,7 +281,7 @@ public class Phase4CropSeasonPersistenceIntegrationTests
         var orchard = MemberOrchard.Create($"VO-{Guid.NewGuid():N}"[..10], "Vườn Stage Test", "Vĩnh Long", 5000m);
         await db.MemberOrchards.AddAsync(orchard);
 
-        var fruitType = FruitType.Create($"FT-{Guid.NewGuid():N}"[..10], "Mít");
+        var fruitType = FruitType.Create($"FT-{Guid.NewGuid():N}"[..10], $"Fruit {Guid.NewGuid():N}");
         await db.FruitTypes.AddAsync(fruitType);
 
         var variety = Variety.Create(fruitType.Id, $"VR-{Guid.NewGuid():N}"[..10], "Ruột Đỏ");
@@ -326,7 +326,7 @@ public class Phase4CropSeasonPersistenceIntegrationTests
         var orchard = MemberOrchard.Create($"VO-{Guid.NewGuid():N}"[..10], "Vườn CK Test", "Cần Thơ", 5000m);
         await db.MemberOrchards.AddAsync(orchard);
 
-        var fruitType = FruitType.Create($"FT-{Guid.NewGuid():N}"[..10], "Chôm chôm");
+        var fruitType = FruitType.Create($"FT-{Guid.NewGuid():N}"[..10], $"Fruit {Guid.NewGuid():N}");
         await db.FruitTypes.AddAsync(fruitType);
 
         var variety = Variety.Create(fruitType.Id, $"VR-{Guid.NewGuid():N}"[..10], "Nhãn");
@@ -385,7 +385,7 @@ public class Phase4CropSeasonPersistenceIntegrationTests
             var orchard = MemberOrchard.Create($"VO-{Guid.NewGuid():N}"[..10], "Vườn Expense Test", "An Giang", 8000m);
             await db.MemberOrchards.AddAsync(orchard);
 
-            var fruitType = FruitType.Create($"FT-{Guid.NewGuid():N}"[..10], "Nhãn");
+            var fruitType = FruitType.Create($"FT-{Guid.NewGuid():N}"[..10], $"Fruit {Guid.NewGuid():N}");
             await db.FruitTypes.AddAsync(fruitType);
 
             var variety = Variety.Create(fruitType.Id, $"VR-{Guid.NewGuid():N}"[..10], "Xuồng Cơm Vàng");
@@ -441,7 +441,7 @@ public class Phase4CropSeasonPersistenceIntegrationTests
         var orchard = MemberOrchard.Create($"VO-{Guid.NewGuid():N}"[..10], "Vườn Restrict Test", "Hậu Giang", 6000m);
         await db.MemberOrchards.AddAsync(orchard);
 
-        var fruitType = FruitType.Create($"FT-{Guid.NewGuid():N}"[..10], "Chanh");
+        var fruitType = FruitType.Create($"FT-{Guid.NewGuid():N}"[..10], $"Fruit {Guid.NewGuid():N}");
         await db.FruitTypes.AddAsync(fruitType);
 
         var variety = Variety.Create(fruitType.Id, $"VR-{Guid.NewGuid():N}"[..10], "Không Hạt");
@@ -483,7 +483,7 @@ public class Phase4CropSeasonPersistenceIntegrationTests
         var orchard = MemberOrchard.Create($"VO-{Guid.NewGuid():N}"[..10], "Vườn CK Season Test", "Bến Tre", 5000m);
         await db.MemberOrchards.AddAsync(orchard);
 
-        var fruitType = FruitType.Create($"FT-{Guid.NewGuid():N}"[..10], "Bưởi");
+        var fruitType = FruitType.Create($"FT-{Guid.NewGuid():N}"[..10], $"Fruit {Guid.NewGuid():N}");
         await db.FruitTypes.AddAsync(fruitType);
 
         var variety = Variety.Create(fruitType.Id, $"VR-{Guid.NewGuid():N}"[..10], "Da Xanh");
@@ -558,7 +558,7 @@ public class Phase4CropSeasonPersistenceIntegrationTests
             await context.MemberOrchards.AddAsync(orchard);
             orchardId = orchard.Id;
 
-            var fruitType = FruitType.Create($"FT-{Guid.NewGuid():N}"[..10], "Bưởi");
+            var fruitType = FruitType.Create($"FT-{Guid.NewGuid():N}"[..10], $"Fruit {Guid.NewGuid():N}");
             await context.FruitTypes.AddAsync(fruitType);
             fruitTypeId = fruitType.Id;
 

@@ -90,7 +90,7 @@ public class OrchardMapIndicatorsIntegrationTests
         var suffix = Guid.NewGuid().ToString("N")[..8];
         var today = PlantSpatialSeeder.VietnamToday();
 
-        var fruitType = FruitType.Create($"FT-{suffix}", "Pomelo");
+        var fruitType = FruitType.Create($"FT-{suffix}", $"Fruit {Guid.NewGuid():N}");
         var variety = Variety.Create(fruitType.Id, $"VR-{suffix}", "Phuc Trach Pomelo");
         var zone = Zone.Create(orchardId, $"ZN-{suffix}", "Zone 1", CreatePolygon(106.1, 10.1, 106.3, 10.3));
         var row = PlantingRow.Create(zone.Id, $"ROW-{suffix}", "Row 1", CreateLineString(106.12, 10.12, 106.28, 10.28));

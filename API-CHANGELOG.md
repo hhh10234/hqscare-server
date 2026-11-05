@@ -14,11 +14,14 @@
 
 ## [Chưa phát hành]
 
-### 2026-11-05 — UC-036: Cấu hình Vị trí Cây trồng trong Luống (Plant Position Configuration) [CHƯA PHÁT HÀNH / UNPUBLISHED CANDIDATE]
+### 2026-11-05 — UC-036: Cấu hình Vị trí Cây trồng trong Luống (Plant Position Configuration)
 
-> **TRẠNG THÁI CÔNG BỐ (PUBLICATION STATUS):** **Chưa phát hành / Chưa công bố (UNPUBLISHED CANDIDATE)**. Mục này mô tả hợp đồng API ứng viên của UC-036 dựa trên mã nguồn controller, DTO, OpenAPI và catalog mã lỗi đang trong quy trình đánh giá (Task T-20261105-plant-position-configuration / Status REVIEW).
-> Hợp đồng này nằm trên nhánh feature `feat/uc036-plant-position-configuration` (Issue [#24](https://github.com/hhh10234/hqscare-server/issues/24)), xây dựng trên nền `develop` commit `a4b63d3`.
-> **Snapshot OpenAPI Hợp nhất:** Cây hợp nhất gồm **52 operations** (31 operations có request body). Bao gồm 4 operations mới của UC-036.
+> **TRẠNG THÁI CÔNG BỐ (PUBLICATION STATUS):** Snapshot hợp đồng UC-036 đã chốt ở source commit bất biến dưới đây. **Có hiệu lực công bố khi feature PR chứa source commit và metadata này được merge vào `develop`**; trước merge chưa coi là contract đã tích hợp. Không chứng nhận deployment hoặc FE sync/E2E.
+> Nhánh `feat/uc036-plant-position-configuration`, Issue [#24](https://github.com/hhh10234/hqscare-server/issues/24), nền `develop` commit `a4b63d355d5830ab1c7c74ea3447fe360424b73f`.
+> **Source Commit:** [`ea611d373639eb7e3f4cefa9e78c1004ce966e4a`](https://github.com/hhh10234/hqscare-server/commit/ea611d373639eb7e3f4cefa9e78c1004ce966e4a).
+> **Schema (`src/Api/openapi.json`):** 808.919 raw bytes, SHA-256 `7df69598f07b92c18e436a2ff546d9fc0885d1800890371083584891b736948f`; [schema bất biến](https://github.com/hhh10234/hqscare-server/blob/ea611d373639eb7e3f4cefa9e78c1004ce966e4a/src/Api/openapi.json), [raw schema](https://raw.githubusercontent.com/hhh10234/hqscare-server/ea611d373639eb7e3f4cefa9e78c1004ce966e4a/src/Api/openapi.json).
+> **Snapshot OpenAPI Hợp nhất:** **52 operations**, **31 operations có request body**, thêm 4 operations UC-036 so với nền UC-035. Không đổi/xoá operation hoặc schema component hiện hữu khi so sánh nội dung JSON với base `a4b63d3`; consumer cũ không bắt buộc chuyển sang routes UC-036. Các giới hạn và no-reduction bên dưới áp dụng cho operations mới, không đổi UC-035/Zone.
+> **Kiểm chứng:** Hai lượt regression đầy đủ độc lập, mỗi lượt **2.087 tests PASS** (236 Architecture, 483 Domain, 661 Application, 707 API). Coverage unique source lines của 10 file Application logic UC-036: **919/1.017 = 90,36%** theo strict policy. Các delta kiểm thử SQL/cancellation và PATCH lookup sau đó có build/targeted verification; lượt cuối **13 unit + 28 integration PASS**, build độc lập Navigator **0 warning/error**. Không gọi các targeted runs là full regression mới; không suy coverage sang layer ngoài scope đo.
 
 - ➕ **ADDED** Bổ sung 4 endpoints mới cho Cấu hình Vị trí Cây trồng (`PlantPosition`) trong Luống (`PlantingRow`) theo Feature SPEC UC-036, ADR-020 (NetTopologySuite Point SRID 4326), ADR-014, ADR-016, ADR-017, ADR-018:
   - **`POST /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions/preview`** (`PlantPositions_PreviewPositions`):

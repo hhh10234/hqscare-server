@@ -16,9 +16,11 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer.NetTopologySuite" />
     <PackageReference Include="StackExchange.Redis" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+    <PackageReference Include="GeographicLib.NET" />
   </ItemGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="HQSCare.Api.IntegrationTests" />
+    <InternalsVisibleTo Include="HQSCare.ArchitectureTests" />
   </ItemGroup>
 </Project>

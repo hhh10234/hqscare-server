@@ -19,6 +19,7 @@
     <PackageVersion Include="NetTopologySuite.IO.SqlServerBytes" Version="2.1.0" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.12" />
     <PackageVersion Include="StackExchange.Redis" Version="2.8.24" />
+    <PackageVersion Include="GeographicLib.NET" Version="2.3.2" />
 
     <!-- Api: OpenAPI, Swagger UI & Serilog -->
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.12" />

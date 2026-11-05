@@ -1752,6 +1752,224 @@ public class OpenApiErrorMappingIntegrityTests
                     ("MemberOrchard.NotFoundForOwner", "errorCode")
                 ]
             }
+        },
+        ["PlantingRows_GetRows"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(PlantingRowsController),
+            ActionMethodName = nameof(PlantingRowsController.GetRowsAsync),
+            OperationId = "PlantingRows_GetRows",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("PlantingRow.OrchardId.Required", "validationErrorItem"),
+                    ("PlantingRow.ZoneId.Required", "validationErrorItem"),
+                    ("Common.PageNumber.OutOfRange", "validationErrorItem"),
+                    ("Common.PageSize.OutOfRange", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode"),
+                    ("Zone.NotFound", "errorCode")
+                ]
+            }
+        },
+        ["PlantingRows_GetRow"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(PlantingRowsController),
+            ActionMethodName = nameof(PlantingRowsController.GetRowAsync),
+            OperationId = "PlantingRows_GetRow",
+            HasRequestBody = false,
+            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("PlantingRow.OrchardId.Required", "validationErrorItem"),
+                    ("PlantingRow.ZoneId.Required", "validationErrorItem"),
+                    ("PlantingRow.RowId.Required", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode"),
+                    ("Zone.NotFound", "errorCode"),
+                    ("PlantingRow.NotFound", "errorCode")
+                ]
+            }
+        },
+        ["PlantingRows_CreateRow"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(PlantingRowsController),
+            ActionMethodName = nameof(PlantingRowsController.CreateRowAsync),
+            OperationId = "PlantingRows_CreateRow",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("PlantingRow.OrchardId.Required", "validationErrorItem"),
+                    ("PlantingRow.ZoneId.Required", "validationErrorItem"),
+                    ("PlantingRow.RowCode.Required", "validationErrorItem"),
+                    ("PlantingRow.RowCode.TooLong", "validationErrorItem"),
+                    ("PlantingRow.RowName.Required", "validationErrorItem"),
+                    ("PlantingRow.RowName.TooLong", "validationErrorItem"),
+                    ("PlantingRow.RowLineGeometry.Required", "validationErrorItem"),
+                    ("PlantingRow.RowLineGeometry.InvalidFormat", "validationErrorItem"),
+                    ("PlantingRow.InvalidGeometry", "errorCode"),
+                    ("PlantingRow.NotWithinZonePolygon", "errorCode")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode"),
+                    ("Zone.NotFound", "errorCode")
+                ],
+                [409] =
+                [
+                    ("PlantingRow.RowCodeAlreadyExists", "errorCode"),
+                    ("Common.ConcurrencyConflict", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ]
+            }
+        },
+        ["PlantingRows_UpdateRow"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(PlantingRowsController),
+            ActionMethodName = nameof(PlantingRowsController.UpdateRowAsync),
+            OperationId = "PlantingRows_UpdateRow",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("PlantingRow.OrchardId.Required", "validationErrorItem"),
+                    ("PlantingRow.ZoneId.Required", "validationErrorItem"),
+                    ("PlantingRow.RowId.Required", "validationErrorItem"),
+                    ("PlantingRow.RowName.Required", "validationErrorItem"),
+                    ("PlantingRow.RowName.TooLong", "validationErrorItem"),
+                    ("PlantingRow.RowLineGeometry.Required", "validationErrorItem"),
+                    ("PlantingRow.RowLineGeometry.InvalidFormat", "validationErrorItem"),
+                    ("PlantingRow.RowVersion.Required", "validationErrorItem"),
+                    ("PlantingRow.RowVersion.InvalidFormat", "validationErrorItem"),
+                    ("PlantingRow.InvalidGeometry", "errorCode"),
+                    ("PlantingRow.NotWithinZonePolygon", "errorCode")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode"),
+                    ("Zone.NotFound", "errorCode"),
+                    ("PlantingRow.NotFound", "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ],
+                [500] =
+                [
+                    ("PlantingRow.DistanceCalculationFailed", "errorCode")
+                ]
+            }
+        },
+        ["PlantingRows_DeleteRow"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(PlantingRowsController),
+            ActionMethodName = nameof(PlantingRowsController.DeleteRowAsync),
+            OperationId = "PlantingRows_DeleteRow",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("PlantingRow.OrchardId.Required", "validationErrorItem"),
+                    ("PlantingRow.ZoneId.Required", "validationErrorItem"),
+                    ("PlantingRow.RowId.Required", "validationErrorItem"),
+                    ("PlantingRow.RowVersion.Required", "validationErrorItem"),
+                    ("PlantingRow.RowVersion.InvalidFormat", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode"),
+                    ("Zone.NotFound", "errorCode"),
+                    ("PlantingRow.NotFound", "errorCode")
+                ],
+                [409] =
+                [
+                    ("PlantingRow.CannotDeleteWithPositions", "errorCode"),
+                    ("PlantingRow.CannotDeleteWithHistory", "errorCode"),
+                    ("Common.ConcurrencyConflict", "errorCode")
+                ]
+            }
         }
     };
 
@@ -1760,7 +1978,7 @@ public class OpenApiErrorMappingIntegrityTests
     {
         var registry = OpenApiErrorMappingRegistry.Instance;
 
-        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(43), "The reviewed oracle must contain exactly 43 operations.");
+        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(48), "The reviewed oracle must contain exactly 48 operations.");
         Assert.That(registry.Mappings, Has.Count.EqualTo(_authoritativeExpectedErrorMatrix.Count),
             "Registry operation count must match the reviewed oracle.");
 
@@ -1824,7 +2042,7 @@ public class OpenApiErrorMappingIntegrityTests
             .Where(x => x.Value.HasRequestBody)
             .ToList();
 
-        Assert.That(bodyOps, Has.Count.EqualTo(26), "Exactly 26 operations must have a request body.");
+        Assert.That(bodyOps, Has.Count.EqualTo(28), "Exactly 28 operations must have a request body.");
 
         foreach (var (opId, spec) in bodyOps)
         {

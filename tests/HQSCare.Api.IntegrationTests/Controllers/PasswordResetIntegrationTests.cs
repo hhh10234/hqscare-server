@@ -2025,6 +2025,7 @@ public class PasswordResetIntegrationTests
         {
             var db = setupScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var duplicateDelivery = PasswordResetDelivery.Create(userId, generation: 1, DateTimeOffset.UtcNow);
+            duplicateDelivery.MarkFailed();
             await db.PasswordResetDeliveries.AddAsync(duplicateDelivery);
             await db.SaveChangesAsync();
         }

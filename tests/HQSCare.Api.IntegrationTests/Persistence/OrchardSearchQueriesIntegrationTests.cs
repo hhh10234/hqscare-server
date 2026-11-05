@@ -75,7 +75,7 @@ public class OrchardSearchQueriesIntegrationTests
     {
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var fruitType = FruitType.Create($"FT-{Guid.NewGuid().ToString("N")[..8]}", "Pomelo");
+        var fruitType = FruitType.Create($"FT-{Guid.NewGuid().ToString("N")[..8]}", $"Fruit {Guid.NewGuid():N}");
         var variety = Variety.Create(fruitType.Id, varietyCode, varietyName);
 
         db.FruitTypes.Add(fruitType);

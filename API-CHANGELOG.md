@@ -17,7 +17,8 @@
 ### 2026-11-05 — Tích hợp FE-07 với UC-035/UC-036 (PR #25)
 
 - Snapshot hợp nhất có **63 operations**, giữ nguyên 11 operations FE-07 và các operations luống/vị trí cây từ `develop`. OpenAPI được regenerate từ controllers hợp nhất; contract/error mapping được kiểm cả hai chiều.
-- **Publication:** có hiệu lực khi PR #25 được merge vào `develop`; lấy `src/Api/openapi.json` và changelog tại cùng commit bất biến do Navigator bàn giao. Đây là công bố contract, **không** xác nhận deployment/runtime hoặc FE E2E.
+- **Publication:** PR #25 đã merge vào `develop` tại source commit bất biến [`38037021d5f2a38eafbb7466f1408cec42abdefe`](https://github.com/hhh10234/hqscare-server/commit/38037021d5f2a38eafbb7466f1408cec42abdefe). Bổ sung metadata ngày 2026-11-06, không đổi schema; lấy `src/Api/openapi.json` và changelog tại cùng publication ref bất biến do Navigator bàn giao. Đây là công bố contract, **không** xác nhận deployment/runtime hoặc FE E2E.
+- **Schema hợp nhất (`src/Api/openapi.json`):** **942072 raw bytes**, SHA-256 `dda7b688b036240d48b7ef1676c6c8077ba8cb1867bf962257f1fe3aea82ec56`; [schema source bất biến](https://github.com/hhh10234/hqscare-server/blob/38037021d5f2a38eafbb7466f1408cec42abdefe/src/Api/openapi.json), [raw schema source](https://raw.githubusercontent.com/hhh10234/hqscare-server/38037021d5f2a38eafbb7466f1408cec42abdefe/src/Api/openapi.json).
 - **Dependency FE-07 chưa có:** endpoint liệt kê đầy đủ lịch sử vụ mùa theo Zone cho picker UC-085. Endpoint compare nhận 2–20 season IDs nhưng không cung cấp danh sách lựa chọn; không coi dashboard giới hạn/phân trang là danh sách lịch sử đầy đủ.
 
 ### 2026-11-05 — FE-07: Monitoring & Reporting (UC-083–UC-087)

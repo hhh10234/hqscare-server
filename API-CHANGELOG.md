@@ -14,6 +14,34 @@
 
 ## [Chưa phát hành]
 
+### 2026-11-05 — FE-07: Monitoring & Reporting (UC-083–UC-087)
+
+- ➕ **ADDED** 11 API endpoints cho giám sát và báo cáo tác nghiệp:
+  | Nhóm nghiệp vụ | Endpoint | Phương thức | Quyền |
+  | --- | --- | --- | --- |
+  | UC-083 Bảng tác nghiệp vườn | `/api/dashboards/orchard-operational` | GET | Authenticated (Orchard Owner) |
+  | UC-083 Chỉ số phân trang vườn | `/api/dashboards/orchard-operational/indicators/{indicator}` | GET | Authenticated (Orchard Owner) |
+  | UC-084 Bảng điều phối HTX | `/api/dashboards/cooperative-coordination` | GET | `CooperativeRepresentative` |
+  | UC-084 Chỉ số phân trang HTX | `/api/dashboards/cooperative-coordination/indicators/{indicator}` | GET | `CooperativeRepresentative` |
+  | UC-083/084 Chi tiết bản ghi an toàn | `/api/dashboards/records/{recordType}/{recordId}` | GET | Authenticated (theo quyền sở hữu) |
+  | UC-085 So sánh vụ mùa cùng Zone | `/api/zones/{zoneId}/crop-seasons/compare` | GET | Authenticated (Owner của Zone) |
+  | UC-086 Danh sách thông báo | `/api/notifications` | GET | Authenticated |
+  | UC-086 Mở thông báo an toàn | `/api/notifications/{id}/open` | POST | Authenticated (Owner của thông báo) |
+  | UC-087 Xem trước tóm tắt sản lượng | `/api/crop-seasons/{cropSeasonId}/production-summary/preview` | GET | Authenticated (Owner của vụ) |
+  | UC-087 Công bố tóm tắt sản lượng | `/api/crop-seasons/{cropSeasonId}/production-summary/publish` | POST | Authenticated (Owner của vụ) |
+  | UC-087 Xem tóm tắt sản lượng đã công bố | `/api/crop-seasons/{cropSeasonId}/production-summary` | GET | Authenticated (Owner hoặc HTX) |
+
+- **Bảo mật & Quyền riêng tư:**
+  - Danh tính người dùng luôn lấy từ JWT qua `ICurrentUser.Id`.
+  - Nghiệp vụ vườn (UC-083, UC-085, UC-087 preview/publish) kiểm tra quyền sở hữu `MemberOrchard.OwnerId == currentUser.Id`; không thuộc sở hữu trả 404 để tránh lộ thông tin tài nguyên.
+  - HTX chỉ thấy tóm tắt sản lượng đã được công bố tự nguyện; không thấy doanh thu, chi phí, hoặc bản ghi tác nghiệp nội bộ của vườn thành viên.
+  - Mở thông báo (UC-086): Target không thuộc quyền hoặc không tồn tại đều trả trạng thái đồng nhất `Unavailable`, không rò rỉ oracle tồn tại.
+- ➕ **ADDED — Mã lỗi mới:**
+  - `Notification.NotFound`
+  - `Dashboard.NotFound`, `Dashboard.OrchardNotFound`
+  - `SeasonProductionSummary.NotFound`, `SeasonProductionSummary.NoHarvestRecords`, `SeasonProductionSummary.AlreadyPublished`
+  - Validation codes: `Notification.Id.Required`, `Dashboard.Indicator.Invalid`, `Dashboard.RecordType.Invalid`, `Dashboard.RecordIdRequired`, `CropSeason.ZoneId.Required`, `CropSeason.SeasonIds.Required`, `CropSeason.SeasonIds.MinimumSeasonsRequired`, `CropSeason.SeasonIds.MaximumSeasonsExceeded`, `CropSeason.SeasonIds.DuplicateSeasonsNotAllowed`, `SeasonProductionSummary.CropSeasonId.Required`.
+
 ### 2026-11-03 — UC-010/011/012/013: danh mục và vườn thành viên, sửa review PR #4
 
 - ➕ **ADDED** Ghi nhận 20 operations đã triển khai trong PR; đây là contract chưa phát hành, không thay thế snapshot công bố bất biến ngày 2026-10-31. Không đổi tên operationId hiện có.

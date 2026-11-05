@@ -55,7 +55,18 @@ public class OpenApiContractIntegrationTests
         ["get /api/member-orchards/{id}"] = "MemberOrchards_GetMemberOrchardById",
         ["put /api/member-orchards/{id}"] = "MemberOrchards_UpdateInformation",
         ["put /api/member-orchards/{id}/status"] = "MemberOrchards_UpdateStatus",
-        ["post /api/member-orchards-register"] = "MemberOrchards_RegisterMemberOrchard"
+        ["post /api/member-orchards-register"] = "MemberOrchards_RegisterMemberOrchard",
+        ["get /api/zones/{zoneId}/crop-seasons/compare"] = "CropSeasons_CompareCropSeasons",
+        ["get /api/crop-seasons/{cropSeasonId}/production-summary/preview"] = "CropSeasons_GetSeasonProductionSummaryPreview",
+        ["post /api/crop-seasons/{cropSeasonId}/production-summary/publish"] = "CropSeasons_PublishSeasonProductionSummary",
+        ["get /api/crop-seasons/{cropSeasonId}/production-summary"] = "CropSeasons_GetPublishedSeasonProductionSummary",
+        ["get /api/dashboards/orchard-operational"] = "Dashboards_GetOrchardOperationalDashboard",
+        ["get /api/dashboards/orchard-operational/indicators/{indicator}"] = "Dashboards_GetOrchardOperationalIndicator",
+        ["get /api/dashboards/cooperative-coordination"] = "Dashboards_GetCooperativeCoordinationDashboard",
+        ["get /api/dashboards/cooperative-coordination/indicators/{indicator}"] = "Dashboards_GetCooperativeCoordinationIndicator",
+        ["get /api/dashboards/records/{recordType}/{recordId}"] = "Dashboards_GetRecordDetail",
+        ["get /api/notifications"] = "Notifications_GetNotifications",
+        ["post /api/notifications/{id}/open"] = "Notifications_OpenNotification"
     };
 
     private CustomWebApplicationFactory _factory = null!;

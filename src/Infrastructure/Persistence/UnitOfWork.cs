@@ -102,6 +102,11 @@ internal sealed class UnitOfWork(ApplicationDbContext context) : IUnitOfWork
             }
         }
 
+        if (sqlException.Message.Contains("'UQ_SeasonProductionSummaries_CropSeason'", StringComparison.Ordinal))
+        {
+            return SeasonProductionSummaryErrors.AlreadyPublished;
+        }
+
         return CommonErrors.UniqueConstraintViolation;
     }
 

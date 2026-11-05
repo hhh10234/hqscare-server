@@ -65,6 +65,17 @@ internal static class OpenApiContractValidator
             ["put /api/member-orchards/{id}"] = new("put", "/api/member-orchards/{id}", true, 200, false),
             ["put /api/member-orchards/{id}/status"] = new("put", "/api/member-orchards/{id}/status", true, 200, false),
             ["post /api/member-orchards-register"] = new("post", "/api/member-orchards-register", true, 201, true),
+            ["get /api/zones/{zoneId}/crop-seasons/compare"] = new("get", "/api/zones/{zoneId}/crop-seasons/compare", false, 200, true),
+            ["get /api/crop-seasons/{cropSeasonId}/production-summary/preview"] = new("get", "/api/crop-seasons/{cropSeasonId}/production-summary/preview", false, 200, true),
+            ["post /api/crop-seasons/{cropSeasonId}/production-summary/publish"] = new("post", "/api/crop-seasons/{cropSeasonId}/production-summary/publish", false, 201, true),
+            ["get /api/crop-seasons/{cropSeasonId}/production-summary"] = new("get", "/api/crop-seasons/{cropSeasonId}/production-summary", false, 200, true),
+            ["get /api/dashboards/orchard-operational"] = new("get", "/api/dashboards/orchard-operational", false, 200, true),
+            ["get /api/dashboards/orchard-operational/indicators/{indicator}"] = new("get", "/api/dashboards/orchard-operational/indicators/{indicator}", false, 200, true),
+            ["get /api/dashboards/cooperative-coordination"] = new("get", "/api/dashboards/cooperative-coordination", false, 200, true),
+            ["get /api/dashboards/cooperative-coordination/indicators/{indicator}"] = new("get", "/api/dashboards/cooperative-coordination/indicators/{indicator}", false, 200, true),
+            ["get /api/dashboards/records/{recordType}/{recordId}"] = new("get", "/api/dashboards/records/{recordType}/{recordId}", false, 200, true),
+            ["get /api/notifications"] = new("get", "/api/notifications", false, 200, true),
+            ["post /api/notifications/{id}/open"] = new("post", "/api/notifications/{id}/open", false, 200, true),
         };
 
     // --- Detector v1 Implementation ---

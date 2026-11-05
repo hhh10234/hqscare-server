@@ -28,9 +28,9 @@ public class OpenApiErrorCatalogIntegrityTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(catalog, Has.Count.EqualTo(426), "Error catalog must contain exactly 426 unique codes.");
-            Assert.That(domainCount, Is.EqualTo(302), "Domain layer must declare exactly 302 error codes.");
-            Assert.That(appCount, Is.EqualTo(114), "Application layer must declare exactly 114 validation codes.");
+            Assert.That(catalog, Has.Count.EqualTo(439), "Error catalog must contain exactly 439 unique codes.");
+            Assert.That(domainCount, Is.EqualTo(305), "Domain layer must declare exactly 305 error codes.");
+            Assert.That(appCount, Is.EqualTo(124), "Application layer must declare exactly 124 validation codes.");
             Assert.That(apiCount, Is.EqualTo(10), "Api layer must declare exactly 10 error codes.");
         });
     }

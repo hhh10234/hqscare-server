@@ -13,6 +13,25 @@ internal sealed class PlantingRowRepository(ApplicationDbContext context) : IPla
             .FirstOrDefaultAsync(r => r.Id == id, ct);
     }
 
+    public async Task<bool> ExistsInZoneAsync(Guid plantingRowId, Guid zoneId, CancellationToken ct = default)
+    {
+        return await context.PlantingRows
+            .AnyAsync(r => r.Id == plantingRowId && r.ZoneId == zoneId, ct);
+    }
+
+    public async Task<int?> GetVertexCountByIdAsync(Guid plantingRowId, Guid? zoneId = null, CancellationToken ct = default)
+    {
+        var query = context.PlantingRows.Where(r => r.Id == plantingRowId);
+        if (zoneId.HasValue)
+        {
+            query = query.Where(r => r.ZoneId == zoneId.Value);
+        }
+
+        return await query
+            .Select(r => (int?)r.RowLineGeometry.NumPoints)
+            .FirstOrDefaultAsync(ct);
+    }
+
     public async Task<IReadOnlyList<PlantingRow>> GetByZoneIdAsync(Guid zoneId, CancellationToken ct = default)
     {
         return await context.PlantingRows

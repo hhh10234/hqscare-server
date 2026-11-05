@@ -36,6 +36,35 @@ internal sealed class PlantRepository(ApplicationDbContext context) : IPlantRepo
         return await OrderNewestFirst(context.Plants.Where(p => p.PlantPositionId == plantPositionId)).FirstOrDefaultAsync(ct);
     }
 
+    public async Task<bool> HasPlantsOnRowAsync(Guid rowId, CancellationToken ct = default)
+    {
+        return await context.Plants
+            .AnyAsync(p => context.PlantPositions
+                .Where(pos => pos.PlantingRowId == rowId)
+                .Select(pos => pos.Id)
+                .Contains(p.PlantPositionId), ct);
+    }
+
+    public async Task<bool> HasAnyPlantByPositionIdAsync(Guid plantPositionId, CancellationToken ct = default)
+    {
+        return await context.Plants
+            .AnyAsync(p => p.PlantPositionId == plantPositionId, ct);
+    }
+
+    public async Task<HashSet<Guid>> GetPositionIdsWithPlantsByRowIdAsync(Guid rowId, CancellationToken ct = default)
+    {
+        var ids = await context.Plants
+            .Where(p => context.PlantPositions
+                .Where(pos => pos.PlantingRowId == rowId)
+                .Select(pos => pos.Id)
+                .Contains(p.PlantPositionId))
+            .Select(p => p.PlantPositionId)
+            .Distinct()
+            .ToListAsync(ct);
+
+        return ids.ToHashSet();
+    }
+
     public async Task AddAsync(Plant plant, CancellationToken ct = default)
     {
         await context.Plants.AddAsync(plant, ct);

@@ -550,8 +550,11 @@ public class MigrationIntegrationTests
             }
         }
 
-        // Step 3: Run upgrade all the way to latest migration (Batch 4)
+        // Step 3: Run upgrade all the way to latest migration (Batch 4: 18 migrations DDL batch upgrade)
+        // Command timeout is narrowed specifically to this multi-migration DDL upgrade phase to accommodate execution of all 18 migrations
+        db.Database.SetCommandTimeout(120);
         await db.Database.MigrateAsync();
+        db.Database.SetCommandTimeout(null);
 
         // Step 4: Act & Assert — Call refresh token endpoint with pre-migration raw refresh token on latest schema
         using var client = _factory.CreateClient();

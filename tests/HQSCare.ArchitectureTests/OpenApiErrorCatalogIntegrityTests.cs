@@ -28,9 +28,9 @@ public class OpenApiErrorCatalogIntegrityTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(catalog, Has.Count.EqualTo(440), "Error catalog must contain exactly 440 unique codes.");
-            Assert.That(domainCount, Is.EqualTo(305), "Domain layer must declare exactly 305 error codes.");
-            Assert.That(appCount, Is.EqualTo(125), "Application layer must declare exactly 125 validation codes.");
+            Assert.That(catalog, Has.Count.EqualTo(463), "Error catalog must contain exactly 463 unique codes.");
+            Assert.That(domainCount, Is.EqualTo(311), "Domain layer must declare exactly 311 error codes.");
+            Assert.That(appCount, Is.EqualTo(142), "Application layer must declare exactly 142 validation codes.");
             Assert.That(apiCount, Is.EqualTo(10), "Api layer must declare exactly 10 error codes.");
         });
     }
@@ -202,6 +202,7 @@ public class OpenApiErrorCatalogIntegrityTests
         var orchardNotFoundSample = MemberOrchardErrors.NotFound(Guid.NewGuid());
         var zoneNotFoundSample = ZoneErrors.NotFound(Guid.NewGuid());
         var plantingRowNotFoundSample = PlantingRowErrors.NotFound(Guid.NewGuid());
+        var plantPositionNotFoundSample = PlantPositionErrors.NotFound(Guid.NewGuid());
 
         Assert.Multiple(() =>
         {
@@ -239,6 +240,8 @@ public class OpenApiErrorCatalogIntegrityTests
                 "ZoneErrors.NotFound factory code must match ZoneErrors.NotFoundCode constant.");
             Assert.That(plantingRowNotFoundSample.Code, Is.EqualTo(PlantingRowErrors.NotFoundCode),
                 "PlantingRowErrors.NotFound factory code must match PlantingRowErrors.NotFoundCode constant.");
+            Assert.That(plantPositionNotFoundSample.Code, Is.EqualTo(PlantPositionErrors.NotFoundCode),
+                "PlantPositionErrors.NotFound factory code must match PlantPositionErrors.NotFoundCode constant.");
         });
     }
 

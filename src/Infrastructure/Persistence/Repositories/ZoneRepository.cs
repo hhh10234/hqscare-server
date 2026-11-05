@@ -25,6 +25,25 @@ internal sealed class ZoneRepository(ApplicationDbContext context) : IZoneReposi
             .FirstOrDefaultAsync(z => z.Id == id, ct);
     }
 
+    public async Task<Zone?> GetByIdWithoutRowsAsync(Guid id, CancellationToken ct = default)
+    {
+        return await context.Zones
+            .FirstOrDefaultAsync(z => z.Id == id, ct);
+    }
+
+    public async Task<int?> GetVertexCountByIdAsync(Guid zoneId, Guid? memberOrchardId = null, CancellationToken ct = default)
+    {
+        var query = context.Zones.Where(z => z.Id == zoneId);
+        if (memberOrchardId.HasValue)
+        {
+            query = query.Where(z => z.MemberOrchardId == memberOrchardId.Value);
+        }
+
+        return await query
+            .Select(z => (int?)z.ZonePolygon.NumPoints)
+            .FirstOrDefaultAsync(ct);
+    }
+
     public async Task<IReadOnlyList<Zone>> GetByMemberOrchardIdAsync(Guid memberOrchardId, CancellationToken ct = default)
     {
         return await context.Zones

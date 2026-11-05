@@ -9,7 +9,8 @@ public sealed record ExpectedOperationContract(
     string Path,
     bool HasRequestBody,
     int ExpectedSuccessStatusCode,
-    bool SuccessHasBody
+    bool SuccessHasBody,
+    int[]? AllowedSuccessStatusCodes = null
 );
 
 internal static class OpenApiContractValidator
@@ -70,6 +71,10 @@ internal static class OpenApiContractValidator
             ["put /api/member-orchards/{id}"] = new("put", "/api/member-orchards/{id}", true, 200, false),
             ["put /api/member-orchards/{id}/status"] = new("put", "/api/member-orchards/{id}/status", true, 200, false),
             ["post /api/member-orchards-register"] = new("post", "/api/member-orchards-register", true, 201, true),
+            ["post /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions/preview"] = new("post", "/api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions/preview", true, 200, true),
+            ["post /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions"] = new("post", "/api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions", true, 201, true, [200, 201]),
+            ["patch /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions/{positionId}"] = new("patch", "/api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions/{positionId}", true, 200, true),
+            ["get /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions"] = new("get", "/api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions", false, 200, true),
         };
 
     // --- Detector v1 Implementation ---
@@ -156,17 +161,21 @@ internal static class OpenApiContractValidator
                     .Select(r => r.Name)
                     .ToList();
 
-                var expectedCodeStr = contract.ExpectedSuccessStatusCode.ToString(CultureInfo.InvariantCulture);
-                if (!successCodes.Contains(expectedCodeStr))
+                var expectedCodes = contract.AllowedSuccessStatusCodes ?? [contract.ExpectedSuccessStatusCode];
+                foreach (var expectedCode in expectedCodes)
                 {
-                    violations.Add($"{operation.Name} {path.Name}: missing expected success response HTTP {contract.ExpectedSuccessStatusCode}.");
+                    var expectedCodeStr = expectedCode.ToString(CultureInfo.InvariantCulture);
+                    if (!successCodes.Contains(expectedCodeStr))
+                    {
+                        violations.Add($"{operation.Name} {path.Name}: missing expected success response HTTP {expectedCode}.");
+                    }
                 }
 
                 foreach (var code in successCodes)
                 {
-                    if (code != expectedCodeStr)
+                    if (int.TryParse(code, out var parsedCode) && !expectedCodes.Contains(parsedCode))
                     {
-                        violations.Add($"{operation.Name} {path.Name}: unexpected 2xx response HTTP {code} (only HTTP {contract.ExpectedSuccessStatusCode} is allowed).");
+                        violations.Add($"{operation.Name} {path.Name}: unexpected 2xx response HTTP {code} (only HTTP {string.Join(", HTTP ", expectedCodes)} is allowed).");
                     }
                 }
             }
@@ -376,42 +385,46 @@ internal static class OpenApiContractValidator
 
                 if (contract is not null)
                 {
-                    var expectedCodeStr = contract.ExpectedSuccessStatusCode.ToString(CultureInfo.InvariantCulture);
-                    if (responses.TryGetProperty(expectedCodeStr, out var expectedResponse))
+                    var expectedCodes = contract.AllowedSuccessStatusCodes ?? [contract.ExpectedSuccessStatusCode];
+                    foreach (var expectedCode in expectedCodes)
                     {
-                        var hasContent = expectedResponse.TryGetProperty("content", out var content);
-                        if (contract.SuccessHasBody)
+                        var expectedCodeStr = expectedCode.ToString(CultureInfo.InvariantCulture);
+                        if (responses.TryGetProperty(expectedCodeStr, out var expectedResponse))
                         {
-                            if (!hasContent)
+                            var hasContent = expectedResponse.TryGetProperty("content", out var content);
+                            if (contract.SuccessHasBody)
                             {
-                                violations.Add($"{path.Name} {operation.Name} response {expectedCodeStr}: must declare content object.");
-                            }
-                            else
-                            {
-                                var mediaTypes = content.EnumerateObject().Select(c => c.Name).ToList();
-                                if (mediaTypes.Count != 1)
+                                if (!hasContent)
                                 {
-                                    violations.Add($"{path.Name} {operation.Name} response {expectedCodeStr} must declare exactly 1 media type");
-                                }
-                                else if (mediaTypes[0] != "application/json")
-                                {
-                                    violations.Add($"{path.Name} {operation.Name} response {expectedCodeStr} media type must be application/json");
+                                    violations.Add($"{path.Name} {operation.Name} response {expectedCodeStr}: must declare content object.");
                                 }
                                 else
                                 {
-                                    var mediaTypeObj = content.GetProperty("application/json");
-                                    if (!mediaTypeObj.TryGetProperty("schema", out _))
+                                    var mediaTypes = content.EnumerateObject().Select(c => c.Name).ToList();
+                                    if (mediaTypes.Count != 1)
                                     {
-                                        violations.Add($"{path.Name} {operation.Name} response {expectedCodeStr} must declare schema");
+                                        violations.Add($"{path.Name} {operation.Name} response {expectedCodeStr} must declare exactly 1 media type");
+                                    }
+                                    else if (mediaTypes[0] != "application/json")
+                                    {
+                                        violations.Add($"{path.Name} {operation.Name} response {expectedCodeStr} media type must be application/json");
+                                    }
+                                    else
+                                    {
+                                        var mediaTypeObj = content.GetProperty("application/json");
+                                        if (!mediaTypeObj.TryGetProperty("schema", out _))
+                                        {
+                                            violations.Add($"{path.Name} {operation.Name} response {expectedCodeStr} must declare schema");
+                                        }
                                     }
                                 }
                             }
-                        }
-                        else
-                        {
-                            if (hasContent)
+                            else
                             {
-                                violations.Add($"{path.Name} {operation.Name} response {expectedCodeStr}: must not declare content (expected empty body per contract).");
+                                if (hasContent)
+                                {
+                                    violations.Add($"{path.Name} {operation.Name} response {expectedCodeStr}: must not declare content (expected empty body per contract).");
+                                }
                             }
                         }
                     }
@@ -513,6 +526,12 @@ internal static class OpenApiContractValidator
         }
 
         return count;
+    }
+
+    public static int GetExpectedSuccessResponseWithBodyCount(IReadOnlyDictionary<string, ExpectedOperationContract>? matrix = null)
+    {
+        var targetMatrix = matrix ?? ContractMatrix;
+        return targetMatrix.Values.Sum(operation => operation.SuccessHasBody ? (operation.AllowedSuccessStatusCodes?.Length ?? 1) : 0);
     }
 
     public static int GetSuccessResponseWithBodyCount(JsonElement root)

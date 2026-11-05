@@ -60,7 +60,11 @@ public class OpenApiContractIntegrationTests
         ["get /api/member-orchards/{id}"] = "MemberOrchards_GetMemberOrchardById",
         ["put /api/member-orchards/{id}"] = "MemberOrchards_UpdateInformation",
         ["put /api/member-orchards/{id}/status"] = "MemberOrchards_UpdateStatus",
-        ["post /api/member-orchards-register"] = "MemberOrchards_RegisterMemberOrchard"
+        ["post /api/member-orchards-register"] = "MemberOrchards_RegisterMemberOrchard",
+        ["post /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions/preview"] = "PlantPositions_PreviewPositions",
+        ["post /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions"] = "PlantPositions_ConfigurePositions",
+        ["patch /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions/{positionId}"] = "PlantPositions_CorrectPositionCoordinates",
+        ["get /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions"] = "PlantPositions_GetPositions"
     };
 
     private CustomWebApplicationFactory _factory = null!;
@@ -178,7 +182,7 @@ public class OpenApiContractIntegrationTests
         Assert.Multiple(() =>
         {
             Assert.That(violations, Is.Empty, "2xx success responses with body must declare application/json, and empty responses must not declare content");
-            Assert.That(count, Is.EqualTo(OpenApiContractValidator.ContractMatrix.Values.Count(operation => operation.SuccessHasBody)),
+            Assert.That(count, Is.EqualTo(OpenApiContractValidator.GetExpectedSuccessResponseWithBodyCount()),
                 "Success response body count must match the expected contract matrix");
         });
     }

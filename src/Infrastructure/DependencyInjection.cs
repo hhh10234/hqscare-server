@@ -88,6 +88,8 @@ public static class DependencyInjection
         services.AddScoped<IPlantRepository>(sp => sp.GetRequiredService<PlantRepository>());
         services.AddScoped<IPlantQueries>(sp => sp.GetRequiredService<PlantRepository>());
         services.AddScoped<IPlantingRowRepository, PlantingRowRepository>();
+        services.AddScoped<IPlantPositionRepository, PlantPositionRepository>();
+        services.AddScoped<IPlantPositionQueries, PlantPositionQueries>();
         services.AddSingleton<IGeodeticDistanceCalculator, GeodeticDistanceCalculator>();
         services.AddScoped<IChangeHistoryRepository, ChangeHistoryRepository>();
         services.AddScoped<IOrchardQueries, OrchardQueries>();

@@ -122,5 +122,12 @@ public class RegisterMemberOrchardCommandTests
             Histories.Add(history);
             return Task.CompletedTask;
         }
+
+        public Task AddRangeAsync(IEnumerable<ChangeHistory> histories, CancellationToken ct = default)
+        {
+            ct.ThrowIfCancellationRequested();
+            Histories.AddRange(histories);
+            return Task.CompletedTask;
+        }
     }
 }

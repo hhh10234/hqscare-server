@@ -44,6 +44,35 @@ public sealed class FakePlantRepository : IPlantRepository
         return Task.FromResult(NewestFirst(plantPositionId).FirstOrDefault());
     }
 
+    public bool HasPlantsOnRowResponse { get; set; }
+
+    public Task<bool> HasPlantsOnRowAsync(Guid rowId, CancellationToken ct = default)
+    {
+        return Task.FromResult(HasPlantsOnRowResponse);
+    }
+
+    public Task<bool> HasAnyPlantByPositionIdAsync(Guid plantPositionId, CancellationToken ct = default)
+    {
+        return Task.FromResult(Plants.Any(p => p.PlantPositionId == plantPositionId));
+    }
+
+    public HashSet<Guid> PositionIdsWithPlants { get; } = [];
+
+    public Task<HashSet<Guid>> GetPositionIdsWithPlantsByRowIdAsync(Guid rowId, CancellationToken ct = default)
+    {
+        if (PositionIdsWithPlants.Count > 0)
+        {
+            return Task.FromResult(new HashSet<Guid>(PositionIdsWithPlants));
+        }
+
+        var ids = Plants
+            .Where(p => p.PlantPosition != null && p.PlantPosition.PlantingRowId == rowId)
+            .Select(p => p.PlantPositionId)
+            .Distinct()
+            .ToHashSet();
+        return Task.FromResult(ids);
+    }
+
     public Task AddAsync(Plant plant, CancellationToken ct = default)
     {
         Plants.Add(plant);

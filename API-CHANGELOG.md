@@ -43,6 +43,40 @@
       3. Độ dài biểu diễn JSON UTF-8 của toàn bộ phản hồi `ZoneMapListDto` theo `JsonOptions` hiệu dụng của MVC: tối đa **`1.572.864` byte (`1,5 MiB`)**.
     - Các mã phản hồi khai báo trên `Orchards_GetAllZones`: `200 OK` (`ZoneMapListDto`), `400 Bad Request` (`Zone.OrchardId.Required` khi `orchardId` là `Guid.Empty`), `401 Unauthorized`, `403 Forbidden`, `404 Not Found` (`MemberOrchard.NotFound` khi vườn không tồn tại hoặc không thuộc `OrchardOwner` hiện hành; chuỗi không khớp route `{orchardId:guid}` trả `404` chuẩn của framework), `409 Conflict` (`Zone.MapReadLimitExceeded`).
 
+### 2026-11-05 — Tích hợp FE-07 với UC-035/UC-036 (PR #25)
+
+- Snapshot hợp nhất có **63 operations**, giữ nguyên 11 operations FE-07 và các operations luống/vị trí cây từ `develop`. OpenAPI được regenerate từ controllers hợp nhất; contract/error mapping được kiểm cả hai chiều.
+- **Publication:** có hiệu lực khi PR #25 được merge vào `develop`; lấy `src/Api/openapi.json` và changelog tại cùng commit bất biến do Navigator bàn giao. Đây là công bố contract, **không** xác nhận deployment/runtime hoặc FE E2E.
+- **Dependency FE-07 chưa có:** endpoint liệt kê đầy đủ lịch sử vụ mùa theo Zone cho picker UC-085. Endpoint compare nhận 2–20 season IDs nhưng không cung cấp danh sách lựa chọn; không coi dashboard giới hạn/phân trang là danh sách lịch sử đầy đủ.
+
+### 2026-11-05 — FE-07: Monitoring & Reporting (UC-083–UC-087)
+
+- ➕ **ADDED** 11 API endpoints cho giám sát và báo cáo tác nghiệp:
+  | Nhóm nghiệp vụ | Endpoint | Phương thức | Quyền |
+  | --- | --- | --- | --- |
+  | UC-083 Bảng tác nghiệp vườn | `/api/dashboards/orchard-operational` | GET | Authenticated (Orchard Owner) |
+  | UC-083 Chỉ số phân trang vườn | `/api/dashboards/orchard-operational/indicators/{indicator}` | GET | Authenticated (Orchard Owner) |
+  | UC-084 Bảng điều phối HTX | `/api/dashboards/cooperative-coordination` | GET | `CooperativeRepresentative` |
+  | UC-084 Chỉ số phân trang HTX | `/api/dashboards/cooperative-coordination/indicators/{indicator}` | GET | `CooperativeRepresentative` |
+  | UC-083/084 Chi tiết bản ghi an toàn | `/api/dashboards/records/{recordType}/{recordId}` | GET | Authenticated (theo quyền sở hữu) |
+  | UC-085 So sánh vụ mùa cùng Zone | `/api/zones/{zoneId}/crop-seasons/compare` | GET | Authenticated (Owner của Zone) |
+  | UC-086 Danh sách thông báo | `/api/notifications` | GET | Authenticated |
+  | UC-086 Mở thông báo an toàn | `/api/notifications/{id}/open` | POST | Authenticated (Owner của thông báo) |
+  | UC-087 Xem trước tóm tắt sản lượng | `/api/crop-seasons/{cropSeasonId}/production-summary/preview` | GET | Authenticated (Owner của vụ) |
+  | UC-087 Công bố tóm tắt sản lượng | `/api/crop-seasons/{cropSeasonId}/production-summary/publish` | POST | Authenticated (Owner của vụ) |
+  | UC-087 Xem tóm tắt sản lượng đã công bố | `/api/crop-seasons/{cropSeasonId}/production-summary` | GET | Authenticated (Owner hoặc HTX) |
+
+- **Bảo mật & Quyền riêng tư:**
+  - Danh tính người dùng luôn lấy từ JWT qua `ICurrentUser.Id`.
+  - Nghiệp vụ vườn (UC-083, UC-085, UC-087 preview/publish) kiểm tra quyền sở hữu `MemberOrchard.OwnerId == currentUser.Id`; không thuộc sở hữu trả 404 để tránh lộ thông tin tài nguyên.
+  - HTX chỉ thấy tóm tắt sản lượng đã được công bố tự nguyện; không thấy doanh thu, chi phí, hoặc bản ghi tác nghiệp nội bộ của vườn thành viên.
+  - Mở thông báo (UC-086): Target không thuộc quyền hoặc không tồn tại đều trả trạng thái đồng nhất `Unavailable`, không rò rỉ oracle tồn tại.
+- ➕ **ADDED — Mã lỗi mới:**
+  - `Notification.NotFound`
+  - `Dashboard.NotFound`, `Dashboard.OrchardNotFound`
+  - `SeasonProductionSummary.NotFound`, `SeasonProductionSummary.NoHarvestRecords`, `SeasonProductionSummary.AlreadyPublished`
+  - Validation codes: `Notification.Id.Required`, `Dashboard.Indicator.Invalid`, `Dashboard.RecordType.Invalid`, `Dashboard.RecordIdRequired`, `CropSeason.ZoneId.Required`, `CropSeason.SeasonIds.Required`, `CropSeason.SeasonIds.MinimumSeasonsRequired`, `CropSeason.SeasonIds.MaximumSeasonsExceeded`, `CropSeason.SeasonIds.DuplicateSeasonsNotAllowed`, `SeasonProductionSummary.CropSeasonId.Required`.
+
 ### 2026-11-05 — UC-036: Cấu hình Vị trí Cây trồng trong Luống (Plant Position Configuration)
 
 > **TRẠNG THÁI CÔNG BỐ (PUBLICATION STATUS):** Snapshot hợp đồng UC-036 đã chốt ở source commit bất biến dưới đây. **Có hiệu lực công bố khi feature PR chứa source commit và metadata này được merge vào `develop`**; trước merge chưa coi là contract đã tích hợp. Không chứng nhận deployment hoặc FE sync/E2E.

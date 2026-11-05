@@ -1,0 +1,48 @@
+namespace HQSCare.Application.Features.Dashboards.Common;
+
+public static class RecordTypeWhitelist
+{
+    public const string CareTask = "CareTask";
+    public const string CropSeason = "CropSeason";
+    public const string Finding = "Finding";
+    public const string InventoryItem = "InventoryItem";
+    public const string ExpectedCare = "ExpectedCare";
+    public const string InputCampaign = "InputCampaign";
+    public const string OutputContract = "OutputContract";
+    public const string SupplementaryRequest = "SupplementaryRequest";
+    public const string SeasonProductionSummary = "SeasonProductionSummary";
+
+    private static readonly HashSet<string> _allowed = new(StringComparer.OrdinalIgnoreCase)
+    {
+        CareTask,
+        CropSeason,
+        Finding,
+        InventoryItem,
+        ExpectedCare,
+        InputCampaign,
+        OutputContract,
+        SupplementaryRequest,
+        SeasonProductionSummary
+    };
+
+    public static bool IsAllowed(string? recordType) =>
+        !string.IsNullOrWhiteSpace(recordType) && _allowed.Contains(recordType.Trim());
+
+    public static string? Normalize(string? recordType)
+    {
+        if (string.IsNullOrWhiteSpace(recordType))
+        {
+            return null;
+        }
+
+        foreach (var allowed in _allowed)
+        {
+            if (string.Equals(allowed, recordType.Trim(), StringComparison.OrdinalIgnoreCase))
+            {
+                return allowed;
+            }
+        }
+
+        return null;
+    }
+}

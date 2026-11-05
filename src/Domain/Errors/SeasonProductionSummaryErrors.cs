@@ -36,7 +36,7 @@ public static class SeasonProductionSummaryErrors
         Description = "Season production summary has already been published.",
         Conditions = "Attempting to publish a summary for a crop season that already has a published summary.",
         Distinctions = "Enforces once-only publication lifecycle per season.",
-        DefaultHttpStatus = 400,
+        DefaultHttpStatus = 409,
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error AlreadyPublished =
         Error.Conflict(AlreadyPublishedCode, "Production summary for this crop season has already been published.");

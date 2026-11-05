@@ -42,7 +42,15 @@ if (-not $artifactsPath -or -not $openapiDir -or -not (Test-Path -LiteralPath $a
 }
 
 # 3. Route build through run-evidence.ps1 in child PowerShell process with array expression binding
-$evidenceDir = Join-Path $root '.sdd\evidence\2026-10-17-task-clean-03c-barrier-dang-nhap-song-song-va-log-khoa'
+$planSlug = '2026-11-04-fe07-monitoring-reporting'
+$plansDir = Join-Path $root '.sdd\plans'
+if (Test-Path -LiteralPath $plansDir -PathType Container) {
+    $activePlan = Get-ChildItem -Path $plansDir -Filter '*.md' | Where-Object { $_.Name -ne '_template.md' } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    if ($activePlan) {
+        $planSlug = [System.IO.Path]::GetFileNameWithoutExtension($activePlan.Name)
+    }
+}
+$evidenceDir = Join-Path $root ".sdd\evidence\$planSlug"
 if (-not (Test-Path -LiteralPath $evidenceDir -PathType Container)) {
     New-Item -ItemType Directory -Path $evidenceDir -Force | Out-Null
 }

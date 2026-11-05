@@ -1787,6 +1787,335 @@ public class OpenApiErrorMappingIntegrityTests
                 ]
             }
         },
+        ["Notifications_GetNotifications"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(NotificationsController),
+            ActionMethodName = nameof(NotificationsController.GetNotificationsAsync),
+            OperationId = "Notifications_GetNotifications",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (CommonValidationCodes.PageNumberOutOfRange, "validationErrorItem"),
+                    (CommonValidationCodes.PageSizeOutOfRange, "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ]
+            }
+        },
+        ["Notifications_OpenNotification"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(NotificationsController),
+            ActionMethodName = nameof(NotificationsController.OpenNotificationAsync),
+            OperationId = "Notifications_OpenNotification",
+            HasRequestBody = false,
+            Profiles = ["common-validation-behaviour", "common-auth-challenge"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (NotificationValidationCodes.IdRequired, "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [404] =
+                [
+                    (NotificationErrors.NotFoundCode, "errorCode")
+                ]
+            }
+        },
+        ["Dashboards_GetOrchardOperationalDashboard"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(DashboardsController),
+            ActionMethodName = nameof(DashboardsController.GetOrchardOperationalDashboardAsync),
+            OperationId = "Dashboards_GetOrchardOperationalDashboard",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    (DashboardErrors.OrchardNotFoundCode, "errorCode")
+                ]
+            }
+        },
+        ["Dashboards_GetOrchardOperationalIndicator"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(DashboardsController),
+            ActionMethodName = nameof(DashboardsController.GetOrchardOperationalIndicatorAsync),
+            OperationId = "Dashboards_GetOrchardOperationalIndicator",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (DashboardValidationCodes.IndicatorInvalid, "validationErrorItem"),
+                    (CommonValidationCodes.PageNumberOutOfRange, "validationErrorItem"),
+                    (CommonValidationCodes.PageSizeOutOfRange, "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    (DashboardErrors.OrchardNotFoundCode, "errorCode")
+                ]
+            }
+        },
+        ["Dashboards_GetCooperativeCoordinationDashboard"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(DashboardsController),
+            ActionMethodName = nameof(DashboardsController.GetCooperativeCoordinationDashboardAsync),
+            OperationId = "Dashboards_GetCooperativeCoordinationDashboard",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ]
+            }
+        },
+        ["Dashboards_GetCooperativeCoordinationIndicator"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(DashboardsController),
+            ActionMethodName = nameof(DashboardsController.GetCooperativeCoordinationIndicatorAsync),
+            OperationId = "Dashboards_GetCooperativeCoordinationIndicator",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (DashboardValidationCodes.IndicatorInvalid, "validationErrorItem"),
+                    (CommonValidationCodes.PageNumberOutOfRange, "validationErrorItem"),
+                    (CommonValidationCodes.PageSizeOutOfRange, "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ]
+            }
+        },
+        ["Dashboards_GetRecordDetail"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(DashboardsController),
+            ActionMethodName = nameof(DashboardsController.GetRecordDetailAsync),
+            OperationId = "Dashboards_GetRecordDetail",
+            HasRequestBody = false,
+            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (DashboardValidationCodes.RecordTypeInvalid, "validationErrorItem"),
+                    (DashboardValidationCodes.RecordIdRequired, "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    (DashboardErrors.NotFoundCode, "errorCode")
+                ]
+            }
+        },
+        ["CropSeasons_CompareCropSeasons"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(CropSeasonsController),
+            ActionMethodName = nameof(CropSeasonsController.CompareCropSeasonsAsync),
+            OperationId = "CropSeasons_CompareCropSeasons",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (CropSeasonComparisonValidationCodes.ZoneIdRequired, "validationErrorItem"),
+                    (CropSeasonComparisonValidationCodes.SeasonIdsRequired, "validationErrorItem"),
+                    (CropSeasonComparisonValidationCodes.MinimumSeasonsRequired, "validationErrorItem"),
+                    (CropSeasonComparisonValidationCodes.MaximumSeasonsExceeded, "validationErrorItem"),
+                    (CropSeasonComparisonValidationCodes.DuplicateSeasonsNotAllowed, "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    (ZoneErrors.NotFoundCode, "errorCode")
+                ]
+            }
+        },
+        ["CropSeasons_GetSeasonProductionSummaryPreview"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(CropSeasonsController),
+            ActionMethodName = nameof(CropSeasonsController.GetSeasonProductionSummaryPreviewAsync),
+            OperationId = "CropSeasons_GetSeasonProductionSummaryPreview",
+            HasRequestBody = false,
+            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (SeasonProductionSummaryValidationCodes.CropSeasonIdRequired, "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    (CropSeasonErrors.NotFoundCode, "errorCode")
+                ],
+                [409] =
+                [
+                    (SeasonProductionSummaryErrors.AlreadyPublishedCode, "errorCode")
+                ]
+            }
+        },
+        ["CropSeasons_PublishSeasonProductionSummary"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(CropSeasonsController),
+            ActionMethodName = nameof(CropSeasonsController.PublishSeasonProductionSummaryAsync),
+            OperationId = "CropSeasons_PublishSeasonProductionSummary",
+            HasRequestBody = false,
+            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-uow-unique-constraint"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (SeasonProductionSummaryValidationCodes.CropSeasonIdRequired, "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    (CropSeasonErrors.NotFoundCode, "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    ("Common.UniqueConstraintViolation", "errorCode"),
+                    (SeasonProductionSummaryErrors.AlreadyPublishedCode, "errorCode")
+                ]
+            }
+        },
+        ["CropSeasons_GetPublishedSeasonProductionSummary"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(CropSeasonsController),
+            ActionMethodName = nameof(CropSeasonsController.GetPublishedSeasonProductionSummaryAsync),
+            OperationId = "CropSeasons_GetPublishedSeasonProductionSummary",
+            HasRequestBody = false,
+            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (SeasonProductionSummaryValidationCodes.CropSeasonIdRequired, "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    (CropSeasonErrors.NotFoundCode, "errorCode")
+                ]
+            }
+        },
         ["PlantingRows_GetRows"] = new ExpectedOperationSpec
         {
             ControllerType = typeof(PlantingRowsController),
@@ -2219,7 +2548,7 @@ public class OpenApiErrorMappingIntegrityTests
     {
         var registry = OpenApiErrorMappingRegistry.Instance;
 
-        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(53), "The reviewed oracle must contain exactly 53 operations.");
+        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(64), "The reviewed oracle must contain exactly 64 operations.");
         Assert.That(registry.Mappings, Has.Count.EqualTo(_authoritativeExpectedErrorMatrix.Count),
             "Registry operation count must match the reviewed oracle.");
 

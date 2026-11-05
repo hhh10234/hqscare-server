@@ -106,8 +106,14 @@ public sealed class FakeZoneRepository : IZoneRepository
     public List<Zone> Zones { get; } = [];
     public Dictionary<Guid, byte[]> OriginalRowVersions { get; } = [];
     public bool HasHistoryResponse { get; set; }
+    public int? CustomVertexCount { get; set; }
 
     public Task<Zone?> GetByIdAsync(Guid id, CancellationToken ct = default)
+    {
+        return Task.FromResult(Zones.FirstOrDefault(z => z.Id == id));
+    }
+
+    public Task<Zone?> GetByIdWithoutRowsAsync(Guid id, CancellationToken ct = default)
     {
         return Task.FromResult(Zones.FirstOrDefault(z => z.Id == id));
     }
@@ -129,6 +135,17 @@ public sealed class FakeZoneRepository : IZoneRepository
     public Task<bool> HasAssociatedHistoryAsync(Guid zoneId, CancellationToken ct = default)
     {
         return Task.FromResult(HasHistoryResponse);
+    }
+
+    public Task<int?> GetVertexCountByIdAsync(Guid zoneId, Guid? memberOrchardId = null, CancellationToken ct = default)
+    {
+        if (CustomVertexCount.HasValue)
+        {
+            return Task.FromResult(CustomVertexCount);
+        }
+
+        var zone = Zones.FirstOrDefault(z => z.Id == zoneId && (!memberOrchardId.HasValue || z.MemberOrchardId == memberOrchardId.Value));
+        return Task.FromResult(zone?.ZonePolygon?.NumPoints);
     }
 
     public Task AddAsync(Zone zone, CancellationToken ct = default)
@@ -158,6 +175,12 @@ public sealed class FakeChangeHistoryRepository : IChangeHistoryRepository
         Histories.Add(history);
         return Task.CompletedTask;
     }
+
+    public Task AddRangeAsync(IEnumerable<ChangeHistory> histories, CancellationToken ct = default)
+    {
+        Histories.AddRange(histories);
+        return Task.CompletedTask;
+    }
 }
 
 public sealed class FakeOrchardQueries : IOrchardQueries
@@ -166,6 +189,9 @@ public sealed class FakeOrchardQueries : IOrchardQueries
     public ZoneDto? ZoneResponse { get; set; }
     public PaginatedList<ZoneDto>? ZonesPagedResponse { get; set; }
     public bool OrchardBelongsToOwnerResult { get; set; } = true;
+    public PlantingRowDto? PlantingRowResponse { get; set; }
+    public PaginatedList<PlantingRowDto>? PlantingRowsPagedResponse { get; set; }
+    public bool ZoneBelongsToOrchardResult { get; set; } = true;
 
     public Task<BoundaryDto?> GetBoundaryAsync(Guid orchardId, Guid ownerId, CancellationToken ct = default)
     {
@@ -185,6 +211,102 @@ public sealed class FakeOrchardQueries : IOrchardQueries
     public Task<bool> OrchardBelongsToOwnerAsync(Guid orchardId, Guid ownerId, CancellationToken ct = default)
     {
         return Task.FromResult(OrchardBelongsToOwnerResult);
+    }
+
+    public Task<PlantingRowDto?> GetPlantingRowByIdAsync(Guid orchardId, Guid zoneId, Guid rowId, Guid ownerId, CancellationToken ct = default)
+    {
+        return Task.FromResult(PlantingRowResponse);
+    }
+
+    public Task<PaginatedList<PlantingRowDto>> GetPlantingRowsPagedAsync(Guid orchardId, Guid zoneId, Guid ownerId, int pageNumber, int pageSize, CancellationToken ct = default)
+    {
+        return Task.FromResult(PlantingRowsPagedResponse ?? new PaginatedList<PlantingRowDto>([], 0, pageNumber, pageSize));
+    }
+
+    public Task<bool> ZoneBelongsToOrchardAsync(Guid orchardId, Guid zoneId, CancellationToken ct = default)
+    {
+        return Task.FromResult(ZoneBelongsToOrchardResult);
+    }
+}
+
+public sealed class FakePlantingRowRepository : IPlantingRowRepository
+{
+    public List<PlantingRow> PlantingRows { get; } = [];
+    public Dictionary<Guid, byte[]> OriginalRowVersions { get; } = [];
+    public bool HasHistoryResponse { get; set; }
+    public int? CustomVertexCount { get; set; }
+    public int GetByIdCallCount { get; private set; }
+    public int ExistsInZoneCallCount { get; private set; }
+
+    public Task<PlantingRow?> GetByIdAsync(Guid id, CancellationToken ct = default)
+    {
+        GetByIdCallCount++;
+        return Task.FromResult(PlantingRows.FirstOrDefault(r => r.Id == id));
+    }
+
+    public Task<bool> ExistsInZoneAsync(Guid plantingRowId, Guid zoneId, CancellationToken ct = default)
+    {
+        ExistsInZoneCallCount++;
+        var exists = PlantingRows.Any(r => r.Id == plantingRowId && r.ZoneId == zoneId);
+        return Task.FromResult(exists);
+    }
+
+    public Task<IReadOnlyList<PlantingRow>> GetByZoneIdAsync(Guid zoneId, CancellationToken ct = default)
+    {
+        IReadOnlyList<PlantingRow> list = PlantingRows.Where(r => r.ZoneId == zoneId).ToList();
+        return Task.FromResult(list);
+    }
+
+    public Task<bool> ExistsByCodeAsync(Guid zoneId, string normalizedCode, CancellationToken ct = default)
+    {
+        var exists = PlantingRows.Any(r => r.ZoneId == zoneId && r.RowCode == normalizedCode);
+        return Task.FromResult(exists);
+    }
+
+    public Task<bool> HasAssociatedHistoryAsync(Guid plantingRowId, CancellationToken ct = default)
+    {
+        return Task.FromResult(HasHistoryResponse);
+    }
+
+    public Task<int?> GetVertexCountByIdAsync(Guid plantingRowId, Guid? zoneId = null, CancellationToken ct = default)
+    {
+        if (CustomVertexCount.HasValue)
+        {
+            return Task.FromResult(CustomVertexCount);
+        }
+
+        var row = PlantingRows.FirstOrDefault(r => r.Id == plantingRowId && (!zoneId.HasValue || r.ZoneId == zoneId.Value));
+        return Task.FromResult(row?.RowLineGeometry?.NumPoints);
+    }
+
+    public Task AddAsync(PlantingRow plantingRow, CancellationToken ct = default)
+    {
+        PlantingRows.Add(plantingRow);
+        return Task.CompletedTask;
+    }
+
+    public void Remove(PlantingRow plantingRow)
+    {
+        PlantingRows.Remove(plantingRow);
+    }
+
+    public void SetOriginalRowVersion(PlantingRow plantingRow, byte[] rowVersion)
+    {
+        OriginalRowVersions[plantingRow.Id] = rowVersion;
+    }
+}
+
+public sealed class FakeGeodeticDistanceCalculator : HQSCare.Application.Features.Orchards.Common.IGeodeticDistanceCalculator
+{
+    public HQSCare.Domain.Common.Result<IReadOnlyList<HQSCare.Application.Features.Orchards.Common.PlantPositionDistanceResult>> Response { get; set; } =
+        HQSCare.Domain.Common.Result.Success<IReadOnlyList<HQSCare.Application.Features.Orchards.Common.PlantPositionDistanceResult>>([]);
+
+    public Task<HQSCare.Domain.Common.Result<IReadOnlyList<HQSCare.Application.Features.Orchards.Common.PlantPositionDistanceResult>>> CalculateDistancesAsync(
+        NetTopologySuite.Geometries.LineString rowLineGeometry,
+        IReadOnlyList<(Guid PositionId, int PositionCode, NetTopologySuite.Geometries.Point Coordinates)> positions,
+        CancellationToken ct = default)
+    {
+        return Task.FromResult(Response);
     }
 }
 
@@ -456,6 +578,89 @@ public sealed class FakePasswordResetCodeService : IPasswordResetCodeService
     public Task<bool> IsGenerationActiveOrConsumedAsync(string normalizedEmail, int generation, CancellationToken ct = default)
     {
         return Task.FromResult(IsActiveOrConsumedResult);
+    }
+}
+
+public sealed class FakePlantPositionRepository : IPlantPositionRepository
+{
+    public List<PlantPosition> Positions { get; } = [];
+    public Dictionary<Guid, byte[]> OriginalRowVersions { get; } = [];
+    public int GetByIdCallCount { get; private set; }
+    public int GetByRowIdCallCount { get; private set; }
+
+    public Task<PlantPosition?> GetByIdAsync(Guid id, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        GetByIdCallCount++;
+        return Task.FromResult(Positions.FirstOrDefault(p => p.Id == id));
+    }
+
+    public Task<IReadOnlyList<PlantPosition>> GetByRowIdAsync(Guid rowId, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        GetByRowIdCallCount++;
+        IReadOnlyList<PlantPosition> list = Positions.Where(p => p.PlantingRowId == rowId).OrderBy(p => p.PositionCode).ToList();
+        return Task.FromResult(list);
+    }
+
+    public Task<int> GetCountByRowIdAsync(Guid rowId, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult(Positions.Count(p => p.PlantingRowId == rowId));
+    }
+
+    public Task<int> GetMaxPositionCodeByRowIdAsync(Guid rowId, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        var matching = Positions.Where(p => p.PlantingRowId == rowId).ToList();
+        return Task.FromResult(matching.Count > 0 ? matching.Max(p => p.PositionCode) : 0);
+    }
+
+    public Task AddAsync(PlantPosition plantPosition, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        Positions.Add(plantPosition);
+        return Task.CompletedTask;
+    }
+
+    public Task AddRangeAsync(IEnumerable<PlantPosition> plantPositions, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        Positions.AddRange(plantPositions);
+        return Task.CompletedTask;
+    }
+
+    public void SetOriginalRowVersion(PlantPosition plantPosition, byte[] rowVersion)
+    {
+        OriginalRowVersions[plantPosition.Id] = rowVersion;
+    }
+}
+
+public sealed class FakePlantPositionQueries : IPlantPositionQueries
+{
+    public HQSCare.Domain.Common.Result<RowPreviewSnapshot> PreviewSnapshotResult { get; set; } = null!;
+    public HQSCare.Domain.Common.Result<PlantPositionListResponse> PositionsListResult { get; set; } = null!;
+
+    public Task<HQSCare.Domain.Common.Result<RowPreviewSnapshot>> GetRowPreviewSnapshotAsync(
+        Guid orchardId,
+        Guid zoneId,
+        Guid rowId,
+        Guid ownerId,
+        CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult(PreviewSnapshotResult);
+    }
+
+    public Task<HQSCare.Domain.Common.Result<PlantPositionListResponse>> GetPositionsListAsync(
+        Guid orchardId,
+        Guid zoneId,
+        Guid rowId,
+        Guid ownerId,
+        CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult(PositionsListResult);
     }
 }
 

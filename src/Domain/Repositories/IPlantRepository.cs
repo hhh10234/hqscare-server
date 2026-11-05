@@ -8,5 +8,8 @@ public interface IPlantRepository
     Task<Plant?> GetActiveByPositionIdAsync(Guid plantPositionId, CancellationToken ct = default);
     Task<IReadOnlyList<Plant>> GetHistoryByPositionIdAsync(Guid plantPositionId, CancellationToken ct = default);
     Task<Plant?> GetLatestByPositionIdAsync(Guid plantPositionId, CancellationToken ct = default);
+    Task<bool> HasPlantsOnRowAsync(Guid rowId, CancellationToken ct = default);
+    Task<bool> HasAnyPlantByPositionIdAsync(Guid plantPositionId, CancellationToken ct = default);
+    Task<HashSet<Guid>> GetPositionIdsWithPlantsByRowIdAsync(Guid rowId, CancellationToken ct = default);
     Task AddAsync(Plant plant, CancellationToken ct = default);
 }

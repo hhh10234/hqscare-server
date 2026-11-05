@@ -36,6 +36,11 @@ public class OpenApiContractIntegrationTests
         ["get /api/orchards/{orchardId}/zones/{zoneId}"] = "Orchards_GetZone",
         ["put /api/orchards/{orchardId}/zones/{zoneId}"] = "Orchards_UpdateZone",
         ["delete /api/orchards/{orchardId}/zones/{zoneId}"] = "Orchards_DeleteZone",
+        ["get /api/orchards/{orchardId}/zones/{zoneId}/rows"] = "PlantingRows_GetRows",
+        ["post /api/orchards/{orchardId}/zones/{zoneId}/rows"] = "PlantingRows_CreateRow",
+        ["get /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}"] = "PlantingRows_GetRow",
+        ["put /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}"] = "PlantingRows_UpdateRow",
+        ["delete /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}"] = "PlantingRows_DeleteRow",
         ["get /api/fruit-types"] = "FruitTypes_GetPaged",
         ["get /api/fruit-types/{id}"] = "FruitTypes_GetById",
         ["post /api/fruit-types"] = "FruitTypes_Create",
@@ -66,7 +71,12 @@ public class OpenApiContractIntegrationTests
         ["get /api/dashboards/cooperative-coordination/indicators/{indicator}"] = "Dashboards_GetCooperativeCoordinationIndicator",
         ["get /api/dashboards/records/{recordType}/{recordId}"] = "Dashboards_GetRecordDetail",
         ["get /api/notifications"] = "Notifications_GetNotifications",
-        ["post /api/notifications/{id}/open"] = "Notifications_OpenNotification"
+        ["post /api/notifications/{id}/open"] = "Notifications_OpenNotification",
+
+        ["post /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions/preview"] = "PlantPositions_PreviewPositions",
+        ["post /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions"] = "PlantPositions_ConfigurePositions",
+        ["patch /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions/{positionId}"] = "PlantPositions_CorrectPositionCoordinates",
+        ["get /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions"] = "PlantPositions_GetPositions"
     };
 
     private CustomWebApplicationFactory _factory = null!;
@@ -184,7 +194,7 @@ public class OpenApiContractIntegrationTests
         Assert.Multiple(() =>
         {
             Assert.That(violations, Is.Empty, "2xx success responses with body must declare application/json, and empty responses must not declare content");
-            Assert.That(count, Is.EqualTo(OpenApiContractValidator.ContractMatrix.Values.Count(operation => operation.SuccessHasBody)),
+            Assert.That(count, Is.EqualTo(OpenApiContractValidator.GetExpectedSuccessResponseWithBodyCount()),
                 "Success response body count must match the expected contract matrix");
         });
     }

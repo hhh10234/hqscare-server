@@ -28,9 +28,9 @@ public class OpenApiErrorCatalogIntegrityTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(catalog, Has.Count.EqualTo(439), "Error catalog must contain exactly 439 unique codes.");
-            Assert.That(domainCount, Is.EqualTo(305), "Domain layer must declare exactly 305 error codes.");
-            Assert.That(appCount, Is.EqualTo(124), "Application layer must declare exactly 124 validation codes.");
+            Assert.That(catalog, Has.Count.EqualTo(476), "Error catalog must contain exactly 476 unique codes.");
+            Assert.That(domainCount, Is.EqualTo(314), "Domain layer must declare exactly 314 error codes.");
+            Assert.That(appCount, Is.EqualTo(152), "Application layer must declare exactly 152 validation codes.");
             Assert.That(apiCount, Is.EqualTo(10), "Api layer must declare exactly 10 error codes.");
         });
     }
@@ -201,6 +201,8 @@ public class OpenApiErrorCatalogIntegrityTests
         var seasonSummaryNotFoundSample = SeasonProductionSummaryErrors.NotFound(Guid.NewGuid());
         var orchardNotFoundSample = MemberOrchardErrors.NotFound(Guid.NewGuid());
         var zoneNotFoundSample = ZoneErrors.NotFound(Guid.NewGuid());
+        var plantingRowNotFoundSample = PlantingRowErrors.NotFound(Guid.NewGuid());
+        var plantPositionNotFoundSample = PlantPositionErrors.NotFound(Guid.NewGuid());
 
         Assert.Multiple(() =>
         {
@@ -236,6 +238,10 @@ public class OpenApiErrorCatalogIntegrityTests
                 "MemberOrchardErrors.NotFound factory code must match MemberOrchardErrors.NotFoundCode constant.");
             Assert.That(zoneNotFoundSample.Code, Is.EqualTo(ZoneErrors.NotFoundCode),
                 "ZoneErrors.NotFound factory code must match ZoneErrors.NotFoundCode constant.");
+            Assert.That(plantingRowNotFoundSample.Code, Is.EqualTo(PlantingRowErrors.NotFoundCode),
+                "PlantingRowErrors.NotFound factory code must match PlantingRowErrors.NotFoundCode constant.");
+            Assert.That(plantPositionNotFoundSample.Code, Is.EqualTo(PlantPositionErrors.NotFoundCode),
+                "PlantPositionErrors.NotFound factory code must match PlantPositionErrors.NotFoundCode constant.");
         });
     }
 

@@ -59,4 +59,58 @@ public static class PlantPositionErrors
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error CannotRegenerateWithPlants =
         Error.Conflict("PlantPosition.CannotRegenerateWithPlants", "Cannot regenerate positions for a planting row that already has plants.");
+
+    [ErrorMetadata(
+        Description = "The requested operation exceeds the resource budget limit.",
+        Conditions = "The existing or requested position count or geometry vertex complexity exceeds configured threshold.",
+        Distinctions = "Defensive budget guard per defensive operation policy.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error ResourceBudgetExceeded =
+        Error.Conflict("PlantPosition.ResourceBudgetExceeded", "The requested operation exceeds the resource budget limit.");
+
+    [ErrorMetadata(
+        Description = "The layout snapshot is stale due to concurrent modifications.",
+        Conditions = "The layout snapshot token does not match the recalculated token at commit time.",
+        Distinctions = "Enforces optimistic concurrency and layout freshness per UC-036.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error LayoutStale =
+        Error.Conflict("PlantPosition.LayoutStale", "The layout snapshot is stale due to concurrent modifications.");
+
+    [ErrorMetadata(
+        Description = "The planting row length is exhausted and cannot accommodate additional positions.",
+        Conditions = "The anchor position is at or beyond row end or geometry cannot advance further.",
+        Distinctions = "Enforces spatial advance requirements for Append mode per UC-036.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error RowLengthExhausted =
+        Error.Conflict("PlantPosition.RowLengthExhausted", "The planting row length is exhausted and cannot accommodate additional positions.");
+
+    [ErrorMetadata(
+        Description = "The plant position has been modified by another operation.",
+        Conditions = "The supplied rowVersion does not match current database rowVersion.",
+        Distinctions = "Enforces optimistic concurrency on position coordinate correction per UC-036.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error ConcurrencyConflict =
+        Error.Conflict("PlantPosition.ConcurrencyConflict", "The plant position has been modified by another operation.");
+
+    [ErrorMetadata(
+        Description = "Append mode requires existing positions on the planting row.",
+        Conditions = "Attempting to append positions to a row that has zero positions.",
+        Distinctions = "Validation error per UC-036 alt flow.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error AppendRequiresExistingPositions =
+        Error.Validation("PlantPosition.AppendRequiresExistingPositions", "Append mode requires existing positions on the planting row.");
+
+    [ErrorMetadata(
+        Description = "Reducing the number of plant positions on a row is not supported.",
+        Conditions = "Attempting to generate fewer positions than currently exist on the planting row.",
+        Distinctions = "Enforces position stability and immutability per GBR-36 and ADR-021.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error ReductionNotSupported =
+        Error.Conflict("PlantPosition.ReductionNotSupported", "Reducing the number of plant positions on a row is not supported.");
 }

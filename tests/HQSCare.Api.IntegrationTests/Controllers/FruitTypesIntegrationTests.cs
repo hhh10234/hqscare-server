@@ -391,5 +391,13 @@ public class FruitTypesIntegrationTests
                 Guid.NewGuid(), history.ActorType, history.ChangedAt);
             await context.ChangeHistories.AddAsync(invalid, ct);
         }
+
+        public async Task AddRangeAsync(IEnumerable<ChangeHistory> histories, CancellationToken ct = default)
+        {
+            foreach (var history in histories)
+            {
+                await AddAsync(history, ct);
+            }
+        }
     }
 }

@@ -116,6 +116,27 @@ public class OpenApiDiskArtifactTests
         "global-unhandled-exception"
     ];
 
+    private static readonly string[] _expectedUc035Codes =
+    [
+        // UC-035 Delta Domain Codes (3)
+        "PlantingRow.CannotDeleteWithHistory",
+        "PlantingRow.RowCodeAlreadyExists",
+        "PlantingRow.DistanceCalculationFailed",
+
+        // UC-035 Delta Application Validation Codes (11)
+        "PlantingRow.OrchardId.Required",
+        "PlantingRow.ZoneId.Required",
+        "PlantingRow.RowId.Required",
+        "PlantingRow.RowCode.Required",
+        "PlantingRow.RowCode.TooLong",
+        "PlantingRow.RowName.Required",
+        "PlantingRow.RowName.TooLong",
+        "PlantingRow.RowLineGeometry.Required",
+        "PlantingRow.RowLineGeometry.InvalidFormat",
+        "PlantingRow.RowVersion.Required",
+        "PlantingRow.RowVersion.InvalidFormat"
+    ];
+
     private static readonly Dictionary<string, (string Method, string Path, bool HasBody)> _expected11Operations = new(StringComparer.Ordinal)
     {
         ["Users_CreateOrchardOwner"] = ("post", "/api/users/orchard-owners", true),
@@ -847,6 +868,12 @@ public class OpenApiDiskArtifactTests
             {
                 Assert.That(codeProperties, Does.Contain(expectedCode),
                     $"Catalog must declare code '{expectedCode}'.");
+            }
+
+            foreach (var uc035Code in _expectedUc035Codes)
+            {
+                Assert.That(codeProperties, Does.Contain(uc035Code),
+                    $"Catalog must declare UC-035 code '{uc035Code}'.");
             }
 
             Assert.That(profileProperties, Has.Count.EqualTo(11),

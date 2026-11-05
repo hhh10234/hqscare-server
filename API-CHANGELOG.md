@@ -14,6 +14,35 @@
 
 ## [Chưa phát hành]
 
+### 2026-11-05 — Issue #27: Hỗ trợ Đọc Bản đồ Phân khu Đầy đủ và Tự sinh Mã Phân khu trên Server (Complete Zone Map Reads & Server-Generated Zone Codes) [CHƯA PHÁT HÀNH / UNPUBLISHED CANDIDATE]
+
+> **TRẠNG THÁI ĐỀ XUẤT HỢP ĐỒNG (CANDIDATE CONTRACT — CHƯA CÔNG BỐ):** Các thay đổi hợp đồng dưới đây thuộc nhánh `feat/issue-27-zone-map-api` (Issue [#27](https://github.com/hhh10234/hqscare-server/issues/27), Task `T-20261105-zone-map-api-evolution`, dựa trên SPEC `.sdd/specs/feat-zone-map-api/SPEC.md` `v1.0.0 APPROVED` và nền `develop` commit `6c5ade1d9d04fa8883dad2b7e8d2d4d1e5b8d2c2`). **Source commit SHA và hash công bố cuối cùng của `src/Api/openapi.json` sẽ do Navigator chốt trong cùng feature PR sau khi nghiệm thu; phía FE chưa đồng bộ (`npm run api:sync`) từ bản local trước khi được duyệt công bố.**
+
+- 💥 **BREAKING** Cập nhật hợp đồng và điều kiện lỗi của **`POST /api/orchards/{orchardId}/zones`** (`Orchards_CreateZone`):
+  - **Thay đổi Schema Request (`CreateZoneRequest`)**:
+    - Trường `zoneCode` chuyển từ **bắt buộc (`required`, non-null `string`)** sang **tùy chọn và cho phép `null` (`nullable: true`, loại khỏi mảng `required` của `CreateZoneRequest`)**.
+    - Các trường `zoneName` và `zonePolygon` tiếp tục bắt buộc như cũ.
+  - **Ngữ nghĩa 5 trạng thái đầu vào của `zoneCode`**:
+    - **Không gửi thuộc tính `"zoneCode"` (omitted) hoặc gửi `"zoneCode": null`**: Server tự động cấp phát mã nội bộ theo định dạng `ZN-` + 32 ký tự hex in hoa từ GUID mới (`^ZN-[0-9A-F]{32}$`, độ dài cố định 35 ký tự ASCII) trong phạm vi khoá `ISpatialCommand` của vườn và trả `201 Created` (`ZoneDto`). *(Thay đổi hành vi so với trước đây vốn trả `400 Zone.ZoneCode.Required`).*
+    - **Gửi chuỗi rỗng `""` hoặc toàn khoảng trắng `"   "`**: Vẫn bị từ chối với **`400 Bad Request`** (`validationErrors[].code = "Zone.ZoneCode.Required"`), không tự chuyển sang chế độ tự sinh mã.
+    - **Gửi mã nhập tay hợp lệ (non-blank string)**: Giữ nguyên hành vi `Trim().ToUpperInvariant()`, kiểm tra độ dài tối đa 50 ký tự sau `Trim()` (`400 Zone.ZoneCode.TooLong`), và kiểm tra trùng mã trong cùng vườn (`409 Zone.ZoneCodeAlreadyExists`, bao gồm cả ánh xạ xung đột chỉ mục duy nhất `IX_Zones_MemberOrchardId_ZoneCode` tại `UnitOfWork`).
+    - **Gửi sai kiểu JSON (ví dụ số/mảng/object cho `zoneCode`)**: Giữ nguyên hành vi lỗi model-binding `400 Bad Request` (`Common.InvalidInputType`), không tự ép kiểu thành chuỗi mã.
+  - **Mã lỗi `409 Conflict` mới bổ sung trên `Orchards_CreateZone`**:
+    - `Zone.ZoneCodeAllocationFailed` (409, `ProblemDetails.errorCode`): Khi cả 5 lần thử ứng viên mã tự sinh liên tiếp trong phạm vi vườn đều trùng với mã đã tồn tại; hệ thống dừng ngay, không thêm `Zone` và không ghi `ChangeHistory`.
+
+- ➕ **ADDED** Bổ sung endpoint đọc danh sách phân khu đầy đủ phục vụ Map Workspace: **`GET /api/orchards/{orchardId}/zones/all`** (`Orchards_GetAllZones`):
+  - **Chức năng & Hợp đồng Phản hồi (`200 OK` — `ZoneMapListDto`)**:
+    - Trả về `ZoneMapListDto` có duy nhất trường `items: ZoneDto[]` chứa toàn bộ phân khu của vườn thuộc chủ sở hữu hiện hành, sắp xếp xác định tại SQL Server theo `ZoneCode` tăng dần rồi `Id` tăng dần.
+    - Mỗi phần tử `ZoneDto` giữ nguyên `id`, `orchardId`, `zoneCode`, `zoneName`, `zonePolygon` (bảo toàn vòng ngoài, mọi vòng lỗ khoét nội bộ `interior rings`, điểm đóng vòng `closure points`, giá trị `double` gốc và thứ tự `[longitude, latitude]`) và `rowVersion` base64 riêng của từng phân khu.
+    - Khi vườn thuộc chủ sở hữu nhưng chưa có phân khu nào (kể cả khi vườn chưa cấu hình `Boundary`), trả `200 OK` với `{"items":[]}`.
+    - Các endpoint hiện hữu `GET /api/orchards/{orchardId}/zones` (phân trang mặc định `pageNumber = 1`, `pageSize = 10`), `GET /api/orchards/{orchardId}/zones/{zoneId}` và `GET /api/orchardmap` giữ nguyên hoàn toàn hợp đồng và hành vi.
+  - **Giới hạn phòng vệ tài nguyên độc lập & Mã lỗi**:
+    - Áp dụng 3 giới hạn phòng vệ độc lập, bao gồm cả giá trị biên (`<=` hợp lệ, `>` trả **`409 Conflict`** với `ProblemDetails.errorCode = "Zone.MapReadLimitExceeded"`):
+      1. Tổng số phân khu trong vườn: tối đa **`250`** (`COUNT_BIG`).
+      2. Tổng số cặp tọa độ đa giác (`STNumPoints()` cộng trên kiểu 64-bit `bigint`, gồm vòng ngoài, mọi lỗ khoét nội bộ và điểm đóng vòng): tối đa **`20.000`** điểm.
+      3. Độ dài biểu diễn JSON UTF-8 của toàn bộ phản hồi `ZoneMapListDto` theo `JsonOptions` hiệu dụng của MVC: tối đa **`1.572.864` byte (`1,5 MiB`)**.
+    - Các mã phản hồi khai báo trên `Orchards_GetAllZones`: `200 OK` (`ZoneMapListDto`), `400 Bad Request` (`Zone.OrchardId.Required` khi `orchardId` là `Guid.Empty`), `401 Unauthorized`, `403 Forbidden`, `404 Not Found` (`MemberOrchard.NotFound` khi vườn không tồn tại hoặc không thuộc `OrchardOwner` hiện hành; chuỗi không khớp route `{orchardId:guid}` trả `404` chuẩn của framework), `409 Conflict` (`Zone.MapReadLimitExceeded`).
+
 ### 2026-11-05 — UC-036: Cấu hình Vị trí Cây trồng trong Luống (Plant Position Configuration)
 
 > **TRẠNG THÁI CÔNG BỐ (PUBLICATION STATUS):** Snapshot hợp đồng UC-036 đã chốt ở source commit bất biến dưới đây. **Có hiệu lực công bố khi feature PR chứa source commit và metadata này được merge vào `develop`**; trước merge chưa coi là contract đã tích hợp. Không chứng nhận deployment hoặc FE sync/E2E.

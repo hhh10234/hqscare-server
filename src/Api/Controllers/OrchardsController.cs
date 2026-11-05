@@ -4,6 +4,7 @@ using HQSCare.Application.Features.Orchards.Commands.CreateZone;
 using HQSCare.Application.Features.Orchards.Commands.DeleteZone;
 using HQSCare.Application.Features.Orchards.Commands.UpdateZone;
 using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards.Queries.GetAllZones;
 using HQSCare.Application.Features.Orchards.Queries.GetOrchardBoundary;
 using HQSCare.Application.Features.Orchards.Queries.GetZoneById;
 using HQSCare.Application.Features.Orchards.Queries.GetZonesPaged;
@@ -60,6 +61,22 @@ public sealed class OrchardsController : ApiControllerBase
         CancellationToken ct = default)
     {
         var query = new GetZonesPagedQuery(orchardId, pageNumber, pageSize);
+        var result = await Sender.Send(query, ct);
+        return HandleResult(result);
+    }
+
+    [HttpGet("{orchardId:guid}/zones/all", Name = "Orchards_GetAllZones")]
+    [ProducesResponseType(typeof(ZoneMapListDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> GetAllZonesAsync(
+        [FromRoute] Guid orchardId,
+        CancellationToken ct = default)
+    {
+        var query = new GetAllZonesQuery(orchardId);
         var result = await Sender.Send(query, ct);
         return HandleResult(result);
     }

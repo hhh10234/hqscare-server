@@ -344,13 +344,19 @@ public sealed class FakeJwtTokenGenerator : IJwtTokenGenerator
     public string HashRefreshToken(string token) => "hash_" + token;
 }
 
-public sealed class FakeCurrentUser(Guid? userId = null, Guid? sessionId = null) : ICurrentUser
+public sealed class FakeCurrentUser(Guid? userId = null, Guid? sessionId = null, IEnumerable<string>? roles = null) : ICurrentUser
 {
+    private readonly HashSet<string> _roles = new(roles ?? [], StringComparer.OrdinalIgnoreCase);
+
     public Guid Id => userId ?? throw new InvalidOperationException("User is not authenticated.");
 
     public Guid? IdOrNull => userId;
 
     public Guid SessionId { get; set; } = sessionId ?? Guid.NewGuid();
+
+    public bool IsInRole(string role) => _roles.Contains(role);
+
+    public void AddRole(string role) => _roles.Add(role);
 }
 
 public sealed class FakeLoginAttemptService : ILoginAttemptService

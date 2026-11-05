@@ -74,7 +74,7 @@ public class Phase1PersistenceIntegrationTests
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             await db.Database.MigrateAsync();
             await db.Database.ExecuteSqlRawAsync(
-                "UPDATE [MemberOrchards] SET [OwnerId] = NULL; DELETE FROM [RefreshTokens]; DELETE FROM [Users];");
+                "UPDATE [MemberOrchards] SET [OwnerId] = NULL; DELETE FROM [SeasonProductionSummaryGrades]; DELETE FROM [SeasonProductionSummaries]; DELETE FROM [Notifications]; DELETE FROM [RefreshTokens]; DELETE FROM [Users];");
             var initialiser = scope.ServiceProvider.GetRequiredService<ApplicationDbContextInitialiser>();
             await initialiser.SeedAsync();
         }
@@ -722,7 +722,7 @@ public class Phase1PersistenceIntegrationTests
         try
         {
             await context.Database.ExecuteSqlRawAsync(
-                "UPDATE [MemberOrchards] SET [OwnerId] = NULL; DELETE FROM [RefreshTokens]; DELETE FROM [Users];");
+                "UPDATE [MemberOrchards] SET [OwnerId] = NULL; DELETE FROM [SeasonProductionSummaryGrades]; DELETE FROM [SeasonProductionSummaries]; DELETE FROM [Notifications]; DELETE FROM [RefreshTokens]; DELETE FROM [Users];");
 
             // 1. Migrate up to baseline migration
             var migrator = context.GetInfrastructure().GetRequiredService<IMigrator>();
@@ -790,7 +790,7 @@ public class Phase1PersistenceIntegrationTests
         {
             await context.Database.MigrateAsync();
             await context.Database.ExecuteSqlRawAsync(
-                "UPDATE [MemberOrchards] SET [OwnerId] = NULL; DELETE FROM [RefreshTokens]; DELETE FROM [Users];");
+                "UPDATE [MemberOrchards] SET [OwnerId] = NULL; DELETE FROM [SeasonProductionSummaryGrades]; DELETE FROM [SeasonProductionSummaries]; DELETE FROM [Notifications]; DELETE FROM [RefreshTokens]; DELETE FROM [Users];");
             var initialiser = scope.ServiceProvider.GetRequiredService<ApplicationDbContextInitialiser>();
             await initialiser.SeedAsync();
         }

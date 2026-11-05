@@ -97,7 +97,7 @@ public sealed class InventoryMovement : BaseEntity
             note: note);
     }
 
-    internal static InventoryMovement CreateToolPurchase(
+    public static InventoryMovement CreateToolPurchase(
         Guid inventoryItemId,
         DateTimeOffset movementDate,
         int quantity,

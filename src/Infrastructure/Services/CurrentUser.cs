@@ -29,4 +29,7 @@ internal sealed class CurrentUser(IHttpContextAccessor httpContextAccessor) : IC
     }
 
     public Guid? IdOrNull => httpContextAccessor.HttpContext?.User.GetUserIdOrNull();
+
+    public bool IsInRole(string role) =>
+        httpContextAccessor.HttpContext?.User.IsInRole(role) ?? false;
 }

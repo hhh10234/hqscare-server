@@ -14,9 +14,14 @@
 
 ## [Chưa phát hành]
 
-### 2026-11-05 — Issue #27: Hỗ trợ Đọc Bản đồ Phân khu Đầy đủ và Tự sinh Mã Phân khu trên Server (Complete Zone Map Reads & Server-Generated Zone Codes) [CHƯA PHÁT HÀNH / UNPUBLISHED CANDIDATE]
+### 2026-11-06 — Issue #27: Complete Zone Map Reads & Server-Generated Zone Codes
 
-> **TRẠNG THÁI ĐỀ XUẤT HỢP ĐỒNG (CANDIDATE CONTRACT — CHƯA CÔNG BỐ):** Các thay đổi hợp đồng dưới đây thuộc nhánh `feat/issue-27-zone-map-api` (Issue [#27](https://github.com/hhh10234/hqscare-server/issues/27), Task `T-20261105-zone-map-api-evolution`, dựa trên SPEC `.sdd/specs/feat-zone-map-api/SPEC.md` `v1.0.0 APPROVED` và nền `develop` commit `6c5ade1d9d04fa8883dad2b7e8d2d4d1e5b8d2c2`). **Source commit SHA và hash công bố cuối cùng của `src/Api/openapi.json` sẽ do Navigator chốt trong cùng feature PR sau khi nghiệm thu; phía FE chưa đồng bộ (`npm run api:sync`) từ bản local trước khi được duyệt công bố.**
+> **PUBLICATION STATUS:** Contract snapshot approved by Backend Navigator. Publication takes effect when the feature PR containing this source commit and metadata is merged into `develop`; this does not certify deployment, FE synchronization, or E2E behavior.
+> Branch `feat/issue-27-zone-map-api`, Issue [#27](https://github.com/hhh10234/hqscare-server/issues/27), approved Zone SPEC v1.0.0; integrated with `develop` commit `38037021d5f2a38eafbb7466f1408cec42abdefe` (FE-07 and UC-035/036 preserved).
+> **Source Commit:** [`fa9ab9b56515fa018df52ab8fdd8f348ed54a07d`](https://github.com/hhh10234/hqscare-server/commit/fa9ab9b56515fa018df52ab8fdd8f348ed54a07d).
+> **Schema (`src/Api/openapi.json`):** 950681 raw bytes, SHA-256 `0ebbd2bc6a73c96337446256db5c61f4d21898a1e6daf20ed2a803408b9d0477`; [immutable schema](https://github.com/hhh10234/hqscare-server/blob/fa9ab9b56515fa018df52ab8fdd8f348ed54a07d/src/Api/openapi.json), [raw schema](https://raw.githubusercontent.com/hhh10234/hqscare-server/fa9ab9b56515fa018df52ab8fdd8f348ed54a07d/src/Api/openapi.json).
+> **Integrated snapshot:** 64 operations (63 upstream + `Orchards_GetAllZones`). Existing upstream operations/schemas only change at `Orchards_CreateZone`/`CreateZoneRequest` as documented below.
+> **Verification:** Domain 488, Application 748, Architecture 236, API 806 passed across successful integrated project runs; targeted Zone SQL suite 56 passed; independent Navigator build 0 warnings/errors. The first API run had 805 passed/1 failed during Redis host bootstrap before the race request; the subsequent full API run passed without source/config changes. Redis timeout root cause remains undetermined; no reliability fix or runtime availability claim. New Zone unique-conflict mapping coverage: 7/7 lines, 6/6 branches; complete-read method: 100% lines, 81.818% branches.
 
 - 💥 **BREAKING** Cập nhật hợp đồng và điều kiện lỗi của **`POST /api/orchards/{orchardId}/zones`** (`Orchards_CreateZone`):
   - **Thay đổi Schema Request (`CreateZoneRequest`)**:

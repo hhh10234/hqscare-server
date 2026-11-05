@@ -2,7 +2,9 @@ using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.Orchards;
 using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
+using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
 
 namespace HQSCare.Application.UnitTests.Common;
@@ -188,6 +190,9 @@ public sealed class FakeOrchardQueries : IOrchardQueries
     public BoundaryDto? BoundaryResponse { get; set; }
     public ZoneDto? ZoneResponse { get; set; }
     public PaginatedList<ZoneDto>? ZonesPagedResponse { get; set; }
+    public Result<ZoneMapListDto>? AllZonesResponse { get; set; }
+    public Guid LastRequestedOrchardId { get; private set; }
+    public Guid LastRequestedOwnerId { get; private set; }
     public bool OrchardBelongsToOwnerResult { get; set; } = true;
     public PlantingRowDto? PlantingRowResponse { get; set; }
     public PaginatedList<PlantingRowDto>? PlantingRowsPagedResponse { get; set; }
@@ -208,6 +213,21 @@ public sealed class FakeOrchardQueries : IOrchardQueries
         return Task.FromResult(ZonesPagedResponse ?? new PaginatedList<ZoneDto>([], 0, pageNumber, pageSize));
     }
 
+    public Task<Result<ZoneMapListDto>> GetAllZonesAsync(
+        Guid orchardId,
+        Guid ownerId,
+        CancellationToken ct = default)
+    {
+        LastRequestedOrchardId = orchardId;
+        LastRequestedOwnerId = ownerId;
+        if (!OrchardBelongsToOwnerResult)
+        {
+            return Task.FromResult(Result.Failure<ZoneMapListDto>(MemberOrchardErrors.NotFound(orchardId)));
+        }
+
+        return Task.FromResult(AllZonesResponse ?? Result.Success(new ZoneMapListDto([])));
+    }
+
     public Task<bool> OrchardBelongsToOwnerAsync(Guid orchardId, Guid ownerId, CancellationToken ct = default)
     {
         return Task.FromResult(OrchardBelongsToOwnerResult);
@@ -226,6 +246,20 @@ public sealed class FakeOrchardQueries : IOrchardQueries
     public Task<bool> ZoneBelongsToOrchardAsync(Guid orchardId, Guid zoneId, CancellationToken ct = default)
     {
         return Task.FromResult(ZoneBelongsToOrchardResult);
+    }
+}
+
+public sealed class FakeZoneMapPayloadBudgetGuard : IZoneMapPayloadBudgetGuard
+{
+    public Result BudgetResult { get; set; } = Result.Success();
+    public ZoneMapListDto? LastPayload { get; private set; }
+    public int CallCount { get; private set; }
+
+    public Result EnsureWithinBudget(ZoneMapListDto payload, CancellationToken ct = default)
+    {
+        CallCount++;
+        LastPayload = payload;
+        return BudgetResult;
     }
 }
 

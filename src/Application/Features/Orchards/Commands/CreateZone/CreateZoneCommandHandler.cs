@@ -16,9 +16,12 @@ internal sealed class CreateZoneCommandHandler(
     IZoneRepository zoneRepository,
     IChangeHistoryRepository changeHistoryRepository,
     ICurrentUser currentUser,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    Func<Guid>? candidateGuidProvider = null)
     : IRequestHandler<CreateZoneCommand, Result<ZoneDto>>
 {
+    internal const int MaxCodeAllocationAttempts = 5;
+
     public async Task<Result<ZoneDto>> Handle(
         CreateZoneCommand request,
         CancellationToken ct)
@@ -34,10 +37,35 @@ internal sealed class CreateZoneCommandHandler(
             return Result.Failure<ZoneDto>(ZoneErrors.OrchardBoundaryRequired);
         }
 
-        var normalizedCode = Zone.NormalizeCode(request.ZoneCode);
-        if (await zoneRepository.ExistsByCodeAsync(orchard.Id, normalizedCode, ct))
+        string normalizedCode;
+        if (request.ZoneCode is not null)
         {
-            return Result.Failure<ZoneDto>(ZoneErrors.ZoneCodeAlreadyExists);
+            normalizedCode = Zone.NormalizeCode(request.ZoneCode);
+            if (await zoneRepository.ExistsByCodeAsync(orchard.Id, normalizedCode, ct))
+            {
+                return Result.Failure<ZoneDto>(ZoneErrors.ZoneCodeAlreadyExists);
+            }
+        }
+        else
+        {
+            var nextGuid = candidateGuidProvider ?? Guid.NewGuid;
+            string? allocatedCode = null;
+            for (var attempt = 0; attempt < MaxCodeAllocationAttempts; attempt++)
+            {
+                var candidate = $"ZN-{nextGuid():N}".ToUpperInvariant();
+                if (!await zoneRepository.ExistsByCodeAsync(orchard.Id, candidate, ct))
+                {
+                    allocatedCode = candidate;
+                    break;
+                }
+            }
+
+            if (allocatedCode is null)
+            {
+                return Result.Failure<ZoneDto>(ZoneErrors.ZoneCodeAllocationFailed);
+            }
+
+            normalizedCode = allocatedCode;
         }
 
         if (!GeoJsonPolygonParser.TryParse(request.ZonePolygon, out var polygon))
@@ -58,7 +86,7 @@ internal sealed class CreateZoneCommandHandler(
             return Result.Failure<ZoneDto>(overlapResult.Error);
         }
 
-        var zone = Zone.Create(orchard.Id, request.ZoneCode, request.ZoneName, polygon);
+        var zone = Zone.Create(orchard.Id, normalizedCode, request.ZoneName, polygon);
         await zoneRepository.AddAsync(zone, ct);
 
         var newValues = JsonSerializer.Serialize(new

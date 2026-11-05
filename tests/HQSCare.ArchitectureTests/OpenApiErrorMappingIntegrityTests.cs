@@ -1434,6 +1434,39 @@ public class OpenApiErrorMappingIntegrityTests
                 ]
             }
         },
+        ["Orchards_GetAllZones"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(OrchardsController),
+            ActionMethodName = nameof(OrchardsController.GetAllZonesAsync),
+            OperationId = "Orchards_GetAllZones",
+            HasRequestBody = false,
+            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Zone.OrchardId.Required", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode")
+                ],
+                [409] =
+                [
+                    ("Zone.MapReadLimitExceeded", "errorCode")
+                ]
+            }
+        },
         ["Orchards_GetZone"] = new ExpectedOperationSpec
         {
             ControllerType = typeof(OrchardsController),
@@ -1506,6 +1539,7 @@ public class OpenApiErrorMappingIntegrityTests
                 [
                     ("Zone.OrchardBoundaryRequired", "errorCode"),
                     ("Zone.ZoneCodeAlreadyExists", "errorCode"),
+                    ("Zone.ZoneCodeAllocationFailed", "errorCode"),
                     ("Zone.OverlapsWithExistingZone", "errorCode"),
                     ("Common.ConcurrencyConflict", "errorCode")
                 ],
@@ -2514,7 +2548,7 @@ public class OpenApiErrorMappingIntegrityTests
     {
         var registry = OpenApiErrorMappingRegistry.Instance;
 
-        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(63), "The reviewed oracle must contain exactly 63 operations.");
+        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(64), "The reviewed oracle must contain exactly 64 operations.");
         Assert.That(registry.Mappings, Has.Count.EqualTo(_authoritativeExpectedErrorMatrix.Count),
             "Registry operation count must match the reviewed oracle.");
 

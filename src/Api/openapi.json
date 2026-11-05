@@ -5860,7 +5860,7 @@
             "x-applied-profiles": [ ]
           },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: A concurrency conflict occurred.\n- `Zone.OrchardBoundaryRequired` (location: `errorCode`): Orchard boundary is required before configuring zones. Conditions: The member orchard must have a configured boundary before zones can be created or updated.\n- `Zone.OverlapsWithExistingZone` (location: `errorCode`): Zone polygon overlaps with an existing zone. Conditions: The zone polygon overlaps with an existing zone in the member orchard.\n- `Zone.ZoneCodeAlreadyExists` (location: `errorCode`): Zone code already exists in the orchard. Conditions: A zone with the specified code already exists in this orchard.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: A concurrency conflict occurred.\n- `Zone.OrchardBoundaryRequired` (location: `errorCode`): Orchard boundary is required before configuring zones. Conditions: The member orchard must have a configured boundary before zones can be created or updated.\n- `Zone.OverlapsWithExistingZone` (location: `errorCode`): Zone polygon overlaps with an existing zone. Conditions: The zone polygon overlaps with an existing zone in the member orchard.\n- `Zone.ZoneCodeAllocationFailed` (location: `errorCode`): Unable to allocate a unique server-generated zone code within the bounded attempt limit. Conditions: Unable to allocate a unique zone code after the maximum number of attempts.\n- `Zone.ZoneCodeAlreadyExists` (location: `errorCode`): Zone code already exists in the orchard. Conditions: A zone with the specified code already exists in this orchard.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5886,6 +5886,12 @@
                 "location": "errorCode",
                 "source": "operation",
                 "conditions": "The zone polygon overlaps with an existing zone in the member orchard."
+              },
+              {
+                "code": "Zone.ZoneCodeAllocationFailed",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Unable to allocate a unique zone code after the maximum number of attempts."
               },
               {
                 "code": "Zone.ZoneCodeAlreadyExists",
@@ -5918,6 +5924,155 @@
             "x-applied-profiles": [
               "common-content-negotiation"
             ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/orchards/{orchardId}/zones/all": {
+      "get": {
+        "tags": [
+          "Orchards"
+        ],
+        "operationId": "Orchards_GetAllZones",
+        "parameters": [
+          {
+            "name": "orchardId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZoneMapListDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `Zone.OrchardId.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The orchard ID is Guid.Empty.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "Zone.OrchardId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The orchard ID is Guid.Empty."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `MemberOrchard.NotFound` (location: `errorCode`): The member orchard was not found. Conditions: The member orchard was not found or does not belong to the authenticated owner.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "MemberOrchard.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The member orchard was not found or does not belong to the authenticated owner."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Zone.MapReadLimitExceeded` (location: `errorCode`): Zone map read exceeds the configured resource budget for complete orchard zone loading. Conditions: The orchard zone dataset exceeds the maximum limit allowed for a complete map read.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Zone.MapReadLimitExceeded",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The orchard zone dataset exceeds the maximum limit allowed for a complete map read."
+              }
+            ],
+            "x-applied-profiles": [ ]
           }
         },
         "security": [
@@ -13288,14 +13443,16 @@
       },
       "CreateZoneRequest": {
         "required": [
-          "zoneCode",
           "zoneName",
           "zonePolygon"
         ],
         "type": "object",
         "properties": {
           "zoneCode": {
-            "type": "string"
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "zoneName": {
             "type": "string"
@@ -16565,6 +16722,20 @@
             "type": "string"
           }
         }
+      },
+      "ZoneMapListDto": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ZoneDto"
+            }
+          }
+        }
       }
     },
     "securitySchemes": {
@@ -19442,6 +19613,24 @@
         "description": "Cannot delete zone that has associated history records.",
         "conditions": "Attempting to delete a zone that has associated records in crop seasons, care tasks, findings, delivery lots, inspection results, revenue transactions, harvest records, operational expenses, or change history.",
         "distinctions": "Enforces business rule GBR-13 and UC-034 alt flow 1.2 history preservation."
+      },
+      "Zone.ZoneCodeAllocationFailed": {
+        "code": "Zone.ZoneCodeAllocationFailed",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "Unable to allocate a unique server-generated zone code within the bounded attempt limit.",
+        "conditions": "All bounded automatic zone code generation attempts collided with existing zone codes in the same member orchard.",
+        "distinctions": "Distinct from Zone.ZoneCodeAlreadyExists which applies when a client-supplied manual zone code collides or a concurrent unique constraint violation occurs."
+      },
+      "Zone.MapReadLimitExceeded": {
+        "code": "Zone.MapReadLimitExceeded",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "Zone map read exceeds the configured resource budget for complete orchard zone loading.",
+        "conditions": "The total number of zones, polygon vertices, or serialized payload size in the member orchard exceeds the defensive map read budget.",
+        "distinctions": "Enforces bounded resource consumption for complete zone map reads per Issue #27."
       },
       "Zone.NotFound": {
         "code": "Zone.NotFound",

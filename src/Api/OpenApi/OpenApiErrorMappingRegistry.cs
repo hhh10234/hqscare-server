@@ -966,6 +966,31 @@ public sealed class OpenApiErrorMappingRegistry
                     "The member orchard was not found or does not belong to the authenticated owner.");
             });
 
+        // 14b. Orchards_GetAllZones
+        ForAction<OrchardsController>(
+            nameof(OrchardsController.GetAllZonesAsync),
+            expectedOperationId: "Orchards_GetAllZones",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    ZoneValidationCodes.OrchardIdRequired);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    MemberOrchardErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The member orchard was not found or does not belong to the authenticated owner.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    ZoneErrors.MapReadLimitExceeded.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The orchard zone dataset exceeds the maximum limit allowed for a complete map read.");
+            });
+
         // 15. Orchards_GetZone
         ForAction<OrchardsController>(
             nameof(OrchardsController.GetZoneAsync),
@@ -1034,6 +1059,11 @@ public sealed class OpenApiErrorMappingRegistry
                     ZoneErrors.ZoneCodeAlreadyExists.Code,
                     ErrorPayloadLocation.ErrorCode,
                     "A zone with the specified code already exists in this orchard.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    ZoneErrors.ZoneCodeAllocationFailed.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Unable to allocate a unique zone code after the maximum number of attempts.");
                 mapping.AddOperationError(
                     StatusCodes.Status409Conflict,
                     ZoneErrors.OverlapsWithExistingZone.Code,

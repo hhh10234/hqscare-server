@@ -1312,7 +1312,496 @@ public sealed class OpenApiErrorMappingRegistry
                     "The authenticated Orchard Owner has no member orchard assigned.");
             });
 
-        // 22. OrchardMap_Search (UC-042)
+        // 22. PlantingRows_GetRows
+        ForAction<PlantingRowsController>(
+            nameof(PlantingRowsController.GetRowsAsync),
+            expectedOperationId: "PlantingRows_GetRows",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-query");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    PlantingRowValidationCodes.OrchardIdRequired,
+                    PlantingRowValidationCodes.ZoneIdRequired,
+                    CommonValidationCodes.PageNumberOutOfRange,
+                    CommonValidationCodes.PageSizeOutOfRange);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    MemberOrchardErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The member orchard was not found or does not belong to the authenticated owner.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    ZoneErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The zone was not found or does not belong to the orchard.");
+            });
+
+        // 23. PlantingRows_GetRow
+        ForAction<PlantingRowsController>(
+            nameof(PlantingRowsController.GetRowAsync),
+            expectedOperationId: "PlantingRows_GetRow",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    PlantingRowValidationCodes.OrchardIdRequired,
+                    PlantingRowValidationCodes.ZoneIdRequired,
+                    PlantingRowValidationCodes.RowIdRequired);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    MemberOrchardErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The member orchard was not found or does not belong to the authenticated owner.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    ZoneErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The zone was not found or does not belong to the orchard.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    PlantingRowErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The planting row was not found or does not belong to the zone.");
+            });
+
+        // 24. PlantingRows_CreateRow
+        ForAction<PlantingRowsController>(
+            nameof(PlantingRowsController.CreateRowAsync),
+            expectedOperationId: "PlantingRows_CreateRow",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    PlantingRowValidationCodes.OrchardIdRequired,
+                    PlantingRowValidationCodes.ZoneIdRequired,
+                    PlantingRowValidationCodes.RowCodeRequired,
+                    PlantingRowValidationCodes.RowCodeTooLong,
+                    PlantingRowValidationCodes.RowNameRequired,
+                    PlantingRowValidationCodes.RowNameTooLong,
+                    PlantingRowValidationCodes.RowLineGeometryRequired,
+                    PlantingRowValidationCodes.RowLineGeometryInvalidFormat);
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest,
+                    PlantingRowErrors.InvalidGeometry.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The planting row geometry is invalid or empty.");
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest,
+                    PlantingRowErrors.NotWithinZonePolygon.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The planting row is not within the zone polygon.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    MemberOrchardErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The member orchard was not found or does not belong to the authenticated owner.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    ZoneErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The zone was not found or does not belong to the orchard.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    PlantingRowErrors.RowCodeAlreadyExists.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "A planting row with this row code already exists in the zone.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    CommonErrors.ConcurrencyConflict.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "A concurrency conflict occurred.");
+            });
+
+        // 25. PlantingRows_UpdateRow
+        ForAction<PlantingRowsController>(
+            nameof(PlantingRowsController.UpdateRowAsync),
+            expectedOperationId: "PlantingRows_UpdateRow",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    PlantingRowValidationCodes.OrchardIdRequired,
+                    PlantingRowValidationCodes.ZoneIdRequired,
+                    PlantingRowValidationCodes.RowIdRequired,
+                    PlantingRowValidationCodes.RowNameRequired,
+                    PlantingRowValidationCodes.RowNameTooLong,
+                    PlantingRowValidationCodes.RowLineGeometryRequired,
+                    PlantingRowValidationCodes.RowLineGeometryInvalidFormat,
+                    PlantingRowValidationCodes.RowVersionRequired,
+                    PlantingRowValidationCodes.RowVersionInvalidFormat);
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest,
+                    PlantingRowErrors.InvalidGeometry.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The planting row geometry is invalid or empty.");
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest,
+                    PlantingRowErrors.NotWithinZonePolygon.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The planting row is not within the zone polygon.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    MemberOrchardErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The member orchard was not found or does not belong to the authenticated owner.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    ZoneErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The zone was not found or does not belong to the orchard.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    PlantingRowErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The planting row was not found or does not belong to the zone.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    CommonErrors.ConcurrencyConflict.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "A concurrency conflict occurred.");
+                mapping.AddOperationError(
+                    StatusCodes.Status500InternalServerError,
+                    PlantingRowErrors.DistanceCalculationFailed.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Geodetic distance calculation failed due to resource or time limit exhaustion.");
+            });
+
+        // 26. PlantingRows_DeleteRow
+        ForAction<PlantingRowsController>(
+            nameof(PlantingRowsController.DeleteRowAsync),
+            expectedOperationId: "PlantingRows_DeleteRow",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-query");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    PlantingRowValidationCodes.OrchardIdRequired,
+                    PlantingRowValidationCodes.ZoneIdRequired,
+                    PlantingRowValidationCodes.RowIdRequired,
+                    PlantingRowValidationCodes.RowVersionRequired,
+                    PlantingRowValidationCodes.RowVersionInvalidFormat);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    MemberOrchardErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The member orchard was not found or does not belong to the authenticated owner.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    ZoneErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The zone was not found or does not belong to the orchard.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    PlantingRowErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The planting row was not found or does not belong to the zone.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    PlantingRowErrors.CannotDeleteWithPositions.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Cannot delete a planting row that contains plant positions.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    PlantingRowErrors.CannotDeleteWithHistory.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Cannot delete a planting row that has associated historical records.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    CommonErrors.ConcurrencyConflict.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "A concurrency conflict occurred.");
+            });
+
+        // 27. PlantPositions_PreviewPositions
+        ForAction<PlantPositionsController>(
+            nameof(PlantPositionsController.PreviewPositionsAsync),
+            expectedOperationId: "PlantPositions_PreviewPositions",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    PlantPositionValidationCodes.OrchardIdRequired,
+                    PlantPositionValidationCodes.ZoneIdRequired,
+                    PlantPositionValidationCodes.RowIdRequired,
+                    PlantPositionValidationCodes.ModeInvalid,
+                    PlantPositionValidationCodes.CountPositiveRequired,
+                    PlantPositionValidationCodes.CountOutOfRange,
+                    PlantPositionValidationCodes.PositionCodeOverflow,
+                    PlantPositionValidationCodes.AppendRequiresExistingPositions);
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest,
+                    PlantPositionErrors.NotWithinZonePolygon.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The plant position coordinates must be within the zone polygon.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    MemberOrchardErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The member orchard was not found or does not belong to the authenticated owner.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    ZoneErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The zone was not found or does not belong to the orchard.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    PlantingRowErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The planting row was not found or does not belong to the zone.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    MemberOrchardErrors.OrchardInactive.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The member orchard is inactive; its operational data cannot be changed.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    PlantPositionErrors.CannotRegenerateWithPlants.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Cannot regenerate positions for a planting row that already has plants.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    PlantPositionErrors.ResourceBudgetExceeded.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The requested operation exceeds the resource budget limit.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    PlantPositionErrors.RowLengthExhausted.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The planting row length is exhausted and cannot accommodate additional positions.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    PlantPositionErrors.ReductionNotSupported.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Reducing the number of plant positions on a row is not supported.");
+            });
+
+        // 28. PlantPositions_ConfigurePositions
+        ForAction<PlantPositionsController>(
+            nameof(PlantPositionsController.ConfigurePositionsAsync),
+            expectedOperationId: "PlantPositions_ConfigurePositions",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    PlantPositionValidationCodes.OrchardIdRequired,
+                    PlantPositionValidationCodes.ZoneIdRequired,
+                    PlantPositionValidationCodes.RowIdRequired,
+                    PlantPositionValidationCodes.ModeInvalid,
+                    PlantPositionValidationCodes.CountPositiveRequired,
+                    PlantPositionValidationCodes.CountOutOfRange,
+                    PlantPositionValidationCodes.PositionCodeOverflow,
+                    PlantPositionValidationCodes.LayoutSnapshotTokenRequired,
+                    PlantPositionValidationCodes.LayoutSnapshotTokenInvalidFormat,
+                    PlantPositionValidationCodes.AppendRequiresExistingPositions);
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest,
+                    PlantPositionErrors.NotWithinZonePolygon.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The plant position coordinates must be within the zone polygon.");
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest,
+                    PlantPositionErrors.AppendRequiresExistingPositions.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Append mode requires existing positions on the planting row.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    MemberOrchardErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The member orchard was not found or does not belong to the authenticated owner.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    ZoneErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The zone was not found or does not belong to the orchard.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    PlantingRowErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The planting row was not found or does not belong to the zone.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    MemberOrchardErrors.OrchardInactive.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The member orchard is inactive; its operational data cannot be changed.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    PlantPositionErrors.CannotRegenerateWithPlants.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Cannot regenerate positions for a planting row that already has plants.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    PlantPositionErrors.ResourceBudgetExceeded.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The requested operation exceeds the resource budget limit.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    PlantPositionErrors.LayoutStale.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The layout snapshot is stale due to concurrent modifications.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    PlantPositionErrors.RowLengthExhausted.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The planting row length is exhausted and cannot accommodate additional positions.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    PlantPositionErrors.ReductionNotSupported.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Reducing the number of plant positions on a row is not supported.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    CommonErrors.ConcurrencyConflict.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "A concurrency conflict occurred.");
+            });
+
+        // 29. PlantPositions_CorrectPositionCoordinates
+        ForAction<PlantPositionsController>(
+            nameof(PlantPositionsController.CorrectPositionCoordinatesAsync),
+            expectedOperationId: "PlantPositions_CorrectPositionCoordinates",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    PlantPositionValidationCodes.OrchardIdRequired,
+                    PlantPositionValidationCodes.ZoneIdRequired,
+                    PlantPositionValidationCodes.RowIdRequired,
+                    PlantPositionValidationCodes.PositionIdRequired,
+                    PlantPositionValidationCodes.CoordinatesRequired,
+                    PlantPositionValidationCodes.CoordinatesInvalidFormat,
+                    PlantPositionValidationCodes.CoordinatesLongitudeOutOfRange,
+                    PlantPositionValidationCodes.CoordinatesLatitudeOutOfRange,
+                    PlantPositionValidationCodes.RowVersionRequired,
+                    PlantPositionValidationCodes.RowVersionInvalidFormat);
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest,
+                    PlantPositionErrors.NotWithinZonePolygon.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The plant position coordinates must be within the zone polygon.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    MemberOrchardErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The member orchard was not found or does not belong to the authenticated owner.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    ZoneErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The zone was not found or does not belong to the orchard.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    PlantingRowErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The planting row was not found or does not belong to the zone.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    PlantPositionErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The plant position was not found.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    MemberOrchardErrors.OrchardInactive.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The member orchard is inactive; its operational data cannot be changed.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    PlantPositionErrors.ConcurrencyConflict.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The plant position has been modified by another operation.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    CommonErrors.ConcurrencyConflict.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "A concurrency conflict occurred.");
+            });
+
+        // 30. PlantPositions_GetPositions
+        ForAction<PlantPositionsController>(
+            nameof(PlantPositionsController.GetPositionsAsync),
+            expectedOperationId: "PlantPositions_GetPositions",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-query");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    PlantPositionValidationCodes.OrchardIdRequired,
+                    PlantPositionValidationCodes.ZoneIdRequired,
+                    PlantPositionValidationCodes.RowIdRequired);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    MemberOrchardErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The member orchard was not found or does not belong to the authenticated owner.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    ZoneErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The zone was not found or does not belong to the orchard.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    PlantingRowErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The planting row was not found or does not belong to the zone.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    PlantPositionErrors.ResourceBudgetExceeded.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The requested operation exceeds the resource budget limit.");
+            });
+
+        // 31. OrchardMap_Search (UC-042)
         ForAction<OrchardMapController>(
             nameof(OrchardMapController.SearchAsync),
             expectedOperationId: "OrchardMap_Search",
@@ -1336,7 +1825,7 @@ public sealed class OpenApiErrorMappingRegistry
                     "The authenticated Orchard Owner has no member orchard assigned.");
             });
 
-        // 23. Plants_GetById (UC-043)
+        // 32. Plants_GetById (UC-043)
         ForAction<PlantsController>(
             nameof(PlantsController.GetByIdAsync),
             expectedOperationId: "Plants_GetById",
@@ -1357,7 +1846,7 @@ public sealed class OpenApiErrorMappingRegistry
                     "The plant does not exist or does not belong to the authenticated owner's orchard.");
             });
 
-        // 24. Plants_GetPositionHistory (UC-043)
+        // 33. Plants_GetPositionHistory (UC-043)
         ForAction<PlantsController>(
             nameof(PlantsController.GetPositionHistoryAsync),
             expectedOperationId: "Plants_GetPositionHistory",

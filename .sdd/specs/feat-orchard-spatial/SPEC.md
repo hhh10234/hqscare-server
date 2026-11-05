@@ -1,12 +1,14 @@
 # SPEC — Phân cấp Không gian Vườn & Số hóa Cây trồng (Orchard Spatial Hierarchy & Plant Digitization)
 
-> Version: 1.7.0 | Owner: Writer hồ sơ được chỉ định | Ngày: 2026-11-02 (§14 — UC-043 View Plant Details and History)  
-> Status: **APPROVED** — Đã được Navigator phê duyệt tại Duyệt Navigator ngày 2026-10-22 (`BE-domain-batch2-topology-acceptance-2026-10-22.md`) cho phạm vi Domain & Persistence Batch 2, cập nhật delta kỹ thuật Issue 24 ngày 2026-10-23 (`BE-domain-batch2-issue24-proposal-acceptance-2026-10-23.md`); chưa commit do chính sách cấm Git trong phiên.
+> Version: 1.8.0 | Owner: Writer hồ sơ được chỉ định | Ngày: 2026-11-05 (gộp `develop` vào nhánh UC-039–043: §13 UC-036 giữ nguyên, UC-042 → §14, UC-043 → §15)  
+> Status: **APPROVED (Batch 2, UC-039, UC-040, UC-041; Mục 13 UC-036 thiết kế đã duyệt, chốt chính sách không hỗ trợ giảm số lượng N < M)** — Phạm vi Batch 2 đã duyệt Navigator 2026-10-22, UC-039/040/041 đã duyệt; Mục 13 UC-036 đã được Navigator phê duyệt thiết kế ngày 2026-11-05 với chính sách toàn cục không hỗ trợ giảm số lượng ($N < M$, 409 `PlantPosition.ReductionNotSupported`), không hard-delete, không migration; mở triển khai có giới hạn. UC-042 (§14) và UC-043 (§15) đã triển khai theo quyết định của người phụ trách UC-039–043, chờ reviewer của nhóm xác nhận khi review PR.
 
 ## Lịch sử sửa đổi
 
 | Phiên bản | Ngày | Người sửa / Vai trò | Căn cứ duyệt & Nội dung thay đổi |
 | --- | --- | --- | --- |
+| 1.8.0 | 2026-11-05 | Người phụ trách UC-039–043 (duong0701) | Gộp `develop` (UC-035, UC-036) vào nhánh `feat/uc40-record-plant-replacement`: hai nhánh cùng thêm mục 13. Giữ **Mục 13 = UC-036** của `develop` (đã được Navigator duyệt thiết kế); đánh số lại mục của nhánh này: UC-042 **Mục 13 → Mục 14**, UC-043 **Mục 14 → Mục 15** (kể cả mục con và tham chiếu chéo trong §10–§12, Mục 8 và `API-CHANGELOG.md`). Các dòng lịch sử 1.6.0 và 1.7.0 giữ nguyên số mục cũ. Không đổi nội dung đặc tả nào khác. |
+| 1.6.0-draft | 2026-11-05 | Writer hồ sơ được chỉ định | Quyết định kỹ thuật của Navigator ngày 2026-11-05 (Duyệt Navigator plan 2026-11-05, prompt `UC-036-resume-spec-draft-2026-11-05.md`): Bổ sung **Mục 13** (EARS, hợp đồng API cho preview/generate/append/correction, thuật toán phân bổ hình học tất định, `LayoutSnapshotToken` cho optimistic concurrency, chính sách tái tạo inplace bảo toàn danh tính và history guard, tiêu chí nghiệm thu và test); cập nhật ghi chú đầu Mục 8 cho UC-036. Không sửa Domain/Persistence đã duyệt, không migration, không thêm package. |
 | 1.7.0 | 2026-11-02 | Người phụ trách UC-039–043 (duong0701) | Người phụ trách duyệt plan `2026-11-02-uc43-view-plant-details-history` và các quyết định thiết kế ngày 2026-11-02: triển khai UC-043 View Plant Details and History (chỉ đọc) ở tầng Application/API. Bổ sung **Mục 14** (EARS, hợp đồng `GET /api/plants/{id}` và `GET /api/plants/positions/{positionId}/history`, nguồn lịch sử trạng thái, phạm vi lịch sử liên kết, giới hạn mỗi danh sách, tiêu chí nghiệm thu và test, độ lệch so với thiết kế); cập nhật ghi chú đầu Mục 8; đánh dấu các mục còn mở đã đóng ở §10.8, §11.9, §12.7, §13.8. Không sửa Domain/Persistence đã duyệt, không migration, không thêm NuGet, không mã lỗi mới. |
 | 1.6.0 | 2026-10-31 | Người phụ trách UC-039–043 (duong0701) | Người phụ trách duyệt plan `2026-10-31-uc42-search-locate-orchard-objects` và các quyết định thiết kế ngày 2026-10-31: triển khai UC-042 Search and Locate Orchard Objects (chỉ đọc) ở tầng Application/API. Bổ sung **Mục 13** (EARS, hợp đồng `GET /api/orchardmap/search`, cách khớp từ khoá không phân biệt dấu bằng collation ép trong truy vấn, tiêu chí áp dụng theo loại, giới hạn mỗi loại, tiêu chí nghiệm thu và test, độ lệch so với thiết kế); cập nhật ghi chú đầu Mục 8. Không sửa Domain/Persistence đã duyệt, không migration, không thêm NuGet. |
 | 1.5.0 | 2026-10-31 | Người phụ trách UC-039–043 (duong0701) | Review lần 2 của PR #13; người phụ trách chốt hướng sửa ngày 2026-10-30 (plan `2026-10-30-uc40-fix-review-p2`): UC-039 và UC-040 xác nhận task đang mở bằng **phiên bản** của toàn bộ tập task (`confirmedOpenTasksVersion`, SHA-256 tính trong SQL) thay cho danh sách id tối đa 500 phần tử (cây có hơn 500 task không xác nhận được); 409 `Plant.OpenTasksNotConfirmed` thêm `openTaskCount`, `openTasksVersion`; mã `Plant.ConfirmedOpenTaskIds.TooLong` → `Plant.ConfirmedOpenTasksVersion.TooLong`. `reason` của UC-040 không còn `required` trong OpenAPI; `currentPlantId` vẫn `required` (FE luôn gửi). Sửa §10.3, §10.4, §10.5, §10.6, §10.8, §11.3, §11.4, §11.5, §11.7. Không sửa Domain/Persistence đã duyệt, không migration. |
@@ -209,10 +211,9 @@
 > **Mục 10**. **Cập nhật 2026-10-30 (v1.2.0):** **UC-040 Record Plant Replacement** cũng đã triển khai ở tầng Application/API —
 > xem **Mục 11**. **Cập nhật 2026-10-30 (v1.4.0):** **UC-041 Explore Orchard Map** đã triển khai ở tầng Application/API (truy vấn
 > bản đồ GeoJSON, chỉ đọc) — xem **Mục 12**; gạch đầu dòng "KHÔNG xây dựng truy vấn GeoJSON bản đồ" dưới đây không còn áp dụng cho
-> UC-041. **Cập nhật 2026-10-31 (v1.6.0):** **UC-042 Search and Locate Orchard Objects** đã triển khai ở tầng Application/API (tìm kiếm
-> chỉ đọc, kết quả kèm GeoJSON) — xem **Mục 13**. **Cập nhật 2026-11-02 (v1.7.0):** **UC-043 View Plant Details and History** đã triển khai
-> ở tầng Application/API (chi tiết và lịch sử cây, chỉ đọc) — xem **Mục 14**. UC-033–038 và UC-044 vẫn ngoài phạm vi cho tới khi có mục bổ
-> sung tương ứng.
+> UC-041. **Cập nhật 2026-11-05 (v1.6.0-draft):** **UC-036 Configure Plant Positions** được đặc tả tầng Application/API dạng DRAFT tại
+> **Mục 13** (đang chờ Navigator duyệt); các gạch đầu dòng liên quan tới thuật toán nội suy toạ độ và Command/Query/API của UC-036
+> dưới đây được thay thế bởi Mục 13 khi mục này được phê duyệt chính thức. **Cập nhật 2026-10-31 (v1.6.0):** **UC-042 Search and Locate Orchard Objects** đã triển khai ở tầng Application/API (tìm kiếm chỉ đọc, kết quả kèm GeoJSON) — xem **Mục 14**. **Cập nhật 2026-11-02 (v1.7.0):** **UC-043 View Plant Details and History** đã triển khai ở tầng Application/API (chi tiết và lịch sử cây, chỉ đọc) — xem **Mục 15**. UC-033–035, UC-037–038 và UC-044 vẫn ngoài phạm vi cho tới khi có mục bổ sung tương ứng.
 
 - KHÔNG tạo REST API Controllers, Endpoints hay Route HTTP cho phân hệ không gian vườn trong Đợt 2 — Lý do: Đợt 2 chỉ tập trung phạm vi cốt lõi Domain Model & Persistence (theo Mục 5.2 kế hoạch tổng thể); các API sẽ được xây dựng theo Feature SPEC độc lập tiếp theo.
 - KHÔNG khai báo Command / Query MediatR, DTOs hay AutoMapper cho `UC-033` đến `UC-044` trong Đợt 2 — Lý do: Hoãn (deferred) cho tầng Application của các đợt phát triển tính năng use case.
@@ -398,7 +399,7 @@ Không có migration mới (bảng `ChangeHistories` và cột của `Plants` đ
 - ~~Cho UC-040/043: `PlantRepository.GetHistoryByPositionIdAsync` chỉ sắp theo `StatusEffectiveDate` — trùng ngày khi thay cây
   nên thứ tự không xác định; cần tiêu chí sắp xếp ổn định.~~ **Đã đóng ở v1.2.0** — xem §11.6.
 - Lịch sử thu hoạch theo từng cây (UC-043) chưa liên kết được: `HarvestRecord` chỉ gắn Zone + mùa vụ.
-- **Cập nhật 1.7.0 (§14):** DTO chi tiết cây đã trả `rowVersion`; việc nhận lại ở request UC-039/040 làm cùng UC-038 (§14.8). Thu hoạch
+- **Cập nhật 1.7.0 (§15):** DTO chi tiết cây đã trả `rowVersion`; việc nhận lại ở request UC-039/040 làm cùng UC-038 (§15.8). Thu hoạch
   theo cây vẫn không có — UC-043 trả `harvestHistoryAvailable = false`.
 
 ## 11. Bổ sung tầng Application/API — UC-040 Record Plant Replacement (v1.2.0, 2026-10-30)
@@ -549,7 +550,7 @@ Không có migration mới.
 
 - `rowVersion` chưa nhận từ client; `currentPlantId` thay thế trong khi cây chỉ đổi trạng thái một lần — xem điều kiện cần giữ ở §10.8
   (sửa đổi 1.3.0; bản 1.2.0 coi đây là rủi ro thấp — sai với tình huống hai tab).
-- Header `Location` trỏ `/api/plants/{id}`; endpoint GET tương ứng chưa có cho tới UC-043. **Đã đóng ở 1.7.0** — `Plants_GetById` (§14.4).
+- Header `Location` trỏ `/api/plants/{id}`; endpoint GET tương ứng chưa có cho tới UC-043. **Đã đóng ở 1.7.0** — `Plants_GetById` (§15.4).
 
 ---
 
@@ -654,7 +655,7 @@ Không có migration, không cache (ADR-012: chỉ báo phụ thuộc "hôm nay"
 4. **Không làm `GetMapObjectQuery` (alt 3.1 "Inspect a map object")**: thông tin Zone/Luống/Vị trí/cây hiện tại và số chỉ báo đã có trong
    payload bản đồ; "related records such as plant details" là UC-043 (`GET /api/plants/{id}`); danh sách Finding/task theo Zone thuộc các
    màn hình FE-04 của thành viên khác. Diagram sẽ cập nhật theo code. **Cập nhật 1.7.0:** chi tiết cây qua `Plants_GetById`, vị trí không
-   còn cây `Active` qua `Plants_GetPositionHistory` (§14).
+   còn cây `Active` qua `Plants_GetPositionHistory` (§15).
 
 ### 12.8 Còn mở / việc tiếp theo
 
@@ -665,13 +666,613 @@ Không có migration, không cache (ADR-012: chỉ báo phụ thuộc "hôm nay"
 
 ---
 
-## 13. Bổ sung tầng Application/API — UC-042 Search and Locate Orchard Objects (v1.6.0, 2026-10-31)
+## 13. Bổ sung tầng Application/API — UC-036 Configure Plant Positions (v1.6.0-approved-design, 2026-11-05)
+
+> Trạng thái mục này: **APPROVED thiết kế** theo Duyệt Navigator 2026-11-05 (Issue #24, task `T-20261105-plant-position-configuration`).
+> Thiết kế tuân thủ các quyết định kỹ thuật có giới hạn của Navigator ngày 2026-11-05 (Duyệt Navigator plan 2026-11-05,
+> snapshot trước quyết định: plan `3d5c2d7157af4c90b17aa7dfba12cfd897b7ca0ad110ce9ae17399e5e99aabc7`,
+> SPEC `0cd758f1a690d0e31765b0a4a27154358f3f162d799ad18a906e6014d30a644d`).
+> Chốt chính sách toàn cục: Không hỗ trợ giảm số lượng vị trí ($N < M$) ở mọi trạng thái (kể cả có hay không có lịch sử), từ chối với `409 Conflict` (`PlantPosition.ReductionNotSupported`). Không hard-delete, không soft-delete, không migration.
+
+### 13.1 Bối cảnh & Mục tiêu
+
+- UC-036 (Report-3 mục II.1.36, màn hình 5.1.2; tài liệu nghiệp vụ F05:47–48; sequence diagram "Sq - Configure Plant Positions")
+  cho phép Chủ vườn (`OrchardOwner`) cấu hình toạ độ không gian cho các vị trí trồng cây (`PlantPosition`) trên từng luống cây (`PlantingRow`)
+  thuộc phân khu (`Zone`).
+- Phân hệ hỗ trợ 4 nghiệp vụ chính:
+  1. **Xem trước cấu hình toạ độ (Preview Layout):** Tính toán toạ độ ứng viên tự động dọc theo đường luống (`Generate`) hoặc phần đuôi còn lại (`Append`) mà không ghi nhận thay đổi vào cơ sở dữ liệu.
+  2. **Thực thi cấu hình toạ độ (Commit Layout):** Lưu trữ kết quả phân bổ sau khi người dùng đã xem và xác nhận trực quan trên bản đồ, được bảo vệ bằng token kiểm tra tính tươi mới (optimistic freshness digest).
+  3. **Hiệu chỉnh thủ công (Manual Correction):** Điều chỉnh toạ độ thực tế của một vị trí trồng cây đơn lẻ trong phạm vi phân khu.
+  4. **Truy vấn danh sách vị trí (List Positions):** Liệt kê các vị trí hiện có trên luống cây theo thứ tự mã vị trí tăng dần.
+- Thiết kế chuẩn hoá theo mô hình 2 pha (Preview $\rightarrow$ Confirm/Commit) nhằm bảo đảm trải nghiệm bản đồ nhất quán và ngăn chặn sai lệch cấu hình ngoài ý muốn.
+
+### 13.2 Actor, Xác thực & Phân quyền
+
+- **Actor hợp lệ:** Duy nhất **Chủ vườn (`OrchardOwner`)** sở hữu vườn chứa luống cây.
+- **Xác thực:** Bắt buộc JWT Bearer Token hợp lệ. Thiếu hoặc token không hợp lệ trả về `401 Unauthorized` theo chuẩn RFC 9457 (ADR-003, ADR-018).
+- **Phân quyền vai trò:** Yêu cầu vai trò `OrchardOwner`. Các vai trò khác (kể cả `CooperativeRepresentative` hay `SystemAdmin`) bị từ chối với `403 Forbidden` (`ApiErrorCodes.Forbidden` - `"Auth.Forbidden"`, ADR-011, ADR-017, xử lý bởi `ProblemDetailsAuthorizationMiddlewareResultHandler`).
+- **Cô lập dữ liệu & Chống rò rỉ tài nguyên (ADR-008, ADR-014, GBR-04, GBR-34):**
+  - Danh tính người gọi được trích xuất duy nhất từ `ICurrentUser.Id`.
+  - Phân cấp đối tượng được kiểm tra tuần tự từ gốc:
+    1. Vườn: `MemberOrchard` thoả mãn `Id == orchardId && OwnerId == currentUser.Id`. Nếu không tìm thấy $\rightarrow$ trả về `404 Not Found` (`MemberOrchard.NotFoundForOwner`).
+    2. Phân khu: `Zone` thoả mãn `Id == zoneId && MemberOrchardId == orchard.Id`. Nếu không tìm thấy $\rightarrow$ trả về `404 Not Found` (`Zone.NotFound`).
+    3. Luống: `PlantingRow` thoả mãn `Id == rowId && ZoneId == zone.Id`. Nếu không tìm thấy $\rightarrow$ trả về `404 Not Found` (`PlantingRow.NotFound`).
+    4. Vị trí: `PlantPosition` thoả mãn `Id == positionId && PlantingRowId == row.Id`. Nếu không tìm thấy $\rightarrow$ trả về `404 Not Found` (`PlantPosition.NotFound`).
+  - **Quy tắc bảo mật tuyệt đối:** Trường hợp tài nguyên thuộc sở hữu của chủ vườn khác hoặc không tồn tại trong hệ thống, API **luôn trả về 404 Not Found**, tuyệt đối không trả về 403 Forbidden để ngăn ngừa tấn công thăm dò và liệt kê ID tài nguyên (resource enumeration).
+- **Bảo vệ trạng thái vườn:** Nếu vườn ở trạng thái `Inactive`, mọi thao tác ghi/cấu hình bị từ chối với `409 Conflict` (`MemberOrchard.OrchardInactive`). Thao tác đọc (`GET`, `POST .../preview`) vẫn được phép phục vụ tra cứu/xem trước.
+
+### 13.3 Yêu cầu chức năng theo cú pháp EARS
+
+- **Yêu cầu phổ quát (Ubiquitous):**
+  - `UBIQ-36-01`: Hệ thống PHẢI lưu trữ toạ độ vị trí cây trồng (`PlantPosition.Coordinates`) dưới dạng hình học điểm WGS84 (Point SRID 4326) gắn liền với luống cây và phân khu xác định.
+  - `UBIQ-36-02`: Hệ thống PHẢI đảm bảo toạ độ của mọi vị trí cây trồng luôn nằm hoàn toàn bên trong ranh giới đa giác của phân khu sở tại (`zonePolygon.Covers(point) == true`).
+  - `UBIQ-36-03`: Hệ thống PHẢI thực thi mọi thao tác thay đổi cấu hình vị trí cây trồng theo cơ chế nguyên tử (atomic transaction) và đồng bộ dưới sự điều phối của giao dịch không gian cấp vườn (`SpatialTransactionBehaviour` kết hợp `sp_getapplock` trên tài nguyên `Orchard_Spatial_{orchardId:N}`).
+- **Yêu cầu theo sự kiện (Event-driven):**
+  - `EVT-36-01`: KHI Chủ vườn yêu cầu xem trước bố cục (`POST .../positions/preview`), hệ thống PHẢI đọc một snapshot nhất quán (coherent read-only snapshot) của phân khu, luống và các vị trí hiện hữu, tính toán toạ độ các vị trí ứng viên theo giải thuật nội suy tuyến tính tất định, kiểm tra tính bao hàm của phân khu và trả về danh sách toạ độ kèm mã tiêu hoá tươi mới `layoutSnapshotToken` (không tạo đột biến dữ liệu, không có hạn dùng theo đồng hồ).
+  - `EVT-36-02`: KHI Chủ vườn gửi yêu cầu thực thi bố cục (`POST .../positions`) kèm `layoutSnapshotToken`, hệ thống PHẢI tái kiểm tra tính tươi mới của cấu hình dưới khoá giao dịch độc quyền cấp vườn, kiểm tra ràng buộc cây trồng hiện hữu qua truy vấn cơ sở dữ liệu trực tiếp, áp dụng cập nhật tại chỗ bảo toàn mã hiện hữu và ghi nhận lịch sử biến động (`ChangeHistory`).
+  - `EVT-36-03`: KHI Chủ vườn gửi yêu cầu hiệu chỉnh thủ công (`PATCH .../positions/{positionId}`), hệ thống PHẢI xác thực toạ độ mới nằm trong phân khu, kiểm tra xung đột phiên bản đồng thời (`RowVersion`), thực thi cập nhật toạ độ và ghi nhận `ChangeHistory` (hoặc xử lý No-op khi toạ độ trùng khớp tuyệt đối).
+  - `EVT-36-04`: KHI Chủ vườn gửi yêu cầu truy vấn danh sách (`GET .../positions`), hệ thống PHẢI trả về toàn bộ vị trí cây trồng thuộc luống sắp xếp theo thứ tự `PositionCode` tăng dần kèm trạng thái có cây trồng liên kết (`hasPlant`).
+- **Yêu cầu theo trạng thái (State-driven):**
+  - `STATE-36-01`: TRONG KHI luống cây đang có bất kỳ cây trồng nào từng tồn tại (dù `Active` hay đã `Ended`), hệ thống PHẢI từ chối mọi yêu cầu thực thi chế độ tái sinh toàn bộ (`Generate`). Ngược lại, chế độ bổ sung (`Append`) ĐƯỢC PHÉP thực thi khi luống đã có cây trồng, với điều kiện toàn bộ vị trí và cây trồng hiện hữu được giữ nguyên hoàn toàn không bị dịch chuyển hay đột biến.
+  - `STATE-36-02`: TRONG KHI luống cây đã có sẵn các vị trí trống và người dùng thực thi chế độ `Generate`, hệ thống PHẢI áp dụng cơ chế cập nhật tại chỗ (inplace update), bảo toàn định danh khoá chính `Id` và giữ nguyên `PositionCode` hiện tại của các bản ghi hiện hữu (kể cả khi dãy mã có khoảng trống), cấp phát mã mới tiếp nối từ $\max(\text{PositionCode}) + 1$ khi tăng số lượng.
+- **Yêu cầu khi xảy ra lỗi ngoài ý muốn (Unwanted behaviour):**
+  - `UNWANT-36-01`: NẾU vườn, phân khu, luống hoặc vị trí không tồn tại hoặc không thuộc quyền sở hữu của người gọi, hệ thống PHẢI trả về mã trạng thái HTTP `404 Not Found`.
+  - `UNWANT-36-02`: NẾU có bất kỳ toạ độ vị trí ứng viên hoặc toạ độ hiệu chỉnh nào nằm ngoài ranh giới đa giác phân khu, hệ thống PHẢI từ chối thao tác với mã trạng thái HTTP `400 Bad Request` (`PlantPosition.NotWithinZonePolygon`).
+  - `UNWANT-36-03`: NẾU mã tiêu hoá `layoutSnapshotToken` không khớp với trạng thái dữ liệu nền, hình học luống/phân khu, số lượng, chế độ, danh sách vị trí hiện hữu hoặc toạ độ ứng viên tại thời điểm lưu, hệ thống PHẢI từ chối thao tác với mã trạng thái HTTP `409 Conflict` (`PlantPosition.LayoutStale`).
+  - `UNWANT-36-04`: NẾU người dùng yêu cầu bổ sung (`Append`) khi chiều dài phần đuôi luống còn lại không còn tiến khả dụng ($\Delta L \le 0$ hoặc bước tiến toạ độ đo không phân biệt được trong độ chính xác số thực), hệ thống PHẢI từ chối với mã trạng thái HTTP `409 Conflict` (`PlantPosition.RowLengthExhausted`) và hướng dẫn kéo dài luống bằng UC-035 trước khi cấu hình.
+  - `UNWANT-36-05`: NẾU thao tác tái tạo (`Generate`) yêu cầu số lượng vị trí ít hơn số lượng vị trí hiện hữu trên luống ($N < M$), hệ thống PHẢI từ chối với mã trạng thái HTTP `409 Conflict` (`PlantPosition.ReductionNotSupported`).
+  - `UNWANT-36-06`: NẾU số lượng vị trí yêu cầu ($N$ hoặc $K$) vượt ngưỡng giới hạn bảo vệ tài nguyên kỹ thuật hoặc tổng số vị trí trên luống vượt quá sức chứa kỹ thuật tối đa ($M + K > M_{max\_row}$), hệ thống PHẢI từ chối với mã trạng thái HTTP `400 Bad Request`.
+- **Yêu cầu phức tạp / Tuỳ chọn (Complex/Optional):**
+  - `CPLX-36-01`: TRONG TRƯỜNG HỢP luống cây đã có vị trí và thực hiện chế độ `Append`, hệ thống PHẢI xác định điểm neo cuối theo mã vị trí lớn nhất ($\max(\text{PositionCode})$), giải quyết trường hợp điểm neo chiếu vuông góc trùng nhiều vị trí bằng giá trị toạ độ đo lớn nhất ($\max(m)$), và phân bổ đều $K$ vị trí mới trên khoảng nửa mở $(m_{last}, L]$.
+
+### 13.4 Hợp đồng API chi tiết
+
+#### 13.4.1 Cấu trúc Route & Phân cấp Đường dẫn
+- Tiền tố API: `/api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions`
+- Mọi định danh `{orchardId}`, `{zoneId}`, `{rowId}`, `{positionId}` đều là kiểu `Guid`.
+
+#### 13.4.2 Xem trước Cấu hình Toạ độ (Preview Layout)
+- **Phương thức & Tuyến:** `POST /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions/preview`
+- **Mục đích:** Đọc một snapshot nhất quán (coherent read-only snapshot) của phân khu, luống và các vị trí hiện hữu, tính toán toạ độ ứng viên và sinh token bảo vệ đồng thời `layoutSnapshotToken`, không thay đổi trạng thái cơ sở dữ liệu (không phát lệnh `ISpatialCommand`, không chiếm giữ khoá ứng dụng độc quyền cấp vườn).
+- **Cơ chế Kỹ thuật Thực thi Snapshot Nhất quán (HOW):**
+  - **Khắc phục nhận định sai về locking `READ COMMITTED`:** Theo tài liệu Microsoft Learn ([SET TRANSACTION ISOLATION LEVEL](https://learn.microsoft.com/en-us/sql/t-sql/statements/set-transaction-isolation-level-transact-sql?view=sql-server-ver17)), khi tính năng Read Committed Snapshot Isolation (RCSI) không được bật trên cơ sở dữ liệu, câu lệnh `SELECT` dưới mức cô lập mặc định `READ COMMITTED` sử dụng shared locks (khoá đọc chia sẻ) và giải phóng khoá ngay sau khi quét qua từng hàng hoặc từng trang dữ liệu (row-by-row / page-by-page release). Do đó, một câu lệnh `SELECT` đơn lẻ kết hợp `AsNoTracking()` không mặc nhiên bảo đảm được một lát cắt dữ liệu nhất quán tại một thời điểm (statement snapshot) và không bảo đảm tính non-blocking (các shared locks vẫn có thể chặn writer hoặc bị writer chặn). Hệ thống không thay đổi cấu hình database (không bật RCSI/Snapshot Isolation) và không thêm migration.
+  - **Phương án Kỹ thuật đã Chốt:** Để bảo đảm snapshot đọc thực sự nhất quán giữa các bảng `Zones`, `PlantingRows`, `PlantPositions`, `Plants` và `ChangeHistories`, dịch vụ truy vấn hạ tầng (`IPlantPositionQueries`) thực thi đọc DTO detached bên trong một **giao dịch read-only tường minh với mức cô lập `IsolationLevel.Serializable` trong thời gian ngắn**:
+    - Toàn bộ việc kiểm tra phân cấp sở hữu, đếm kiểm soát ngân sách metadata/count, đọc hình học `Zone`/`Row`, nạp danh sách `PlantPositions`, kiểm tra cờ tồn tại `Plants` và kiểm tra lịch sử biến động `ChangeHistories` cho các vị trí dôi dư được thực thi trong CÙNG một giao dịch Serializable này.
+    - SQL Server giữ các khoá đọc và khoá phạm vi (read/range locks) trong suốt thời gian giao dịch để ngăn chặn phantom read và writer xen ngang.
+    - **Giải phóng giao dịch ngay lập tức (Immediate Dispose):** Giao dịch Serializable được commit/dispose ngay sau khi sao chép xong toàn bộ dữ liệu DTO detached bất biến vào bộ nhớ, **TRƯỚC KHI** thực hiện bất kỳ phép tính toán nội suy hình học NTS nào, trước khi sinh mã băm SHA-256 digest, trước khi tuần tự hoá JSON và trước khi trả về client.
+    - **Ranh giới khóa & Khả năng tranh chấp:** Thao tác xem trước **KHÔNG gọi `ISpatialCommand` và KHÔNG chiếm giữ khoá ứng dụng độc quyền (`sp_getapplock`)** trên tài nguyên `Orchard_Spatial`. Tuy nhiên, vì sử dụng `IsolationLevel.Serializable` trong thời gian ngắn, thao tác **có thể giữ read/range locks và có thể tạm thời block hoặc bị block bởi các writer khác** trên cùng phạm vi dữ liệu; tài liệu không đưa ra cam kết snapshot không khóa hay zero contention.
+    - Tầng Application chỉ gọi abstraction `IPlantPositionQueries`, hoàn toàn không phụ thuộc hay sử dụng trực tiếp `DbContext` (tuân thủ triệt để ADR-001 và ADR-001b).
+    - Áp dụng cơ chế transaction read-only Serializable ngắn và kiểm soát ngân sách tương tự cho API truy vấn danh sách vị trí phục vụ đối soát (`GET /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions`).
+  - **Phát hiện Writer Xen ngang tại Commit:** Bất kỳ thao tác ghi nào diễn ra xen ngang sau khi giao dịch preview đã giải phóng sẽ làm thay đổi trạng thái dữ liệu nền, dẫn đến `ExpectedToken` tính lại tại bước commit bị sai lệch và bị từ chối ngay lập tức với lỗi `409 Conflict` (`PlantPosition.LayoutStale`).
+- **Request Body (`PreviewPlantPositionsRequest`):**
+  ```json
+  {
+    "mode": "Generate",
+    "count": 10
+  }
+  ```
+  - `mode` (string, required): Giá trị hợp lệ là `"Generate"` hoặc `"Append"`.
+  - `count` (integer, required): Số nguyên dương $\ge 1$. Đại diện cho tổng số vị trí mong muốn trong chế độ `"Generate"`, hoặc số vị trí bổ sung thêm trong chế độ `"Append"`.
+- **Quy ước đơn vị toạ độ, Thứ tự sắp xếp & Tính toán Mã:**
+  - Toạ độ trả về chuẩn WGS84 (`longitude` kinh độ, `latitude` vĩ độ tính theo độ thập phân, số thực chính xác cao `G17`). `measureAlongRow` tính bằng độ dài Euclid kinh/vĩ độ thô (geometry degrees) từ điểm bắt đầu của luống.
+  - **Quy tắc cấp mã vị trí (`positionCode`) trong Preview:**
+    - Đối với luống trống hoàn toàn: cấp mã tuần tự từ $1 \dots N$.
+    - Đối với luống đã có $M$ vị trí trống hiện hữu ($E_1, \dots, E_M$ sắp xếp theo `PositionCode` tăng dần):
+      - Phần giao thoa $k = 1 \dots \min(M, N)$: Giữ nguyên `positionCode` hiện có của $E_k$ (kể cả khi dãy mã có khoảng trống như `2, 5`), gắn `expectedAction = "InplaceUpdate"` và `existingPositionId = E_k.Id`.
+      - Phần bổ sung khi $N > M$: Cấp mã tuần tự bắt đầu từ $\max(\text{PositionCode}) + 1 \dots \max + (N - M)$, gắn `expectedAction = "Create"` và `existingPositionId = null`. Bắt buộc kiểm tra chống tràn số nguyên (`int.MaxValue`).
+      - Phần dôi dư khi $N < M$: Theo chính sách toàn cục đã duyệt, hệ thống từ chối ngay với mã lỗi `409 Conflict` (`PlantPosition.ReductionNotSupported`). Không hỗ trợ giảm số lượng vị trí ở bất kỳ trạng thái nào; không thực hiện xoá thực thể và không nạp lịch sử dư thừa.
+    - Đối với chế độ `Append`: Giữ nguyên toàn bộ vị trí hiện hữu, cấp mã cho $K$ vị trí mới bắt đầu từ $\max(\text{PositionCode}) + 1 \dots \max + K$, gắn `expectedAction = "Create"`. **Chế độ `Append` được phép thực hiện ngay cả khi luống đã có cây trồng** (không bị chặn bởi điều kiện cây trồng).
+  - Danh sách `positions` trả về luôn được sắp xếp tăng dần theo `positionCode`.
+- **Đặc tính Token Preview (`layoutSnapshotToken`):**
+  - Token được sinh ra từ snapshot nhất quán tại thời điểm preview, **hoàn toàn không có thời hạn hết hạn theo đồng hồ (no clock-based expiry, không dùng Redis TTL)**. Token có giá trị vô hạn chừng nào trạng thái dữ liệu nền trong DB (Zone, Row, các vị trí hiện hữu) và các tham số đầu vào không thay đổi.
+  - Token là mã digest phục vụ kiểm soát đồng thời lạc quan, **không phải vé phân quyền (authorization ticket) hay chứng thư bảo mật**. Mọi quyền hạn, trạng thái cây trồng và ranh giới không gian đều được kiểm tra lại đầy đủ tại thời điểm commit.
+- **Xử lý Cây trồng trong Preview:**
+  - Nếu `mode == "Generate"` và phát hiện luống đã có bất kỳ cây trồng nào (Active hoặc Ended): endpoint **lập tức từ chối với lỗi `409 Conflict` (`PlantPosition.CannotRegenerateWithPlants`)**, không trả về 200 và không dùng cờ phân tích thay thế.
+  - Nếu `mode == "Append"`: luống có cây trồng vẫn xem trước bình thường, trường `cannotRegenerateDueToPlants = false`.
+- **Response `200 OK` (`PlantPositionPreviewResponse`):**
+  ```json
+  {
+    "mode": "Generate",
+    "count": 10,
+    "layoutSnapshotToken": "43_chars_base64url_sha256_digest_no_padding...",
+    "positions": [
+      {
+        "positionCode": 2,
+        "coordinates": {
+          "longitude": 105.1234567,
+          "latitude": 10.1234567
+        },
+        "measureAlongRow": 0.0,
+        "expectedAction": "InplaceUpdate",
+        "existingPositionId": "7ca85f64-5717-4562-b3fc-2c963f66afa1"
+      },
+      {
+        "positionCode": 6,
+        "coordinates": {
+          "longitude": 105.1245678,
+          "latitude": 10.1245678
+        },
+        "measureAlongRow": 0.0011111,
+        "expectedAction": "Create",
+        "existingPositionId": null
+      }
+    ],
+    "surplusCount": 0,
+    "surplusPositionIds": [],
+    "cannotReduceDueToHistory": false,
+    "cannotRegenerateDueToPlants": false,
+    "boundingBox": {
+      "minLongitude": 105.1234567,
+      "minLatitude": 10.1234567,
+      "maxLongitude": 105.1245678,
+      "maxLatitude": 10.1245678
+    }
+  }
+  ```
+
+#### 13.4.3 Thực thi Cấu hình Toạ độ (Commit Layout)
+- **Phương thức & Tuyến:** `POST /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions`
+- **Mục đích:** Lưu trữ cấu hình vị trí sau khi người dùng xác nhận trên giao diện bản đồ, thực thi dưới giao dịch độc quyền cấp vườn (`SpatialTransactionBehaviour` kết hợp `sp_getapplock`).
+- **Request Body (`ConfigurePlantPositionsRequest`):**
+  ```json
+  {
+    "mode": "Generate",
+    "count": 10,
+    "layoutSnapshotToken": "43_chars_base64url_sha256_digest_no_padding..."
+  }
+  ```
+  - `mode` (string, required): Phải khớp chính xác với `mode` đã dùng trong yêu cầu preview (`"Generate"` hoặc `"Append"`).
+  - `count` (integer, required): Phải khớp chính xác với `count` đã dùng trong yêu cầu preview.
+  - `layoutSnapshotToken` (string, required): Chuỗi Base64Url đại diện cho mã tiêu hoá SHA-256 (đúng 43 ký tự không padding).
+    - Nếu thiếu hoặc rỗng $\rightarrow$ `400 Bad Request` (`PlantPosition.LayoutSnapshotToken.Required`).
+    - Nếu sai định dạng Base64Url hoặc độ dài khác 43 ký tự $\rightarrow$ `400 Bad Request` (`PlantPosition.LayoutSnapshotToken.InvalidFormat`).
+    - Nếu đúng định dạng nhưng digest tính lại từ trạng thái DB hiện tại không khớp $\rightarrow$ `409 Conflict` (`PlantPosition.LayoutStale`).
+- **Xử lý Xung đột Bố cục cũ (`409 Conflict - PlantPosition.LayoutStale`):**
+  - Khi nhận mã lỗi này, Frontend phải huỷ bỏ bố cục xem trước đang hiển thị, thông báo người dùng dữ liệu luống/phân khu hoặc các vị trí con đã bị thay đổi và yêu cầu người dùng bấm "Xem trước lại" (`POST .../preview`) để lấy token mới nhất.
+- **Xử lý Tái tạo Trùng khớp Tuyệt đối (Generate No-op Handling):**
+  - Trước khi kết luận No-op, hệ thống **bắt buộc kiểm tra đầy đủ toàn bộ các điều kiện tiên quyết**:
+    1. Xác thực danh tính JWT và quyền sở hữu Vườn (`ICurrentUser.Id == OrchardOwnerId`, 401 / 403 / 404).
+    2. Xác thực trạng thái `Active` của Vườn thành viên (`MemberOrchard.Status == "Active"`, 409) và xác thực tính tồn tại, đúng thứ bậc không gian của Phân khu và Luống cây (`row.ZoneId == zoneId`, `zone.MemberOrchardId == orchardId`, 404; Phân khu và Luống cây không có trường trạng thái riêng).
+    3. Xác thực độ tươi mới của bố cục xem trước (`layoutSnapshotToken` phải khớp tuyệt đối `ExpectedToken`, 409 `PlantPosition.LayoutStale`).
+    4. Xác thực không có bất kỳ cây trồng nào trên luống qua kiểm tra DB (`IPlantRepository.HasPlantsOnRowAsync`, 409 `PlantPosition.CannotRegenerateWithPlants`).
+    5. Xác thực bao hàm phân khu (`zonePolygon.Covers` cho 100% toạ độ, 400 `PlantPosition.NotWithinZonePolygon`).
+    6. Xác thực ngân sách tài nguyên thao tác ($M \le 2.000$, 409 `PlantPosition.ResourceBudgetExceeded`).
+  - Sau khi vượt qua toàn bộ các bước kiểm tra tiên quyết trên, nếu yêu cầu `mode == "Generate"`, và số lượng $N$ bằng đúng số lượng vị trí hiện hữu $M$, và toàn bộ toạ độ ứng viên mới trùng khớp tuyệt đối (`Exact Coordinate Equality`) với toạ độ hiện tại của các vị trí tương ứng:
+    - Hệ thống xử lý dạng **No-op**: trả về `200 OK` (thay vì 201 Created), không có header `Location`, giữ nguyên `RowVersion` của các thực thể và không ghi nhận bản ghi dư thừa vào `ChangeHistories` (áp dụng hợp lệ ngay cả khi luống đã có các bản ghi lịch sử `ChangeHistory` từ trước).
+    - Phản hồi trả về toàn bộ danh sách vị trí trên luống với `actionTaken = "Unchanged"`.
+  - Nếu có bất kỳ toạ độ nào bị thay đổi, hoặc có vị trí được thêm mới:
+    - Hệ thống thực thi cập nhật các thực thể vị trí, ghi nhận `ChangeHistory` tương ứng với `EntityType = "PlantPosition"`, và trả về `201 Created` kèm header `Location`. Không tự ý touch hoặc bump `RowVersion` của luống cha khi không có thay đổi thuộc tính của luống cha (tính tươi mới của các vị trí con đã được bảo vệ bởi `LayoutSnapshotToken` mang `ExistingPositionsDigest`).
+- **Xử lý Sự cố Mạng / Timeout không rõ kết quả (Network Timeout & Reconciliation UX):**
+  - Trong trường hợp client gặp sự cố mạng (mất kết nối, timeout HTTP 504), giao dịch commit có thể đã thành công trên server hoặc chưa được commit.
+  - **Lưu ý kiến trúc:** API UC-036 **không cung cấp bảo đảm giao hàng chính xác một lần (no exactly-once guarantee)** và hiện không tích hợp lớp middleware idempotency riêng.
+  - **CẢNH BÁO CHO FRONTEND:** Client **TUYỆT ĐỐI KHÔNG thực hiện blind retry (gửi lại nguyên văn request)**.
+    - Nếu request trước đó đã thay đổi dữ liệu trên server, việc gửi lại sẽ bị từ chối với `409 Conflict` (`PlantPosition.LayoutStale`).
+    - Nếu request trước đó là thao tác không đổi DB (no-op), việc gửi lại có thể trả về `200/201`.
+    - Do đó, việc gửi lại không an toàn và gây hiểu lầm trạng thái giao dịch cho người dùng.
+  - **Quy trình Đối soát (Reconciliation Workflow):**
+    1. Khi gặp timeout hoặc mất kết nối mạng, Frontend gọi `GET /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions` để kiểm tra trạng thái luống hiện tại.
+    2. Frontend kiểm tra xem **trạng thái hiện tại của luống có đang hội tụ với bố cục mong muốn (converged to desired layout) hay không**:
+       - Lưu ý: Việc số lượng hoặc toạ độ khớp **không chứng minh được rằng chính request trước đó của client này đã thành công** (có thể do một người dùng khác vừa cập nhật hoặc bố cục đã trùng khớp từ trước). Tuy nhiên, nó xác nhận rằng mục tiêu nghiệp vụ hiện đã đạt được trên thực tế.
+       - Nếu trạng thái luống đã hội tụ với bố cục mong muốn $\rightarrow$ Frontend hiển thị giao diện đã hoàn tất.
+       - Nếu trạng thái luống chưa hội tụ hoặc có sai lệch $\rightarrow$ Frontend thông báo người dùng giao dịch chưa xác định (unknown outcome), yêu cầu tải lại dữ liệu (refresh) và thực hiện lại thao tác xem trước để xác nhận lại bố cục mới.
+- **Response `201 Created` / `200 OK (No-op)` (`ConfigurePlantPositionsResponse`):**
+  - **Header (khi 201 Created):** `Location: /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions`
+  - **Quy ước nội dung positions trả về (Total State):**
+    - Nhằm hỗ trợ Frontend tái dựng hoàn chỉnh bản đồ và đối soát ngay lập tức mà không cần gọi thêm `GET`, mảng `positions` trong phản hồi trả về **toàn bộ trạng thái của tất cả các vị trí đang hoạt động trên luống cây (total state)**, sắp xếp tăng dần theo `positionCode`.
+    - Mỗi phần tử bao gồm thuộc tính `actionTaken` (`"Created"`, `"Updated"`, hoặc `"Unchanged"`).
+    - **Quan trọng:** Mỗi phần tử vị trí trong mảng bắt buộc mang trường `rowVersion` (chuỗi Base64 8-byte) của **chính thực thể `PlantPosition` đó (`Position.RowVersion`)** để phục vụ các yêu cầu hiệu chỉnh thủ công (`PATCH /api/.../positions/{positionId}`) tiếp theo. Tuyệt đối không dùng `RowVersion` của luống cha thay thế cho vị trí con.
+  - **Response Body:**
+    ```json
+    {
+      "rowId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+      "mode": "Generate",
+      "totalPositions": 10,
+      "rowVersion": "AAAAAAAAB9U=",
+      "positions": [
+        {
+          "id": "7ca85f64-5717-4562-b3fc-2c963f66afa1",
+          "positionCode": 2,
+          "coordinates": {
+            "longitude": 105.1234567,
+            "latitude": 10.1234567
+          },
+          "rowVersion": "AAAAAAAAB9M=",
+          "hasPlant": false,
+          "actionTaken": "Updated"
+        },
+        {
+          "id": "8da85f64-5717-4562-b3fc-2c963f66afa2",
+          "positionCode": 3,
+          "coordinates": {
+            "longitude": 105.1245678,
+            "latitude": 10.1245678
+          },
+          "rowVersion": "AAAAAAAAB9Q=",
+          "hasPlant": false,
+          "actionTaken": "Created"
+        }
+      ]
+    }
+    ```
+
+#### 13.4.4 Hiệu chỉnh Thủ công Toạ độ Vị trí (Manual Correction)
+- **Phương thức & Tuyến:** `PATCH /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions/{positionId}`
+- **Mục đích:** Dịch chuyển toạ độ thực tế của một vị trí cây trồng đơn lẻ trong phân khu.
+- **Request Body (`CorrectPlantPositionCoordinatesRequest`):**
+  ```json
+  {
+    "coordinates": {
+      "longitude": 105.1234999,
+      "latitude": 10.1234999
+    },
+    "rowVersion": "AAAAAAAAB9M="
+  }
+  ```
+  - `coordinates` (object, required): Toạ độ WGS84 mới.
+    - Kinh độ `longitude` $[-180, 180]$, Vĩ độ `latitude` $[-90, 90]$.
+    - Giá trị toạ độ không được là `null`, `NaN` hoặc vô hạn (`double.IsInfinity`) $\rightarrow$ `400 Bad Request` (`PlantPosition.Coordinates.InvalidFormat`).
+  - `rowVersion` (string, required): Chuỗi Base64 phiên bản đồng thời lạc quan của bản ghi `PlantPosition`.
+    - Phải là chuỗi Base64 hợp lệ, giải mã ra đúng chính xác 8 byte timestamp của SQL Server (`byte[8]`).
+    - Nếu thiếu hoặc rỗng $\rightarrow$ `400 Bad Request` (`PlantPosition.RowVersion.Required`).
+    - Nếu chuỗi Base64 không hợp lệ hoặc sau khi giải mã có độ dài khác 8 byte $\rightarrow$ `400 Bad Request` (`PlantPosition.RowVersion.InvalidFormat`).
+    - Nếu đúng 8 byte Base64 nhưng giá trị byte không khớp với `RowVersion` hiện tại trong DB $\rightarrow$ `409 Conflict` (`PlantPosition.ConcurrencyConflict`).
+- **Trình tự Kiểm tra & Xử lý Trùng khớp Toạ độ Tuyệt đối (Exact Coordinate Equality No-op):**
+  - Hệ thống **tuyệt đối không sử dụng sai số gần đúng ($10^{-9}$)** để tránh nuốt các yêu cầu điều chỉnh vi mô thực tế của người dùng.
+  - Phép so sánh toạ độ là so sánh bằng số thực chính xác tuyệt đối (`Exact Coordinate Equality`):
+    $$newLongitude == currentLongitude \land newLatitude == currentLatitude$$
+  - Ngay cả khi toạ độ mới trùng khớp toạ độ cũ, hệ thống **bắt buộc kiểm tra đầy đủ các điều kiện tiên quyết**:
+    1. Xác thực danh tính JWT và vai trò `OrchardOwner` (401 / 403).
+    2. Kiểm tra quyền sở hữu vườn và sự tồn tại của tài nguyên (404).
+    3. Kiểm tra trạng thái hoạt động của vườn (`Active` vs `Inactive` - 409).
+    4. Kiểm tra định dạng và tính khớp của `rowVersion` (400 format / 409 conflict).
+    5. Kiểm tra toạ độ nằm trong đa giác phân khu (`zone.ZonePolygon.Covers(point)` - 400).
+  - Chỉ khi **vượt qua toàn bộ 5 bước kiểm tra trên** và toạ độ mới trùng khớp tuyệt đối toạ độ cũ, hệ thống mới xử lý dạng No-op: trả về `200 OK` ngay lập tức, giữ nguyên giá trị `RowVersion` hiện tại và không ghi nhận bản ghi dư thừa vào `ChangeHistories`.
+- **Response `200 OK` (`PlantPositionResponse`):**
+  ```json
+  {
+    "id": "7ca85f64-5717-4562-b3fc-2c963f66afa1",
+    "positionCode": 2,
+    "coordinates": {
+      "longitude": 105.1234999,
+      "latitude": 10.1234999
+    },
+    "rowVersion": "AAAAAAAAB9Q=",
+    "hasPlant": false
+  }
+  ```
+
+#### 13.4.5 Truy vấn Danh sách Vị trí Cây trồng (List Positions)
+- **Phương thức & Tuyến:** `GET /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions`
+- **Mục đích:** Lấy danh sách toàn bộ vị trí cây trồng của luống sắp xếp theo `PositionCode` tăng dần.
+- **Response `200 OK` (`PlantPositionListResponse`):**
+  ```json
+  {
+    "rowId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+    "rowCount": 10,
+    "positions": [
+      {
+        "id": "7ca85f64-5717-4562-b3fc-2c963f66afa1",
+        "positionCode": 2,
+        "coordinates": {
+          "longitude": 105.1234567,
+          "latitude": 10.1234567
+        },
+        "hasPlant": false,
+        "rowVersion": "AAAAAAAAB9Q="
+      }
+    ]
+  }
+  ```
+
+#### 13.4.6 Bảng Danh mục Lỗi ProblemDetails (RFC 9457)
+
+| HTTP Status | Mã lỗi (`errorCode`) | Thuộc tính vi phạm | Diễn giải nguyên nhân |
+| --- | --- | --- | --- |
+| `400 Bad Request` | `PlantPosition.Mode.Invalid` | `Mode` | Chế độ không hợp lệ (chỉ chấp nhận `"Generate"` hoặc `"Append"`). |
+| `400 Bad Request` | `PlantPosition.Count.PositiveRequired` | `Count` | Số lượng cấu hình phải là số nguyên dương $\ge 1$. |
+| `400 Bad Request` | `PlantPosition.PositionCode.Overflow` | `Count` | Số lượng yêu cầu kết hợp với mã hiện hữu vượt quá giới hạn số nguyên 32-bit (`int.MaxValue`). |
+| `400 Bad Request` | `PlantPosition.LayoutSnapshotToken.Required` | `LayoutSnapshotToken` | Token xem trước là bắt buộc khi thực thi lưu cấu hình. |
+| `400 Bad Request` | `PlantPosition.LayoutSnapshotToken.InvalidFormat` | `LayoutSnapshotToken` | Token xem trước không đúng định dạng Base64Url hoặc độ dài khác 43 ký tự (SHA-256). |
+| `400 Bad Request` | `PlantPosition.Coordinates.Required` | `Coordinates` | Toạ độ vị trí cây trồng là bắt buộc. |
+| `400 Bad Request` | `PlantPosition.Coordinates.InvalidFormat` | `Coordinates` | Toạ độ chứa giá trị không hợp lệ (null, NaN hoặc vô hạn). |
+| `400 Bad Request` | `PlantPosition.Coordinates.LongitudeOutOfRange` | `Coordinates.Longitude` | Kinh độ nằm ngoài dải hợp lệ $[-180, 180]$. |
+| `400 Bad Request` | `PlantPosition.Coordinates.LatitudeOutOfRange` | `Coordinates.Latitude` | Vĩ độ nằm ngoài dải hợp lệ $[-90, 90]$. |
+| `400 Bad Request` | `PlantPosition.NotWithinZonePolygon` | `Coordinates` | Toạ độ vị trí nằm ngoài ranh giới đa giác phân khu (theo `PlantPositionErrors.NotWithinZonePolygon`). |
+| `400 Bad Request` | `PlantPosition.RowVersion.Required` | `RowVersion` | Phiên bản đồng thời là bắt buộc khi hiệu chỉnh toạ độ. |
+| `400 Bad Request` | `PlantPosition.RowVersion.InvalidFormat` | `RowVersion` | Phiên bản đồng thời không phải Base64 hợp lệ hoặc giải mã khác 8 byte. |
+| `400 Bad Request` | `PlantPosition.AppendRequiresExistingPositions` | `Mode` | Không thể thực hiện `Append` trên luống cây chưa có vị trí nào. |
+| `401 Unauthorized` | Chuẩn RFC 9457 | Header | Người gọi chưa xác thực hoặc JWT Bearer Token không hợp lệ. |
+| `403 Forbidden` | `Auth.Forbidden` | Vai trò | Người gọi không có vai trò `OrchardOwner` (`ApiErrorCodes.Forbidden`). |
+| `404 Not Found` | `MemberOrchard.NotFoundForOwner` | `orchardId` | Không tìm thấy vườn hoặc vườn không thuộc quyền sở hữu của người gọi. |
+| `404 Not Found` | `Zone.NotFound` | `zoneId` | Phân khu không tồn tại hoặc không thuộc vườn được chỉ định. |
+| `404 Not Found` | `PlantingRow.NotFound` | `rowId` | Luống cây không tồn tại hoặc không thuộc phân khu được chỉ định. |
+| `404 Not Found` | `PlantPosition.NotFound` | `positionId` | Vị trí cây trồng không tồn tại hoặc không thuộc luống được chỉ định. |
+| `409 Conflict` | `MemberOrchard.OrchardInactive` | Trạng thái | Vườn đang ở trạng thái ngừng hoạt động (`Inactive`). |
+| `409 Conflict` | `PlantPosition.CannotRegenerateWithPlants` | Luống cây | Luống cây đã có cây trồng (đang hoạt động hoặc đã thanh lý), không thể tái tạo. |
+| `409 Conflict` | `PlantPosition.LayoutStale` | `LayoutSnapshotToken` | Dữ liệu hình học luống, phân khu, vị trí hiện hữu hoặc toạ độ ứng viên đã bị thay đổi kể từ lúc xem trước. |
+| `409 Conflict` | `PlantPosition.RowLengthExhausted` | Luống cây | Chiều dài phần đuôi luống còn lại không đủ khả dụng ($\Delta L \le 0$ hoặc toạ độ đo không tiến khả dụng). Cần kéo dài luống bằng UC-035 (PUT). |
+| `409 Conflict` | `PlantPosition.ReductionNotSupported` | Số lượng vị trí | Giảm số lượng vị trí trên luống cây không được hỗ trợ ở bất kỳ trạng thái nào. |
+| `409 Conflict` | `PlantPosition.ConcurrencyConflict` | `RowVersion` | Vị trí cây trồng đã bị sửa đổi bởi giao dịch khác trong quá trình hiệu chỉnh. |
+
+### 13.5 Thuật toán Phân bổ Hình học Tất định
+
+#### 13.5.1 Linear Referencing & Đo lường Chiều dài Hình học
+- Phân bổ hình học sử dụng lớp `LengthIndexedLine` từ thư viện NetTopologySuite trên đối tượng `PlantingRow.RowLineGeometry` (kiểu `LineString`, SRID 4326).
+- **Định nghĩa chiều dài:** Chiều dài $L$ được tính bằng tổng khoảng cách Euclid từng đoạn giữa các đỉnh toạ độ kinh/vĩ độ thô (piecewise raw longitude/latitude Euclidean length) trong hệ toạ độ hình học phẳng:
+  $$L = \sum_{j=1}^{M-1} \sqrt{(x_{j+1} - x_j)^2 + (y_{j+1} - y_j)^2}$$
+- **Lý do lựa chọn & Ranh giới kỹ thuật:**
+  - Đây là chiều dài trong không gian toạ độ hình học (geometry degrees), được lựa chọn nhằm bảo đảm tính tương thích tuyệt đối với lớp `LengthIndexedLine` của NetTopologySuite và kiểu dữ liệu `geometry` của SQL Server (ADR-020) cũng như hàm `Covers`.
+  - **Lưu ý trung thực:** Chiều dài hình học $L$ tính bằng độ (degrees) là **chiều dài trong không gian toạ độ hình học phẳng, không phải khoảng cách mét đều trên thực địa mặt cầu**.
+  - Các đỉnh trùng lặp liên tiếp (duplicate vertices) hoặc đoạn có độ dài bằng $0$ được bỏ qua trong phép nội suy. Nếu $L \le 0$, hệ thống từ chối với lỗi `409 Conflict`.
+
+#### 13.5.2 Phân bổ Chế độ Sinh Mới (`Generate`)
+- Phân bổ trải đều trên toàn bộ chiều dài luống từ điểm xuất phát đến điểm kết thúc:
+  - **Trường hợp $N \ge 2$:** Phân bổ bao gồm cả hai mút (endpoint-inclusive):
+    $$s_i = (i - 1) \times \frac{L}{N - 1} \quad \text{với } i = 1, 2, \dots, N$$
+    Toạ độ vị trí thứ $i$ được trích xuất bằng `LengthIndexedLine.ExtractPoint(s_i)`.
+    Điểm đầu tiên nằm tại mút xuất phát ($s_1 = 0$), điểm cuối cùng nằm tại mút kết thúc ($s_N = L$).
+  - **Trường hợp $N = 1$:** Vị trí duy nhất được đặt tại điểm chính giữa luống (midpoint):
+    $$s_1 = 0.5 \times L$$
+- **Quy tắc Cấp phát Mã Vị trí (`PositionCode`):**
+  - **Luống trống hoàn toàn:** Cấp phát mã tuần tự từ $1$ đến $N$ theo thứ tự từ đầu luống đến cuối luống.
+  - **Luống đã có $M$ vị trí hiện hữu ($E_1, \dots, E_M$ sắp xếp theo `PositionCode` tăng dần):**
+    - Nhóm $\min(M, N)$ vị trí đầu: **Giữ nguyên mã `PositionCode` hiện tại của từng vị trí** ($E_k.\text{PositionCode}$), tuyệt đối không đánh lại mã thành $1 \dots \min(M,N)$ khi dãy mã hiện hữu có khoảng trống (ví dụ: các mã hiện hữu là `2, 5` thì giữ nguyên mã `2` và `5`).
+    - Nhóm $N - M$ vị trí bổ sung (khi $N > M$): Cấp mã tăng dần bắt đầu từ $\max(\text{PositionCode}) + 1 \dots \max + (N - M)$.
+    - **Kiểm tra chống tràn số nguyên:** Bắt buộc kiểm tra $\max(\text{PositionCode}) + (N - M) \le \text{int.MaxValue}$. Nếu vượt quá giới hạn, từ chối với `400 Bad Request` (`PlantPosition.PositionCode.Overflow`).
+
+#### 13.5.3 Phân bổ Chế độ Bổ sung (`Append`)
+- Chế độ `Append` được sử dụng khi luống cây đã có sẵn $M \ge 1$ vị trí và người dùng muốn bổ sung thêm $K \ge 1$ vị trí mới về phía cuối luống.
+- **Xác định điểm neo cuối ($P_{last}$):**
+  - Điểm neo được định danh bởi vị trí có mã lớn nhất hiện hữu:
+    $$P_{last} = \arg\max_{P \in \text{ExistingPositions}} (\text{PositionCode})$$
+- **Chiếu vuông góc lên đường luống & Giải quyết điểm trùng (Projection Tie-break):**
+  - Chiếu toạ độ thực tế của $P_{last}$ lên `RowLineGeometry` để tìm vị trí đo $m_{last} \in [0, L]$ bằng `LengthIndexedLine.Project(P_{last}.\text{Coordinates})`.
+  - Trong trường hợp đường luống gấp khúc (zig-zag) hoặc tự giao cắt dẫn đến có nhiều điểm trên đường luống cùng đạt khoảng cách tối thiểu tới $P_{last}$, hệ thống **bắt buộc chọn điểm có giá trị toạ độ đo lớn nhất ($\max(m)$)** để bảo đảm chiều tịnh tiến luôn hướng về mút cuối của luống:
+    $$m_{last} = \max \left\{ m \in [0, L] \mid \text{Distance}(\text{ExtractPoint}(m), P_{last}.\text{Coordinates}) = \text{min\_dist} \right\}$$
+- **Kiểm tra cạn kiệt chiều dài luống (Row Length Exhaustion):**
+  - Khoảng chiều dài phần đuôi còn lại là $\Delta L = L - m_{last}$.
+  - **Điều kiện cạn kiệt đuôi luống:** Xảy ra khi toạ độ đo của điểm neo đã chạm hoặc vượt mút kết thúc ($m_{last} \ge L$), hoặc $\Delta L \le 0$, hoặc phép toán số thực không thể tạo ra bước tiến khả dụng phân biệt (tức $m_{last} + \frac{L - m_{last}}{K}$ không làm tăng giá trị toạ độ đo trong kiểu `double`, hoặc `LengthIndexedLine.ExtractPoint(s_1)` trả về toạ độ trùng khớp tuyệt đối với toạ độ của điểm neo $P_{last}$).
+  - Khi đó, hệ thống từ chối thao tác với lỗi `409 Conflict` (`PlantPosition.RowLengthExhausted`).
+  - **Quy trình xử lý 2 pha (Two-phase Workflow Remedy):** Người dùng không thể tiếp tục `Append` trực tiếp mà phải sử dụng tính năng quản lý luống cây UC-035 (`PUT /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}`) để cập nhật kéo dài hình học `RowLineGeometry` ra thực địa (theo GBR-39: cập nhật hình học luống bảo toàn vị trí cây cũ). Lưu ý: Chỉ tăng tổng chiều dài đơn thuần không bảo đảm có đuôi nếu hình học mới vẽ co lại gần hoặc về phía trước $P_{last}$; luống mới phải được kéo dài vượt qua điểm neo $P_{last}$ sao cho khi tính lại phép chiếu projection $m_{last} < L_{new}$ và kiểm tra `zonePolygon.Covers` tạo ra khoảng đuôi khả dụng $\Delta L > 0$. Sau đó, Chủ vườn thực hiện lại thao tác xem trước và bổ sung vị trí.
+- **Công thức phân bổ vị trí mới:**
+  - $K$ vị trí mới được phân bổ đều trên khoảng nửa mở $(m_{last}, L]$ nhằm **tuyệt đối không trùng lặp toạ độ đo với điểm neo $P_{last}$**:
+    $$s_k = m_{last} + k \times \frac{L - m_{last}}{K} \quad \text{với } k = 1, 2, \dots, K$$
+  - **Đặc tính giải thuật & Ranh giới claim:**
+    - Với $k = 1$: $s_1 = m_{last} + \frac{L - m_{last}}{K} > m_{last}$ (toạ độ đo dọc theo đường luống strictly advances).
+    - Khi $K = 1$: $s_1 = m_{last} + (L - m_{last}) = L$ (vị trí duy nhất được đặt chính xác tại mút cuối luống).
+    - Với $k = K$: $s_K = L$ (vị trí cuối cùng chạm mút cuối của luống).
+    - **Lưu ý ranh giới hình học:** Công thức bảo đảm toạ độ đo $s_k$ dọc theo tim luống tăng nghiêm ngặt ($s_k > m_{last}$), nhưng không loại trừ khả năng trên một đường luống tự giao cắt (self-intersecting) hoặc gấp khúc quay đầu (zig-zag looping), toạ độ không gian 2D có thể nằm gần hoặc cắt ngang các đoạn luống khác.
+    - **Bảo toàn vị trí cũ (kể cả vị trí off-line):** Thao tác `Append` bảo toàn 100% mọi vị trí cũ và cây trồng cũ, kể cả các vị trí đã qua điều chỉnh toạ độ thủ công (coordinate correction) nằm lệch khỏi tim đường `RowLineGeometry`. Thuật toán không gán sai tất cả vị trí cũ vào đoạn $(0, m_{last}]$; phép chiếu $P_{last}$ lên đường luống chỉ nhằm xác định điểm mốc đo $m_{last}$ cho phần đuôi mới, trong khi toạ độ lưu trữ thực tế của toàn bộ $M$ vị trí hiện hữu được giữ nguyên vẹn tuyệt đối.
+- **Cấp phát mã vị trí:** Mã vị trí được cấp phát tiếp nối tăng dần:
+  $$\text{PositionCode}_k = \max(\text{PositionCode}) + k \quad \text{với } k = 1, 2, \dots, K$$
+  Kèm theo kiểm tra tràn số nguyên 32-bit (`int.MaxValue`).
+
+#### 13.5.4 Kiểm tra Bao hàm Phân khu (`zonePolygon.Covers(point)`)
+- Mọi toạ độ tính toán ra (cả trong `Generate` lẫn `Append`) cũng như toạ độ trong yêu cầu hiệu chỉnh thủ công (`PATCH`) đều phải vượt qua phép kiểm tra hình học nghiêm ngặt:
+  $$\text{zone.ZonePolygon.Covers}(Q) == \text{true}$$
+- Không mặc định rằng điểm nằm trên `RowLineGeometry` thì đương nhiên nằm trong phân khu (do sai số số học dấu phẩy động hoặc ranh giới vi mô).
+- Nếu có bất kỳ toạ độ nào trả về `false`, hệ thống lập tức từ chối và huỷ bỏ toàn bộ giao dịch với lỗi `400 Bad Request` (`PlantPosition.NotWithinZonePolygon`).
+
+### 13.6 Kiểm soát Đồng thời Lạc quan & Snapshot Freshness
+
+#### 13.6.1 Cấu trúc & Thuật toán Sinh Token Digest (`LayoutSnapshotToken`)
+- Nhằm bảo đảm tính toàn vẹn và ngăn chặn xung đột đồng thời khi có thay đổi trên thực thể con `PlantPositions` hoặc thực thể cha/phân khu mà không phụ thuộc vào `RowVersion` của cha, hệ thống sử dụng mã băm tiêu hoá toàn diện (comprehensive cryptographic digest) đại diện cho trạng thái xem trước:
+  $$\text{LayoutSnapshotToken} = \text{Base64Url}(\text{SHA256}(\text{CanonicalPayload}))$$
+- **Chuỗi định dạng chuẩn hoá (`CanonicalPayload`):**
+  Các trường thông tin được ghép nối bằng ký tự phân tách đặc biệt `:|:` theo định dạng bất biến:
+  $$\text{Scope} \ :|: \ \text{Mode} \ :|: \ \text{Count} \ :|: \ \text{AlgorithmVersion} \ :|: \ \text{InputFingerprint} \ :|: \ \text{CandidateFingerprint}$$
+  - `Scope`: Chuỗi định danh phạm vi `"{orchardId}:{zoneId}:{rowId}"`.
+  - `Mode`: `"Generate"` hoặc `"Append"`.
+  - `Count`: Biểu diễn chuỗi số nguyên của $N$ hoặc $K$.
+  - `AlgorithmVersion`: Phiên bản thuật toán hình học, cố định `"1.0"`.
+  - `InputFingerprint`: Mã băm SHA-256 của chuỗi thông tin đầu vào hình học và toàn bộ trạng thái vị trí con hiện hữu:
+    - WKT chuẩn của `PlantingRow.RowLineGeometry` với toạ độ định dạng chuẩn không làm tròn (Invariant Culture `G17`).
+    - `RowVersion` hiện tại của `Zone` (chuỗi Base64 8 byte).
+    - `RowVersion` hiện tại của `PlantingRow` (chuỗi Base64 8 byte).
+    - **Dấu vân tay vị trí hiện hữu (Existing Positions State Fingerprint):** Mảng JSON canonical chứa toàn bộ vị trí hiện hữu trên luống sắp xếp theo `PositionCode` tăng dần:
+      `[{"id":"7ca85f64-...","code":2,"x":105.12345678901234,"y":10.123456789012345,"v":"AAAAAAAAB9M="},...]` sử dụng định dạng số thực chính xác cao bất biến `G17`. Nếu luống chưa có vị trí, là mảng rỗng `[]`.
+    - (Nếu là chế độ `Append`): Mã vị trí và toạ độ $P_{last}$ định dạng chuẩn `G17`.
+  - `CandidateFingerprint`: Mã băm SHA-256 của mảng JSON tuần tự hoá danh sách toạ độ ứng viên cùng hành động dự kiến:
+    `[{"code":2,"x":105.12345678901234,"y":10.123456789012345,"action":"InplaceUpdate","existingId":"7ca85f64-..."},...]` sử dụng định dạng số thực chính xác tuyệt đối `G17`.
+    Kèm theo mảng danh sách `surplusPositionIds: ["guid", ...]` khi thực hiện `Generate` giảm số lượng ($N < M$).
+- **Đặc tính kỹ thuật:**
+  - Token là một giá trị digest thuần túy, không sử dụng khoá bí mật đối xứng (HMAC) nhằm tránh phát sinh nghĩa vụ quản lý và phân phối secret key phức tạp.
+  - Token ràng buộc chặt chẽ cả phạm vi, chế độ, số lượng cấu hình, trạng thái dữ liệu nền, toàn bộ danh sách vị trí con hiện hữu và bộ điểm ứng viên.
+
+#### 13.6.2 Quy trình Tái xác thực Freshness dưới Giao dịch Đồng thời
+- Khi nhận yêu cầu commit (`POST .../positions`), MediatR Command Handler thực hiện quy trình kiểm tra tuần tự bên trong pipeline được bảo vệ bởi `SpatialTransactionBehaviour`:
+  1. Bắt đầu Database Transaction của EF Core.
+  2. Thực thi Stored Procedure `sp_getapplock` của SQL Server (`SpatialTransactionManager.cs`):
+     `@Resource = $"Orchard_Spatial_{orchardId:N}"`
+     `@LockMode = "Exclusive"`
+     `@LockOwner = "Transaction"`
+     `@LockTimeout = 5000` (5 giây timeout).
+     Toàn bộ các thao tác ghi không gian trong cùng Vườn được tuần tự hoá an toàn trên SQL Server ở cấp độ Vườn.
+  3. **Kiểm tra Phân cấp Sở hữu và Trạng thái Vườn:**
+     - Xác thực quyền sở hữu Vườn (`orchard.OwnerId == currentUser.Id`); nếu không tìm thấy hoặc sai chủ sở hữu, trả về `404 Not Found` (`MemberOrchard.NotFound`) nhằm bảo mật phân cấp, tránh rò rỉ metadata (ownership trước disclosure).
+     - Xác thực trạng thái `Active` của Vườn (`orchard.Status == OrchardStatus.Active`); nếu vườn đang ngừng hoạt động, trả về `409 Conflict` (`MemberOrchard.OrchardInactive`). (Lưu ý: API `GET .../positions` chỉ xác thực quyền sở hữu và sự tồn tại cấu trúc, không có guard trạng thái Active này).
+  4. **Kiểm tra Phân cấp Thực thể & Ngân sách Đỉnh Hình học Dạng Scalar (Pre-hydration Tier 2):**
+     - Đọc số đỉnh phân khu qua truy vấn scalar server-side (`GetVertexCountByIdAsync`): nếu không tồn tại hoặc sai vườn, trả về `404 Not Found` (`Zone.NotFound`); nếu $V_{zone} > 500$, từ chối với `409 Conflict` (`PlantPosition.ResourceBudgetExceeded`).
+     - Đọc số đỉnh luống qua truy vấn scalar server-side (`GetVertexCountByIdAsync`): nếu không tồn tại hoặc sai phân khu, trả về `404 Not Found` (`PlantingRow.NotFound`); nếu $V_{row} > 200$, từ chối với `409 Conflict` (`PlantPosition.ResourceBudgetExceeded`).
+  5. **Kiểm tra Số lượng Vị trí Hiện hữu Dạng Scalar & Rào chắn Generate / Append (Pre-hydration Tier 3):**
+     Thực hiện đếm scalar server-side (`CountAsync` qua `GetCountByRowIdAsync`) trong CÙNG một transaction có applock trước khi nạp chi tiết hình học hoặc nạp danh sách thực thể con vào bộ nhớ:
+     - Nếu `Mode == "Generate"`:
+       * Kiểm tra ngân sách vị trí hiện hữu: Nếu $M > 2.000$, lập tức từ chối với `409 Conflict` (`PlantPosition.ResourceBudgetExceeded`).
+       * Kiểm tra trực tiếp bảng `Plants` qua `IPlantRepository.HasPlantsOnRowAsync(rowId, ct)`: Nếu luống đã có bất kỳ cây trồng nào (dù `Active` hay đã `Ended`), lập tức huỷ bỏ và trả về `409 Conflict` (`PlantPosition.CannotRegenerateWithPlants`).
+       * Kiểm tra cấm giảm số lượng vị trí: Nếu $N < M$, lập tức từ chối với `409 Conflict` (`PlantPosition.ReductionNotSupported`) theo chính sách toàn cục không hỗ trợ giảm số lượng; không sử dụng History Guard hay kiểm tra lịch sử riêng cho việc giảm.
+     - Nếu `Mode == "Append"`:
+       * Kiểm tra ngân sách: Nếu $M > 2.000$ hoặc $M + K > 2.000$, lập tức từ chối với `409 Conflict` (`PlantPosition.ResourceBudgetExceeded`).
+       * Kiểm tra luống rỗng: Nếu $M == 0$, từ chối với `400 Bad Request` (`PlantPosition.AppendRequiresExistingPositions`).
+  6. **Nạp Dữ liệu Chi tiết Thực thể (Hydration) & Tính toán Bố cục (Layout Calculation):**
+     - Đọc dữ liệu `Zone`, `PlantingRow`, danh sách vị trí hiện hữu `existingPositions` và danh sách `positionsWithPlants` từ cơ sở dữ liệu trong cùng transaction có applock (số lượng $M$ đã được bảo vệ nghiêm ngặt $\le 2.000$ bởi bước kiểm tra scalar trước đó).
+     - Thực thi thuật toán `PlantPositionLayoutCalculator.Calculate(...)`: tính toán toạ độ ứng viên, kiểm tra chiều dài luống khả dụng (`PlantPosition.RowLengthExhausted` 409), kiểm tra ràng buộc bao hàm `zonePolygon.Covers(point)` cho 100% toạ độ ứng viên (nếu vi phạm trả về `400 Bad Request` - `PlantPosition.NotWithinZonePolygon`).
+  7. **Xác thực Freshness qua Snapshot Token:**
+     - Sinh `ExpectedToken` từ trạng thái dữ liệu hiện tại trong DB và đối chiếu với `Request.LayoutSnapshotToken`.
+     - Nếu không khớp tuyệt đối, lập tức huỷ bỏ và trả về `409 Conflict` (`PlantPosition.LayoutStale`).
+  8. **Xử lý No-op (khi `Mode == "Generate"`):**
+     - Nếu $N == M$ và 100% toạ độ ứng viên mới trùng khớp tuyệt đối toạ độ hiện tại (`Exact Coordinate Equality`), hệ thống xử lý No-op: trả về `200 OK`, giữ nguyên `RowVersion` của các thực thể và không ghi nhận audit vào `ChangeHistories` (áp dụng hợp lệ kể cả khi luống đã từng có lịch sử audit từ trước).
+  9. **Thực thi Cập nhật & Ghi nhận Lịch sử (Commit & Audit):**
+     - Thực thi cập nhật dữ liệu (cập nhật toạ độ tại chỗ cho phần giao thoa $1 \dots M$ nếu có toạ độ đổi, thêm mới các vị trí bổ sung từ $M + 1$), ghi nhận `ChangeHistory` tương ứng với `EntityType = "PlantPosition"` và commit giao dịch (giải phóng applock tự động khi transaction kết thúc). Trả về `201 Created` kèm header `Location`. Không tự ý touch/bump `RowVersion` của luống cha.
+
+### 13.7 Chính sách Tái tạo Vị trí (Regeneration) & Bảo toàn Lịch sử
+
+#### 13.7.1 Kiểm tra Sự tồn tại của Cây trồng qua DB (Áp dụng Riêng cho Generate)
+- Theo quy tắc nghiệp vụ `GBR-13`, `GBR-36`, `GBR-38`, vị trí cây trồng đang hoặc đã từng gắn với cây trồng (`Plant`) tuyệt đối không được phép tái sinh hoặc xoá bỏ.
+- **Phân định phạm vi áp dụng (Generate-only):**
+  - Ràng buộc cấm này **CHỈ ÁP DỤNG ĐỐI VỚI CHẾ ĐỘ TÁI TẠO TOÀN BỘ (`Generate`)**: Do `Generate` tính toán lại toàn bộ vị trí từ đầu luống đến cuối luống dẫn tới việc dịch chuyển hoặc ghi đè toạ độ của các vị trí đã có cây trồng.
+  - Đối với chế độ bổ sung (`Append`): **ĐƯỢC PHÉP THỰC THI BÌNH THƯỜNG TRÊN LUỐNG ĐÃ CÓ CÂY TRỒNG**. Các vị trí mới được sinh ra ở phần đuôi phía sau ($s_k > m_{last}$), toàn bộ các vị trí cũ và cây trồng liên kết được giữ nguyên vẹn 100%, không bị ảnh hưởng.
+- Việc kiểm tra cây trồng trong chế độ `Generate` **bắt buộc thực hiện qua truy vấn cơ sở dữ liệu trực tiếp tại tầng Infrastructure** qua interface:
+  ```csharp
+  Task<bool> HasPlantsOnRowAsync(Guid rowId, CancellationToken ct);
+  ```
+  Phương thức thực thi câu lệnh SQL/EF Core kiểm tra sự tồn tại (`EXISTS`) trong bảng `Plants` tham chiếu qua `PlantPositionId`:
+  ```sql
+  EXISTS (
+      SELECT 1 FROM Plants p 
+      INNER JOIN PlantPositions pos ON p.PlantPositionId = pos.Id 
+      WHERE pos.PlantingRowId = @rowId
+  )
+  ```
+- Lưu ý mô hình dữ liệu thực tế: `Plant` (`src/Domain/Entities/Plant.cs`:38) liên kết qua khoá ngoại `PlantPositionId`, **không có khoá ngoại `PlantingRowId` trực tiếp**.
+- Tuyệt đối không kiểm tra qua tập hợp nạp sẵn trong bộ nhớ `PlantPositions.SelectMany(p => p.Plants)` để tránh bỏ sót các bản ghi chưa nạp hoặc các cây trồng đã kết thúc (`Ended`).
+- Nếu phát hiện có bất kỳ cây trồng nào từng tồn tại trên luống trong chế độ `Generate` $\rightarrow$ Từ chối thao tác với `409 Conflict` (`PlantPosition.CannotRegenerateWithPlants`).
+
+#### 13.7.2 Cập nhật Tại chỗ (Inplace Mapping) & Cấp phát Mã
+- Khi luống cây chưa từng có cây trồng nào và người dùng thực thi `Generate` với số lượng $N$:
+  - Giả sử luống đang có $M$ vị trí trống hiện hữu, sắp xếp theo thứ tự `PositionCode` tăng dần: $E_1, E_2, \dots, E_M$.
+  - Danh sách toạ độ ứng viên mới gồm $N$ điểm: $C_1, C_2, \dots, C_N$.
+  - **Bảo toàn danh tính & Mã hiện hữu (Identity & Code Preservation):**
+    - Đối với phần giao thoa $k = 1, 2, \dots, \min(M, N)$:
+      Hệ thống giữ nguyên bản ghi thực thể $E_k$, giữ nguyên khoá chính `Id` và **giữ nguyên mã `PositionCode` hiện tại của $E_k$** (kể cả khi dãy mã có khoảng trống), chỉ cập nhật toạ độ mới:
+      $$E_k.\text{UpdateCoordinates}(C_k.\text{Coordinates})$$
+  - **Trường hợp tăng số lượng ($N > M$):**
+    - Tạo mới $N - M$ thực thể `PlantPosition` mới với mã vị trí cấp phát tuần tự bắt đầu từ $\max(\text{PositionCode}) + 1$:
+      $$\text{PositionCode}_j = \max_{E \in \text{ExistingPositions}}(\text{PositionCode}) + j \quad \text{với } j = 1, \dots, N - M$$
+    - Bắt buộc kiểm tra chống tràn số nguyên 32-bit (`int.MaxValue`).
+  - **Trường hợp giảm số lượng ($N < M$):**
+    - Căn cứ quyết định của Navigator ngày 2026-11-05 đối chiếu trực tiếp UC-036:455–465 và GBR-11, GBR-13, GBR-36: **Hệ thống KHÔNG hỗ trợ chế độ `Generate` giảm số lượng vị trí ($N < M$) ở bất kỳ trạng thái nào (kể cả có hay không có lịch sử).**
+    - Mọi yêu cầu xem trước hoặc cấu hình `Generate` khi $N < M$ đều bị từ chối ngay lập tức với mã lỗi `409 Conflict` (`PlantPosition.ReductionNotSupported`).
+    - Không thực hiện xoá cứng (hard-delete), không xoá mềm (soft-delete), không bổ sung cờ `IsDeleted` hay migration, bảo đảm toàn vẹn CONSTITUTION:27 và bất biến định danh vị trí cây trồng.
+
+#### 13.7.3 Chính sách Toàn cục Không Hỗ trợ Giảm số lượng Vị trí ($N < M$)
+- Đối chiếu quy định của CONSTITUTION:27 và các quy tắc nghiệp vụ bất biến:
+  - Khi người dùng gửi yêu cầu `Generate` với $N < M$, hệ thống chặn ngay tại tầng kiểm tra tiền điều kiện (Pre-condition Guard) trước khi nạp thực thể đầy đủ hoặc tính toán hình học.
+  - Phản hồi từ chối mã `409 Conflict` (`PlantPosition.ReductionNotSupported`), thông báo rõ ràng thao tác giảm số lượng vị trí không được hỗ trợ.
+  - Không nạp hoặc truy vấn bảng `ChangeHistories` cho các vị trí dôi dư do nhánh xoá không bao giờ được kích hoạt.
+
+#### 13.7.4 Loại bỏ Hoàn toàn Phương án Xoá Luống
+- Tài liệu loại bỏ hoàn toàn đề xuất trước đây về việc "hướng dẫn người dùng xoá luống để tạo lại khi muốn giảm số lượng vị trí".
+- **Căn cứ kỹ thuật:** Quy tắc nghiệp vụ của UC-035 (Quản lý luống cây) quy định nghiêm ngặt: Một luống cây đang chứa các vị trí cây trồng (`PlantPositions`) thì tuyệt đối không được phép xoá, bất kể các vị trí đó đã có cây trồng hay chưa (`PlantingRow.CannotDeleteWithPositions`). Do đó, không tồn tại đường vòng xoá luống để né tránh ràng buộc bảo vệ lịch sử.
+
+### 13.8 Chính sách Giới hạn Thao tác Phòng vệ Kỹ thuật (Defensive Operation Budget Policy)
+
+- **Ranh giới đặc tả & Định vị chính sách:**
+  - Tài liệu nghiệp vụ F05:47–48 và UC-036 chỉ quy định số lượng vị trí cấu hình là số nguyên dương ($N \in \mathbb{Z}^+$).
+  - Các ngưỡng kỹ thuật trong mục này là **chính sách thao tác phòng vệ bảo thủ chưa benchmark (defensive operation policy)** được Navigator chốt tại Duyệt ngày 2026-11-05.
+  - **Phân định rõ ranh giới:** Đây **KHÔNG phải là quy tắc bất biến (invariant) về sức chứa trong Domain của thực thể `PlantingRow`**, KHÔNG phải giới hạn nghiệp vụ tối đa của ngành nông nghiệp, KHÔNG áp đặt lên các use case khác (như UC-035 hoặc UC-041), và KHÔNG phải cam kết SLA về độ trễ.
+- **Mô hình Chi phí Kỹ thuật Đầy đủ (Comprehensive Technical Request Budget Cost Model):**
+  - Để bảo vệ hệ thống trước nguy cơ cạn kiệt bộ nhớ (OOM), chiếm giữ CPU quá mức hoặc kéo dài thời gian giữ khoá độc quyền giao dịch không gian cấp vườn (`sp_getapplock` trên `Orchard_Spatial_{orchardId:N}`), mô hình chi phí kỹ thuật bao quát toàn bộ 4 chiều tài nguyên:
+    1. *Số lượng yêu cầu trong request ($N$ hoặc $K$):* Ảnh hưởng đến số lượng điểm ứng viên cần tính toán và số thực thể cần tạo mới/cập nhật.
+    2. *Số lượng vị trí hiện hữu trên luống ($M$):* Ảnh hưởng trực tiếp đến chi phí truy vấn DB, cấp phát bộ nhớ hydrating thực thể, sắp xếp `PositionCode`, tính toán canonical hash cho `InputFingerprint`, và tuần tự hoá payload phản hồi. Một request `Append` với $K=1$ hoặc `Generate` với $N=1$ nhưng thực hiện trên luống legacy có $M$ cực lớn vẫn tiêu tốn lượng lớn tài nguyên nếu không chặn từ trước.
+    3. *Độ phức tạp hình học ($V$ và $V_{zone}$):* Số lượng đỉnh toạ độ của `RowLineGeometry` ($V$) và `ZonePolygon` ($V_{zone}$). Phép nội suy tuyến tính NTS `LengthIndexedLine.ExtractPoint(s)` và kiểm tra bao hàm `zonePolygon.Covers(point)` có độ phức tạp thời gian xấp xỉ $O((N \text{ hoặc } K) \times V + (N \text{ hoặc } K) \times V_{zone})$.
+    4. *Kích thước dữ liệu phản hồi (Output Sizing):* Phản hồi preview và commit trả về danh sách vị trí trên luống. Khống chế trần bản ghi để bảo đảm không xảy ra phình to không kiểm soát.
+- **Các Ngưỡng Giới hạn Thao tác Phòng vệ đã Chốt:**
+  - **Giới hạn Request (Incoming Count):**
+    - `Generate`: $N \le 500$ vị trí / request.
+    - `Append`: $K \le 500$ vị trí / request.
+    - Vi phạm: trả về `400 Bad Request` (`PlantPosition.Count.OutOfRange` hoặc `PlantPosition.Count.PositiveRequired`).
+  - **Giới hạn Thao tác & Dữ liệu Nền (State & Operation Budget):**
+    - $M \le 2.000$: Tối đa $2.000$ vị trí hiện hữu được phép materialize vào snapshot.
+    - Tổng số vị trí trong output danh sách: Tối đa $2.000$ vị trí ($N \le 2.000$ cho `Generate`; $M + K \le 2.000$ cho `Append`; $M \le 2.000$ cho `GET reconciliation`).
+    - Độ phức tạp hình học layout: `RowLineGeometry` $\le 200$ đỉnh ($V \le 200$), `ZonePolygon` $\le 500$ đỉnh ($V_{zone} \le 500$). Riêng API `GET reconciliation` không áp dụng vertex guard này vì không thực hiện tính toán layout hình học, đồng thời chỉ xác thực quyền sở hữu và thứ bậc cấu trúc, không áp dụng rào chắn trạng thái Active của Vườn.
+    - **Kiểm tra $M$ hiện hữu cho `Generate`:** Đối với chế độ `Generate`, hệ thống **bắt buộc kiểm tra số lượng vị trí hiện hữu $M \le 2.000$ riêng biệt với $N$**. Nếu luống legacy đang có $M > 2.000$ vị trí, dù yêu cầu `Generate` với $N = 1$, hệ thống vẫn từ chối rõ ràng với lỗi `409 Conflict` (`PlantPosition.ResourceBudgetExceeded`) trước khi nạp/hash/surplus thực thể.
+    - Vi phạm trạng thái dữ liệu nền/hình học vượt ngân sách: trả về `409 Conflict` (`PlantPosition.ResourceBudgetExceeded`).
+- **Cơ chế Thực thi Kiểm soát trước khi Cấp phát (Pre-materialization Execution):**
+  - **Kiểm tra Phân cấp Sở hữu Trước:** Luôn xác thực quyền sở hữu và sự tồn tại của Vườn/Phân khu/Luống trước khi trả về bất kỳ thông tin nào về trạng thái ngân sách tài nguyên (tránh rò rỉ metadata qua 409).
+  - **Kiểm tra cùng Transaction:** Các câu lệnh kiểm tra metadata/count phải được thực thi trong CÙNG một transaction (read transaction cho Preview/GET, commit transaction cho Commit) để tránh hiện tượng count-then-fetch race condition.
+  - **Scalar Count trước Hydrate:** Sử dụng `CountAsync` phía server trước khi nạp chi tiết hình học hoặc nạp danh sách thực thể con vào bộ nhớ.
+  - **Bảo vệ Ngân sách qua Scalar Count trong Cùng Transaction có Lock:** Các thao tác nạp danh sách thực thể con dựa trên việc kiểm tra scalar `CountAsync` trong cùng một database transaction tuần tự hoá bằng `sp_getapplock` (hoặc read transaction Serializable cho GET query), ngăn chặn việc cấp phát bộ nhớ vượt ngân sách $M > 2.000$ mà không cần áp dụng `Take(2001)` dư thừa trong production query/repository.
+  - **Kiểm tra Cancellation trong Vòng lặp NTS:** Các thao tác tính toán hình học đồng bộ (NetTopologySuite extraction và containment checks) phải chủ động kiểm tra `ct.ThrowIfCancellationRequested()` trong từng vòng lặp để bảo đảm tính ngắt kịp thời khi client huỷ yêu cầu.
+  - **Ranh giới Cancellation & Rollback:** Khi phát hiện huỷ yêu cầu trước khi commit giao dịch, hệ thống rollback sạch sẽ DB transaction và giải phóng applock. Tuy nhiên, nếu việc mất kết nối diễn ra quanh hoặc sau thời điểm commit DB, kết quả giao dịch trở thành chưa xác định (unknown outcome); hệ thống không đưa ra cam kết rằng mọi trường hợp disconnect đều bảo đảm rollback tuyệt đối.
+- **Loại bỏ Hoàn toàn các Cam kết Không có Cơ sở:**
+  - Bỏ cam kết kích thước byte payload $\le 200$ KB: 2.000 DTO chứa GUID, toạ độ số thực, version và action có thể vượt xa 200 KB trong trường hợp xấu nhất. Con số 2.000 chỉ là giới hạn số lượng bản ghi.
+  - Bỏ mọi tuyên bố về độ an toàn tuyệt đối hay SLA thời gian giao dịch khi chưa có đo đạc benchmark thực tế.
+- **Chiến lược Kiểm thử Biên Giới hạn (Boundary Testing Strategy):**
+  - Unit test kiểm tra các ca biên giá trị request: $N = 0$ (400 PositiveRequired), $N = 1$ (hợp lệ), $N = 500$ (hợp lệ), $N = 501$ (400 OutOfRange).
+  - Integration test kiểm tra ca biên trạng thái nền và ngân sách:
+    - `Generate`: $M = 2.000, N = 1$ (hợp lệ); $M = 2.001, N = 1$ (409 ResourceBudgetExceeded).
+    - `Append`: $M = 1.999, K = 1$ (hợp lệ $\implies 2.000$); $M = 1.999, K = 2$ (409 ResourceBudgetExceeded).
+    - `GET reconciliation`: $M = 2.000$ (hợp lệ); $M = 2.001$ (409 ResourceBudgetExceeded).
+    - Hình học: $V = 200, V_{zone} = 500$ (hợp lệ); $V = 201$ hoặc $V_{zone} = 501$ (409 ResourceBudgetExceeded).
+  - Unit test kiểm tra serialization worst-case: Đo kích thước thực tế của 2.000 DTO vị trí với toạ độ số thực đầy đủ độ dài để ghi nhận dữ liệu thực nghiệm khi triển khai code.
+
+### 13.9 Ghi nhận Lịch sử Biến động (`ChangeHistory`) theo ADR-021
+
+- Mọi thao tác thay đổi dữ liệu vị trí cây trồng đều phải chủ động ghi nhận vào bảng `ChangeHistories` trong cùng Database Transaction của Unit of Work:
+  - **Tạo mới vị trí (`Generate` thêm mới hoặc `Append`):**
+    - `Action`: `"Create"`
+    - `EntityType`: `"PlantPosition"`
+    - `EntityId`: `position.Id`
+    - `NewValues`: Lưu trữ JSON chứa `positionCode`, `coordinates` (kinh độ, vĩ độ) và `plantingRowId`.
+  - **Cập nhật tại chỗ toạ độ vị trí (`Generate` inplace mapping hoặc `PATCH` correction):**
+    - `Action`: `"Update"`
+    - `EntityType`: `"PlantPosition"`
+    - `EntityId`: `position.Id`
+    - `OldValues`: JSON chứa toạ độ cũ.
+    - `NewValues`: JSON chứa toạ độ mới.
+  - **Actor:** Định danh actor luôn lấy từ `ICurrentUser.Id` với `ActorType = ActorType.User`.
+
+### 13.10 Tiêu chí Nghiệm thu (Acceptance Criteria) & Chiến lược Kiểm thử
+
+#### 13.10.1 Bảng Tiêu chí Nghiệm thu (TC-36-*)
+
+| Mã TC | Tóm tắt Tiêu chí Nghiệm thu | Test Case tương ứng |
+| --- | --- | --- |
+| `TC-36-01` | Xem trước `Generate` trả về 200 kèm danh sách toạ độ ứng viên bao gồm 2 mút khi $N \ge 2$, điểm chính giữa khi $N = 1$; luống trống cấp mã $1..N$, luống có sẵn $M$ vị trí giữ nguyên mã hiện hữu của phần giao thoa $\min(M, N)$, cấp $\max(\text{PositionCode}) + 1 \dots \max + (N - M)$ khi $N > M$, bounding box và `layoutSnapshotToken` hợp lệ (không clock TTL). | `Preview_WhenGenerateMode_Returns200WithCandidatesAndToken` (Integration); `Handle_WhenGenerateMode_CalculatesEndpointsAndMidpointCorrectly` (Unit) |
+| `TC-36-02` | Thực thi `Generate` trên luống trống với token hợp lệ tạo mới $N$ vị trí, trả về 201 Created kèm header `Location`, toạ độ được lưu đúng SRID 4326 và ghi nhận `ChangeHistory` "Create" (`EntityType = "PlantPosition"`). | `Configure_WhenValidGenerateToken_Returns201AndCreatesPositions` (Integration); `Handle_WhenValidToken_PersistsPositionsAndRecordsAudit` (Unit) |
+| `TC-36-03` | Xem trước và thực thi `Append` với $K$ vị trí mới phân bổ trên $(m_{last}, L]$, điểm đầu tiên không trùng điểm neo, $K=1$ chạm mút cuối, mã vị trí nối tiếp $\max(\text{PositionCode}) + 1 \dots \max + K$. | `Append_WhenValidToken_AppendsPositionsOnTailWithSequentialCodes` (Integration); `Handle_WhenAppendMode_CalculatesTailPositionsWithoutAnchorRepetition` (Unit) |
+| `TC-36-04` | `Append` khi luống gấp khúc (zig-zag) chọn điểm chiếu có giá trị toạ độ đo lớn nhất ($\max(m)$) để giải quyết tie-break. | `Append_WhenZigzagRow_ResolvesProjectionTieToMaxMeasure` (Unit & Integration) |
+| `TC-36-05` | `Append` khi chiều dài phần đuôi luống cạn kiệt ($\Delta L \le 0$ hoặc toạ độ đo không tiến khả dụng) trả về 409 `PlantPosition.RowLengthExhausted`. | `Append_WhenRowLengthExhausted_Returns409` (Integration); `Handle_WhenRemainingLengthTooSmall_ReturnsRowLengthExhausted` (Unit) |
+| `TC-36-06` | Thực thi cấu hình với `layoutSnapshotToken` thiếu trả về 400 `LayoutSnapshotToken.Required`, sai định dạng/độ dài khác 43 ký tự trả về 400 `LayoutSnapshotToken.InvalidFormat`; token đúng định dạng nhưng không khớp dữ liệu hoặc dữ liệu hình học luống/phân khu/vị trí con đã bị thay đổi (sửa toạ độ vị trí con, xoá/thêm vị trí) giữa lúc xem trước và xác nhận trả về 409 `PlantPosition.LayoutStale`. | `Configure_WhenTokenMissing_Returns400` (Integration); `Configure_WhenTokenMalformed_Returns400` (Integration); `Configure_WhenTokenStaleOrTampered_Returns409LayoutStale` (Integration); `Configure_WhenChildPositionModifiedAfterPreview_Returns409LayoutStale` (Integration); `Handle_WhenSnapshotTokenMismatch_ReturnsLayoutStale` (Unit) |
+| `TC-36-07` | Xem trước hoặc thực thi `Generate` trên luống cây đã có bất kỳ cây trồng nào (Active hoặc Ended) kiểm tra trực tiếp bảng `Plants` qua `PlantPositionId` trả về 409 `PlantPosition.CannotRegenerateWithPlants`; ngược lại, xem trước và thực thi `Append` trên luống đã có cây trồng thành công (Preview 200 OK, Commit 201 Created) và giữ nguyên 100% vị trí/cây trồng cũ. | `Preview_WhenGenerateModeAndRowHasPlants_Returns409CannotRegenerateWithPlants` (Integration); `Preview_WhenAppendModeAndRowHasPlants_Returns200WithCandidates` (Integration); `Configure_WhenGenerateModeAndRowHasPlants_Returns409CannotRegenerateWithPlants` (Integration); `Configure_WhenAppendModeAndRowHasPlants_SucceedsAndPreservesPlants` (Integration); `Handle_WhenPlantsExistOnRow_ReturnsCannotRegenerate` (Unit) |
+| `TC-36-08` | Thực thi `Generate` trên luống đã có vị trí trống thực hiện cập nhật tại chỗ (inplace), bảo toàn `Id` và giữ nguyên `PositionCode` hiện tại của $\min(M, N)$ vị trí ban đầu (kể cả khi dãy mã có khoảng trống như `2, 5`). | `Configure_WhenEmptyPositionsExist_PerformsInplaceUpdatePreservingIdsAndCodes` (Integration) |
+| `TC-36-09` | Thực thi hoặc xem trước `Generate` giảm số lượng vị trí ($N < M$) không được hỗ trợ ở bất kỳ trạng thái nào (kể cả có hay không có lịch sử), từ chối với 409 `PlantPosition.ReductionNotSupported`. Không xoá bản ghi, không hard-delete, không soft-delete. | `ConfigurePositions_GenerateLessThanExisting_Returns409ReductionNotSupported` (Integration); `Preview_GenerateLessThanExisting_Returns409ReductionNotSupported` (Integration); `Calculate_GenerateMode_WhenCountLessThanExisting_ReturnsReductionNotSupported` (Unit) |
+| `TC-36-10` | Bất kỳ toạ độ ứng viên hoặc toạ độ hiệu chỉnh nào nằm ngoài ranh giới đa giác phân khu trả về 400 `PlantPosition.NotWithinZonePolygon`. | `Preview_WhenCandidateOutsideZone_Returns400` (Integration); `Correct_WhenPointOutsideZone_Returns400` (Integration) |
+| `TC-36-11` | Hiệu chỉnh thủ công (`PATCH`) toạ độ vị trí hợp lệ trả về 200 OK, cập nhật toạ độ, tăng `RowVersion` và ghi `ChangeHistory` "Update". | `Correct_WhenValidPoint_Returns200UpdatesCoordinatesAndRecordsAudit` (Integration) |
+| `TC-36-12` | Hiệu chỉnh thủ công với `RowVersion` thiếu trả về 400 `PlantPosition.RowVersion.Required`, sai định dạng Base64 hoặc khác 8 byte trả về 400 `PlantPosition.RowVersion.InvalidFormat`; `RowVersion` hợp lệ nhưng không khớp DB trả về 409 `PlantPosition.ConcurrencyConflict`. | `Correct_WhenRowVersionMissing_Returns400` (Integration); `Correct_WhenRowVersionMalformed_Returns400` (Integration); `Correct_WhenRowVersionMismatch_Returns409ConcurrencyConflict` (Integration) |
+| `TC-36-13` | Truy vấn hoặc thao tác trên Vườn, Phân khu, Luống hoặc Vị trí thuộc vườn khác hoặc không tồn tại trả về 404 Not Found. | `Endpoint_WhenBelongsToAnotherOwner_Returns404` (Integration, chạy trên toàn bộ 4 endpoint) |
+| `TC-36-14` | Mọi thao tác ghi trên Vườn ở trạng thái `Inactive` trả về 409 `MemberOrchard.OrchardInactive`. | `Configure_WhenOrchardInactive_Returns409` (Integration); `Correct_WhenOrchardInactive_Returns409` (Integration) |
+| `TC-36-15` | Dữ liệu đầu vào không hợp lệ (count $\le 0$, token thiếu/sai format 43 ký tự, `RowVersion` sai 8 byte, toạ độ NaN/vô hạn, tràn số nguyên `PositionCode.Overflow`) trả về 400 Bad Request kèm mã lỗi 3 đoạn theo ADR-016. | `ConfigurePlantPositionsCommandValidatorTests` (Unit, 10 ca); `CorrectPlantPositionCoordinatesCommandValidatorTests` (Unit, 8 ca) |
+| `TC-36-16` | Yêu cầu không có JWT trả về 401 Unauthorized; người gọi có vai trò khác `OrchardOwner` trả về 403 Forbidden (`Auth.Forbidden`). | `Positions_WithoutToken_Returns401` (Integration); `Positions_WhenCallerIsRepresentative_Returns403` (Integration) |
+| `TC-36-17` | Hiệu chỉnh thủ công có toạ độ mới trùng khớp toạ độ cũ tuyệt đối (Exact Coordinate Equality) xử lý No-op trả về 200 OK, giữ nguyên `RowVersion` và không ghi `ChangeHistory` sau khi đã vượt qua toàn bộ 5 bước kiểm tra điều kiện tiên quyết. | `Correct_WhenExactCoordinateEquality_Returns200NoOp` (Integration); `Handle_WhenExactCoordinates_ReturnsSuccessWithoutAudit` (Unit) |
+| `TC-36-18` | Kiểm thử biên giới hạn thao tác phòng vệ kỹ thuật: $N$ hoặc $K > 500$ trả về 400 `PlantPosition.Count.OutOfRange`; luống legacy có $M > 2.000$ khi `Generate` $N=1$ hoặc `GET reconciliation`, hoặc luống có $M$ vị trí mà $M + K > 2.000$ trong `Append`, hoặc hình học $V > 200$, $V_{zone} > 500$ trả về 409 `PlantPosition.ResourceBudgetExceeded`. | `Configure_WhenCountExceedsLimit_Returns400` (Integration); `Configure_WhenGenerateWithExistingMExceedsLimit_Returns409` (Integration); `Configure_WhenAppendTotalCapacityExceedsLimit_Returns409` (Integration); `GetPositions_WhenExistingExceedsLimit_Returns409` (Integration); `Configure_WhenGeometryTooComplex_Returns409` (Integration) |
+| `TC-36-19` | Thực thi `Generate` với số lượng $N == M$ và toàn bộ toạ độ ứng viên trùng khớp tuyệt đối với toạ độ hiện tại xử lý No-op trả về 200 OK, giữ nguyên `RowVersion` và không ghi `ChangeHistory` sau khi đã vượt qua đầy đủ toàn bộ các bước kiểm tra điều kiện tiên quyết (xác thực quyền sở hữu, active, freshness token, plants check, containment, history guard, budget guard). | `Configure_WhenGenerateExactMatch_Returns200NoOp` (Integration); `Handle_WhenGenerateExactMatch_ReturnsSuccessWithoutAudit` (Unit) |
+
+### 13.11 Độ lệch so với Thiết kế Gốc & Quyết định Kỹ thuật
+
+1. **Bổ sung bước xem trước (Preview Phase):** Sơ đồ tuần tự `UC-036.seq` (dòng 2, 19–37) đã chủ động phân tách 2 bước: tính toán xem trước trên server (preview) và xác nhận lưu cấu hình (confirm) để người dùng kiểm tra trực quan trên bản đồ trước khi ghi dữ liệu. Thiết kế chuẩn hoá cụ thể hoá mô hình này thành 2 endpoint tường minh (`POST .../preview` và `POST .../positions`).
+2. **Cơ chế Freshness Token thay vì phụ thuộc RowVersion của cha:** Không giả định `PlantingRow.RowVersion` tự động thay đổi khi các vị trí con bị sửa đổi. Sử dụng `LayoutSnapshotToken` mã hoá SHA-256 chứa đầy đủ thông tin hình học luống/phân khu, trạng thái toàn bộ vị trí con hiện hữu và toạ độ ứng viên để bảo vệ đồng thời.
+3. **Cập nhật tại chỗ (Inplace Update) thay vì xoá sạch tạo lại:** Thiết kế chuẩn hoá chuyển sang cập nhật toạ độ tại chỗ trên các bản ghi cũ nhằm bảo toàn định danh khoá chính `Id`, giữ nguyên `PositionCode` hiện tại (kể cả khi dãy mã có khoảng trống) và tránh làm đứt gãy chuỗi kiểm toán dữ liệu.
+4. **Tách biệt kiểm tra sự tồn tại cây trồng ở tầng Hạ tầng:** Thay vì nạp cây trồng qua quan hệ Navigation trong Entity, logic kiểm tra được tách thành câu truy vấn trực tiếp `HasPlantsOnRowAsync` trong `IPlantRepository` tại tầng Infrastructure thông qua khoá ngoại `PlantPositionId`, tuân thủ nghiêm ngặt ADR-001 và ADR-014.
+5. **Loại bỏ giải pháp xoá luống:** Xoá bỏ hoàn toàn hướng dẫn xoá luống khi muốn giảm số lượng vị trí, đảm bảo tính nhất quán với quy tắc bảo vệ của UC-035.
+
+### 13.12 Còn mở / Ranh giới Kỹ thuật Triển khai
+
+- **Phê duyệt Thiết kế & Mở Triển khai có Giới hạn:** Thiết kế Mục 13 UC-036 đã được Navigator phê duyệt chính thức ngày 2026-11-05 (v1.6.0-approved-design: giao dịch read-only Serializable ngắn, snapshot token không clock TTL, chính sách giới hạn thao tác phòng vệ, và chính sách toàn cục không hỗ trợ giảm số lượng $N < M$ từ chối 409 `PlantPosition.ReductionNotSupported`). Đã mở triển khai trong worktree riêng `D:\HQSCare_UC036_Integration`.
+- **Quy định về Resource Guard Budget:** Đã chốt chính sách thao tác phòng vệ bảo thủ chưa benchmark: $N, K \le 500$, $M \le 2.000$, output $\le 2.000$, $V \le 200, V_{zone} \le 500$, lỗi 409 `PlantPosition.ResourceBudgetExceeded`.
+- **Xử lý Timeout Mạng qua Đối soát (Reconciliation):** API UC-036 không cung cấp bảo đảm exactly-once và không có middleware idempotency riêng. Frontend sử dụng quy trình đối soát qua `GET .../positions` để xác nhận trạng thái hội tụ của luống sau sự cố mạng.
+- **Ranh giới Use Case tiếp nối (UC-037 / UC-038):** Các use case sau này như UC-037 (Trồng cây vào vị trí) và UC-038 (Cập nhật Thông tin Cây trồng - Update Plant Information) sẽ tiêu thụ `PlantPositionId` được sinh ra từ UC-036; tuy nhiên các use case này hoàn toàn nằm ngoài phạm vi triển khai của UC-036.
+- **Chỉ mục không gian (Spatial Index):** Spatial Index cho cột `PlantPositions.Coordinates` tiếp tục được hoãn (Mục 8) theo quyết định của ADR-020 cho tới khi có dữ liệu thực tế và kiểm chuẩn tải trọng.
+
+---
+
+## 14. Bổ sung tầng Application/API — UC-042 Search and Locate Orchard Objects (v1.6.0, 2026-10-31)
 
 > Trạng thái mục này: **đã triển khai và kiểm chứng** trên branch `feat/uc40-record-plant-replacement` (plan
 > `.sdd/plans/2026-10-31-uc42-search-locate-orchard-objects.md`). Quyết định thiết kế do người phụ trách UC-039–043 chốt ngày 2026-10-31;
 > chờ reviewer của nhóm xác nhận khi review PR.
 
-### 13.1 Bối cảnh & lý do bổ sung
+### 14.1 Bối cảnh & lý do bổ sung
 
 - UC-042 (Report-3 mục 1.42, màn hình 5.1.1 — Search Keyword, Search Criteria, Search Results; sequence diagram "Sq - Search and Locate Orchard
   Objects") cho Chủ vườn tìm Zone, Luống, Vị trí cây và Cây theo từ khoá hoặc tiêu chí (Zone, Luống, giống, trạng thái vòng đời — `GBR-40`)
@@ -680,14 +1281,14 @@ Không có migration, không cache (ADR-012: chỉ báo phụ thuộc "hôm nay"
   các `GeoJson*Dto`), `MapPlantDto`, cơ chế giới hạn `Take(max + 1)`. Payload bản đồ không thay được tìm kiếm vì bị giới hạn theo lớp, lọc theo
   vùng và không chứa cây đã kết thúc.
 
-### 13.2 Actor & quyền
+### 14.2 Actor & quyền
 
 - Chỉ **Chủ vườn (`OrchardOwner`)**; role khác nhận 403. Vườn **luôn suy ra từ người gọi** như §12.2; người gọi chưa được gán vườn → 404
   `MemberOrchard.NotFoundForOwner`. Vườn `Inactive` vẫn tìm được.
 - `zoneId`, `rowId`, `varietyId` chỉ là **bộ lọc trong vườn của người gọi**: id của vườn khác hoặc không tồn tại không khớp gì (200, danh sách
   rỗng) — không lộ sự tồn tại dữ liệu của vườn khác.
 
-### 13.3 Yêu cầu chức năng (EARS)
+### 14.3 Yêu cầu chức năng (EARS)
 
 - WHEN Chủ vườn tìm đối tượng, THE hệ thống SHALL trả các Zone, Luống, Vị trí và Cây khớp tiêu chí trong vườn của người gọi, nhóm theo loại,
   mỗi kết quả kèm hình học GeoJSON để định vị (Zone → `Polygon`, Luống → `LineString`, Vị trí và Cây → `Point` của vị trí) và mã/tên cấp cha.
@@ -707,7 +1308,7 @@ Không có migration, không cache (ADR-012: chỉ báo phụ thuộc "hôm nay"
   `Common.SearchTerm.TooLong`; giá trị số ngoài enum → 400 `OrchardMap.LifecycleStatuses.InvalidValue` / `OrchardMap.ObjectTypes.InvalidValue`;
   tên enum hoặc uuid sai dạng → 400 `Common.InvalidInputType` (model binding).
 
-### 13.4 Hợp đồng API
+### 14.4 Hợp đồng API
 
 - `GET /api/orchardmap/search` — operationId `OrchardMap_Search`; tham số query `searchTerm`, `zoneId`, `rowId`, `varietyId`,
   `lifecycleStatuses` (lặp lại; `Active` | `Dead` | `Removed` | `Ended`), `objectTypes` (lặp lại; `Zone` | `Row` | `Position` | `Plant`; bỏ
@@ -716,7 +1317,7 @@ Không có migration, không cache (ADR-012: chỉ báo phụ thuộc "hôm nay"
   `OrchardMap.LifecycleStatuses.InvalidValue`, `OrchardMap.ObjectTypes.InvalidValue`), 401, 403, 404 (`MemberOrchard.NotFoundForOwner`).
   Chi tiết shape trong `API-CHANGELOG.md` (entry 2026-10-31 UC-042).
 
-### 13.5 Thành phần đã thêm
+### 14.5 Thành phần đã thêm
 
 | Tầng | Thành phần |
 | --- | --- |
@@ -732,7 +1333,7 @@ tối đa 201 dòng mỗi loại.
 "Bưởi" — đã kiểm trên SQL Server (plan, evidence `04-sql-collation-check.txt`). `Latin1_General_100_CI_AI` bỏ cả dấu thanh lẫn dấu mũ/móc và
 khớp "duong" với "Đường". Collation chỉ dùng để so khớp, không dùng để sắp xếp.
 
-### 13.6 Tiêu chí nghiệm thu UC-042 và test
+### 14.6 Tiêu chí nghiệm thu UC-042 và test
 
 | # | Tiêu chí | Test |
 | --- | --- | --- |
@@ -747,7 +1348,7 @@ khớp "duong" với "Đường". Collation chỉ dùng để so khớp, không 
 | TC-42-09 | Không có kết quả → 200 rỗng; chưa có ranh giới → `hasBoundary = false` | `Search_WhenNothingMatches_Returns200WithEmptyGroups`, `Search_WhenBoundaryNotConfigured_Returns200WithHasBoundaryFalse`; `Handle_WhenBoundaryMissing_ReturnsHasBoundaryFalseWithoutSearching` |
 | TC-42-10 | Tham số sai → 400 | `Search_WithoutCriteria_Returns400SearchTermRequired`, `Search_WithUnknownLifecycleStatusName_Returns400InvalidInputType`, `Search_WithTooLongSearchTerm_Returns400SearchTermTooLong`; `SearchOrchardObjectsQueryValidatorTests` (11 unit) |
 
-### 13.7 Độ lệch so với thiết kế (Report-3, drawio "fixed", Report-5.1 UTC001–UTC023) — đã chốt 2026-10-31
+### 14.7 Độ lệch so với thiết kế (Report-3, drawio "fixed", Report-5.1 UTC001–UTC023) — đã chốt 2026-10-31
 
 1. **Kết quả nhóm theo loại** thay cho danh sách phẳng `IReadOnlyList<MapSearchResultDto>` của class diagram: mỗi nhóm có kiểu hình học riêng
    rõ ràng trong OpenAPI; danh sách phẳng có phân trang cần UNION 4 bảng với cột hình học khác kiểu. Tên `MapSearchResultDto` giữ cho object
@@ -762,38 +1363,38 @@ khớp "duong" với "Đường". Collation chỉ dùng để so khớp, không 
 7. **Bổ sung so với thiết kế:** bắt buộc ít nhất một tiêu chí (khớp UTC013), giới hạn mỗi loại + `truncatedTypes`, tiêu chí áp dụng theo loại,
    `objectTypes`, `lifecycleStatuses` nhận nhiều giá trị (cả 4 giá trị DB).
 
-### 13.8 Còn mở / việc tiếp theo
+### 14.8 Còn mở / việc tiếp theo
 
 - UC-044 (alt 4.1 "Locate a summary item") gọi lại endpoint này với zone/row/variety/status; tiêu chí "vị trí trống" và "loại trái cây" do
   UC-044 thêm (➕ ADDED) khi triển khai.
-- UC-043: kết quả Cây chỉ mang `plantId`; chi tiết cây qua `GET /api/plants/{id}` (chưa có). **Đã có ở 1.7.0** (§14).
+- UC-043: kết quả Cây chỉ mang `plantId`; chi tiết cây qua `GET /api/plants/{id}` (chưa có). **Đã có ở 1.7.0** (§15).
 - Diagram (class + "Sq - Search and Locate Orchard Objects") sẽ cập nhật theo code.
 
 ---
 
-## 14. Bổ sung tầng Application/API — UC-043 View Plant Details and History (v1.7.0, 2026-11-02)
+## 15. Bổ sung tầng Application/API — UC-043 View Plant Details and History (v1.7.0, 2026-11-02)
 
 > Trạng thái mục này: **đã triển khai và kiểm chứng** trên branch `feat/uc40-record-plant-replacement` (plan
 > `.sdd/plans/2026-11-02-uc43-view-plant-details-history.md`). Quyết định thiết kế do người phụ trách UC-039–043 chốt ngày 2026-11-02;
 > chờ reviewer của nhóm xác nhận khi review PR.
 
-### 14.1 Bối cảnh & lý do bổ sung
+### 15.1 Bối cảnh & lý do bổ sung
 
 - UC-043 (Report-3 mục 1.43, màn hình 5.1.2 "Plant Registration & Plant Details"; sequence diagram "Sq - View Plant Details and History") cho
   Chủ vườn xem thông tin hiện tại của một cây (vị trí, Luống, Zone, giống, ngày trồng, trạng thái vòng đời), lịch sử trạng thái, lịch sử thay
   cây tại vị trí (`GBR-36`, `GBR-38`) và lịch sử chăm sóc/kiểm tra/khắc phục/thu hoạch liên kết từ các module khác (`GBR-13`). Không ghi dữ
   liệu nào.
-- Đóng các việc treo: `Location` của UC-040 (§11.9), "inspect a map object" UC-041 hoãn sang đây (§12.7 mục 4), kết quả Cây của UC-042 (§13.8),
+- Đóng các việc treo: `Location` của UC-040 (§11.9), "inspect a map object" UC-041 hoãn sang đây (§12.7 mục 4), kết quả Cây của UC-042 (§14.8),
   và DTO cây trả `rowVersion` (§10.8).
 
-### 14.2 Actor & quyền
+### 15.2 Actor & quyền
 
 - Chỉ **Chủ vườn (`OrchardOwner`)**; role khác (kể cả `CooperativeRepresentative`) nhận 403.
 - Chủ sở hữu kiểm **trong truy vấn**: `Plant → PlantPosition → PlantingRow → Zone → MemberOrchard.OwnerId == currentUser.Id` (`GBR-04`).
   Cây/vị trí của vườn khác, không tồn tại, hoặc người gọi chưa được gán vườn → 404 `Plant.NotFound` / `PlantPosition.NotFound`
   (`.rules/auth.md`). Vườn `Inactive` vẫn xem được.
 
-### 14.3 Yêu cầu chức năng (EARS)
+### 15.3 Yêu cầu chức năng (EARS)
 
 - WHEN Chủ vườn yêu cầu chi tiết một cây của vườn mình, THE hệ thống SHALL trả thông tin hiện tại (vị trí, Luống, Zone kèm toạ độ GeoJSON
   `Point` `[kinh độ, vĩ độ]`, giống, ngày trồng, trạng thái, `isEnded`, ngày/lý do trạng thái, ghi chú, `replacesPlantId`, `rowVersion`), lịch sử
@@ -820,7 +1421,7 @@ khớp "duong" với "Đường". Collation chỉ dùng để so khớp, không 
   vị trí chưa từng có cây → 200 danh sách rỗng. Dùng khi vị trí không còn cây `Active` (bản đồ trả `currentPlant = null`).
 - WHERE id là `Guid.Empty`, THE hệ thống SHALL từ chối với 400 `Plant.Id.Required` / `Plant.PlantPositionId.Required` (ADR-016).
 
-### 14.4 Hợp đồng API
+### 15.4 Hợp đồng API
 
 - `GET /api/plants/{id}` — operationId `Plants_GetById`; thành công **200** `PlantDetailDto` `{ id, rowVersion, location, varietyId,
   varietyCode, varietyName, plantingDate, lifecycleStatus, isEnded, statusEffectiveDate, statusReason, notes, replacesPlantId, statusHistory[],
@@ -830,9 +1431,9 @@ khớp "duong" với "Đường". Collation chỉ dùng để so khớp, không 
   `{ location, plants[], plantCount }`.
 - Mã lỗi: 400 (`Common.ValidationFailed` + `Plant.Id.Required` / `Plant.PlantPositionId.Required`), 401, 403, 404 (`Plant.NotFound` /
   `PlantPosition.NotFound`). **Không có mã lỗi mới.** Chi tiết shape trong `API-CHANGELOG.md` (entry 2026-11-02 UC-043).
-- `rowVersion` chỉ trả ra; chưa request nào nhận lại (§14.8).
+- `rowVersion` chỉ trả ra; chưa request nào nhận lại (§15.8).
 
-### 14.5 Thành phần đã thêm
+### 15.5 Thành phần đã thêm
 
 | Tầng | Thành phần |
 | --- | --- |
@@ -844,7 +1445,7 @@ Không có migration, không cache (ADR-012: lịch sử đổi theo task/findin
 `CareTaskPlants.PlantId`, `InspectionResults.TargetPlantId`, `Findings.AffectedPlantId` đã có), không sửa code CareTask/Finding/InspectionResult/
 HarvestRecord (chỉ đọc bảng). Chi tiết cây chạy 11 truy vấn tuần tự theo khoá có index, mỗi truy vấn giới hạn — chấp nhận ở quy mô hiện tại.
 
-### 14.6 Tiêu chí nghiệm thu UC-043 và test
+### 15.6 Tiêu chí nghiệm thu UC-043 và test
 
 | # | Tiêu chí | Test |
 | --- | --- | --- |
@@ -861,7 +1462,7 @@ HarvestRecord (chỉ đọc bảng). Chi tiết cây chạy 11 truy vấn tuần
 | TC-43-11 | id rỗng → 400 mã 3 đoạn | `GetById_WithEmptyGuid_Returns400IdRequired`; `GetPlantDetailQueryValidatorTests`, `GetPlantPositionHistoryQueryValidatorTests` (4 unit) |
 | TC-43-12 | Hợp đồng OpenAPI: 2 operation, mã lỗi khai đủ | `OpenApiErrorMappingIntegrityTests`, `OpenApiContractIntegrationTests`, `OpenApiDiskArtifactTests` (26 operation) |
 
-### 14.7 Độ lệch so với thiết kế (Report-3, drawio "fixed", Report-5.1 UTC001–UTC017) — đã chốt 2026-11-02
+### 15.7 Độ lệch so với thiết kế (Report-3, drawio "fixed", Report-5.1 UTC001–UTC017) — đã chốt 2026-11-02
 
 1. **Tên và đường đọc:** drawio `PlantsController.GetAsync` → `GetByIdAsync` (`Plants_GetById`, theo `.rules/api-contract.md`);
    `IPlantQueries.GetDetailAsync(orchardId, plantId)` → `GetDetailAsync(ownerId, plantId)`: lọc chủ sở hữu trong cùng truy vấn, không lấy vườn
@@ -874,11 +1475,11 @@ HarvestRecord (chỉ đọc bảng). Chi tiết cây chạy 11 truy vấn tuần
 4. **Thứ tự:** UTC006, UTC009 sắp cũ trước → code mới nhất trước (thống nhất với §11.6); FE đảo nếu cần.
 5. **Thu hoạch:** UTC013 `harvests = 2` → không trả thu hoạch theo cây, `harvestHistoryAvailable = false` (quyết định người phụ trách
    2026-11-02). UTC016 MSG-12 là việc của FE (backend trả danh sách rỗng).
-6. **Lịch sử trạng thái** dựng từ bản ghi cây, không từ `ChangeHistory` (§14.3); `ChangeHistory` vẫn là bảng audit, không hiển thị ở UC này.
+6. **Lịch sử trạng thái** dựng từ bản ghi cây, không từ `ChangeHistory` (§15.3); `ChangeHistory` vẫn là bảng audit, không hiển thị ở UC này.
 7. **Bổ sung so với thiết kế:** kiểm chủ sở hữu + 404, danh sách `findings` riêng, giới hạn 50 + tổng, `rowVersion`, toạ độ GeoJSON để định vị
    trên bản đồ, endpoint lịch sử theo vị trí (quyết định người phụ trách 2026-11-02). Diagram sẽ cập nhật theo code.
 
-### 14.8 Còn mở / việc tiếp theo
+### 15.8 Còn mở / việc tiếp theo
 
 - **`rowVersion` cho UC-039/040:** DTO đã trả, request chưa nhận. Khi làm UC-038 Update Plant Information (thao tác đầu tiên sửa cây `Active`
   mà không kết thúc nó — điều kiện §10.8 hết đúng), thêm `rowVersion` tuỳ chọn vào `Plants_ChangeStatus`, `Plants_Replace` (➕ ADDED; `null` =

@@ -297,6 +297,13 @@ public class MemberOrchardUpdateCommandTests
             Entries.Add(history);
             return Task.CompletedTask;
         }
+
+        public Task AddRangeAsync(IEnumerable<ChangeHistory> histories, CancellationToken ct = default)
+        {
+            ct.ThrowIfCancellationRequested();
+            Entries.AddRange(histories);
+            return Task.CompletedTask;
+        }
     }
 }
 

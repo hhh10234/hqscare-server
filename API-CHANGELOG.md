@@ -14,6 +14,140 @@
 
 ## [Chưa phát hành]
 
+### 2026-11-05 — UC-036: Cấu hình Vị trí Cây trồng trong Luống (Plant Position Configuration)
+
+> **TRẠNG THÁI CÔNG BỐ (PUBLICATION STATUS):** Snapshot hợp đồng UC-036 đã chốt ở source commit bất biến dưới đây. **Có hiệu lực công bố khi feature PR chứa source commit và metadata này được merge vào `develop`**; trước merge chưa coi là contract đã tích hợp. Không chứng nhận deployment hoặc FE sync/E2E.
+> Nhánh `feat/uc036-plant-position-configuration`, Issue [#24](https://github.com/hhh10234/hqscare-server/issues/24), nền `develop` commit `a4b63d355d5830ab1c7c74ea3447fe360424b73f`.
+> **Source Commit:** [`ea611d373639eb7e3f4cefa9e78c1004ce966e4a`](https://github.com/hhh10234/hqscare-server/commit/ea611d373639eb7e3f4cefa9e78c1004ce966e4a).
+> **Schema (`src/Api/openapi.json`):** 808.919 raw bytes, SHA-256 `7df69598f07b92c18e436a2ff546d9fc0885d1800890371083584891b736948f`; [schema bất biến](https://github.com/hhh10234/hqscare-server/blob/ea611d373639eb7e3f4cefa9e78c1004ce966e4a/src/Api/openapi.json), [raw schema](https://raw.githubusercontent.com/hhh10234/hqscare-server/ea611d373639eb7e3f4cefa9e78c1004ce966e4a/src/Api/openapi.json).
+> **Snapshot OpenAPI Hợp nhất:** **52 operations**, **31 operations có request body**, thêm 4 operations UC-036 so với nền UC-035. Không đổi/xoá operation hoặc schema component hiện hữu khi so sánh nội dung JSON với base `a4b63d3`; consumer cũ không bắt buộc chuyển sang routes UC-036. Các giới hạn và no-reduction bên dưới áp dụng cho operations mới, không đổi UC-035/Zone.
+> **Kiểm chứng:** Hai lượt regression đầy đủ độc lập, mỗi lượt **2.087 tests PASS** (236 Architecture, 483 Domain, 661 Application, 707 API). Coverage unique source lines của 10 file Application logic UC-036: **919/1.017 = 90,36%** theo strict policy. Các delta kiểm thử SQL/cancellation và PATCH lookup sau đó có build/targeted verification; lượt cuối **13 unit + 28 integration PASS**, build độc lập Navigator **0 warning/error**. Không gọi các targeted runs là full regression mới; không suy coverage sang layer ngoài scope đo.
+
+- ➕ **ADDED** Bổ sung 4 endpoints mới cho Cấu hình Vị trí Cây trồng (`PlantPosition`) trong Luống (`PlantingRow`) theo Feature SPEC UC-036, ADR-020 (NetTopologySuite Point SRID 4326), ADR-014, ADR-016, ADR-017, ADR-018:
+  - **`POST /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions/preview`** (`PlantPositions_PreviewPositions`):
+    - **Chức năng**: Đọc snapshot nhất quán (read-only snapshot) của phân khu, luống và các vị trí hiện hữu, tính toán toạ độ ứng viên và sinh token bảo vệ đồng thời `layoutSnapshotToken` (Base64Url SHA-256 43 ký tự) mà không tạo đột biến dữ liệu.
+    - **Phân quyền & Bảo mật**: Yêu cầu xác thực vai trò `OrchardOwner` sở hữu vườn. Trả `404 Not Found` nếu không tìm thấy vườn/phân khu/luống hoặc không thuộc sở hữu của chủ vườn.
+    - **Quy tắc nghiệp vụ**: Hỗ trợ 2 chế độ: `Generate` (tái sinh toàn bộ $N$ vị trí) và `Append` (bổ sung $K$ vị trí sau điểm neo cuối). Kiểm tra tính bao hàm phân khu (`zonePolygon.Covers(point)`), ngân sách tài nguyên kỹ thuật (tham số `count` là bắt buộc với tối đa 500 vị trí / request, giới hạn tách biệt 2.000 vị trí hiện hữu / tổng output tối đa, 200 đỉnh luống, 500 đỉnh phân khu).
+    - **Phản hồi**: `200 OK` (`PlantPositionPreviewResponse`), `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Found`, `409 Conflict`, `415 Unsupported Media Type`.
+  - **`POST /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions`** (`PlantPositions_ConfigurePositions`):
+    - **Chức năng**: Thực thi cấu hình bố cục vị trí cây trồng trên luống kèm mã tiêu hoá `layoutSnapshotToken`.
+    - **Điều phối đồng thời & Toàn vẹn**: Tham gia `SpatialTransactionBehaviour` và advisory lock SQL Server `Orchard_Spatial_{orchardId:N}`. Tái kiểm tra tính tươi mới của cấu hình so với token (`PlantPosition.LayoutStale` 409).
+    - **Xử lý No-op & Đột biến**:
+      * Nếu toạ độ tính toán trùng khớp tuyệt đối với toạ độ hiện hữu (Exact Equality No-op): trả về `200 OK` với `actionTaken = "Unchanged"` và 0 bản ghi audit `ChangeHistory`.
+      * Nếu có đột biến (tạo mới hoặc cập nhật tại chỗ toạ độ): trả về `201 Created` với `actionTaken = "Created"` hoặc `"Updated"` và ghi nhận `ChangeHistory` tương ứng.
+    - **Phản hồi**: `200 OK` / `201 Created` (`ConfigurePlantPositionsResponse`), `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Found`, `409 Conflict`, `415 Unsupported Media Type`.
+  - **`PATCH /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions/{positionId}`** (`PlantPositions_CorrectPositionCoordinates`):
+    - **Chức năng**: Hiệu chỉnh thủ công toạ độ của một vị trí cây trồng đơn lẻ.
+    - **Điều phối đồng thời**: Kiểm soát đồng thời lạc quan qua `RowVersion` của chính vị trí (`PlantPosition.ConcurrencyConflict` 409).
+    - **Quy tắc nghiệp vụ**: Toạ độ mới phải nằm trong ranh giới đa giác phân khu sở tại (`PlantPosition.NotWithinZonePolygon` 400). Nếu toạ độ hiệu chỉnh trùng khớp tuyệt đối toạ độ hiện hữu (Exact Coordinate Equality No-op), trả về `200 OK` và không ghi nhận audit. Nếu toạ độ thay đổi, cập nhật toạ độ và ghi nhận `ChangeHistory` (`Action = "Update"`).
+    - **Phản hồi**: `200 OK` (`PlantPositionResponse`), `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Found`, `409 Conflict`, `415 Unsupported Media Type`.
+  - **`GET /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions`** (`PlantPositions_GetPositions`):
+    - **Chức năng**: Truy vấn danh sách toàn bộ vị trí cây trồng thuộc luống sắp xếp ổn định theo `PositionCode` tăng dần.
+    - **Phân quyền & Bảo mật**: Yêu cầu xác thực vai trò `OrchardOwner`. Trả `404 Not Found` nếu không thuộc sở hữu của chủ vườn.
+    - **Phản hồi**: `200 OK` (`PlantPositionListResponse`), `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Found`, `409 Conflict`.
+  - **Danh mục mã lỗi và ánh xạ (Error Catalog & Mapping)**:
+    - **Domain Error Codes (ProblemDetails `errorCode`)**:
+      * `PlantPosition.NotFound` (404)
+      * `PlantPosition.NotWithinZonePolygon` (400)
+      * `PlantPosition.LayoutStale` (409)
+      * `PlantPosition.CannotRegenerateWithPlants` (409)
+      * `PlantPosition.ReductionNotSupported` (409)
+      * `PlantPosition.RowLengthExhausted` (409)
+      * `PlantPosition.ConcurrencyConflict` (409)
+      * `PlantPosition.ResourceBudgetExceeded` (409)
+      * `MemberOrchard.NotFound` (404)
+      * `MemberOrchard.OrchardInactive` (409)
+      * `Zone.NotFound` (404)
+      * `PlantingRow.NotFound` (404)
+    - **Application Validation Codes (`validationErrors[].code`)**:
+      * `PlantPosition.OrchardId.Required`
+      * `PlantPosition.ZoneId.Required`
+      * `PlantPosition.RowId.Required`
+      * `PlantPosition.PositionId.Required`
+      * `PlantPosition.Mode.Required`
+      * `PlantPosition.Mode.Invalid`
+      * `PlantPosition.Mode.AppendRequiresExistingPositions`
+      * `PlantPosition.Count.OutOfRange`
+      * `PlantPosition.LayoutSnapshotToken.Required`
+      * `PlantPosition.LayoutSnapshotToken.InvalidFormat`
+      * `PlantPosition.Coordinates.Required`
+      * `PlantPosition.Coordinates.InvalidLongitude`
+      * `PlantPosition.Coordinates.InvalidLatitude`
+      * `PlantPosition.RowVersion.Required`
+      * `PlantPosition.RowVersion.InvalidFormat`
+
+### 2026-11-05 — UC-035: Quản lý Luống cây trong Phân khu Vườn (Planting Rows Management) [CHƯA PHÁT HÀNH / UNPUBLISHED CANDIDATE]
+
+> **TRẠNG THÁI CÔNG BỐ (PUBLICATION STATUS):** **Chưa phát hành / Chưa công bố (UNPUBLISHED CANDIDATE)**. Mục này mô tả hợp đồng API của UC-035 dựa trên mã nguồn controller, DTO, OpenAPI và catalog mã lỗi đã được nghiệm thu kỹ thuật.
+> Hợp đồng này nằm trên nhánh feature `feat/uc035-planting-row-integration` (Issue [#19](https://github.com/hhh10234/hqscare-server/issues/19)), xây dựng trên nền `develop` commit `37610c2a56152111644c20a179e3b38ddae725c1`. Hợp đồng **có hiệu lực công bố chính thức khi feature PR chứa source commit được merge vào `develop`**; hiện tại nhánh tính năng **chưa merge** vào `develop`.
+> **Source Commit:** [`0da1eb85cfbeaa03abce6ade1634586ddf7982e1`](https://github.com/hhh10234/hqscare-server/commit/0da1eb85cfbeaa03abce6ade1634586ddf7982e1)  
+> **Schema Hợp đồng (`src/Api/openapi.json`):** Kích thước 730.131 bytes, raw SHA-256 `2d1c338ba67535620a3500d1033a242517a93843e953d2312a90655212ae3b1a`, blob bất biến tại [`openapi.json` at 0da1eb8](https://github.com/hhh10234/hqscare-server/blob/0da1eb85cfbeaa03abce6ade1634586ddf7982e1/src/Api/openapi.json).  
+> **Snapshot OpenAPI Hợp nhất:** Cây hợp nhất gồm **48 operations** (28 operations có request body). Snapshot kế tiếp này bao gồm cả 20 operations danh mục và vườn thành viên từ PR #4 (UC-010/011/012/013) đã được tích hợp trên `develop` nhưng chưa công bố snapshot trước đó, cùng 5 operations mới của UC-035 (không quy đổi/claim UC-035 chỉ có 5 operations so với snapshot cũ 23 operations).  
+> **Kết quả Kiểm chứng Kỹ thuật:** Đạt **1.968 / 1.968 tests PASS** toàn bộ solution hai lượt liên tiếp độc lập (thỏa mãn `.rules/nunit.md:124`), trong đó tập hợp con 21 integration tests của UC-035 nằm trong 679 tests tích hợp của solution (không cộng trùng). Thông báo này không chứng nhận API đang deploy trên môi trường máy chủ sản xuất.
+
+- ➕ **ADDED** Bổ sung 5 endpoints mới cho Quản lý Luống cây (`PlantingRow`) trong Phân khu (`Zone`) theo Feature SPEC UC-035 APPROVED, ADR-020 (NetTopologySuite LineString SRID 4326), ADR-014, ADR-016, ADR-017, ADR-018:
+  - **`GET /api/orchards/{orchardId}/zones/{zoneId}/rows`** (`PlantingRows_GetRows`):
+    - **Chức năng**: Lấy danh sách các luống cây thuộc phân khu vườn có hỗ trợ phân trang (`pageNumber`, `pageSize`). Sắp xếp ổn định theo `RowCode` tăng dần rồi `Id`.
+    - **Phân quyền & Bảo mật**: Yêu cầu xác thực vai trò `OrchardOwner`. Áp dụng kiểm tra quyền sở hữu vườn (`MemberOrchard.OwnerId == currentUser.Id`); nếu vườn không thuộc sở hữu hoặc phân khu không tồn tại / không thuộc vườn, trả về `404 Not Found` (không làm lộ tài nguyên).
+    - **Phản hồi**: `200 OK` (`PaginatedList<PlantingRowDto>`), `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Found`.
+  - **`POST /api/orchards/{orchardId}/zones/{zoneId}/rows`** (`PlantingRows_CreateRow`):
+    - **Chức năng**: Tạo mới một luống cây trong phân khu.
+    - **Quy tắc nghiệp vụ & Bất biến không gian**:
+      * Mã luống `RowCode` được chuẩn hóa tự động (`Trim().ToUpperInvariant()`) và phải là duy nhất trong cùng phân khu (`PlantingRow.RowCodeAlreadyExists` 409).
+      * Hình học đường luống `RowLineGeometry`: Bắt buộc là GeoJSON `LineString` hợp lệ theo RFC 7946 (SRID 4326 WGS84), có tối thiểu 2 điểm tọa độ (`PlantingRow.InsufficientPoints` 400), không rỗng/không tự cắt bất hợp lệ (`PlantingRow.InvalidGeometry` 400).
+      * Ràng buộc hình học phân cấp: Đường luống phải nằm trọn vẹn bên trong đa giác của phân khu cha (`Zone.ZonePolygon.Covers(rowLine)` per GBR-35, UC-035 step 4; vi phạm trả `PlantingRow.NotWithinZonePolygon` 400).
+      * Điều phối đồng thời không gian: Tham gia pipeline `SpatialTransactionBehaviour` và advisory lock SQL Server `Orchard_Spatial_{orchardId:N}` để ngăn chặn xung đột topology đồng thời giữa co hẹp phân khu và tạo luống (phantom containment).
+    - **Phản hồi**: `201 Created` (`PlantingRowDto`, kèm header `Location: /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}`), `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Found`, `409 Conflict`, `415 Unsupported Media Type`.
+  - **`GET /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}`** (`PlantingRows_GetRow`):
+    - **Chức năng**: Lấy thông tin chi tiết một luống cây theo ID.
+    - **Phân quyền & Bảo mật**: Yêu cầu vai trò `OrchardOwner` sở hữu vườn. Trả `404 Not Found` nếu không tìm thấy hoặc tài nguyên không thuộc vườn của chủ vườn.
+    - **Phản hồi**: `200 OK` (`PlantingRowDto`), `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Found`.
+  - **`PUT /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}`** (`PlantingRows_UpdateRow`):
+    - **Chức năng**: Cập nhật tên và hình học đường luống cây. Mã luống `RowCode` là bất biến (không cho phép sửa qua PUT).
+    - **Quy tắc nghiệp vụ & Bất biến không gian**:
+      * Concurrency Token: Yêu cầu bắt buộc `RowVersion` trong request body để kiểm soát xung đột đồng thời lạc quan mức hàng đơn lẻ (`Common.ConcurrencyConflict` 409).
+      * Toàn vẹn không gian: Đường luống mới phải tiếp tục nằm trọn vẹn trong phân khu cha (`PlantingRow.NotWithinZonePolygon` 400).
+      * Bảo toàn vị trí gốc cây (`PlantPositions`) hiện hữu: Giữ nguyên ID, tọa độ và quan hệ luống (Row membership) của mọi gốc cây hiện có; tuyệt đối không tự ý di chuyển hay tái tạo positions (GBR-39, UC-035 alt flow 1.1).
+      * Đánh giá khoảng cách trắc địa (`FarPositions`): Sử dụng thuật toán đo trắc địa elipsoid WGS84 (Karney / GeographicLib.NET) kết hợp solver branch-and-bound để tính khoảng cách ngắn nhất từ từng vị trí gốc cây tới đường luống mới.
+      * Ngưỡng cảnh báo: Xác định nghiêm ngặt `distance > 2.0m` (`threshold = 2.0m`), đúng 2.0m không coi là xa (`distance <= 2.0m`).
+      * Làm tròn hiển thị: Giá trị khoảng cách `distanceMeters` trong kết quả được làm tròn 4 chữ số thập phân (`MidpointRounding.AwayFromZero`).
+      * Giới hạn tính toán & Timeout: Được bảo vệ bởi ngân sách tính toán nội bộ (ngân sách tài nguyên tối đa 60.000 primitive calls, 25.000 iterations; timebox 10.0 giây cooperative, không cam kết SLA phản hồi / không hard preemption). Nếu vượt quá ngân sách tài nguyên hoặc quá thời gian xử lý, server trả về `500 Internal Server Error` với mã lỗi Domain `PlantingRow.DistanceCalculationFailed`.
+    - **Phản hồi**: `200 OK` (`UpdatePlantingRowResponseDto` chứa thông tin luống kèm cờ `hasFarPositions: boolean` và danh sách `farPositions: FarPlantPositionDto[]`), `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Found`, `409 Conflict`, `415 Unsupported Media Type`, `500 Internal Server Error`.
+  - **`DELETE /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}`** (`PlantingRows_DeleteRow`):
+    - **Chức năng**: Xóa một luống cây khỏi phân khu.
+    - **Concurrency Token**: Truyền token `rowVersion` qua query parameter `?rowVersion={token}` (bắt buộc mã hóa URI).
+    - **Ràng buộc bảo vệ xóa (`CanDelete`)**:
+      * Chặn xóa nếu luống còn vị trí gốc cây: Trả về `409 Conflict` với mã lỗi `PlantingRow.CannotDeleteWithPositions` (GBR-13, GBR-35, UC-035 alt flow 1.2).
+      * Chặn xóa nếu luống có lịch sử vận hành chuyên môn: Trả về `409 Conflict` với mã lỗi `PlantingRow.CannotDeleteWithHistory` nếu có tham chiếu từ `CareTasks`, `Findings`, hoặc `InspectionResults`.
+      * Ghi nhận Audit: Luống không còn vị trí cây và không có lịch sử vận hành được phép xóa ngay cả khi đã có bản ghi audit `ChangeHistory` (Create/Update); khi xóa hệ thống chủ động ghi bản ghi Delete audit trong cùng database transaction nguyên tử (ADR-021, Phương án 2 chốt ngày 2026-10-31).
+    - **Phản hồi**: `200 OK` (body rỗng), `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Found`, `409 Conflict`.
+  - **Danh mục mã lỗi và ánh xạ (Error Catalog & Mapping)**:
+    - **Domain Error Codes (trả trong ProblemDetails `errorCode`)**:
+      * `PlantingRow.NotFound` (404)
+      * `PlantingRow.InvalidGeometry` (400)
+      * `PlantingRow.InvalidSrid` (400)
+      * `PlantingRow.InsufficientPoints` (400)
+      * `PlantingRow.NotWithinZonePolygon` (400)
+      * `PlantingRow.CannotDeleteWithPositions` (409)
+      * `PlantingRow.CannotDeleteWithHistory` (409)
+      * `PlantingRow.RowCodeAlreadyExists` (409)
+      * `PlantingRow.DistanceCalculationFailed` (500)
+      * `MemberOrchard.NotFound` (404)
+      * `Zone.NotFound` (404)
+      * `Common.ConcurrencyConflict` (409)
+    - **Application Validation Codes (trả trong `validationErrors[].code` với ProblemDetails `Common.ValidationFailed` 400)**:
+      * `PlantingRow.OrchardId.Required`
+      * `PlantingRow.ZoneId.Required`
+      * `PlantingRow.RowId.Required`
+      * `PlantingRow.RowCode.Required`
+      * `PlantingRow.RowCode.TooLong`
+      * `PlantingRow.RowName.Required`
+      * `PlantingRow.RowName.TooLong`
+      * `PlantingRow.RowLineGeometry.Required`
+      * `PlantingRow.RowLineGeometry.InvalidFormat`
+      * `PlantingRow.RowVersion.Required`
+      * `PlantingRow.RowVersion.InvalidFormat`
+
 ### 2026-11-03 — UC-010/011/012/013: danh mục và vườn thành viên, sửa review PR #4
 
 - ➕ **ADDED** Ghi nhận 20 operations đã triển khai trong PR; đây là contract chưa phát hành, không thay thế snapshot công bố bất biến ngày 2026-10-31. Không đổi tên operationId hiện có.
@@ -48,7 +182,7 @@
 
 > Hai endpoint này **chưa có trên `develop`** (đang ở nhánh `feat/uc40-record-plant-replacement`).
 
-- ➕ **ADDED** Endpoint mới `GET /api/plants/{id}` (operationId `Plants_GetById`; UC-043 theo SPEC `feat-orchard-spatial` v1.7.0, Mục 14):
+- ➕ **ADDED** Endpoint mới `GET /api/plants/{id}` (operationId `Plants_GetById`; UC-043 theo SPEC `feat-orchard-spatial` v1.7.0, Mục 14 — nay là Mục 15 từ v1.8.0):
   - **Chức năng**: Chủ vườn xem thông tin hiện tại của một cây cùng lịch sử trạng thái, lịch sử thay cây tại vị trí và lịch sử chăm sóc,
     khắc phục, kiểm tra, finding nhắm vào cây — trong một request. Chỉ đọc. Header `Location` của `Plants_Replace`
     (`/api/plants/{id}`) nay mở được bằng endpoint này.
@@ -121,7 +255,7 @@
 > Endpoint này **chưa có trên `develop`** (đang ở nhánh `feat/uc40-record-plant-replacement`).
 
 - ➕ **ADDED** Endpoint mới `GET /api/orchardmap/search` (operationId `OrchardMap_Search`; UC-042 theo SPEC `feat-orchard-spatial` v1.6.0,
-  Mục 13):
+  Mục 13 — nay là Mục 14 từ v1.8.0):
   - **Chức năng**: Chủ vườn tìm Zone, Luống, Vị trí cây và Cây trong **vườn của mình** theo từ khoá và/hoặc tiêu chí, rồi định vị kết quả trên
     bản đồ. Kết quả mang sẵn hình học GeoJSON nên **không có endpoint "locate" riêng** — FE zoom/tô sáng bằng hình học trong kết quả. Chỉ đọc.
   - **Phân quyền**: chỉ role `OrchardOwner`. Vườn luôn suy ra từ người gọi (JWT). `zoneId`/`rowId`/`varietyId` của vườn khác hoặc không tồn

@@ -5,6 +5,7 @@ using HQSCare.Application.Features.Units;
 using HQSCare.Application.Features.Varieties;
 using HQSCare.Application.Features.OrchardMap;
 using HQSCare.Application.Features.Orchards;
+using HQSCare.Application.Features.Orchards.Common;
 using HQSCare.Application.Features.Plants;
 using HQSCare.Application.Features.Users;
 using HQSCare.Domain.Repositories;
@@ -86,6 +87,10 @@ public static class DependencyInjection
         services.AddScoped<PlantRepository>();
         services.AddScoped<IPlantRepository>(sp => sp.GetRequiredService<PlantRepository>());
         services.AddScoped<IPlantQueries>(sp => sp.GetRequiredService<PlantRepository>());
+        services.AddScoped<IPlantingRowRepository, PlantingRowRepository>();
+        services.AddScoped<IPlantPositionRepository, PlantPositionRepository>();
+        services.AddScoped<IPlantPositionQueries, PlantPositionQueries>();
+        services.AddSingleton<IGeodeticDistanceCalculator, GeodeticDistanceCalculator>();
         services.AddScoped<IChangeHistoryRepository, ChangeHistoryRepository>();
         services.AddScoped<IOrchardQueries, OrchardQueries>();
         services.AddScoped<ISpatialTransactionManager, SpatialTransactionManager>();

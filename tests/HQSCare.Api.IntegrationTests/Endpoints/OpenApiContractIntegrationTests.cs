@@ -1,7 +1,10 @@
 using System.Net;
+using System.Net.Http.Headers;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using HQSCare.Api.IntegrationTests.Common;
+using HQSCare.Domain.Constants;
 using NUnit.Framework;
 
 namespace HQSCare.Api.IntegrationTests.Endpoints;
@@ -30,11 +33,13 @@ public class OpenApiContractIntegrationTests
         ["post /api/plants/positions/{positionId}/replacements"] = "Plants_Replace",
         ["get /api/plants/{id}"] = "Plants_GetById",
         ["get /api/plants/positions/{positionId}/history"] = "Plants_GetPositionHistory",
+        ["post /api/orchards/{orchardId}/plants/registrations"] = "Plants_RegisterPlants",
         ["get /api/orchardmap"] = "OrchardMap_GetMap",
         ["get /api/orchardmap/search"] = "OrchardMap_Search",
         ["get /api/orchards/{orchardId}/boundary"] = "Orchards_GetBoundary",
         ["post /api/orchards/{orchardId}/boundary"] = "Orchards_ConfigureBoundary",
         ["get /api/orchards/{orchardId}/zones"] = "Orchards_GetZones",
+        ["get /api/orchards/{orchardId}/zones/all"] = "Orchards_GetAllZones",
         ["post /api/orchards/{orchardId}/zones"] = "Orchards_CreateZone",
         ["get /api/orchards/{orchardId}/zones/{zoneId}"] = "Orchards_GetZone",
         ["put /api/orchards/{orchardId}/zones/{zoneId}"] = "Orchards_UpdateZone",
@@ -64,6 +69,18 @@ public class OpenApiContractIntegrationTests
         ["put /api/member-orchards/{id}"] = "MemberOrchards_UpdateInformation",
         ["put /api/member-orchards/{id}/status"] = "MemberOrchards_UpdateStatus",
         ["post /api/member-orchards-register"] = "MemberOrchards_RegisterMemberOrchard",
+        ["get /api/zones/{zoneId}/crop-seasons/compare"] = "CropSeasons_CompareCropSeasons",
+        ["get /api/crop-seasons/{cropSeasonId}/production-summary/preview"] = "CropSeasons_GetSeasonProductionSummaryPreview",
+        ["post /api/crop-seasons/{cropSeasonId}/production-summary/publish"] = "CropSeasons_PublishSeasonProductionSummary",
+        ["get /api/crop-seasons/{cropSeasonId}/production-summary"] = "CropSeasons_GetPublishedSeasonProductionSummary",
+        ["get /api/dashboards/orchard-operational"] = "Dashboards_GetOrchardOperationalDashboard",
+        ["get /api/dashboards/orchard-operational/indicators/{indicator}"] = "Dashboards_GetOrchardOperationalIndicator",
+        ["get /api/dashboards/cooperative-coordination"] = "Dashboards_GetCooperativeCoordinationDashboard",
+        ["get /api/dashboards/cooperative-coordination/indicators/{indicator}"] = "Dashboards_GetCooperativeCoordinationIndicator",
+        ["get /api/dashboards/records/{recordType}/{recordId}"] = "Dashboards_GetRecordDetail",
+        ["get /api/notifications"] = "Notifications_GetNotifications",
+        ["post /api/notifications/{id}/open"] = "Notifications_OpenNotification",
+
         ["post /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions/preview"] = "PlantPositions_PreviewPositions",
         ["post /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions"] = "PlantPositions_ConfigurePositions",
         ["patch /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions/{positionId}"] = "PlantPositions_CorrectPositionCoordinates",
@@ -286,6 +303,119 @@ public class OpenApiContractIntegrationTests
         }
 
         Assert.That(integerSchemasWithOtherTypes, Is.Empty, $"Found integer schemas containing string: {string.Join(", ", integerSchemasWithOtherTypes)}");
+    }
+
+    [Test]
+    public async Task ZoneMapApiEvolution_OpenApiContract_ShouldExposeGetAllZonesAndNullableCreateZoneCode()
+    {
+        using var doc = await GetOpenApiDocumentAsync();
+        var root = doc.RootElement;
+        var paths = root.GetProperty("paths");
+        var schemas = root.GetProperty("components").GetProperty("schemas");
+
+        Assert.That(paths.TryGetProperty("/api/orchards/{orchardId}/zones/all", out var allZonesPath), Is.True);
+        Assert.That(allZonesPath.TryGetProperty("get", out var getAllZonesOp), Is.True);
+
+        var responses = getAllZonesOp.GetProperty("responses");
+        Assert.Multiple(() =>
+        {
+            Assert.That(getAllZonesOp.GetProperty("operationId").GetString(), Is.EqualTo("Orchards_GetAllZones"));
+            Assert.That(responses.TryGetProperty("200", out _), Is.True);
+            Assert.That(responses.TryGetProperty("400", out _), Is.True);
+            Assert.That(responses.TryGetProperty("401", out _), Is.True);
+            Assert.That(responses.TryGetProperty("403", out _), Is.True);
+            Assert.That(responses.TryGetProperty("404", out _), Is.True);
+            Assert.That(responses.TryGetProperty("409", out _), Is.True);
+        });
+
+        Assert.That(schemas.TryGetProperty("ZoneMapListDto", out var zoneMapListSchema), Is.True);
+        var zoneMapListProps = zoneMapListSchema.GetProperty("properties");
+        Assert.Multiple(() =>
+        {
+            Assert.That(zoneMapListProps.TryGetProperty("items", out var itemsProp), Is.True);
+            Assert.That(itemsProp.GetProperty("type").GetString(), Is.EqualTo("array"));
+            Assert.That(zoneMapListProps.TryGetProperty("metadata", out _), Is.False,
+                "ZoneMapListDto must be a flat list envelope without pagination metadata.");
+        });
+
+        Assert.That(schemas.TryGetProperty("CreateZoneRequest", out var createZoneRequestSchema), Is.True);
+        var createZoneProps = createZoneRequestSchema.GetProperty("properties");
+        Assert.That(createZoneProps.TryGetProperty("zoneCode", out var zoneCodeProp), Is.True);
+
+        var isNullableFlag = zoneCodeProp.TryGetProperty("nullable", out var nullableProp)
+            && nullableProp.ValueKind == JsonValueKind.True;
+        var isNullableTypeArray = zoneCodeProp.TryGetProperty("type", out var typeProp)
+            && typeProp.ValueKind == JsonValueKind.Array
+            && typeProp.EnumerateArray().Select(x => x.GetString()).Contains("null");
+
+        Assert.That(isNullableFlag || isNullableTypeArray, Is.True,
+            "CreateZoneRequest.zoneCode must be marked nullable in openapi.json (via nullable: true or type: ['string', 'null']).");
+
+        if (createZoneRequestSchema.TryGetProperty("required", out var requiredProp))
+        {
+            var requiredFields = requiredProp.EnumerateArray().Select(x => x.GetString()).ToList();
+            Assert.That(requiredFields, Does.Not.Contain("zoneCode"),
+                "CreateZoneRequest.zoneCode must not be in required array in openapi.json.");
+        }
+    }
+
+    [Test]
+    public async Task GetAllZones_WhenMalformedGuidRoute_Returns404ProblemDetailsWithEndpointNotFoundCode()
+    {
+        var response = await _client.GetAsync("/api/orchards/not-a-valid-guid/zones/all");
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That(response.Content.Headers.ContentType?.MediaType, Is.EqualTo("application/problem+json"));
+
+        var body = await response.Content.ReadAsStringAsync();
+        using var doc = JsonDocument.Parse(body);
+        var root = doc.RootElement;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(root.GetProperty("status").GetInt32(), Is.EqualTo(404));
+            Assert.That(root.GetProperty("errorCode").GetString(), Is.EqualTo("Common.EndpointNotFound"));
+            Assert.That(root.TryGetProperty("traceId", out _), Is.True);
+        });
+    }
+
+    [Test]
+    public async Task CreateZone_WhenWrongJsonTypeForZoneCode_Returns400ProblemDetailsWithInvalidInputType()
+    {
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        using var content = new StringContent(
+            """
+            {
+              "zoneCode": 12345,
+              "zoneName": "Khu Sai Kieu Du Lieu",
+              "zonePolygon": {
+                "type": "Polygon",
+                "coordinates": [[[105.71, 10.01], [105.73, 10.01], [105.73, 10.03], [105.71, 10.03], [105.71, 10.01]]]
+              }
+            }
+            """,
+            Encoding.UTF8,
+            "application/json");
+
+        var response = await _client.PostAsync($"/api/orchards/{Guid.NewGuid()}/zones", content);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(response.Content.Headers.ContentType?.MediaType, Is.EqualTo("application/problem+json"));
+
+        var body = await response.Content.ReadAsStringAsync();
+        using var doc = JsonDocument.Parse(body);
+        var root = doc.RootElement;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(root.GetProperty("status").GetInt32(), Is.EqualTo(400));
+            Assert.That(root.GetProperty("errorCode").GetString(), Is.EqualTo("Common.ValidationFailed"));
+
+            var validationErrors = root.GetProperty("validationErrors").EnumerateArray().ToList();
+            var zoneCodeError = validationErrors.FirstOrDefault(e => e.GetProperty("field").GetString() == "zoneCode");
+            Assert.That(zoneCodeError.ValueKind, Is.Not.EqualTo(JsonValueKind.Undefined), "Must report validation error for field 'zoneCode'.");
+            Assert.That(zoneCodeError.GetProperty("code").GetString(), Is.EqualTo("Common.InvalidInputType"));
+        });
     }
 
     private static void CheckSchemaForIntegerString(string location, JsonElement schema, List<string> violations)

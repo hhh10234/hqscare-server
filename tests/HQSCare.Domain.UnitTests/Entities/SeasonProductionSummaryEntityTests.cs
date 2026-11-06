@@ -52,4 +52,69 @@ public class SeasonProductionSummaryEntityTests
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error.Code, Is.EqualTo(SeasonProductionSummaryErrors.NoHarvestRecordsCode));
     }
+
+    [Test]
+    public void Create_EmptyCropSeasonId_ShouldReturnError()
+    {
+        var result = SeasonProductionSummary.Create(
+            Guid.Empty,
+            totalYield: 5000m,
+            _pubDate,
+            _pubTime,
+            _userId,
+            summaryGrades: [],
+            hasHarvestRecords: true);
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error.Code, Is.EqualTo(SeasonProductionSummaryErrors.CropSeasonIdRequiredCode));
+    }
+
+    [Test]
+    public void Create_EmptyUserId_ShouldReturnError()
+    {
+        var result = SeasonProductionSummary.Create(
+            _seasonId,
+            totalYield: 5000m,
+            _pubDate,
+            _pubTime,
+            Guid.Empty,
+            summaryGrades: [],
+            hasHarvestRecords: true);
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error.Code, Is.EqualTo(SeasonProductionSummaryErrors.PublishedByUserIdRequiredCode));
+    }
+
+    [TestCase(0)]
+    [TestCase(-100)]
+    public void Create_NonPositiveYield_ShouldReturnError(decimal yield)
+    {
+        var result = SeasonProductionSummary.Create(
+            _seasonId,
+            totalYield: yield,
+            _pubDate,
+            _pubTime,
+            _userId,
+            summaryGrades: [],
+            hasHarvestRecords: true);
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error.Code, Is.EqualTo(SeasonProductionSummaryErrors.TotalYieldMustBePositiveCode));
+    }
+
+    [Test]
+    public void Create_YieldScaleExceeded_ShouldReturnError()
+    {
+        var result = SeasonProductionSummary.Create(
+            _seasonId,
+            totalYield: 100.12345m,
+            _pubDate,
+            _pubTime,
+            _userId,
+            summaryGrades: [],
+            hasHarvestRecords: true);
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error.Code, Is.EqualTo(SeasonProductionSummaryErrors.TotalYieldScaleExceededCode));
+    }
 }

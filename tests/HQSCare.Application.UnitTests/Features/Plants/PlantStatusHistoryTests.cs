@@ -58,6 +58,26 @@ public class PlantStatusHistoryTests
         });
     }
 
+    [TestCase(PlantLifecycleStatus.Dead)]
+    [TestCase(PlantLifecycleStatus.Removed)]
+    [TestCase(PlantLifecycleStatus.Ended)]
+    public void Build_WhenHistoricalTerminalStartsAndEndsOnSameDay_ReturnsTerminalBeforeInferredActive(
+        PlantLifecycleStatus terminalStatus)
+    {
+        var items = PlantStatusHistory.Build(terminalStatus, _plantingDate, _plantingDate, "Historical registration.");
+
+        Assert.That(items, Has.Count.EqualTo(2));
+        Assert.Multiple(() =>
+        {
+            Assert.That(items[0].Status, Is.EqualTo(terminalStatus));
+            Assert.That(items[0].EffectiveDate, Is.EqualTo(_plantingDate));
+            Assert.That(items[0].Reason, Is.EqualTo("Historical registration."));
+            Assert.That(items[1].Status, Is.EqualTo(PlantLifecycleStatus.Active));
+            Assert.That(items[1].EffectiveDate, Is.EqualTo(_plantingDate));
+            Assert.That(items[1].Reason, Is.Null);
+        });
+    }
+
     [Test]
     public void Build_WhenEndedWithoutReason_KeepsNullReason()
     {

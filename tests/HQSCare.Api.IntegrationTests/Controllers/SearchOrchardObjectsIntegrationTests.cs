@@ -13,6 +13,7 @@ namespace HQSCare.Api.IntegrationTests.Controllers;
 [TestFixture]
 public class SearchOrchardObjectsIntegrationTests
 {
+    private static readonly string[] _searchResultGroups = ["zones", "rows", "positions", "plants", "truncatedTypes"];
     private CustomWebApplicationFactory _factory = null!;
     private HttpClient _client = null!;
 
@@ -375,6 +376,68 @@ public class SearchOrchardObjectsIntegrationTests
             var validationErrors = root.GetProperty("validationErrors").EnumerateArray().ToList();
             Assert.That(validationErrors.Any(e => e.GetProperty("code").GetString() == "Common.InvalidInputType"), Is.True);
         });
+    }
+
+    [TestCase("?objectTypes=Plant", "OrchardMap.SearchTerm.Required", "searchTerm")]
+    [TestCase("?searchTerm=%20%20", "OrchardMap.SearchTerm.Required", "searchTerm")]
+    [TestCase("?zoneId=not-a-guid", "Common.InvalidInputType", "zoneId")]
+    [TestCase("?rowId=not-a-guid", "Common.InvalidInputType", "rowId")]
+    [TestCase("?varietyId=not-a-guid", "Common.InvalidInputType", "varietyId")]
+    [TestCase("?searchTerm=tree&objectTypes=Unknown", "Common.InvalidInputType", "objectTypes")]
+    [TestCase("?lifecycleStatuses=999", "Common.InvalidInputType", "lifecycleStatuses")]
+    [TestCase("?searchTerm=tree&objectTypes=999", "Common.InvalidInputType", "objectTypes")]
+    public async Task Search_WithInvalidCriteria_ReturnsFieldProblemDetails(string query, string code, string field)
+    {
+        var owner = await _client.CreateAndLoginUserAsync(_factory);
+        using var response = await SearchAsync(owner.Token, query);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(response.Content.Headers.ContentType?.MediaType, Is.EqualTo("application/problem+json"));
+        using var doc = await ReadJsonAsync(response);
+        var root = doc.RootElement;
+        Assert.Multiple(() =>
+        {
+            Assert.That(root.GetProperty("errorCode").GetString(), Is.EqualTo("Common.ValidationFailed"));
+            Assert.That(root.GetProperty("traceId").GetString(), Does.Match("^[0-9a-f]{32}$"));
+            Assert.That(root.GetProperty("errors").EnumerateObject().Any(p => p.Name.StartsWith(field, StringComparison.Ordinal)), Is.True);
+            Assert.That(root.GetProperty("validationErrors").EnumerateArray().Any(e =>
+                e.GetProperty("code").GetString() == code &&
+                e.GetProperty("field").GetString()!.StartsWith(field, StringComparison.Ordinal)), Is.True);
+        });
+    }
+
+    [TestCase("zoneId")]
+    [TestCase("rowId")]
+    [TestCase("varietyId")]
+    public async Task Search_WithEmptyGuidFilter_Returns200EmptyGroups(string field)
+    {
+        var owner = await _client.CreateAndLoginUserAsync(_factory);
+        await PlantSpatialSeeder.SeedPlantAsync(_factory.Services, owner.UserId);
+        using var response = await SearchAsync(owner.Token, $"?{field}={Guid.Empty}");
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        using var doc = await ReadJsonAsync(response);
+        Assert.Multiple(() =>
+        {
+            Assert.That(doc.RootElement.GetProperty("hasBoundary").GetBoolean(), Is.True);
+            foreach (var group in _searchResultGroups)
+            {
+                Assert.That(doc.RootElement.GetProperty(group).GetArrayLength(), Is.Zero, group);
+            }
+        });
+    }
+
+    [Test]
+    public async Task Search_WhenOrchardInactive_Returns200WithOwnedPlant()
+    {
+        var owner = await _client.CreateAndLoginUserAsync(_factory);
+        var seeded = await PlantSpatialSeeder.SeedPlantAsync(_factory.Services, owner.UserId, orchardInactive: true);
+        using var response = await SearchAsync(owner.Token, $"?varietyId={seeded.VarietyId}");
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        using var doc = await ReadJsonAsync(response);
+        Assert.That(doc.RootElement.GetProperty("plants").EnumerateArray().Select(p => p.GetProperty("id").GetGuid()),
+            Is.EqualTo(new[] { seeded.PlantId }));
     }
 
     [Test]

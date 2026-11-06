@@ -1,4 +1,5 @@
 using HQSCare.Application.Features.Plants.Commands.ChangePlantStatus;
+using HQSCare.Application.Features.Plants.Commands.RegisterPlants;
 using HQSCare.Application.Features.Plants.Commands.ReplacePlant;
 using HQSCare.Application.Features.Plants.DTOs;
 using HQSCare.Application.Features.Plants.Queries.GetPlantDetail;
@@ -38,6 +39,38 @@ public sealed class PlantsController : ApiControllerBase
     {
         var result = await Sender.Send(new GetPlantPositionHistoryQuery(positionId), cancellationToken);
         return HandleResult(result);
+    }
+
+    [HttpPost("/api/orchards/{orchardId:guid}/plants/registrations", Name = "Plants_RegisterPlants")]
+    [ActionName("RegisterPlants")]
+    [ProducesResponseType(typeof(RegisterPlantsResponseDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> RegisterPlantsAsync(
+        [FromRoute] Guid orchardId,
+        [FromBody] RegisterPlantsRequest request,
+        CancellationToken cancellationToken)
+    {
+        var command = new RegisterPlantsCommand(
+            orchardId,
+            request.Mode,
+            request.PositionIds,
+            request.ZoneId,
+            request.RowId,
+            request.VarietyId,
+            request.PlantingDate,
+            request.InitialStatus,
+            request.StatusEffectiveDate,
+            request.StatusReason,
+            request.Notes,
+            request.ConfirmRemaining,
+            request.ConfirmationSnapshotToken);
+
+        var result = await Sender.Send(command, cancellationToken);
+        return HandleCreatedResult(result);
     }
 
     [HttpPost("{id:guid}/status-changes")]

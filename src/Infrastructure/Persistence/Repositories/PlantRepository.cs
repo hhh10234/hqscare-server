@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Linq.Expressions;
 using HQSCare.Application.Features.OrchardMap;
 using HQSCare.Application.Features.Plants;
@@ -321,6 +322,114 @@ internal sealed class PlantRepository(ApplicationDbContext context) : IPlantRepo
         string ZoneCode,
         string ZoneName,
         Point Coordinates);
+
+    public async Task<long> GetCandidatePositionCountByRowIdAsync(
+        Guid orchardId, Guid zoneId, Guid rowId, CancellationToken ct = default)
+    {
+        return await context.PlantPositions
+            .AsNoTracking()
+            .Where(pos => pos.PlantingRowId == rowId
+                && pos.PlantingRow!.ZoneId == zoneId
+                && pos.PlantingRow.Zone!.MemberOrchardId == orchardId
+                && !context.Plants.Any(p => p.PlantPositionId == pos.Id && p.LifecycleStatus == PlantLifecycleStatus.Active))
+            .LongCountAsync(ct);
+    }
+
+    public async Task<long> GetTotalPositionCountByRowIdAsync(
+        Guid orchardId, Guid zoneId, Guid rowId, CancellationToken ct = default)
+    {
+        return await context.PlantPositions
+            .AsNoTracking()
+            .Where(pos => pos.PlantingRowId == rowId
+                && pos.PlantingRow!.ZoneId == zoneId
+                && pos.PlantingRow.Zone!.MemberOrchardId == orchardId)
+            .LongCountAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<RowCandidatePositionsProjectionDto>> GetRowCandidatePositionsProjectionAsync(
+        Guid orchardId, Guid zoneId, Guid rowId, int limit = 501, CancellationToken ct = default)
+    {
+        var raw = await context.PlantPositions
+            .AsNoTracking()
+            .Where(pos => pos.PlantingRowId == rowId
+                && pos.PlantingRow!.ZoneId == zoneId
+                && pos.PlantingRow.Zone!.MemberOrchardId == orchardId
+                && !context.Plants.Any(p => p.PlantPositionId == pos.Id && p.LifecycleStatus == PlantLifecycleStatus.Active))
+            .OrderBy(pos => pos.PositionCode)
+            .ThenBy(pos => pos.Id)
+            .Take(limit)
+            .Select(pos => new
+            {
+                pos.Id,
+                pos.PositionCode,
+                HasAnyHistory = context.Plants.Any(p => p.PlantPositionId == pos.Id),
+            })
+            .ToListAsync(ct);
+
+        return raw
+            .Select(x => new RowCandidatePositionsProjectionDto(x.Id, x.PositionCode.ToString(CultureInfo.InvariantCulture), x.HasAnyHistory))
+            .ToList();
+    }
+
+    public async Task<IReadOnlyList<PlantPositionSummaryDto>> GetPositionsInOrchardAsync(
+        Guid orchardId, IReadOnlyList<Guid> positionIds, CancellationToken ct = default)
+    {
+        if (positionIds.Count == 0)
+        {
+            return [];
+        }
+
+        var raw = await context.PlantPositions
+            .AsNoTracking()
+            .Where(pos => positionIds.Contains(pos.Id)
+                && pos.PlantingRow!.Zone!.MemberOrchardId == orchardId)
+            .Select(pos => new
+            {
+                pos.Id,
+                pos.PlantingRowId,
+                pos.PositionCode,
+            })
+            .ToListAsync(ct);
+
+        return raw
+            .Select(x => new PlantPositionSummaryDto(x.Id, x.PlantingRowId, x.PositionCode.ToString(CultureInfo.InvariantCulture)))
+            .ToList();
+    }
+
+    public async Task<IReadOnlyList<PositionPlantClassificationDto>> GetPositionClassificationAsync(
+        Guid orchardId, IReadOnlyList<Guid> positionIds, CancellationToken ct = default)
+    {
+        if (positionIds.Count == 0)
+        {
+            return [];
+        }
+
+        var raw = await context.PlantPositions
+            .AsNoTracking()
+            .Where(pos => positionIds.Contains(pos.Id)
+                && pos.PlantingRow!.Zone!.MemberOrchardId == orchardId)
+            .Select(pos => new
+            {
+                pos.Id,
+                pos.PositionCode,
+                ActivePlant = context.Plants
+                    .Where(p => p.PlantPositionId == pos.Id && p.LifecycleStatus == PlantLifecycleStatus.Active)
+                    .Select(p => new { p.Id, p.RowVersion })
+                    .FirstOrDefault(),
+                HasAnyHistory = context.Plants.Any(p => p.PlantPositionId == pos.Id),
+            })
+            .ToListAsync(ct);
+
+        return raw
+            .Select(x => new PositionPlantClassificationDto(
+                PositionId: x.Id,
+                PositionCode: x.PositionCode.ToString(CultureInfo.InvariantCulture),
+                IsOccupied: x.ActivePlant != null,
+                ActivePlantId: x.ActivePlant?.Id,
+                ActivePlantRowVersion: x.ActivePlant?.RowVersion,
+                HasAnyHistory: x.HasAnyHistory))
+            .ToList();
+    }
 
     private sealed class OpenTaskSetVersionRow
     {

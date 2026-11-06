@@ -114,4 +114,46 @@ public sealed class FakePlantQueries : IPlantQueries
     {
         return Task.FromResult(PositionHistories.GetValueOrDefault((ownerId, positionId)));
     }
+
+    public long? CandidatePositionCountResponse { get; set; }
+    public long? TotalPositionCountResponse { get; set; }
+    public int TotalPositionsCount { get; set; }
+    public List<RowCandidatePositionsProjectionDto> RowCandidatePositions { get; } = [];
+    public List<PlantPositionSummaryDto> PositionsInOrchard { get; } = [];
+    public List<PositionPlantClassificationDto> PositionClassifications { get; } = [];
+
+    public Task<long> GetCandidatePositionCountByRowIdAsync(Guid orchardId, Guid zoneId, Guid rowId, CancellationToken ct = default)
+    {
+        return Task.FromResult(CandidatePositionCountResponse ?? (long)RowCandidatePositions.Count);
+    }
+
+    public Task<long> GetTotalPositionCountByRowIdAsync(Guid orchardId, Guid zoneId, Guid rowId, CancellationToken ct = default)
+    {
+        return Task.FromResult(TotalPositionCountResponse ?? (long)TotalPositionsCount);
+    }
+
+    public Task<IReadOnlyList<RowCandidatePositionsProjectionDto>> GetRowCandidatePositionsProjectionAsync(
+        Guid orchardId, Guid zoneId, Guid rowId, int limit = 501, CancellationToken ct = default)
+    {
+        IReadOnlyList<RowCandidatePositionsProjectionDto> result = RowCandidatePositions.Take(limit).ToList();
+        return Task.FromResult(result);
+    }
+
+    public Task<IReadOnlyList<PlantPositionSummaryDto>> GetPositionsInOrchardAsync(
+        Guid orchardId, IReadOnlyList<Guid> positionIds, CancellationToken ct = default)
+    {
+        IReadOnlyList<PlantPositionSummaryDto> result = PositionsInOrchard
+            .Where(p => positionIds.Contains(p.Id))
+            .ToList();
+        return Task.FromResult(result);
+    }
+
+    public Task<IReadOnlyList<PositionPlantClassificationDto>> GetPositionClassificationAsync(
+        Guid orchardId, IReadOnlyList<Guid> positionIds, CancellationToken ct = default)
+    {
+        IReadOnlyList<PositionPlantClassificationDto> result = PositionClassifications
+            .Where(p => positionIds.Contains(p.PositionId))
+            .ToList();
+        return Task.FromResult(result);
+    }
 }

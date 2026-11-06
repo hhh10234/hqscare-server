@@ -1,3 +1,5 @@
+using System.Data.Common;
+using System.Data.SqlTypes;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Features.Plants;
 using HQSCare.Application.Features.Plants.DTOs;
@@ -5,6 +7,7 @@ using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
 
@@ -226,6 +229,57 @@ public class PlantDetailQueriesIntegrationTests
     }
 
     [Test]
+    public async Task GetDetailAsync_ReturnsEveryStoredTaskStatusButExcludesRowAndZoneTasks()
+    {
+        var seeded = await SeedPlantAsync();
+        var ownerId = await GetOwnerIdAsync(seeded.OrchardId);
+        var today = PlantSpatialSeeder.VietnamToday();
+        CareTaskStatus[] statuses =
+        [
+            CareTaskStatus.Scheduled, CareTaskStatus.InProgress, CareTaskStatus.Completed,
+            CareTaskStatus.Verified, CareTaskStatus.Cancelled
+        ];
+        var routineInputs = statuses.Select((_, index) =>
+            (index % 2 == 0 ? CareTaskTargetScope.Plant : CareTaskTargetScope.SpecificPlants, today.AddDays(index + 1)))
+            .Concat([(CareTaskTargetScope.Row, today.AddDays(10)), (CareTaskTargetScope.Zone, today.AddDays(11))])
+            .ToArray();
+        var routineIds = await PlantSpatialSeeder.SeedRoutineCareTasksAsync(_factory.Services, seeded, routineInputs);
+        var correctiveIds = await PlantSpatialSeeder.SeedOpenCorrectiveTasksAsync(_factory.Services, seeded, statuses.Length);
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var ids = routineIds.Concat(correctiveIds).ToArray();
+            var tasks = await db.CareTasks.Where(t => ids.Contains(t.Id)).ToDictionaryAsync(t => t.Id);
+            // Seed stored read-model states, not the task workflow being exercised by other modules.
+            for (var index = 0; index < statuses.Length; index++)
+            {
+                db.Entry(tasks[routineIds[index]]).Property(t => t.Status).CurrentValue = statuses[index];
+                db.Entry(tasks[correctiveIds[index]]).Property(t => t.Status).CurrentValue = statuses[index];
+            }
+
+            // Retain the existing junction while adding the direct target to exercise OR deduplication.
+            var overlappingTask = tasks[routineIds[1]];
+            db.Entry(overlappingTask).Property(t => t.TargetScope).CurrentValue = CareTaskTargetScope.Plant;
+            db.Entry(overlappingTask).Property(t => t.TargetZoneId).CurrentValue = null;
+            db.Entry(overlappingTask).Property(t => t.TargetPlantId).CurrentValue = seeded.PlantId;
+            await db.SaveChangesAsync();
+        }
+
+        var detail = await GetDetailAsync(ownerId, seeded.PlantId);
+
+        Assert.That(detail, Is.Not.Null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(detail!.LinkedHistory.CareTasks.Select(t => t.Id), Is.EqualTo(routineIds.Take(5).Reverse()));
+            Assert.That(detail.LinkedHistory.CareTasks.Select(t => t.Status), Is.EqualTo(statuses.Reverse()));
+            Assert.That(detail.LinkedHistory.CareTaskCount, Is.EqualTo(5));
+            Assert.That(detail.LinkedHistory.CorrectiveTasks.Select(t => t.Id), Is.EqualTo(correctiveIds.Reverse()));
+            Assert.That(detail.LinkedHistory.CorrectiveTasks.Select(t => t.Status), Is.EqualTo(statuses.Reverse()));
+            Assert.That(detail.LinkedHistory.CorrectiveTaskCount, Is.EqualTo(5));
+        });
+    }
+
+    [Test]
     public async Task GetDetailAsync_ReturnsCorrectiveTasksSeparatelyWithFindingId()
     {
         var seeded = await SeedPlantAsync();
@@ -329,6 +383,95 @@ public class PlantDetailQueriesIntegrationTests
         });
     }
 
+    [TestCase(0)]
+    [TestCase(50)]
+    [TestCase(51)]
+    public async Task GetDetailAsync_LinkedHistoryBoundaries_ReturnsExactNewestItemsAndFullCounts(int count)
+    {
+        var seeded = await SeedPlantAsync();
+        var ownerId = await GetOwnerIdAsync(seeded.OrchardId);
+        var today = PlantSpatialSeeder.VietnamToday();
+        var routineDates = Enumerable.Range(0, count)
+            .Select(i => (CareTaskTargetScope.Plant, today.AddDays(i + 1)))
+            .ToArray();
+        var routineIds = await PlantSpatialSeeder.SeedRoutineCareTasksAsync(_factory.Services, seeded, routineDates);
+        var inspectionIds = new List<Guid>();
+        var findingIds = new List<Guid>();
+        for (var i = 0; i < count; i++)
+        {
+            var date = today.AddDays(-count + i);
+            inspectionIds.Add(await PlantSpatialSeeder.SeedInspectionAsync(_factory.Services, seeded, date));
+            findingIds.Add(await PlantSpatialSeeder.SeedFindingAsync(_factory.Services, seeded, date));
+        }
+
+        var detail = await GetDetailAsync(ownerId, seeded.PlantId);
+
+        Assert.That(detail, Is.Not.Null);
+        var history = detail!.LinkedHistory;
+        Assert.Multiple(() =>
+        {
+            Assert.That(history.CareTasks.Select(t => t.Id), Is.EqualTo(routineIds.Reverse().Take(50)));
+            Assert.That(history.CareTaskCount, Is.EqualTo(count));
+            Assert.That(history.Inspections.Select(i => i.Id), Is.EqualTo(inspectionIds.AsEnumerable().Reverse().Take(50)));
+            Assert.That(history.InspectionCount, Is.EqualTo(count));
+            Assert.That(history.FindingCount, Is.EqualTo(count));
+            Assert.That(history.Findings.Select(f => f.Id), Is.EqualTo(findingIds.AsEnumerable().Reverse().Take(50)));
+        });
+    }
+
+    [TestCase(0)]
+    [TestCase(50)]
+    [TestCase(51)]
+    public async Task GetPositionHistoryAsync_Boundaries_ReturnsExactReplacementOrderAndFullCount(int count)
+    {
+        var ownerId = await SeedOwnerAsync();
+        var seeded = await PlantSpatialSeeder.SeedPositionWithoutPlantAsync(_factory.Services, ownerId);
+        var expectedIds = new List<Guid>();
+        if (count > 0)
+        {
+            using var scope = _factory.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var result = Plant.Create(seeded.PositionId, seeded.VarietyId, PlantSpatialSeeder.VietnamToday(), PlantSpatialSeeder.VietnamToday());
+            Assert.That(result.IsSuccess, Is.True);
+            db.Plants.Add(result.Value);
+            await db.SaveChangesAsync();
+            expectedIds.Add(result.Value.Id);
+        }
+
+        for (var i = 1; i < count; i++)
+        {
+            expectedIds.Add(await ReplaceAsync(expectedIds[^1], seeded.VarietyId));
+        }
+
+        var history = await GetPositionHistoryAsync(ownerId, seeded.PositionId);
+
+        Assert.That(history, Is.Not.Null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(history!.PlantCount, Is.EqualTo(count));
+            Assert.That(history.Plants.Select(p => p.PlantId), Is.EqualTo(expectedIds.AsEnumerable().Reverse().Take(50)));
+        });
+    }
+
+    [TestCase(0)]
+    [TestCase(50)]
+    [TestCase(51)]
+    public async Task GetDetailAsync_CorrectiveTaskBoundaries_ReturnsExactNewestItemsAndFullCount(int count)
+    {
+        var seeded = await SeedPlantAsync();
+        var ownerId = await GetOwnerIdAsync(seeded.OrchardId);
+        var taskIds = await PlantSpatialSeeder.SeedOpenCorrectiveTasksAsync(_factory.Services, seeded, count);
+
+        var detail = await GetDetailAsync(ownerId, seeded.PlantId);
+
+        Assert.That(detail, Is.Not.Null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(detail!.LinkedHistory.CorrectiveTasks.Select(t => t.Id), Is.EqualTo(taskIds.Reverse().Take(50)));
+            Assert.That(detail.LinkedHistory.CorrectiveTaskCount, Is.EqualTo(count));
+        });
+    }
+
     [Test]
     public async Task GetDetailAsync_WhenCorrectiveTasksExceedLimit_ReturnsNewest50AndTotalCount()
     {
@@ -355,23 +498,47 @@ public class PlantDetailQueriesIntegrationTests
         var seeded = await SeedPlantAsync();
         var ownerId = await GetOwnerIdAsync(seeded.OrchardId);
         var today = PlantSpatialSeeder.VietnamToday();
-        await PlantSpatialSeeder.SeedRoutineCareTasksAsync(_factory.Services, seeded,
+        var routineIds = await PlantSpatialSeeder.SeedRoutineCareTasksAsync(_factory.Services, seeded,
             (CareTaskTargetScope.Plant, today.AddDays(1)),
             (CareTaskTargetScope.Plant, today.AddDays(5)),
             (CareTaskTargetScope.Plant, today.AddDays(5)),
             (CareTaskTargetScope.Plant, today.AddDays(3)));
+        var correctiveIds = await PlantSpatialSeeder.SeedOpenCorrectiveTasksAsync(_factory.Services, seeded, 3, sameExecutionDate: true);
+        var inspectionIds = new List<Guid>();
+        var findingIds = new List<Guid>();
+        for (var index = 0; index < 3; index++)
+        {
+            inspectionIds.Add(await PlantSpatialSeeder.SeedInspectionAsync(_factory.Services, seeded, today.AddDays(-1)));
+            findingIds.Add(await PlantSpatialSeeder.SeedFindingAsync(_factory.Services, seeded, today.AddDays(-1)));
+        }
 
-        var firstRead = await GetDetailAsync(ownerId, seeded.PlantId);
-        var secondRead = await GetDetailAsync(ownerId, seeded.PlantId);
+        // SqlGuid uses SQL Server uniqueidentifier ordering rather than Guid.CompareTo.
+        var expectedRoutineIds = new[] { routineIds[1], routineIds[2] }
+            .OrderByDescending(id => new SqlGuid(id))
+            .Concat([routineIds[3], routineIds[0]])
+            .ToArray();
+        Guid correctiveFindingId;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            correctiveFindingId = await db.Findings.Where(f => f.AffectedPlantId == seeded.PlantId && f.RecordedDate == today)
+                .Select(f => f.Id).SingleAsync();
+        }
 
-        Assert.That(firstRead, Is.Not.Null);
-        Assert.That(secondRead, Is.Not.Null);
+        var detail = await GetDetailAsync(ownerId, seeded.PlantId);
+
+        Assert.That(detail, Is.Not.Null);
         Assert.Multiple(() =>
         {
-            Assert.That(firstRead!.LinkedHistory.CareTasks.Select(t => t.ExecutionDate),
+            Assert.That(detail!.LinkedHistory.CareTasks.Select(t => t.ExecutionDate),
                 Is.EqualTo(new[] { today.AddDays(5), today.AddDays(5), today.AddDays(3), today.AddDays(1) }));
-            Assert.That(secondRead!.LinkedHistory.CareTasks.Select(t => t.Id),
-                Is.EqualTo(firstRead.LinkedHistory.CareTasks.Select(t => t.Id)), "Tasks on the same date keep a stable order.");
+            Assert.That(detail.LinkedHistory.CareTasks.Select(t => t.Id), Is.EqualTo(expectedRoutineIds));
+            Assert.That(detail.LinkedHistory.CorrectiveTasks.Select(t => t.Id),
+                Is.EqualTo(correctiveIds.OrderByDescending(id => new SqlGuid(id))));
+            Assert.That(detail.LinkedHistory.Inspections.Select(t => t.Id),
+                Is.EqualTo(inspectionIds.OrderByDescending(id => new SqlGuid(id))));
+            Assert.That(detail.LinkedHistory.Findings.Select(t => t.Id),
+                Is.EqualTo(new[] { correctiveFindingId }.Concat(findingIds.OrderByDescending(id => new SqlGuid(id)))));
         });
     }
 
@@ -423,5 +590,159 @@ public class PlantDetailQueriesIntegrationTests
             Assert.That(history.Plants, Is.Empty);
             Assert.That(history.PlantCount, Is.Zero);
         });
+    }
+
+    [Test]
+    public async Task GetDetailAsync_SqlShapeAndQueryCount_VerifiesExact12QueriesAndBoundsAndNoSelectStar()
+    {
+        var seeded = await SeedPlantAsync();
+        var ownerId = await GetOwnerIdAsync(seeded.OrchardId);
+
+        var observer = new SqlQueryObserver();
+        using var factory = _factory.WithWebHostBuilder(builder =>
+            builder.ConfigureServices(services =>
+                services.AddSingleton<Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor>(observer)));
+
+        using var scope = factory.Services.CreateScope();
+        var queries = scope.ServiceProvider.GetRequiredService<IPlantQueries>();
+        observer.Reset();
+        var detail = await queries.GetDetailAsync(ownerId, seeded.PlantId);
+
+        Assert.That(detail, Is.Not.Null);
+        Assert.Multiple(() =>
+        {
+            // Exact 12 terminal queries per HOW 179 and SPEC §16.5 / R3 (1 root plant + 1 location + 2 position history + 8 linked history)
+            Assert.That(observer.Commands, Has.Count.EqualTo(12));
+
+            // Owner filter in root plant query
+            Assert.That(observer.Commands[0], Does.Contain("OwnerId"), "Root query must enforce owner predicate.");
+
+            // Explicit column projections - no SELECT *
+            foreach (var cmd in observer.Commands)
+            {
+                Assert.That(cmd, Does.Not.Contain("SELECT *"), "Queries must project explicit columns, never SELECT *.");
+            }
+
+            // Top bounds and scalar counts on list queries
+            var listQueriesWithTop = observer.Commands.Where(cmd => cmd.Contains("TOP(")).ToList();
+            Assert.That(listQueriesWithTop.Count, Is.GreaterThanOrEqualTo(6), "List queries must push TOP() before materialization.");
+            Assert.That(observer.TopBounds, Is.Not.Empty);
+            Assert.That(observer.TopBounds, Is.All.EqualTo(50), "All TOP bounds in plant detail queries must be parameterized to 50.");
+
+            var scalarCountQueries = observer.Commands.Where(cmd => cmd.Contains("COUNT(")).ToList();
+            Assert.That(scalarCountQueries, Has.Count.EqualTo(5), "Position and 4 linked history categories must execute scalar COUNT.");
+        });
+    }
+
+    [Test]
+    public async Task GetPositionHistoryAsync_SqlShapeAndQueryCount_VerifiesExact3QueriesAndBoundsAndNoSelectStar()
+    {
+        var seeded = await SeedPlantAsync();
+        var ownerId = await GetOwnerIdAsync(seeded.OrchardId);
+
+        var observer = new SqlQueryObserver();
+        using var factory = _factory.WithWebHostBuilder(builder =>
+            builder.ConfigureServices(services =>
+                services.AddSingleton<Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor>(observer)));
+
+        using var scope = factory.Services.CreateScope();
+        var queries = scope.ServiceProvider.GetRequiredService<IPlantQueries>();
+        observer.Reset();
+        var history = await queries.GetPositionHistoryAsync(ownerId, seeded.PositionId);
+
+        Assert.That(history, Is.Not.Null);
+        Assert.Multiple(() =>
+        {
+            // Exact 3 terminal queries: 1 location + 1 position plants (Take 50) + 1 scalar count
+            Assert.That(observer.Commands, Has.Count.EqualTo(3));
+
+            // Owner filter in location query
+            Assert.That(observer.Commands[0], Does.Contain("OwnerId"), "Location query must enforce owner predicate.");
+
+            // Explicit column projections - no SELECT *
+            foreach (var cmd in observer.Commands)
+            {
+                Assert.That(cmd, Does.Not.Contain("SELECT *"), "Queries must project explicit columns, never SELECT *.");
+            }
+
+            // Take 50 pushed to SQL
+            Assert.That(observer.Commands[1], Does.Contain("TOP("), "Plant list query must push TOP() to SQL.");
+            Assert.That(observer.TopBounds, Has.Count.EqualTo(1));
+            Assert.That(observer.TopBounds[0], Is.EqualTo(50), "Plant position history must parameterize TOP to 50.");
+
+            // Scalar count pushed to SQL
+            Assert.That(observer.Commands[2], Does.Contain("COUNT("), "Count query must execute scalar COUNT.");
+        });
+    }
+
+    private sealed class SqlQueryObserver : DbCommandInterceptor
+    {
+        public List<string> Commands { get; } = [];
+        public List<int> TopBounds { get; } = [];
+
+        public void Reset()
+        {
+            Commands.Clear();
+            TopBounds.Clear();
+        }
+
+        public override ValueTask<DbDataReader> ReaderExecutedAsync(
+            DbCommand command,
+            CommandExecutedEventData eventData,
+            DbDataReader result,
+            CancellationToken cancellationToken = default)
+        {
+            if (!command.CommandText.Contains("PasswordResetDeliveries") &&
+                !command.CommandText.Contains("__EFMigrationsHistory") &&
+                !command.CommandText.Contains("sp_getapplock") &&
+                !command.CommandText.Contains("CooperativeRepresentative"))
+            {
+                Commands.Add(command.CommandText);
+
+                // Safe extraction of numeric TOP bound without capturing raw parameter values or credentials
+                var match = System.Text.RegularExpressions.Regex.Match(
+                    command.CommandText,
+                    @"TOP\s*\((@\w+)\)",
+                    System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+                if (match.Success)
+                {
+                    var paramPlaceholder = match.Groups[1].Value;
+                    foreach (System.Data.Common.DbParameter p in command.Parameters)
+                    {
+                        if (string.Equals(p.ParameterName, paramPlaceholder, StringComparison.OrdinalIgnoreCase) ||
+                            string.Equals(p.ParameterName, paramPlaceholder.TrimStart('@'), StringComparison.OrdinalIgnoreCase))
+                        {
+                            if (p.Value is int intVal)
+                            {
+                                TopBounds.Add(intVal);
+                            }
+                            else if (int.TryParse(p.Value?.ToString(), out var parsedInt))
+                            {
+                                TopBounds.Add(parsedInt);
+                            }
+                            break;
+                        }
+                    }
+                }
+            }
+            return base.ReaderExecutedAsync(command, eventData, result, cancellationToken);
+        }
+
+        public override ValueTask<object?> ScalarExecutedAsync(
+            DbCommand command,
+            CommandExecutedEventData eventData,
+            object? result,
+            CancellationToken cancellationToken = default)
+        {
+            if (!command.CommandText.Contains("PasswordResetDeliveries") &&
+                !command.CommandText.Contains("__EFMigrationsHistory") &&
+                !command.CommandText.Contains("sp_getapplock") &&
+                !command.CommandText.Contains("CooperativeRepresentative"))
+            {
+                Commands.Add(command.CommandText);
+            }
+            return base.ScalarExecutedAsync(command, eventData, result, cancellationToken);
+        }
     }
 }

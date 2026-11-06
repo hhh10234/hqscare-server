@@ -14,6 +14,115 @@
 
 ## [Chưa phát hành]
 
+### 2026-11-07 — PR20 integration: UC-042 / UC-043
+
+> **PUBLICATION STATUS:** Integrated implementation and contract accepted by Backend Navigator. Publication takes effect only when this PR, including the immutable source pin, is merged into `develop`; this does not certify deployment or FE synchronization.
+> **Verification:** Two sequential full solution runs each passed 2,536 tests (Domain 493, Application 864, Architecture 237, API 942); independent final build: zero warnings/errors. Changed executable coverage: 731/733 lines (99.73%), 112/112 branch paths (100%). SQL bounds/counts/projection and ownership/role/target/cap/order/collation mutations verified red → exact restoration → green. Historical failed attempts were retained; no FE/runtime deployment claim.
+> **Schema (`src/Api/openapi.json`):** 1,035,338 raw bytes, SHA-256 `bec352abdc0d98088247769a73ecfdd8e067afe3f89fe698e9333cf498b7250d`. Zero drift across 2 independent generation runs.
+> **Integrated snapshot:** 68 operations (65 baseline upstream + 3 added), 51 paths (48 baseline + 3 added), 157 schemas (137 baseline + 20 added). All 65 baseline operations preserved with identical operationIds, parameters, and responses.
+
+- ➕ **ADDED (candidate, chưa phát hành):** ba GET `OrchardMap_Search`, `Plants_GetById`, `Plants_GetPositionHistory`; tham chiếu hiện hành SPEC §15 (Search), §16 (Detail/History), giữ UC-037 ở §14.
+- Timeline trạng thái là suy dựng từ record, không phải audit events: historical terminal vẫn có Active tại plantingDate và terminal tại effectiveDate; cùng ngày terminal đứng trước. Các reads/counts chạy tuần tự, không cam kết transactional snapshot.
+- UC-038 dùng full GET detail làm nguồn đọc/version (`location.positionId`), không thêm GET snapshot trùng. UC-039 required token 8 byte và UC-040 conditional `currentPlantId`/token theo SPEC §16.8 phải được triển khai/kiểm ở tích hợp UC-038; PR20 không mở null-token bypass.
+
+### 2026-11-06 — Issue #29: Register Plants to PlantPositions (UC-037)
+
+> **PUBLICATION STATUS:** Contract snapshot accepted by Backend Navigator. Publication takes effect when the feature PR containing this source commit and metadata is merged into `develop`; this does not certify deployment, FE synchronization, or E2E behavior.
+> **Source Commit:** [`37c32447aea13b51a19f2c00c1a29d7627a311f7`](https://github.com/hhh10234/hqscare-server/commit/37c32447aea13b51a19f2c00c1a29d7627a311f7), based on `develop` commit `a7ad3edba4ccc0df4398515ce42083ad9e36773b`.
+> **Schema (`src/Api/openapi.json`):** 996623 raw bytes, SHA-256 `d21bb6029acd190dd360a024b8378eaf4f14c1fa00e20b312f286162fedadd0e`; [immutable schema](https://github.com/hhh10234/hqscare-server/blob/37c32447aea13b51a19f2c00c1a29d7627a311f7/src/Api/openapi.json), [raw schema](https://raw.githubusercontent.com/hhh10234/hqscare-server/37c32447aea13b51a19f2c00c1a29d7627a311f7/src/Api/openapi.json). Adds `Plants_RegisterPlants`; existing operations and schemas remain unchanged.
+> **Verification:** Domain 493, Application 824, Architecture 237 passed; UC-037 API/SQL fixture 28 passed twice; existing lifecycle/stale-request regression 39 passed twice. Build: zero warnings/errors. Changed-source coverage: 708/791 lines (89.51%), at least 148/158 branches (93.67%, conservative merge). Initial failing test/build attempts were retained and corrected; no claim that the entire API suite, FE, deployment or E2E was verified.
+
+- ➕ **ADDED** Bổ sung endpoint đăng ký cây trồng vào các vị trí cây trong vườn: **`POST /api/orchards/{orchardId}/plants/registrations`** (`Plants_RegisterPlants`):
+  - **Quyền truy cập:** `Authorize(Roles = Roles.OrchardOwner)`. Chỉ chủ sở hữu vườn được phép thực hiện; vườn không tồn tại hoặc không thuộc quyền sở hữu trả `404 Not Found` (`MemberOrchard.NotFound`).
+  - **Cơ chế khóa phân tán:** Thực thi dưới `ISpatialCommand` sử dụng `sp_getapplock` độc quyền trên tài nguyên `Orchard_Spatial_{orchardId:N}` với thời gian chờ nhận khóa tối đa 5000ms (lock acquisition timeout, không phải transaction deadline), đảm bảo tính tuần tự hoá cho các command hợp tác cùng tham gia khóa trong phạm vi vườn. Các thao tác cập nhật độc lập không triển khai `ISpatialCommand` không tham gia khóa này mà dựa trên kiểm tra trạng thái và chỉ mục duy nhất của cơ sở dữ liệu.
+  - **Hai chế độ đăng ký (`mode`)**:
+    - `SelectedPositions`: Nhận danh sách 1..500 GUID vị trí cây (`positionIds`) phân bố trên các luống trong vườn. Yêu cầu `zoneId` và `rowId` phải là `null`.
+    - `AllEmptyInRow`: Đăng ký toàn bộ vị trí trống trong một luống xác định bởi `zoneId` và `rowId`. Yêu cầu `positionIds` phải là `null`.
+  - **Quy tắc trường dữ liệu và giá trị mặc định (SPEC §14)**:
+    - `plantingDate`: Trường ngày trồng dạng `yyyy-MM-dd`, bắt buộc theo quy tắc kiểm thực nghiệp vụ FluentValidation (trả `400 Bad Request` với mã `Plant.PlantingDate.Required` khi bị bỏ qua hoặc truyền `null`). Không được là ngày trong tương lai theo giờ Việt Nam (`Plant.PlantingDate.InFuture`).
+    - `initialStatus`: Tùy chọn; mặc định là `Active` nếu bị bỏ qua hoặc nhận `null`. Khi là `Active`, `statusEffectiveDate` bắt buộc phải trùng khớp với `plantingDate` (hoặc tự động lấy giá trị `plantingDate` nếu không truyền), và `statusReason` không được cung cấp (`Plant.StatusReason.NotAllowed`). Khi `initialStatus` mang giá trị khác `Active`, `statusEffectiveDate` và `statusReason` là bắt buộc.
+    - Chuẩn hoá chuỗi văn bản: Các trường văn bản (`statusReason`, `notes`) được chuẩn hoá tự động (`Trim()`, chuỗi rỗng chuyển thành `null`). Giới hạn độ dài tối đa 500 ký tự.
+  - **Hợp đồng Phản hồi (`201 Created` — `RegisterPlantsResponseDto`)**:
+    - Trả về `{"registeredCount": n, "registeredPlantIds": [...], "registeredPositionIds": [...], "skippedOccupiedCount": m, "skippedOccupiedPositionIds": [...]}`.
+    - Danh sách `registeredPositionIds` được sắp xếp tăng dần theo `PositionId`. Danh sách `registeredPlantIds` được căn chỉnh theo cùng thứ tự chỉ số tương ứng 1:1 với `registeredPositionIds` (không sắp xếp độc lập). Danh sách `skippedOccupiedPositionIds` được sắp xếp tăng dần theo `PositionId` độc lập.
+  - **Quy tắc phân loại và xử lý xung đột (RFC 9457 ProblemDetails)**:
+    - **Policy 2A (Whole-batch Conflict)**: Nếu bất kỳ vị trí ứng viên nào từng có lịch sử trồng cây trước đó (`HasAnyHistory && !IsOccupied`), hệ thống từ chối toàn bộ lô với **`409 Conflict`** (`Plant.PositionRequiresReplacement`), trả kèm extension `requiresReplacementPositionIds: Guid[]` để bảo vệ luồng thay thế cây UC-040.
+    - **Tất cả vị trí đã có cây**: Trả **`409 Conflict`** (`Plant.AllPositionsOccupied`).
+    - **Vị trí hỗn hợp (chưa xác nhận)**: Khi có cả vị trí trống và vị trí đã có cây đang hoạt động, hệ thống trả **`409 Conflict`** (`Plant.OccupiedPositionsConfirmationRequired`) kèm `occupiedCount`, `remainingEmptyCount`, `occupiedPositionIds` và token xác nhận `confirmationSnapshotToken` (chuỗi 43 ký tự Base64Url SHA-256 từ snapshot chuẩn hoá UTF-8).
+    - **Xác nhận với Snapshot Token**: Gửi `confirmRemaining = true` và `confirmationSnapshotToken` hợp lệ để đăng ký các vị trí trống còn lại và bỏ qua các vị trí đã có cây. Nếu dữ liệu thay đổi so với thời điểm snapshot, trả **`409 Conflict`** (`Plant.StaleConfirmationSnapshot`) với `staleSnapshotReason = "SnapshotMismatch"`.
+    - **Giới hạn số lượng**: Chế độ `AllEmptyInRow` áp dụng cơ chế đếm nhanh `COUNT_BIG` và truy vấn cận 501 phần tử (`bounded 501 sentinel probe`). Nếu vượt quá 500 vị trí, trả **`400 Bad Request`** (`Plant.BatchSizeExceeded`).
+    - **Luống không có vị trí**: Trả **`400 Bad Request`** (`Plant.RowHasNoPositions`).
+    - **Ràng buộc duy nhất cơ sở dữ liệu**: Chỉ mục có lọc `UQ_Plants_ActivePlant_Per_Position` trên `Plants(PlantPositionId)` WHERE `LifecycleStatus = 'Active'` được ánh xạ thành `409 Conflict` (`Plant.ActivePlantAlreadyExistsAtPosition`).
+  - **Audit Trail (ADR-021)**: Mỗi cây được tạo mới tự động sinh một bản ghi `ChangeHistory` tương ứng (`Action = "Create"`, `ActorType = ActorType.User`) trong cùng giao dịch cơ sở dữ liệu.
+
+### 2026-11-06 — Issue #27: Complete Zone Map Reads & Server-Generated Zone Codes
+
+> **PUBLICATION STATUS:** Contract snapshot approved by Backend Navigator. Publication takes effect when the feature PR containing this source commit and metadata is merged into `develop`; this does not certify deployment, FE synchronization, or E2E behavior.
+> Branch `feat/issue-27-zone-map-api`, Issue [#27](https://github.com/hhh10234/hqscare-server/issues/27), approved Zone SPEC v1.0.0; integrated with `develop` commit `38037021d5f2a38eafbb7466f1408cec42abdefe` (FE-07 and UC-035/036 preserved).
+> **Source Commit:** [`fa9ab9b56515fa018df52ab8fdd8f348ed54a07d`](https://github.com/hhh10234/hqscare-server/commit/fa9ab9b56515fa018df52ab8fdd8f348ed54a07d).
+> **Schema (`src/Api/openapi.json`):** 950681 raw bytes, SHA-256 `0ebbd2bc6a73c96337446256db5c61f4d21898a1e6daf20ed2a803408b9d0477`; [immutable schema](https://github.com/hhh10234/hqscare-server/blob/fa9ab9b56515fa018df52ab8fdd8f348ed54a07d/src/Api/openapi.json), [raw schema](https://raw.githubusercontent.com/hhh10234/hqscare-server/fa9ab9b56515fa018df52ab8fdd8f348ed54a07d/src/Api/openapi.json).
+> **Integrated snapshot:** 64 operations (63 upstream + `Orchards_GetAllZones`). Existing upstream operations/schemas only change at `Orchards_CreateZone`/`CreateZoneRequest` as documented below.
+> **Verification:** Domain 488, Application 748, Architecture 236, API 806 passed across successful integrated project runs; targeted Zone SQL suite 56 passed; independent Navigator build 0 warnings/errors. The first API run had 805 passed/1 failed during Redis host bootstrap before the race request; the subsequent full API run passed without source/config changes. Redis timeout root cause remains undetermined; no reliability fix or runtime availability claim. New Zone unique-conflict mapping coverage: 7/7 lines, 6/6 branches; complete-read method: 100% lines, 81.818% branches.
+
+- 💥 **BREAKING** Cập nhật hợp đồng và điều kiện lỗi của **`POST /api/orchards/{orchardId}/zones`** (`Orchards_CreateZone`):
+  - **Thay đổi Schema Request (`CreateZoneRequest`)**:
+    - Trường `zoneCode` chuyển từ **bắt buộc (`required`, non-null `string`)** sang **tùy chọn và cho phép `null` (`nullable: true`, loại khỏi mảng `required` của `CreateZoneRequest`)**.
+    - Các trường `zoneName` và `zonePolygon` tiếp tục bắt buộc như cũ.
+  - **Ngữ nghĩa 5 trạng thái đầu vào của `zoneCode`**:
+    - **Không gửi thuộc tính `"zoneCode"` (omitted) hoặc gửi `"zoneCode": null`**: Server tự động cấp phát mã nội bộ theo định dạng `ZN-` + 32 ký tự hex in hoa từ GUID mới (`^ZN-[0-9A-F]{32}$`, độ dài cố định 35 ký tự ASCII) trong phạm vi khoá `ISpatialCommand` của vườn và trả `201 Created` (`ZoneDto`). *(Thay đổi hành vi so với trước đây vốn trả `400 Zone.ZoneCode.Required`).*
+    - **Gửi chuỗi rỗng `""` hoặc toàn khoảng trắng `"   "`**: Vẫn bị từ chối với **`400 Bad Request`** (`validationErrors[].code = "Zone.ZoneCode.Required"`), không tự chuyển sang chế độ tự sinh mã.
+    - **Gửi mã nhập tay hợp lệ (non-blank string)**: Giữ nguyên hành vi `Trim().ToUpperInvariant()`, kiểm tra độ dài tối đa 50 ký tự sau `Trim()` (`400 Zone.ZoneCode.TooLong`), và kiểm tra trùng mã trong cùng vườn (`409 Zone.ZoneCodeAlreadyExists`, bao gồm cả ánh xạ xung đột chỉ mục duy nhất `IX_Zones_MemberOrchardId_ZoneCode` tại `UnitOfWork`).
+    - **Gửi sai kiểu JSON (ví dụ số/mảng/object cho `zoneCode`)**: Giữ nguyên hành vi lỗi model-binding `400 Bad Request` (`Common.InvalidInputType`), không tự ép kiểu thành chuỗi mã.
+  - **Mã lỗi `409 Conflict` mới bổ sung trên `Orchards_CreateZone`**:
+    - `Zone.ZoneCodeAllocationFailed` (409, `ProblemDetails.errorCode`): Khi cả 5 lần thử ứng viên mã tự sinh liên tiếp trong phạm vi vườn đều trùng với mã đã tồn tại; hệ thống dừng ngay, không thêm `Zone` và không ghi `ChangeHistory`.
+
+- ➕ **ADDED** Bổ sung endpoint đọc danh sách phân khu đầy đủ phục vụ Map Workspace: **`GET /api/orchards/{orchardId}/zones/all`** (`Orchards_GetAllZones`):
+  - **Chức năng & Hợp đồng Phản hồi (`200 OK` — `ZoneMapListDto`)**:
+    - Trả về `ZoneMapListDto` có duy nhất trường `items: ZoneDto[]` chứa toàn bộ phân khu của vườn thuộc chủ sở hữu hiện hành, sắp xếp xác định tại SQL Server theo `ZoneCode` tăng dần rồi `Id` tăng dần.
+    - Mỗi phần tử `ZoneDto` giữ nguyên `id`, `orchardId`, `zoneCode`, `zoneName`, `zonePolygon` (bảo toàn vòng ngoài, mọi vòng lỗ khoét nội bộ `interior rings`, điểm đóng vòng `closure points`, giá trị `double` gốc và thứ tự `[longitude, latitude]`) và `rowVersion` base64 riêng của từng phân khu.
+    - Khi vườn thuộc chủ sở hữu nhưng chưa có phân khu nào (kể cả khi vườn chưa cấu hình `Boundary`), trả `200 OK` với `{"items":[]}`.
+    - Các endpoint hiện hữu `GET /api/orchards/{orchardId}/zones` (phân trang mặc định `pageNumber = 1`, `pageSize = 10`), `GET /api/orchards/{orchardId}/zones/{zoneId}` và `GET /api/orchardmap` giữ nguyên hoàn toàn hợp đồng và hành vi.
+  - **Giới hạn phòng vệ tài nguyên độc lập & Mã lỗi**:
+    - Áp dụng 3 giới hạn phòng vệ độc lập, bao gồm cả giá trị biên (`<=` hợp lệ, `>` trả **`409 Conflict`** với `ProblemDetails.errorCode = "Zone.MapReadLimitExceeded"`):
+      1. Tổng số phân khu trong vườn: tối đa **`250`** (`COUNT_BIG`).
+      2. Tổng số cặp tọa độ đa giác (`STNumPoints()` cộng trên kiểu 64-bit `bigint`, gồm vòng ngoài, mọi lỗ khoét nội bộ và điểm đóng vòng): tối đa **`20.000`** điểm.
+      3. Độ dài biểu diễn JSON UTF-8 của toàn bộ phản hồi `ZoneMapListDto` theo `JsonOptions` hiệu dụng của MVC: tối đa **`1.572.864` byte (`1,5 MiB`)**.
+    - Các mã phản hồi khai báo trên `Orchards_GetAllZones`: `200 OK` (`ZoneMapListDto`), `400 Bad Request` (`Zone.OrchardId.Required` khi `orchardId` là `Guid.Empty`), `401 Unauthorized`, `403 Forbidden`, `404 Not Found` (`MemberOrchard.NotFound` khi vườn không tồn tại hoặc không thuộc `OrchardOwner` hiện hành; chuỗi không khớp route `{orchardId:guid}` trả `404` chuẩn của framework), `409 Conflict` (`Zone.MapReadLimitExceeded`).
+
+### 2026-11-05 — Tích hợp FE-07 với UC-035/UC-036 (PR #25)
+
+- Snapshot hợp nhất có **63 operations**, giữ nguyên 11 operations FE-07 và các operations luống/vị trí cây từ `develop`. OpenAPI được regenerate từ controllers hợp nhất; contract/error mapping được kiểm cả hai chiều.
+- **Publication:** có hiệu lực khi PR #25 được merge vào `develop`; lấy `src/Api/openapi.json` và changelog tại cùng commit bất biến do Navigator bàn giao. Đây là công bố contract, **không** xác nhận deployment/runtime hoặc FE E2E.
+- **Dependency FE-07 chưa có:** endpoint liệt kê đầy đủ lịch sử vụ mùa theo Zone cho picker UC-085. Endpoint compare nhận 2–20 season IDs nhưng không cung cấp danh sách lựa chọn; không coi dashboard giới hạn/phân trang là danh sách lịch sử đầy đủ.
+
+### 2026-11-05 — FE-07: Monitoring & Reporting (UC-083–UC-087)
+
+- ➕ **ADDED** 11 API endpoints cho giám sát và báo cáo tác nghiệp:
+  | Nhóm nghiệp vụ | Endpoint | Phương thức | Quyền |
+  | --- | --- | --- | --- |
+  | UC-083 Bảng tác nghiệp vườn | `/api/dashboards/orchard-operational` | GET | Authenticated (Orchard Owner) |
+  | UC-083 Chỉ số phân trang vườn | `/api/dashboards/orchard-operational/indicators/{indicator}` | GET | Authenticated (Orchard Owner) |
+  | UC-084 Bảng điều phối HTX | `/api/dashboards/cooperative-coordination` | GET | `CooperativeRepresentative` |
+  | UC-084 Chỉ số phân trang HTX | `/api/dashboards/cooperative-coordination/indicators/{indicator}` | GET | `CooperativeRepresentative` |
+  | UC-083/084 Chi tiết bản ghi an toàn | `/api/dashboards/records/{recordType}/{recordId}` | GET | Authenticated (theo quyền sở hữu) |
+  | UC-085 So sánh vụ mùa cùng Zone | `/api/zones/{zoneId}/crop-seasons/compare` | GET | Authenticated (Owner của Zone) |
+  | UC-086 Danh sách thông báo | `/api/notifications` | GET | Authenticated |
+  | UC-086 Mở thông báo an toàn | `/api/notifications/{id}/open` | POST | Authenticated (Owner của thông báo) |
+  | UC-087 Xem trước tóm tắt sản lượng | `/api/crop-seasons/{cropSeasonId}/production-summary/preview` | GET | Authenticated (Owner của vụ) |
+  | UC-087 Công bố tóm tắt sản lượng | `/api/crop-seasons/{cropSeasonId}/production-summary/publish` | POST | Authenticated (Owner của vụ) |
+  | UC-087 Xem tóm tắt sản lượng đã công bố | `/api/crop-seasons/{cropSeasonId}/production-summary` | GET | Authenticated (Owner hoặc HTX) |
+
+- **Bảo mật & Quyền riêng tư:**
+  - Danh tính người dùng luôn lấy từ JWT qua `ICurrentUser.Id`.
+  - Nghiệp vụ vườn (UC-083, UC-085, UC-087 preview/publish) kiểm tra quyền sở hữu `MemberOrchard.OwnerId == currentUser.Id`; không thuộc sở hữu trả 404 để tránh lộ thông tin tài nguyên.
+  - HTX chỉ thấy tóm tắt sản lượng đã được công bố tự nguyện; không thấy doanh thu, chi phí, hoặc bản ghi tác nghiệp nội bộ của vườn thành viên.
+  - Mở thông báo (UC-086): Target không thuộc quyền hoặc không tồn tại đều trả trạng thái đồng nhất `Unavailable`, không rò rỉ oracle tồn tại.
+- ➕ **ADDED — Mã lỗi mới:**
+  - `Notification.NotFound`
+  - `Dashboard.NotFound`, `Dashboard.OrchardNotFound`
+  - `SeasonProductionSummary.NotFound`, `SeasonProductionSummary.NoHarvestRecords`, `SeasonProductionSummary.AlreadyPublished`
+  - Validation codes: `Notification.Id.Required`, `Dashboard.Indicator.Invalid`, `Dashboard.RecordType.Invalid`, `Dashboard.RecordIdRequired`, `CropSeason.ZoneId.Required`, `CropSeason.SeasonIds.Required`, `CropSeason.SeasonIds.MinimumSeasonsRequired`, `CropSeason.SeasonIds.MaximumSeasonsExceeded`, `CropSeason.SeasonIds.DuplicateSeasonsNotAllowed`, `SeasonProductionSummary.CropSeasonId.Required`.
+
 ### 2026-11-05 — UC-036: Cấu hình Vị trí Cây trồng trong Luống (Plant Position Configuration)
 
 > **TRẠNG THÁI CÔNG BỐ (PUBLICATION STATUS):** Snapshot hợp đồng UC-036 đã chốt ở source commit bất biến dưới đây. **Có hiệu lực công bố khi feature PR chứa source commit và metadata này được merge vào `develop`**; trước merge chưa coi là contract đã tích hợp. Không chứng nhận deployment hoặc FE sync/E2E.
@@ -182,7 +291,7 @@
 
 > Hai endpoint này **chưa có trên `develop`** (đang ở nhánh `feat/uc40-record-plant-replacement`).
 
-- ➕ **ADDED** Endpoint mới `GET /api/plants/{id}` (operationId `Plants_GetById`; UC-043 theo SPEC `feat-orchard-spatial` v1.7.0, Mục 14 — nay là Mục 15 từ v1.8.0):
+- ➕ **ADDED** Endpoint mới `GET /api/plants/{id}` (operationId `Plants_GetById`; UC-043 theo SPEC `feat-orchard-spatial` §16 sau hợp nhất UC037/042/043):
   - **Chức năng**: Chủ vườn xem thông tin hiện tại của một cây cùng lịch sử trạng thái, lịch sử thay cây tại vị trí và lịch sử chăm sóc,
     khắc phục, kiểm tra, finding nhắm vào cây — trong một request. Chỉ đọc. Header `Location` của `Plants_Replace`
     (`/api/plants/{id}`) nay mở được bằng endpoint này.
@@ -217,8 +326,8 @@
       }
     }
     ```
-    - `rowVersion`: base64 của `rowversion` cây. **Chỉ trả ra** — chưa request nào nhận lại (`Plants_ChangeStatus`/`Plants_Replace` chưa có
-      `rowVersion`; sẽ thêm dạng tuỳ chọn cùng UC-038 Update Plant Information). FE nên giữ giá trị này cùng cây đang xem.
+    - `rowVersion`: base64 của SQL Server `rowversion` 8 byte. PR20 chỉ bổ sung đường đọc; chưa thay request của `Plants_ChangeStatus`/`Plants_Replace` và chưa hoàn tất write concurrency. Khi tích hợp UC-038, UC-039 phải nhận token 8 byte bắt buộc; UC-040 áp dụng ma trận `currentPlantId`/token có điều kiện của SPEC §16.8, không có null-token bypass. FE giữ nguyên token đã đọc.
+    - Dependency UC-038: dùng duy nhất full GET detail 17 trường này làm nguồn đọc/version, lấy vị trí qua `location.positionId`; không thêm GET snapshot trùng route. PUT UC-038 có thể giữ snapshot 10 trường và deferred committed version theo quyết định đã duyệt; compatibility/FE sync phải được kiểm ở task UC-038, không được suy là đã đạt từ PR20.
     - `isEnded` = `lifecycleStatus` khác `Active` (UC-043 alt 2.1: cây đã kết thúc vẫn xem được, kèm trạng thái/ngày/lý do kết thúc).
     - `statusHistory`: dựng từ chính bản ghi cây — `Active` tại ngày trồng, và trạng thái kết thúc tại `statusEffectiveDate` nếu có. **Mới nhất
       trước.** Luôn có ít nhất một phần tử.
@@ -254,8 +363,7 @@
 
 > Endpoint này **chưa có trên `develop`** (đang ở nhánh `feat/uc40-record-plant-replacement`).
 
-- ➕ **ADDED** Endpoint mới `GET /api/orchardmap/search` (operationId `OrchardMap_Search`; UC-042 theo SPEC `feat-orchard-spatial` v1.6.0,
-  Mục 13 — nay là Mục 14 từ v1.8.0):
+- ➕ **ADDED** Endpoint mới `GET /api/orchardmap/search` (operationId `OrchardMap_Search`; UC-042 theo SPEC `feat-orchard-spatial` §15 sau hợp nhất UC037/042/043):
   - **Chức năng**: Chủ vườn tìm Zone, Luống, Vị trí cây và Cây trong **vườn của mình** theo từ khoá và/hoặc tiêu chí, rồi định vị kết quả trên
     bản đồ. Kết quả mang sẵn hình học GeoJSON nên **không có endpoint "locate" riêng** — FE zoom/tô sáng bằng hình học trong kết quả. Chỉ đọc.
   - **Phân quyền**: chỉ role `OrchardOwner`. Vườn luôn suy ra từ người gọi (JWT). `zoneId`/`rowId`/`varietyId` của vườn khác hoặc không tồn

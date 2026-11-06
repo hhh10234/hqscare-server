@@ -78,7 +78,7 @@ public class GetPlantDetailIntegrationTests
     private async Task<HttpResponseMessage> PostReplaceAsync(
         Guid positionId,
         string token,
-        Guid currentPlantId,
+        Guid? currentPlantId,
         Guid varietyId)
     {
         var today = PlantSpatialSeeder.VietnamToday();
@@ -122,6 +122,92 @@ public class GetPlantDetailIntegrationTests
         });
 
         return doc;
+    }
+
+    [TestCase("Active", false)]
+    [TestCase("Dead", false)]
+    [TestCase("Removed", false)]
+    [TestCase("Ended", false)]
+    [TestCase("Dead", true)]
+    [TestCase("Removed", true)]
+    [TestCase("Ended", true)]
+    public async Task GetById_AfterRegistrationInSeparateRequest_PreservesBiologicalTimeline(string initialStatus, bool sameDay)
+    {
+        var owner = await _client.CreateAndLoginUserAsync(_factory);
+        var seeded = await PlantSpatialSeeder.SeedPositionWithoutPlantAsync(_factory.Services, owner.UserId);
+        var today = PlantSpatialSeeder.VietnamToday();
+        var plantingDate = today.AddDays(-30);
+        var effectiveDate = sameDay ? plantingDate : today.AddDays(-5);
+        var terminal = initialStatus != "Active";
+        using var registerRequest = new HttpRequestMessage(HttpMethod.Post, $"/api/orchards/{seeded.OrchardId}/plants/registrations")
+        {
+            Content = JsonContent.Create(new
+            {
+                mode = "SelectedPositions",
+                positionIds = new[] { seeded.PositionId },
+                varietyId = seeded.VarietyId,
+                plantingDate,
+                initialStatus,
+                statusEffectiveDate = terminal ? (DateOnly?)effectiveDate : null,
+                statusReason = terminal ? "  Historical registration.  " : null,
+                notes = "  Nursery record.  "
+            })
+        };
+        registerRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", owner.Token);
+        using var registration = await _client.SendAsync(registerRequest);
+        Assert.That(registration.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        using var registered = JsonDocument.Parse(await registration.Content.ReadAsStringAsync());
+        var plantId = registered.RootElement.GetProperty("registeredPlantIds")[0].GetGuid();
+
+        using var response = await GetAsync($"/api/plants/{plantId}", owner.Token);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var detail = document.RootElement;
+        using var historyResponse = await GetAsync($"/api/plants/positions/{seeded.PositionId}/history", owner.Token);
+        Assert.That(historyResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        using var history = JsonDocument.Parse(await historyResponse.Content.ReadAsStringAsync());
+        Assert.Multiple(() =>
+        {
+            Assert.That(detail.GetProperty("id").GetGuid(), Is.EqualTo(plantId));
+            Assert.That(detail.GetProperty("varietyId").GetGuid(), Is.EqualTo(seeded.VarietyId));
+            Assert.That(detail.GetProperty("location").GetProperty("positionId").GetGuid(), Is.EqualTo(seeded.PositionId));
+            Assert.That(detail.GetProperty("plantingDate").GetString(), Is.EqualTo(plantingDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)));
+            Assert.That(detail.GetProperty("lifecycleStatus").GetString(), Is.EqualTo(initialStatus));
+            Assert.That(detail.GetProperty("isEnded").GetBoolean(), Is.EqualTo(terminal));
+            Assert.That(detail.GetProperty("notes").GetString(), Is.EqualTo("Nursery record."));
+            Assert.That(detail.GetProperty("replacesPlantId").ValueKind, Is.EqualTo(JsonValueKind.Null));
+            Assert.That(Convert.FromBase64String(detail.GetProperty("rowVersion").GetString()!), Has.Length.EqualTo(8));
+            var timeline = detail.GetProperty("statusHistory");
+            Assert.That(timeline.GetArrayLength(), Is.EqualTo(terminal ? 2 : 1));
+            Assert.That(timeline[0].GetProperty("status").GetString(), Is.EqualTo(initialStatus));
+            if (terminal)
+            {
+                Assert.That(detail.GetProperty("statusEffectiveDate").GetString(), Is.EqualTo(effectiveDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)));
+                Assert.That(detail.GetProperty("statusReason").GetString(), Is.EqualTo("Historical registration."));
+                Assert.That(timeline[0].GetProperty("effectiveDate").GetString(), Is.EqualTo(effectiveDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)));
+                Assert.That(timeline[1].GetProperty("status").GetString(), Is.EqualTo("Active"));
+            }
+
+            Assert.That(timeline[terminal ? 1 : 0].GetProperty("effectiveDate").GetString(), Is.EqualTo(plantingDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)));
+            Assert.That(history.RootElement.GetProperty("plantCount").GetInt32(), Is.EqualTo(1));
+            Assert.That(history.RootElement.GetProperty("plants")[0].GetProperty("plantId").GetGuid(), Is.EqualTo(plantId));
+        });
+
+        using var replacement = await PostReplaceAsync(seeded.PositionId, owner.Token, terminal ? null : plantId, seeded.VarietyId);
+        Assert.That(replacement.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        using var replacementDocument = JsonDocument.Parse(await replacement.Content.ReadAsStringAsync());
+        var replacementId = replacementDocument.RootElement.GetProperty("id").GetGuid();
+        using var replacementDetail = await GetAsync(replacement.Headers.Location!.ToString(), owner.Token);
+        Assert.That(replacementDetail.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        using var replacementRead = JsonDocument.Parse(await replacementDetail.Content.ReadAsStringAsync());
+        Assert.Multiple(() =>
+        {
+            Assert.That(replacementRead.RootElement.GetProperty("id").GetGuid(), Is.EqualTo(replacementId));
+            Assert.That(replacementRead.RootElement.GetProperty("replacesPlantId").GetGuid(), Is.EqualTo(plantId));
+            Assert.That(replacementRead.RootElement.GetProperty("positionHistoryCount").GetInt32(), Is.EqualTo(2));
+            Assert.That(replacementRead.RootElement.GetProperty("positionHistory")[0].GetProperty("plantId").GetGuid(), Is.EqualTo(replacementId));
+            Assert.That(replacementRead.RootElement.GetProperty("positionHistory")[1].GetProperty("plantId").GetGuid(), Is.EqualTo(plantId));
+        });
     }
 
     [Test]
@@ -409,6 +495,25 @@ public class GetPlantDetailIntegrationTests
         var response = await GetAsync($"/api/plants/positions/{seeded.PositionId}/history", ownerB.Token);
 
         await AssertProblemAsync(response, HttpStatusCode.NotFound, "PlantPosition.NotFound");
+    }
+
+    [Test]
+    public async Task GetPositionHistory_WithEmptyGuid_Returns400PositionIdRequired()
+    {
+        var owner = await _client.CreateAndLoginUserAsync(_factory);
+        using var response = await GetAsync($"/api/plants/positions/{Guid.Empty}/history", owner.Token);
+        using var document = await AssertProblemAsync(response, HttpStatusCode.BadRequest, "Common.ValidationFailed");
+        Assert.That(document.RootElement.GetProperty("validationErrors").EnumerateArray().Any(error =>
+            error.GetProperty("field").GetString() == "positionId" &&
+            error.GetProperty("code").GetString() == "Plant.PlantPositionId.Required"), Is.True);
+    }
+
+    [Test]
+    public async Task GetPositionHistory_WhenPositionDoesNotExist_Returns404PositionNotFound()
+    {
+        var owner = await _client.CreateAndLoginUserAsync(_factory);
+        using var response = await GetAsync($"/api/plants/positions/{Guid.NewGuid()}/history", owner.Token);
+        using var document = await AssertProblemAsync(response, HttpStatusCode.NotFound, "PlantPosition.NotFound");
     }
 
     [Test]

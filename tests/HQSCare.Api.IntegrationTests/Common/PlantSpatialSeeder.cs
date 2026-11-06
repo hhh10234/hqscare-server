@@ -91,7 +91,7 @@ internal static class PlantSpatialSeeder
         return task.Id;
     }
 
-    public static async Task<IReadOnlyList<Guid>> SeedOpenCorrectiveTasksAsync(IServiceProvider services, SeededPlant seeded, int count)
+    public static async Task<IReadOnlyList<Guid>> SeedOpenCorrectiveTasksAsync(IServiceProvider services, SeededPlant seeded, int count, bool sameExecutionDate = false)
     {
         using var scope = services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -109,7 +109,7 @@ internal static class PlantSpatialSeeder
         for (var i = 0; i < count; i++)
         {
             var task = CareTask.CreateCorrective(seeded.OrchardId, finding.Id, "Spray fungicide.",
-                CareTaskTargetScope.Plant, today.AddDays(1 + i), finding: finding,
+                CareTaskTargetScope.Plant, today.AddDays(sameExecutionDate ? 1 : 1 + i), finding: finding,
                 targetPlantId: plant.Id, targetPlant: plant).Value;
             db.CareTasks.Add(task);
             taskIds.Add(task.Id);
@@ -156,6 +156,8 @@ internal static class PlantSpatialSeeder
                 CareTaskTargetScope.Row => CareTask.CreateRoutine(seeded.OrchardId, season.Id, stage.Id, targetScope,
                     executionDate, cropSeason: season, cropSeasonStage: stage, targetRowId: row.Id, targetRow: row,
                     targetRowZone: zone),
+                CareTaskTargetScope.Zone => CareTask.CreateRoutine(seeded.OrchardId, season.Id, stage.Id, targetScope,
+                    executionDate, cropSeason: season, cropSeasonStage: stage, targetZoneId: zone.Id, targetZone: zone),
                 _ => throw new ArgumentOutOfRangeException(nameof(tasks), targetScope, "Unsupported routine task target."),
             };
             Assert.That(result.IsSuccess, Is.True, $"Seed routine task must be valid: {result.Error.Code}");

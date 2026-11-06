@@ -1,9 +1,12 @@
+using System.Data.Common;
+using System.Data.SqlTypes;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Features.OrchardMap;
 using HQSCare.Application.Features.OrchardMap.DTOs;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using NetTopologySuite.Geometries;
 using NUnit.Framework;
@@ -273,6 +276,7 @@ public class OrchardSearchQueriesIntegrationTests
 
         var percent = await SearchAsync(orchardId, searchTerm: "%");
         var underscore = await SearchAsync(orchardId, searchTerm: "ZN_A");
+        var bracket = await SearchAsync(orchardId, searchTerm: "ZN-[AB]");
 
         Assert.Multiple(() =>
         {
@@ -280,6 +284,7 @@ public class OrchardSearchQueriesIntegrationTests
             Assert.That(percent.Rows, Is.Empty);
             Assert.That(percent.Plants, Is.Empty);
             Assert.That(underscore.Zones, Is.Empty, "'_' must not match the '-' in ZN-A.");
+            Assert.That(bracket.Zones, Is.Empty, "A bracket expression must not match the A in ZN-A.");
         });
     }
 
@@ -425,6 +430,170 @@ public class OrchardSearchQueriesIntegrationTests
         });
     }
 
+    [TestCase("zone", false)]
+    [TestCase("row", false)]
+    [TestCase("variety", false)]
+    [TestCase("zone", true)]
+    [TestCase("row", true)]
+    [TestCase("variety", true)]
+    public async Task SearchAsync_WithForeignOrMissingFilter_ReturnsAllGroupsEmpty(string filter, bool missing)
+    {
+        var ownOrchardId = await SeedOrchardAsync();
+        var ownVarietyId = await SeedVarietyAsync();
+        await SeedLayoutAsync(ownOrchardId, ownVarietyId, 106.1, 10.1);
+        var otherOrchardId = await SeedOrchardAsync();
+        var otherVarietyId = await SeedVarietyAsync();
+        var other = await SeedLayoutAsync(otherOrchardId, otherVarietyId, 106.1, 10.1);
+        var filterId = missing ? Guid.NewGuid() : filter switch
+        {
+            "zone" => other.ZoneId,
+            "row" => other.RowId,
+            "variety" => otherVarietyId,
+            _ => throw new ArgumentOutOfRangeException(nameof(filter))
+        };
+
+        var result = await SearchAsync(ownOrchardId,
+            zoneId: filter == "zone" ? filterId : null,
+            rowId: filter == "row" ? filterId : null,
+            varietyId: filter == "variety" ? filterId : null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Zones, Is.Empty);
+            Assert.That(result.Rows, Is.Empty);
+            Assert.That(result.Positions, Is.Empty);
+            Assert.That(result.Plants, Is.Empty);
+            Assert.That(result.TruncatedTypes, Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task SearchAsync_WithPlantHistoryAtOnePosition_OrdersActiveThenPlantingDateThenSqlId()
+    {
+        var orchardId = await SeedOrchardAsync();
+        var varietyId = await SeedVarietyAsync();
+        var layout = await SeedLayoutAsync(orchardId, varietyId, 106.1, 10.1);
+        var today = PlantSpatialSeeder.VietnamToday();
+        var historicalIds = new List<Guid>();
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            foreach (var age in new[] { 10, 20, 10 })
+            {
+                var result = Plant.CreateHistorical(layout.PositionId, varietyId, today.AddDays(-age),
+                    PlantLifecycleStatus.Removed, today.AddDays(-1), today, "Historical tree.");
+                Assert.That(result.IsSuccess, Is.True);
+                db.Plants.Add(result.Value);
+                historicalIds.Add(result.Value.Id);
+            }
+
+            await db.SaveChangesAsync();
+        }
+
+        var expectedIds = new[] { layout.PlantId }
+            .Concat(new[] { historicalIds[0], historicalIds[2] }.OrderBy(id => new SqlGuid(id)))
+            .Append(historicalIds[1]);
+        var resultItems = await SearchAsync(orchardId, rowId: layout.RowId, objectTypes: [OrchardObjectType.Plant]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(resultItems.Plants.Select(p => p.Id), Is.EqualTo(expectedIds));
+            Assert.That(resultItems.Plants.Select(p => p.PlantingDate),
+                Is.EqualTo(new[] { today.AddDays(-30), today.AddDays(-10), today.AddDays(-10), today.AddDays(-20) }));
+            Assert.That(resultItems.Plants.Select(p => p.PositionId), Is.All.EqualTo(layout.PositionId));
+            Assert.That(resultItems.TruncatedTypes, Is.Empty);
+        });
+    }
+
+    [TestCase(OrchardObjectType.Zone, 200)]
+    [TestCase(OrchardObjectType.Zone, 201)]
+    [TestCase(OrchardObjectType.Row, 200)]
+    [TestCase(OrchardObjectType.Row, 201)]
+    [TestCase(OrchardObjectType.Position, 200)]
+    [TestCase(OrchardObjectType.Position, 201)]
+    [TestCase(OrchardObjectType.Plant, 200)]
+    [TestCase(OrchardObjectType.Plant, 201)]
+    public async Task SearchAsync_AtEachTypeBoundary_ReturnsExactOrderedIdsAndTruncation(OrchardObjectType objectType, int count)
+    {
+        var orchardId = await SeedOrchardAsync();
+        var varietyId = await SeedVarietyAsync();
+        var expectedIds = new Guid[count];
+        Guid zoneId;
+        Guid rowId;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var zone = Zone.Create(orchardId, "ZN-BOUNDARY", "Boundary Zone", CreatePolygon(106.1, 10.1, 106.9, 10.9));
+            var row = PlantingRow.Create(zone.Id, "ROW-BOUNDARY", "Boundary Row", CreateLineString(106.11, 10.11, 106.89, 10.11));
+            zoneId = zone.Id;
+            rowId = row.Id;
+            if (objectType != OrchardObjectType.Zone)
+            {
+                db.Zones.Add(zone);
+            }
+
+            if (objectType is OrchardObjectType.Position or OrchardObjectType.Plant)
+            {
+                db.PlantingRows.Add(row);
+            }
+
+            var today = PlantSpatialSeeder.VietnamToday();
+            // Reverse insertion makes the expected code order independent of insertion order.
+            for (var index = count - 1; index >= 0; index--)
+            {
+                var suffix = index.ToString("D3", System.Globalization.CultureInfo.InvariantCulture);
+                if (objectType == OrchardObjectType.Zone)
+                {
+                    var item = Zone.Create(orchardId, $"ZN-BOUNDARY-{suffix}", "Boundary Zone", CreatePolygon(106.1, 10.1, 106.2, 10.2));
+                    db.Zones.Add(item);
+                    expectedIds[index] = item.Id;
+                }
+                else if (objectType == OrchardObjectType.Row)
+                {
+                    var item = PlantingRow.Create(zone.Id, $"ROW-{suffix}", "Boundary Row", CreateLineString(106.11, 10.11, 106.19, 10.19));
+                    db.PlantingRows.Add(item);
+                    expectedIds[index] = item.Id;
+                }
+                else
+                {
+                    var position = PlantPosition.Create(row.Id, index + 1, CreatePoint(106.11 + index * 0.0005, 10.11));
+                    db.PlantPositions.Add(position);
+                    expectedIds[index] = position.Id;
+                    if (objectType == OrchardObjectType.Plant)
+                    {
+                        var plant = Plant.Create(position.Id, varietyId, today.AddDays(-30), today);
+                        Assert.That(plant.IsSuccess, Is.True);
+                        db.Plants.Add(plant.Value);
+                        expectedIds[index] = plant.Value.Id;
+                    }
+                }
+            }
+
+            await db.SaveChangesAsync();
+        }
+
+        var result = await SearchAsync(orchardId,
+            searchTerm: objectType == OrchardObjectType.Zone ? "BOUNDARY" : null,
+            zoneId: objectType == OrchardObjectType.Row ? zoneId : null,
+            rowId: objectType == OrchardObjectType.Position ? rowId : null,
+            varietyId: objectType == OrchardObjectType.Plant ? varietyId : null,
+            objectTypes: [objectType]);
+        var actualIds = objectType switch
+        {
+            OrchardObjectType.Zone => result.Zones.Select(item => item.Id),
+            OrchardObjectType.Row => result.Rows.Select(item => item.Id),
+            OrchardObjectType.Position => result.Positions.Select(item => item.Id),
+            OrchardObjectType.Plant => result.Plants.Select(item => item.Id),
+            _ => throw new ArgumentOutOfRangeException(nameof(objectType))
+        };
+        Assert.Multiple(() =>
+        {
+            Assert.That(actualIds, Is.EqualTo(expectedIds.Take(200)));
+            Assert.That(result.TruncatedTypes, Is.EqualTo(count == 201 ? new[] { objectType } : []));
+            Assert.That(result.Zones.Count + result.Rows.Count + result.Positions.Count + result.Plants.Count, Is.EqualTo(200));
+        });
+    }
+
     [Test]
     public async Task SearchAsync_WhenPlantsExceedLimit_ReturnsLimitAndMarksPlantsTruncated()
     {
@@ -481,5 +650,144 @@ public class OrchardSearchQueriesIntegrationTests
             Assert.That(position.RowCode, Is.EqualTo("ROW-A"));
             Assert.That(position.CurrentPlant?.Id, Is.EqualTo(layout.PlantId));
         });
+    }
+
+    [Test]
+    public async Task SearchAsync_SqlShapeAndQueryCount_VerifiesTake201AndNoSelectStarAndSkipsUnneededQueries()
+    {
+        var orchardId = await SeedOrchardAsync();
+        var varietyId = await SeedVarietyAsync();
+        await SeedLayoutAsync(orchardId, varietyId, 106.1, 10.1);
+
+        var observer = new SqlQueryObserver();
+        using var factory = _factory.WithWebHostBuilder(builder =>
+            builder.ConfigureServices(services =>
+                services.AddSingleton<Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor>(observer)));
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var queries = scope.ServiceProvider.GetRequiredService<IOrchardMapQueries>();
+
+            // Query 1: Search all 4 types without plant-only criteria -> exactly 4 queries
+            var criteriaAll = new OrchardSearchCriteria(
+                SearchTerm: null,
+                ZoneId: null,
+                RowId: null,
+                VarietyId: null,
+                LifecycleStatuses: [],
+                ObjectTypes: _allTypes);
+            observer.Reset();
+            await queries.SearchAsync(orchardId, criteriaAll);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(observer.Commands, Has.Count.EqualTo(4), "Searching all 4 types must execute exactly 4 queries.");
+                foreach (var cmd in observer.Commands)
+                {
+                    Assert.That(cmd, Does.Contain("TOP("), "Search queries must push TOP() before materialization.");
+                    Assert.That(cmd, Does.Not.Contain("SELECT *"), "Search queries must project explicit columns, never SELECT *.");
+                    Assert.That(cmd, Does.Contain("MemberOrchardId"), "Search queries must enforce MemberOrchardId predicate.");
+                }
+                Assert.That(observer.TopBounds, Has.Count.EqualTo(4), "All 4 search queries must push TOP() with parameter bound.");
+                Assert.That(observer.TopBounds, Is.All.EqualTo(201), "Search queries must push TOP(201) limit before materialization.");
+            });
+        }
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var queries = scope.ServiceProvider.GetRequiredService<IOrchardMapQueries>();
+
+            // Query 2: Search with plant-only criteria (VarietyId) -> skips zones, rows, positions -> exactly 1 query
+            var criteriaPlantOnly = new OrchardSearchCriteria(
+                SearchTerm: null,
+                ZoneId: null,
+                RowId: null,
+                VarietyId: varietyId,
+                LifecycleStatuses: [],
+                ObjectTypes: _allTypes);
+            observer.Reset();
+            await queries.SearchAsync(orchardId, criteriaPlantOnly);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(observer.Commands, Has.Count.EqualTo(1), "Plant-only criteria must skip zone/row/position queries and execute only 1 query.");
+                Assert.That(observer.Commands[0], Does.Contain("TOP("));
+                Assert.That(observer.Commands[0], Does.Not.Contain("SELECT *"));
+                Assert.That(observer.Commands[0], Does.Contain("MemberOrchardId"));
+                Assert.That(observer.TopBounds, Has.Count.EqualTo(1));
+                Assert.That(observer.TopBounds[0], Is.EqualTo(201), "Plant-only search query must push TOP(201) limit.");
+            });
+        }
+    }
+
+    private sealed class SqlQueryObserver : DbCommandInterceptor
+    {
+        public List<string> Commands { get; } = [];
+        public List<int> TopBounds { get; } = [];
+
+        public void Reset()
+        {
+            Commands.Clear();
+            TopBounds.Clear();
+        }
+
+        public override ValueTask<DbDataReader> ReaderExecutedAsync(
+            DbCommand command,
+            CommandExecutedEventData eventData,
+            DbDataReader result,
+            CancellationToken cancellationToken = default)
+        {
+            if (!command.CommandText.Contains("PasswordResetDeliveries") &&
+                !command.CommandText.Contains("__EFMigrationsHistory") &&
+                !command.CommandText.Contains("sp_getapplock") &&
+                !command.CommandText.Contains("CooperativeRepresentative"))
+            {
+                Commands.Add(command.CommandText);
+
+                // Safe extraction of numeric TOP bound without capturing raw parameter values or credentials
+                var match = System.Text.RegularExpressions.Regex.Match(
+                    command.CommandText,
+                    @"TOP\s*\((@\w+)\)",
+                    System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+                if (match.Success)
+                {
+                    var paramPlaceholder = match.Groups[1].Value;
+                    foreach (System.Data.Common.DbParameter p in command.Parameters)
+                    {
+                        if (string.Equals(p.ParameterName, paramPlaceholder, StringComparison.OrdinalIgnoreCase) ||
+                            string.Equals(p.ParameterName, paramPlaceholder.TrimStart('@'), StringComparison.OrdinalIgnoreCase))
+                        {
+                            if (p.Value is int intVal)
+                            {
+                                TopBounds.Add(intVal);
+                            }
+                            else if (int.TryParse(p.Value?.ToString(), out var parsedInt))
+                            {
+                                TopBounds.Add(parsedInt);
+                            }
+                            break;
+                        }
+                    }
+                }
+            }
+            return base.ReaderExecutedAsync(command, eventData, result, cancellationToken);
+        }
+
+        public override ValueTask<object?> ScalarExecutedAsync(
+            DbCommand command,
+            CommandExecutedEventData eventData,
+            object? result,
+            CancellationToken cancellationToken = default)
+        {
+            if (!command.CommandText.Contains("PasswordResetDeliveries") &&
+                !command.CommandText.Contains("__EFMigrationsHistory") &&
+                !command.CommandText.Contains("sp_getapplock") &&
+                !command.CommandText.Contains("CooperativeRepresentative"))
+            {
+                Commands.Add(command.CommandText);
+            }
+            return base.ScalarExecutedAsync(command, eventData, result, cancellationToken);
+        }
     }
 }

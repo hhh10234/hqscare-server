@@ -17,6 +17,7 @@ internal static class PlantChangeHistory
 
     private const string _statusChangedFields = "LifecycleStatus,StatusEffectiveDate,StatusReason";
     private const string _replacementChangedFields = "ReplacesPlantId,VarietyId,PlantingDate";
+    private const string _initialRegistrationChangedFields = "PlantPositionId,VarietyId,PlantingDate,LifecycleStatus,StatusEffectiveDate,StatusReason,Notes";
 
     public static string SerializeStatus(PlantLifecycleStatus status, DateOnly effectiveDate) =>
         JsonSerializer.Serialize(new
@@ -24,6 +25,28 @@ internal static class PlantChangeHistory
             lifecycleStatus = status.ToString(),
             statusEffectiveDate = FormatDate(effectiveDate),
         });
+
+    public static ChangeHistory InitialRegistration(Plant plant, Guid changedBy, DateTimeOffset changedAt) =>
+        ChangeHistory.Create(
+            entityType: nameof(Plant),
+            entityId: plant.Id,
+            action: CreateAction,
+            changedFields: _initialRegistrationChangedFields,
+            oldValues: null,
+            newValues: JsonSerializer.Serialize(new
+            {
+                plantPositionId = plant.PlantPositionId,
+                varietyId = plant.VarietyId,
+                plantingDate = FormatDate(plant.PlantingDate),
+                lifecycleStatus = plant.LifecycleStatus.ToString(),
+                statusEffectiveDate = FormatDate(plant.StatusEffectiveDate),
+                statusReason = plant.StatusReason,
+                notes = plant.Notes,
+            }),
+            reason: plant.StatusReason,
+            changedBy: changedBy,
+            actorType: ActorType.User,
+            changedAt: changedAt);
 
     public static ChangeHistory StatusChange(Plant plant, string oldValues, Guid changedBy, DateTimeOffset changedAt) =>
         ChangeHistory.Create(

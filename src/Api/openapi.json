@@ -1377,6 +1377,1351 @@
         }
       }
     },
+    "/api/zones/{zoneId}/crop-seasons/compare": {
+      "get": {
+        "tags": [
+          "CropSeasons"
+        ],
+        "operationId": "CropSeasons_CompareCropSeasons",
+        "parameters": [
+          {
+            "name": "zoneId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "seasonIds",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CropSeasonComparisonDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `CropSeason.SeasonIds.DuplicateSeasonsNotAllowed` (location: `validationErrorItem`): Duplicate crop season identifiers are not allowed in comparison request. Conditions: Query parameter seasonIds contains duplicate values.\n- `CropSeason.SeasonIds.MaximumSeasonsExceeded` (location: `validationErrorItem`): Cannot compare more than 20 crop seasons at once. Conditions: The count of distinct season IDs exceeds 20.\n- `CropSeason.SeasonIds.MinimumSeasonsRequired` (location: `validationErrorItem`): At least two distinct crop seasons are required for comparison. Conditions: The count of distinct season IDs is less than 2.\n- `CropSeason.SeasonIds.Required` (location: `validationErrorItem`): Season identifiers parameter is required. Conditions: Query parameter seasonIds is missing or empty.\n- `CropSeason.ZoneId.Required` (location: `validationErrorItem`): Zone identifier cannot be empty. Conditions: ZoneId route parameter is empty Guid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "CropSeason.SeasonIds.DuplicateSeasonsNotAllowed",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Query parameter seasonIds contains duplicate values."
+              },
+              {
+                "code": "CropSeason.SeasonIds.MaximumSeasonsExceeded",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The count of distinct season IDs exceeds 20."
+              },
+              {
+                "code": "CropSeason.SeasonIds.MinimumSeasonsRequired",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The count of distinct season IDs is less than 2."
+              },
+              {
+                "code": "CropSeason.SeasonIds.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Query parameter seasonIds is missing or empty."
+              },
+              {
+                "code": "CropSeason.ZoneId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "ZoneId route parameter is empty Guid."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-query",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `Zone.NotFound` (location: `errorCode`): The zone was not found. Conditions: The requested zone does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Zone.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested zone does not exist."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/crop-seasons/{cropSeasonId}/production-summary/preview": {
+      "get": {
+        "tags": [
+          "CropSeasons"
+        ],
+        "operationId": "CropSeasons_GetSeasonProductionSummaryPreview",
+        "parameters": [
+          {
+            "name": "cropSeasonId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeasonProductionSummaryPreviewDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `SeasonProductionSummary.CropSeasonId.Required` (location: `validationErrorItem`): Crop season identifier cannot be empty. Conditions: CropSeasonId route parameter is empty Guid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "SeasonProductionSummary.CropSeasonId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "CropSeasonId route parameter is empty Guid."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `CropSeason.NotFound` (location: `errorCode`): The crop season was not found. Conditions: The requested crop season does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "CropSeason.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested crop season does not exist."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `SeasonProductionSummary.AlreadyPublished` (location: `errorCode`): Season production summary has already been published. Conditions: The production summary for this season has already been published.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "SeasonProductionSummary.AlreadyPublished",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The production summary for this season has already been published."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/crop-seasons/{cropSeasonId}/production-summary/publish": {
+      "post": {
+        "tags": [
+          "CropSeasons"
+        ],
+        "operationId": "CropSeasons_PublishSeasonProductionSummary",
+        "parameters": [
+          {
+            "name": "cropSeasonId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeasonProductionSummaryDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `SeasonProductionSummary.CropSeasonId.Required` (location: `validationErrorItem`): Crop season identifier cannot be empty. Conditions: CropSeasonId route parameter is empty Guid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "SeasonProductionSummary.CropSeasonId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "CropSeasonId route parameter is empty Guid."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `CropSeason.NotFound` (location: `errorCode`): The crop season was not found. Conditions: The requested crop season does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "CropSeason.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested crop season does not exist."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `Common.UniqueConstraintViolation` (location: `errorCode`): A record with the same unique key already exists. Conditions: Database unique constraint violation (SQL Server error 2601 or 2627) on insert or update.\n- `SeasonProductionSummary.AlreadyPublished` (location: `errorCode`): Season production summary has already been published. Conditions: The production summary for this season has already been published.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.ConcurrencyConflict",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              },
+              {
+                "code": "Common.UniqueConstraintViolation",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Database unique constraint violation (SQL Server error 2601 or 2627) on insert or update."
+              },
+              {
+                "code": "SeasonProductionSummary.AlreadyPublished",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The production summary for this season has already been published."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-uow-concurrency",
+              "common-uow-unique-constraint"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/crop-seasons/{cropSeasonId}/production-summary": {
+      "get": {
+        "tags": [
+          "CropSeasons"
+        ],
+        "operationId": "CropSeasons_GetPublishedSeasonProductionSummary",
+        "parameters": [
+          {
+            "name": "cropSeasonId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeasonProductionSummaryDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `SeasonProductionSummary.CropSeasonId.Required` (location: `validationErrorItem`): Crop season identifier cannot be empty. Conditions: CropSeasonId route parameter is empty Guid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "SeasonProductionSummary.CropSeasonId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "CropSeasonId route parameter is empty Guid."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `CropSeason.NotFound` (location: `errorCode`): The crop season was not found. Conditions: The requested crop season does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "CropSeason.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested crop season does not exist."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/dashboards/orchard-operational": {
+      "get": {
+        "tags": [
+          "Dashboards"
+        ],
+        "operationId": "Dashboards_GetOrchardOperationalDashboard",
+        "parameters": [
+          {
+            "name": "boundedLimit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 5
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrchardOperationalDashboardDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-query",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `Dashboard.OrchardNotFound` (location: `errorCode`): No member orchard was found for the current user. Conditions: No member orchard was found for the current user.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Dashboard.OrchardNotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "No member orchard was found for the current user."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/dashboards/orchard-operational/indicators/{indicator}": {
+      "get": {
+        "tags": [
+          "Dashboards"
+        ],
+        "operationId": "Dashboards_GetOrchardOperationalIndicator",
+        "parameters": [
+          {
+            "name": "indicator",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pageNumber",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedListOfOrchardIndicatorItemDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.PageNumber.OutOfRange` (location: `validationErrorItem`): Page number must be greater than or equal to 1 and offset must not overflow. Conditions: Query parameter pageNumber is less than 1 or causes integer overflow when calculating offset.\n- `Common.PageSize.OutOfRange` (location: `validationErrorItem`): Page size must be between 1 and 100. Conditions: Query parameter pageSize is less than 1 or greater than 100.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `Dashboard.Indicator.Invalid` (location: `validationErrorItem`): Dashboard indicator name is invalid or unsupported. Conditions: Indicator path parameter does not match any allowed indicator.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.PageNumber.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Query parameter pageNumber is less than 1 or causes integer overflow when calculating offset."
+              },
+              {
+                "code": "Common.PageSize.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Query parameter pageSize is less than 1 or greater than 100."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "Dashboard.Indicator.Invalid",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Indicator path parameter does not match any allowed indicator."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-query",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `Dashboard.OrchardNotFound` (location: `errorCode`): No member orchard was found for the current user. Conditions: No member orchard was found for the current user.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Dashboard.OrchardNotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "No member orchard was found for the current user."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/dashboards/cooperative-coordination": {
+      "get": {
+        "tags": [
+          "Dashboards"
+        ],
+        "operationId": "Dashboards_GetCooperativeCoordinationDashboard",
+        "parameters": [
+          {
+            "name": "boundedLimit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 5
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CooperativeCoordinationDashboardDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-query",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/dashboards/cooperative-coordination/indicators/{indicator}": {
+      "get": {
+        "tags": [
+          "Dashboards"
+        ],
+        "operationId": "Dashboards_GetCooperativeCoordinationIndicator",
+        "parameters": [
+          {
+            "name": "indicator",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pageNumber",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedListOfCooperativeIndicatorItemDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.PageNumber.OutOfRange` (location: `validationErrorItem`): Page number must be greater than or equal to 1 and offset must not overflow. Conditions: Query parameter pageNumber is less than 1 or causes integer overflow when calculating offset.\n- `Common.PageSize.OutOfRange` (location: `validationErrorItem`): Page size must be between 1 and 100. Conditions: Query parameter pageSize is less than 1 or greater than 100.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `Dashboard.Indicator.Invalid` (location: `validationErrorItem`): Dashboard indicator name is invalid or unsupported. Conditions: Indicator path parameter does not match any allowed indicator.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.PageNumber.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Query parameter pageNumber is less than 1 or causes integer overflow when calculating offset."
+              },
+              {
+                "code": "Common.PageSize.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Query parameter pageSize is less than 1 or greater than 100."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "Dashboard.Indicator.Invalid",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Indicator path parameter does not match any allowed indicator."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-query",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/dashboards/records/{recordType}/{recordId}": {
+      "get": {
+        "tags": [
+          "Dashboards"
+        ],
+        "operationId": "Dashboards_GetRecordDetail",
+        "parameters": [
+          {
+            "name": "recordType",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "recordId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeRecordDetailDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `Dashboard.RecordId.Required` (location: `validationErrorItem`): Record identifier cannot be empty. Conditions: RecordId route parameter is empty Guid.\n- `Dashboard.RecordType.Invalid` (location: `validationErrorItem`): Record type is invalid or unsupported. Conditions: RecordType path parameter does not match any allowed whitelist type.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "Dashboard.RecordId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "RecordId route parameter is empty Guid."
+              },
+              {
+                "code": "Dashboard.RecordType.Invalid",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "RecordType path parameter does not match any allowed whitelist type."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `Dashboard.NotFound` (location: `errorCode`): The requested dashboard record was not found or is out of scope. Conditions: The requested record was not found or is out of scope.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Dashboard.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested record was not found or is out of scope."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/fruit-types/{id}/status": {
       "put": {
         "tags": [
@@ -4531,6 +5876,240 @@
         ]
       }
     },
+    "/api/notifications": {
+      "get": {
+        "tags": [
+          "Notifications"
+        ],
+        "operationId": "Notifications_GetNotifications",
+        "parameters": [
+          {
+            "name": "pageNumber",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          },
+          {
+            "name": "isRead",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedListOfNotificationDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.PageNumber.OutOfRange` (location: `validationErrorItem`): Page number must be greater than or equal to 1 and offset must not overflow. Conditions: Query parameter pageNumber is less than 1 or causes integer overflow when calculating offset.\n- `Common.PageSize.OutOfRange` (location: `validationErrorItem`): Page size must be between 1 and 100. Conditions: Query parameter pageSize is less than 1 or greater than 100.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.PageNumber.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Query parameter pageNumber is less than 1 or causes integer overflow when calculating offset."
+              },
+              {
+                "code": "Common.PageSize.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Query parameter pageSize is less than 1 or greater than 100."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-query",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/notifications/{id}/open": {
+      "post": {
+        "tags": [
+          "Notifications"
+        ],
+        "operationId": "Notifications_OpenNotification",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenNotificationResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `Notification.Id.Required` (location: `validationErrorItem`): Notification identifier cannot be empty. Conditions: NotificationId route parameter is empty Guid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "Notification.Id.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "NotificationId route parameter is empty Guid."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `Notification.NotFound` (location: `errorCode`): The notification was not found. Conditions: The notification was not found.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Notification.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The notification was not found."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/orchardmap": {
       "get": {
         "tags": [
@@ -5485,7 +7064,7 @@
             "x-applied-profiles": [ ]
           },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: A concurrency conflict occurred.\n- `Zone.OrchardBoundaryRequired` (location: `errorCode`): Orchard boundary is required before configuring zones. Conditions: The member orchard must have a configured boundary before zones can be created or updated.\n- `Zone.OverlapsWithExistingZone` (location: `errorCode`): Zone polygon overlaps with an existing zone. Conditions: The zone polygon overlaps with an existing zone in the member orchard.\n- `Zone.ZoneCodeAlreadyExists` (location: `errorCode`): Zone code already exists in the orchard. Conditions: A zone with the specified code already exists in this orchard.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: A concurrency conflict occurred.\n- `Zone.OrchardBoundaryRequired` (location: `errorCode`): Orchard boundary is required before configuring zones. Conditions: The member orchard must have a configured boundary before zones can be created or updated.\n- `Zone.OverlapsWithExistingZone` (location: `errorCode`): Zone polygon overlaps with an existing zone. Conditions: The zone polygon overlaps with an existing zone in the member orchard.\n- `Zone.ZoneCodeAllocationFailed` (location: `errorCode`): Unable to allocate a unique server-generated zone code within the bounded attempt limit. Conditions: Unable to allocate a unique zone code after the maximum number of attempts.\n- `Zone.ZoneCodeAlreadyExists` (location: `errorCode`): Zone code already exists in the orchard. Conditions: A zone with the specified code already exists in this orchard.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5511,6 +7090,12 @@
                 "location": "errorCode",
                 "source": "operation",
                 "conditions": "The zone polygon overlaps with an existing zone in the member orchard."
+              },
+              {
+                "code": "Zone.ZoneCodeAllocationFailed",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Unable to allocate a unique zone code after the maximum number of attempts."
               },
               {
                 "code": "Zone.ZoneCodeAlreadyExists",
@@ -5543,6 +7128,155 @@
             "x-applied-profiles": [
               "common-content-negotiation"
             ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/orchards/{orchardId}/zones/all": {
+      "get": {
+        "tags": [
+          "Orchards"
+        ],
+        "operationId": "Orchards_GetAllZones",
+        "parameters": [
+          {
+            "name": "orchardId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZoneMapListDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `Zone.OrchardId.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The orchard ID is Guid.Empty.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "Zone.OrchardId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The orchard ID is Guid.Empty."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `MemberOrchard.NotFound` (location: `errorCode`): The member orchard was not found. Conditions: The member orchard was not found or does not belong to the authenticated owner.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "MemberOrchard.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The member orchard was not found or does not belong to the authenticated owner."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Zone.MapReadLimitExceeded` (location: `errorCode`): Zone map read exceeds the configured resource budget for complete orchard zone loading. Conditions: The orchard zone dataset exceeds the maximum limit allowed for a complete map read.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Zone.MapReadLimitExceeded",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The orchard zone dataset exceeds the maximum limit allowed for a complete map read."
+              }
+            ],
+            "x-applied-profiles": [ ]
           }
         },
         "security": [
@@ -11975,6 +13709,53 @@
   },
   "components": {
     "schemas": {
+      "ActiveStageSummaryDto": {
+        "required": [
+          "cropSeasonId",
+          "seasonName",
+          "zoneId",
+          "zoneName",
+          "stageId",
+          "stageName",
+          "startDate",
+          "expectedEndDate"
+        ],
+        "type": "object",
+        "properties": {
+          "cropSeasonId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "seasonName": {
+            "type": "string"
+          },
+          "zoneId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "zoneName": {
+            "type": "string"
+          },
+          "stageId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "stageName": {
+            "type": "string"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "expectedEndDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        }
+      },
       "AuthResponseDto": {
         "required": [
           "accessToken",
@@ -12018,6 +13799,196 @@
           },
           "rowVersion": {
             "type": "string"
+          }
+        }
+      },
+      "BoundedIndicatorSectionDtoOfCooperativeCampaignSummaryDto": {
+        "required": [
+          "totalCount",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "totalCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CooperativeCampaignSummaryDto"
+            }
+          }
+        }
+      },
+      "BoundedIndicatorSectionDtoOfCooperativeContractSummaryDto": {
+        "required": [
+          "totalCount",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "totalCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CooperativeContractSummaryDto"
+            }
+          }
+        }
+      },
+      "BoundedIndicatorSectionDtoOfCooperativeSupplementaryRequestSummaryDto": {
+        "required": [
+          "totalCount",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "totalCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CooperativeSupplementaryRequestSummaryDto"
+            }
+          }
+        }
+      },
+      "BoundedIndicatorSectionDtoOfCurrentSeasonZoneSummaryDto": {
+        "required": [
+          "totalCount",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "totalCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CurrentSeasonZoneSummaryDto"
+            }
+          }
+        }
+      },
+      "BoundedIndicatorSectionDtoOfOrchardExpectedCareSummaryDto": {
+        "required": [
+          "totalCount",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "totalCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrchardExpectedCareSummaryDto"
+            }
+          }
+        }
+      },
+      "BoundedIndicatorSectionDtoOfOrchardFindingSummaryDto": {
+        "required": [
+          "totalCount",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "totalCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrchardFindingSummaryDto"
+            }
+          }
+        }
+      },
+      "BoundedIndicatorSectionDtoOfOrchardInventoryShortageSummaryDto": {
+        "required": [
+          "totalCount",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "totalCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrchardInventoryShortageSummaryDto"
+            }
+          }
+        }
+      },
+      "BoundedIndicatorSectionDtoOfOrchardTaskSummaryDto": {
+        "required": [
+          "totalCount",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "totalCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrchardTaskSummaryDto"
+            }
+          }
+        }
+      },
+      "BoundedIndicatorSectionDtoOfPublishedSeasonSummaryDto": {
+        "required": [
+          "totalCount",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "totalCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublishedSeasonSummaryDto"
+            }
+          }
+        }
+      },
+      "BoundedIndicatorSectionDtoOfUnpublishedOrchardSummaryDto": {
+        "required": [
+          "totalCount",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "totalCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnpublishedOrchardSummaryDto"
+            }
           }
         }
       },
@@ -12151,6 +14122,310 @@
           },
           "code": {
             "type": "string"
+          }
+        }
+      },
+      "CooperativeCampaignItemDemandSummaryDto": {
+        "required": [
+          "campaignItemId",
+          "productName",
+          "unitName",
+          "totalRequestedQuantity",
+          "totalAllocatedQuantity",
+          "totalPurchasedQuantity",
+          "totalReceivedQuantity"
+        ],
+        "type": "object",
+        "properties": {
+          "campaignItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "productName": {
+            "type": "string"
+          },
+          "unitName": {
+            "type": "string"
+          },
+          "totalRequestedQuantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalAllocatedQuantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalPurchasedQuantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalReceivedQuantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalHandedOverQuantity": {
+            "type": "number",
+            "format": "double",
+            "default": 0
+          },
+          "totalConfirmedReceivedQuantity": {
+            "type": "number",
+            "format": "double",
+            "default": 0
+          },
+          "campaignId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "campaignName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "CooperativeCampaignSummaryDto": {
+        "required": [
+          "id",
+          "campaignName",
+          "status",
+          "registrationStartDate",
+          "registrationEndDate",
+          "totalDemandsCount"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "campaignName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "registrationStartDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "registrationEndDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "totalDemandsCount": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "CooperativeContractSummaryDto": {
+        "required": [
+          "id",
+          "contractNumber",
+          "buyerName",
+          "status",
+          "contractDate",
+          "totalContractedQuantity",
+          "totalAcceptedQuantity"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "contractNumber": {
+            "type": "string"
+          },
+          "buyerName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "contractDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "totalContractedQuantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalAcceptedQuantity": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "CooperativeCoordinationDashboardDto": {
+        "required": [
+          "asOfDate",
+          "inputDemandSummary",
+          "activeCampaigns",
+          "outputContracts",
+          "openSupplementaryRequests",
+          "publishedSummaries",
+          "unpublishedOrchards"
+        ],
+        "type": "object",
+        "properties": {
+          "asOfDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "inputDemandSummary": {
+            "$ref": "#/components/schemas/CooperativeInputDemandKpiDto"
+          },
+          "activeCampaigns": {
+            "$ref": "#/components/schemas/BoundedIndicatorSectionDtoOfCooperativeCampaignSummaryDto"
+          },
+          "outputContracts": {
+            "$ref": "#/components/schemas/BoundedIndicatorSectionDtoOfCooperativeContractSummaryDto"
+          },
+          "openSupplementaryRequests": {
+            "$ref": "#/components/schemas/BoundedIndicatorSectionDtoOfCooperativeSupplementaryRequestSummaryDto"
+          },
+          "publishedSummaries": {
+            "$ref": "#/components/schemas/BoundedIndicatorSectionDtoOfPublishedSeasonSummaryDto"
+          },
+          "unpublishedOrchards": {
+            "$ref": "#/components/schemas/BoundedIndicatorSectionDtoOfUnpublishedOrchardSummaryDto"
+          }
+        }
+      },
+      "CooperativeIndicatorItemDto": {
+        "required": [
+          "indicator",
+          "id",
+          "title",
+          "status",
+          "date",
+          "subtitle",
+          "additionalInfo"
+        ],
+        "type": "object",
+        "properties": {
+          "indicator": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "date": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "subtitle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "additionalInfo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "itemMetrics": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CooperativeCampaignItemDemandSummaryDto"
+              }
+            ]
+          }
+        }
+      },
+      "CooperativeInputDemandKpiDto": {
+        "required": [
+          "totalCampaignsCount",
+          "totalParticipatingOrchardsCount",
+          "totalItemsCount",
+          "itemDemands"
+        ],
+        "type": "object",
+        "properties": {
+          "totalCampaignsCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalParticipatingOrchardsCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalItemsCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "itemDemands": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CooperativeCampaignItemDemandSummaryDto"
+            }
+          }
+        }
+      },
+      "CooperativeSupplementaryRequestSummaryDto": {
+        "required": [
+          "id",
+          "contractItemId",
+          "status",
+          "requestedQuantity",
+          "approvedQuantity",
+          "reason",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "contractItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string"
+          },
+          "requestedQuantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "approvedQuantity": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -12424,20 +14699,346 @@
       },
       "CreateZoneRequest": {
         "required": [
-          "zoneCode",
           "zoneName",
           "zonePolygon"
         ],
         "type": "object",
         "properties": {
           "zoneCode": {
-            "type": "string"
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "zoneName": {
             "type": "string"
           },
           "zonePolygon": {
             "$ref": "#/components/schemas/GeoJsonPolygonDto"
+          }
+        }
+      },
+      "CropSeasonComparisonDto": {
+        "required": [
+          "zoneId",
+          "zoneName",
+          "orchardId",
+          "orchardName",
+          "seasons"
+        ],
+        "type": "object",
+        "properties": {
+          "zoneId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "zoneName": {
+            "type": "string"
+          },
+          "orchardId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orchardName": {
+            "type": "string"
+          },
+          "seasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CropSeasonComparisonItemDto"
+            }
+          }
+        }
+      },
+      "CropSeasonComparisonItemDto": {
+        "required": [
+          "cropSeasonId",
+          "seasonName",
+          "startDate",
+          "endDate",
+          "status",
+          "variety",
+          "yieldMetrics",
+          "financialMetrics"
+        ],
+        "type": "object",
+        "properties": {
+          "cropSeasonId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "seasonName": {
+            "type": "string"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "endDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "status": {
+            "type": "string"
+          },
+          "variety": {
+            "type": "string"
+          },
+          "yieldMetrics": {
+            "$ref": "#/components/schemas/CropSeasonYieldComparisonDto"
+          },
+          "financialMetrics": {
+            "$ref": "#/components/schemas/CropSeasonFinancialComparisonDto"
+          }
+        }
+      },
+      "CropSeasonFinancialComparisonDto": {
+        "required": [
+          "totalRecordedRevenue",
+          "totalVerifiedConsumableCost",
+          "hasUnknownCost",
+          "totalRecordedLaborCost",
+          "unrecordedLaborTasksCount",
+          "hasUnrecordedLaborCost",
+          "totalDirectExpenses",
+          "estimatedOperationalCost",
+          "estimatedMargin"
+        ],
+        "type": "object",
+        "properties": {
+          "totalRecordedRevenue": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalVerifiedConsumableCost": {
+            "type": "number",
+            "format": "double"
+          },
+          "hasUnknownCost": {
+            "type": "boolean"
+          },
+          "totalRecordedLaborCost": {
+            "type": "number",
+            "format": "double"
+          },
+          "unrecordedLaborTasksCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hasUnrecordedLaborCost": {
+            "type": "boolean"
+          },
+          "totalDirectExpenses": {
+            "type": "number",
+            "format": "double"
+          },
+          "estimatedOperationalCost": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "estimatedMargin": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "toolPurchaseSpendingAttribution": {
+            "type": "string",
+            "default": "NotAttributed"
+          },
+          "toolPurchaseSpending": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "costAttributionStatus": {
+            "type": "string",
+            "default": "Attributed"
+          },
+          "hasInconsistentAttribution": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "CropSeasonGradeDistributionDto": {
+        "required": [
+          "gradeId",
+          "gradeName",
+          "totalKg",
+          "percentage"
+        ],
+        "type": "object",
+        "properties": {
+          "gradeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "gradeName": {
+            "type": "string"
+          },
+          "totalKg": {
+            "type": "number",
+            "format": "double"
+          },
+          "percentage": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "CropSeasonYieldComparisonDto": {
+        "required": [
+          "totalActualYieldKg",
+          "totalGradeAKg",
+          "totalGradeBKg",
+          "totalGradeCKg",
+          "totalRejectedKg",
+          "gradeDistributions"
+        ],
+        "type": "object",
+        "properties": {
+          "totalActualYieldKg": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalGradeAKg": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalGradeBKg": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalGradeCKg": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalRejectedKg": {
+            "type": "number",
+            "format": "double"
+          },
+          "gradeDistributions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CropSeasonGradeDistributionDto"
+            }
+          }
+        }
+      },
+      "CurrentSeasonZoneSummaryDto": {
+        "required": [
+          "cropSeasonId",
+          "seasonName",
+          "zoneId",
+          "zoneName",
+          "startDate",
+          "endDate",
+          "status",
+          "currentStageName",
+          "totalActualYieldKg",
+          "totalRecordedRevenue",
+          "totalVerifiedConsumableCost",
+          "hasUnknownCost",
+          "totalRecordedLaborCost",
+          "unrecordedLaborTasksCount",
+          "hasUnrecordedLaborCost",
+          "totalDirectExpenses",
+          "estimatedOperationalCost",
+          "estimatedMargin",
+          "costAttributionStatus"
+        ],
+        "type": "object",
+        "properties": {
+          "cropSeasonId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "seasonName": {
+            "type": "string"
+          },
+          "zoneId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "zoneName": {
+            "type": "string"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "endDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "status": {
+            "type": "string"
+          },
+          "currentStageName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "totalActualYieldKg": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalRecordedRevenue": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalVerifiedConsumableCost": {
+            "type": "number",
+            "format": "double"
+          },
+          "hasUnknownCost": {
+            "type": "boolean"
+          },
+          "totalRecordedLaborCost": {
+            "type": "number",
+            "format": "double"
+          },
+          "unrecordedLaborTasksCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hasUnrecordedLaborCost": {
+            "type": "boolean"
+          },
+          "totalDirectExpenses": {
+            "type": "number",
+            "format": "double"
+          },
+          "estimatedOperationalCost": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "estimatedMargin": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "costAttributionStatus": {
+            "type": "string"
           }
         }
       },
@@ -12853,6 +15454,334 @@
           }
         }
       },
+      "NotificationDto": {
+        "required": [
+          "id",
+          "eventType",
+          "content",
+          "isRead",
+          "createdAt",
+          "referenceRecordType",
+          "referenceRecordId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "eventType": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          },
+          "isRead": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "referenceRecordType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "referenceRecordId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "OpenNotificationResultDto": {
+        "required": [
+          "id",
+          "isRead",
+          "targetAvailability",
+          "target"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "isRead": {
+            "type": "boolean"
+          },
+          "targetAvailability": {
+            "type": "string"
+          },
+          "target": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SafeRecordDetailDto"
+              }
+            ]
+          }
+        }
+      },
+      "OrchardExpectedCareSummaryDto": {
+        "required": [
+          "id",
+          "careType",
+          "expectedDate",
+          "stageName",
+          "cropSeasonId",
+          "seasonName"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "careType": {
+            "type": "string"
+          },
+          "expectedDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "stageName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "cropSeasonId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "seasonName": {
+            "type": "string"
+          }
+        }
+      },
+      "OrchardFinancialKpiDto": {
+        "required": [
+          "totalRecordedRevenue",
+          "totalVerifiedConsumableCost",
+          "hasUnknownCost",
+          "totalRecordedLaborCost",
+          "unrecordedLaborTasksCount",
+          "hasUnrecordedLaborCost",
+          "totalDirectExpenses",
+          "estimatedOperationalCost",
+          "estimatedMargin",
+          "orchardToolPurchaseSpending"
+        ],
+        "type": "object",
+        "properties": {
+          "totalRecordedRevenue": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalVerifiedConsumableCost": {
+            "type": "number",
+            "format": "double"
+          },
+          "hasUnknownCost": {
+            "type": "boolean"
+          },
+          "totalRecordedLaborCost": {
+            "type": "number",
+            "format": "double"
+          },
+          "unrecordedLaborTasksCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hasUnrecordedLaborCost": {
+            "type": "boolean"
+          },
+          "totalDirectExpenses": {
+            "type": "number",
+            "format": "double"
+          },
+          "estimatedOperationalCost": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "estimatedMargin": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "orchardToolPurchaseSpending": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "hasUnknownToolPurchaseSpending": {
+            "type": "boolean",
+            "default": false
+          },
+          "costAttributionStatus": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "OrchardFindingSummaryDto": {
+        "required": [
+          "id",
+          "description",
+          "status",
+          "observationDate",
+          "affectedScope",
+          "zoneId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "observationDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "affectedScope": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "zoneId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "OrchardIndicatorItemDto": {
+        "required": [
+          "indicator",
+          "id",
+          "title",
+          "status",
+          "date",
+          "subtitle",
+          "additionalInfo"
+        ],
+        "type": "object",
+        "properties": {
+          "indicator": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "date": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "subtitle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "additionalInfo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "seasonMetrics": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CurrentSeasonZoneSummaryDto"
+              }
+            ]
+          }
+        }
+      },
+      "OrchardInventoryShortageSummaryDto": {
+        "required": [
+          "id",
+          "itemName",
+          "itemType",
+          "onHandQuantity",
+          "reservedQuantity",
+          "availableQuantity",
+          "hasNegativeOnHand",
+          "unitName"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "itemName": {
+            "type": "string"
+          },
+          "itemType": {
+            "type": "string"
+          },
+          "onHandQuantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "reservedQuantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "availableQuantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "hasNegativeOnHand": {
+            "type": "boolean"
+          },
+          "unitName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "OrchardMapDto": {
         "required": [
           "orchardId",
@@ -12928,11 +15857,152 @@
           "Positions"
         ]
       },
+      "OrchardOperationalDashboardDto": {
+        "required": [
+          "orchardId",
+          "orchardName",
+          "asOfDate",
+          "financialKpis",
+          "activeStages",
+          "currentSeasons",
+          "todayWork",
+          "upcomingWork",
+          "overdueWork",
+          "dueCare",
+          "overdueCare",
+          "pendingVerification",
+          "unresolvedFindings",
+          "inventoryShortages"
+        ],
+        "type": "object",
+        "properties": {
+          "orchardId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orchardName": {
+            "type": "string"
+          },
+          "asOfDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "financialKpis": {
+            "$ref": "#/components/schemas/OrchardFinancialKpiDto"
+          },
+          "activeStages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActiveStageSummaryDto"
+            }
+          },
+          "currentSeasons": {
+            "$ref": "#/components/schemas/BoundedIndicatorSectionDtoOfCurrentSeasonZoneSummaryDto"
+          },
+          "todayWork": {
+            "$ref": "#/components/schemas/BoundedIndicatorSectionDtoOfOrchardTaskSummaryDto"
+          },
+          "upcomingWork": {
+            "$ref": "#/components/schemas/BoundedIndicatorSectionDtoOfOrchardTaskSummaryDto"
+          },
+          "overdueWork": {
+            "$ref": "#/components/schemas/BoundedIndicatorSectionDtoOfOrchardTaskSummaryDto"
+          },
+          "dueCare": {
+            "$ref": "#/components/schemas/BoundedIndicatorSectionDtoOfOrchardExpectedCareSummaryDto"
+          },
+          "overdueCare": {
+            "$ref": "#/components/schemas/BoundedIndicatorSectionDtoOfOrchardExpectedCareSummaryDto"
+          },
+          "pendingVerification": {
+            "$ref": "#/components/schemas/BoundedIndicatorSectionDtoOfOrchardTaskSummaryDto"
+          },
+          "unresolvedFindings": {
+            "$ref": "#/components/schemas/BoundedIndicatorSectionDtoOfOrchardFindingSummaryDto"
+          },
+          "inventoryShortages": {
+            "$ref": "#/components/schemas/BoundedIndicatorSectionDtoOfOrchardInventoryShortageSummaryDto"
+          }
+        }
+      },
       "OrchardStatus": {
         "enum": [
           "Active",
           "Inactive"
         ]
+      },
+      "OrchardTaskSummaryDto": {
+        "required": [
+          "id",
+          "taskName",
+          "executionDate",
+          "status",
+          "priority",
+          "zoneId",
+          "zoneName",
+          "cropSeasonId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "taskName": {
+            "type": "string"
+          },
+          "executionDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "status": {
+            "type": "string"
+          },
+          "priority": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "zoneId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "zoneName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "cropSeasonId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "PaginatedListOfCooperativeIndicatorItemDto": {
+        "required": [
+          "items",
+          "metadata"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CooperativeIndicatorItemDto"
+            }
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/PaginationMetadata"
+          }
+        }
       },
       "PaginatedListOfFruitTypeDto": {
         "required": [
@@ -12981,6 +16051,42 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/MemberOrchardDetailDto"
+            }
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/PaginationMetadata"
+          }
+        }
+      },
+      "PaginatedListOfNotificationDto": {
+        "required": [
+          "items",
+          "metadata"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotificationDto"
+            }
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/PaginationMetadata"
+          }
+        }
+      },
+      "PaginatedListOfOrchardIndicatorItemDto": {
+        "required": [
+          "items",
+          "metadata"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrchardIndicatorItemDto"
             }
           },
           "metadata": {
@@ -13466,6 +16572,46 @@
           }
         }
       },
+      "PublishedSeasonSummaryDto": {
+        "required": [
+          "summaryId",
+          "cropSeasonId",
+          "seasonName",
+          "orchardName",
+          "totalYieldKg",
+          "publicationDate",
+          "publishedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "summaryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "cropSeasonId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "seasonName": {
+            "type": "string"
+          },
+          "orchardName": {
+            "type": "string"
+          },
+          "totalYieldKg": {
+            "type": "number",
+            "format": "double"
+          },
+          "publicationDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "RefreshTokenCommand": {
         "required": [
           "refreshToken"
@@ -13617,6 +16763,796 @@
           }
         }
       },
+      "SafeCampaignItemDetailDto": {
+        "required": [
+          "campaignItemId",
+          "productName",
+          "unitName",
+          "requestedQuantity",
+          "allocatedQuantity",
+          "purchasedQuantity",
+          "supplierReceivedQuantity",
+          "handedOverQuantity",
+          "confirmedReceivedQuantity"
+        ],
+        "type": "object",
+        "properties": {
+          "campaignItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "productName": {
+            "type": "string"
+          },
+          "unitName": {
+            "type": "string"
+          },
+          "requestedQuantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "allocatedQuantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "purchasedQuantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "supplierReceivedQuantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "handedOverQuantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "confirmedReceivedQuantity": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "SafeCareTaskDetailDto": {
+        "required": [
+          "id",
+          "taskName",
+          "executionDate",
+          "status",
+          "priority",
+          "totalLaborCost",
+          "materialsCount"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "taskName": {
+            "type": "string"
+          },
+          "executionDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "status": {
+            "type": "string"
+          },
+          "priority": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "totalLaborCost": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "materialsCount": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "SafeCropSeasonDetailDto": {
+        "required": [
+          "id",
+          "seasonName",
+          "status",
+          "startDate",
+          "endDate",
+          "zoneId",
+          "zoneName"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "seasonName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "endDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "zoneId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "zoneName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "totalActualYieldKg": {
+            "type": "number",
+            "format": "double",
+            "default": 0
+          },
+          "totalRecordedRevenue": {
+            "type": "number",
+            "format": "double",
+            "default": 0
+          },
+          "totalVerifiedConsumableCost": {
+            "type": "number",
+            "format": "double",
+            "default": 0
+          },
+          "hasUnknownCost": {
+            "type": "boolean",
+            "default": false
+          },
+          "totalRecordedLaborCost": {
+            "type": "number",
+            "format": "double",
+            "default": 0
+          },
+          "unrecordedLaborTasksCount": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
+          },
+          "hasUnrecordedLaborCost": {
+            "type": "boolean",
+            "default": false
+          },
+          "totalDirectExpenses": {
+            "type": "number",
+            "format": "double",
+            "default": 0
+          },
+          "estimatedOperationalCost": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "estimatedMargin": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "costAttributionStatus": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SafeExpectedCareDetailDto": {
+        "required": [
+          "id",
+          "careType",
+          "expectedDate",
+          "stageName",
+          "cropSeasonId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "careType": {
+            "type": "string"
+          },
+          "expectedDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "stageName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "cropSeasonId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "SafeFindingDetailDto": {
+        "required": [
+          "id",
+          "description",
+          "status",
+          "observationDate",
+          "affectedScope",
+          "notes"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "observationDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "affectedScope": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SafeInputCampaignDetailDto": {
+        "required": [
+          "id",
+          "campaignName",
+          "status",
+          "startDate",
+          "endDate",
+          "itemsCount"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "campaignName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "startDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "endDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "itemsCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "items": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/SafeCampaignItemDetailDto"
+            }
+          }
+        }
+      },
+      "SafeInventoryItemDetailDto": {
+        "required": [
+          "id",
+          "itemName",
+          "itemType",
+          "onHandQuantity",
+          "reservedQuantity",
+          "availableQuantity",
+          "unitName"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "itemName": {
+            "type": "string"
+          },
+          "itemType": {
+            "type": "string"
+          },
+          "onHandQuantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "reservedQuantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "availableQuantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "unitName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SafeOutputContractDetailDto": {
+        "required": [
+          "id",
+          "contractCode",
+          "status",
+          "deliveryDeadline",
+          "totalQuantity",
+          "acceptedQuantity"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "contractCode": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "deliveryDeadline": {
+            "type": "string",
+            "format": "date"
+          },
+          "totalQuantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "acceptedQuantity": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "SafeProductionSummaryGradeItemDto": {
+        "required": [
+          "harvestGradeId",
+          "gradeName",
+          "quantityKg",
+          "percentage"
+        ],
+        "type": "object",
+        "properties": {
+          "harvestGradeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "gradeName": {
+            "type": "string"
+          },
+          "quantityKg": {
+            "type": "number",
+            "format": "double"
+          },
+          "percentage": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "SafeRecordDetailDto": {
+        "required": [
+          "recordType",
+          "recordId",
+          "title",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "recordType": {
+            "type": "string"
+          },
+          "recordId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "careTask": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SafeCareTaskDetailDto"
+              }
+            ]
+          },
+          "cropSeason": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SafeCropSeasonDetailDto"
+              }
+            ]
+          },
+          "finding": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SafeFindingDetailDto"
+              }
+            ]
+          },
+          "inventoryItem": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SafeInventoryItemDetailDto"
+              }
+            ]
+          },
+          "expectedCare": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SafeExpectedCareDetailDto"
+              }
+            ]
+          },
+          "inputCampaign": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SafeInputCampaignDetailDto"
+              }
+            ]
+          },
+          "outputContract": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SafeOutputContractDetailDto"
+              }
+            ]
+          },
+          "supplementaryRequest": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SafeSupplementaryRequestDetailDto"
+              }
+            ]
+          },
+          "seasonProductionSummary": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SafeSeasonProductionSummaryDetailDto"
+              }
+            ]
+          }
+        }
+      },
+      "SafeSeasonProductionSummaryDetailDto": {
+        "required": [
+          "id",
+          "cropSeasonId",
+          "seasonName",
+          "totalYieldKg",
+          "publishedAt",
+          "grades"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "cropSeasonId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "seasonName": {
+            "type": "string"
+          },
+          "totalYieldKg": {
+            "type": "number",
+            "format": "double"
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "grades": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SafeProductionSummaryGradeItemDto"
+            }
+          }
+        }
+      },
+      "SafeSupplementaryRequestDetailDto": {
+        "required": [
+          "id",
+          "requestCode",
+          "status",
+          "additionalQuantity",
+          "reason",
+          "memberOrchardId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "requestCode": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "additionalQuantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "memberOrchardId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "SeasonProductionSummaryDto": {
+        "required": [
+          "id",
+          "cropSeasonId",
+          "seasonName",
+          "zoneId",
+          "zoneName",
+          "orchardId",
+          "orchardName",
+          "totalYield",
+          "publicationDate",
+          "publishedAt",
+          "publishedByUserId",
+          "isPublished",
+          "summaryGrades"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "cropSeasonId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "seasonName": {
+            "type": "string"
+          },
+          "zoneId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "zoneName": {
+            "type": "string"
+          },
+          "orchardId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orchardName": {
+            "type": "string"
+          },
+          "totalYield": {
+            "type": "number",
+            "format": "double"
+          },
+          "publicationDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "publishedByUserId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "isPublished": {
+            "type": "boolean"
+          },
+          "summaryGrades": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeasonProductionSummaryGradeItemDto"
+            }
+          }
+        }
+      },
+      "SeasonProductionSummaryGradeItemDto": {
+        "required": [
+          "id",
+          "harvestGradeId",
+          "gradeName",
+          "quantity",
+          "percentage"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "harvestGradeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "gradeName": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "percentage": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "SeasonProductionSummaryPreviewDto": {
+        "required": [
+          "cropSeasonId",
+          "seasonName",
+          "zoneId",
+          "zoneName",
+          "orchardId",
+          "orchardName",
+          "totalYield",
+          "harvestRecordsCount",
+          "summaryGrades"
+        ],
+        "type": "object",
+        "properties": {
+          "cropSeasonId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "seasonName": {
+            "type": "string"
+          },
+          "zoneId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "zoneName": {
+            "type": "string"
+          },
+          "orchardId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orchardName": {
+            "type": "string"
+          },
+          "totalYield": {
+            "type": "number",
+            "format": "double"
+          },
+          "harvestRecordsCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "summaryGrades": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeasonProductionSummaryPreviewGradeDto"
+            }
+          }
+        }
+      },
+      "SeasonProductionSummaryPreviewGradeDto": {
+        "required": [
+          "harvestGradeId",
+          "gradeName",
+          "quantity",
+          "percentage"
+        ],
+        "type": "object",
+        "properties": {
+          "harvestGradeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "gradeName": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "percentage": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "UnitDto": {
         "required": [
           "id",
@@ -13650,6 +17586,29 @@
           "rowVersion": {
             "type": "string",
             "format": "byte"
+          }
+        }
+      },
+      "UnpublishedOrchardSummaryDto": {
+        "required": [
+          "orchardId",
+          "orchardName",
+          "orchardCode"
+        ],
+        "type": "object",
+        "properties": {
+          "orchardId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orchardName": {
+            "type": "string"
+          },
+          "orchardCode": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -14155,6 +18114,20 @@
             "type": "string"
           }
         }
+      },
+      "ZoneMapListDto": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ZoneDto"
+            }
+          }
+        }
       }
     },
     "securitySchemes": {
@@ -14174,6 +18147,12 @@
       "name": "Auth"
     },
     {
+      "name": "CropSeasons"
+    },
+    {
+      "name": "Dashboards"
+    },
+    {
       "name": "FruitTypes"
     },
     {
@@ -14181,6 +18160,9 @@
     },
     {
       "name": "MemberOrchards"
+    },
+    {
+      "name": "Notifications"
     },
     {
       "name": "OrchardMap"
@@ -14650,6 +18632,24 @@
         "description": "The crop season was not found.",
         "conditions": "The requested crop season ID does not exist in the database.",
         "distinctions": "Distinct from validation and authorization errors."
+      },
+      "Dashboard.OrchardNotFound": {
+        "code": "Dashboard.OrchardNotFound",
+        "layer": "Domain",
+        "defaultHttpStatus": 404,
+        "defaultLocation": "errorCode",
+        "description": "No member orchard was found for the current user.",
+        "conditions": "The current user does not own any member orchard.",
+        "distinctions": "Enforces requirement that orchard operational dashboard requires an owned orchard."
+      },
+      "Dashboard.NotFound": {
+        "code": "Dashboard.NotFound",
+        "layer": "Domain",
+        "defaultHttpStatus": 404,
+        "defaultLocation": "errorCode",
+        "description": "The requested dashboard record was not found or is out of scope.",
+        "conditions": "The record ID does not exist in the database or does not belong to the authorized scope.",
+        "distinctions": "Returns 404 to avoid leaking existence of out-of-scope records."
       },
       "DeliveryLot.OrchardNotEligibleForDelivery": {
         "code": "DeliveryLot.OrchardNotEligibleForDelivery",
@@ -15686,6 +19686,15 @@
         "conditions": "The requested orchard ID does not exist in the database.",
         "distinctions": "Distinct from validation and authorization errors."
       },
+      "Notification.NotFound": {
+        "code": "Notification.NotFound",
+        "layer": "Domain",
+        "defaultHttpStatus": 404,
+        "defaultLocation": "errorCode",
+        "description": "The notification was not found.",
+        "conditions": "The requested notification ID does not exist in the database or does not belong to the current user.",
+        "distinctions": "Enforces private resource ownership per Constitution Article 1 (returns 404 for missing or foreign notifications)."
+      },
       "OperationalExpense.InvalidAmount": {
         "code": "OperationalExpense.InvalidAmount",
         "layer": "Domain",
@@ -16400,7 +20409,7 @@
       "SeasonProductionSummary.AlreadyPublished": {
         "code": "SeasonProductionSummary.AlreadyPublished",
         "layer": "Domain",
-        "defaultHttpStatus": 400,
+        "defaultHttpStatus": 409,
         "defaultLocation": "errorCode",
         "description": "Season production summary has already been published.",
         "conditions": "Attempting to publish a summary for a crop season that already has a published summary.",
@@ -17018,6 +21027,24 @@
         "conditions": "Attempting to delete a zone that has associated records in crop seasons, care tasks, findings, delivery lots, inspection results, revenue transactions, harvest records, operational expenses, or change history.",
         "distinctions": "Enforces business rule GBR-13 and UC-034 alt flow 1.2 history preservation."
       },
+      "Zone.ZoneCodeAllocationFailed": {
+        "code": "Zone.ZoneCodeAllocationFailed",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "Unable to allocate a unique server-generated zone code within the bounded attempt limit.",
+        "conditions": "All bounded automatic zone code generation attempts collided with existing zone codes in the same member orchard.",
+        "distinctions": "Distinct from Zone.ZoneCodeAlreadyExists which applies when a client-supplied manual zone code collides or a concurrent unique constraint violation occurs."
+      },
+      "Zone.MapReadLimitExceeded": {
+        "code": "Zone.MapReadLimitExceeded",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "Zone map read exceeds the configured resource budget for complete orchard zone loading.",
+        "conditions": "The total number of zones, polygon vertices, or serialized payload size in the member orchard exceeds the defensive map read budget.",
+        "distinctions": "Enforces bounded resource consumption for complete zone map reads per Issue #27."
+      },
       "Zone.NotFound": {
         "code": "Zone.NotFound",
         "layer": "Domain",
@@ -17080,6 +21107,78 @@
         "description": "Search term must not exceed 100 characters.",
         "conditions": "Query parameter searchTerm exceeds the maximum length of 100 characters.",
         "distinctions": "Applied to search query requests."
+      },
+      "CropSeason.ZoneId.Required": {
+        "code": "CropSeason.ZoneId.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Zone identifier cannot be empty.",
+        "conditions": "ZoneId route parameter is empty Guid.",
+        "distinctions": "Applied to season comparison query."
+      },
+      "CropSeason.SeasonIds.Required": {
+        "code": "CropSeason.SeasonIds.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Season identifiers parameter is required.",
+        "conditions": "Query parameter seasonIds is missing or empty.",
+        "distinctions": "Applied to season comparison query."
+      },
+      "CropSeason.SeasonIds.MinimumSeasonsRequired": {
+        "code": "CropSeason.SeasonIds.MinimumSeasonsRequired",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "At least two distinct crop seasons are required for comparison.",
+        "conditions": "The count of distinct season IDs is less than 2.",
+        "distinctions": "Enforces comparison minimum bound per GBR-115."
+      },
+      "CropSeason.SeasonIds.MaximumSeasonsExceeded": {
+        "code": "CropSeason.SeasonIds.MaximumSeasonsExceeded",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Cannot compare more than 20 crop seasons at once.",
+        "conditions": "The count of distinct season IDs exceeds 20.",
+        "distinctions": "Enforces comparison maximum bound per SPEC 9.2."
+      },
+      "CropSeason.SeasonIds.DuplicateSeasonsNotAllowed": {
+        "code": "CropSeason.SeasonIds.DuplicateSeasonsNotAllowed",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Duplicate crop season identifiers are not allowed in comparison request.",
+        "conditions": "Query parameter seasonIds contains duplicate values.",
+        "distinctions": "Enforces distinct season IDs per SPEC 9.2."
+      },
+      "Dashboard.Indicator.Invalid": {
+        "code": "Dashboard.Indicator.Invalid",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Dashboard indicator name is invalid or unsupported.",
+        "conditions": "Indicator path parameter does not match any allowed indicator.",
+        "distinctions": "Applied to dashboard indicator queries."
+      },
+      "Dashboard.RecordType.Invalid": {
+        "code": "Dashboard.RecordType.Invalid",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Record type is invalid or unsupported.",
+        "conditions": "RecordType path parameter does not match any allowed whitelist type.",
+        "distinctions": "Applied to record detail query."
+      },
+      "Dashboard.RecordId.Required": {
+        "code": "Dashboard.RecordId.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Record identifier cannot be empty.",
+        "conditions": "RecordId route parameter is empty Guid.",
+        "distinctions": "Applied to record detail query."
       },
       "FruitType.IsActive.Required": {
         "code": "FruitType.IsActive.Required",
@@ -17458,6 +21557,15 @@
         "description": "Contact information exceeds the maximum length.",
         "conditions": "Trimmed contact information exceeds 250 characters.",
         "distinctions": "Contact information is optional."
+      },
+      "Notification.Id.Required": {
+        "code": "Notification.Id.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Notification identifier cannot be empty.",
+        "conditions": "NotificationId route parameter is empty Guid.",
+        "distinctions": "Applied to notification commands."
       },
       "OrchardMap.Layers.InvalidValue": {
         "code": "OrchardMap.Layers.InvalidValue",
@@ -17881,6 +21989,15 @@
         "description": "Confirmed open tasks version must not exceed 64 characters.",
         "conditions": "The confirmedOpenTasksVersion string is longer than 64 characters.",
         "distinctions": "Field-level validation error for the open-task version the user confirmed (UC-039, UC-040)."
+      },
+      "SeasonProductionSummary.CropSeasonId.Required": {
+        "code": "SeasonProductionSummary.CropSeasonId.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Crop season identifier cannot be empty.",
+        "conditions": "CropSeasonId route parameter is empty Guid.",
+        "distinctions": "Applied to production summary commands and queries."
       },
       "Unit.IsActive.Required": {
         "code": "Unit.IsActive.Required",

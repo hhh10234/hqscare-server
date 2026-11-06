@@ -95,4 +95,22 @@ public static class ZoneErrors
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error CannotDeleteWithHistory =
         Error.Conflict("Zone.CannotDeleteWithHistory", "Cannot delete a zone that has associated historical records.");
+
+    [ErrorMetadata(
+        Description = "Unable to allocate a unique server-generated zone code within the bounded attempt limit.",
+        Conditions = "All bounded automatic zone code generation attempts collided with existing zone codes in the same member orchard.",
+        Distinctions = "Distinct from Zone.ZoneCodeAlreadyExists which applies when a client-supplied manual zone code collides or a concurrent unique constraint violation occurs.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error ZoneCodeAllocationFailed =
+        Error.Conflict("Zone.ZoneCodeAllocationFailed", "Unable to allocate a unique zone code after the maximum number of attempts.");
+
+    [ErrorMetadata(
+        Description = "Zone map read exceeds the configured resource budget for complete orchard zone loading.",
+        Conditions = "The total number of zones, polygon vertices, or serialized payload size in the member orchard exceeds the defensive map read budget.",
+        Distinctions = "Enforces bounded resource consumption for complete zone map reads per Issue #27.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error MapReadLimitExceeded =
+        Error.Conflict("Zone.MapReadLimitExceeded", "The orchard zone dataset exceeds the maximum limit allowed for a complete map read.");
 }

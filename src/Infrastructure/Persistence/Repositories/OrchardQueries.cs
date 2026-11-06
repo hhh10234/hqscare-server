@@ -1,7 +1,10 @@
+using System.Data;
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.Orchards;
 using HQSCare.Application.Features.Orchards.Common;
 using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Domain.Common;
+using HQSCare.Domain.Errors;
 using Microsoft.EntityFrameworkCore;
 
 namespace HQSCare.Infrastructure.Persistence.Repositories;
@@ -106,6 +109,93 @@ internal sealed class OrchardQueries(ApplicationDbContext context) : IOrchardQue
         }).ToList();
 
         return new PaginatedList<ZoneDto>(dtos, totalCount, pageNumber, pageSize);
+    }
+
+    public async Task<Result<ZoneMapListDto>> GetAllZonesAsync(
+        Guid orchardId,
+        Guid ownerId,
+        CancellationToken ct = default)
+    {
+        var transaction = await context.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        try
+        {
+            var belongsToOwner = await context.MemberOrchards
+                .AsNoTracking()
+                .AnyAsync(o => o.Id == orchardId && o.OwnerId == ownerId, ct);
+
+            if (!belongsToOwner)
+            {
+                return Result.Failure<ZoneMapListDto>(MemberOrchardErrors.NotFound(orchardId));
+            }
+
+            var aggregate = await context.Zones
+                .AsNoTracking()
+                .Where(z => z.MemberOrchardId == orchardId)
+                .GroupBy(_ => 1)
+                .Select(g => new
+                {
+                    ZoneCount = g.LongCount(),
+                    TotalPoints = g.Sum(z => (long)z.ZonePolygon.NumPoints)
+                })
+                .FirstOrDefaultAsync(ct);
+
+            var zoneCount = aggregate?.ZoneCount ?? 0L;
+            var totalPoints = aggregate?.TotalPoints ?? 0L;
+
+            if (zoneCount > ZoneMapReadPolicy.MaxZonesPerOrchardMapRead ||
+                totalPoints > ZoneMapReadPolicy.MaxTotalPolygonPointsPerOrchardMapRead)
+            {
+                return Result.Failure<ZoneMapListDto>(ZoneErrors.MapReadLimitExceeded);
+            }
+
+            if (zoneCount == 0L)
+            {
+                await transaction.CommitAsync(ct);
+                return Result.Success(new ZoneMapListDto([]));
+            }
+
+            var rows = await context.Zones
+                .AsNoTracking()
+                .Where(z => z.MemberOrchardId == orchardId)
+                .OrderBy(z => z.ZoneCode)
+                .ThenBy(z => z.Id)
+                .Select(z => new
+                {
+                    z.Id,
+                    z.MemberOrchardId,
+                    z.ZoneCode,
+                    z.ZoneName,
+                    z.ZonePolygon,
+                    z.RowVersion
+                })
+                .ToListAsync(ct);
+
+            await transaction.CommitAsync(ct);
+            await transaction.DisposeAsync();
+            transaction = null;
+
+            var items = new List<ZoneDto>(rows.Count);
+            foreach (var row in rows)
+            {
+                ct.ThrowIfCancellationRequested();
+                items.Add(new ZoneDto(
+                    row.Id,
+                    row.MemberOrchardId,
+                    row.ZoneCode,
+                    row.ZoneName,
+                    GeoJsonPolygonParser.FromPolygon(row.ZonePolygon)!,
+                    RowVersionHelper.ToBase64(row.RowVersion)));
+            }
+
+            return Result.Success(new ZoneMapListDto(items));
+        }
+        finally
+        {
+            if (transaction is not null)
+            {
+                await transaction.DisposeAsync();
+            }
+        }
     }
 
     public async Task<PlantingRowDto?> GetPlantingRowByIdAsync(

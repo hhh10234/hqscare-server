@@ -7,6 +7,8 @@ using HQSCare.Api.ForwardedHeaders;
 using HQSCare.Api.Middlewares;
 using HQSCare.Api.OpenApi;
 using HQSCare.Api.RateLimiting;
+using HQSCare.Api.Serialization;
+using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Logging;
 using HQSCare.Application.Common.Models;
 using Microsoft.AspNetCore.Authorization;
@@ -79,6 +81,7 @@ public static class DependencyInjection
             });
 
         services.AddSingleton<IAuthorizationMiddlewareResultHandler, ProblemDetailsAuthorizationMiddlewareResultHandler>();
+        services.AddSingleton<IZoneMapPayloadBudgetGuard, ZoneMapPayloadBudgetGuard>();
 
         services.AddOpenApi(options =>
         {
@@ -88,6 +91,17 @@ public static class DependencyInjection
             options.AddOperationTransformer<OpenApiOperationSecurityTransformer>();
             options.AddOperationTransformer<OpenApiOperationIdTransformer>();
             options.AddOperationTransformer<OpenApiErrorMappingOperationTransformer>();
+            options.AddDocumentTransformer((document, _, _) =>
+            {
+                if (document.Components?.Schemas != null &&
+                    document.Components.Schemas.TryGetValue("CreateZoneRequest", out var schema) &&
+                    schema is Microsoft.OpenApi.OpenApiSchema reqSchema)
+                {
+                    reqSchema.Required?.Remove("zoneCode");
+                }
+
+                return Task.CompletedTask;
+            });
         });
 
         services.ConfigureHttpJsonOptions(options => ConfigureJsonSerializerOptions(options.SerializerOptions));

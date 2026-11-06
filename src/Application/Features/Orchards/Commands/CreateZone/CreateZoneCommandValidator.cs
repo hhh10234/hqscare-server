@@ -17,10 +17,11 @@ public sealed class CreateZoneCommandValidator : AbstractValidator<CreateZoneCom
         RuleFor(x => x.ZoneCode)
             .NotEmpty()
                 .WithErrorCode(ZoneValidationCodes.ZoneCodeRequired)
-                .WithMessage("Zone code is required.");
+                .WithMessage("Zone code is required.")
+            .When(x => x.ZoneCode is not null);
 
         RuleFor(x => x.ZoneCode)
-            .Must(x => x.Trim().Length <= Zone.MaxZoneCodeLength)
+            .Must(x => x!.Trim().Length <= Zone.MaxZoneCodeLength)
                 .WithErrorCode(ZoneValidationCodes.ZoneCodeTooLong)
                 .WithMessage($"Zone code must not exceed {Zone.MaxZoneCodeLength} characters.")
             .When(x => !string.IsNullOrWhiteSpace(x.ZoneCode));

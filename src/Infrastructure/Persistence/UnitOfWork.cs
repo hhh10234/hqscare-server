@@ -145,6 +145,20 @@ internal sealed class UnitOfWork(ApplicationDbContext context) : IUnitOfWork
             }
         }
 
+        if (sqlException.Message.Contains("'IX_Zones_MemberOrchardId_ZoneCode'", StringComparison.Ordinal))
+        {
+            var candidate = exception.Entries.Select(e => e.Entity).OfType<Zone>().FirstOrDefault();
+            if (candidate is not null)
+            {
+                return ZoneErrors.ZoneCodeAlreadyExists;
+            }
+        }
+
+        if (sqlException.Message.Contains("'UQ_SeasonProductionSummaries_CropSeason'", StringComparison.Ordinal))
+        {
+            return SeasonProductionSummaryErrors.AlreadyPublished;
+        }
+
         return CommonErrors.UniqueConstraintViolation;
     }
 

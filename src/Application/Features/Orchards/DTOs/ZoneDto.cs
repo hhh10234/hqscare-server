@@ -57,3 +57,12 @@ public sealed record ZoneDto
         _rowVersionProvider = rowVersionProvider;
     }
 }
+
+public sealed record ZoneMapListDto(IReadOnlyList<ZoneDto> Items);
+
+public static class ZoneMapReadPolicy
+{
+    public const int MaxZonesPerOrchardMapRead = 250;
+    public const int MaxTotalPolygonPointsPerOrchardMapRead = 20_000;
+    public const int MaxUtf8ResponseBytes = 1_572_864;
+}

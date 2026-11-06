@@ -1,14 +1,20 @@
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Features.CropSeasons;
+using HQSCare.Application.Features.Dashboards.Common;
+using HQSCare.Application.Features.Dashboards.CooperativeCoordination;
+using HQSCare.Application.Features.Dashboards.OrchardOperational;
 using HQSCare.Application.Features.FruitTypes;
 using HQSCare.Application.Features.InputProducts;
 using HQSCare.Application.Features.MemberOrchards;
-using HQSCare.Application.Features.Units;
-using HQSCare.Application.Features.Varieties;
+using HQSCare.Application.Features.Notifications;
 using HQSCare.Application.Features.OrchardMap;
 using HQSCare.Application.Features.Orchards;
 using HQSCare.Application.Features.Orchards.Common;
 using HQSCare.Application.Features.Plants;
+using HQSCare.Application.Features.SeasonProductionSummaries;
+using HQSCare.Application.Features.Units;
 using HQSCare.Application.Features.Users;
+using HQSCare.Application.Features.Varieties;
 using HQSCare.Domain.Repositories;
 using HQSCare.Infrastructure.Authentication;
 using HQSCare.Infrastructure.Persistence;
@@ -49,6 +55,7 @@ public static class DependencyInjection
             var auditableInterceptor = sp.GetRequiredService<AuditableEntityInterceptor>();
             var domainEventsInterceptor = sp.GetRequiredService<DispatchDomainEventsInterceptor>();
             var softDeleteGuardInterceptor = sp.GetRequiredService<SoftDeleteGuardInterceptor>();
+            var extraInterceptors = sp.GetServices<Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor>();
 
             var config = sp.GetRequiredService<IConfiguration>();
             var connectionString = config.GetConnectionString("DefaultConnection");
@@ -58,7 +65,8 @@ public static class DependencyInjection
                 sqlOptions.MigrationsAssembly(typeof(ApplicationDbContext).Assembly.FullName);
                 sqlOptions.UseNetTopologySuite();
             })
-            .AddInterceptors(auditableInterceptor, domainEventsInterceptor, softDeleteGuardInterceptor);
+            .AddInterceptors(auditableInterceptor, domainEventsInterceptor, softDeleteGuardInterceptor)
+            .AddInterceptors(extraInterceptors);
         });
 
         services.AddScoped<IUnitOfWork, UnitOfWork>();
@@ -97,6 +105,7 @@ public static class DependencyInjection
         services.AddScoped<IChangeHistoryRepository, ChangeHistoryRepository>();
         services.AddScoped<IOrchardQueries, OrchardQueries>();
         services.AddScoped<ISpatialTransactionManager, SpatialTransactionManager>();
+        services.AddScoped<IPublicationTransactionManager, PublicationTransactionManager>();
         services.AddScoped<IInventoryItemRepository, InventoryItemRepository>();
         services.AddScoped<IOperationalExpenseRepository, OperationalExpenseRepository>();
         services.AddScoped<IVarietyLifecycleRepository, VarietyLifecycleRepository>();
@@ -116,6 +125,14 @@ public static class DependencyInjection
         services.AddScoped<IOutputContractRepository, OutputContractRepository>();
         services.AddScoped<IOrchardSupplyRequestRepository, OrchardSupplyRequestRepository>();
         services.AddScoped<IDeliveryLotRepository, DeliveryLotRepository>();
+        services.AddScoped<INotificationRepository, NotificationRepository>();
+        services.AddScoped<INotificationQueries, NotificationQueries>();
+        services.AddScoped<IRecordDetailQueries, RecordDetailQueries>();
+        services.AddScoped<IOrchardDashboardQueries, OrchardDashboardQueries>();
+        services.AddScoped<ICooperativeDashboardQueries, CooperativeDashboardQueries>();
+        services.AddScoped<ICropSeasonComparisonQueries, CropSeasonComparisonQueries>();
+        services.AddScoped<ISeasonProductionSummaryQueries, SeasonProductionSummaryQueries>();
+        services.AddScoped<ISeasonProductionSummaryPublisher, SeasonProductionSummaryPublisher>();
 
         services.AddScoped<ApplicationDbContextInitialiser>();
 

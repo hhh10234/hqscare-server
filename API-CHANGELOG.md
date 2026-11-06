@@ -49,8 +49,76 @@
     không xác định được bản ghi trùng),
     `InputProduct.NameAlreadyExists`, `InputProduct.InUse`, `InputProduct.AlreadyActive`, `InputProduct.AlreadyInactive`; 415.
 - ➕ **ADDED — mã lỗi:** 2 mã nghiệp vụ `InputProduct.NameAlreadyExists`, `InputProduct.InUse` và 14 mã validation `InputProduct.*` ở trên
-  (catalog trong `openapi.json`: 479 mã).
+  (catalog trong `openapi.json` sau khi hợp nhất với Zone map #28: 494 mã).
 - **FE:** chạy `npm run api:sync` sau khi nhánh được merge; thêm bản dịch cho các mã mới.
+
+### 2026-11-06 — Issue #27: Complete Zone Map Reads & Server-Generated Zone Codes
+
+> **PUBLICATION STATUS:** Contract snapshot approved by Backend Navigator. Publication takes effect when the feature PR containing this source commit and metadata is merged into `develop`; this does not certify deployment, FE synchronization, or E2E behavior.
+> Branch `feat/issue-27-zone-map-api`, Issue [#27](https://github.com/hhh10234/hqscare-server/issues/27), approved Zone SPEC v1.0.0; integrated with `develop` commit `38037021d5f2a38eafbb7466f1408cec42abdefe` (FE-07 and UC-035/036 preserved).
+> **Source Commit:** [`fa9ab9b56515fa018df52ab8fdd8f348ed54a07d`](https://github.com/hhh10234/hqscare-server/commit/fa9ab9b56515fa018df52ab8fdd8f348ed54a07d).
+> **Schema (`src/Api/openapi.json`):** 950681 raw bytes, SHA-256 `0ebbd2bc6a73c96337446256db5c61f4d21898a1e6daf20ed2a803408b9d0477`; [immutable schema](https://github.com/hhh10234/hqscare-server/blob/fa9ab9b56515fa018df52ab8fdd8f348ed54a07d/src/Api/openapi.json), [raw schema](https://raw.githubusercontent.com/hhh10234/hqscare-server/fa9ab9b56515fa018df52ab8fdd8f348ed54a07d/src/Api/openapi.json).
+> **Integrated snapshot:** 64 operations (63 upstream + `Orchards_GetAllZones`). Existing upstream operations/schemas only change at `Orchards_CreateZone`/`CreateZoneRequest` as documented below.
+> **Verification:** Domain 488, Application 748, Architecture 236, API 806 passed across successful integrated project runs; targeted Zone SQL suite 56 passed; independent Navigator build 0 warnings/errors. The first API run had 805 passed/1 failed during Redis host bootstrap before the race request; the subsequent full API run passed without source/config changes. Redis timeout root cause remains undetermined; no reliability fix or runtime availability claim. New Zone unique-conflict mapping coverage: 7/7 lines, 6/6 branches; complete-read method: 100% lines, 81.818% branches.
+
+- 💥 **BREAKING** Cập nhật hợp đồng và điều kiện lỗi của **`POST /api/orchards/{orchardId}/zones`** (`Orchards_CreateZone`):
+  - **Thay đổi Schema Request (`CreateZoneRequest`)**:
+    - Trường `zoneCode` chuyển từ **bắt buộc (`required`, non-null `string`)** sang **tùy chọn và cho phép `null` (`nullable: true`, loại khỏi mảng `required` của `CreateZoneRequest`)**.
+    - Các trường `zoneName` và `zonePolygon` tiếp tục bắt buộc như cũ.
+  - **Ngữ nghĩa 5 trạng thái đầu vào của `zoneCode`**:
+    - **Không gửi thuộc tính `"zoneCode"` (omitted) hoặc gửi `"zoneCode": null`**: Server tự động cấp phát mã nội bộ theo định dạng `ZN-` + 32 ký tự hex in hoa từ GUID mới (`^ZN-[0-9A-F]{32}$`, độ dài cố định 35 ký tự ASCII) trong phạm vi khoá `ISpatialCommand` của vườn và trả `201 Created` (`ZoneDto`). *(Thay đổi hành vi so với trước đây vốn trả `400 Zone.ZoneCode.Required`).*
+    - **Gửi chuỗi rỗng `""` hoặc toàn khoảng trắng `"   "`**: Vẫn bị từ chối với **`400 Bad Request`** (`validationErrors[].code = "Zone.ZoneCode.Required"`), không tự chuyển sang chế độ tự sinh mã.
+    - **Gửi mã nhập tay hợp lệ (non-blank string)**: Giữ nguyên hành vi `Trim().ToUpperInvariant()`, kiểm tra độ dài tối đa 50 ký tự sau `Trim()` (`400 Zone.ZoneCode.TooLong`), và kiểm tra trùng mã trong cùng vườn (`409 Zone.ZoneCodeAlreadyExists`, bao gồm cả ánh xạ xung đột chỉ mục duy nhất `IX_Zones_MemberOrchardId_ZoneCode` tại `UnitOfWork`).
+    - **Gửi sai kiểu JSON (ví dụ số/mảng/object cho `zoneCode`)**: Giữ nguyên hành vi lỗi model-binding `400 Bad Request` (`Common.InvalidInputType`), không tự ép kiểu thành chuỗi mã.
+  - **Mã lỗi `409 Conflict` mới bổ sung trên `Orchards_CreateZone`**:
+    - `Zone.ZoneCodeAllocationFailed` (409, `ProblemDetails.errorCode`): Khi cả 5 lần thử ứng viên mã tự sinh liên tiếp trong phạm vi vườn đều trùng với mã đã tồn tại; hệ thống dừng ngay, không thêm `Zone` và không ghi `ChangeHistory`.
+
+- ➕ **ADDED** Bổ sung endpoint đọc danh sách phân khu đầy đủ phục vụ Map Workspace: **`GET /api/orchards/{orchardId}/zones/all`** (`Orchards_GetAllZones`):
+  - **Chức năng & Hợp đồng Phản hồi (`200 OK` — `ZoneMapListDto`)**:
+    - Trả về `ZoneMapListDto` có duy nhất trường `items: ZoneDto[]` chứa toàn bộ phân khu của vườn thuộc chủ sở hữu hiện hành, sắp xếp xác định tại SQL Server theo `ZoneCode` tăng dần rồi `Id` tăng dần.
+    - Mỗi phần tử `ZoneDto` giữ nguyên `id`, `orchardId`, `zoneCode`, `zoneName`, `zonePolygon` (bảo toàn vòng ngoài, mọi vòng lỗ khoét nội bộ `interior rings`, điểm đóng vòng `closure points`, giá trị `double` gốc và thứ tự `[longitude, latitude]`) và `rowVersion` base64 riêng của từng phân khu.
+    - Khi vườn thuộc chủ sở hữu nhưng chưa có phân khu nào (kể cả khi vườn chưa cấu hình `Boundary`), trả `200 OK` với `{"items":[]}`.
+    - Các endpoint hiện hữu `GET /api/orchards/{orchardId}/zones` (phân trang mặc định `pageNumber = 1`, `pageSize = 10`), `GET /api/orchards/{orchardId}/zones/{zoneId}` và `GET /api/orchardmap` giữ nguyên hoàn toàn hợp đồng và hành vi.
+  - **Giới hạn phòng vệ tài nguyên độc lập & Mã lỗi**:
+    - Áp dụng 3 giới hạn phòng vệ độc lập, bao gồm cả giá trị biên (`<=` hợp lệ, `>` trả **`409 Conflict`** với `ProblemDetails.errorCode = "Zone.MapReadLimitExceeded"`):
+      1. Tổng số phân khu trong vườn: tối đa **`250`** (`COUNT_BIG`).
+      2. Tổng số cặp tọa độ đa giác (`STNumPoints()` cộng trên kiểu 64-bit `bigint`, gồm vòng ngoài, mọi lỗ khoét nội bộ và điểm đóng vòng): tối đa **`20.000`** điểm.
+      3. Độ dài biểu diễn JSON UTF-8 của toàn bộ phản hồi `ZoneMapListDto` theo `JsonOptions` hiệu dụng của MVC: tối đa **`1.572.864` byte (`1,5 MiB`)**.
+    - Các mã phản hồi khai báo trên `Orchards_GetAllZones`: `200 OK` (`ZoneMapListDto`), `400 Bad Request` (`Zone.OrchardId.Required` khi `orchardId` là `Guid.Empty`), `401 Unauthorized`, `403 Forbidden`, `404 Not Found` (`MemberOrchard.NotFound` khi vườn không tồn tại hoặc không thuộc `OrchardOwner` hiện hành; chuỗi không khớp route `{orchardId:guid}` trả `404` chuẩn của framework), `409 Conflict` (`Zone.MapReadLimitExceeded`).
+
+### 2026-11-05 — Tích hợp FE-07 với UC-035/UC-036 (PR #25)
+
+- Snapshot hợp nhất có **63 operations**, giữ nguyên 11 operations FE-07 và các operations luống/vị trí cây từ `develop`. OpenAPI được regenerate từ controllers hợp nhất; contract/error mapping được kiểm cả hai chiều.
+- **Publication:** có hiệu lực khi PR #25 được merge vào `develop`; lấy `src/Api/openapi.json` và changelog tại cùng commit bất biến do Navigator bàn giao. Đây là công bố contract, **không** xác nhận deployment/runtime hoặc FE E2E.
+- **Dependency FE-07 chưa có:** endpoint liệt kê đầy đủ lịch sử vụ mùa theo Zone cho picker UC-085. Endpoint compare nhận 2–20 season IDs nhưng không cung cấp danh sách lựa chọn; không coi dashboard giới hạn/phân trang là danh sách lịch sử đầy đủ.
+
+### 2026-11-05 — FE-07: Monitoring & Reporting (UC-083–UC-087)
+
+- ➕ **ADDED** 11 API endpoints cho giám sát và báo cáo tác nghiệp:
+  | Nhóm nghiệp vụ | Endpoint | Phương thức | Quyền |
+  | --- | --- | --- | --- |
+  | UC-083 Bảng tác nghiệp vườn | `/api/dashboards/orchard-operational` | GET | Authenticated (Orchard Owner) |
+  | UC-083 Chỉ số phân trang vườn | `/api/dashboards/orchard-operational/indicators/{indicator}` | GET | Authenticated (Orchard Owner) |
+  | UC-084 Bảng điều phối HTX | `/api/dashboards/cooperative-coordination` | GET | `CooperativeRepresentative` |
+  | UC-084 Chỉ số phân trang HTX | `/api/dashboards/cooperative-coordination/indicators/{indicator}` | GET | `CooperativeRepresentative` |
+  | UC-083/084 Chi tiết bản ghi an toàn | `/api/dashboards/records/{recordType}/{recordId}` | GET | Authenticated (theo quyền sở hữu) |
+  | UC-085 So sánh vụ mùa cùng Zone | `/api/zones/{zoneId}/crop-seasons/compare` | GET | Authenticated (Owner của Zone) |
+  | UC-086 Danh sách thông báo | `/api/notifications` | GET | Authenticated |
+  | UC-086 Mở thông báo an toàn | `/api/notifications/{id}/open` | POST | Authenticated (Owner của thông báo) |
+  | UC-087 Xem trước tóm tắt sản lượng | `/api/crop-seasons/{cropSeasonId}/production-summary/preview` | GET | Authenticated (Owner của vụ) |
+  | UC-087 Công bố tóm tắt sản lượng | `/api/crop-seasons/{cropSeasonId}/production-summary/publish` | POST | Authenticated (Owner của vụ) |
+  | UC-087 Xem tóm tắt sản lượng đã công bố | `/api/crop-seasons/{cropSeasonId}/production-summary` | GET | Authenticated (Owner hoặc HTX) |
+
+- **Bảo mật & Quyền riêng tư:**
+  - Danh tính người dùng luôn lấy từ JWT qua `ICurrentUser.Id`.
+  - Nghiệp vụ vườn (UC-083, UC-085, UC-087 preview/publish) kiểm tra quyền sở hữu `MemberOrchard.OwnerId == currentUser.Id`; không thuộc sở hữu trả 404 để tránh lộ thông tin tài nguyên.
+  - HTX chỉ thấy tóm tắt sản lượng đã được công bố tự nguyện; không thấy doanh thu, chi phí, hoặc bản ghi tác nghiệp nội bộ của vườn thành viên.
+  - Mở thông báo (UC-086): Target không thuộc quyền hoặc không tồn tại đều trả trạng thái đồng nhất `Unavailable`, không rò rỉ oracle tồn tại.
+- ➕ **ADDED — Mã lỗi mới:**
+  - `Notification.NotFound`
+  - `Dashboard.NotFound`, `Dashboard.OrchardNotFound`
+  - `SeasonProductionSummary.NotFound`, `SeasonProductionSummary.NoHarvestRecords`, `SeasonProductionSummary.AlreadyPublished`
+  - Validation codes: `Notification.Id.Required`, `Dashboard.Indicator.Invalid`, `Dashboard.RecordType.Invalid`, `Dashboard.RecordIdRequired`, `CropSeason.ZoneId.Required`, `CropSeason.SeasonIds.Required`, `CropSeason.SeasonIds.MinimumSeasonsRequired`, `CropSeason.SeasonIds.MaximumSeasonsExceeded`, `CropSeason.SeasonIds.DuplicateSeasonsNotAllowed`, `SeasonProductionSummary.CropSeasonId.Required`.
 
 ### 2026-11-05 — UC-036: Cấu hình Vị trí Cây trồng trong Luống (Plant Position Configuration)
 

@@ -31,6 +31,7 @@ public class OpenApiContractIntegrationTests
         ["put /api/users/{id}/status"] = "Users_UpdateStatus",
         ["post /api/plants/{id}/status-changes"] = "Plants_ChangeStatus",
         ["post /api/plants/positions/{positionId}/replacements"] = "Plants_Replace",
+        ["post /api/orchards/{orchardId}/plants/registrations"] = "Plants_RegisterPlants",
         ["get /api/orchardmap"] = "OrchardMap_GetMap",
         ["get /api/orchards/{orchardId}/boundary"] = "Orchards_GetBoundary",
         ["post /api/orchards/{orchardId}/boundary"] = "Orchards_ConfigureBoundary",

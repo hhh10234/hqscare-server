@@ -55,7 +55,7 @@
     `InventoryItem.ProductAlreadyMapped`, `InventoryItem.InputProductInactive`, `InventoryItem.StockUnitInactive`, `InventoryItem.UnitCannotBeChanged`,
     `InventoryItem.ItemRetired`, `InventoryItem.AlreadyRetired`, `InventoryItem.AlreadyActive`; 415.
 - ➕ **ADDED — mã lỗi:** 5 mã nghiệp vụ `InventoryItem.AlreadyActive`, `ItemRetired`, `ProductAlreadyMapped`, `InputProductInactive`,
-  `StockUnitInactive` và 14 mã validation `InventoryItem.*` ở trên (catalog trong `openapi.json`: 513 mã).
+  `StockUnitInactive` và 14 mã validation `InventoryItem.*` ở trên (catalog trong `openapi.json` sau khi hợp nhất với UC-037 #31: 546 mã).
 - **FE:** chạy `npm run api:sync` sau khi nhánh được merge; thêm bản dịch cho các mã mới.
 
 ### 2026-11-05 — UC-067 Manage Shared Input Product Catalog: danh mục sản phẩm vật tư dùng chung
@@ -95,6 +95,36 @@
 - ➕ **ADDED — mã lỗi:** 2 mã nghiệp vụ `InputProduct.NameAlreadyExists`, `InputProduct.InUse` và 14 mã validation `InputProduct.*` ở trên
   (catalog trong `openapi.json` sau khi hợp nhất với Zone map #28: 494 mã).
 - **FE:** chạy `npm run api:sync` sau khi nhánh được merge; thêm bản dịch cho các mã mới.
+
+### 2026-11-06 — Issue #29: Register Plants to PlantPositions (UC-037)
+
+> **PUBLICATION STATUS:** Contract snapshot accepted by Backend Navigator. Publication takes effect when the feature PR containing this source commit and metadata is merged into `develop`; this does not certify deployment, FE synchronization, or E2E behavior.
+> **Source Commit:** [`37c32447aea13b51a19f2c00c1a29d7627a311f7`](https://github.com/hhh10234/hqscare-server/commit/37c32447aea13b51a19f2c00c1a29d7627a311f7), based on `develop` commit `a7ad3edba4ccc0df4398515ce42083ad9e36773b`.
+> **Schema (`src/Api/openapi.json`):** 996623 raw bytes, SHA-256 `d21bb6029acd190dd360a024b8378eaf4f14c1fa00e20b312f286162fedadd0e`; [immutable schema](https://github.com/hhh10234/hqscare-server/blob/37c32447aea13b51a19f2c00c1a29d7627a311f7/src/Api/openapi.json), [raw schema](https://raw.githubusercontent.com/hhh10234/hqscare-server/37c32447aea13b51a19f2c00c1a29d7627a311f7/src/Api/openapi.json). Adds `Plants_RegisterPlants`; existing operations and schemas remain unchanged.
+> **Verification:** Domain 493, Application 824, Architecture 237 passed; UC-037 API/SQL fixture 28 passed twice; existing lifecycle/stale-request regression 39 passed twice. Build: zero warnings/errors. Changed-source coverage: 708/791 lines (89.51%), at least 148/158 branches (93.67%, conservative merge). Initial failing test/build attempts were retained and corrected; no claim that the entire API suite, FE, deployment or E2E was verified.
+
+- ➕ **ADDED** Bổ sung endpoint đăng ký cây trồng vào các vị trí cây trong vườn: **`POST /api/orchards/{orchardId}/plants/registrations`** (`Plants_RegisterPlants`):
+  - **Quyền truy cập:** `Authorize(Roles = Roles.OrchardOwner)`. Chỉ chủ sở hữu vườn được phép thực hiện; vườn không tồn tại hoặc không thuộc quyền sở hữu trả `404 Not Found` (`MemberOrchard.NotFound`).
+  - **Cơ chế khóa phân tán:** Thực thi dưới `ISpatialCommand` sử dụng `sp_getapplock` độc quyền trên tài nguyên `Orchard_Spatial_{orchardId:N}` với thời gian chờ nhận khóa tối đa 5000ms (lock acquisition timeout, không phải transaction deadline), đảm bảo tính tuần tự hoá cho các command hợp tác cùng tham gia khóa trong phạm vi vườn. Các thao tác cập nhật độc lập không triển khai `ISpatialCommand` không tham gia khóa này mà dựa trên kiểm tra trạng thái và chỉ mục duy nhất của cơ sở dữ liệu.
+  - **Hai chế độ đăng ký (`mode`)**:
+    - `SelectedPositions`: Nhận danh sách 1..500 GUID vị trí cây (`positionIds`) phân bố trên các luống trong vườn. Yêu cầu `zoneId` và `rowId` phải là `null`.
+    - `AllEmptyInRow`: Đăng ký toàn bộ vị trí trống trong một luống xác định bởi `zoneId` và `rowId`. Yêu cầu `positionIds` phải là `null`.
+  - **Quy tắc trường dữ liệu và giá trị mặc định (SPEC §14)**:
+    - `plantingDate`: Trường ngày trồng dạng `yyyy-MM-dd`, bắt buộc theo quy tắc kiểm thực nghiệp vụ FluentValidation (trả `400 Bad Request` với mã `Plant.PlantingDate.Required` khi bị bỏ qua hoặc truyền `null`). Không được là ngày trong tương lai theo giờ Việt Nam (`Plant.PlantingDate.InFuture`).
+    - `initialStatus`: Tùy chọn; mặc định là `Active` nếu bị bỏ qua hoặc nhận `null`. Khi là `Active`, `statusEffectiveDate` bắt buộc phải trùng khớp với `plantingDate` (hoặc tự động lấy giá trị `plantingDate` nếu không truyền), và `statusReason` không được cung cấp (`Plant.StatusReason.NotAllowed`). Khi `initialStatus` mang giá trị khác `Active`, `statusEffectiveDate` và `statusReason` là bắt buộc.
+    - Chuẩn hoá chuỗi văn bản: Các trường văn bản (`statusReason`, `notes`) được chuẩn hoá tự động (`Trim()`, chuỗi rỗng chuyển thành `null`). Giới hạn độ dài tối đa 500 ký tự.
+  - **Hợp đồng Phản hồi (`201 Created` — `RegisterPlantsResponseDto`)**:
+    - Trả về `{"registeredCount": n, "registeredPlantIds": [...], "registeredPositionIds": [...], "skippedOccupiedCount": m, "skippedOccupiedPositionIds": [...]}`.
+    - Danh sách `registeredPositionIds` được sắp xếp tăng dần theo `PositionId`. Danh sách `registeredPlantIds` được căn chỉnh theo cùng thứ tự chỉ số tương ứng 1:1 với `registeredPositionIds` (không sắp xếp độc lập). Danh sách `skippedOccupiedPositionIds` được sắp xếp tăng dần theo `PositionId` độc lập.
+  - **Quy tắc phân loại và xử lý xung đột (RFC 9457 ProblemDetails)**:
+    - **Policy 2A (Whole-batch Conflict)**: Nếu bất kỳ vị trí ứng viên nào từng có lịch sử trồng cây trước đó (`HasAnyHistory && !IsOccupied`), hệ thống từ chối toàn bộ lô với **`409 Conflict`** (`Plant.PositionRequiresReplacement`), trả kèm extension `requiresReplacementPositionIds: Guid[]` để bảo vệ luồng thay thế cây UC-040.
+    - **Tất cả vị trí đã có cây**: Trả **`409 Conflict`** (`Plant.AllPositionsOccupied`).
+    - **Vị trí hỗn hợp (chưa xác nhận)**: Khi có cả vị trí trống và vị trí đã có cây đang hoạt động, hệ thống trả **`409 Conflict`** (`Plant.OccupiedPositionsConfirmationRequired`) kèm `occupiedCount`, `remainingEmptyCount`, `occupiedPositionIds` và token xác nhận `confirmationSnapshotToken` (chuỗi 43 ký tự Base64Url SHA-256 từ snapshot chuẩn hoá UTF-8).
+    - **Xác nhận với Snapshot Token**: Gửi `confirmRemaining = true` và `confirmationSnapshotToken` hợp lệ để đăng ký các vị trí trống còn lại và bỏ qua các vị trí đã có cây. Nếu dữ liệu thay đổi so với thời điểm snapshot, trả **`409 Conflict`** (`Plant.StaleConfirmationSnapshot`) với `staleSnapshotReason = "SnapshotMismatch"`.
+    - **Giới hạn số lượng**: Chế độ `AllEmptyInRow` áp dụng cơ chế đếm nhanh `COUNT_BIG` và truy vấn cận 501 phần tử (`bounded 501 sentinel probe`). Nếu vượt quá 500 vị trí, trả **`400 Bad Request`** (`Plant.BatchSizeExceeded`).
+    - **Luống không có vị trí**: Trả **`400 Bad Request`** (`Plant.RowHasNoPositions`).
+    - **Ràng buộc duy nhất cơ sở dữ liệu**: Chỉ mục có lọc `UQ_Plants_ActivePlant_Per_Position` trên `Plants(PlantPositionId)` WHERE `LifecycleStatus = 'Active'` được ánh xạ thành `409 Conflict` (`Plant.ActivePlantAlreadyExistsAtPosition`).
+  - **Audit Trail (ADR-021)**: Mỗi cây được tạo mới tự động sinh một bản ghi `ChangeHistory` tương ứng (`Action = "Create"`, `ActorType = ActorType.User`) trong cùng giao dịch cơ sở dữ liệu.
 
 ### 2026-11-06 — Issue #27: Complete Zone Map Reads & Server-Generated Zone Codes
 

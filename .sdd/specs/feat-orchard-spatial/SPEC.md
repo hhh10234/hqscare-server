@@ -1,12 +1,14 @@
 # SPEC — Phân cấp Không gian Vườn & Số hóa Cây trồng (Orchard Spatial Hierarchy & Plant Digitization)
 
-> Version: 1.6.0-approved-design | Owner: Writer hồ sơ được chỉ định | Ngày: 2026-11-05 (§13 — Bổ sung tầng Application/API cho UC-036 Configure Plant Positions APPROVED thiết kế, Issue #24)  
-> Status: **APPROVED (Batch 2, UC-039, UC-040, UC-041; Mục 13 UC-036 thiết kế đã duyệt, chốt chính sách không hỗ trợ giảm số lượng N < M)** — Phạm vi Batch 2 đã duyệt Navigator 2026-10-22, UC-039/040/041 đã duyệt; Mục 13 UC-036 đã được Navigator phê duyệt thiết kế ngày 2026-11-05 với chính sách toàn cục không hỗ trợ giảm số lượng ($N < M$, 409 `PlantPosition.ReductionNotSupported`), không hard-delete, không migration; mở triển khai có giới hạn.
+> Version: 1.7.1-approved-design | Owner: Navigator backend | Ngày: 2026-11-06 (§14 — UC-037 Register Plants to Positions, Issue #29)  
+> Status: **APPROVED DESIGN** — Giữ nguyên phê duyệt Batch 2, UC-039/040/041 và §13 UC-036. Navigator phê duyệt thiết kế Application/API UC-037 tại §14 theo quyền điều phối chuỗi UC đã giao; mở triển khai có giới hạn trong plan Issue #29. Đây không phải nghiệm thu code/runtime/DONE. Không mở UC-038 hoặc sửa UC-039/040.
 
 ## Lịch sử sửa đổi
 
 | Phiên bản | Ngày | Người sửa / Vai trò | Căn cứ duyệt & Nội dung thay đổi |
 | --- | --- | --- | --- |
+| 1.7.1-approved-design | 2026-11-06 | Navigator backend | Đính chính lỗi thiết kế của Navigator trong §14: tái dùng inactive errors hiện hành là HTTP409, không tạo cùng code khác status; selected cap và Active reason là field validation theo ADR016. Không giảm test/coverage/atomicity gates hoặc mở UC khác. Hồ sơ review `UC-037-source-review-r1-20261106.md`. |
+| 1.7.0-approved-design | 2026-11-06 | Navigator backend | Issue #29, plan `2026-11-06-register-plants-to-positions`, review R1/R2/R3: phê duyệt §14 UC-037, selected đaRow/AllEmptyInRow, history2A, lifecycle4status, cap500 + scalar/501sentinel, versioned canonicalJSON SHA256 confirmation, atomic audit, exact Plant index mapping và test gates. Cập nhật thân §3, §8; không migration/package hoặc rewrite UC039040. |
 | 1.6.0-draft | 2026-11-05 | Writer hồ sơ được chỉ định | Quyết định kỹ thuật của Navigator ngày 2026-11-05 (Duyệt Navigator plan 2026-11-05, prompt `UC-036-resume-spec-draft-2026-11-05.md`): Bổ sung **Mục 13** (EARS, hợp đồng API cho preview/generate/append/correction, thuật toán phân bổ hình học tất định, `LayoutSnapshotToken` cho optimistic concurrency, chính sách tái tạo inplace bảo toàn danh tính và history guard, tiêu chí nghiệm thu và test); cập nhật ghi chú đầu Mục 8 cho UC-036. Không sửa Domain/Persistence đã duyệt, không migration, không thêm package. |
 | 1.5.0 | 2026-10-31 | Người phụ trách UC-039–043 (duong0701) | Review lần 2 của PR #13; người phụ trách chốt hướng sửa ngày 2026-10-30 (plan `2026-10-30-uc40-fix-review-p2`): UC-039 và UC-040 xác nhận task đang mở bằng **phiên bản** của toàn bộ tập task (`confirmedOpenTasksVersion`, SHA-256 tính trong SQL) thay cho danh sách id tối đa 500 phần tử (cây có hơn 500 task không xác nhận được); 409 `Plant.OpenTasksNotConfirmed` thêm `openTaskCount`, `openTasksVersion`; mã `Plant.ConfirmedOpenTaskIds.TooLong` → `Plant.ConfirmedOpenTasksVersion.TooLong`. `reason` của UC-040 không còn `required` trong OpenAPI; `currentPlantId` vẫn `required` (FE luôn gửi). Sửa §10.3, §10.4, §10.5, §10.6, §10.8, §11.3, §11.4, §11.5, §11.7. Không sửa Domain/Persistence đã duyệt, không migration. |
 | 1.4.0 | 2026-10-30 | Người phụ trách UC-039–043 (duong0701) | Người phụ trách duyệt plan `2026-10-30-uc41-explore-orchard-map` và các quyết định thiết kế ngày 2026-10-30: triển khai UC-041 Explore Orchard Map (chỉ đọc) ở tầng Application/API. Bổ sung **Mục 12** (EARS, hợp đồng `GET /api/orchardmap`, cách trả hình học GeoJSON không thêm package, định nghĩa chỉ báo vận hành, giới hạn mỗi lớp, tiêu chí nghiệm thu và test, độ lệch so với thiết kế); cập nhật ghi chú đầu Mục 8. Không sửa Domain/Persistence đã duyệt, không migration, không thêm NuGet. |
@@ -58,6 +60,7 @@
 - WHEN cập nhật đường luống (`RowLineGeometry`), THE hệ thống SHALL bảo toàn quan hệ thuộc luống (`Row membership`) cho các `PlantPositions` hiện hữu (`UC-035 alt flow 1.1`, `GBR-39`).
 - WHEN tạo mới hoặc hiệu chỉnh toạ độ vị trí gốc cây (`PlantPosition.Coordinates`), THE hệ thống SHALL kiểm tra toạ độ vị trí nằm trong đa giác của Zone chứa luống (`UC-036:464`), `PositionCode` là số nguyên dương duy nhất trong luống (`UQ_PlantPositions_Row_PositionCode`), và giữ nguyên định danh vị trí (`GBR-36`, `GBR-39`).
 - WHEN đăng ký hoặc khởi tạo bản ghi cây trồng (`UC-037`, `conceptual:348`), THE hệ thống SHALL hỗ trợ khởi tạo kỹ thuật thông qua factory `Plant.Create` (mặc định `Active`, `StatusEffectiveDate = PlantingDate`) hoặc `Plant.CreateHistorical` (tiếp nhận `initialStatus` bất kỳ trong bộ 4 trạng thái schema kèm `StatusEffectiveDate` tường minh per Duyệt Navigator 2026-10-22), bảo đảm đủ 3 ràng buộc ngày độc lập: `PlantingDate <= today`, `PlantingDate <= StatusEffectiveDate`, và `StatusEffectiveDate <= today`; bắt buộc có `StatusReason` nếu `initialStatus` khác `Active`.
+- WHEN đăng ký cây qua Application/API UC-037, THE hệ thống SHALL áp dụng §14: chỉ tạo trên vị trí chưa từng có Plant; vị trí có history nhưng không Active SHALL bị từ chối whole-batch và chuyển UC-040; selected đaRow cùng owned orchard, mixed occupied chỉ ghi remaining sau confirmation snapshot hợp lệ; AllEmptyInRow xét toàn bộ noActive candidates, không bỏ qua historical positions. Factory kỹ thuật ở dòng trên không cấp phép bypass history boundary này.
 - WHEN ghi nhận kết thúc cây trồng (`UC-039`), THE hệ thống SHALL yêu cầu cây đang ở trạng thái `Active`, chuyển sang trạng thái kết thúc (`Dead`, `Removed` hoặc `Ended` - các trạng thái terminal per `conceptual:350`; `Ended` là nhãn terminal theo schema, diễn giải nghiệp vụ chi tiết và nhãn UI được hoãn ra Mục 8 Ngoài phạm vi per Duyệt Navigator 2026-10-22), cập nhật `StatusEffectiveDate >= PlantingDate` và `<= today`, bắt buộc có `StatusReason` hợp lệ, giải phóng vị trí gốc cây cho cây mới (`GBR-37`).
 - WHEN ghi nhận thay thế cây trồng (`Record Plant Replacement` `UC-040`, `GBR-38`):
   - Phân nhánh cây cũ đang Active (`UC-040 Normal Flow`, `UC-039`): THE hệ thống SHALL kết thúc cây cũ sang `Removed`/`Ended` (bắt buộc có `StatusEffectiveDate` và `StatusReason`), bảo toàn bản ghi cây cũ; tạo cây mới tại cùng vị trí, liên kết `ReplacesPlantId = oldPlant.Id`, có `PlantingDate >= oldPlant.StatusEffectiveDate` và `<= today`.
@@ -210,7 +213,7 @@
 > bản đồ GeoJSON, chỉ đọc) — xem **Mục 12**; gạch đầu dòng "KHÔNG xây dựng truy vấn GeoJSON bản đồ" dưới đây không còn áp dụng cho
 > UC-041. **Cập nhật 2026-11-05 (v1.6.0-draft):** **UC-036 Configure Plant Positions** được đặc tả tầng Application/API dạng DRAFT tại
 > **Mục 13** (đang chờ Navigator duyệt); các gạch đầu dòng liên quan tới thuật toán nội suy toạ độ và Command/Query/API của UC-036
-> dưới đây được thay thế bởi Mục 13 khi mục này được phê duyệt chính thức. UC-033–035, UC-037–038 và UC-042–044 vẫn ngoài phạm vi cho tới khi có mục bổ sung tương ứng.
+> dưới đây được thay thế bởi Mục 13 đã phê duyệt thiết kế. **Cập nhật 2026-11-06 (v1.7.0-approved-design): UC-037 được mở Application/API theo §14**, thay thế riêng các lệnh hoãn CQRS/API/contract Plant bên dưới cho use case đăng ký này. UC-038 và UC-042–044 không được mở bởi §14; UC-033–035 không thay đổi phạm vi trong lượt UC-037. Không suy mở toàn bộ Plant APIs hoặc thay đổi Batch 2 lịch sử.
 
 - KHÔNG tạo REST API Controllers, Endpoints hay Route HTTP cho phân hệ không gian vườn trong Đợt 2 — Lý do: Đợt 2 chỉ tập trung phạm vi cốt lõi Domain Model & Persistence (theo Mục 5.2 kế hoạch tổng thể); các API sẽ được xây dựng theo Feature SPEC độc lập tiếp theo.
 - KHÔNG khai báo Command / Query MediatR, DTOs hay AutoMapper cho `UC-033` đến `UC-044` trong Đợt 2 — Lý do: Hoãn (deferred) cho tầng Application của các đợt phát triển tính năng use case.
@@ -505,7 +508,7 @@ Không có migration mới.
 - **Điều kiện cần giữ:** nếu sau này cho phép sửa cây đã kết thúc, hoặc sửa tay dữ liệu bằng SQL, khoá (4) phản ánh lần sửa cuối
   thay vì lúc kết thúc — khi đó phải xem lại tiêu chí này.
 - Phương án đã loại: sắp theo liên kết `ReplacesPlantId` + `Id` (sai với chuỗi ≥ 4 cây cùng ngày), sắp trong bộ nhớ (vi phạm
-  `.rules/cqrs.md`), lấy giờ từ `ChangeHistories` (cây seed/UC-037 không có dòng lịch sử), CTE đệ quy SQL thô.
+  `.rules/cqrs.md`), lấy giờ từ `ChangeHistories` (không bảo đảm có dòng audit cho dữ liệu seed/lịch sử cũ; UC-037 mới theo §14 bắt buộc Create audit nhưng không đổi sort hiện hành), CTE đệ quy SQL thô.
 
 ### 11.7 Tiêu chí nghiệm thu UC-040 và test
 
@@ -1257,6 +1260,109 @@ Không có migration, không cache (ADR-012: chỉ báo phụ thuộc "hôm nay"
 - **Xử lý Timeout Mạng qua Đối soát (Reconciliation):** API UC-036 không cung cấp bảo đảm exactly-once và không có middleware idempotency riêng. Frontend sử dụng quy trình đối soát qua `GET .../positions` để xác nhận trạng thái hội tụ của luống sau sự cố mạng.
 - **Ranh giới Use Case tiếp nối (UC-037 / UC-038):** Các use case sau này như UC-037 (Trồng cây vào vị trí) và UC-038 (Cập nhật Thông tin Cây trồng - Update Plant Information) sẽ tiêu thụ `PlantPositionId` được sinh ra từ UC-036; tuy nhiên các use case này hoàn toàn nằm ngoài phạm vi triển khai của UC-036.
 - **Chỉ mục không gian (Spatial Index):** Spatial Index cho cột `PlantPositions.Coordinates` tiếp tục được hoãn (Mục 8) theo quyết định của ADR-020 cho tới khi có dữ liệu thực tế và kiểm chuẩn tải trọng.
+
+---
+
+## 14. Application/API — UC-037 Register Plants to Positions (v1.7.1-approved-design, 2026-11-06)
+
+### 14.1 Căn cứ, phạm vi và hiệu lực
+
+Nguồn WHAT: `D:/BMAD/_bmad-output/planning-artifacts/prds/prd-HQSCare-2026-09-28/uc-specifications.md:467–477`, GBR01/04/13/34–38/40; Domain factories và §3/§11 hiện hành. Issue #29, plan `2026-11-06-register-plants-to-positions`. Navigator là writer/approver theo quyền điều phối chuỗi UC đã giao. §14 ưu tiên proposal trong plan nếu khác; agent không sửa SPEC. **Thiết kế được duyệt, chưa code/runtime acceptance.**
+
+Chỉ thêm registration POST; không GET/UI mới, không UC038, không rewrite UC039040, không sửa geometry/UC035036/domain factories/migrations/config/packages/services/rules. Dùng nguyên schema Plant/Position, TimeProvider, Result, CQRS, audit và pipeline đã có.
+
+### 14.2 EARS, actor và history boundary
+
+- THE endpoint SHALL yêu cầu authenticated `OrchardOwner`; actor/audit lấy từ `ICurrentUser`, không request. Anonymous401, authenticated wrong role403 theo pipeline hiện hành.
+- WHEN kiểm tài nguyên, THE handler SHALL kiểm orchard tồn tại và owner; missing/foreign orchard trả404 `MemberOrchard.NotFound`. Owned inactive trả409 `MemberOrchard.OrchardInactive` theo shared Domain error hiện hành, không đổi thành404. Selected bất kỳ missing/foreign position trả404 `PlantPosition.NotFound`; AllEmpty kiểm Row thuộc Zone thuộc orchard, mismatch trả404 `PlantingRow.NotFound`. Không tiết lộ count/occupancy/token trước owner/hierarchy.
+- THE registration SHALL hỗ trợ selected 1..500 distinct nonempty PositionIds qua nhiều Rows trong cùng orchard, hoặc tất cả noActive positions của một Row. Mỗi vị trí tạo Plant độc lập, không sửa Position.
+- WHERE position noActive nhưng đã từng có Plant, THE registration SHALL trả whole-batch409 `Plant.PositionRequiresReplacement`, không tạo Plant/history hoặc token và không skip vị trí đó. UC040 tiếp tục bảo toàn old record/link/date guard; không redefine empty thành never-used trong query.
+- WHEN một phần selected occupied, THE system SHALL trả chỉ báo trước ghi; chỉ ghi remaining nếu request confirm với live snapshot khớp. WHERE all selected occupied, SHALL trả409 `Plant.AllPositionsOccupied`, không ghi. AllEmpty không gồm Active trong candidate nên không tự tạo mixed-confirmation flow.
+- THE system SHALL ghi một Create ChangeHistory cho mỗi Plant, atomic cùng transaction, actor JWT và thời gian UTC TimeProvider. Lifecycle4status chỉ phản ánh tồn tại, không care/disease.
+
+### 14.3 Contract và validation
+
+`POST /api/orchards/{orchardId:guid}/plants/registrations`, operationId `Plants_RegisterPlants`. Body camelCase:
+
+| Field | Contract |
+|---|---|
+| mode | Required exact `SelectedPositions` / `AllEmptyInRow`; không fallback unknown/omitted |
+| positionIds | Selected required 1..500 GUID nonempty, distinct; AllEmpty null/omitted |
+| zoneId, rowId | AllEmpty required nonempty; Selected null/omitted |
+| varietyId | Required nonempty; shared catalog missing404 `Variety.NotFound`, inactive409 `Variety.Inactive` theo shared Domain error hiện hành sau owner/hierarchy |
+| plantingDate | `DateOnly?` cả request/command, required; <= VietnamToday. Omitted/null400, không default DateOnly.MinValue |
+| initialStatus | Nullable/optional enum Active1/Dead2/Removed3/Ended4; omitted/null defaultActive; undefined/wrongtype400 |
+| statusEffectiveDate | Active omitted/null hoặc bằng plantingDate; khác400 `Plant.StatusEffectiveDateMismatchWithPlantingDate`. NonActive required, plantingDate<=effectiveDate<=VietnamToday |
+| statusReason | Active null/omitted/blank normalize null; nonblank400 với field code `Plant.StatusReason.NotAllowed` trong `validationErrors` (errorCode tổng `Common.ValidationFailed`). NonActive required trimmed nonblank<=500 |
+| notes | Optional; normalize trim theo factory; <=500 sau normalization, không silent truncate |
+| confirmRemaining | bool defaultfalse, chỉ Selected |
+| confirmationSnapshotToken | Optional; confirmtrue required validtoken; false+nonnull kể cả empty string400; AllEmpty cấm token và confirmtrue |
+
+Validation dùng Error catalog/ADR016: field rules có mã ba đoạn, ví dụ `Plant.PlantingDate.Required`, `Plant.PositionIds.Required`, `Plant.PositionIds.Duplicate`, `Plant.ConfirmationSnapshotToken.Invalid`; metadata catalog phải phản ánh đúng location `validationErrors` thay vì tự đặt business errorCode cho validation aggregator. Dùng các Domain date/reason/notes invariants hiện hữu; không sửa factory để làm validator xanh. Malformed route404 `Common.EndpointNotFound`, Guid.Empty400; model binding theo ProblemDetails pipeline hiện hành.
+
+201 JSON luôn nonempty:
+
+```json
+{"registeredCount":1,"registeredPlantIds":["guid"],"registeredPositionIds":["guid"],"skippedOccupiedCount":0,"skippedOccupiedPositionIds":[]}
+```
+
+Tất cả arrays<=500, IDs sort theo PositionId và plantIds tương ứng cùng index; skipped chỉ selected occupied đã confirmed. AllEmpty skipped0. Không tuyên bố GET resource/location khi chưa có GET; response metadata/OpenAPI phải ghi201,400,401,403,404,409 và pipeline500 hiện hành.
+
+### 14.4 Bounded reads, defensive cap và consistency
+
+**Cap500 inclusive** áp selected input count hoặc AllEmpty noActive candidates gồm history; >500 whole-request400, không truncate/201partial. Selected input >500 bị structural validation với field code `Plant.PositionIds.OutOfRange` và errorCode tổng `Common.ValidationFailed` theo ADR016; AllEmpty scalar/probe vượt500 trả business errorCode `Plant.BatchSizeExceeded`. Không SLA/transaction deadline/storage quota; applock5000ms chỉ wait-to-acquire.
+
+Read methods thuộc Application `IPlantQueries`, Infrastructure PlantRepository thực hiện; Domain repository interfaces không đổi. Thêm cụ thể `Task<long> GetCandidatePositionCountByRowIdAsync(Guid orchardId, Guid zoneId, Guid rowId, CancellationToken ct = default)` vào read interface/FakePlantQueries. **Sau owner/hierarchy, scalar COUNT_BIG/LongCount trước candidate hydration**; >500 return. Sau scalar<=500, query no-tracking projection order PositionCode rồi Id lấy tối đa501 sentinel, gồm candidate IDs/hierarchy và history EXISTS/classification cần dùng trong chính projection. Probe501 reject400 trước track/write, không cắt500 tạo201. Raw defensive probe có thể501; mọi public arrays và tracked Plants<=500. Không nạp toàn bộ Plants/history/row occupied IDs. TotalPositionCount scalar long để phân biệt zero physical positions400 `Plant.RowHasNoPositions` với total>0/candidates0 allActive409.
+
+Selected ownership check đủ full IDs trước trả classification; bounded classification tại read/write boundary, currentActive Id+rowversion, HasAnyHistory, không N+1/full history. AllEmpty dùng **cùng projected candidate state** cho history guard/create set, không query lại rồi âm thầm expand hoặc bỏ history. Scalar và bounded projection là hai statements; sentinel bảo vệ vượtcap khi count/read drift, **không tạo guarantee serializable snapshot toàn hệ thống**. Test drift phải count<=500 rồi projection501 (không chỉ seed501 cho scalar từ chối).
+
+Giữ existing transaction isolation/pipeline. AppLock serialize cooperating ISpatialCommand writers cùngorchard (registration/UC036); UC039040 không tham gia, có thể đổi ngoài snapshot sau read. Unique Active index bảo vệ physicalActive, không terminalexactlyonce/idempotency/ABA mọiwriter. Không giữ transaction qua2HTTPcalls. Không tự thêm isolation manager/lock/migration để giả triệt mọi race. Tests deterministic dùng barriers/seams, không sleep/retry-to-green.
+
+### 14.5 Snapshot confirmation và error precedence
+
+Version tag `uc037-registration-v1`. SHA256 canonical UTF8 JSON typed fixedfieldorder, standard JSON escaping, không delimiterJoin: orchardId:N, mode, rowtarget(null ởSelected), varietyId:N, plantingDate ISO, effective initialStatus/int, effectiveDate ISO, normalizedreason/notes đúng createvalues, fullselected positions sorted PositionId:N với classification, activePlantId và ActivePlant rowversion/Base64 (null nếu khôngActive). Include history classification khi cần; historical conflict vẫn ưu tiên stale. Arrays deterministic, normalized-equivalent payload same digest; delimiter/quotes/Unicode distinctvalues không encodingcollision. Token base64url43 unpadded, alphabet `[A-Za-z0-9_-]`, decode32bytes; kiểm canonical encoding hoặc compare canonical output ordinal. Không HMAC/secret/Redis/store/TTL, không cryptographicproofconsent/maliciousowner protection.
+
+Thứ tự: structuralvalidation400 → spatialtransaction/applock → owner/hierarchy404 hoặc inactive409 → variety check → AllEmpty scalar/probe overflow400/emptyrow400 → historical409 → alloccupied409 → selected mixed unconfirmed409 mới token → **confirmtrue verify digest trước mọi success**, kể cả occupied trở0; mismatch409 `Plant.StaleConfirmationSnapshot` không writes; match chỉ tạo đúngnever-usedremaining. Confirmtrue+missing/invalidtoken400; false+token400; AllEmptyconfirm/token400. No automatic retry on stale; client refresh/review/resubmit. Token issued only mixed unconfirmed, stale không tự issue replacement token hoặc create.
+
+Typed RFC9457 mappings tại ResultExtensions, errorCode giữ chuẩn hiện hành:
+
+| ErrorCode / HTTP | Extensions bounded |
+|---|---|
+| Plant.OccupiedPositionsConfirmationRequired /409 | occupiedPositionIds, occupiedCount, remainingEmptyCount, confirmationSnapshotToken; không ghi |
+| Plant.PositionRequiresReplacement /409 | requiresReplacementPositionIds<=500 sorted; không token |
+| Plant.AllPositionsOccupied /409 Selected | occupiedPositionIds<=500, occupiedCount |
+| Plant.AllPositionsOccupied /409 AllEmpty | rowId, occupiedCount scalar; không occupiedPositionIds |
+| Plant.StaleConfirmationSnapshot /409 | staleSnapshotReason=`SnapshotMismatch`; không replacementtoken |
+| Plant.BatchSizeExceeded /400 | business code; không trả count giả chính xác từ501sentinel |
+
+Catalog mới ở layer phát sinh lỗi; typed metadata ở Application, mapping HTTP ởAPI; không Domain phụ thuộc Application. Metadata và schema mô tả đúng extensions, không chỉ documented code mà runtime không gửi.
+
+### 14.6 Atomic writes, index mapping và audit
+
+Command implements ISpatialCommand.OrchardId; Validation→Spatial→Publication(pass-through)→UoW giữ nguyên. Handler dùng factories sẵn có: Active Create, nonActive CreateHistorical; ReplacesPlantIdnull chỉnever-used. UnitOfWork SaveChanges trong spatialtransaction; failure/cancellation/exception rollback cả Plant+ChangeHistory. InitialRegistration audit Create với newvalues positionId,varietyId,plantingDate,lifecycleStatus,statusEffectiveDate,statusReason,notes và actor/time đúng dữ liệu tạo; không sửa history cũ. Không raw SQL mutate production từhandler.
+
+Chỉ map SQL2601/2627 khi message chứa **exact quoted** `'UQ_Plants_ActivePlant_Per_Position'` và relevant exception entry Entity làPlant → `Plant.ActivePlantAlreadyExistsAtPosition`409. Unrelated index/entity giữ fallback và mappingcũ. Hai cooperatingActive registrations: loser re-read business AllPositionsOccupied, không claim đã test DBindex. Hai cooperatingnonActive: loser history→RequiresReplacement. DBindex test phải bypassapplock cókiểmsoát trên DBtest để thật chạy UoWmapping; rollbacktest kiểm cả history/plant, không chỉ HTTPcode.
+
+### 14.7 Acceptance criteria và verification gates
+
+Navigator 2026-11-06 nghiệm thu kỹ thuật AC37-01..07: source review độc lập, Domain493/Application824/Architecture237, UC03728x2 + lifecycle regression39x2; changed-source coverage89.51%line/93.67%branch. AC37-08 sau đó được chốt bằng immutable sourcecommit/publication metadata ghi dưới đây; publication chỉ hiệu lực sau merge. Chưa claim deploy/FE-sync. Hồ sơ nghiệm thu local của Navigator giữ riêng, không đưa raw logs lên GitHub.
+
+- [x] AC37-01 Auth401/role403, actorJWT, missing/foreign404, hierarchyselectedđaRow/AllEmpty; inactive409 theo shared errors, không occupancy/count/token leak.
+- [x] AC37-02 Omitted/null plantingdate, defaultstatusActive,4definedstatuses, Activeeffective/reason, nonActivedate/reason, varietyexists/active, normalizednotes và toàn bộ validation rules được kiểm thực tế.
+- [x] AC37-03 Selected/AllEmpty tạo1Plant+1CreateHistory mỗinever-usedPosition, response deterministic/nonempty; history2A wholebatchreject, UC040chainkhôngbypass.
+- [x] AC37-04 Mixedconfirmation nowrites→token→exactremaining; alloccupiedreject; changedpayload/fullset/activeidentity/rowversion/mixed→0occupied stale; delimiter/escaping/normalization và invalidtokens.
+- [x] AC37-05 Scalar long trướcprojection,500accept/501reject cảmodes, count<=500→probe501driftreject, nohistoryfullhydrate, emptyrow/allActiveerrorbounded, khôngtruncate/SLAclaim.
+- [x] AC37-06 CooperativeActive/nonActiveoutcomes, physicaluniqueindexmapping positive/negativeindex/entity, atomicrollbackPlant+ChangeHistory, giữfallback/oldmappings.
+- [x] AC37-07 Newbusinesslogic>=80%line vàbranch từcoverage thật; Domain/Application/Architecture và API integration assigned suites xanh, build0warning0error; noassertionweakening/retry/suppression.
+- [x] AC37-08 Runtime MVCtypedProblemDetails/responsemetadata và generatedOpenAPI/changelogconsistent; realsourcecommit/rawschemahash/publication trongcùngfeaturePR, bàn giaoFE phânbiệtDRAFT/official.
+
+Navigator 2026-11-06 chốt nguồn thực `37c32447aea13b51a19f2c00c1a29d7627a311f7`, schema996623bytes/SHA256 `d21bb6029acd190dd360a024b8378eaf4f14c1fa00e20b312f286162fedadd0e`; publication metadata cùng featurePR, chỉ có hiệu lực khi merge vào develop. FE đã được báo verified snapshot chưa official trước merge; không claim FE-sync/deploy/E2E. Mốc nguồn này hoàn tất acceptance contract; task/issue completion vẫn cần merge/checks thật.
+
+Tests cần đọc assertions/output thực, không lấy tên test làm bằng chứng. Build/test qua exactcanonicalrunner tuần tự, freshlogs; không start/stopSQLRedis/APIservices, không readssecrets, không đụng runtimeFE. APIintegration chỉ DBtest riêng theofactory khi slotđộcquyền đãđiềuphối, không parallelagent/Navigator. OpenAPI dùng phương thức generation đãkiểmnguồn, không bật runtimecùngcổngFE. Logđỏ giữnguyên; failure báoblocker, không rerununchangedwholeAPI đểlàmxanh.
+
+### 14.8 Phê duyệt và ranh giới bàn giao
+
+Navigator phê duyệt thiết kế ngày2026-11-06 sau reviewR3 và snapshotplan/spec trướcDuyệt. PlanHOW tham khảo, §14 làcontract cuối. Agent chỉ triển khai đúng exactallowlist cập nhật theoDuyệt, khôngSPEC/ADR/rules/settings/packages/migrations; agent dừngREVIEW, Navigator tickAC/DoD/DONE sauindependentreview. KhôngFEdeploy/E2E/SLAclaim hoặc mởUC038trướckhiUC037hoàntất. Khôngpublicrawplan/logs/evidence.
 
 ---
 

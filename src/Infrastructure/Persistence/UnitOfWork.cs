@@ -165,6 +165,12 @@ internal sealed class UnitOfWork(ApplicationDbContext context) : IUnitOfWork
             return SeasonProductionSummaryErrors.AlreadyPublished;
         }
 
+        if (sqlException.Message.Contains("'UQ_Plants_ActivePlant_Per_Position'", StringComparison.Ordinal)
+            && exception.Entries.Any(e => e.Entity is Plant))
+        {
+            return PlantErrors.ActivePlantAlreadyExistsAtPosition;
+        }
+
         return CommonErrors.UniqueConstraintViolation;
     }
 

@@ -2541,6 +2541,85 @@ public class OpenApiErrorMappingIntegrityTests
                 ]
             }
         },
+        ["Plants_RegisterPlants"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(PlantsController),
+            ActionMethodName = nameof(PlantsController.RegisterPlantsAsync),
+            OperationId = "Plants_RegisterPlants",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Plant.OrchardId.Required", "validationErrorItem"),
+                    ("Plant.Mode.Required", "validationErrorItem"),
+                    ("Plant.PositionIds.Required", "validationErrorItem"),
+                    ("Plant.PositionIds.Empty", "validationErrorItem"),
+                    ("Plant.PositionIds.OutOfRange", "validationErrorItem"),
+                    ("Plant.PositionIds.Duplicate", "validationErrorItem"),
+                    ("Plant.PositionIds.InvalidElement", "validationErrorItem"),
+                    ("Plant.PositionIds.NotAllowed", "validationErrorItem"),
+                    ("Plant.ZoneId.Required", "validationErrorItem"),
+                    ("Plant.ZoneId.NotAllowed", "validationErrorItem"),
+                    ("Plant.RowId.Required", "validationErrorItem"),
+                    ("Plant.RowId.NotAllowed", "validationErrorItem"),
+                    ("Plant.VarietyId.Required", "validationErrorItem"),
+                    ("Plant.PlantingDate.Required", "validationErrorItem"),
+                    ("Plant.PlantingDate.InFuture", "validationErrorItem"),
+                    ("Plant.InitialStatus.InvalidValue", "validationErrorItem"),
+                    ("Plant.StatusEffectiveDate.Required", "validationErrorItem"),
+                    ("Plant.StatusEffectiveDate.MismatchWithPlantingDate", "validationErrorItem"),
+                    ("Plant.StatusEffectiveDate.BeforePlantingDate", "validationErrorItem"),
+                    ("Plant.StatusEffectiveDate.InFuture", "validationErrorItem"),
+                    ("Plant.StatusReason.Required", "validationErrorItem"),
+                    ("Plant.StatusReason.NotAllowed", "validationErrorItem"),
+                    ("Plant.Reason.TooLong", "validationErrorItem"),
+                    ("Plant.Notes.TooLong", "validationErrorItem"),
+                    ("Plant.ConfirmationSnapshotToken.Required", "validationErrorItem"),
+                    ("Plant.ConfirmationSnapshotToken.Invalid", "validationErrorItem"),
+                    ("Plant.ConfirmationSnapshotToken.NotAllowed", "validationErrorItem"),
+                    ("Plant.Confirmation.NotAllowedForEmptyMode", "validationErrorItem"),
+                    ("Plant.BatchSizeExceeded", "errorCode"),
+                    ("Plant.RowHasNoPositions", "errorCode")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode"),
+                    ("PlantingRow.NotFound", "errorCode"),
+                    ("PlantPosition.NotFound", "errorCode"),
+                    ("Variety.NotFound", "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    ("MemberOrchard.OrchardInactive", "errorCode"),
+                    ("Variety.Inactive", "errorCode"),
+                    ("Plant.PositionRequiresReplacement", "errorCode"),
+                    ("Plant.AllPositionsOccupied", "errorCode"),
+                    ("Plant.OccupiedPositionsConfirmationRequired", "errorCode"),
+                    ("Plant.StaleConfirmationSnapshot", "errorCode"),
+                    ("Plant.ActivePlantAlreadyExistsAtPosition", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ]
+            }
+        },
         ["InputProducts_GetPaged"] = new ExpectedOperationSpec
         {
             ControllerType = typeof(InputProductsController),
@@ -3010,11 +3089,21 @@ public class OpenApiErrorMappingIntegrityTests
     };
 
     [Test]
+    public void ProductionRegistry_ShouldContainRegisterPlantsMapping_WithoutTestMutation()
+    {
+        var registry = OpenApiErrorMappingRegistry.Instance;
+        var key = (typeof(PlantsController), nameof(PlantsController.RegisterPlantsAsync));
+        Assert.That(registry.Mappings.ContainsKey(key), Is.True,
+            "Plants_RegisterPlants must be mapped in production OpenApiErrorMappingRegistry.");
+        Assert.That(registry.Mappings[key].ExpectedOperationId, Is.EqualTo("Plants_RegisterPlants"));
+    }
+
+    [Test]
     public void AllOperations_MustBeMapped()
     {
         var registry = OpenApiErrorMappingRegistry.Instance;
 
-        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(75), "The reviewed oracle must contain exactly 75 operations.");
+        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(76), "The reviewed oracle must contain exactly 76 operations.");
         Assert.That(registry.Mappings, Has.Count.EqualTo(_authoritativeExpectedErrorMatrix.Count),
             "Registry operation count must match the reviewed oracle.");
 
@@ -3078,7 +3167,7 @@ public class OpenApiErrorMappingIntegrityTests
             .Where(x => x.Value.HasRequestBody)
             .ToList();
 
-        Assert.That(bodyOps, Has.Count.EqualTo(37), "Exactly 37 operations must have a request body.");
+        Assert.That(bodyOps, Has.Count.EqualTo(38), "Exactly 38 operations must have a request body.");
 
         foreach (var (opId, spec) in bodyOps)
         {

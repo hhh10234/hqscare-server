@@ -1,5 +1,6 @@
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Features.FruitTypes;
+using HQSCare.Application.Features.InputProducts;
 using HQSCare.Application.Features.MemberOrchards;
 using HQSCare.Application.Features.Units;
 using HQSCare.Application.Features.Varieties;
@@ -73,6 +74,8 @@ public static class DependencyInjection
         services.AddScoped<IMemberOrchardRepository, MemberOrchardRepository>();
         services.AddScoped<IFruitTypeRepository, FruitTypeRepository>();
         services.AddScoped<IFruitTypeQueries, FruitTypeQueries>();
+        services.AddScoped<IInputProductRepository, InputProductRepository>();
+        services.AddScoped<IInputProductQueries, InputProductQueries>();
         services.AddScoped<IUnitRepository, UnitRepository>();
         services.AddScoped<IUnitQueries, UnitQueries>();
         services.AddScoped<IVarietyRepository, VarietyRepository>();

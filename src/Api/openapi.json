@@ -2327,6 +2327,1210 @@
         ]
       }
     },
+    "/api/input-products": {
+      "get": {
+        "tags": [
+          "InputProducts"
+        ],
+        "operationId": "InputProducts_GetPaged",
+        "parameters": [
+          {
+            "name": "PageNumber",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "PageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "SearchTerm",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Category",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Status",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/MasterDataStatus"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedListOfInputProductDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.PageNumber.OutOfRange` (location: `validationErrorItem`): Page number must be greater than or equal to 1 and offset must not overflow. Conditions: Query parameter pageNumber is less than 1 or causes integer overflow when calculating offset.\n- `Common.PageSize.OutOfRange` (location: `validationErrorItem`): Page size must be between 1 and 100. Conditions: Query parameter pageSize is less than 1 or greater than 100.\n- `Common.SearchTerm.TooLong` (location: `validationErrorItem`): Search term must not exceed 100 characters. Conditions: Query parameter searchTerm exceeds the maximum length of 100 characters.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `InputProduct.Category.TooLong` (location: `validationErrorItem`): Category exceeds the maximum length. Conditions: Trimmed category exceeds 50 characters (also used by the list category filter).\n- `InputProduct.Status.InvalidValue` (location: `validationErrorItem`): Status is invalid. Conditions: The optional status filter is outside Active and Inactive.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.PageNumber.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Query parameter pageNumber is less than 1 or causes integer overflow when calculating offset."
+              },
+              {
+                "code": "Common.PageSize.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Query parameter pageSize is less than 1 or greater than 100."
+              },
+              {
+                "code": "Common.SearchTerm.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Query parameter searchTerm exceeds the maximum length of 100 characters."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "InputProduct.Category.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Trimmed category exceeds 50 characters (also used by the list category filter)."
+              },
+              {
+                "code": "InputProduct.Status.InvalidValue",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The optional status filter is outside Active and Inactive."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-query",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "InputProducts"
+        ],
+        "operationId": "InputProducts_Create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateInputProductCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateInputProductResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `InputProduct.ActiveIngredient.TooLong` (location: `validationErrorItem`): Active ingredient exceeds the maximum length. Conditions: Trimmed active ingredient exceeds 250 characters; optional.\n- `InputProduct.Brand.TooLong` (location: `validationErrorItem`): Brand exceeds the maximum length. Conditions: Trimmed brand exceeds 100 characters; brand is optional.\n- `InputProduct.Category.Required` (location: `validationErrorItem`): Category is required. Conditions: Category is missing, empty, or whitespace.\n- `InputProduct.Category.TooLong` (location: `validationErrorItem`): Category exceeds the maximum length. Conditions: Trimmed category exceeds 50 characters (also used by the list category filter).\n- `InputProduct.Manufacturer.TooLong` (location: `validationErrorItem`): Manufacturer exceeds the maximum length. Conditions: Trimmed manufacturer exceeds 150 characters; manufacturer is optional.\n- `InputProduct.ProductName.Required` (location: `validationErrorItem`): Product name is required. Conditions: Product name is missing, empty, or whitespace.\n- `InputProduct.ProductName.TooLong` (location: `validationErrorItem`): Product name exceeds the maximum length. Conditions: Trimmed product name exceeds 150 characters.\n- `InputProduct.PurchasePackage.Required` (location: `validationErrorItem`): Purchase package is required. Conditions: Purchase package is missing, empty, or whitespace.\n- `InputProduct.PurchasePackage.TooLong` (location: `validationErrorItem`): Purchase package exceeds the maximum length. Conditions: Trimmed purchase package exceeds 100 characters.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.InvalidJsonFormat",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body cannot be parsed as valid JSON."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "InputProduct.ActiveIngredient.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Trimmed active ingredient exceeds 250 characters; optional."
+              },
+              {
+                "code": "InputProduct.Brand.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Trimmed brand exceeds 100 characters; brand is optional."
+              },
+              {
+                "code": "InputProduct.Category.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Category is missing, empty, or whitespace."
+              },
+              {
+                "code": "InputProduct.Category.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Trimmed category exceeds 50 characters (also used by the list category filter)."
+              },
+              {
+                "code": "InputProduct.Manufacturer.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Trimmed manufacturer exceeds 150 characters; manufacturer is optional."
+              },
+              {
+                "code": "InputProduct.ProductName.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Product name is missing, empty, or whitespace."
+              },
+              {
+                "code": "InputProduct.ProductName.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Trimmed product name exceeds 150 characters."
+              },
+              {
+                "code": "InputProduct.PurchasePackage.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Purchase package is missing, empty, or whitespace."
+              },
+              {
+                "code": "InputProduct.PurchasePackage.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Trimmed purchase package exceeds 100 characters."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-body",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.UniqueConstraintViolation` (location: `errorCode`): A record with the same unique key already exists. Conditions: Database unique constraint violation (SQL Server error 2601 or 2627) on insert or update.\n- `InputProduct.NameAlreadyExists` (location: `errorCode`): An input product with the same name and manufacturer already exists. Conditions: An input product with the same name and manufacturer already exists.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.UniqueConstraintViolation",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Database unique constraint violation (SQL Server error 2601 or 2627) on insert or update."
+              },
+              {
+                "code": "InputProduct.NameAlreadyExists",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "An input product with the same name and manufacturer already exists."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-uow-unique-constraint"
+            ]
+          },
+          "415": {
+            "description": "Unsupported Media Type. Request body content type not supported.\n\n**Possible Error Codes:**\n- `Common.UnsupportedMediaType` (location: `errorCode`): Request Content-Type is not supported by the endpoint. Conditions: Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.UnsupportedMediaType",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-content-negotiation"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/input-products/{id}": {
+      "get": {
+        "tags": [
+          "InputProducts"
+        ],
+        "operationId": "InputProducts_GetById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InputProductDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `InputProduct.Id.Required` (location: `validationErrorItem`): Input product identifier is required. Conditions: The route identifier is an empty GUID.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "InputProduct.Id.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The route identifier is an empty GUID."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `InputProduct.NotFound` (location: `errorCode`): The input product was not found. Conditions: The requested input product does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "InputProduct.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested input product does not exist."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "InputProducts"
+        ],
+        "operationId": "InputProducts_Update",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateInputProductRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `InputProduct.ActiveIngredient.TooLong` (location: `validationErrorItem`): Active ingredient exceeds the maximum length. Conditions: Trimmed active ingredient exceeds 250 characters; optional.\n- `InputProduct.Brand.TooLong` (location: `validationErrorItem`): Brand exceeds the maximum length. Conditions: Trimmed brand exceeds 100 characters; brand is optional.\n- `InputProduct.Category.Required` (location: `validationErrorItem`): Category is required. Conditions: Category is missing, empty, or whitespace.\n- `InputProduct.Category.TooLong` (location: `validationErrorItem`): Category exceeds the maximum length. Conditions: Trimmed category exceeds 50 characters (also used by the list category filter).\n- `InputProduct.Id.Required` (location: `validationErrorItem`): Input product identifier is required. Conditions: The route identifier is an empty GUID.\n- `InputProduct.Manufacturer.TooLong` (location: `validationErrorItem`): Manufacturer exceeds the maximum length. Conditions: Trimmed manufacturer exceeds 150 characters; manufacturer is optional.\n- `InputProduct.ProductName.Required` (location: `validationErrorItem`): Product name is required. Conditions: Product name is missing, empty, or whitespace.\n- `InputProduct.ProductName.TooLong` (location: `validationErrorItem`): Product name exceeds the maximum length. Conditions: Trimmed product name exceeds 150 characters.\n- `InputProduct.PurchasePackage.Required` (location: `validationErrorItem`): Purchase package is required. Conditions: Purchase package is missing, empty, or whitespace.\n- `InputProduct.PurchasePackage.TooLong` (location: `validationErrorItem`): Purchase package exceeds the maximum length. Conditions: Trimmed purchase package exceeds 100 characters.\n- `InputProduct.RowVersion.InvalidFormat` (location: `validationErrorItem`): Row version has an invalid length. Conditions: The decoded version does not contain exactly eight bytes.\n- `InputProduct.RowVersion.Required` (location: `validationErrorItem`): Row version is required. Conditions: The original version is missing, null, or empty.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.InvalidJsonFormat",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body cannot be parsed as valid JSON."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "InputProduct.ActiveIngredient.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Trimmed active ingredient exceeds 250 characters; optional."
+              },
+              {
+                "code": "InputProduct.Brand.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Trimmed brand exceeds 100 characters; brand is optional."
+              },
+              {
+                "code": "InputProduct.Category.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Category is missing, empty, or whitespace."
+              },
+              {
+                "code": "InputProduct.Category.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Trimmed category exceeds 50 characters (also used by the list category filter)."
+              },
+              {
+                "code": "InputProduct.Id.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The route identifier is an empty GUID."
+              },
+              {
+                "code": "InputProduct.Manufacturer.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Trimmed manufacturer exceeds 150 characters; manufacturer is optional."
+              },
+              {
+                "code": "InputProduct.ProductName.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Product name is missing, empty, or whitespace."
+              },
+              {
+                "code": "InputProduct.ProductName.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Trimmed product name exceeds 150 characters."
+              },
+              {
+                "code": "InputProduct.PurchasePackage.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Purchase package is missing, empty, or whitespace."
+              },
+              {
+                "code": "InputProduct.PurchasePackage.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Trimmed purchase package exceeds 100 characters."
+              },
+              {
+                "code": "InputProduct.RowVersion.InvalidFormat",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The decoded version does not contain exactly eight bytes."
+              },
+              {
+                "code": "InputProduct.RowVersion.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The original version is missing, null, or empty."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-body",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `InputProduct.NotFound` (location: `errorCode`): The input product was not found. Conditions: The requested input product does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "InputProduct.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested input product does not exist."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `Common.UniqueConstraintViolation` (location: `errorCode`): A record with the same unique key already exists. Conditions: Database unique constraint violation (SQL Server error 2601 or 2627) on insert or update.\n- `InputProduct.NameAlreadyExists` (location: `errorCode`): An input product with the same name and manufacturer already exists. Conditions: An input product with the same name and manufacturer already exists.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.ConcurrencyConflict",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              },
+              {
+                "code": "Common.UniqueConstraintViolation",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Database unique constraint violation (SQL Server error 2601 or 2627) on insert or update."
+              },
+              {
+                "code": "InputProduct.NameAlreadyExists",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "An input product with the same name and manufacturer already exists."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-uow-concurrency",
+              "common-uow-unique-constraint"
+            ]
+          },
+          "415": {
+            "description": "Unsupported Media Type. Request body content type not supported.\n\n**Possible Error Codes:**\n- `Common.UnsupportedMediaType` (location: `errorCode`): Request Content-Type is not supported by the endpoint. Conditions: Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.UnsupportedMediaType",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-content-negotiation"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "InputProducts"
+        ],
+        "operationId": "InputProducts_Delete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "rowVersion",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `InputProduct.Id.Required` (location: `validationErrorItem`): Input product identifier is required. Conditions: The route identifier is an empty GUID.\n- `InputProduct.RowVersion.InvalidFormat` (location: `validationErrorItem`): Row version has an invalid length. Conditions: The decoded version does not contain exactly eight bytes.\n- `InputProduct.RowVersion.Required` (location: `validationErrorItem`): Row version is required. Conditions: The original version is missing, null, or empty.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "InputProduct.Id.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The route identifier is an empty GUID."
+              },
+              {
+                "code": "InputProduct.RowVersion.InvalidFormat",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The decoded version does not contain exactly eight bytes."
+              },
+              {
+                "code": "InputProduct.RowVersion.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The original version is missing, null, or empty."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-query",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `InputProduct.NotFound` (location: `errorCode`): The input product was not found. Conditions: The requested input product does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "InputProduct.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested input product does not exist."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `InputProduct.InUse` (location: `errorCode`): The input product is in use and cannot be deleted. Conditions: The input product is used by campaigns or orchard inventory; retire it instead.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.ConcurrencyConflict",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              },
+              {
+                "code": "InputProduct.InUse",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The input product is used by campaigns or orchard inventory; retire it instead."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-uow-concurrency"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/input-products/{id}/status": {
+      "put": {
+        "tags": [
+          "InputProducts"
+        ],
+        "operationId": "InputProducts_UpdateStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateInputProductStatusRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `InputProduct.Id.Required` (location: `validationErrorItem`): Input product identifier is required. Conditions: The route identifier is an empty GUID.\n- `InputProduct.IsActive.Required` (location: `validationErrorItem`): Active status is required. Conditions: The isActive field is missing or null.\n- `InputProduct.RowVersion.InvalidFormat` (location: `validationErrorItem`): Row version has an invalid length. Conditions: The decoded version does not contain exactly eight bytes.\n- `InputProduct.RowVersion.Required` (location: `validationErrorItem`): Row version is required. Conditions: The original version is missing, null, or empty.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.InvalidJsonFormat",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body cannot be parsed as valid JSON."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "InputProduct.Id.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The route identifier is an empty GUID."
+              },
+              {
+                "code": "InputProduct.IsActive.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The isActive field is missing or null."
+              },
+              {
+                "code": "InputProduct.RowVersion.InvalidFormat",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The decoded version does not contain exactly eight bytes."
+              },
+              {
+                "code": "InputProduct.RowVersion.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The original version is missing, null, or empty."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-body",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `InputProduct.NotFound` (location: `errorCode`): The input product was not found. Conditions: The requested input product does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "InputProduct.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested input product does not exist."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `InputProduct.AlreadyActive` (location: `errorCode`): The input product is already active. Conditions: The input product is already active.\n- `InputProduct.AlreadyInactive` (location: `errorCode`): The input product is already inactive. Conditions: The input product is already retired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.ConcurrencyConflict",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              },
+              {
+                "code": "InputProduct.AlreadyActive",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The input product is already active."
+              },
+              {
+                "code": "InputProduct.AlreadyInactive",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The input product is already retired."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-uow-concurrency"
+            ]
+          },
+          "415": {
+            "description": "Unsupported Media Type. Request body content type not supported.\n\n**Possible Error Codes:**\n- `Common.UnsupportedMediaType` (location: `errorCode`): Request Content-Type is not supported by the endpoint. Conditions: Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.UnsupportedMediaType",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-content-negotiation"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/member-orchards": {
       "get": {
         "tags": [
@@ -10999,6 +12203,58 @@
           }
         }
       },
+      "CreateInputProductCommand": {
+        "required": [
+          "productName",
+          "category",
+          "purchasePackage",
+          "brand",
+          "manufacturer",
+          "activeIngredient"
+        ],
+        "type": "object",
+        "properties": {
+          "productName": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "purchasePackage": {
+            "type": "string"
+          },
+          "brand": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "manufacturer": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "activeIngredient": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "CreateInputProductResponseDto": {
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
       "CreateOrchardOwnerCommand": {
         "required": [
           "username",
@@ -11310,6 +12566,60 @@
                 }
               }
             }
+          }
+        }
+      },
+      "InputProductDto": {
+        "required": [
+          "id",
+          "productName",
+          "category",
+          "purchasePackage",
+          "brand",
+          "manufacturer",
+          "activeIngredient",
+          "status",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "productName": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "purchasePackage": {
+            "type": "string"
+          },
+          "brand": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "manufacturer": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "activeIngredient": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/MasterDataStatus"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
           }
         }
       },
@@ -11635,6 +12945,24 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/FruitTypeDto"
+            }
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/PaginationMetadata"
+          }
+        }
+      },
+      "PaginatedListOfInputProductDto": {
+        "required": [
+          "items",
+          "metadata"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InputProductDto"
             }
           },
           "metadata": {
@@ -12367,6 +13695,70 @@
           }
         }
       },
+      "UpdateInputProductRequest": {
+        "required": [
+          "productName",
+          "category",
+          "purchasePackage",
+          "brand",
+          "manufacturer",
+          "activeIngredient",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "productName": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "purchasePackage": {
+            "type": "string"
+          },
+          "brand": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "manufacturer": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "activeIngredient": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
+      "UpdateInputProductStatusRequest": {
+        "required": [
+          "isActive",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "isActive": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
       "UpdateMemberOrchardInformationRequest": {
         "required": [
           "orchardName",
@@ -12783,6 +14175,9 @@
     },
     {
       "name": "FruitTypes"
+    },
+    {
+      "name": "InputProducts"
     },
     {
       "name": "MemberOrchards"
@@ -13976,6 +15371,15 @@
         "conditions": "The specified input handover identifier does not exist or does not belong to the orchard.",
         "distinctions": "Enforces fail-closed resource privacy boundary returning 404."
       },
+      "InputProduct.InUse": {
+        "code": "InputProduct.InUse",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "The input product is in use and cannot be deleted.",
+        "conditions": "Deleting an input product that is referenced by an input campaign item or an orchard inventory item, including a reference added while the delete is being saved.",
+        "distinctions": "Retire the product instead; retiring keeps existing references and only stops new use."
+      },
       "InputProduct.AlreadyInactive": {
         "code": "InputProduct.AlreadyInactive",
         "layer": "Domain",
@@ -14002,6 +15406,15 @@
         "description": "The input product was not found.",
         "conditions": "The requested input product ID does not exist in the database.",
         "distinctions": "Distinct from validation and authorization errors."
+      },
+      "InputProduct.NameAlreadyExists": {
+        "code": "InputProduct.NameAlreadyExists",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "An input product with the same name and manufacturer already exists.",
+        "conditions": "Another input product, including an inactive one, has the same trimmed product name and the same manufacturer; two products without a manufacturer also collide.",
+        "distinctions": "Comparison follows the database collation and the unfiltered unique index UQ_InputProducts_Name_Manufacturer; the same name with a different manufacturer is allowed."
       },
       "Inspection.InvalidScope": {
         "code": "Inspection.InvalidScope",
@@ -15751,6 +17164,132 @@
       },
       "FruitType.Status.InvalidValue": {
         "code": "FruitType.Status.InvalidValue",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Status is invalid.",
+        "conditions": "The optional status filter is outside Active and Inactive.",
+        "distinctions": "Null means no status filter."
+      },
+      "InputProduct.ProductName.Required": {
+        "code": "InputProduct.ProductName.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Product name is required.",
+        "conditions": "Product name is missing, empty, or whitespace.",
+        "distinctions": "Product name and manufacturer combination uniqueness is checked by the command handler."
+      },
+      "InputProduct.ProductName.TooLong": {
+        "code": "InputProduct.ProductName.TooLong",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Product name exceeds the maximum length.",
+        "conditions": "Trimmed product name exceeds 150 characters.",
+        "distinctions": "Uses the existing database storage limit."
+      },
+      "InputProduct.Category.Required": {
+        "code": "InputProduct.Category.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Category is required.",
+        "conditions": "Category is missing, empty, or whitespace.",
+        "distinctions": "Category is entered manually by the representative."
+      },
+      "InputProduct.Category.TooLong": {
+        "code": "InputProduct.Category.TooLong",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Category exceeds the maximum length.",
+        "conditions": "Trimmed category exceeds 50 characters (also used by the list category filter).",
+        "distinctions": "Also used by the list category filter."
+      },
+      "InputProduct.PurchasePackage.Required": {
+        "code": "InputProduct.PurchasePackage.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Purchase package is required.",
+        "conditions": "Purchase package is missing, empty, or whitespace.",
+        "distinctions": "Purchase package specification is required."
+      },
+      "InputProduct.PurchasePackage.TooLong": {
+        "code": "InputProduct.PurchasePackage.TooLong",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Purchase package exceeds the maximum length.",
+        "conditions": "Trimmed purchase package exceeds 100 characters.",
+        "distinctions": "Uses the existing database storage limit."
+      },
+      "InputProduct.Brand.TooLong": {
+        "code": "InputProduct.Brand.TooLong",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Brand exceeds the maximum length.",
+        "conditions": "Trimmed brand exceeds 100 characters; brand is optional.",
+        "distinctions": "Brand is optional; whitespace becomes null."
+      },
+      "InputProduct.Manufacturer.TooLong": {
+        "code": "InputProduct.Manufacturer.TooLong",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Manufacturer exceeds the maximum length.",
+        "conditions": "Trimmed manufacturer exceeds 150 characters; manufacturer is optional.",
+        "distinctions": "Manufacturer is optional; whitespace becomes null."
+      },
+      "InputProduct.ActiveIngredient.TooLong": {
+        "code": "InputProduct.ActiveIngredient.TooLong",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Active ingredient exceeds the maximum length.",
+        "conditions": "Trimmed active ingredient exceeds 250 characters; optional.",
+        "distinctions": "Active ingredient is optional; whitespace becomes null."
+      },
+      "InputProduct.Id.Required": {
+        "code": "InputProduct.Id.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Input product identifier is required.",
+        "conditions": "The route identifier is an empty GUID.",
+        "distinctions": "This is the target record identifier, not the actor."
+      },
+      "InputProduct.RowVersion.Required": {
+        "code": "InputProduct.RowVersion.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Row version is required.",
+        "conditions": "The original version is missing, null, or empty.",
+        "distinctions": "Stale versions return a concurrency conflict instead."
+      },
+      "InputProduct.RowVersion.InvalidFormat": {
+        "code": "InputProduct.RowVersion.InvalidFormat",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Row version has an invalid length.",
+        "conditions": "The decoded version does not contain exactly eight bytes.",
+        "distinctions": "Malformed base64 is handled by model binding."
+      },
+      "InputProduct.IsActive.Required": {
+        "code": "InputProduct.IsActive.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Active status is required.",
+        "conditions": "The isActive field is missing or null.",
+        "distinctions": "False requests retirement and true requests activation."
+      },
+      "InputProduct.Status.InvalidValue": {
+        "code": "InputProduct.Status.InvalidValue",
         "layer": "Application",
         "defaultHttpStatus": 400,
         "defaultLocation": "validationErrorItem",

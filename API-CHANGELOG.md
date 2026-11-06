@@ -14,6 +14,44 @@
 
 ## [Chưa phát hành]
 
+### 2026-11-05 — UC-067 Manage Shared Input Product Catalog: danh mục sản phẩm vật tư dùng chung
+
+> Các endpoint này **chưa có trên `develop`** (đang ở nhánh `feat/uc067-shared-input-product-catalog`).
+
+- ➕ **ADDED** 6 endpoint mới (FE-05 Inventory & Cost; bảng `InputProducts` đã có, không đổi schema):
+
+  | Method + route | operationId | Quyền | Thành công |
+  | --- | --- | --- | --- |
+  | `GET /api/input-products` | `InputProducts_GetPaged` | `CooperativeRepresentative`, `OrchardOwner` | 200 `PaginatedList<InputProductDto>` |
+  | `GET /api/input-products/{id}` | `InputProducts_GetById` | `CooperativeRepresentative`, `OrchardOwner` | 200 `InputProductDto` |
+  | `POST /api/input-products` | `InputProducts_Create` | `CooperativeRepresentative` | 201 `{ id }` + `Location: /api/input-products/{id}` |
+  | `PUT /api/input-products/{id}` | `InputProducts_Update` | `CooperativeRepresentative` | 200, body rỗng |
+  | `PUT /api/input-products/{id}/status` | `InputProducts_UpdateStatus` | `CooperativeRepresentative` | 200, body rỗng |
+  | `DELETE /api/input-products/{id}?rowVersion=` | `InputProducts_Delete` | `CooperativeRepresentative` | 200, body rỗng |
+
+  - `InputProductDto`: `{ id, productName, category, purchasePackage, brand, manufacturer, activeIngredient, status, rowVersion }`;
+    `status` là `Active` | `Inactive`, `rowVersion` base64. `brand`, `manufacturer`, `activeIngredient` có thể `null`.
+  - Danh sách: query `pageNumber` (≥ 1), `pageSize` (1–100), `searchTerm` (≤ 100, tìm trong tên, hãng, nhà sản xuất, hoạt chất),
+    `category` (≤ 50, khớp chính xác sau trim), `status`. Sắp xếp theo tên, nhà sản xuất. Sản phẩm `Inactive` vẫn trả về khi không lọc.
+  - Tạo: body `{ productName, category, purchasePackage, brand?, manufacturer?, activeIngredient? }`. Sửa: cùng 6 trường + `rowVersion`.
+    Đổi trạng thái: `{ isActive, rowVersion }` (`false` = ngưng dùng, `true` = áp dụng lại). Xoá: `rowVersion` (base64) ở query.
+    Chữ được trim; trường tuỳ chọn để trống thành `null`.
+  - **Trùng:** cùng `productName` và `manufacturer` (kể cả sản phẩm đã ngưng dùng; hai sản phẩm cùng không có nhà sản xuất cũng là
+    trùng) → 409 `InputProduct.NameAlreadyExists`. Cùng tên khác nhà sản xuất được phép.
+  - **Xoá** chỉ khi sản phẩm chưa được chiến dịch gom mua hay kho vườn nào dùng; đang dùng → 409 `InputProduct.InUse` — FE nên gợi ý
+    **ngưng dùng** thay vì xoá. Ngưng dùng giữ nguyên các tham chiếu cũ.
+  - **Lỗi** (ProblemDetails): 400 `Common.ValidationFailed` với `validationErrors[].code` ∈ `InputProduct.ProductName.Required|TooLong`,
+    `InputProduct.Category.Required|TooLong`, `InputProduct.PurchasePackage.Required|TooLong`, `InputProduct.Brand.TooLong`,
+    `InputProduct.Manufacturer.TooLong`, `InputProduct.ActiveIngredient.TooLong`, `InputProduct.Id.Required`,
+    `InputProduct.RowVersion.Required|InvalidFormat`, `InputProduct.IsActive.Required`, `InputProduct.Status.InvalidValue`,
+    `Common.PageNumber.OutOfRange`, `Common.PageSize.OutOfRange`, `Common.SearchTerm.TooLong`; 401 `Auth.Unauthorized`; 403
+    `Auth.Forbidden` (Chủ vườn gọi endpoint ghi); 404 `InputProduct.NotFound`; 409 `Common.ConcurrencyConflict` (rowVersion cũ), `Common.UniqueConstraintViolation` (hiếm: Create/Update tranh chấp ghi mà
+    không xác định được bản ghi trùng),
+    `InputProduct.NameAlreadyExists`, `InputProduct.InUse`, `InputProduct.AlreadyActive`, `InputProduct.AlreadyInactive`; 415.
+- ➕ **ADDED — mã lỗi:** 2 mã nghiệp vụ `InputProduct.NameAlreadyExists`, `InputProduct.InUse` và 14 mã validation `InputProduct.*` ở trên
+  (catalog trong `openapi.json`: 479 mã).
+- **FE:** chạy `npm run api:sync` sau khi nhánh được merge; thêm bản dịch cho các mã mới.
+
 ### 2026-11-05 — UC-036: Cấu hình Vị trí Cây trồng trong Luống (Plant Position Configuration)
 
 > **TRẠNG THÁI CÔNG BỐ (PUBLICATION STATUS):** Snapshot hợp đồng UC-036 đã chốt ở source commit bất biến dưới đây. **Có hiệu lực công bố khi feature PR chứa source commit và metadata này được merge vào `develop`**; trước merge chưa coi là contract đã tích hợp. Không chứng nhận deployment hoặc FE sync/E2E.

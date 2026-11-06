@@ -393,6 +393,153 @@ public sealed class OpenApiErrorMappingRegistry
                     ErrorPayloadLocation.ErrorCode, "The request conflicts with an existing fruit type.");
             });
 
+        // UC-067 Manage Shared Input Product Catalog
+        ForAction<InputProductsController>(
+            nameof(InputProductsController.GetPagedAsync),
+            expectedOperationId: "InputProducts_GetPaged",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-query");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    CommonValidationCodes.PageNumberOutOfRange,
+                    CommonValidationCodes.PageSizeOutOfRange,
+                    CommonValidationCodes.SearchTermTooLong,
+                    InputProductValidationCodes.CategoryTooLong,
+                    InputProductValidationCodes.StatusInvalidValue);
+            });
+
+        ForAction<InputProductsController>(
+            nameof(InputProductsController.GetByIdAsync),
+            expectedOperationId: "InputProducts_GetById",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    InputProductValidationCodes.IdRequired);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound, InputProductErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode, "The requested input product does not exist.");
+            });
+
+        ForAction<InputProductsController>(
+            nameof(InputProductsController.CreateAsync),
+            expectedOperationId: "InputProducts_Create",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-unique-constraint");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    InputProductValidationCodes.ProductNameRequired,
+                    InputProductValidationCodes.ProductNameTooLong,
+                    InputProductValidationCodes.CategoryRequired,
+                    InputProductValidationCodes.CategoryTooLong,
+                    InputProductValidationCodes.PurchasePackageRequired,
+                    InputProductValidationCodes.PurchasePackageTooLong,
+                    InputProductValidationCodes.BrandTooLong,
+                    InputProductValidationCodes.ManufacturerTooLong,
+                    InputProductValidationCodes.ActiveIngredientTooLong);
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, InputProductErrors.NameAlreadyExistsCode,
+                    ErrorPayloadLocation.ErrorCode, "An input product with the same name and manufacturer already exists.");
+            });
+
+        ForAction<InputProductsController>(
+            nameof(InputProductsController.UpdateAsync),
+            expectedOperationId: "InputProducts_Update",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-uow-unique-constraint");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    InputProductValidationCodes.IdRequired,
+                    InputProductValidationCodes.RowVersionRequired,
+                    InputProductValidationCodes.RowVersionInvalidFormat,
+                    InputProductValidationCodes.ProductNameRequired,
+                    InputProductValidationCodes.ProductNameTooLong,
+                    InputProductValidationCodes.CategoryRequired,
+                    InputProductValidationCodes.CategoryTooLong,
+                    InputProductValidationCodes.PurchasePackageRequired,
+                    InputProductValidationCodes.PurchasePackageTooLong,
+                    InputProductValidationCodes.BrandTooLong,
+                    InputProductValidationCodes.ManufacturerTooLong,
+                    InputProductValidationCodes.ActiveIngredientTooLong);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound, InputProductErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode, "The requested input product does not exist.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, InputProductErrors.NameAlreadyExistsCode,
+                    ErrorPayloadLocation.ErrorCode, "An input product with the same name and manufacturer already exists.");
+            });
+
+        ForAction<InputProductsController>(
+            nameof(InputProductsController.UpdateStatusAsync),
+            expectedOperationId: "InputProducts_UpdateStatus",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    InputProductValidationCodes.IdRequired,
+                    InputProductValidationCodes.IsActiveRequired,
+                    InputProductValidationCodes.RowVersionRequired,
+                    InputProductValidationCodes.RowVersionInvalidFormat);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound, InputProductErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode, "The requested input product does not exist.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, InputProductErrors.AlreadyActive.Code,
+                    ErrorPayloadLocation.ErrorCode, "The input product is already active.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, InputProductErrors.AlreadyInactive.Code,
+                    ErrorPayloadLocation.ErrorCode, "The input product is already retired.");
+            });
+
+        ForAction<InputProductsController>(
+            nameof(InputProductsController.DeleteAsync),
+            expectedOperationId: "InputProducts_Delete",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-query");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    InputProductValidationCodes.IdRequired,
+                    InputProductValidationCodes.RowVersionRequired,
+                    InputProductValidationCodes.RowVersionInvalidFormat);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound, InputProductErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode, "The requested input product does not exist.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, InputProductErrors.InUse.Code,
+                    ErrorPayloadLocation.ErrorCode, "The input product is used by campaigns or orchard inventory; retire it instead.");
+            });
+
         ForAction<MemberOrchardsController>(
             nameof(MemberOrchardsController.GetMemberOrchardByIdAsync),
             expectedOperationId: "MemberOrchards_GetMemberOrchardById",

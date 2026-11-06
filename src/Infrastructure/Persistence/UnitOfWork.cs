@@ -9,6 +9,14 @@ namespace HQSCare.Infrastructure.Persistence;
 
 internal sealed class UnitOfWork(ApplicationDbContext context) : IUnitOfWork
 {
+    // SQL Server quotes the constraint name with double quotes in error 547 (unlike the single-quoted index name of a
+    // unique violation), so match the bare name.
+    private static readonly string[] InputProductReferenceConstraints =
+    [
+        "FK_CampaignItems_InputProducts_InputProductId",
+        "FK_InventoryItems_InputProducts_InputProductId",
+    ];
+
     public async Task<Result> SaveChangesAsync(CancellationToken ct = default)
     {
         try
@@ -24,6 +32,25 @@ internal sealed class UnitOfWork(ApplicationDbContext context) : IUnitOfWork
         {
             return Result.Failure(await ResolveUniqueConflictAsync(ex, ct));
         }
+        catch (DbUpdateException ex) when (IsInputProductDeleteReferenceViolation(ex))
+        {
+            return Result.Failure(InputProductErrors.InUse);
+        }
+    }
+
+    // The delete handler checks IsInUseAsync first; this covers a campaign item or inventory item that references the
+    // product between that check and the save. Only a DELETE of an InputProduct blocked by one of its two referencing
+    // foreign keys qualifies; any other 547 (e.g. an INSERT pointing at a missing product) stays an exception.
+    private static bool IsInputProductDeleteReferenceViolation(DbUpdateException ex)
+    {
+        if (ex.InnerException is not SqlException { Number: 547 } sqlEx)
+        {
+            return false;
+        }
+
+        var deletesInputProduct = ex.Entries.Any(e => e.Entity is InputProduct && e.State == EntityState.Deleted);
+        return deletesInputProduct
+            && InputProductReferenceConstraints.Any(name => sqlEx.Message.Contains(name, StringComparison.Ordinal));
     }
 
     private async Task<Error> ResolveUniqueConflictAsync(DbUpdateException exception, CancellationToken ct)
@@ -98,6 +125,22 @@ internal sealed class UnitOfWork(ApplicationDbContext context) : IUnitOfWork
                 if (name is not null)
                 {
                     return VarietyErrors.CodeAlreadyExists(candidate.Code, name);
+                }
+            }
+        }
+
+        if (sqlException.Message.Contains("'UQ_InputProducts_Name_Manufacturer'", StringComparison.Ordinal))
+        {
+            var candidate = exception.Entries.Select(e => e.Entity).OfType<InputProduct>().FirstOrDefault();
+            if (candidate is not null)
+            {
+                var existing = await context.InputProducts.AsNoTracking()
+                    .Where(p => p.Id != candidate.Id && p.ProductName == candidate.ProductName
+                        && p.Manufacturer == candidate.Manufacturer)
+                    .Select(p => new { p.ProductName, p.Manufacturer }).FirstOrDefaultAsync(ct);
+                if (existing is not null)
+                {
+                    return InputProductErrors.NameAlreadyExists(existing.ProductName, existing.Manufacturer);
                 }
             }
         }

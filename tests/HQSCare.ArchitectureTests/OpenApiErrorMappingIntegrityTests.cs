@@ -2177,6 +2177,247 @@ public class OpenApiErrorMappingIntegrityTests
                     ("PlantPosition.ResourceBudgetExceeded", "errorCode")
                 ]
             }
+        },
+        ["InputProducts_GetPaged"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InputProductsController),
+            ActionMethodName = nameof(InputProductsController.GetPagedAsync),
+            OperationId = "InputProducts_GetPaged",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Common.PageNumber.OutOfRange", "validationErrorItem"),
+                    ("Common.PageSize.OutOfRange", "validationErrorItem"),
+                    ("Common.SearchTerm.TooLong", "validationErrorItem"),
+                    ("InputProduct.Category.TooLong", "validationErrorItem"),
+                    ("InputProduct.Status.InvalidValue", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ]
+            }
+        },
+        ["InputProducts_GetById"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InputProductsController),
+            ActionMethodName = nameof(InputProductsController.GetByIdAsync),
+            OperationId = "InputProducts_GetById",
+            HasRequestBody = false,
+            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("InputProduct.Id.Required", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("InputProduct.NotFound", "errorCode")
+                ]
+            }
+        },
+        ["InputProducts_Create"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InputProductsController),
+            ActionMethodName = nameof(InputProductsController.CreateAsync),
+            OperationId = "InputProducts_Create",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-unique-constraint", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("InputProduct.ProductName.Required", "validationErrorItem"),
+                    ("InputProduct.ProductName.TooLong", "validationErrorItem"),
+                    ("InputProduct.Category.Required", "validationErrorItem"),
+                    ("InputProduct.Category.TooLong", "validationErrorItem"),
+                    ("InputProduct.PurchasePackage.Required", "validationErrorItem"),
+                    ("InputProduct.PurchasePackage.TooLong", "validationErrorItem"),
+                    ("InputProduct.Brand.TooLong", "validationErrorItem"),
+                    ("InputProduct.Manufacturer.TooLong", "validationErrorItem"),
+                    ("InputProduct.ActiveIngredient.TooLong", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.UniqueConstraintViolation", "errorCode"),
+                    ("InputProduct.NameAlreadyExists", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ]
+            }
+        },
+        ["InputProducts_Update"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InputProductsController),
+            ActionMethodName = nameof(InputProductsController.UpdateAsync),
+            OperationId = "InputProducts_Update",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-uow-unique-constraint", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("InputProduct.Id.Required", "validationErrorItem"),
+                    ("InputProduct.RowVersion.Required", "validationErrorItem"),
+                    ("InputProduct.RowVersion.InvalidFormat", "validationErrorItem"),
+                    ("InputProduct.ProductName.Required", "validationErrorItem"),
+                    ("InputProduct.ProductName.TooLong", "validationErrorItem"),
+                    ("InputProduct.Category.Required", "validationErrorItem"),
+                    ("InputProduct.Category.TooLong", "validationErrorItem"),
+                    ("InputProduct.PurchasePackage.Required", "validationErrorItem"),
+                    ("InputProduct.PurchasePackage.TooLong", "validationErrorItem"),
+                    ("InputProduct.Brand.TooLong", "validationErrorItem"),
+                    ("InputProduct.Manufacturer.TooLong", "validationErrorItem"),
+                    ("InputProduct.ActiveIngredient.TooLong", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("InputProduct.NotFound", "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    ("Common.UniqueConstraintViolation", "errorCode"),
+                    ("InputProduct.NameAlreadyExists", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ]
+            }
+        },
+        ["InputProducts_UpdateStatus"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InputProductsController),
+            ActionMethodName = nameof(InputProductsController.UpdateStatusAsync),
+            OperationId = "InputProducts_UpdateStatus",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("InputProduct.Id.Required", "validationErrorItem"),
+                    ("InputProduct.IsActive.Required", "validationErrorItem"),
+                    ("InputProduct.RowVersion.Required", "validationErrorItem"),
+                    ("InputProduct.RowVersion.InvalidFormat", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("InputProduct.NotFound", "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    ("InputProduct.AlreadyActive", "errorCode"),
+                    ("InputProduct.AlreadyInactive", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ]
+            }
+        },
+        ["InputProducts_Delete"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InputProductsController),
+            ActionMethodName = nameof(InputProductsController.DeleteAsync),
+            OperationId = "InputProducts_Delete",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("InputProduct.Id.Required", "validationErrorItem"),
+                    ("InputProduct.RowVersion.Required", "validationErrorItem"),
+                    ("InputProduct.RowVersion.InvalidFormat", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("InputProduct.NotFound", "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    ("InputProduct.InUse", "errorCode")
+                ]
+            }
         }
     };
 
@@ -2185,7 +2426,7 @@ public class OpenApiErrorMappingIntegrityTests
     {
         var registry = OpenApiErrorMappingRegistry.Instance;
 
-        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(52), "The reviewed oracle must contain exactly 52 operations.");
+        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(58), "The reviewed oracle must contain exactly 58 operations.");
         Assert.That(registry.Mappings, Has.Count.EqualTo(_authoritativeExpectedErrorMatrix.Count),
             "Registry operation count must match the reviewed oracle.");
 
@@ -2249,7 +2490,7 @@ public class OpenApiErrorMappingIntegrityTests
             .Where(x => x.Value.HasRequestBody)
             .ToList();
 
-        Assert.That(bodyOps, Has.Count.EqualTo(31), "Exactly 31 operations must have a request body.");
+        Assert.That(bodyOps, Has.Count.EqualTo(34), "Exactly 34 operations must have a request body.");
 
         foreach (var (opId, spec) in bodyOps)
         {

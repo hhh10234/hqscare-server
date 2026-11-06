@@ -31,8 +31,11 @@ public class OpenApiContractIntegrationTests
         ["put /api/users/{id}/status"] = "Users_UpdateStatus",
         ["post /api/plants/{id}/status-changes"] = "Plants_ChangeStatus",
         ["post /api/plants/positions/{positionId}/replacements"] = "Plants_Replace",
+        ["get /api/plants/{id}"] = "Plants_GetById",
+        ["get /api/plants/positions/{positionId}/history"] = "Plants_GetPositionHistory",
         ["post /api/orchards/{orchardId}/plants/registrations"] = "Plants_RegisterPlants",
         ["get /api/orchardmap"] = "OrchardMap_GetMap",
+        ["get /api/orchardmap/search"] = "OrchardMap_Search",
         ["get /api/orchards/{orchardId}/boundary"] = "Orchards_GetBoundary",
         ["post /api/orchards/{orchardId}/boundary"] = "Orchards_ConfigureBoundary",
         ["get /api/orchards/{orchardId}/zones"] = "Orchards_GetZones",
@@ -86,15 +89,6 @@ public class OpenApiContractIntegrationTests
 
     private CustomWebApplicationFactory _factory = null!;
     private HttpClient _client = null!;
-
-    static OpenApiContractIntegrationTests()
-    {
-        if (OpenApiContractValidator.ContractMatrix is IDictionary<string, ExpectedOperationContract> matrix)
-        {
-            matrix["get /api/orchards/{orchardId}/zones/all"] =
-                new("get", "/api/orchards/{orchardId}/zones/all", false, 200, true);
-        }
-    }
 
     [OneTimeSetUp]
     public void OneTimeSetUp()

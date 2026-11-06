@@ -2619,6 +2619,98 @@ public class OpenApiErrorMappingIntegrityTests
                     ("Common.UnsupportedMediaType", "errorCode")
                 ]
             }
+        },
+        ["OrchardMap_Search"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(OrchardMapController),
+            ActionMethodName = nameof(OrchardMapController.SearchAsync),
+            OperationId = "OrchardMap_Search",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("OrchardMap.SearchTerm.Required", "validationErrorItem"),
+                    ("Common.SearchTerm.TooLong", "validationErrorItem"),
+                    ("OrchardMap.LifecycleStatuses.InvalidValue", "validationErrorItem"),
+                    ("OrchardMap.ObjectTypes.InvalidValue", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFoundForOwner", "errorCode")
+                ]
+            }
+        },
+        ["Plants_GetById"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(PlantsController),
+            ActionMethodName = nameof(PlantsController.GetByIdAsync),
+            OperationId = "Plants_GetById",
+            HasRequestBody = false,
+            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Plant.Id.Required", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("Plant.NotFound", "errorCode")
+                ]
+            }
+        },
+        ["Plants_GetPositionHistory"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(PlantsController),
+            ActionMethodName = nameof(PlantsController.GetPositionHistoryAsync),
+            OperationId = "Plants_GetPositionHistory",
+            HasRequestBody = false,
+            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Plant.PlantPositionId.Required", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("PlantPosition.NotFound", "errorCode")
+                ]
+            }
         }
     };
 
@@ -2637,7 +2729,7 @@ public class OpenApiErrorMappingIntegrityTests
     {
         var registry = OpenApiErrorMappingRegistry.Instance;
 
-        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(65), "The reviewed oracle must contain exactly 65 operations.");
+        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(68), "The reviewed oracle must contain exactly 68 operations.");
         Assert.That(registry.Mappings, Has.Count.EqualTo(_authoritativeExpectedErrorMatrix.Count),
             "Registry operation count must match the reviewed oracle.");
 

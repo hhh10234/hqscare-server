@@ -5130,6 +5130,209 @@
         ]
       }
     },
+    "/api/orchardmap/search": {
+      "get": {
+        "tags": [
+          "OrchardMap"
+        ],
+        "operationId": "OrchardMap_Search",
+        "parameters": [
+          {
+            "name": "SearchTerm",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ZoneId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "RowId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "VarietyId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "LifecycleStatuses",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/PlantLifecycleStatus"
+              }
+            }
+          },
+          {
+            "name": "ObjectTypes",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/OrchardObjectType"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapSearchResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.SearchTerm.TooLong` (location: `validationErrorItem`): Search term must not exceed 100 characters. Conditions: Query parameter searchTerm exceeds the maximum length of 100 characters.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `OrchardMap.LifecycleStatuses.InvalidValue` (location: `validationErrorItem`): Plant lifecycle status is not a supported value. Conditions: A lifecycleStatuses item is not one of Active, Dead, Removed, Ended.\n- `OrchardMap.ObjectTypes.InvalidValue` (location: `validationErrorItem`): Orchard object type is not a supported value. Conditions: An objectTypes item is not one of Zone, Row, Position, Plant.\n- `OrchardMap.SearchTerm.Required` (location: `validationErrorItem`): A search term or at least one search criterion is required. Conditions: searchTerm is empty or whitespace and zoneId, rowId, varietyId and lifecycleStatuses are all absent.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.SearchTerm.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Query parameter searchTerm exceeds the maximum length of 100 characters."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "OrchardMap.LifecycleStatuses.InvalidValue",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "A lifecycleStatuses item is not one of Active, Dead, Removed, Ended."
+              },
+              {
+                "code": "OrchardMap.ObjectTypes.InvalidValue",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "An objectTypes item is not one of Zone, Row, Position, Plant."
+              },
+              {
+                "code": "OrchardMap.SearchTerm.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "searchTerm is empty or whitespace and zoneId, rowId, varietyId and lifecycleStatuses are all absent."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-query",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `MemberOrchard.NotFoundForOwner` (location: `errorCode`): No member orchard is assigned to the current owner. Conditions: The authenticated Orchard Owner has no member orchard assigned.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "MemberOrchard.NotFoundForOwner",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The authenticated Orchard Owner has no member orchard assigned."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/orchards/{orchardId}/boundary": {
       "get": {
         "tags": [
@@ -9051,6 +9254,266 @@
             "x-applied-profiles": [
               "common-content-negotiation"
             ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/plants/{id}": {
+      "get": {
+        "tags": [
+          "Plants"
+        ],
+        "operationId": "Plants_GetById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlantDetailDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `Plant.Id.Required` (location: `validationErrorItem`): Plant identifier is required. Conditions: Plant ID route parameter is empty (Guid.Empty).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "Plant.Id.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Plant ID route parameter is empty (Guid.Empty)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `Plant.NotFound` (location: `errorCode`): The plant was not found. Conditions: The plant does not exist or does not belong to the authenticated owner's orchard.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Plant.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The plant does not exist or does not belong to the authenticated owner's orchard."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/plants/positions/{positionId}/history": {
+      "get": {
+        "tags": [
+          "Plants"
+        ],
+        "operationId": "Plants_GetPositionHistory",
+        "parameters": [
+          {
+            "name": "positionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlantPositionHistoryDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `Plant.PlantPositionId.Required` (location: `validationErrorItem`): Plant position identifier is required. Conditions: Plant position ID route parameter is empty (Guid.Empty).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "Plant.PlantPositionId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Plant position ID route parameter is empty (Guid.Empty)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `PlantPosition.NotFound` (location: `errorCode`): The plant position was not found. Conditions: The plant position does not exist or does not belong to the authenticated owner's orchard.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "PlantPosition.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The plant position does not exist or does not belong to the authenticated owner's orchard."
+              }
+            ],
+            "x-applied-profiles": [ ]
           }
         },
         "security": [
@@ -13223,6 +13686,29 @@
           }
         }
       },
+      "CareTaskStatus": {
+        "enum": [
+          "Scheduled",
+          "InProgress",
+          "Completed",
+          "Verified",
+          "Cancelled"
+        ]
+      },
+      "CareTaskTargetScope": {
+        "enum": [
+          "Zone",
+          "Row",
+          "Plant",
+          "SpecificPlants"
+        ]
+      },
+      "CareTaskType": {
+        "enum": [
+          "RoutineCare",
+          "Corrective"
+        ]
+      },
       "ChangePasswordCommand": {
         "required": [
           "currentPassword",
@@ -14247,6 +14733,13 @@
           }
         }
       },
+      "FindingStatus": {
+        "enum": [
+          "OpenMonitoring",
+          "UnderTreatment",
+          "Resolved"
+        ]
+      },
       "FruitTypeDto": {
         "required": [
           "id",
@@ -14348,6 +14841,12 @@
             }
           }
         }
+      },
+      "InspectionOutcome": {
+        "enum": [
+          "NoAbnormality",
+          "AbnormalityFound"
+        ]
       },
       "LoginCommand": {
         "required": [
@@ -14488,6 +14987,230 @@
           "unresolvedFindingCount": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "MapSearchPlantDto": {
+        "required": [
+          "id",
+          "zoneId",
+          "zoneCode",
+          "rowId",
+          "rowCode",
+          "positionId",
+          "positionCode",
+          "varietyId",
+          "varietyCode",
+          "varietyName",
+          "lifecycleStatus",
+          "plantingDate",
+          "statusEffectiveDate",
+          "location"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "zoneId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "zoneCode": {
+            "type": "string"
+          },
+          "rowId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "rowCode": {
+            "type": "string"
+          },
+          "positionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "positionCode": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "varietyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "varietyCode": {
+            "type": "string"
+          },
+          "varietyName": {
+            "type": "string"
+          },
+          "lifecycleStatus": {
+            "$ref": "#/components/schemas/PlantLifecycleStatus"
+          },
+          "plantingDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "statusEffectiveDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "location": {
+            "$ref": "#/components/schemas/GeoJsonPointDto"
+          }
+        }
+      },
+      "MapSearchPositionDto": {
+        "required": [
+          "id",
+          "zoneId",
+          "zoneCode",
+          "rowId",
+          "rowCode",
+          "positionCode",
+          "location",
+          "currentPlant"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "zoneId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "zoneCode": {
+            "type": "string"
+          },
+          "rowId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "rowCode": {
+            "type": "string"
+          },
+          "positionCode": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "location": {
+            "$ref": "#/components/schemas/GeoJsonPointDto"
+          },
+          "currentPlant": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MapPlantDto"
+              }
+            ]
+          }
+        }
+      },
+      "MapSearchResultDto": {
+        "required": [
+          "hasBoundary",
+          "zones",
+          "rows",
+          "positions",
+          "plants",
+          "truncatedTypes"
+        ],
+        "type": "object",
+        "properties": {
+          "hasBoundary": {
+            "type": "boolean"
+          },
+          "zones": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MapSearchZoneDto"
+            }
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MapSearchRowDto"
+            }
+          },
+          "positions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MapSearchPositionDto"
+            }
+          },
+          "plants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MapSearchPlantDto"
+            }
+          },
+          "truncatedTypes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrchardObjectType"
+            }
+          }
+        }
+      },
+      "MapSearchRowDto": {
+        "required": [
+          "id",
+          "zoneId",
+          "zoneCode",
+          "rowCode",
+          "rowName",
+          "line"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "zoneId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "zoneCode": {
+            "type": "string"
+          },
+          "rowCode": {
+            "type": "string"
+          },
+          "rowName": {
+            "type": "string"
+          },
+          "line": {
+            "$ref": "#/components/schemas/GeoJsonLineStringDto"
+          }
+        }
+      },
+      "MapSearchZoneDto": {
+        "required": [
+          "id",
+          "zoneCode",
+          "zoneName",
+          "polygon"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "zoneCode": {
+            "type": "string"
+          },
+          "zoneName": {
+            "type": "string"
+          },
+          "polygon": {
+            "$ref": "#/components/schemas/GeoJsonPolygonDto"
           }
         }
       },
@@ -14982,6 +15705,14 @@
           "Positions"
         ]
       },
+      "OrchardObjectType": {
+        "enum": [
+          "Zone",
+          "Row",
+          "Position",
+          "Plant"
+        ]
+      },
       "OrchardOperationalDashboardDto": {
         "required": [
           "orchardId",
@@ -15326,6 +16057,144 @@
           }
         }
       },
+      "PlantDetailDto": {
+        "required": [
+          "id",
+          "rowVersion",
+          "location",
+          "varietyId",
+          "varietyCode",
+          "varietyName",
+          "plantingDate",
+          "lifecycleStatus",
+          "isEnded",
+          "statusEffectiveDate",
+          "statusReason",
+          "notes",
+          "replacesPlantId",
+          "statusHistory",
+          "positionHistory",
+          "positionHistoryCount",
+          "linkedHistory"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          },
+          "location": {
+            "$ref": "#/components/schemas/PlantLocationDto"
+          },
+          "varietyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "varietyCode": {
+            "type": "string"
+          },
+          "varietyName": {
+            "type": "string"
+          },
+          "plantingDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "lifecycleStatus": {
+            "$ref": "#/components/schemas/PlantLifecycleStatus"
+          },
+          "isEnded": {
+            "type": "boolean"
+          },
+          "statusEffectiveDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "statusReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "replacesPlantId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "statusHistory": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlantStatusHistoryItemDto"
+            }
+          },
+          "positionHistory": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlantPositionHistoryItemDto"
+            }
+          },
+          "positionHistoryCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "linkedHistory": {
+            "$ref": "#/components/schemas/PlantLinkedHistoryDto"
+          }
+        }
+      },
+      "PlantFindingHistoryItemDto": {
+        "required": [
+          "id",
+          "recordedDate",
+          "status",
+          "description",
+          "resolvedDate",
+          "inspectionResultId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "recordedDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "status": {
+            "$ref": "#/components/schemas/FindingStatus"
+          },
+          "description": {
+            "type": "string"
+          },
+          "resolvedDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "inspectionResultId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
       "PlantingRowDto": {
         "type": "object",
         "properties": {
@@ -15351,6 +16220,34 @@
           }
         }
       },
+      "PlantInspectionHistoryItemDto": {
+        "required": [
+          "id",
+          "inspectionDate",
+          "result",
+          "notes"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "inspectionDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "result": {
+            "$ref": "#/components/schemas/InspectionOutcome"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "PlantLifecycleStatus": {
         "enum": [
           "Active",
@@ -15358,6 +16255,112 @@
           "Removed",
           "Ended"
         ]
+      },
+      "PlantLinkedHistoryDto": {
+        "required": [
+          "careTasks",
+          "careTaskCount",
+          "correctiveTasks",
+          "correctiveTaskCount",
+          "inspections",
+          "inspectionCount",
+          "findings",
+          "findingCount",
+          "harvestHistoryAvailable"
+        ],
+        "type": "object",
+        "properties": {
+          "careTasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlantTaskHistoryItemDto"
+            }
+          },
+          "careTaskCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "correctiveTasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlantTaskHistoryItemDto"
+            }
+          },
+          "correctiveTaskCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "inspections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlantInspectionHistoryItemDto"
+            }
+          },
+          "inspectionCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlantFindingHistoryItemDto"
+            }
+          },
+          "findingCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "harvestHistoryAvailable": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PlantLocationDto": {
+        "required": [
+          "positionId",
+          "positionCode",
+          "rowId",
+          "rowCode",
+          "rowName",
+          "zoneId",
+          "zoneCode",
+          "zoneName",
+          "location"
+        ],
+        "type": "object",
+        "properties": {
+          "positionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "positionCode": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rowId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "rowCode": {
+            "type": "string"
+          },
+          "rowName": {
+            "type": "string"
+          },
+          "zoneId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "zoneCode": {
+            "type": "string"
+          },
+          "zoneName": {
+            "type": "string"
+          },
+          "location": {
+            "$ref": "#/components/schemas/GeoJsonPointDto"
+          }
+        }
       },
       "PlantPositionBoundingBoxDto": {
         "required": [
@@ -15383,6 +16386,83 @@
           "maxLatitude": {
             "type": "number",
             "format": "double"
+          }
+        }
+      },
+      "PlantPositionHistoryDto": {
+        "required": [
+          "location",
+          "plants",
+          "plantCount"
+        ],
+        "type": "object",
+        "properties": {
+          "location": {
+            "$ref": "#/components/schemas/PlantLocationDto"
+          },
+          "plants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlantPositionHistoryItemDto"
+            }
+          },
+          "plantCount": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "PlantPositionHistoryItemDto": {
+        "required": [
+          "plantId",
+          "varietyId",
+          "varietyCode",
+          "varietyName",
+          "plantingDate",
+          "lifecycleStatus",
+          "statusEffectiveDate",
+          "statusReason",
+          "replacesPlantId"
+        ],
+        "type": "object",
+        "properties": {
+          "plantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "varietyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "varietyCode": {
+            "type": "string"
+          },
+          "varietyName": {
+            "type": "string"
+          },
+          "plantingDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "lifecycleStatus": {
+            "$ref": "#/components/schemas/PlantLifecycleStatus"
+          },
+          "statusEffectiveDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "statusReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "replacesPlantId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -15542,6 +16622,89 @@
           },
           "actionTaken": {
             "type": "string"
+          }
+        }
+      },
+      "PlantStatusHistoryItemDto": {
+        "required": [
+          "status",
+          "effectiveDate",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/PlantLifecycleStatus"
+          },
+          "effectiveDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "PlantTaskHistoryItemDto": {
+        "required": [
+          "id",
+          "taskType",
+          "targetScope",
+          "status",
+          "executionDate",
+          "completedAt",
+          "verifiedAt",
+          "careType",
+          "findingId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "taskType": {
+            "$ref": "#/components/schemas/CareTaskType"
+          },
+          "targetScope": {
+            "$ref": "#/components/schemas/CareTaskTargetScope"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CareTaskStatus"
+          },
+          "executionDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "completedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "verifiedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "careType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "findingId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -20973,6 +22136,33 @@
         "description": "Maximum latitude is out of range.",
         "conditions": "maxLatitude is outside -90 to 90 or is not greater than minLatitude.",
         "distinctions": "Field-level validation error for the orchard map query (UC-041)."
+      },
+      "OrchardMap.SearchTerm.Required": {
+        "code": "OrchardMap.SearchTerm.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "A search term or at least one search criterion is required.",
+        "conditions": "searchTerm is empty or whitespace and zoneId, rowId, varietyId and lifecycleStatuses are all absent.",
+        "distinctions": "Field-level validation error for the orchard object search query (UC-042)."
+      },
+      "OrchardMap.LifecycleStatuses.InvalidValue": {
+        "code": "OrchardMap.LifecycleStatuses.InvalidValue",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Plant lifecycle status is not a supported value.",
+        "conditions": "A lifecycleStatuses item is not one of Active, Dead, Removed, Ended.",
+        "distinctions": "Field-level validation error for the orchard object search query (UC-042)."
+      },
+      "OrchardMap.ObjectTypes.InvalidValue": {
+        "code": "OrchardMap.ObjectTypes.InvalidValue",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Orchard object type is not a supported value.",
+        "conditions": "An objectTypes item is not one of Zone, Row, Position, Plant.",
+        "distinctions": "Field-level validation error for the orchard object search query (UC-042)."
       },
       "PlantingRow.OrchardId.Required": {
         "code": "PlantingRow.OrchardId.Required",

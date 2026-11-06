@@ -84,6 +84,8 @@ public sealed class FakePlantQueries : IPlantQueries
 {
     public Dictionary<Guid, List<PlantOpenTaskDto>> OpenTasksByPlantId { get; } = [];
     public Dictionary<Guid, MasterDataStatus> VarietyStatuses { get; } = [];
+    public Dictionary<(Guid OwnerId, Guid PlantId), PlantDetailDto> Details { get; } = [];
+    public Dictionary<(Guid OwnerId, Guid PositionId), PlantPositionHistoryDto> PositionHistories { get; } = [];
 
     public int CallCount { get; private set; }
 
@@ -101,6 +103,16 @@ public sealed class FakePlantQueries : IPlantQueries
     {
         MasterDataStatus? status = VarietyStatuses.TryGetValue(varietyId, out var value) ? value : null;
         return Task.FromResult(status);
+    }
+
+    public Task<PlantDetailDto?> GetDetailAsync(Guid ownerId, Guid plantId, CancellationToken ct = default)
+    {
+        return Task.FromResult(Details.GetValueOrDefault((ownerId, plantId)));
+    }
+
+    public Task<PlantPositionHistoryDto?> GetPositionHistoryAsync(Guid ownerId, Guid positionId, CancellationToken ct = default)
+    {
+        return Task.FromResult(PositionHistories.GetValueOrDefault((ownerId, positionId)));
     }
 
     public long? CandidatePositionCountResponse { get; set; }

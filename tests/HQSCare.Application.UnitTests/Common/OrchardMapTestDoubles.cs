@@ -12,6 +12,10 @@ public sealed class FakeOrchardMapQueries : IOrchardMapQueries
     public IReadOnlyCollection<OrchardMapLayer>? LastLayers { get; private set; }
     public MapBoundingBox? LastArea { get; private set; }
     public DateOnly? LastToday { get; private set; }
+    public MapSearchItemsDto SearchResult { get; set; } = new([], [], [], [], []);
+    public int SearchCallCount { get; private set; }
+    public Guid? LastSearchOrchardId { get; private set; }
+    public OrchardSearchCriteria? LastSearchCriteria { get; private set; }
 
     public Task<OrchardMapHeaderDto?> GetOrchardByOwnerIdAsync(Guid ownerId, CancellationToken ct = default)
     {
@@ -31,5 +35,13 @@ public sealed class FakeOrchardMapQueries : IOrchardMapQueries
         LastArea = area;
         LastToday = today;
         return Task.FromResult(LayersResult);
+    }
+
+    public Task<MapSearchItemsDto> SearchAsync(Guid orchardId, OrchardSearchCriteria criteria, CancellationToken ct = default)
+    {
+        SearchCallCount++;
+        LastSearchOrchardId = orchardId;
+        LastSearchCriteria = criteria;
+        return Task.FromResult(SearchResult);
     }
 }

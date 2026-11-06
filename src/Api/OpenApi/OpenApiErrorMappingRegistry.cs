@@ -2054,7 +2054,73 @@ public sealed class OpenApiErrorMappingRegistry
                     "The requested operation exceeds the resource budget limit.");
             });
 
-        // 31. Plants_RegisterPlants (UC-037)
+        // 31. OrchardMap_Search (UC-042)
+        ForAction<OrchardMapController>(
+            nameof(OrchardMapController.SearchAsync),
+            expectedOperationId: "OrchardMap_Search",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-query");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    OrchardMapValidationCodes.SearchTermRequired,
+                    CommonValidationCodes.SearchTermTooLong,
+                    OrchardMapValidationCodes.LifecycleStatusesInvalidValue,
+                    OrchardMapValidationCodes.ObjectTypesInvalidValue);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    MemberOrchardErrors.NotFoundForOwner.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The authenticated Orchard Owner has no member orchard assigned.");
+            });
+
+        // 32. Plants_GetById (UC-043)
+        ForAction<PlantsController>(
+            nameof(PlantsController.GetByIdAsync),
+            expectedOperationId: "Plants_GetById",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest,
+                    PlantValidationCodes.IdRequired,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    "Plant ID route parameter is empty (Guid.Empty).");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    PlantErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The plant does not exist or does not belong to the authenticated owner's orchard.");
+            });
+
+        // 33. Plants_GetPositionHistory (UC-043)
+        ForAction<PlantsController>(
+            nameof(PlantsController.GetPositionHistoryAsync),
+            expectedOperationId: "Plants_GetPositionHistory",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest,
+                    PlantValidationCodes.PlantPositionIdRequired,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    "Plant position ID route parameter is empty (Guid.Empty).");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    PlantPositionErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The plant position does not exist or does not belong to the authenticated owner's orchard.");
+            });
+
+        // Plants_RegisterPlants (UC-037)
         ForAction<PlantsController>(
             nameof(PlantsController.RegisterPlantsAsync),
             expectedOperationId: "Plants_RegisterPlants",

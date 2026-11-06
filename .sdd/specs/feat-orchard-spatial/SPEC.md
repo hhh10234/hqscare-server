@@ -1345,7 +1345,7 @@ Chỉ map SQL2601/2627 khi message chứa **exact quoted** `'UQ_Plants_ActivePla
 
 ### 14.7 Acceptance criteria và verification gates
 
-Navigator 2026-11-06 nghiệm thu kỹ thuật AC37-01..07: source review độc lập, Domain493/Application824/Architecture237, UC03728x2 + lifecycle regression39x2; changed-source coverage89.51%line/93.67%branch. AC37-08 còn chờ immutable sourcecommit/publication cùngfeaturePR; chưa taskDONE/merge/deploy/FE-sync. Hồ sơ nghiệm thu local của Navigator giữ riêng, không đưa raw logs lên GitHub.
+Navigator 2026-11-06 nghiệm thu kỹ thuật AC37-01..07: source review độc lập, Domain493/Application824/Architecture237, UC03728x2 + lifecycle regression39x2; changed-source coverage89.51%line/93.67%branch. AC37-08 sau đó được chốt bằng immutable sourcecommit/publication metadata ghi dưới đây; publication chỉ hiệu lực sau merge. Chưa claim deploy/FE-sync. Hồ sơ nghiệm thu local của Navigator giữ riêng, không đưa raw logs lên GitHub.
 
 - [x] AC37-01 Auth401/role403, actorJWT, missing/foreign404, hierarchyselectedđaRow/AllEmpty; inactive409 theo shared errors, không occupancy/count/token leak.
 - [x] AC37-02 Omitted/null plantingdate, defaultstatusActive,4definedstatuses, Activeeffective/reason, nonActivedate/reason, varietyexists/active, normalizednotes và toàn bộ validation rules được kiểm thực tế.
@@ -1354,7 +1354,9 @@ Navigator 2026-11-06 nghiệm thu kỹ thuật AC37-01..07: source review độc
 - [x] AC37-05 Scalar long trướcprojection,500accept/501reject cảmodes, count<=500→probe501driftreject, nohistoryfullhydrate, emptyrow/allActiveerrorbounded, khôngtruncate/SLAclaim.
 - [x] AC37-06 CooperativeActive/nonActiveoutcomes, physicaluniqueindexmapping positive/negativeindex/entity, atomicrollbackPlant+ChangeHistory, giữfallback/oldmappings.
 - [x] AC37-07 Newbusinesslogic>=80%line vàbranch từcoverage thật; Domain/Application/Architecture và API integration assigned suites xanh, build0warning0error; noassertionweakening/retry/suppression.
-- [ ] AC37-08 Runtime MVCtypedProblemDetails/responsemetadata và generatedOpenAPI/changelogconsistent; realsourcecommit/rawschemahash/publication trongcùngfeaturePR, bàn giaoFE phânbiệtDRAFT/official.
+- [x] AC37-08 Runtime MVCtypedProblemDetails/responsemetadata và generatedOpenAPI/changelogconsistent; realsourcecommit/rawschemahash/publication trongcùngfeaturePR, bàn giaoFE phânbiệtDRAFT/official.
+
+Navigator 2026-11-06 chốt nguồn thực `37c32447aea13b51a19f2c00c1a29d7627a311f7`, schema996623bytes/SHA256 `d21bb6029acd190dd360a024b8378eaf4f14c1fa00e20b312f286162fedadd0e`; publication metadata cùng featurePR, chỉ có hiệu lực khi merge vào develop. FE đã được báo verified snapshot chưa official trước merge; không claim FE-sync/deploy/E2E. Mốc nguồn này hoàn tất acceptance contract; task/issue completion vẫn cần merge/checks thật.
 
 Tests cần đọc assertions/output thực, không lấy tên test làm bằng chứng. Build/test qua exactcanonicalrunner tuần tự, freshlogs; không start/stopSQLRedis/APIservices, không readssecrets, không đụng runtimeFE. APIintegration chỉ DBtest riêng theofactory khi slotđộcquyền đãđiềuphối, không parallelagent/Navigator. OpenAPI dùng phương thức generation đãkiểmnguồn, không bật runtimecùngcổngFE. Logđỏ giữnguyên; failure báoblocker, không rerununchangedwholeAPI đểlàmxanh.
 

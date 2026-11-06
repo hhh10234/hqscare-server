@@ -16,6 +16,11 @@
 
 ### 2026-11-06 — Issue #29: Register Plants to PlantPositions (UC-037)
 
+> **PUBLICATION STATUS:** Contract snapshot accepted by Backend Navigator. Publication takes effect when the feature PR containing this source commit and metadata is merged into `develop`; this does not certify deployment, FE synchronization, or E2E behavior.
+> **Source Commit:** [`37c32447aea13b51a19f2c00c1a29d7627a311f7`](https://github.com/hhh10234/hqscare-server/commit/37c32447aea13b51a19f2c00c1a29d7627a311f7), based on `develop` commit `a7ad3edba4ccc0df4398515ce42083ad9e36773b`.
+> **Schema (`src/Api/openapi.json`):** 996623 raw bytes, SHA-256 `d21bb6029acd190dd360a024b8378eaf4f14c1fa00e20b312f286162fedadd0e`; [immutable schema](https://github.com/hhh10234/hqscare-server/blob/37c32447aea13b51a19f2c00c1a29d7627a311f7/src/Api/openapi.json), [raw schema](https://raw.githubusercontent.com/hhh10234/hqscare-server/37c32447aea13b51a19f2c00c1a29d7627a311f7/src/Api/openapi.json). Adds `Plants_RegisterPlants`; existing operations and schemas remain unchanged.
+> **Verification:** Domain 493, Application 824, Architecture 237 passed; UC-037 API/SQL fixture 28 passed twice; existing lifecycle/stale-request regression 39 passed twice. Build: zero warnings/errors. Changed-source coverage: 708/791 lines (89.51%), at least 148/158 branches (93.67%, conservative merge). Initial failing test/build attempts were retained and corrected; no claim that the entire API suite, FE, deployment or E2E was verified.
+
 - ➕ **ADDED** Bổ sung endpoint đăng ký cây trồng vào các vị trí cây trong vườn: **`POST /api/orchards/{orchardId}/plants/registrations`** (`Plants_RegisterPlants`):
   - **Quyền truy cập:** `Authorize(Roles = Roles.OrchardOwner)`. Chỉ chủ sở hữu vườn được phép thực hiện; vườn không tồn tại hoặc không thuộc quyền sở hữu trả `404 Not Found` (`MemberOrchard.NotFound`).
   - **Cơ chế khóa phân tán:** Thực thi dưới `ISpatialCommand` sử dụng `sp_getapplock` độc quyền trên tài nguyên `Orchard_Spatial_{orchardId:N}` với thời gian chờ nhận khóa tối đa 5000ms (lock acquisition timeout, không phải transaction deadline), đảm bảo tính tuần tự hoá cho các command hợp tác cùng tham gia khóa trong phạm vi vườn. Các thao tác cập nhật độc lập không triển khai `ISpatialCommand` không tham gia khóa này mà dựa trên kiểm tra trạng thái và chỉ mục duy nhất của cơ sở dữ liệu.

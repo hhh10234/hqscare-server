@@ -1,5 +1,6 @@
 using HQSCare.Api.Controllers;
 using HQSCare.Application.Common.Validation;
+using HQSCare.Application.Features.Plants.Commands.RegisterPlants;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Errors;
 
@@ -2051,6 +2052,69 @@ public sealed class OpenApiErrorMappingRegistry
                     PlantPositionErrors.ResourceBudgetExceeded.Code,
                     ErrorPayloadLocation.ErrorCode,
                     "The requested operation exceeds the resource budget limit.");
+            });
+
+        // 31. Plants_RegisterPlants (UC-037)
+        ForAction<PlantsController>(
+            nameof(PlantsController.RegisterPlantsAsync),
+            expectedOperationId: "Plants_RegisterPlants",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    RegisterPlantsValidationCodes.OrchardIdRequired,
+                    RegisterPlantsValidationCodes.ModeRequired,
+                    RegisterPlantsValidationCodes.PositionIdsRequired,
+                    RegisterPlantsValidationCodes.PositionIdsEmpty,
+                    RegisterPlantsValidationCodes.PositionIdsOutOfRange,
+                    RegisterPlantsValidationCodes.PositionIdsDuplicate,
+                    RegisterPlantsValidationCodes.PositionIdsInvalidElement,
+                    RegisterPlantsValidationCodes.PositionIdsNotAllowed,
+                    RegisterPlantsValidationCodes.ZoneIdRequired,
+                    RegisterPlantsValidationCodes.ZoneIdNotAllowed,
+                    RegisterPlantsValidationCodes.RowIdRequired,
+                    RegisterPlantsValidationCodes.RowIdNotAllowed,
+                    PlantValidationCodes.VarietyIdRequired,
+                    PlantValidationCodes.PlantingDateRequired,
+                    RegisterPlantsValidationCodes.PlantingDateInFuture,
+                    RegisterPlantsValidationCodes.InitialStatusInvalidValue,
+                    RegisterPlantsValidationCodes.StatusEffectiveDateRequired,
+                    RegisterPlantsValidationCodes.StatusEffectiveDateMismatchWithPlantingDate,
+                    RegisterPlantsValidationCodes.StatusEffectiveDateBeforePlantingDate,
+                    RegisterPlantsValidationCodes.StatusEffectiveDateInFuture,
+                    RegisterPlantsValidationCodes.StatusReasonRequired,
+                    RegisterPlantsValidationCodes.StatusReasonNotAllowed,
+                    PlantValidationCodes.ReasonTooLong,
+                    RegisterPlantsValidationCodes.NotesTooLong,
+                    RegisterPlantsValidationCodes.ConfirmationSnapshotTokenRequired,
+                    RegisterPlantsValidationCodes.ConfirmationSnapshotTokenInvalid,
+                    RegisterPlantsValidationCodes.ConfirmationSnapshotTokenNotAllowed,
+                    RegisterPlantsValidationCodes.ConfirmationNotAllowedForEmptyMode);
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ErrorCode,
+                    PlantErrors.BatchSizeExceededCode,
+                    PlantErrors.RowHasNoPositionsCode);
+                mapping.AddOperationErrors(
+                    StatusCodes.Status404NotFound, ErrorPayloadLocation.ErrorCode,
+                    MemberOrchardErrors.NotFoundCode,
+                    PlantingRowErrors.NotFoundCode,
+                    PlantPositionErrors.NotFoundCode,
+                    VarietyErrors.NotFoundCode);
+                mapping.AddOperationErrors(
+                    StatusCodes.Status409Conflict, ErrorPayloadLocation.ErrorCode,
+                    MemberOrchardErrors.OrchardInactive.Code,
+                    VarietyErrors.Inactive.Code,
+                    PlantErrors.PositionRequiresReplacementCode,
+                    PlantErrors.AllPositionsOccupiedCode,
+                    PlantErrors.OccupiedPositionsConfirmationRequiredCode,
+                    PlantErrors.StaleConfirmationSnapshotCode,
+                    PlantErrors.ActivePlantAlreadyExistsAtPositionCode);
             });
     }
 

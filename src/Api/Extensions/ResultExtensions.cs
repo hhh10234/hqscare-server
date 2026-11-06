@@ -83,6 +83,35 @@ public static class ResultExtensions
             problem.Extensions["openTaskCount"] = openTasksError.OpenTaskCount;
             problem.Extensions["openTasksVersion"] = openTasksError.OpenTasksVersion;
         }
+        else if (error is OccupiedPositionsConfirmationRequiredError confirmationRequiredError)
+        {
+            problem.Extensions["occupiedPositionIds"] = confirmationRequiredError.OccupiedPositionIds;
+            problem.Extensions["occupiedCount"] = confirmationRequiredError.OccupiedCount;
+            problem.Extensions["remainingEmptyCount"] = confirmationRequiredError.RemainingEmptyCount;
+            problem.Extensions["confirmationSnapshotToken"] = confirmationRequiredError.ConfirmationSnapshotToken;
+        }
+        else if (error is PositionRequiresReplacementError replacementError)
+        {
+            problem.Extensions["requiresReplacementPositionIds"] = replacementError.RequiresReplacementPositionIds;
+        }
+        else if (error is AllPositionsOccupiedError allOccupiedError)
+        {
+            if (allOccupiedError.RowId.HasValue)
+            {
+                problem.Extensions["rowId"] = allOccupiedError.RowId.Value;
+            }
+
+            if (allOccupiedError.OccupiedPositionIds is not null)
+            {
+                problem.Extensions["occupiedPositionIds"] = allOccupiedError.OccupiedPositionIds;
+            }
+
+            problem.Extensions["occupiedCount"] = allOccupiedError.OccupiedCount;
+        }
+        else if (error is StaleConfirmationSnapshotError staleSnapshotError)
+        {
+            problem.Extensions["staleSnapshotReason"] = staleSnapshotError.StaleSnapshotReason;
+        }
         else if (error.Type == ErrorType.Validation)
         {
             problem.Extensions["errors"] = new Dictionary<string, string[]>

@@ -9060,6 +9060,441 @@
         ]
       }
     },
+    "/api/orchards/{orchardId}/plants/registrations": {
+      "post": {
+        "tags": [
+          "Plants"
+        ],
+        "operationId": "Plants_RegisterPlants",
+        "parameters": [
+          {
+            "name": "orchardId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterPlantsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterPlantsResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `Plant.BatchSizeExceeded` (location: `errorCode`): Registration batch size exceeds the maximum limit. Conditions: The number of positions targeted by the registration exceeds 500.\n- `Plant.Confirmation.NotAllowedForEmptyMode` (location: `validationErrorItem`): Confirmation is not applicable for AllEmptyInRow mode. Conditions: ConfirmRemaining is true when mode is AllEmptyInRow.\n- `Plant.ConfirmationSnapshotToken.Invalid` (location: `validationErrorItem`): Confirmation snapshot token format is invalid. Conditions: Token is not a 43-character unpadded Base64Url SHA-256 digest.\n- `Plant.ConfirmationSnapshotToken.NotAllowed` (location: `validationErrorItem`): Confirmation snapshot token is not allowed when not confirming. Conditions: ConfirmationSnapshotToken is provided when ConfirmRemaining is false.\n- `Plant.ConfirmationSnapshotToken.Required` (location: `validationErrorItem`): Confirmation snapshot token is required when confirming remaining positions. Conditions: ConfirmationSnapshotToken is null or whitespace when ConfirmRemaining is true.\n- `Plant.InitialStatus.InvalidValue` (location: `validationErrorItem`): Initial lifecycle status is invalid. Conditions: InitialStatus is not a valid PlantLifecycleStatus enum value.\n- `Plant.Mode.Required` (location: `validationErrorItem`): Registration mode is required. Conditions: Mode is missing, undefined, or not SelectedPositions/AllEmptyInRow.\n- `Plant.Notes.TooLong` (location: `validationErrorItem`): Notes must not exceed 500 characters. Conditions: Notes string length exceeds 500 characters.\n- `Plant.OrchardId.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: Orchard ID route value is missing or empty GUID.\n- `Plant.PlantingDate.InFuture` (location: `validationErrorItem`): Planting date cannot be in the future. Conditions: PlantingDate is after today in Vietnam time.\n- `Plant.PlantingDate.Required` (location: `validationErrorItem`): Planting date is required. Conditions: Planting date field is missing or null.\n- `Plant.PositionIds.Duplicate` (location: `validationErrorItem`): Position IDs list contains duplicate values. Conditions: PositionIds contains two or more identical GUIDs.\n- `Plant.PositionIds.Empty` (location: `validationErrorItem`): Position IDs list cannot be empty. Conditions: PositionIds contains 0 elements.\n- `Plant.PositionIds.InvalidElement` (location: `validationErrorItem`): Position ID element cannot be empty GUID. Conditions: One or more elements in PositionIds is Guid.Empty.\n- `Plant.PositionIds.NotAllowed` (location: `validationErrorItem`): Position IDs are not allowed in AllEmptyInRow mode. Conditions: PositionIds is non-null when mode is AllEmptyInRow.\n- `Plant.PositionIds.OutOfRange` (location: `validationErrorItem`): Position IDs count must not exceed 500. Conditions: PositionIds contains more than 500 elements.\n- `Plant.PositionIds.Required` (location: `validationErrorItem`): Position IDs are required for SelectedPositions mode. Conditions: PositionIds field is null in SelectedPositions mode.\n- `Plant.Reason.TooLong` (location: `validationErrorItem`): Status change reason must not exceed 500 characters. Conditions: Reason string length exceeds 500 characters.\n- `Plant.RowHasNoPositions` (location: `errorCode`): The planting row has no physical plant positions. Conditions: AllEmptyInRow mode was requested on a planting row with zero total plant positions.\n- `Plant.RowId.NotAllowed` (location: `validationErrorItem`): Row identifier is not allowed in SelectedPositions mode. Conditions: RowId is non-null when mode is SelectedPositions.\n- `Plant.RowId.Required` (location: `validationErrorItem`): Row identifier is required in AllEmptyInRow mode. Conditions: RowId is missing or empty GUID in AllEmptyInRow mode.\n- `Plant.StatusEffectiveDate.BeforePlantingDate` (location: `validationErrorItem`): Status effective date cannot be earlier than planting date. Conditions: StatusEffectiveDate precedes plantingDate for non-active plant.\n- `Plant.StatusEffectiveDate.InFuture` (location: `validationErrorItem`): Status effective date cannot be in the future. Conditions: StatusEffectiveDate is after today in Vietnam time.\n- `Plant.StatusEffectiveDate.MismatchWithPlantingDate` (location: `validationErrorItem`): Status effective date must match planting date for active plants. Conditions: StatusEffectiveDate does not equal plantingDate for active plant.\n- `Plant.StatusEffectiveDate.Required` (location: `validationErrorItem`): Status effective date is required for non-active plants. Conditions: StatusEffectiveDate is null when InitialStatus is non-active.\n- `Plant.StatusReason.NotAllowed` (location: `validationErrorItem`): Status reason is not allowed for active plants. Conditions: StatusReason is provided and non-blank when initial status is active.\n- `Plant.StatusReason.Required` (location: `validationErrorItem`): Status reason is required for non-active plants. Conditions: StatusReason is missing or whitespace when initial status is non-active.\n- `Plant.VarietyId.Required` (location: `validationErrorItem`): Variety identifier is required. Conditions: Variety ID field is missing or empty GUID.\n- `Plant.ZoneId.NotAllowed` (location: `validationErrorItem`): Zone identifier is not allowed in SelectedPositions mode. Conditions: ZoneId is non-null when mode is SelectedPositions.\n- `Plant.ZoneId.Required` (location: `validationErrorItem`): Zone identifier is required in AllEmptyInRow mode. Conditions: ZoneId is missing or empty GUID in AllEmptyInRow mode.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.InvalidJsonFormat",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body cannot be parsed as valid JSON."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "Plant.BatchSizeExceeded",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The number of positions targeted by the registration exceeds 500."
+              },
+              {
+                "code": "Plant.Confirmation.NotAllowedForEmptyMode",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "ConfirmRemaining is true when mode is AllEmptyInRow."
+              },
+              {
+                "code": "Plant.ConfirmationSnapshotToken.Invalid",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Token is not a 43-character unpadded Base64Url SHA-256 digest."
+              },
+              {
+                "code": "Plant.ConfirmationSnapshotToken.NotAllowed",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "ConfirmationSnapshotToken is provided when ConfirmRemaining is false."
+              },
+              {
+                "code": "Plant.ConfirmationSnapshotToken.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "ConfirmationSnapshotToken is null or whitespace when ConfirmRemaining is true."
+              },
+              {
+                "code": "Plant.InitialStatus.InvalidValue",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "InitialStatus is not a valid PlantLifecycleStatus enum value."
+              },
+              {
+                "code": "Plant.Mode.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Mode is missing, undefined, or not SelectedPositions/AllEmptyInRow."
+              },
+              {
+                "code": "Plant.Notes.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Notes string length exceeds 500 characters."
+              },
+              {
+                "code": "Plant.OrchardId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Orchard ID route value is missing or empty GUID."
+              },
+              {
+                "code": "Plant.PlantingDate.InFuture",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "PlantingDate is after today in Vietnam time."
+              },
+              {
+                "code": "Plant.PlantingDate.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Planting date field is missing or null."
+              },
+              {
+                "code": "Plant.PositionIds.Duplicate",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "PositionIds contains two or more identical GUIDs."
+              },
+              {
+                "code": "Plant.PositionIds.Empty",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "PositionIds contains 0 elements."
+              },
+              {
+                "code": "Plant.PositionIds.InvalidElement",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "One or more elements in PositionIds is Guid.Empty."
+              },
+              {
+                "code": "Plant.PositionIds.NotAllowed",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "PositionIds is non-null when mode is AllEmptyInRow."
+              },
+              {
+                "code": "Plant.PositionIds.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "PositionIds contains more than 500 elements."
+              },
+              {
+                "code": "Plant.PositionIds.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "PositionIds field is null in SelectedPositions mode."
+              },
+              {
+                "code": "Plant.Reason.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Reason string length exceeds 500 characters."
+              },
+              {
+                "code": "Plant.RowHasNoPositions",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "AllEmptyInRow mode was requested on a planting row with zero total plant positions."
+              },
+              {
+                "code": "Plant.RowId.NotAllowed",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "RowId is non-null when mode is SelectedPositions."
+              },
+              {
+                "code": "Plant.RowId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "RowId is missing or empty GUID in AllEmptyInRow mode."
+              },
+              {
+                "code": "Plant.StatusEffectiveDate.BeforePlantingDate",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "StatusEffectiveDate precedes plantingDate for non-active plant."
+              },
+              {
+                "code": "Plant.StatusEffectiveDate.InFuture",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "StatusEffectiveDate is after today in Vietnam time."
+              },
+              {
+                "code": "Plant.StatusEffectiveDate.MismatchWithPlantingDate",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "StatusEffectiveDate does not equal plantingDate for active plant."
+              },
+              {
+                "code": "Plant.StatusEffectiveDate.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "StatusEffectiveDate is null when InitialStatus is non-active."
+              },
+              {
+                "code": "Plant.StatusReason.NotAllowed",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "StatusReason is provided and non-blank when initial status is active."
+              },
+              {
+                "code": "Plant.StatusReason.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "StatusReason is missing or whitespace when initial status is non-active."
+              },
+              {
+                "code": "Plant.VarietyId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Variety ID field is missing or empty GUID."
+              },
+              {
+                "code": "Plant.ZoneId.NotAllowed",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "ZoneId is non-null when mode is SelectedPositions."
+              },
+              {
+                "code": "Plant.ZoneId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "ZoneId is missing or empty GUID in AllEmptyInRow mode."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-body",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `MemberOrchard.NotFound` (location: `errorCode`): The member orchard was not found. Conditions: The requested orchard ID does not exist in the database.\n- `PlantPosition.NotFound` (location: `errorCode`): The plant position was not found. Conditions: The requested plant position ID does not exist in the database.\n- `PlantingRow.NotFound` (location: `errorCode`): The planting row was not found. Conditions: The requested planting row ID does not exist in the database.\n- `Variety.NotFound` (location: `errorCode`): The variety was not found. Conditions: The requested variety ID does not exist in the database.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "MemberOrchard.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested orchard ID does not exist in the database."
+              },
+              {
+                "code": "PlantPosition.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested plant position ID does not exist in the database."
+              },
+              {
+                "code": "PlantingRow.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested planting row ID does not exist in the database."
+              },
+              {
+                "code": "Variety.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested variety ID does not exist in the database."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `MemberOrchard.OrchardInactive` (location: `errorCode`): The member orchard is inactive. Conditions: The orchard owning the target record has Status = Inactive.\n- `Plant.ActivePlantAlreadyExistsAtPosition` (location: `errorCode`): An active plant already exists at this plant position. Conditions: Attempting to create an active plant at a position where an active plant is already present.\n- `Plant.AllPositionsOccupied` (location: `errorCode`): All requested plant positions are already occupied by active plants. Conditions: Every position targeted by the registration request already has an active plant.\n- `Plant.OccupiedPositionsConfirmationRequired` (location: `errorCode`): Some plant positions are already occupied; confirmation is required. Conditions: A subset of the selected positions has active plants and confirmation token was not provided.\n- `Plant.PositionRequiresReplacement` (location: `errorCode`): One or more plant positions previously had plants and require replacement. Conditions: Registering plants on a position that has historical plant records; UC-040 replacement workflow must be used instead.\n- `Plant.StaleConfirmationSnapshot` (location: `errorCode`): Confirmation snapshot is stale or does not match live state. Conditions: The supplied confirmationSnapshotToken does not match the canonical SHA-256 digest of live position states.\n- `Variety.Inactive` (location: `errorCode`): The variety is retired. Conditions: A new plant references a variety whose Status is Inactive.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.ConcurrencyConflict",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              },
+              {
+                "code": "MemberOrchard.OrchardInactive",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The orchard owning the target record has Status = Inactive."
+              },
+              {
+                "code": "Plant.ActivePlantAlreadyExistsAtPosition",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to create an active plant at a position where an active plant is already present."
+              },
+              {
+                "code": "Plant.AllPositionsOccupied",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Every position targeted by the registration request already has an active plant."
+              },
+              {
+                "code": "Plant.OccupiedPositionsConfirmationRequired",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "A subset of the selected positions has active plants and confirmation token was not provided."
+              },
+              {
+                "code": "Plant.PositionRequiresReplacement",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Registering plants on a position that has historical plant records; UC-040 replacement workflow must be used instead."
+              },
+              {
+                "code": "Plant.StaleConfirmationSnapshot",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The supplied confirmationSnapshotToken does not match the canonical SHA-256 digest of live position states."
+              },
+              {
+                "code": "Variety.Inactive",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "A new plant references a variety whose Status is Inactive."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-uow-concurrency"
+            ]
+          },
+          "415": {
+            "description": "Unsupported Media Type. Request body content type not supported.\n\n**Possible Error Codes:**\n- `Common.UnsupportedMediaType` (location: `errorCode`): Request Content-Type is not supported by the endpoint. Conditions: Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.UnsupportedMediaType",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-content-negotiation"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/plants/{id}/status-changes": {
       "post": {
         "tags": [
@@ -15372,6 +15807,139 @@
           }
         }
       },
+      "RegisterPlantsRegistrationMode": {
+        "enum": [
+          "SelectedPositions",
+          "AllEmptyInRow"
+        ]
+      },
+      "RegisterPlantsRequest": {
+        "required": [
+          "mode",
+          "varietyId"
+        ],
+        "type": "object",
+        "properties": {
+          "mode": {
+            "$ref": "#/components/schemas/RegisterPlantsRegistrationMode"
+          },
+          "varietyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "positionIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "zoneId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "rowId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "plantingDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "initialStatus": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PlantLifecycleStatus"
+              }
+            ]
+          },
+          "statusEffectiveDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "statusReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "confirmRemaining": {
+            "type": "boolean",
+            "default": false
+          },
+          "confirmationSnapshotToken": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "RegisterPlantsResponseDto": {
+        "required": [
+          "registeredCount",
+          "registeredPlantIds",
+          "registeredPositionIds",
+          "skippedOccupiedCount",
+          "skippedOccupiedPositionIds"
+        ],
+        "type": "object",
+        "properties": {
+          "registeredCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "registeredPlantIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "registeredPositionIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "skippedOccupiedCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "skippedOccupiedPositionIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
       "ReplacePlantRequest": {
         "required": [
           "currentPlantId",
@@ -18570,6 +19138,78 @@
         "conditions": "currentPlantId differs from the position's active plant, is set while the position has no active plant, or is null while it has one.",
         "distinctions": "UC-040 stale-request guard: the client reloads the position and asks the user again. Distinct from Common.ConcurrencyConflict (two saves racing)."
       },
+      "Plant.PositionRequiresReplacement": {
+        "code": "Plant.PositionRequiresReplacement",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "One or more plant positions previously had plants and require replacement.",
+        "conditions": "Registering plants on a position that has historical plant records; UC-040 replacement workflow must be used instead.",
+        "distinctions": "Protects chronological succession and lifecycle history per GBR-38 and UC-037 Policy 2A."
+      },
+      "Plant.AllPositionsOccupied": {
+        "code": "Plant.AllPositionsOccupied",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "All requested plant positions are already occupied by active plants.",
+        "conditions": "Every position targeted by the registration request already has an active plant.",
+        "distinctions": "Enforces unique active plant per position rule per GBR-37 and UC-037."
+      },
+      "Plant.OccupiedPositionsConfirmationRequired": {
+        "code": "Plant.OccupiedPositionsConfirmationRequired",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "Some plant positions are already occupied; confirmation is required.",
+        "conditions": "A subset of the selected positions has active plants and confirmation token was not provided.",
+        "distinctions": "Requires explicit user confirmation with snapshot token before registering remaining positions (UC-037)."
+      },
+      "Plant.StaleConfirmationSnapshot": {
+        "code": "Plant.StaleConfirmationSnapshot",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "Confirmation snapshot is stale or does not match live state.",
+        "conditions": "The supplied confirmationSnapshotToken does not match the canonical SHA-256 digest of live position states.",
+        "distinctions": "Guards against race conditions and stale writes during registration confirmation (UC-037)."
+      },
+      "Plant.BatchSizeExceeded": {
+        "code": "Plant.BatchSizeExceeded",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Registration batch size exceeds the maximum limit.",
+        "conditions": "The number of positions targeted by the registration exceeds 500.",
+        "distinctions": "Enforces defensive resource cap of 500 positions per request (UC-037 §14.4)."
+      },
+      "Plant.RowHasNoPositions": {
+        "code": "Plant.RowHasNoPositions",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "The planting row has no physical plant positions.",
+        "conditions": "AllEmptyInRow mode was requested on a planting row with zero total plant positions.",
+        "distinctions": "Differentiates empty physical rows from rows where all positions are occupied (UC-037 §14.4)."
+      },
+      "Plant.StatusEffectiveDateMismatchWithPlantingDate": {
+        "code": "Plant.StatusEffectiveDateMismatchWithPlantingDate",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Status effective date must match planting date for active plants.",
+        "conditions": "When registering an active plant, statusEffectiveDate was provided and does not equal plantingDate.",
+        "distinctions": "Enforces date consistency for active plants per GBR-40 and UC-037."
+      },
+      "Plant.StatusReasonNotAllowedForActiveStatus": {
+        "code": "Plant.StatusReasonNotAllowedForActiveStatus",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Status reason is not permitted when registering an active plant.",
+        "conditions": "A non-blank statusReason was supplied for a plant whose initial status is Active.",
+        "distinctions": "Enforces reason restriction per GBR-41 and UC-037."
+      },
       "Plant.NotFound": {
         "code": "Plant.NotFound",
         "layer": "Domain",
@@ -19640,6 +20280,231 @@
         "description": "The zone was not found.",
         "conditions": "The requested zone ID does not exist in the database.",
         "distinctions": "Distinct from validation and authorization errors."
+      },
+      "Plant.OrchardId.Required": {
+        "code": "Plant.OrchardId.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Orchard identifier is required.",
+        "conditions": "Orchard ID route value is missing or empty GUID.",
+        "distinctions": "Field-level validation error for orchard identifier."
+      },
+      "Plant.Mode.Required": {
+        "code": "Plant.Mode.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Registration mode is required.",
+        "conditions": "Mode is missing, undefined, or not SelectedPositions/AllEmptyInRow.",
+        "distinctions": "Field-level validation error for registration mode."
+      },
+      "Plant.PositionIds.Required": {
+        "code": "Plant.PositionIds.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Position IDs are required for SelectedPositions mode.",
+        "conditions": "PositionIds field is null in SelectedPositions mode.",
+        "distinctions": "Field-level validation error for position IDs."
+      },
+      "Plant.PositionIds.Empty": {
+        "code": "Plant.PositionIds.Empty",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Position IDs list cannot be empty.",
+        "conditions": "PositionIds contains 0 elements.",
+        "distinctions": "Field-level validation error for empty position list."
+      },
+      "Plant.PositionIds.OutOfRange": {
+        "code": "Plant.PositionIds.OutOfRange",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Position IDs count must not exceed 500.",
+        "conditions": "PositionIds contains more than 500 elements.",
+        "distinctions": "Field-level validation error for position batch size limit."
+      },
+      "Plant.PositionIds.Duplicate": {
+        "code": "Plant.PositionIds.Duplicate",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Position IDs list contains duplicate values.",
+        "conditions": "PositionIds contains two or more identical GUIDs.",
+        "distinctions": "Field-level validation error for duplicate position IDs."
+      },
+      "Plant.PositionIds.InvalidElement": {
+        "code": "Plant.PositionIds.InvalidElement",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Position ID element cannot be empty GUID.",
+        "conditions": "One or more elements in PositionIds is Guid.Empty.",
+        "distinctions": "Field-level validation error for invalid position GUID element."
+      },
+      "Plant.PositionIds.NotAllowed": {
+        "code": "Plant.PositionIds.NotAllowed",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Position IDs are not allowed in AllEmptyInRow mode.",
+        "conditions": "PositionIds is non-null when mode is AllEmptyInRow.",
+        "distinctions": "Mode conflict validation error."
+      },
+      "Plant.ZoneId.Required": {
+        "code": "Plant.ZoneId.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Zone identifier is required in AllEmptyInRow mode.",
+        "conditions": "ZoneId is missing or empty GUID in AllEmptyInRow mode.",
+        "distinctions": "Field-level validation error for zone identifier."
+      },
+      "Plant.ZoneId.NotAllowed": {
+        "code": "Plant.ZoneId.NotAllowed",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Zone identifier is not allowed in SelectedPositions mode.",
+        "conditions": "ZoneId is non-null when mode is SelectedPositions.",
+        "distinctions": "Mode conflict validation error."
+      },
+      "Plant.RowId.Required": {
+        "code": "Plant.RowId.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Row identifier is required in AllEmptyInRow mode.",
+        "conditions": "RowId is missing or empty GUID in AllEmptyInRow mode.",
+        "distinctions": "Field-level validation error for row identifier."
+      },
+      "Plant.RowId.NotAllowed": {
+        "code": "Plant.RowId.NotAllowed",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Row identifier is not allowed in SelectedPositions mode.",
+        "conditions": "RowId is non-null when mode is SelectedPositions.",
+        "distinctions": "Mode conflict validation error."
+      },
+      "Plant.PlantingDate.InFuture": {
+        "code": "Plant.PlantingDate.InFuture",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Planting date cannot be in the future.",
+        "conditions": "PlantingDate is after today in Vietnam time.",
+        "distinctions": "Field-level validation error for planting date."
+      },
+      "Plant.InitialStatus.InvalidValue": {
+        "code": "Plant.InitialStatus.InvalidValue",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Initial lifecycle status is invalid.",
+        "conditions": "InitialStatus is not a valid PlantLifecycleStatus enum value.",
+        "distinctions": "Field-level validation error for initial status."
+      },
+      "Plant.StatusEffectiveDate.Required": {
+        "code": "Plant.StatusEffectiveDate.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Status effective date is required for non-active plants.",
+        "conditions": "StatusEffectiveDate is null when InitialStatus is non-active.",
+        "distinctions": "Field-level validation error for status effective date."
+      },
+      "Plant.StatusEffectiveDate.MismatchWithPlantingDate": {
+        "code": "Plant.StatusEffectiveDate.MismatchWithPlantingDate",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Status effective date must match planting date for active plants.",
+        "conditions": "StatusEffectiveDate does not equal plantingDate for active plant.",
+        "distinctions": "Field-level validation error for active plant effective date."
+      },
+      "Plant.StatusEffectiveDate.BeforePlantingDate": {
+        "code": "Plant.StatusEffectiveDate.BeforePlantingDate",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Status effective date cannot be earlier than planting date.",
+        "conditions": "StatusEffectiveDate precedes plantingDate for non-active plant.",
+        "distinctions": "Field-level validation error for non-active plant biological timeline."
+      },
+      "Plant.StatusEffectiveDate.InFuture": {
+        "code": "Plant.StatusEffectiveDate.InFuture",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Status effective date cannot be in the future.",
+        "conditions": "StatusEffectiveDate is after today in Vietnam time.",
+        "distinctions": "Field-level validation error for status effective date."
+      },
+      "Plant.StatusReason.Required": {
+        "code": "Plant.StatusReason.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Status reason is required for non-active plants.",
+        "conditions": "StatusReason is missing or whitespace when initial status is non-active.",
+        "distinctions": "Field-level validation error for status reason."
+      },
+      "Plant.StatusReason.NotAllowed": {
+        "code": "Plant.StatusReason.NotAllowed",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Status reason is not allowed for active plants.",
+        "conditions": "StatusReason is provided and non-blank when initial status is active.",
+        "distinctions": "Field-level validation error for active status reason."
+      },
+      "Plant.Notes.TooLong": {
+        "code": "Plant.Notes.TooLong",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Notes must not exceed 500 characters.",
+        "conditions": "Notes string length exceeds 500 characters.",
+        "distinctions": "Field-level validation error for notes length."
+      },
+      "Plant.ConfirmationSnapshotToken.Required": {
+        "code": "Plant.ConfirmationSnapshotToken.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Confirmation snapshot token is required when confirming remaining positions.",
+        "conditions": "ConfirmationSnapshotToken is null or whitespace when ConfirmRemaining is true.",
+        "distinctions": "Field-level validation error for missing confirmation token."
+      },
+      "Plant.ConfirmationSnapshotToken.Invalid": {
+        "code": "Plant.ConfirmationSnapshotToken.Invalid",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Confirmation snapshot token format is invalid.",
+        "conditions": "Token is not a 43-character unpadded Base64Url SHA-256 digest.",
+        "distinctions": "Field-level validation error for token format."
+      },
+      "Plant.ConfirmationSnapshotToken.NotAllowed": {
+        "code": "Plant.ConfirmationSnapshotToken.NotAllowed",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Confirmation snapshot token is not allowed when not confirming.",
+        "conditions": "ConfirmationSnapshotToken is provided when ConfirmRemaining is false.",
+        "distinctions": "Field-level validation error for unexpected confirmation token."
+      },
+      "Plant.Confirmation.NotAllowedForEmptyMode": {
+        "code": "Plant.Confirmation.NotAllowedForEmptyMode",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Confirmation is not applicable for AllEmptyInRow mode.",
+        "conditions": "ConfirmRemaining is true when mode is AllEmptyInRow.",
+        "distinctions": "Mode conflict validation error."
       },
       "Auth.RefreshToken.Required": {
         "code": "Auth.RefreshToken.Required",

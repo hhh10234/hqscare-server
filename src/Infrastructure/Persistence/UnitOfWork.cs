@@ -145,6 +145,12 @@ internal sealed class UnitOfWork(ApplicationDbContext context) : IUnitOfWork
             }
         }
 
+        // The create/update handlers check the mapping first; this covers two writes that map the same product at once.
+        if (sqlException.Message.Contains("'UQ_InventoryItem_Orchard_Product'", StringComparison.Ordinal))
+        {
+            return InventoryItemErrors.ProductAlreadyMapped;
+        }
+
         if (sqlException.Message.Contains("'IX_Zones_MemberOrchardId_ZoneCode'", StringComparison.Ordinal))
         {
             var candidate = exception.Entries.Select(e => e.Entity).OfType<Zone>().FirstOrDefault();

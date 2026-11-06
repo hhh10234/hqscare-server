@@ -122,4 +122,49 @@ public static class InventoryItemErrors
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error InvalidToolPrice =
         Error.Validation("InventoryItem.InvalidToolPrice", "Tool purchase unit price is mandatory and must be non-negative.");
+
+    [ErrorMetadata(
+        Description = "Inventory item is already active.",
+        Conditions = "Attempting to reactivate an inventory item that is already in Active status.",
+        Distinctions = "Lifecycle state transition conflict; the counterpart of InventoryItem.AlreadyRetired.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error AlreadyActive =
+        Error.Conflict("InventoryItem.AlreadyActive", "The inventory item is already active.");
+
+    [ErrorMetadata(
+        Description = "Retired inventory item cannot be modified.",
+        Conditions = "Attempting to change the definition of an inventory item in Retired status.",
+        Distinctions = "Reactivate the item first; retiring keeps its movements and history (GBR-13).",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error ItemRetired =
+        Error.Conflict("InventoryItem.ItemRetired", "The inventory item is retired and cannot be modified.");
+
+    [ErrorMetadata(
+        Description = "Shared product is already mapped to another item of the orchard.",
+        Conditions = "Creating or updating an item with a shared input product that another item of the same orchard (active or retired) already maps, including a concurrent write rejected by UQ_InventoryItem_Orchard_Product.",
+        Distinctions = "Enforces one inventory item per shared product per orchard (GBR-83); reactivate the retired item instead of mapping again.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error ProductAlreadyMapped =
+        Error.Conflict("InventoryItem.ProductAlreadyMapped", "The shared input product is already mapped to another inventory item of this orchard.");
+
+    [ErrorMetadata(
+        Description = "Shared product is inactive and cannot be newly mapped.",
+        Conditions = "Creating an item mapped to an inactive shared input product, or changing an item's mapping to one.",
+        Distinctions = "Items mapped before the product was retired keep their mapping (GBR-13).",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error InputProductInactive =
+        Error.Conflict("InventoryItem.InputProductInactive", "The shared input product is inactive and cannot be mapped.");
+
+    [ErrorMetadata(
+        Description = "Stock unit is inactive and cannot be newly selected.",
+        Conditions = "Creating an item with an inactive stock unit, or changing an item's stock unit to one.",
+        Distinctions = "Items that already use the unit keep it.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error StockUnitInactive =
+        Error.Conflict("InventoryItem.StockUnitInactive", "The stock unit is inactive and cannot be selected.");
 }

@@ -14,6 +14,50 @@
 
 ## [Chưa phát hành]
 
+### 2026-11-06 — UC-068 Manage Orchard Inventory Items: danh mục vật tư và công cụ của vườn
+
+> Các endpoint này **chưa có trên `develop`** (cùng nhánh `feat/uc067-shared-input-product-catalog` với UC-067).
+
+- ➕ **ADDED** 5 endpoint mới (FE-05 Inventory & Cost; bảng `InventoryItems` đã có, không đổi schema). Tất cả chỉ cho `OrchardOwner`,
+  và chỉ trên **vườn của chính mình**: vườn của người khác hoặc không tồn tại → 404 `MemberOrchard.NotFound` (không phân biệt hai trường hợp).
+
+  | Method + route | operationId | Thành công |
+  | --- | --- | --- |
+  | `GET /api/orchards/{orchardId}/inventory-items` | `InventoryItems_GetItems` | 200 `PaginatedList<InventoryItemDto>` |
+  | `GET /api/orchards/{orchardId}/inventory-items/{itemId}` | `InventoryItems_GetItem` | 200 `InventoryItemDto` |
+  | `POST /api/orchards/{orchardId}/inventory-items` | `InventoryItems_CreateItem` | 201 `{ id }` + `Location: /api/orchards/{orchardId}/inventory-items/{id}` |
+  | `PUT /api/orchards/{orchardId}/inventory-items/{itemId}` | `InventoryItems_UpdateItem` | 200, body rỗng |
+  | `PUT /api/orchards/{orchardId}/inventory-items/{itemId}/status` | `InventoryItems_UpdateItemStatus` | 200, body rỗng |
+
+  - `InventoryItemDto`: `{ id, orchardId, itemType, itemName, stockUnitId, stockUnitName, inputProductId, inputProductName, purchasePackage,
+    conversionFactor, onHandQuantity, reservedQuantity, availableQuantity, damagedQuantity, lostQuantity, retiredQuantity, weightedAverageCost,
+    status, rowVersion }`. `itemType` là `ConsumableMaterial` | `ReusableTool`; `status` là `Active` | `Retired`; số lượng/hệ số/WAC là JSON number
+    (decimal 18,4); `inputProductId`, `inputProductName`, `purchasePackage`, `weightedAverageCost` có thể `null`. Số lượng và WAC chỉ đọc (do các UC
+    nhập kho/kiểm kê sau này cập nhật); mặt hàng mới có số lượng 0 và WAC `null`.
+  - Danh sách: query `pageNumber` (≥ 1), `pageSize` (1–100, mặc định 20), `searchTerm` (≤ 100, tìm trong tên), `itemType`, `status`. Sắp xếp theo tên.
+    Mặt hàng `Retired` vẫn trả về khi không lọc.
+  - Tạo: body `{ itemType, itemName, stockUnitId, inputProductId?, purchasePackage?, conversionFactor? }`. Sửa: `{ itemName, stockUnitId,
+    inputProductId?, purchasePackage?, conversionFactor?, rowVersion }` (PUT thay toàn bộ: không gửi `conversionFactor` = 1, không gửi
+    `inputProductId` = bỏ gắn). Đổi trạng thái: `{ isActive, rowVersion }` (`false` = ngưng dùng, `true` = dùng lại). Không có xoá.
+  - **Vật tư** (`ConsumableMaterial`) có thể là hàng tự mua (không gắn) hoặc gắn một sản phẩm dùng chung (`inputProductId`); không gửi
+    `conversionFactor` thì mặc định `1`. **Công cụ** (`ReusableTool`) không được gắn sản phẩm, không có quy cách mua, hệ số chỉ được là `1`
+    → 400 `InventoryItem.InvalidItemType`. Loại (`itemType`) không đổi được sau khi tạo.
+  - Chỉ gắn **mới** sản phẩm `Active` và chọn **mới** đơn vị `Active`; mặt hàng đã gắn sản phẩm / dùng đơn vị trước khi chúng ngưng dùng vẫn giữ
+    và vẫn sửa được các trường khác. Mỗi sản phẩm chỉ gắn cho **một** mặt hàng trong vườn (kể cả mặt hàng đã ngưng dùng — FE nên gợi ý dùng lại
+    mặt hàng cũ). Đơn vị tồn kho không đổi được khi mặt hàng đã có biến động kho. Mặt hàng `Retired` phải dùng lại trước khi sửa.
+  - **Lỗi** (ProblemDetails): 400 `Common.ValidationFailed` với `validationErrors[].code` ∈ `InventoryItem.OrchardId.Required`,
+    `InventoryItem.Id.Required`, `InventoryItem.ItemType.Required|InvalidValue`, `InventoryItem.ItemName.Required|TooLong` (150),
+    `InventoryItem.StockUnitId.Required`, `InventoryItem.InputProductId.InvalidValue` (GUID rỗng), `InventoryItem.PurchasePackage.TooLong` (100),
+    `InventoryItem.ConversionFactor.OutOfRange` (> 0, ≤ 99999999999999.9999, tối đa 4 chữ số thập phân), `InventoryItem.RowVersion.Required|InvalidFormat`,
+    `InventoryItem.IsActive.Required`, `InventoryItem.Status.InvalidValue`, `Common.PageNumber.OutOfRange`, `Common.PageSize.OutOfRange`,
+    `Common.SearchTerm.TooLong`; 400 `InventoryItem.InvalidItemType`; 401 `Auth.Unauthorized`; 403 `Auth.Forbidden` (role khác `OrchardOwner`);
+    404 `MemberOrchard.NotFound`, `InventoryItem.NotFound`, `Unit.NotFound`, `InputProduct.NotFound`; 409 `Common.ConcurrencyConflict`,
+    `InventoryItem.ProductAlreadyMapped`, `InventoryItem.InputProductInactive`, `InventoryItem.StockUnitInactive`, `InventoryItem.UnitCannotBeChanged`,
+    `InventoryItem.ItemRetired`, `InventoryItem.AlreadyRetired`, `InventoryItem.AlreadyActive`; 415.
+- ➕ **ADDED — mã lỗi:** 5 mã nghiệp vụ `InventoryItem.AlreadyActive`, `ItemRetired`, `ProductAlreadyMapped`, `InputProductInactive`,
+  `StockUnitInactive` và 14 mã validation `InventoryItem.*` ở trên (catalog trong `openapi.json`: 513 mã).
+- **FE:** chạy `npm run api:sync` sau khi nhánh được merge; thêm bản dịch cho các mã mới.
+
 ### 2026-11-05 — UC-067 Manage Shared Input Product Catalog: danh mục sản phẩm vật tư dùng chung
 
 > Các endpoint này **chưa có trên `develop`** (đang ở nhánh `feat/uc067-shared-input-product-catalog`).

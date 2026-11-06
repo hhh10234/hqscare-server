@@ -1,7 +1,14 @@
 # SPEC — Kho Vật Tư & Quản Lý Chi Phí Vận Hành (Inventory & Operational Expenses - feat-inventory-costing)
 
-> Version: 1.0.0 (APPROVED) | Owner: Backend Team | Ngày: 2026-10-23  
+> Version: 1.1.0 (APPROVED) | Owner: Backend Team | Ngày: 2026-11-06 (§10 — API UC-068 Manage Orchard Inventory Items)  
 > Status: APPROVED — Đặc tả kỹ thuật chính thức cho phân hệ Kho vật tư và Chi phí vận hành trực tiếp (Đợt 3 / Batch 3) đã được Navigator và Người dùng phê duyệt nghiệm thu (`BE-domain-batch3-decision-sync-acceptance-2026-10-23.md`).
+
+## Lịch sử sửa đổi
+
+| Phiên bản | Ngày | Người sửa / Vai trò | Căn cứ duyệt & Nội dung thay đổi |
+| --- | --- | --- | --- |
+| 1.0.0 | 2026-10-23 | Backend Team | Navigator và Người dùng phê duyệt nghiệm thu (`BE-domain-batch3-decision-sync-acceptance-2026-10-23.md`): Domain & Persistence Đợt 3 cho `InventoryItem`, `InventoryMovement`, `OperationalExpense`; quyết định Q4, Q5. |
+| 1.1.0 | 2026-11-06 | Người phụ trách UC-068 (duong0701) | Người phụ trách duyệt plan `2026-11-06-uc068-orchard-inventory-items` và quyết định thiết kế ngày 2026-11-06: triển khai UC-068 Manage Orchard Inventory Items ở tầng Application/API. Bổ sung **Mục 10**; cập nhật ghi chú đầu Mục 8. Không sửa Domain/Persistence đã duyệt ngoài 2 method `InventoryItem` (§10.2), không migration, không thêm NuGet. |
 
 ---
 
@@ -322,6 +329,9 @@
 
 ## 8. Ngoài phạm vi (Out of Scope)
 
+> **Cập nhật 2026-11-06 (v1.1.0):** API/CQRS của **UC-068 Manage Orchard Inventory Items** đã triển khai — xem **Mục 10**. Hai gạch đầu dòng
+> "KHÔNG xây dựng API Endpoints" và "KHÔNG tạo MediatR Commands/Queries, DTOs" dưới đây **vẫn áp dụng cho UC-069…UC-077**.
+
 - **KHÔNG xây dựng API Endpoints / REST Routes** (`/api/inventory`, `/api/expenses`) trong Đợt 3 — Lý do: Phạm vi Đợt 3 chỉ tập trung vào Domain & Persistence schema; API/CQRS sẽ được mở qua feature SPEC độc lập tiếp theo.
 - **KHÔNG tạo MediatR Commands/Queries, DTOs hay AutoMapper profiles** cho các use case `UC-068` đến `UC-077` — Lý do: Tách biệt ranh giới theo kế hoạch phân kỳ của dự án.
 - **KHÔNG triển khai tích hợp tự động đồng bộ kho từ bàn giao vật tư HTX** (`FE-01 InputHandover` / `GBR-85`) — Lý do: Nghiệp vụ bàn giao vật tư cấp HTX thuộc phân hệ quản lý HTX ở các đợt sau.
@@ -356,6 +366,88 @@
   1. *Phân tầng Amount:* Tầng Domain validation áp dụng quy tắc chặt chẽ `Amount > 0` theo UC-075:950; tầng cơ sở dữ liệu giữ nguyên CHECK constraint `[Amount] >= 0` theo Data Dictionary Mục 4.9:628 (không tự ý nâng CHECK DB).
   2. *Bác bỏ ràng buộc ExpenseDate <= today:* Loại bỏ hoàn toàn đề xuất ràng buộc này do yêu cầu nghiệp vụ hiện hành trong UC-075 chưa quy định.
 - **Tình trạng:** Đã đồng bộ đầy đủ vào Mục 3, Mục 5.3 và Mục 7.1.
+
+---
+
+## 10. Bổ sung tầng Application/API — UC-068 Manage Orchard Inventory Items (v1.1.0, 2026-11-06)
+
+> Trạng thái mục này: **đã triển khai và kiểm chứng** trên branch `feat/uc067-shared-input-product-catalog` (plan
+> `.sdd/plans/2026-11-06-uc068-orchard-inventory-items.md`). Chờ reviewer của nhóm xác nhận khi review PR.
+
+### 10.1 Actor & quyền
+
+- **Chủ vườn (`OrchardOwner`)**: xem, tạo, sửa, ngưng dùng / dùng lại mặt hàng **chỉ của vườn mình** (`MemberOrchard.OwnerId == currentUser.Id`,
+  GBR-81, GBR-04). Vườn của người khác hoặc không tồn tại → 404 `MemberOrchard.NotFound` (không phân biệt); mặt hàng không thuộc vườn → 404
+  `InventoryItem.NotFound`.
+- Role khác → 403 `Auth.Forbidden`; không có token → 401. `CooperativeRepresentative` **chưa** có quyền đọc (GBR-81 "khi được cấp quyền" — chưa có
+  cơ chế cấp quyền).
+
+### 10.2 Yêu cầu chức năng (EARS)
+
+Nguồn: Report-3 §1.68 (normal flow 1–5, alt 3.1 Local item, alt 3.2 Retire, step 4 lỗi 1–4) và quyết định người dùng 2026-11-06.
+
+- WHEN Chủ vườn tạo mặt hàng, THE hệ thống SHALL yêu cầu `itemType` (`ConsumableMaterial` | `ReusableTool`), `itemName` (≤ 150, trim),
+  `stockUnitId`; khởi tạo số lượng 0, WAC `null`, `Active`.
+- WHERE mặt hàng là vật tư, THE hệ thống SHALL cho phép vật tư tự mua (không gắn — UC-068 alt 3.1) hoặc gắn một sản phẩm dùng chung
+  (`inputProductId`), `purchasePackage` (≤ 100) và `conversionFactor` (> 0, ≤ 99 999 999 999 999,9999, tối đa 4 chữ số thập phân; không gửi → 1).
+- WHERE mặt hàng là công cụ, THE hệ thống SHALL từ chối sản phẩm dùng chung, quy cách mua hoặc hệ số khác 1 với 400 `InventoryItem.InvalidItemType`
+  (GBR-82; dụng cụ không thuộc `InputProducts`).
+- WHEN gắn **mới** một sản phẩm, THE hệ thống SHALL yêu cầu sản phẩm tồn tại (404 `InputProduct.NotFound`) và `Active` (409
+  `InventoryItem.InputProductInactive`); WHEN chọn **mới** một đơn vị, THE hệ thống SHALL yêu cầu đơn vị tồn tại (404 `Unit.NotFound`) và `Active`
+  (409 `InventoryItem.StockUnitInactive`). Mặt hàng giữ nguyên sản phẩm / đơn vị đã chọn trước khi chúng ngưng dùng (GBR-13).
+- WHERE sản phẩm đã gắn cho mặt hàng khác của cùng vườn (kể cả mặt hàng `Retired`), THE hệ thống SHALL từ chối với 409
+  `InventoryItem.ProductAlreadyMapped` (GBR-83), kể cả khi tranh chấp ghi đồng thời (adapter UoW nhận diện `UQ_InventoryItem_Orchard_Product`).
+- THE hệ thống SHALL giữ `itemType` bất biến; WHEN đổi đơn vị của mặt hàng đã có biến động kho, THE hệ thống SHALL từ chối với 409
+  `InventoryItem.UnitCannotBeChanged` (GBR-84, UC-068 step 4.4) — kiểm bằng truy vấn EXISTS trên `InventoryMovements`, không dựa vào collection
+  `Movements` đã nạp.
+- WHILE mặt hàng ở trạng thái `Retired`, THE hệ thống SHALL từ chối sửa với 409 `InventoryItem.ItemRetired`.
+- WHEN ngưng dùng / dùng lại (`isActive`), THE hệ thống SHALL giữ nguyên biến động và lịch sử (UC-068 alt 3.2, GBR-13); lặp lại → 409
+  `InventoryItem.AlreadyRetired` / `InventoryItem.AlreadyActive`. Không có thao tác xoá.
+- WHEN sửa hoặc đổi trạng thái, THE hệ thống SHALL yêu cầu `rowVersion` đã đọc; `rowVersion` cũ → 409 `Common.ConcurrencyConflict`.
+- THE hệ thống SHALL ghi `ChangeHistory` (`Create`/`Update`/`StatusChange`, actor từ JWT) trong cùng transaction (ADR-021).
+- Domain bổ sung `InventoryItem.UpdateDefinition(...)`, `InventoryItem.Reactivate()` và 5 mã lỗi `InventoryItem.AlreadyActive`, `ItemRetired`,
+  `ProductAlreadyMapped`, `InputProductInactive`, `StockUnitInactive`.
+
+### 10.3 Hợp đồng API
+
+| Method + route | operationId | Thành công |
+| --- | --- | --- |
+| `GET /api/orchards/{orchardId}/inventory-items` | `InventoryItems_GetItems` | 200 `PaginatedList<InventoryItemDto>` |
+| `GET /api/orchards/{orchardId}/inventory-items/{itemId}` | `InventoryItems_GetItem` | 200 `InventoryItemDto` |
+| `POST /api/orchards/{orchardId}/inventory-items` | `InventoryItems_CreateItem` | 201 `{ id }` + `Location` |
+| `PUT /api/orchards/{orchardId}/inventory-items/{itemId}` | `InventoryItems_UpdateItem` | 200 |
+| `PUT /api/orchards/{orchardId}/inventory-items/{itemId}/status` | `InventoryItems_UpdateItemStatus` | 200 |
+
+Danh sách: `pageNumber`, `pageSize` (1–100, mặc định 20), `searchTerm` (tên), `itemType`, `status`; sắp xếp tên → id. PUT thay toàn bộ (không gửi
+`conversionFactor` = 1, không gửi `inputProductId` = bỏ gắn). DTO, body và mã lỗi đầy đủ: `API-CHANGELOG.md` entry 2026-11-06 UC-068 và
+`x-error-catalog` trong `openapi.json`. Mã mới: 5 mã Domain ở §10.2 và 14 mã validation `InventoryItem.*` (Application).
+
+### 10.4 Tiêu chí nghiệm thu và test
+
+| # | Tiêu chí | Test |
+| --- | --- | --- |
+| TC-68-01 | Tạo vật tư local / gắn sản phẩm / công cụ: 201, mặc định, lịch sử | `Create_LocalMaterial_Returns201AndDefaultsAndHistory`, `Create_MaterialMappedToActiveProduct_ReturnsMappingAndProductName`, `Create_Tool_Returns201` |
+| TC-68-02 | Công cụ kèm thông tin mua → 400 | `Create_ToolWithProduct_Returns400InvalidItemType`; `Create_ToolWithPurchaseDetails_ReturnsInvalidItemTypeWithoutWriting`; `UpdateDefinition_ToolWithProductMapping_ShouldFailWithInvalidItemType` |
+| TC-68-03 | Sản phẩm / đơn vị không tồn tại hoặc `Inactive` khi chọn mới | `Create_WithInactiveProduct_Returns409InputProductInactive`, `Create_WithMissingProduct_Returns404`, `Create_WithInactiveUnit_Returns409StockUnitInactive`, `Create_WithMissingUnit_Returns404`, `Update_ChangeMappingToInactiveProduct_Returns409InputProductInactive` |
+| TC-68-04 | Giữ tham chiếu đã `Inactive` vẫn sửa được | `Update_KeepMappingToProductThatBecameInactive_Returns200`; `Update_KeepingAUnitThatBecameInactive_Succeeds` |
+| TC-68-05 | Một sản phẩm một mặt hàng/vườn, kể cả Retired và tranh chấp ghi | `Create_WhenProductAlreadyMappedEvenIfRetired_Returns409ProductAlreadyMapped`, `Create_SameProductInAnotherOrchard_Returns201`, `SaveChanges_WhenUniqueMappingIsViolated_ReturnsProductAlreadyMapped` |
+| TC-68-06 | Sửa + `rowVersion` cũ; khoá đơn vị khi có biến động | `Update_WhenValid_ChangesFieldsAndRejectsStaleVersion`, `Update_ChangeUnitAfterMovement_Returns409UnitCannotBeChanged` |
+| TC-68-07 | Retire → sửa bị chặn → dùng lại; lặp lại → 409 | `Status_RetireThenUpdateThenReactivate` |
+| TC-68-08 | Lọc / tìm / phân trang | `List_FiltersByTypeStatusAndSearchWithPagination` |
+| TC-68-09 | Quyền: chủ vườn khác 404, role khác 403, anonymous 401 | `OtherOwner_Gets404OnEveryEndpoint`, `CooperativeRepresentative_Gets403`, `Anonymous_Gets401` |
+| TC-68-10 | Validation và rollback khi ghi lịch sử lỗi | `InvalidInput_ReturnsStableFieldCodes`, `Writes_WhenHistoryFails_RollBackEntity`, `InventoryItemValidatorTests` |
+
+Unit test: `InventoryItemEntityTests` (`UpdateDefinition`, `Reactivate`), `InventoryItemCommandTests` (mọi nhánh lỗi handler); hợp đồng: oracle
+`OpenApiErrorMappingIntegrityTests` (5 operation).
+
+### 10.5 Giả định đã chốt
+
+1. Vật tư không gửi `conversionFactor` → 1; vật tư local được có `purchasePackage`.
+2. Tìm `searchTerm` chỉ trên tên; danh sách mặc định trả cả `Retired`.
+3. DTO trả tên đơn vị, tên sản phẩm, các số lượng tồn và `weightedAverageCost` — chỉ đọc (dữ liệu riêng của chủ vườn, GBR-102).
+4. Dùng lại mặt hàng không kiểm lại sản phẩm / đơn vị (chỉ chặn khi **chọn mới**).
+5. Vườn `Inactive` vẫn quản lý kho được.
+6. `CooperativeRepresentative` chưa đọc được kho vườn.
 
 ---
 

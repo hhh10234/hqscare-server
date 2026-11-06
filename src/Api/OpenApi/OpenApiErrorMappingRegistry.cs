@@ -540,6 +540,189 @@ public sealed class OpenApiErrorMappingRegistry
                     ErrorPayloadLocation.ErrorCode, "The input product is used by campaigns or orchard inventory; retire it instead.");
             });
 
+        // UC-068 Manage Orchard Inventory Items
+        ForAction<InventoryItemsController>(
+            nameof(InventoryItemsController.GetItemsAsync),
+            expectedOperationId: "InventoryItems_GetItems",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-query");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    InventoryItemValidationCodes.OrchardIdRequired,
+                    CommonValidationCodes.PageNumberOutOfRange,
+                    CommonValidationCodes.PageSizeOutOfRange,
+                    CommonValidationCodes.SearchTermTooLong,
+                    InventoryItemValidationCodes.ItemTypeInvalidValue,
+                    InventoryItemValidationCodes.StatusInvalidValue);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound, MemberOrchardErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The member orchard was not found or does not belong to the authenticated owner.");
+            });
+
+        ForAction<InventoryItemsController>(
+            nameof(InventoryItemsController.GetItemAsync),
+            expectedOperationId: "InventoryItems_GetItem",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    InventoryItemValidationCodes.OrchardIdRequired,
+                    InventoryItemValidationCodes.IdRequired);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound, MemberOrchardErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The member orchard was not found or does not belong to the authenticated owner.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound, InventoryItemErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode, "The inventory item was not found or does not belong to the orchard.");
+            });
+
+        ForAction<InventoryItemsController>(
+            nameof(InventoryItemsController.CreateItemAsync),
+            expectedOperationId: "InventoryItems_CreateItem",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    InventoryItemValidationCodes.OrchardIdRequired,
+                    InventoryItemValidationCodes.ItemTypeRequired,
+                    InventoryItemValidationCodes.ItemTypeInvalidValue,
+                    InventoryItemValidationCodes.ItemNameRequired,
+                    InventoryItemValidationCodes.ItemNameTooLong,
+                    InventoryItemValidationCodes.StockUnitIdRequired,
+                    InventoryItemValidationCodes.InputProductIdInvalidValue,
+                    InventoryItemValidationCodes.PurchasePackageTooLong,
+                    InventoryItemValidationCodes.ConversionFactorOutOfRange);
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest, InventoryItemErrors.InvalidItemType.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "A reusable tool cannot have a shared product, a purchase package or a conversion factor other than 1.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound, MemberOrchardErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The member orchard was not found or does not belong to the authenticated owner.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound, UnitErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode, "The stock unit does not exist.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound, InputProductErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode, "The shared input product does not exist.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, InventoryItemErrors.StockUnitInactive.Code,
+                    ErrorPayloadLocation.ErrorCode, "The stock unit is inactive and cannot be selected.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, InventoryItemErrors.InputProductInactive.Code,
+                    ErrorPayloadLocation.ErrorCode, "The shared input product is inactive and cannot be mapped.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, InventoryItemErrors.ProductAlreadyMapped.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The shared input product is already mapped to another inventory item of this orchard.");
+            });
+
+        ForAction<InventoryItemsController>(
+            nameof(InventoryItemsController.UpdateItemAsync),
+            expectedOperationId: "InventoryItems_UpdateItem",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    InventoryItemValidationCodes.OrchardIdRequired,
+                    InventoryItemValidationCodes.IdRequired,
+                    InventoryItemValidationCodes.RowVersionRequired,
+                    InventoryItemValidationCodes.RowVersionInvalidFormat,
+                    InventoryItemValidationCodes.ItemNameRequired,
+                    InventoryItemValidationCodes.ItemNameTooLong,
+                    InventoryItemValidationCodes.StockUnitIdRequired,
+                    InventoryItemValidationCodes.InputProductIdInvalidValue,
+                    InventoryItemValidationCodes.PurchasePackageTooLong,
+                    InventoryItemValidationCodes.ConversionFactorOutOfRange);
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest, InventoryItemErrors.InvalidItemType.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "A reusable tool cannot have a shared product, a purchase package or a conversion factor other than 1.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound, MemberOrchardErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The member orchard was not found or does not belong to the authenticated owner.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound, InventoryItemErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode, "The inventory item was not found or does not belong to the orchard.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound, UnitErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode, "The newly selected stock unit does not exist.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound, InputProductErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode, "The newly mapped shared input product does not exist.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, InventoryItemErrors.ItemRetired.Code,
+                    ErrorPayloadLocation.ErrorCode, "The inventory item is retired; reactivate it before changing it.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, InventoryItemErrors.UnitCannotBeChanged.Code,
+                    ErrorPayloadLocation.ErrorCode, "The stock unit cannot change once the item has stock movements.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, InventoryItemErrors.StockUnitInactive.Code,
+                    ErrorPayloadLocation.ErrorCode, "The newly selected stock unit is inactive.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, InventoryItemErrors.InputProductInactive.Code,
+                    ErrorPayloadLocation.ErrorCode, "The newly mapped shared input product is inactive.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, InventoryItemErrors.ProductAlreadyMapped.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The shared input product is already mapped to another inventory item of this orchard.");
+            });
+
+        ForAction<InventoryItemsController>(
+            nameof(InventoryItemsController.UpdateItemStatusAsync),
+            expectedOperationId: "InventoryItems_UpdateItemStatus",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    InventoryItemValidationCodes.OrchardIdRequired,
+                    InventoryItemValidationCodes.IdRequired,
+                    InventoryItemValidationCodes.IsActiveRequired,
+                    InventoryItemValidationCodes.RowVersionRequired,
+                    InventoryItemValidationCodes.RowVersionInvalidFormat);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound, MemberOrchardErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The member orchard was not found or does not belong to the authenticated owner.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound, InventoryItemErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode, "The inventory item was not found or does not belong to the orchard.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, InventoryItemErrors.AlreadyActive.Code,
+                    ErrorPayloadLocation.ErrorCode, "The inventory item is already active.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, InventoryItemErrors.AlreadyRetired.Code,
+                    ErrorPayloadLocation.ErrorCode, "The inventory item is already retired.");
+            });
+
         ForAction<MemberOrchardsController>(
             nameof(MemberOrchardsController.GetMemberOrchardByIdAsync),
             expectedOperationId: "MemberOrchards_GetMemberOrchardById",

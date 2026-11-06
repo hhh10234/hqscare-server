@@ -408,6 +408,62 @@ public sealed class InventoryItem : BaseEntity
         return Result.Success();
     }
 
+    public Result Reactivate()
+    {
+        if (Status == InventoryItemStatus.Active)
+        {
+            return Result.Failure(InventoryItemErrors.AlreadyActive);
+        }
+
+        Status = InventoryItemStatus.Active;
+        return Result.Success();
+    }
+
+    // The caller passes hasStockMovements from a database check instead of relying on the Movements collection,
+    // which is empty when it was not loaded and would then silently allow a stock unit change.
+    public Result UpdateDefinition(
+        string itemName,
+        Guid stockUnitId,
+        Guid? inputProductId,
+        string? purchasePackage,
+        decimal conversionFactor,
+        bool hasStockMovements)
+    {
+        if (Status == InventoryItemStatus.Retired)
+        {
+            return Result.Failure(InventoryItemErrors.ItemRetired);
+        }
+
+        if (string.IsNullOrWhiteSpace(itemName))
+        {
+            return Result.Failure(InventoryItemErrors.ItemNameRequired);
+        }
+
+        if (conversionFactor <= 0m)
+        {
+            return Result.Failure(InventoryItemErrors.InvalidConversionFactor);
+        }
+
+        // Tools are tracked by type and quantity only and are not part of the shared product catalog (GBR-82).
+        if (ItemType == InventoryItemType.ReusableTool
+            && (inputProductId.HasValue || !string.IsNullOrWhiteSpace(purchasePackage) || conversionFactor != 1.0m))
+        {
+            return Result.Failure(InventoryItemErrors.InvalidItemType);
+        }
+
+        if (stockUnitId != StockUnitId && hasStockMovements)
+        {
+            return Result.Failure(InventoryItemErrors.UnitCannotBeChanged);
+        }
+
+        ItemName = itemName.Trim();
+        StockUnitId = stockUnitId;
+        InputProductId = inputProductId;
+        PurchasePackage = string.IsNullOrWhiteSpace(purchasePackage) ? null : purchasePackage.Trim();
+        ConversionFactor = conversionFactor;
+        return Result.Success();
+    }
+
     public Result ChangeStockUnit(Guid newStockUnitId)
     {
         if (_movements.Count > 0)

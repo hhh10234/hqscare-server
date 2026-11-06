@@ -1,0 +1,92 @@
+using System.Linq.Expressions;
+using HQSCare.Application.Common.Models;
+using HQSCare.Application.Features.InventoryItems;
+using HQSCare.Application.Features.InventoryItems.DTOs;
+using HQSCare.Domain.Entities;
+using HQSCare.Domain.Enums;
+using Microsoft.EntityFrameworkCore;
+
+namespace HQSCare.Infrastructure.Persistence.Repositories;
+
+internal sealed class InventoryItemQueries(ApplicationDbContext context) : IInventoryItemQueries
+{
+    private static readonly Expression<Func<InventoryItem, InventoryItemDto>> ToDto = x => new InventoryItemDto(
+        x.Id,
+        x.MemberOrchardId,
+        x.ItemType,
+        x.ItemName,
+        x.StockUnitId,
+        x.StockUnit!.Name,
+        x.InputProductId,
+        x.InputProduct != null ? x.InputProduct.ProductName : null,
+        x.PurchasePackage,
+        x.ConversionFactor,
+        x.OnHandQuantity,
+        x.ReservedQuantity,
+        x.AvailableQuantity,
+        x.DamagedQuantity,
+        x.LostQuantity,
+        x.RetiredQuantity,
+        x.WeightedAverageCost,
+        x.Status,
+        x.RowVersion);
+
+    public async Task<InventoryItemDto?> GetByIdAsync(Guid orchardId, Guid itemId, CancellationToken ct = default)
+    {
+        return await context.InventoryItems
+            .AsNoTracking()
+            .Where(x => x.Id == itemId && x.MemberOrchardId == orchardId)
+            .Select(ToDto)
+            .FirstOrDefaultAsync(ct);
+    }
+
+    public async Task<PaginatedList<InventoryItemDto>> GetPagedListAsync(
+        Guid orchardId,
+        int pageNumber,
+        int pageSize,
+        string? searchTerm,
+        InventoryItemType? itemType,
+        InventoryItemStatus? status,
+        CancellationToken ct = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(pageNumber, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(pageSize, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(pageSize, 100);
+        var offset = ((long)pageNumber - 1) * pageSize;
+        if (offset > int.MaxValue)
+        {
+            throw new ArgumentOutOfRangeException(nameof(pageNumber), "Page offset exceeds the supported range.");
+        }
+
+        var query = context.InventoryItems
+            .AsNoTracking()
+            .Where(x => x.MemberOrchardId == orchardId);
+
+        if (itemType.HasValue)
+        {
+            query = query.Where(x => x.ItemType == itemType.Value);
+        }
+
+        if (status.HasValue)
+        {
+            query = query.Where(x => x.Status == status.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(searchTerm))
+        {
+            var term = searchTerm.Trim();
+            query = query.Where(x => x.ItemName.Contains(term));
+        }
+
+        var count = await query.CountAsync(ct);
+        var items = await query
+            .OrderBy(x => x.ItemName)
+            .ThenBy(x => x.Id)
+            .Skip((int)offset)
+            .Take(pageSize)
+            .Select(ToDto)
+            .ToListAsync(ct);
+
+        return new PaginatedList<InventoryItemDto>(items, count, pageNumber, pageSize);
+    }
+}

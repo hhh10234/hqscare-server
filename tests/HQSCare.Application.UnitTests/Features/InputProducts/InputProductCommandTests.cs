@@ -350,6 +350,12 @@ public class InputProductCommandTests
         public HashSet<Guid> InUse { get; } = [];
         public byte[]? LastVersion { get; private set; }
 
+        public Task<InputProduct?> GetByIdAsync(Guid id, CancellationToken ct = default)
+        {
+            ct.ThrowIfCancellationRequested();
+            return Task.FromResult(Items.FirstOrDefault(p => p.Id == id));
+        }
+
         public Task<InputProduct?> GetByNameAndManufacturerAsync(
             string productName, string? manufacturer, Guid? excludedId = null, CancellationToken ct = default)
         {

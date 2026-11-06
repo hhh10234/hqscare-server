@@ -6,6 +6,9 @@ public interface IInventoryItemRepository
 {
     Task<InventoryItem?> GetByIdAsync(Guid id, CancellationToken ct = default);
     Task<InventoryItem?> GetWithMovementsByIdAsync(Guid id, CancellationToken ct = default);
-    Task<bool> ExistsForInputProductAsync(Guid memberOrchardId, Guid inputProductId, CancellationToken ct = default);
+    Task<InventoryItem?> GetForUpdateAsync(Guid id, byte[] originalRowVersion, CancellationToken ct = default);
+    Task<bool> HasMovementsAsync(Guid id, CancellationToken ct = default);
+    Task<bool> ExistsForInputProductAsync(
+        Guid memberOrchardId, Guid inputProductId, Guid? excludedItemId = null, CancellationToken ct = default);
     Task AddAsync(InventoryItem item, CancellationToken ct = default);
 }

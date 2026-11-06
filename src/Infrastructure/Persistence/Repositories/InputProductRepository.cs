@@ -6,6 +6,11 @@ namespace HQSCare.Infrastructure.Persistence.Repositories;
 
 internal sealed class InputProductRepository(ApplicationDbContext context) : IInputProductRepository
 {
+    public async Task<InputProduct?> GetByIdAsync(Guid id, CancellationToken ct = default)
+    {
+        return await context.InputProducts.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id, ct);
+    }
+
     public async Task<InputProduct?> GetByNameAndManufacturerAsync(
         string productName, string? manufacturer, Guid? excludedId = null, CancellationToken ct = default)
     {

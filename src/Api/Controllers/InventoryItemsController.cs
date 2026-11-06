@@ -1,0 +1,112 @@
+using HQSCare.Application.Common.Models;
+using HQSCare.Application.Features.InventoryItems.Commands.CreateInventoryItem;
+using HQSCare.Application.Features.InventoryItems.Commands.UpdateInventoryItem;
+using HQSCare.Application.Features.InventoryItems.Commands.UpdateInventoryItemStatus;
+using HQSCare.Application.Features.InventoryItems.DTOs;
+using HQSCare.Application.Features.InventoryItems.Queries.GetInventoryItem;
+using HQSCare.Application.Features.InventoryItems.Queries.GetInventoryItems;
+using HQSCare.Domain.Constants;
+using HQSCare.Domain.Enums;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace HQSCare.Api.Controllers;
+
+// Orchard inventory is private to its owner (UC-068, GBR-81): the role gate here only admits Orchard Owners, and every
+// handler also checks that the orchard belongs to the caller, answering 404 otherwise.
+[Authorize(Roles = Roles.OrchardOwner)]
+[Route("api/orchards/{orchardId:guid}/inventory-items")]
+public sealed class InventoryItemsController : ApiControllerBase
+{
+    [HttpGet(Name = "InventoryItems_GetItems")]
+    [ProducesResponseType(typeof(PaginatedList<InventoryItemDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetItemsAsync(
+        [FromRoute] Guid orchardId,
+        [FromQuery] int pageNumber = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? searchTerm = null,
+        [FromQuery] InventoryItemType? itemType = null,
+        [FromQuery] InventoryItemStatus? status = null,
+        CancellationToken ct = default)
+    {
+        var query = new GetInventoryItemsQuery(orchardId, pageNumber, pageSize, searchTerm, itemType, status);
+        return HandleResult(await Sender.Send(query, ct));
+    }
+
+    [HttpGet("{itemId:guid}", Name = "InventoryItems_GetItem")]
+    [ProducesResponseType(typeof(InventoryItemDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetItemAsync(
+        [FromRoute] Guid orchardId,
+        [FromRoute] Guid itemId,
+        CancellationToken ct)
+    {
+        return HandleResult(await Sender.Send(new GetInventoryItemQuery(orchardId, itemId), ct));
+    }
+
+    [HttpPost(Name = "InventoryItems_CreateItem")]
+    [ProducesResponseType(typeof(CreateInventoryItemResponseDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status415UnsupportedMediaType)]
+    public async Task<IActionResult> CreateItemAsync(
+        [FromRoute] Guid orchardId,
+        [FromBody] CreateInventoryItemRequest request,
+        CancellationToken ct)
+    {
+        var command = new CreateInventoryItemCommand(
+            orchardId, request.ItemType, request.ItemName, request.StockUnitId, request.InputProductId,
+            request.PurchasePackage, request.ConversionFactor);
+        var result = await Sender.Send(command, ct);
+        var location = result.IsSuccess ? $"/api/orchards/{orchardId}/inventory-items/{result.Value.Id}" : null;
+        return HandleCreatedResult(result, location);
+    }
+
+    [HttpPut("{itemId:guid}", Name = "InventoryItems_UpdateItem")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status415UnsupportedMediaType)]
+    public async Task<IActionResult> UpdateItemAsync(
+        [FromRoute] Guid orchardId,
+        [FromRoute] Guid itemId,
+        [FromBody] UpdateInventoryItemRequest request,
+        CancellationToken ct)
+    {
+        var command = new UpdateInventoryItemCommand(
+            orchardId, itemId, request.ItemName, request.StockUnitId, request.InputProductId, request.PurchasePackage,
+            request.ConversionFactor, request.RowVersion);
+        return HandleResult(await Sender.Send(command, ct));
+    }
+
+    [HttpPut("{itemId:guid}/status", Name = "InventoryItems_UpdateItemStatus")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status415UnsupportedMediaType)]
+    public async Task<IActionResult> UpdateItemStatusAsync(
+        [FromRoute] Guid orchardId,
+        [FromRoute] Guid itemId,
+        [FromBody] UpdateInventoryItemStatusRequest request,
+        CancellationToken ct)
+    {
+        var command = new UpdateInventoryItemStatusCommand(orchardId, itemId, request.IsActive, request.RowVersion);
+        return HandleResult(await Sender.Send(command, ct));
+    }
+}

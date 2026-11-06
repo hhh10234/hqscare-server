@@ -1,3 +1,4 @@
+using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
@@ -766,5 +767,199 @@ public class InventoryItemEntityTests
         var toolRelease = tool.ReleaseMaterial(5m);
         Assert.That(toolRelease.IsFailure, Is.True);
         Assert.That(toolRelease.Error, Is.EqualTo(InventoryItemErrors.InvalidItemType));
+    }
+
+    private static T Valid<T>(Result<T> result)
+    {
+        Assert.That(result.IsSuccess, Is.True, "Test fixture must be valid.");
+        return result.Value;
+    }
+
+    [Test]
+    public void Reactivate_RetiredItem_ShouldBecomeActive()
+    {
+        var item = Valid(InventoryItem.CreateConsumableMaterial(Guid.NewGuid(), "Phan Ure", Guid.NewGuid()));
+        Assert.That(item.Retire().IsSuccess, Is.True);
+
+        var result = item.Reactivate();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(item.Status, Is.EqualTo(InventoryItemStatus.Active));
+        });
+    }
+
+    [Test]
+    public void Reactivate_ActiveItem_ShouldFailWithAlreadyActive()
+    {
+        var item = Valid(InventoryItem.CreateConsumableMaterial(Guid.NewGuid(), "Phan Ure", Guid.NewGuid()));
+
+        var result = item.Reactivate();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error, Is.EqualTo(InventoryItemErrors.AlreadyActive));
+        });
+    }
+
+    [Test]
+    public void UpdateDefinition_MaterialWithValidValues_ShouldNormalizeAndApplyEveryField()
+    {
+        var item = Valid(InventoryItem.CreateConsumableMaterial(Guid.NewGuid(), "Phan Ure", Guid.NewGuid()));
+        var newUnitId = Guid.NewGuid();
+        var productId = Guid.NewGuid();
+
+        var result = item.UpdateDefinition("  Phan NPK  ", newUnitId, productId, "  Bao 25kg  ", 25m, hasStockMovements: false);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(item.ItemName, Is.EqualTo("Phan NPK"));
+            Assert.That(item.StockUnitId, Is.EqualTo(newUnitId));
+            Assert.That(item.InputProductId, Is.EqualTo(productId));
+            Assert.That(item.PurchasePackage, Is.EqualTo("Bao 25kg"));
+            Assert.That(item.ConversionFactor, Is.EqualTo(25m));
+            Assert.That(item.ItemType, Is.EqualTo(InventoryItemType.ConsumableMaterial));
+        });
+    }
+
+    [Test]
+    public void UpdateDefinition_BlankPurchasePackageAndNoProduct_ShouldClearMapping()
+    {
+        var unitId = Guid.NewGuid();
+        var item = Valid(InventoryItem.CreateConsumableMaterial(
+            Guid.NewGuid(), "Phan NPK", unitId, 25m, Guid.NewGuid(), "Bao 25kg"));
+
+        var result = item.UpdateDefinition("Phan NPK", unitId, null, "   ", 1m, hasStockMovements: true);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(item.InputProductId, Is.Null);
+            Assert.That(item.PurchasePackage, Is.Null);
+            Assert.That(item.ConversionFactor, Is.EqualTo(1m));
+        });
+    }
+
+    [Test]
+    public void UpdateDefinition_RetiredItem_ShouldFailWithItemRetiredAndKeepValues()
+    {
+        var unitId = Guid.NewGuid();
+        var item = Valid(InventoryItem.CreateConsumableMaterial(Guid.NewGuid(), "Phan Ure", unitId));
+        Assert.That(item.Retire().IsSuccess, Is.True);
+
+        var result = item.UpdateDefinition("Phan moi", unitId, null, null, 1m, hasStockMovements: false);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Error, Is.EqualTo(InventoryItemErrors.ItemRetired));
+            Assert.That(item.ItemName, Is.EqualTo("Phan Ure"));
+        });
+    }
+
+    [TestCase("")]
+    [TestCase("   ")]
+    public void UpdateDefinition_BlankName_ShouldFailWithItemNameRequired(string name)
+    {
+        var unitId = Guid.NewGuid();
+        var item = Valid(InventoryItem.CreateConsumableMaterial(Guid.NewGuid(), "Phan Ure", unitId));
+
+        var result = item.UpdateDefinition(name, unitId, null, null, 1m, hasStockMovements: false);
+
+        Assert.That(result.Error, Is.EqualTo(InventoryItemErrors.ItemNameRequired));
+    }
+
+    [TestCase(0)]
+    [TestCase(-1)]
+    public void UpdateDefinition_NonPositiveConversionFactor_ShouldFailWithInvalidConversionFactor(decimal factor)
+    {
+        var unitId = Guid.NewGuid();
+        var item = Valid(InventoryItem.CreateConsumableMaterial(Guid.NewGuid(), "Phan Ure", unitId));
+
+        var result = item.UpdateDefinition("Phan Ure", unitId, null, null, factor, hasStockMovements: false);
+
+        Assert.That(result.Error, Is.EqualTo(InventoryItemErrors.InvalidConversionFactor));
+    }
+
+    [Test]
+    public void UpdateDefinition_ToolWithProductMapping_ShouldFailWithInvalidItemType()
+    {
+        var unitId = Guid.NewGuid();
+        var tool = Valid(InventoryItem.CreateReusableTool(Guid.NewGuid(), "Keo cat canh", unitId));
+
+        var result = tool.UpdateDefinition("Keo cat canh", unitId, Guid.NewGuid(), null, 1m, hasStockMovements: false);
+
+        Assert.That(result.Error, Is.EqualTo(InventoryItemErrors.InvalidItemType));
+    }
+
+    [Test]
+    public void UpdateDefinition_ToolWithPurchasePackage_ShouldFailWithInvalidItemType()
+    {
+        var unitId = Guid.NewGuid();
+        var tool = Valid(InventoryItem.CreateReusableTool(Guid.NewGuid(), "Keo cat canh", unitId));
+
+        var result = tool.UpdateDefinition("Keo cat canh", unitId, null, "Hop 10 cai", 1m, hasStockMovements: false);
+
+        Assert.That(result.Error, Is.EqualTo(InventoryItemErrors.InvalidItemType));
+    }
+
+    [Test]
+    public void UpdateDefinition_ToolWithConversionFactorOtherThanOne_ShouldFailWithInvalidItemType()
+    {
+        var unitId = Guid.NewGuid();
+        var tool = Valid(InventoryItem.CreateReusableTool(Guid.NewGuid(), "Keo cat canh", unitId));
+
+        var result = tool.UpdateDefinition("Keo cat canh", unitId, null, null, 10m, hasStockMovements: false);
+
+        Assert.That(result.Error, Is.EqualTo(InventoryItemErrors.InvalidItemType));
+    }
+
+    [Test]
+    public void UpdateDefinition_ToolRenameAndUnitChangeWithoutMovements_ShouldSucceed()
+    {
+        var tool = Valid(InventoryItem.CreateReusableTool(Guid.NewGuid(), "Keo cat canh", Guid.NewGuid()));
+        var newUnitId = Guid.NewGuid();
+
+        var result = tool.UpdateDefinition("Keo cat canh lon", newUnitId, null, null, 1m, hasStockMovements: false);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(tool.ItemName, Is.EqualTo("Keo cat canh lon"));
+            Assert.That(tool.StockUnitId, Is.EqualTo(newUnitId));
+        });
+    }
+
+    [Test]
+    public void UpdateDefinition_ChangeUnitWithStockMovements_ShouldFailWithUnitCannotBeChanged()
+    {
+        var unitId = Guid.NewGuid();
+        var item = Valid(InventoryItem.CreateConsumableMaterial(Guid.NewGuid(), "Phan Ure", unitId));
+
+        var result = item.UpdateDefinition("Phan Ure", Guid.NewGuid(), null, null, 1m, hasStockMovements: true);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Error, Is.EqualTo(InventoryItemErrors.UnitCannotBeChanged));
+            Assert.That(item.StockUnitId, Is.EqualTo(unitId));
+        });
+    }
+
+    [Test]
+    public void UpdateDefinition_SameUnitWithStockMovements_ShouldSucceed()
+    {
+        var unitId = Guid.NewGuid();
+        var item = Valid(InventoryItem.CreateConsumableMaterial(Guid.NewGuid(), "Phan Ure", unitId));
+
+        var result = item.UpdateDefinition("Phan Ure 46%", unitId, null, "Bao 50kg", 50m, hasStockMovements: true);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(item.ItemName, Is.EqualTo("Phan Ure 46%"));
+            Assert.That(item.ConversionFactor, Is.EqualTo(50m));
+        });
     }
 }

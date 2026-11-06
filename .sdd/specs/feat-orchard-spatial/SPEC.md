@@ -1,12 +1,14 @@
 # SPEC — Phân cấp Không gian Vườn & Số hóa Cây trồng (Orchard Spatial Hierarchy & Plant Digitization)
 
-> Version: 1.8.0 | Owner: Writer hồ sơ được chỉ định | Ngày: 2026-11-05 (gộp `develop` vào nhánh UC-039–043: §13 UC-036 giữ nguyên, UC-042 → §14, UC-043 → §15)  
-> Status: **APPROVED (Batch 2, UC-039, UC-040, UC-041; Mục 13 UC-036 thiết kế đã duyệt, chốt chính sách không hỗ trợ giảm số lượng N < M)** — Phạm vi Batch 2 đã duyệt Navigator 2026-10-22, UC-039/040/041 đã duyệt; Mục 13 UC-036 đã được Navigator phê duyệt thiết kế ngày 2026-11-05 với chính sách toàn cục không hỗ trợ giảm số lượng ($N < M$, 409 `PlantPosition.ReductionNotSupported`), không hard-delete, không migration; mở triển khai có giới hạn. UC-042 (§14) và UC-043 (§15) đã triển khai theo quyết định của người phụ trách UC-039–043, chờ reviewer của nhóm xác nhận khi review PR.
+> Version: 1.8.1-approved-design | Owner: Writer hồ sơ được chỉ định | Ngày: 2026-11-06 (Navigator duyệt thiết kế UC-042 §14 / UC-043 §15 để lập plan tích hợp PR20)
+> Status: **APPROVED DESIGN (Batch 2, UC-039/040/041 và UC-036 giữ phê duyệt lịch sử; UC-042 §14 / UC-043 §15 được Navigator duyệt thiết kế 2026-11-06)** — Người dùng đã giao tích hợp cả PR20 gồm UC-043. Navigator đã đọc thân §14–15, đối chiếu issue21/22 và nguồn controller/query/history/search; phê duyệt thiết kế read-only, ownership/404, bounded lists, GeoJSON và contract hiện mô tả để agent lập plan DRAFT. Không xác nhận implementation/test claims lịch sử, không tick AC hoặc nghiệm thu/merge. HOW và execution phải được duyệt trong plan riêng. UC-038 chưa tích hợp: collision GET detail/snapshot và version prerequisites phải được chốt rõ trước thay đổi UC-038, không tự thêm action trùng route hoặc coi rowVersion tùy chọn là đủ. Snapshot trước Duyệt SHA256 `b38f499f5f023964e419e0fe752786be12d7d3185f4067932a4e7f480df3af46`, hồ sơ Navigator `reviews/PR20-integration-scope-20261106.md`.
 
 ## Lịch sử sửa đổi
 
 | Phiên bản | Ngày | Người sửa / Vai trò | Căn cứ duyệt & Nội dung thay đổi |
 | --- | --- | --- | --- |
+| 1.8.1-how-decisions | 2026-11-06 | Navigator | Chốt D1 giữ full GET detail UC043, UC038 dùng detail đọc/version và PUT snapshot riêng; chưa thực hiện UC038. Chốt D2 timeline suy dựng gồm historical terminal và same-day terminal trước Active, không phải audit events hoặc transactional snapshot; sửa thân §15.3/§15.8. HOW/G1/G2 chỉ theo Duyệt plan PR20, chưa acceptance. Khi merge giữ UC037 §14, chuyển UC042→§15, UC043→§16 bởi Navigator. |
+| 1.8.1-approved-design | 2026-11-06 | Navigator | Duyệt thiết kế read-only UC-042 §14 / UC-043 §15 trong phạm vi người dùng giao tích hợp PR20; chỉ mở lập plan DRAFT, chưa execution/acceptance. Phân biệt claims kiểm chứng lịch sử với nghiệm thu merged tree mới; loại bỏ đề xuất nullable token bỏ qua kiểm ở §15.8 vì không đủ bảo vệ stale-after-commit khi UC038 sửa Active Plant. GET detail giữ contract UC043 trong PR20; phương án hợp nhất snapshot UC038 phải trình riêng trước triển khai tiếp. Snapshot và nguồn duyệt tại hồ sơ Navigator PR20 ngày2026-11-06. |
 | 1.8.0 | 2026-11-05 | Người phụ trách UC-039–043 (duong0701) | Gộp `develop` (UC-035, UC-036) vào nhánh `feat/uc40-record-plant-replacement`: hai nhánh cùng thêm mục 13. Giữ **Mục 13 = UC-036** của `develop` (đã được Navigator duyệt thiết kế); đánh số lại mục của nhánh này: UC-042 **Mục 13 → Mục 14**, UC-043 **Mục 14 → Mục 15** (kể cả mục con và tham chiếu chéo trong §10–§12, Mục 8 và `API-CHANGELOG.md`). Các dòng lịch sử 1.6.0 và 1.7.0 giữ nguyên số mục cũ. Không đổi nội dung đặc tả nào khác. |
 | 1.6.0-draft | 2026-11-05 | Writer hồ sơ được chỉ định | Quyết định kỹ thuật của Navigator ngày 2026-11-05 (Duyệt Navigator plan 2026-11-05, prompt `UC-036-resume-spec-draft-2026-11-05.md`): Bổ sung **Mục 13** (EARS, hợp đồng API cho preview/generate/append/correction, thuật toán phân bổ hình học tất định, `LayoutSnapshotToken` cho optimistic concurrency, chính sách tái tạo inplace bảo toàn danh tính và history guard, tiêu chí nghiệm thu và test); cập nhật ghi chú đầu Mục 8 cho UC-036. Không sửa Domain/Persistence đã duyệt, không migration, không thêm package. |
 | 1.7.0 | 2026-11-02 | Người phụ trách UC-039–043 (duong0701) | Người phụ trách duyệt plan `2026-11-02-uc43-view-plant-details-history` và các quyết định thiết kế ngày 2026-11-02: triển khai UC-043 View Plant Details and History (chỉ đọc) ở tầng Application/API. Bổ sung **Mục 14** (EARS, hợp đồng `GET /api/plants/{id}` và `GET /api/plants/positions/{positionId}/history`, nguồn lịch sử trạng thái, phạm vi lịch sử liên kết, giới hạn mỗi danh sách, tiêu chí nghiệm thu và test, độ lệch so với thiết kế); cập nhật ghi chú đầu Mục 8; đánh dấu các mục còn mở đã đóng ở §10.8, §11.9, §12.7, §13.8. Không sửa Domain/Persistence đã duyệt, không migration, không thêm NuGet, không mã lỗi mới. |
@@ -1268,9 +1270,7 @@ Không có migration, không cache (ADR-012: chỉ báo phụ thuộc "hôm nay"
 
 ## 14. Bổ sung tầng Application/API — UC-042 Search and Locate Orchard Objects (v1.6.0, 2026-10-31)
 
-> Trạng thái mục này: **đã triển khai và kiểm chứng** trên branch `feat/uc40-record-plant-replacement` (plan
-> `.sdd/plans/2026-10-31-uc42-search-locate-orchard-objects.md`). Quyết định thiết kế do người phụ trách UC-039–043 chốt ngày 2026-10-31;
-> chờ reviewer của nhóm xác nhận khi review PR.
+> Trạng thái mục này: **APPROVED DESIGN — Navigator 2026-11-06**, mở lập plan tích hợp PR20, chưa execution approval hoặc nghiệm thu merged tree. Tuyên bố “đã triển khai và kiểm chứng” trên branch `feat/uc40-record-plant-replacement` và plan `.sdd/plans/2026-10-31-uc42-search-locate-orchard-objects.md` là báo cáo lịch sử của người phụ trách ngày2026-10-31; không thay kiểm chứng độc lập hiện tại. Nội dung thiết kế và TC-42 dưới đây được duyệt, các kết quả test/mutation cũ chưa được Navigator xác nhận lại trong lượt này.
 
 ### 14.1 Bối cảnh & lý do bổ sung
 
@@ -1374,9 +1374,7 @@ khớp "duong" với "Đường". Collation chỉ dùng để so khớp, không 
 
 ## 15. Bổ sung tầng Application/API — UC-043 View Plant Details and History (v1.7.0, 2026-11-02)
 
-> Trạng thái mục này: **đã triển khai và kiểm chứng** trên branch `feat/uc40-record-plant-replacement` (plan
-> `.sdd/plans/2026-11-02-uc43-view-plant-details-history.md`). Quyết định thiết kế do người phụ trách UC-039–043 chốt ngày 2026-11-02;
-> chờ reviewer của nhóm xác nhận khi review PR.
+> Trạng thái mục này: **APPROVED DESIGN — Navigator 2026-11-06**, mở lập plan tích hợp PR20, chưa execution approval hoặc nghiệm thu merged tree. Tuyên bố “đã triển khai và kiểm chứng” trên branch `feat/uc40-record-plant-replacement` và plan `.sdd/plans/2026-11-02-uc43-view-plant-details-history.md` là báo cáo lịch sử của người phụ trách ngày2026-11-02; không thay kiểm chứng độc lập hiện tại. Duyệt contract full detail/history UC043 trong PR20, không ngầm thay snapshot/write contract UC038 chưa merge; agent phải trình phương án collision để Navigator chốt trước sửa UC038.
 
 ### 15.1 Bối cảnh & lý do bổ sung
 
@@ -1400,8 +1398,7 @@ khớp "duong" với "Đường". Collation chỉ dùng để so khớp, không 
   `Point` `[kinh độ, vĩ độ]`, giống, ngày trồng, trạng thái, `isEnded`, ngày/lý do trạng thái, ghi chú, `replacesPlantId`, `rowVersion`), lịch sử
   trạng thái, lịch sử thay cây của vị trí và lịch sử liên kết, trong một phản hồi.
 - THE hệ thống SHALL dựng lịch sử trạng thái từ chính bản ghi `Plant`: `Active` tại `PlantingDate`, và trạng thái kết thúc tại
-  `StatusEffectiveDate` kèm `StatusReason` nếu cây đã kết thúc; mới nhất trước. Lý do: cây chỉ đổi trạng thái tối đa một lần (Mục 3,
-  State-driven); cây seed/tạo bằng `Plant.Create` không có dòng `ChangeHistory` lúc tạo, nên `ChangeHistory` không làm nguồn được.
+  `StatusEffectiveDate` kèm `StatusReason` nếu cây đã kết thúc; mới nhất trước. Đây là timeline suy dựng từ ngày/trạng thái trên bản ghi, không phải audit trail hoặc khẳng định đã có sự kiện Active→terminal qua API. Với UC037 đăng ký thẳng terminal/historical bằng `CreateHistorical`, vẫn dựng hai mục theo ngày sinh học; cùng ngày thì terminal trước Active. Thời điểm đăng ký/audit `ChangedAt` UTC không thay `PlantingDate` hoặc `StatusEffectiveDate`. Lý do: cây chỉ đổi trạng thái tối đa một lần (Mục 3, State-driven); cây seed/tạo bằng `Plant.Create` không có dòng `ChangeHistory` lúc tạo, nên `ChangeHistory` không làm nguồn được.
 - THE hệ thống SHALL trả lịch sử thay cây của vị trí theo thứ tự §11.6 (cây `Active` trước, `StatusEffectiveDate`, `PlantingDate`,
   `RowVersion` giảm dần), mỗi cây kèm `replacesPlantId`.
 - THE hệ thống SHALL trả lịch sử liên kết **chỉ gồm bản ghi nhắm thẳng vào cây**, mọi trạng thái, mới nhất trước:
@@ -1481,9 +1478,9 @@ HarvestRecord (chỉ đọc bảng). Chi tiết cây chạy 11 truy vấn tuần
 
 ### 15.8 Còn mở / việc tiếp theo
 
-- **`rowVersion` cho UC-039/040:** DTO đã trả, request chưa nhận. Khi làm UC-038 Update Plant Information (thao tác đầu tiên sửa cây `Active`
-  mà không kết thúc nó — điều kiện §10.8 hết đúng), thêm `rowVersion` tuỳ chọn vào `Plants_ChangeStatus`, `Plants_Replace` (➕ ADDED; `null` =
-  bỏ qua kiểm) cùng lúc với UC-038.
+- **`rowVersion` cho UC-039/040 — ranh giới PR20 và UC038:** PR20 chỉ đọc, giữ request UC039/040 hiện hành trên develop; không claim chúng đã có client-version guard. Khi tích hợp UC038 sửa Active Plant, bắt buộc triển khai đồng bộ version prerequisites đã được Navigator duyệt ở worktree UC038: UC039 required rowVersion SQL8bytes; UC040 required khi currentPlantId nonnull, null/omittedID chỉ chấp nhận null/omittedtoken, ID mismatch ưu tiên trước version mismatch cho request hợp lệ; token task-confirmation độc lập. Không áp dụng đề xuất lịch sử “token tùy chọn, null bỏ qua kiểm”, vì stale client sau commit UC038 vẫn lọt. Full matrix và migration/retention thuộc plan UC038, chưa mở execution qua PR20.
+- **Collision GET UC038/043 — D1 Navigator chốt 2026-11-06:** PR20 giữ duy nhất `GET /api/plants/{id}` full PlantDetailDto17 fields và operationId Plants_GetById. UC038 sau này dùng detail làm nguồn đọc/version cho editor (`location.positionId` thay top-level `plantPositionId`), bỏ action GET snapshot trùng; không thêm route hoặc thay response UC043. PUT UC038 được giữ snapshot10 fields/deferred committed rowVersion, không buộc đọc lại 11 history queries. Đây là quyết định dependency, chưa sửa/kiểm chứng UC038: Navigator phải cập nhật thân SPEC/plan UC038 trước resume, agent PR20 không chạm worktree đó. Không claim backward compatibility hoặc FE sync đã đạt.
+- **Tương thích UC037 — D2 Navigator chốt 2026-11-06:** timeline suy dựng theo §15.3 áp dụng cả đăng ký thẳng terminal/historical; không dùng ChangedAt làm effective date hoặc claim audit events thực. Kiểm riêng các trạng thái terminal, ngày khác nhau/cùng ngày và replacement links/order trên merged tree; không giảm test hoặc sửa UC037 để né. Detail gồm 11 truy vấn tuần tự, không bảo đảm transactional snapshot giữa các danh sách/counts.
 - **Thu hoạch theo cây:** cần quyết định nghiệp vụ/schema của module thu hoạch (FE-06) — ngoài phạm vi UC-043.
 - **Lịch sử đầy đủ có lọc/phân trang** theo cây thuộc các màn hình FE-04/FE-06 của thành viên khác; UC-043 chỉ hiện 50 mục mới nhất + tổng.
 - **Phối hợp:** truy vấn đọc trực tiếp bảng `CareTasks`/`CareTaskPlants`/`InspectionResults`/`Findings`; đổi schema/enum ở đó phải chạy lại

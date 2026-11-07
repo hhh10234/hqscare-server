@@ -14,6 +14,30 @@
 
 ## [Chưa phát hành]
 
+### 2026-11-08 — Issue #34: Create and Update Variety Lifecycle Version (UC-045/UC-046)
+
+> **PUBLICATION STATUS:** Contract and implementation accepted by Backend Navigator. Publication takes effect only when the feature PR containing this source commit and immutable metadata is merged into `develop`; this does not certify deployment, production operations, FE synchronization or E2E behavior.
+> **Source Commit:** [`fbdf23859302d437ce7a758c1af7ecf377bf437c`](https://github.com/hhh10234/hqscare-server/commit/fbdf23859302d437ce7a758c1af7ecf377bf437c), based on `develop` commit `e6b0ed577e9ea8dc526837d13d308a13b8dac968`; [immutable schema](https://github.com/hhh10234/hqscare-server/blob/fbdf23859302d437ce7a758c1af7ecf377bf437c/src/Api/openapi.json), [raw schema](https://raw.githubusercontent.com/hhh10234/hqscare-server/fbdf23859302d437ce7a758c1af7ecf377bf437c/src/Api/openapi.json). Source and publication metadata are delivered in the same feature PR; the source commit's changelog is the pre-publication candidate, not this final metadata entry.
+> **Schema (`src/Api/openapi.json`):** 1,152,721 raw bytes, SHA-256 `c70d1ebea40148c0c7c21b56ed575b2b05b9b66de6754c811dd308a492a7170c` (khớp byte-exact Candidate 017; bổ sung 6 operations, 0 DELETE).
+> **Verification Baseline:** Hoàn tất 19/19 tests pass `VarietyLifecycleIntegrationTests` (log 019), 83/83 pass unit tests & code coverage >= 80% line/branch cho các tệp nghiệp vụ VarietyLifecycle (`017b`), 100% pass Domain (528/528), Application (1010/1010), Architecture (237/237) tests.
+
+- ➕ **ADDED** Bổ sung 6 endpoints quản lý quy trình vòng đời giống cây trồng (Variety Lifecycle Management):
+  - **`POST /api/variety-lifecycles`** (`VarietyLifecycles_Create` - 201 Created): Tạo mới phiên bản V1 vòng đời cho giống cây (`varietyId`). Yêu cầu xác thực vai trò `OrchardOwner`. Trả về `Location` header và body gồm 6 trường: `id`, `varietyId`, `version = 1`, `effectiveDate`, `isCurrent = true`, `rowVersion` (base64 committed token); toàn bộ cây quy trình chi tiết (`stages`, `seasonalStages`, `careActions`) được tra cứu qua `GET /api/variety-lifecycles/{id}`.
+  - **`GET /api/variety-lifecycles`** (`VarietyLifecycles_GetPaged` - 200 OK): Danh sách tóm tắt các vòng đời giống cây phân trang (`pageNumber`, `pageSize`, `varietyId`).
+  - **`GET /api/variety-lifecycles/current`** (`VarietyLifecycles_GetCurrentByVariety` - 200 OK): Chi tiết quy trình vòng đời phiên bản hiện hành (`isCurrent == true`) theo query parameter `varietyId`.
+  - **`GET /api/variety-lifecycles/{id}`** (`VarietyLifecycles_GetById` - 200 OK): Chi tiết toàn bộ cây quy trình phiên bản vòng đời theo `id` (hỗ trợ cả phiên bản hiện hành và phiên bản lịch sử để phục vụ tra cứu kế hoạch mùa vụ).
+  - **`PUT /api/variety-lifecycles/{id}`** (`VarietyLifecycles_Update` - 200 OK): Cập nhật quy trình vòng đời bằng cách tạo phiên bản kế tiếp bất biến (`immutable version transition`: V(n) -> V(n+1)), chuyển `isCurrent` của phiên bản cũ thành `false`, thiết lập phiên bản mới là `isCurrent = true`. Ghi nhận lịch sử `ChangeHistories` với `Action = "Update"`.
+  - **`GET /api/variety-lifecycles/{id}/versions`** (`VarietyLifecycles_GetVersions` - 200 OK): Danh sách lịch sử tất cả các phiên bản của giống cây gắn với `id` được chỉ định (sắp xếp giảm dần theo `version`).
+
+- **Bảo mật & Multi-tenancy**:
+  - Toàn bộ các endpoints xác thực actor qua `ICurrentUser.Id`.
+  - Kiểm tra quyền sở hữu `MemberOrchard.OwnerId == currentUser.Id`. Nếu tài nguyên thuộc về vườn khác hoặc không tồn tại, hệ thống luôn trả về **`404 Not Found`** ProblemDetails masking per ADR-014 nhằm bảo vệ tuyệt đối sự riêng tư và bảo mật tài nguyên.
+
+- **Ngữ nghĩa Concurrency & Hợp đồng**:
+  - `UpdateVarietyLifecycleRequest`: Gồm các trường bắt buộc `effectiveDate`, `rowVersion`, `stages`; trường `reason` là optional (`nullable string`, tối đa 500 ký tự) không bắt buộc người dùng nhập lý do cập nhật.
+  - Kiểm soát tương tranh lạc quan (Optimistic Concurrency Control): Client truyền `rowVersion` nhận được từ GET detail/current vào PUT request. Trường hợp xung đột `rowVersion` hoặc có giao dịch khác vừa cập nhật thành công, hệ thống trả về **`409 Conflict`** (`Common.ConcurrencyConflict`).
+  - Ngăn chặn cập nhật qua route lịch sử: Gọi `PUT /api/variety-lifecycles/{id}` vào một phiên bản không còn là hiện hành (`isCurrent == false`) sẽ bị chặn với **`409 Conflict`** (`VarietyLifecycle.CannotUpdateHistoricalVersion`).
+
 ### 2026-11-07 — Issue #32: Update Plant Information (UC-038)
 
 > **PUBLICATION STATUS:** Contract and implementation accepted by Backend Navigator. Publication takes effect only when the feature PR containing this source commit and immutable metadata is merged into `develop`; this does not certify deployment, production operations, FE synchronization or E2E behavior.

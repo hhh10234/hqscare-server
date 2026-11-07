@@ -13706,6 +13706,1287 @@
           }
         ]
       }
+    },
+    "/api/variety-lifecycles": {
+      "post": {
+        "tags": [
+          "VarietyLifecycles"
+        ],
+        "operationId": "VarietyLifecycles_Create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVarietyLifecycleCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateVarietyLifecycleResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `VarietyLifecycle.CareActions.ElementRequired` (location: `validationErrorItem`): Care action element cannot be null. Conditions: Care actions collection contains a null element.\n- `VarietyLifecycle.CareActions.NotNull` (location: `validationErrorItem`): Care actions collection cannot be null. Conditions: Care actions collection is null.\n- `VarietyLifecycle.CareType.Required` (location: `validationErrorItem`): Care type is required. Conditions: Care type is missing, null, empty, or whitespace.\n- `VarietyLifecycle.CareType.TooLong` (location: `validationErrorItem`): Care type cannot exceed 100 characters. Conditions: Care type exceeds maximum allowed length of 100 characters.\n- `VarietyLifecycle.DefaultInventoryItemId.Invalid` (location: `validationErrorItem`): Default inventory item identifier cannot be empty. Conditions: Default inventory item ID is specified as empty GUID.\n- `VarietyLifecycle.DefaultQuantity.Invalid` (location: `validationErrorItem`): Default quantity must be greater than zero when specified. Conditions: Default quantity is less than or equal to zero or exceeds maximum decimal precision.\n- `VarietyLifecycle.DefaultQuantity.ScalePrecision` (location: `validationErrorItem`): Default quantity cannot have more than 4 decimal places. Conditions: Default quantity scale exceeds 4 decimal places.\n- `VarietyLifecycle.EffectiveDate.Required` (location: `validationErrorItem`): Effective date is required. Conditions: Effective date field is missing or default.\n- `VarietyLifecycle.OneTimeRule.Invalid` (location: `validationErrorItem`): One-time care action must have milestone and no cycle interval days. Conditions: Recurrence is OneTime but milestone is missing, empty, exceeds 150 characters, or cycleIntervalDays is specified.\n- `VarietyLifecycle.Recurrence.Invalid` (location: `validationErrorItem`): Recurrence must be either Recurring or OneTime. Conditions: Recurrence value is not Recurring or OneTime.\n- `VarietyLifecycle.RecurringRule.Invalid` (location: `validationErrorItem`): Recurring care action must have cycle interval days greater than zero and no milestone. Conditions: Recurrence is Recurring but cycleIntervalDays is null or <= 0, or milestone is specified.\n- `VarietyLifecycle.SeasonalStageName.Required` (location: `validationErrorItem`): Seasonal stage name is required. Conditions: Seasonal stage name is missing, null, empty, or whitespace.\n- `VarietyLifecycle.SeasonalStageName.TooLong` (location: `validationErrorItem`): Seasonal stage name cannot exceed 100 characters. Conditions: Seasonal stage name exceeds maximum allowed length of 100 characters.\n- `VarietyLifecycle.SeasonalStageOrder.Duplicate` (location: `validationErrorItem`): Duplicate seasonal stage order within the same lifecycle stage. Conditions: Seasonal stage order is repeated within the same parent lifecycle stage.\n- `VarietyLifecycle.SeasonalStageOrder.Invalid` (location: `validationErrorItem`): Seasonal stage order must be greater than zero. Conditions: Seasonal stage order is less than or equal to zero.\n- `VarietyLifecycle.SeasonalStages.ElementRequired` (location: `validationErrorItem`): Seasonal stage element cannot be null. Conditions: Seasonal stages collection contains a null element.\n- `VarietyLifecycle.SeasonalStages.NotNull` (location: `validationErrorItem`): Seasonal stages collection cannot be null. Conditions: Seasonal stages collection is null.\n- `VarietyLifecycle.SeasonalStages.Required` (location: `validationErrorItem`): At least one lifecycle stage must contain seasonal stages. Conditions: Across all lifecycle stages, no seasonal stage is defined.\n- `VarietyLifecycle.StageName.Required` (location: `validationErrorItem`): Stage name is required. Conditions: Stage name is missing, null, empty, or whitespace.\n- `VarietyLifecycle.StageName.TooLong` (location: `validationErrorItem`): Stage name cannot exceed 100 characters. Conditions: Stage name exceeds maximum allowed length of 100 characters.\n- `VarietyLifecycle.StageOrder.Duplicate` (location: `validationErrorItem`): Duplicate stage order within the same lifecycle stages. Conditions: Stage order is repeated within the stages collection.\n- `VarietyLifecycle.StageOrder.Invalid` (location: `validationErrorItem`): Stage order must be greater than zero. Conditions: Stage order is less than or equal to zero.\n- `VarietyLifecycle.Stages.ElementRequired` (location: `validationErrorItem`): Lifecycle stage element cannot be null. Conditions: Stages collection contains a null element.\n- `VarietyLifecycle.Stages.Required` (location: `validationErrorItem`): Variety lifecycle must contain at least one lifecycle stage. Conditions: Stages collection is null or empty.\n- `VarietyLifecycle.VarietyId.Required` (location: `validationErrorItem`): Variety identifier is required. Conditions: Variety identifier is missing, null, or empty GUID.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.InvalidJsonFormat",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body cannot be parsed as valid JSON."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "VarietyLifecycle.CareActions.ElementRequired",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Care actions collection contains a null element."
+              },
+              {
+                "code": "VarietyLifecycle.CareActions.NotNull",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Care actions collection is null."
+              },
+              {
+                "code": "VarietyLifecycle.CareType.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Care type is missing, null, empty, or whitespace."
+              },
+              {
+                "code": "VarietyLifecycle.CareType.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Care type exceeds maximum allowed length of 100 characters."
+              },
+              {
+                "code": "VarietyLifecycle.DefaultInventoryItemId.Invalid",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Default inventory item ID is specified as empty GUID."
+              },
+              {
+                "code": "VarietyLifecycle.DefaultQuantity.Invalid",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Default quantity is less than or equal to zero or exceeds maximum decimal precision."
+              },
+              {
+                "code": "VarietyLifecycle.DefaultQuantity.ScalePrecision",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Default quantity scale exceeds 4 decimal places."
+              },
+              {
+                "code": "VarietyLifecycle.EffectiveDate.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Effective date field is missing or default."
+              },
+              {
+                "code": "VarietyLifecycle.OneTimeRule.Invalid",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Recurrence is OneTime but milestone is missing, empty, exceeds 150 characters, or cycleIntervalDays is specified."
+              },
+              {
+                "code": "VarietyLifecycle.Recurrence.Invalid",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Recurrence value is not Recurring or OneTime."
+              },
+              {
+                "code": "VarietyLifecycle.RecurringRule.Invalid",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Recurrence is Recurring but cycleIntervalDays is null or <= 0, or milestone is specified."
+              },
+              {
+                "code": "VarietyLifecycle.SeasonalStageName.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Seasonal stage name is missing, null, empty, or whitespace."
+              },
+              {
+                "code": "VarietyLifecycle.SeasonalStageName.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Seasonal stage name exceeds maximum allowed length of 100 characters."
+              },
+              {
+                "code": "VarietyLifecycle.SeasonalStageOrder.Duplicate",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Seasonal stage order is repeated within the same parent lifecycle stage."
+              },
+              {
+                "code": "VarietyLifecycle.SeasonalStageOrder.Invalid",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Seasonal stage order is less than or equal to zero."
+              },
+              {
+                "code": "VarietyLifecycle.SeasonalStages.ElementRequired",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Seasonal stages collection contains a null element."
+              },
+              {
+                "code": "VarietyLifecycle.SeasonalStages.NotNull",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Seasonal stages collection is null."
+              },
+              {
+                "code": "VarietyLifecycle.SeasonalStages.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Across all lifecycle stages, no seasonal stage is defined."
+              },
+              {
+                "code": "VarietyLifecycle.StageName.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Stage name is missing, null, empty, or whitespace."
+              },
+              {
+                "code": "VarietyLifecycle.StageName.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Stage name exceeds maximum allowed length of 100 characters."
+              },
+              {
+                "code": "VarietyLifecycle.StageOrder.Duplicate",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Stage order is repeated within the stages collection."
+              },
+              {
+                "code": "VarietyLifecycle.StageOrder.Invalid",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Stage order is less than or equal to zero."
+              },
+              {
+                "code": "VarietyLifecycle.Stages.ElementRequired",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Stages collection contains a null element."
+              },
+              {
+                "code": "VarietyLifecycle.Stages.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Stages collection is null or empty."
+              },
+              {
+                "code": "VarietyLifecycle.VarietyId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Variety identifier is missing, null, or empty GUID."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-body",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `InventoryItem.NotFound` (location: `errorCode`): The inventory item was not found. Conditions: The requested inventory item ID does not exist in the database.\n- `MemberOrchard.NotFound` (location: `errorCode`): The member orchard was not found. Conditions: The requested orchard ID does not exist in the database.\n- `Variety.NotFound` (location: `errorCode`): The variety was not found. Conditions: The requested variety ID does not exist in the database.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "InventoryItem.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested inventory item ID does not exist in the database."
+              },
+              {
+                "code": "MemberOrchard.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested orchard ID does not exist in the database."
+              },
+              {
+                "code": "Variety.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested variety ID does not exist in the database."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `Common.UniqueConstraintViolation` (location: `errorCode`): A record with the same unique key already exists. Conditions: Database unique constraint violation (SQL Server error 2601 or 2627) on insert or update.\n- `MemberOrchard.OrchardInactive` (location: `errorCode`): The member orchard is inactive. Conditions: The orchard owning the target record has Status = Inactive.\n- `VarietyLifecycle.ActiveLifecycleAlreadyExists` (location: `errorCode`): An active variety lifecycle template already exists for this variety in the member orchard. Conditions: Attempting to create a duplicate active variety lifecycle template when one is already active.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.ConcurrencyConflict",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              },
+              {
+                "code": "Common.UniqueConstraintViolation",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Database unique constraint violation (SQL Server error 2601 or 2627) on insert or update."
+              },
+              {
+                "code": "MemberOrchard.OrchardInactive",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The orchard owning the target record has Status = Inactive."
+              },
+              {
+                "code": "VarietyLifecycle.ActiveLifecycleAlreadyExists",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to create a duplicate active variety lifecycle template when one is already active."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-uow-unique-constraint"
+            ]
+          },
+          "415": {
+            "description": "Unsupported Media Type. Request body content type not supported.\n\n**Possible Error Codes:**\n- `Common.UnsupportedMediaType` (location: `errorCode`): Request Content-Type is not supported by the endpoint. Conditions: Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.UnsupportedMediaType",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-content-negotiation"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "get": {
+        "tags": [
+          "VarietyLifecycles"
+        ],
+        "operationId": "VarietyLifecycles_GetPaged",
+        "parameters": [
+          {
+            "name": "varietyId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "pageNumber",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedListOfVarietyLifecycleSummaryDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.PageNumber.OutOfRange` (location: `validationErrorItem`): Page number must be greater than or equal to 1 and offset must not overflow. Conditions: Query parameter pageNumber is less than 1 or causes integer overflow when calculating offset.\n- `Common.PageSize.OutOfRange` (location: `validationErrorItem`): Page size must be between 1 and 100. Conditions: Query parameter pageSize is less than 1 or greater than 100.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.PageNumber.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Query parameter pageNumber is less than 1 or causes integer overflow when calculating offset."
+              },
+              {
+                "code": "Common.PageSize.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Query parameter pageSize is less than 1 or greater than 100."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-query",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/variety-lifecycles/{id}": {
+      "put": {
+        "tags": [
+          "VarietyLifecycles"
+        ],
+        "operationId": "VarietyLifecycles_Update",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateVarietyLifecycleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VarietyLifecycleDetailDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `VarietyLifecycle.CareActions.ElementRequired` (location: `validationErrorItem`): Care action element cannot be null. Conditions: Care actions collection contains a null element.\n- `VarietyLifecycle.CareActions.NotNull` (location: `validationErrorItem`): Care actions collection cannot be null. Conditions: Care actions collection is null.\n- `VarietyLifecycle.CareType.Required` (location: `validationErrorItem`): Care type is required. Conditions: Care type is missing, null, empty, or whitespace.\n- `VarietyLifecycle.CareType.TooLong` (location: `validationErrorItem`): Care type cannot exceed 100 characters. Conditions: Care type exceeds maximum allowed length of 100 characters.\n- `VarietyLifecycle.DefaultInventoryItemId.Invalid` (location: `validationErrorItem`): Default inventory item identifier cannot be empty. Conditions: Default inventory item ID is specified as empty GUID.\n- `VarietyLifecycle.DefaultQuantity.Invalid` (location: `validationErrorItem`): Default quantity must be greater than zero when specified. Conditions: Default quantity is less than or equal to zero or exceeds maximum decimal precision.\n- `VarietyLifecycle.DefaultQuantity.ScalePrecision` (location: `validationErrorItem`): Default quantity cannot have more than 4 decimal places. Conditions: Default quantity scale exceeds 4 decimal places.\n- `VarietyLifecycle.EffectiveDate.Required` (location: `validationErrorItem`): Effective date is required. Conditions: Effective date field is missing or default.\n- `VarietyLifecycle.EffectiveDatePrecedesCurrent` (location: `errorCode`): New version effective date must be on or after current version effective date. Conditions: New version effective date must be on or after current version effective date.\n- `VarietyLifecycle.OneTimeRule.Invalid` (location: `validationErrorItem`): One-time care action must have milestone and no cycle interval days. Conditions: Recurrence is OneTime but milestone is missing, empty, exceeds 150 characters, or cycleIntervalDays is specified.\n- `VarietyLifecycle.Reason.TooLong` (location: `validationErrorItem`): Reason cannot exceed 500 characters. Conditions: Update reason exceeds the maximum allowed length of 500 characters.\n- `VarietyLifecycle.Recurrence.Invalid` (location: `validationErrorItem`): Recurrence must be either Recurring or OneTime. Conditions: Recurrence value is not Recurring or OneTime.\n- `VarietyLifecycle.RecurringRule.Invalid` (location: `validationErrorItem`): Recurring care action must have cycle interval days greater than zero and no milestone. Conditions: Recurrence is Recurring but cycleIntervalDays is null or <= 0, or milestone is specified.\n- `VarietyLifecycle.RowVersion.Invalid` (location: `validationErrorItem`): Row version must be a valid base64 string decoding to 8 bytes. Conditions: Row version is not valid base64 or does not decode to exactly 8 bytes.\n- `VarietyLifecycle.RowVersion.Required` (location: `validationErrorItem`): Row version concurrency token is required. Conditions: Row version is missing, null, empty, or whitespace when updating a variety lifecycle template.\n- `VarietyLifecycle.SeasonalStageName.Required` (location: `validationErrorItem`): Seasonal stage name is required. Conditions: Seasonal stage name is missing, null, empty, or whitespace.\n- `VarietyLifecycle.SeasonalStageName.TooLong` (location: `validationErrorItem`): Seasonal stage name cannot exceed 100 characters. Conditions: Seasonal stage name exceeds maximum allowed length of 100 characters.\n- `VarietyLifecycle.SeasonalStageOrder.Duplicate` (location: `validationErrorItem`): Duplicate seasonal stage order within the same lifecycle stage. Conditions: Seasonal stage order is repeated within the same parent lifecycle stage.\n- `VarietyLifecycle.SeasonalStageOrder.Invalid` (location: `validationErrorItem`): Seasonal stage order must be greater than zero. Conditions: Seasonal stage order is less than or equal to zero.\n- `VarietyLifecycle.SeasonalStages.ElementRequired` (location: `validationErrorItem`): Seasonal stage element cannot be null. Conditions: Seasonal stages collection contains a null element.\n- `VarietyLifecycle.SeasonalStages.NotNull` (location: `validationErrorItem`): Seasonal stages collection cannot be null. Conditions: Seasonal stages collection is null.\n- `VarietyLifecycle.SeasonalStages.Required` (location: `validationErrorItem`): At least one lifecycle stage must contain seasonal stages. Conditions: Across all lifecycle stages, no seasonal stage is defined.\n- `VarietyLifecycle.StageName.Required` (location: `validationErrorItem`): Stage name is required. Conditions: Stage name is missing, null, empty, or whitespace.\n- `VarietyLifecycle.StageName.TooLong` (location: `validationErrorItem`): Stage name cannot exceed 100 characters. Conditions: Stage name exceeds maximum allowed length of 100 characters.\n- `VarietyLifecycle.StageOrder.Duplicate` (location: `validationErrorItem`): Duplicate stage order within the same lifecycle stages. Conditions: Stage order is repeated within the stages collection.\n- `VarietyLifecycle.StageOrder.Invalid` (location: `validationErrorItem`): Stage order must be greater than zero. Conditions: Stage order is less than or equal to zero.\n- `VarietyLifecycle.Stages.ElementRequired` (location: `validationErrorItem`): Lifecycle stage element cannot be null. Conditions: Stages collection contains a null element.\n- `VarietyLifecycle.Stages.Required` (location: `validationErrorItem`): Variety lifecycle must contain at least one lifecycle stage. Conditions: Stages collection is null or empty.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.InvalidJsonFormat",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body cannot be parsed as valid JSON."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "VarietyLifecycle.CareActions.ElementRequired",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Care actions collection contains a null element."
+              },
+              {
+                "code": "VarietyLifecycle.CareActions.NotNull",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Care actions collection is null."
+              },
+              {
+                "code": "VarietyLifecycle.CareType.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Care type is missing, null, empty, or whitespace."
+              },
+              {
+                "code": "VarietyLifecycle.CareType.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Care type exceeds maximum allowed length of 100 characters."
+              },
+              {
+                "code": "VarietyLifecycle.DefaultInventoryItemId.Invalid",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Default inventory item ID is specified as empty GUID."
+              },
+              {
+                "code": "VarietyLifecycle.DefaultQuantity.Invalid",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Default quantity is less than or equal to zero or exceeds maximum decimal precision."
+              },
+              {
+                "code": "VarietyLifecycle.DefaultQuantity.ScalePrecision",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Default quantity scale exceeds 4 decimal places."
+              },
+              {
+                "code": "VarietyLifecycle.EffectiveDate.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Effective date field is missing or default."
+              },
+              {
+                "code": "VarietyLifecycle.EffectiveDatePrecedesCurrent",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "New version effective date must be on or after current version effective date."
+              },
+              {
+                "code": "VarietyLifecycle.OneTimeRule.Invalid",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Recurrence is OneTime but milestone is missing, empty, exceeds 150 characters, or cycleIntervalDays is specified."
+              },
+              {
+                "code": "VarietyLifecycle.Reason.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Update reason exceeds the maximum allowed length of 500 characters."
+              },
+              {
+                "code": "VarietyLifecycle.Recurrence.Invalid",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Recurrence value is not Recurring or OneTime."
+              },
+              {
+                "code": "VarietyLifecycle.RecurringRule.Invalid",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Recurrence is Recurring but cycleIntervalDays is null or <= 0, or milestone is specified."
+              },
+              {
+                "code": "VarietyLifecycle.RowVersion.Invalid",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Row version is not valid base64 or does not decode to exactly 8 bytes."
+              },
+              {
+                "code": "VarietyLifecycle.RowVersion.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Row version is missing, null, empty, or whitespace when updating a variety lifecycle template."
+              },
+              {
+                "code": "VarietyLifecycle.SeasonalStageName.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Seasonal stage name is missing, null, empty, or whitespace."
+              },
+              {
+                "code": "VarietyLifecycle.SeasonalStageName.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Seasonal stage name exceeds maximum allowed length of 100 characters."
+              },
+              {
+                "code": "VarietyLifecycle.SeasonalStageOrder.Duplicate",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Seasonal stage order is repeated within the same parent lifecycle stage."
+              },
+              {
+                "code": "VarietyLifecycle.SeasonalStageOrder.Invalid",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Seasonal stage order is less than or equal to zero."
+              },
+              {
+                "code": "VarietyLifecycle.SeasonalStages.ElementRequired",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Seasonal stages collection contains a null element."
+              },
+              {
+                "code": "VarietyLifecycle.SeasonalStages.NotNull",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Seasonal stages collection is null."
+              },
+              {
+                "code": "VarietyLifecycle.SeasonalStages.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Across all lifecycle stages, no seasonal stage is defined."
+              },
+              {
+                "code": "VarietyLifecycle.StageName.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Stage name is missing, null, empty, or whitespace."
+              },
+              {
+                "code": "VarietyLifecycle.StageName.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Stage name exceeds maximum allowed length of 100 characters."
+              },
+              {
+                "code": "VarietyLifecycle.StageOrder.Duplicate",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Stage order is repeated within the stages collection."
+              },
+              {
+                "code": "VarietyLifecycle.StageOrder.Invalid",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Stage order is less than or equal to zero."
+              },
+              {
+                "code": "VarietyLifecycle.Stages.ElementRequired",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Stages collection contains a null element."
+              },
+              {
+                "code": "VarietyLifecycle.Stages.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Stages collection is null or empty."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-body",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `InventoryItem.NotFound` (location: `errorCode`): The inventory item was not found. Conditions: The requested inventory item ID does not exist in the database.\n- `MemberOrchard.NotFound` (location: `errorCode`): The member orchard was not found. Conditions: The requested orchard ID does not exist in the database.\n- `VarietyLifecycle.NotFound` (location: `errorCode`): The variety lifecycle template was not found. Conditions: The requested variety lifecycle template ID does not exist in the database.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "InventoryItem.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested inventory item ID does not exist in the database."
+              },
+              {
+                "code": "MemberOrchard.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested orchard ID does not exist in the database."
+              },
+              {
+                "code": "VarietyLifecycle.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested variety lifecycle template ID does not exist in the database."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `MemberOrchard.OrchardInactive` (location: `errorCode`): The member orchard is inactive. Conditions: The orchard owning the target record has Status = Inactive.\n- `VarietyLifecycle.CannotUpdateHistoricalVersion` (location: `errorCode`): Only the current active lifecycle template can be updated. Conditions: Attempting to update a historical or inactive variety lifecycle template.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.ConcurrencyConflict",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              },
+              {
+                "code": "MemberOrchard.OrchardInactive",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The orchard owning the target record has Status = Inactive."
+              },
+              {
+                "code": "VarietyLifecycle.CannotUpdateHistoricalVersion",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to update a historical or inactive variety lifecycle template."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-uow-concurrency"
+            ]
+          },
+          "415": {
+            "description": "Unsupported Media Type. Request body content type not supported.\n\n**Possible Error Codes:**\n- `Common.UnsupportedMediaType` (location: `errorCode`): Request Content-Type is not supported by the endpoint. Conditions: Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.UnsupportedMediaType",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-content-negotiation"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "get": {
+        "tags": [
+          "VarietyLifecycles"
+        ],
+        "operationId": "VarietyLifecycles_GetById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VarietyLifecycleDetailDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `VarietyLifecycle.NotFound` (location: `errorCode`): The variety lifecycle template was not found. Conditions: The variety lifecycle was not found or does not belong to the orchard.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "VarietyLifecycle.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The variety lifecycle was not found or does not belong to the orchard."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/variety-lifecycles/current": {
+      "get": {
+        "tags": [
+          "VarietyLifecycles"
+        ],
+        "operationId": "VarietyLifecycles_GetCurrentByVariety",
+        "parameters": [
+          {
+            "name": "varietyId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VarietyLifecycleDetailDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-query",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `VarietyLifecycle.NotFound` (location: `errorCode`): The variety lifecycle template was not found. Conditions: The current variety lifecycle was not found for the specified variety.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "VarietyLifecycle.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The current variety lifecycle was not found for the specified variety."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/variety-lifecycles/{id}/versions": {
+      "get": {
+        "tags": [
+          "VarietyLifecycles"
+        ],
+        "operationId": "VarietyLifecycles_GetVersions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VarietyLifecycleVersionDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `VarietyLifecycle.NotFound` (location: `errorCode`): The variety lifecycle template was not found. Conditions: The variety lifecycle was not found or does not belong to the orchard.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "VarietyLifecycle.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The variety lifecycle was not found or does not belong to the orchard."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -13992,6 +15273,78 @@
             }
           }
         }
+      },
+      "CareActionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "careType": {
+            "type": "string"
+          },
+          "recurrence": {
+            "$ref": "#/components/schemas/CareActionRecurrence"
+          },
+          "cycleIntervalDays": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "milestone": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instructions": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "defaultInventoryItemId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "defaultItemName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unitCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unitName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "defaultQuantity": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "CareActionRecurrence": {
+        "enum": [
+          "Recurring",
+          "OneTime"
+        ]
       },
       "CareTaskStatus": {
         "enum": [
@@ -14474,6 +15827,56 @@
           }
         }
       },
+      "CreateCareActionInput": {
+        "type": "object",
+        "properties": {
+          "careType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "recurrence": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "cycleIntervalDays": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "milestone": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instructions": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "defaultInventoryItemId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "defaultQuantity": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
       "CreateFruitTypeCommand": {
         "required": [
           "code",
@@ -14505,6 +15908,39 @@
           "id": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "CreateLifecycleStageInput": {
+        "type": "object",
+        "properties": {
+          "stageOrder": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "stageName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "technicalGuidance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "seasonalStages": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CreateSeasonalStageInput"
+            }
           }
         }
       },
@@ -14602,6 +16038,33 @@
           }
         }
       },
+      "CreateSeasonalStageInput": {
+        "type": "object",
+        "properties": {
+          "stageOrder": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "stageName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "careActions": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CreateCareActionInput"
+            }
+          }
+        }
+      },
       "CreateUnitCommand": {
         "required": [
           "code",
@@ -14660,6 +16123,66 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "CreateVarietyLifecycleCommand": {
+        "required": [
+          "varietyId",
+          "effectiveDate",
+          "stages"
+        ],
+        "type": "object",
+        "properties": {
+          "varietyId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "effectiveDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "stages": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CreateLifecycleStageInput"
+            }
+          }
+        }
+      },
+      "CreateVarietyLifecycleResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "varietyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "effectiveDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "isCurrent": {
+            "type": "boolean"
+          },
+          "rowVersion": {
+            "type": "string"
           }
         }
       },
@@ -15160,6 +16683,34 @@
           "NoAbnormality",
           "AbnormalityFound"
         ]
+      },
+      "LifecycleStageDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "stageOrder": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "stageName": {
+            "type": "string"
+          },
+          "technicalGuidance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "seasonalStages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeasonalStageDto"
+            }
+          }
+        }
       },
       "LoginCommand": {
         "required": [
@@ -16310,6 +17861,24 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/VarietyDto"
+            }
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/PaginationMetadata"
+          }
+        }
+      },
+      "PaginatedListOfVarietyLifecycleSummaryDto": {
+        "required": [
+          "items",
+          "metadata"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VarietyLifecycleSummaryDto"
             }
           },
           "metadata": {
@@ -18147,6 +19716,28 @@
           }
         }
       },
+      "SeasonalStageDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "stageOrder": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "stageName": {
+            "type": "string"
+          },
+          "careActions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CareActionDto"
+            }
+          }
+        }
+      },
       "SeasonProductionSummaryDto": {
         "required": [
           "id",
@@ -18650,6 +20241,44 @@
           }
         }
       },
+      "UpdateVarietyLifecycleRequest": {
+        "required": [
+          "effectiveDate",
+          "rowVersion",
+          "stages"
+        ],
+        "type": "object",
+        "properties": {
+          "effectiveDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "rowVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "stages": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CreateLifecycleStageInput"
+            }
+          }
+        }
+      },
       "UpdateVarietyRequest": {
         "required": [
           "name",
@@ -18835,6 +20464,107 @@
           }
         }
       },
+      "VarietyLifecycleDetailDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "memberOrchardId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "varietyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "varietyName": {
+            "type": "string"
+          },
+          "fruitTypeName": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "effectiveDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "isCurrent": {
+            "type": "boolean"
+          },
+          "rowVersion": {
+            "type": "string"
+          },
+          "stages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LifecycleStageDto"
+            }
+          }
+        }
+      },
+      "VarietyLifecycleSummaryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "varietyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "varietyName": {
+            "type": "string"
+          },
+          "fruitTypeName": {
+            "type": "string"
+          },
+          "currentVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "effectiveDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "stageCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rowVersion": {
+            "type": "string"
+          }
+        }
+      },
+      "VarietyLifecycleVersionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "effectiveDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "isCurrent": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "ZoneDto": {
         "type": "object",
         "properties": {
@@ -18929,6 +20659,9 @@
     },
     {
       "name": "Varieties"
+    },
+    {
+      "name": "VarietyLifecycles"
     }
   ],
   "x-error-catalog": {
@@ -21706,6 +23439,33 @@
         "conditions": "Attempting to link a care action to an inventory item of a different orchard.",
         "distinctions": "Enforces orchard multi-tenancy boundary per GBR-83 and Decision 10."
       },
+      "VarietyLifecycle.CannotUpdateHistoricalVersion": {
+        "code": "VarietyLifecycle.CannotUpdateHistoricalVersion",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "Only the current active lifecycle template can be updated.",
+        "conditions": "Attempting to update a historical or inactive variety lifecycle template.",
+        "distinctions": "Prevents historical version branching per GBR-13 and GBR-45."
+      },
+      "VarietyLifecycle.ActiveLifecycleAlreadyExists": {
+        "code": "VarietyLifecycle.ActiveLifecycleAlreadyExists",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "An active variety lifecycle template already exists for this variety in the member orchard.",
+        "conditions": "Attempting to create a duplicate active variety lifecycle template when one is already active.",
+        "distinctions": "Enforces single active template per orchard and variety per GBR-41 and GBR-45."
+      },
+      "VarietyLifecycle.EffectiveDatePrecedesCurrent": {
+        "code": "VarietyLifecycle.EffectiveDatePrecedesCurrent",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "New version effective date must be on or after current version effective date.",
+        "conditions": "Attempting to create a new version with an effective date earlier than the current version.",
+        "distinctions": "Enforces chronological version ordering per GBR-45."
+      },
       "VarietyLifecycle.NotFound": {
         "code": "VarietyLifecycle.NotFound",
         "layer": "Domain",
@@ -23307,6 +25067,267 @@
         "description": "Validation failed on a rule with unspecified error code.",
         "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.",
         "distinctions": "Fallback child validation code used by ValidationBehaviour."
+      },
+      "VarietyLifecycle.Id.Required": {
+        "code": "VarietyLifecycle.Id.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Variety lifecycle identifier is required.",
+        "conditions": "Variety lifecycle identifier is missing, null, or empty GUID.",
+        "distinctions": "Field-level validation error for variety lifecycle identifier reference."
+      },
+      "VarietyLifecycle.VarietyId.Required": {
+        "code": "VarietyLifecycle.VarietyId.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Variety identifier is required.",
+        "conditions": "Variety identifier is missing, null, or empty GUID.",
+        "distinctions": "Field-level validation error for target variety reference."
+      },
+      "VarietyLifecycle.EffectiveDate.Required": {
+        "code": "VarietyLifecycle.EffectiveDate.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Effective date is required.",
+        "conditions": "Effective date field is missing or default.",
+        "distinctions": "Field-level validation error for template effective date."
+      },
+      "VarietyLifecycle.RowVersion.Required": {
+        "code": "VarietyLifecycle.RowVersion.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Row version concurrency token is required.",
+        "conditions": "Row version is missing, null, empty, or whitespace when updating a variety lifecycle template.",
+        "distinctions": "Field-level validation error for optimistic concurrency check."
+      },
+      "VarietyLifecycle.RowVersion.Invalid": {
+        "code": "VarietyLifecycle.RowVersion.Invalid",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Row version must be a valid base64 string decoding to 8 bytes.",
+        "conditions": "Row version is not valid base64 or does not decode to exactly 8 bytes.",
+        "distinctions": "Malformed client row version format error."
+      },
+      "VarietyLifecycle.Reason.TooLong": {
+        "code": "VarietyLifecycle.Reason.TooLong",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Reason cannot exceed 500 characters.",
+        "conditions": "Update reason exceeds the maximum allowed length of 500 characters.",
+        "distinctions": "Audit change reason length limit per ADR-021."
+      },
+      "VarietyLifecycle.Stages.Required": {
+        "code": "VarietyLifecycle.Stages.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Variety lifecycle must contain at least one lifecycle stage.",
+        "conditions": "Stages collection is null or empty.",
+        "distinctions": "Enforces baseline lifecycle template completeness per UC-045."
+      },
+      "VarietyLifecycle.Stages.ElementRequired": {
+        "code": "VarietyLifecycle.Stages.ElementRequired",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Lifecycle stage element cannot be null.",
+        "conditions": "Stages collection contains a null element.",
+        "distinctions": "Null element guard in stages collection."
+      },
+      "VarietyLifecycle.StageOrder.Invalid": {
+        "code": "VarietyLifecycle.StageOrder.Invalid",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Stage order must be greater than zero.",
+        "conditions": "Stage order is less than or equal to zero.",
+        "distinctions": "Enforces positive integer stage order per GBR-42."
+      },
+      "VarietyLifecycle.StageOrder.Duplicate": {
+        "code": "VarietyLifecycle.StageOrder.Duplicate",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Duplicate stage order within the same lifecycle stages.",
+        "conditions": "Stage order is repeated within the stages collection.",
+        "distinctions": "Enforces unique stage ordering per GBR-42."
+      },
+      "VarietyLifecycle.StageName.Required": {
+        "code": "VarietyLifecycle.StageName.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Stage name is required.",
+        "conditions": "Stage name is missing, null, empty, or whitespace.",
+        "distinctions": "Enforces mandatory stage identification."
+      },
+      "VarietyLifecycle.StageName.TooLong": {
+        "code": "VarietyLifecycle.StageName.TooLong",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Stage name cannot exceed 100 characters.",
+        "conditions": "Stage name exceeds maximum allowed length of 100 characters.",
+        "distinctions": "Field length restriction per schema."
+      },
+      "VarietyLifecycle.SeasonalStages.NotNull": {
+        "code": "VarietyLifecycle.SeasonalStages.NotNull",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Seasonal stages collection cannot be null.",
+        "conditions": "Seasonal stages collection is null.",
+        "distinctions": "Null collection guard for seasonal stages."
+      },
+      "VarietyLifecycle.SeasonalStages.Required": {
+        "code": "VarietyLifecycle.SeasonalStages.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "At least one lifecycle stage must contain seasonal stages.",
+        "conditions": "Across all lifecycle stages, no seasonal stage is defined.",
+        "distinctions": "Enforces biological stage hierarchy per GBR-42 and UC-045."
+      },
+      "VarietyLifecycle.SeasonalStages.ElementRequired": {
+        "code": "VarietyLifecycle.SeasonalStages.ElementRequired",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Seasonal stage element cannot be null.",
+        "conditions": "Seasonal stages collection contains a null element.",
+        "distinctions": "Null element guard in seasonal stages collection."
+      },
+      "VarietyLifecycle.SeasonalStageOrder.Invalid": {
+        "code": "VarietyLifecycle.SeasonalStageOrder.Invalid",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Seasonal stage order must be greater than zero.",
+        "conditions": "Seasonal stage order is less than or equal to zero.",
+        "distinctions": "Enforces positive integer seasonal stage order per GBR-42."
+      },
+      "VarietyLifecycle.SeasonalStageOrder.Duplicate": {
+        "code": "VarietyLifecycle.SeasonalStageOrder.Duplicate",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Duplicate seasonal stage order within the same lifecycle stage.",
+        "conditions": "Seasonal stage order is repeated within the same parent lifecycle stage.",
+        "distinctions": "Enforces unique seasonal stage ordering per GBR-42."
+      },
+      "VarietyLifecycle.SeasonalStageName.Required": {
+        "code": "VarietyLifecycle.SeasonalStageName.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Seasonal stage name is required.",
+        "conditions": "Seasonal stage name is missing, null, empty, or whitespace.",
+        "distinctions": "Enforces mandatory seasonal stage identification."
+      },
+      "VarietyLifecycle.SeasonalStageName.TooLong": {
+        "code": "VarietyLifecycle.SeasonalStageName.TooLong",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Seasonal stage name cannot exceed 100 characters.",
+        "conditions": "Seasonal stage name exceeds maximum allowed length of 100 characters.",
+        "distinctions": "Field length restriction per schema."
+      },
+      "VarietyLifecycle.CareActions.NotNull": {
+        "code": "VarietyLifecycle.CareActions.NotNull",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Care actions collection cannot be null.",
+        "conditions": "Care actions collection is null.",
+        "distinctions": "Null collection guard for care actions."
+      },
+      "VarietyLifecycle.CareActions.ElementRequired": {
+        "code": "VarietyLifecycle.CareActions.ElementRequired",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Care action element cannot be null.",
+        "conditions": "Care actions collection contains a null element.",
+        "distinctions": "Null element guard in care actions collection."
+      },
+      "VarietyLifecycle.CareType.Required": {
+        "code": "VarietyLifecycle.CareType.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Care type is required.",
+        "conditions": "Care type is missing, null, empty, or whitespace.",
+        "distinctions": "Enforces mandatory care type specification per GBR-43."
+      },
+      "VarietyLifecycle.CareType.TooLong": {
+        "code": "VarietyLifecycle.CareType.TooLong",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Care type cannot exceed 100 characters.",
+        "conditions": "Care type exceeds maximum allowed length of 100 characters.",
+        "distinctions": "Field length restriction per schema."
+      },
+      "VarietyLifecycle.Recurrence.Invalid": {
+        "code": "VarietyLifecycle.Recurrence.Invalid",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Recurrence must be either Recurring or OneTime.",
+        "conditions": "Recurrence value is not Recurring or OneTime.",
+        "distinctions": "Enum validity check per GBR-43."
+      },
+      "VarietyLifecycle.RecurringRule.Invalid": {
+        "code": "VarietyLifecycle.RecurringRule.Invalid",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Recurring care action must have cycle interval days greater than zero and no milestone.",
+        "conditions": "Recurrence is Recurring but cycleIntervalDays is null or <= 0, or milestone is specified.",
+        "distinctions": "Enforces mutual exclusivity of recurring care action rules per GBR-43."
+      },
+      "VarietyLifecycle.OneTimeRule.Invalid": {
+        "code": "VarietyLifecycle.OneTimeRule.Invalid",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "One-time care action must have milestone and no cycle interval days.",
+        "conditions": "Recurrence is OneTime but milestone is missing, empty, exceeds 150 characters, or cycleIntervalDays is specified.",
+        "distinctions": "Enforces mutual exclusivity of one-time care action rules per GBR-43."
+      },
+      "VarietyLifecycle.DefaultQuantity.Invalid": {
+        "code": "VarietyLifecycle.DefaultQuantity.Invalid",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Default quantity must be greater than zero when specified.",
+        "conditions": "Default quantity is less than or equal to zero or exceeds maximum decimal precision.",
+        "distinctions": "Enforces positive material quantity per ADR-019."
+      },
+      "VarietyLifecycle.DefaultQuantity.ScalePrecision": {
+        "code": "VarietyLifecycle.DefaultQuantity.ScalePrecision",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Default quantity cannot have more than 4 decimal places.",
+        "conditions": "Default quantity scale exceeds 4 decimal places.",
+        "distinctions": "Decimal(18,4) scale restriction per ADR-019."
+      },
+      "VarietyLifecycle.DefaultInventoryItemId.Invalid": {
+        "code": "VarietyLifecycle.DefaultInventoryItemId.Invalid",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Default inventory item identifier cannot be empty.",
+        "conditions": "Default inventory item ID is specified as empty GUID.",
+        "distinctions": "Guid non-empty validation for inventory reference."
       },
       "Variety.FruitTypeId.Required": {
         "code": "Variety.FruitTypeId.Required",

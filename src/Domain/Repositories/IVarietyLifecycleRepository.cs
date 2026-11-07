@@ -9,4 +9,5 @@ public interface IVarietyLifecycleRepository
     Task<VarietyLifecycle?> GetCurrentByOrchardAndVarietyAsync(Guid memberOrchardId, Guid varietyId, CancellationToken ct = default);
     Task<bool> ExistsVersionAsync(Guid memberOrchardId, Guid varietyId, int version, CancellationToken ct = default);
     Task AddAsync(VarietyLifecycle lifecycle, CancellationToken ct = default);
+    void SetOriginalRowVersion(VarietyLifecycle lifecycle, byte[] rowVersion);
 }

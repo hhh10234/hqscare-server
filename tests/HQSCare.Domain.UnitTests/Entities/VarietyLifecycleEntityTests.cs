@@ -417,4 +417,46 @@ public class VarietyLifecycleEntityTests
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error.Code, Is.EqualTo("CareAction.LifecycleOrchardUnverifiable"));
     }
+
+    [Test]
+    public void CreateNextVersion_WhenCurrent_ShouldIncrementVersionAndDeactivatePrevious()
+    {
+        var lifecycle = VarietyLifecycle.Create(Guid.NewGuid(), Guid.NewGuid(), _today, 1).Value;
+
+        var nextVersionDate = _today.AddDays(30);
+        var nextVersionResult = lifecycle.CreateNextVersion(nextVersionDate);
+
+        Assert.That(nextVersionResult.IsSuccess, Is.True);
+        var nextVersion = nextVersionResult.Value;
+        Assert.That(lifecycle.IsCurrent, Is.False);
+        Assert.That(nextVersion.Version, Is.EqualTo(2));
+        Assert.That(nextVersion.EffectiveDate, Is.EqualTo(nextVersionDate));
+        Assert.That(nextVersion.IsCurrent, Is.True);
+        Assert.That(nextVersion.Stages, Is.Empty);
+    }
+
+    [Test]
+    public void CreateNextVersion_WhenNotCurrent_ShouldReturnCannotUpdateHistoricalVersion()
+    {
+        var lifecycle = VarietyLifecycle.Create(Guid.NewGuid(), Guid.NewGuid(), _today, 1).Value;
+        var nextResult = lifecycle.CreateNextVersion(_today.AddDays(15));
+        Assert.That(nextResult.IsSuccess, Is.True);
+
+        // lifecycle is now historical (IsCurrent = false)
+        var historicalUpdateResult = lifecycle.CreateNextVersion(_today.AddDays(30));
+
+        Assert.That(historicalUpdateResult.IsFailure, Is.True);
+        Assert.That(historicalUpdateResult.Error, Is.EqualTo(VarietyLifecycleErrors.CannotUpdateHistoricalVersion));
+    }
+
+    [Test]
+    public void CreateNextVersion_WhenEffectiveDateBeforeCurrent_ShouldReturnEffectiveDatePrecedesCurrent()
+    {
+        var lifecycle = VarietyLifecycle.Create(Guid.NewGuid(), Guid.NewGuid(), _today, 1).Value;
+
+        var result = lifecycle.CreateNextVersion(_today.AddDays(-5));
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo(VarietyLifecycleErrors.EffectiveDatePrecedesCurrent));
+    }
 }

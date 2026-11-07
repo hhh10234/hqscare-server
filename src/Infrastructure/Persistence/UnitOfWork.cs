@@ -122,6 +122,28 @@ internal sealed class UnitOfWork(ApplicationDbContext context) : IUnitOfWork
             return PlantErrors.ActivePlantAlreadyExistsAtPosition;
         }
 
+        if (sqlException.Message.Contains("'UQ_Current_VarietyLifecycle_Orchard_Variety'", StringComparison.Ordinal))
+        {
+            var addedCandidate = exception.Entries
+                .Where(e => e.State == EntityState.Added)
+                .Select(e => e.Entity)
+                .OfType<VarietyLifecycle>()
+                .FirstOrDefault();
+
+            if (addedCandidate is not null && addedCandidate.Version == 1)
+            {
+                return VarietyLifecycleErrors.ActiveLifecycleAlreadyExists;
+            }
+
+            return CommonErrors.ConcurrencyConflict;
+        }
+
+        if (sqlException.Message.Contains("'UQ_VarietyLifecycle_Orchard_Variety_Version'", StringComparison.Ordinal)
+            && exception.Entries.Any(e => e.Entity is VarietyLifecycle))
+        {
+            return CommonErrors.ConcurrencyConflict;
+        }
+
         return CommonErrors.UniqueConstraintViolation;
     }
 

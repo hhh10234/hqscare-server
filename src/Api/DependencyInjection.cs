@@ -93,11 +93,19 @@ public static class DependencyInjection
             options.AddOperationTransformer<OpenApiErrorMappingOperationTransformer>();
             options.AddDocumentTransformer((document, _, _) =>
             {
-                if (document.Components?.Schemas != null &&
-                    document.Components.Schemas.TryGetValue("CreateZoneRequest", out var schema) &&
-                    schema is Microsoft.OpenApi.OpenApiSchema reqSchema)
+                if (document.Components?.Schemas != null)
                 {
-                    reqSchema.Required?.Remove("zoneCode");
+                    if (document.Components.Schemas.TryGetValue("CreateZoneRequest", out var zoneSchema) &&
+                        zoneSchema is Microsoft.OpenApi.OpenApiSchema zoneReqSchema)
+                    {
+                        zoneReqSchema.Required?.Remove("zoneCode");
+                    }
+
+                    if (document.Components.Schemas.TryGetValue("UpdateVarietyLifecycleRequest", out var lifecycleSchema) &&
+                        lifecycleSchema is Microsoft.OpenApi.OpenApiSchema lifecycleReqSchema)
+                    {
+                        lifecycleReqSchema.Required?.Remove("reason");
+                    }
                 }
 
                 return Task.CompletedTask;

@@ -2769,6 +2769,260 @@ public class OpenApiErrorMappingIntegrityTests
                     ("PlantPosition.NotFound", "errorCode")
                 ]
             }
+        },
+        ["VarietyLifecycles_Create"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(VarietyLifecyclesController),
+            ActionMethodName = nameof(VarietyLifecyclesController.CreateAsync),
+            OperationId = "VarietyLifecycles_Create",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-unique-constraint", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.VarietyIdRequired, "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.EffectiveDateRequired, "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.StagesRequired, "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.StagesElementRequired, "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.StageOrderInvalid, "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.StageOrderDuplicate, "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.StageNameRequired, "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.StageNameTooLong, "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.SeasonalStagesNotNull, "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.SeasonalStagesRequired, "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.SeasonalStagesElementRequired, "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.SeasonalStageOrderInvalid, "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.SeasonalStageOrderDuplicate, "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.SeasonalStageNameRequired, "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.SeasonalStageNameTooLong, "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.CareActionsNotNull, "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.CareActionsElementRequired, "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.CareTypeRequired, "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.CareTypeTooLong, "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.RecurrenceInvalid, "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.RecurringRuleInvalid, "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.OneTimeRuleInvalid, "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.DefaultQuantityInvalid, "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.DefaultQuantityScalePrecision, "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.DefaultInventoryItemIdInvalid, "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    (MemberOrchardErrors.NotFoundCode, "errorCode"),
+                    (VarietyErrors.NotFoundCode, "errorCode"),
+                    (InventoryItemErrors.NotFoundCode, "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.UniqueConstraintViolation", "errorCode"),
+                    (MemberOrchardErrors.OrchardInactive.Code, "errorCode"),
+                    (VarietyLifecycleErrors.ActiveLifecycleAlreadyExistsCode, "errorCode"),
+                    (CommonErrors.ConcurrencyConflict.Code, "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ]
+            }
+        },
+        ["VarietyLifecycles_Update"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(VarietyLifecyclesController),
+            ActionMethodName = nameof(VarietyLifecyclesController.UpdateAsync),
+            OperationId = "VarietyLifecycles_Update",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.EffectiveDateRequired, "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.RowVersionRequired, "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.RowVersionInvalid, "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.ReasonTooLong, "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.StagesRequired, "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.StagesElementRequired, "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.StageOrderInvalid, "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.StageOrderDuplicate, "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.StageNameRequired, "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.StageNameTooLong, "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.SeasonalStagesNotNull, "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.SeasonalStagesRequired, "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.SeasonalStagesElementRequired, "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.SeasonalStageOrderInvalid, "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.SeasonalStageOrderDuplicate, "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.SeasonalStageNameRequired, "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.SeasonalStageNameTooLong, "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.CareActionsNotNull, "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.CareActionsElementRequired, "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.CareTypeRequired, "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.CareTypeTooLong, "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.RecurrenceInvalid, "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.RecurringRuleInvalid, "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.OneTimeRuleInvalid, "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.DefaultQuantityInvalid, "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.DefaultQuantityScalePrecision, "validationErrorItem"),
+                    (VarietyLifecycleValidationCodes.DefaultInventoryItemIdInvalid, "validationErrorItem"),
+                    (VarietyLifecycleErrors.EffectiveDatePrecedesCurrentCode, "errorCode")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    (MemberOrchardErrors.NotFoundCode, "errorCode"),
+                    (VarietyLifecycleErrors.NotFoundCode, "errorCode"),
+                    (InventoryItemErrors.NotFoundCode, "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    (MemberOrchardErrors.OrchardInactive.Code, "errorCode"),
+                    (VarietyLifecycleErrors.CannotUpdateHistoricalVersionCode, "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ]
+            }
+        },
+        ["VarietyLifecycles_GetById"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(VarietyLifecyclesController),
+            ActionMethodName = nameof(VarietyLifecyclesController.GetByIdAsync),
+            OperationId = "VarietyLifecycles_GetById",
+            HasRequestBody = false,
+            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.Validation", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    (VarietyLifecycleErrors.NotFoundCode, "errorCode")
+                ]
+            }
+        },
+        ["VarietyLifecycles_GetCurrentByVariety"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(VarietyLifecyclesController),
+            ActionMethodName = nameof(VarietyLifecyclesController.GetCurrentByVarietyAsync),
+            OperationId = "VarietyLifecycles_GetCurrentByVariety",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    (VarietyLifecycleErrors.NotFoundCode, "errorCode")
+                ]
+            }
+        },
+        ["VarietyLifecycles_GetPaged"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(VarietyLifecyclesController),
+            ActionMethodName = nameof(VarietyLifecyclesController.GetPagedAsync),
+            OperationId = "VarietyLifecycles_GetPaged",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (CommonValidationCodes.PageNumberOutOfRange, "validationErrorItem"),
+                    (CommonValidationCodes.PageSizeOutOfRange, "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ]
+            }
+        },
+        ["VarietyLifecycles_GetVersions"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(VarietyLifecyclesController),
+            ActionMethodName = nameof(VarietyLifecyclesController.GetVersionsAsync),
+            OperationId = "VarietyLifecycles_GetVersions",
+            HasRequestBody = false,
+            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.Validation", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    (VarietyLifecycleErrors.NotFoundCode, "errorCode")
+                ]
+            }
         }
     };
 
@@ -2787,7 +3041,7 @@ public class OpenApiErrorMappingIntegrityTests
     {
         var registry = OpenApiErrorMappingRegistry.Instance;
 
-        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(69), "The reviewed oracle must contain exactly 69 operations.");
+        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(75), "The reviewed oracle must contain exactly 75 operations.");
         Assert.That(registry.Mappings, Has.Count.EqualTo(_authoritativeExpectedErrorMatrix.Count),
             "Registry operation count must match the reviewed oracle.");
 
@@ -2851,7 +3105,7 @@ public class OpenApiErrorMappingIntegrityTests
             .Where(x => x.Value.HasRequestBody)
             .ToList();
 
-        Assert.That(bodyOps, Has.Count.EqualTo(33), "Exactly 33 operations must have a request body.");
+        Assert.That(bodyOps, Has.Count.EqualTo(35), "Exactly 35 operations must have a request body.");
 
         foreach (var (opId, spec) in bodyOps)
         {

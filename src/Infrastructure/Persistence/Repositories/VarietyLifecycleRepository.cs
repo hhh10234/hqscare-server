@@ -43,4 +43,9 @@ internal sealed class VarietyLifecycleRepository(ApplicationDbContext context)
     {
         await context.VarietyLifecycles.AddAsync(lifecycle, ct);
     }
+
+    public void SetOriginalRowVersion(VarietyLifecycle lifecycle, byte[] rowVersion)
+    {
+        context.Entry(lifecycle).Property(x => x.RowVersion).OriginalValue = rowVersion;
+    }
 }

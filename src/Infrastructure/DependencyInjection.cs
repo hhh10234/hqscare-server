@@ -14,6 +14,7 @@ using HQSCare.Application.Features.SeasonProductionSummaries;
 using HQSCare.Application.Features.Units;
 using HQSCare.Application.Features.Users;
 using HQSCare.Application.Features.Varieties;
+using HQSCare.Application.Features.VarietyLifecycles;
 using HQSCare.Domain.Repositories;
 using HQSCare.Infrastructure.Authentication;
 using HQSCare.Infrastructure.Persistence;
@@ -109,6 +110,7 @@ public static class DependencyInjection
         services.AddScoped<IInventoryItemRepository, InventoryItemRepository>();
         services.AddScoped<IOperationalExpenseRepository, OperationalExpenseRepository>();
         services.AddScoped<IVarietyLifecycleRepository, VarietyLifecycleRepository>();
+        services.AddScoped<IVarietyLifecycleQueries, VarietyLifecycleQueries>();
         services.AddScoped<ICropSeasonRepository, CropSeasonRepository>();
         services.AddScoped<IPasswordResetRepository, PasswordResetRepository>();
         services.AddScoped<IWorkerRepository, WorkerRepository>();

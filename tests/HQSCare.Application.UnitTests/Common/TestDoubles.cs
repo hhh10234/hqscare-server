@@ -87,6 +87,11 @@ public sealed class FakeMemberOrchardRepository : IMemberOrchardRepository
         return Task.FromResult(Orchards.FirstOrDefault(o => o.Id == id));
     }
 
+    public Task<MemberOrchard?> GetByOwnerIdAsync(Guid ownerId, CancellationToken ct = default)
+    {
+        return Task.FromResult(Orchards.FirstOrDefault(o => o.OwnerId == ownerId));
+    }
+
     public void SetOriginalRowVersion(MemberOrchard orchard, byte[] rowVersion)
     {
         OriginalRowVersions[orchard.Id] = rowVersion;

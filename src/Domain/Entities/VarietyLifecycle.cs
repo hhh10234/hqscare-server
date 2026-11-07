@@ -123,6 +123,31 @@ public sealed class VarietyLifecycle : BaseEntity
         return Result.Success();
     }
 
+    public Result<VarietyLifecycle> CreateNextVersion(DateOnly newEffectiveDate)
+    {
+        if (!IsCurrent)
+        {
+            return Result.Failure<VarietyLifecycle>(VarietyLifecycleErrors.CannotUpdateHistoricalVersion);
+        }
+
+        if (newEffectiveDate < EffectiveDate)
+        {
+            return Result.Failure<VarietyLifecycle>(VarietyLifecycleErrors.EffectiveDatePrecedesCurrent);
+        }
+
+        IsCurrent = false;
+
+        var newLifecycle = new VarietyLifecycle(
+            Guid.NewGuid(),
+            MemberOrchardId,
+            VarietyId,
+            Version + 1,
+            newEffectiveDate,
+            isCurrent: true);
+
+        return Result.Success(newLifecycle);
+    }
+
     public Result<VarietyLifecycle> CreateNewVersion(DateOnly newEffectiveDate)
     {
         if (newEffectiveDate < EffectiveDate)

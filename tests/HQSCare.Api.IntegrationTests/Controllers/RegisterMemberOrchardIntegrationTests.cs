@@ -275,6 +275,9 @@ public class RegisterMemberOrchardIntegrationTests
         public Task<MemberOrchard?> GetByIdAsync(Guid id, CancellationToken ct = default)
             => inner.GetByIdAsync(id, ct);
 
+        public Task<MemberOrchard?> GetByOwnerIdAsync(Guid ownerId, CancellationToken ct = default)
+            => inner.GetByOwnerIdAsync(ownerId, ct);
+
         public Task AddAsync(MemberOrchard orchard, CancellationToken ct = default)
             => inner.AddAsync(orchard, ct);
 

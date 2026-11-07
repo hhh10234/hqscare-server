@@ -2251,6 +2251,180 @@ public sealed class OpenApiErrorMappingRegistry
                     PlantErrors.StaleConfirmationSnapshotCode,
                     PlantErrors.ActivePlantAlreadyExistsAtPositionCode);
             });
+
+        // VarietyLifecycles_Create (UC-045)
+        ForAction<VarietyLifecyclesController>(
+            nameof(VarietyLifecyclesController.CreateAsync),
+            expectedOperationId: "VarietyLifecycles_Create",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-unique-constraint");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    VarietyLifecycleValidationCodes.VarietyIdRequired,
+                    VarietyLifecycleValidationCodes.EffectiveDateRequired,
+                    VarietyLifecycleValidationCodes.StagesRequired,
+                    VarietyLifecycleValidationCodes.StagesElementRequired,
+                    VarietyLifecycleValidationCodes.StageOrderInvalid,
+                    VarietyLifecycleValidationCodes.StageOrderDuplicate,
+                    VarietyLifecycleValidationCodes.StageNameRequired,
+                    VarietyLifecycleValidationCodes.StageNameTooLong,
+                    VarietyLifecycleValidationCodes.SeasonalStagesNotNull,
+                    VarietyLifecycleValidationCodes.SeasonalStagesRequired,
+                    VarietyLifecycleValidationCodes.SeasonalStagesElementRequired,
+                    VarietyLifecycleValidationCodes.SeasonalStageOrderInvalid,
+                    VarietyLifecycleValidationCodes.SeasonalStageOrderDuplicate,
+                    VarietyLifecycleValidationCodes.SeasonalStageNameRequired,
+                    VarietyLifecycleValidationCodes.SeasonalStageNameTooLong,
+                    VarietyLifecycleValidationCodes.CareActionsNotNull,
+                    VarietyLifecycleValidationCodes.CareActionsElementRequired,
+                    VarietyLifecycleValidationCodes.CareTypeRequired,
+                    VarietyLifecycleValidationCodes.CareTypeTooLong,
+                    VarietyLifecycleValidationCodes.RecurrenceInvalid,
+                    VarietyLifecycleValidationCodes.RecurringRuleInvalid,
+                    VarietyLifecycleValidationCodes.OneTimeRuleInvalid,
+                    VarietyLifecycleValidationCodes.DefaultQuantityInvalid,
+                    VarietyLifecycleValidationCodes.DefaultQuantityScalePrecision,
+                    VarietyLifecycleValidationCodes.DefaultInventoryItemIdInvalid);
+                mapping.AddOperationErrors(
+                    StatusCodes.Status404NotFound, ErrorPayloadLocation.ErrorCode,
+                    MemberOrchardErrors.NotFoundCode,
+                    VarietyErrors.NotFoundCode,
+                    InventoryItemErrors.NotFoundCode);
+                mapping.AddOperationErrors(
+                    StatusCodes.Status409Conflict, ErrorPayloadLocation.ErrorCode,
+                    MemberOrchardErrors.OrchardInactive.Code,
+                    VarietyLifecycleErrors.ActiveLifecycleAlreadyExistsCode,
+                    CommonErrors.ConcurrencyConflict.Code);
+            });
+
+        // VarietyLifecycles_Update (UC-046)
+        ForAction<VarietyLifecyclesController>(
+            nameof(VarietyLifecyclesController.UpdateAsync),
+            expectedOperationId: "VarietyLifecycles_Update",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    VarietyLifecycleValidationCodes.EffectiveDateRequired,
+                    VarietyLifecycleValidationCodes.RowVersionRequired,
+                    VarietyLifecycleValidationCodes.RowVersionInvalid,
+                    VarietyLifecycleValidationCodes.ReasonTooLong,
+                    VarietyLifecycleValidationCodes.StagesRequired,
+                    VarietyLifecycleValidationCodes.StagesElementRequired,
+                    VarietyLifecycleValidationCodes.StageOrderInvalid,
+                    VarietyLifecycleValidationCodes.StageOrderDuplicate,
+                    VarietyLifecycleValidationCodes.StageNameRequired,
+                    VarietyLifecycleValidationCodes.StageNameTooLong,
+                    VarietyLifecycleValidationCodes.SeasonalStagesNotNull,
+                    VarietyLifecycleValidationCodes.SeasonalStagesRequired,
+                    VarietyLifecycleValidationCodes.SeasonalStagesElementRequired,
+                    VarietyLifecycleValidationCodes.SeasonalStageOrderInvalid,
+                    VarietyLifecycleValidationCodes.SeasonalStageOrderDuplicate,
+                    VarietyLifecycleValidationCodes.SeasonalStageNameRequired,
+                    VarietyLifecycleValidationCodes.SeasonalStageNameTooLong,
+                    VarietyLifecycleValidationCodes.CareActionsNotNull,
+                    VarietyLifecycleValidationCodes.CareActionsElementRequired,
+                    VarietyLifecycleValidationCodes.CareTypeRequired,
+                    VarietyLifecycleValidationCodes.CareTypeTooLong,
+                    VarietyLifecycleValidationCodes.RecurrenceInvalid,
+                    VarietyLifecycleValidationCodes.RecurringRuleInvalid,
+                    VarietyLifecycleValidationCodes.OneTimeRuleInvalid,
+                    VarietyLifecycleValidationCodes.DefaultQuantityInvalid,
+                    VarietyLifecycleValidationCodes.DefaultQuantityScalePrecision,
+                    VarietyLifecycleValidationCodes.DefaultInventoryItemIdInvalid);
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest,
+                    VarietyLifecycleErrors.EffectiveDatePrecedesCurrentCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "New version effective date must be on or after current version effective date.");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status404NotFound, ErrorPayloadLocation.ErrorCode,
+                    MemberOrchardErrors.NotFoundCode,
+                    VarietyLifecycleErrors.NotFoundCode,
+                    InventoryItemErrors.NotFoundCode);
+                mapping.AddOperationErrors(
+                    StatusCodes.Status409Conflict, ErrorPayloadLocation.ErrorCode,
+                    MemberOrchardErrors.OrchardInactive.Code,
+                    VarietyLifecycleErrors.CannotUpdateHistoricalVersionCode,
+                    CommonErrors.ConcurrencyConflict.Code);
+            });
+
+        // VarietyLifecycles_GetById
+        ForAction<VarietyLifecyclesController>(
+            nameof(VarietyLifecyclesController.GetByIdAsync),
+            expectedOperationId: "VarietyLifecycles_GetById",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    VarietyLifecycleErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The variety lifecycle was not found or does not belong to the orchard.");
+            });
+
+        // VarietyLifecycles_GetCurrentByVariety
+        ForAction<VarietyLifecyclesController>(
+            nameof(VarietyLifecyclesController.GetCurrentByVarietyAsync),
+            expectedOperationId: "VarietyLifecycles_GetCurrentByVariety",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-query");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    VarietyLifecycleErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The current variety lifecycle was not found for the specified variety.");
+            });
+
+        // VarietyLifecycles_GetPaged
+        ForAction<VarietyLifecyclesController>(
+            nameof(VarietyLifecyclesController.GetPagedAsync),
+            expectedOperationId: "VarietyLifecycles_GetPaged",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-query");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    CommonValidationCodes.PageNumberOutOfRange,
+                    CommonValidationCodes.PageSizeOutOfRange);
+            });
+
+        // VarietyLifecycles_GetVersions
+        ForAction<VarietyLifecyclesController>(
+            nameof(VarietyLifecyclesController.GetVersionsAsync),
+            expectedOperationId: "VarietyLifecycles_GetVersions",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    VarietyLifecycleErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The variety lifecycle was not found or does not belong to the orchard.");
+            });
     }
 
     public void ForAction<TController>(

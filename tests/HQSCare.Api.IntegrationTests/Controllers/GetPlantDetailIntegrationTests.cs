@@ -54,16 +54,34 @@ public class GetPlantDetailIntegrationTests
         return await _client.SendAsync(request);
     }
 
-    private async Task<HttpResponseMessage> PostStatusChangeAsync(Guid plantId, string token)
+    private async Task<HttpResponseMessage> PostStatusChangeAsync(
+        Guid plantId,
+        string token,
+        string? rowVersion = null)
     {
         var today = PlantSpatialSeeder.VietnamToday();
         var effectiveDate = today.AddDays(-1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+        string? resolvedRowVersion = rowVersion;
+        if (resolvedRowVersion is null)
+        {
+            using var getResp = await GetAsync($"/api/plants/{plantId}", token);
+            if (getResp.IsSuccessStatusCode)
+            {
+                using var getDoc = JsonDocument.Parse(await getResp.Content.ReadAsStringAsync());
+                if (getDoc.RootElement.TryGetProperty("rowVersion", out var prop))
+                {
+                    resolvedRowVersion = prop.GetString();
+                }
+            }
+        }
 
         var body = new
         {
             newStatus = "Dead",
             effectiveDate,
-            reason = "Tree died after flooding."
+            reason = "Tree died after flooding.",
+            rowVersion = resolvedRowVersion
         };
 
         using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/plants/{plantId}/status-changes")
@@ -79,18 +97,38 @@ public class GetPlantDetailIntegrationTests
         Guid positionId,
         string token,
         Guid? currentPlantId,
-        Guid varietyId)
+        Guid varietyId,
+        string? rowVersion = null)
     {
         var today = PlantSpatialSeeder.VietnamToday();
         var plantingDate = today.AddDays(-1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
-        var body = new
+        string? resolvedRowVersion = rowVersion;
+        if (resolvedRowVersion is null && currentPlantId.HasValue)
         {
-            currentPlantId,
-            varietyId,
-            plantingDate,
-            reason = "Old tree removed after storm damage."
+            using var getResp = await GetAsync($"/api/plants/{currentPlantId.Value}", token);
+            if (getResp.IsSuccessStatusCode)
+            {
+                using var getDoc = JsonDocument.Parse(await getResp.Content.ReadAsStringAsync());
+                if (getDoc.RootElement.TryGetProperty("rowVersion", out var prop))
+                {
+                    resolvedRowVersion = prop.GetString();
+                }
+            }
+        }
+
+        var body = new Dictionary<string, object?>
+        {
+            ["currentPlantId"] = currentPlantId,
+            ["varietyId"] = varietyId,
+            ["plantingDate"] = plantingDate,
+            ["reason"] = "Old tree removed after storm damage."
         };
+
+        if (resolvedRowVersion is not null)
+        {
+            body["rowVersion"] = resolvedRowVersion;
+        }
 
         using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/plants/positions/{positionId}/replacements")
         {

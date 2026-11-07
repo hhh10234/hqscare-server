@@ -1659,6 +1659,8 @@ public class OpenApiErrorMappingIntegrityTests
                     ("Common.InvalidInput", "validationErrorItem"),
                     ("Common.Validation", "validationErrorItem"),
                     ("Plant.Id.Required", "validationErrorItem"),
+                    ("Plant.RowVersion.Required", "validationErrorItem"),
+                    ("Plant.RowVersion.InvalidFormat", "validationErrorItem"),
                     ("Plant.NewStatus.Required", "validationErrorItem"),
                     ("Plant.NewStatus.InvalidValue", "validationErrorItem"),
                     ("Plant.EffectiveDate.Required", "validationErrorItem"),
@@ -1710,6 +1712,9 @@ public class OpenApiErrorMappingIntegrityTests
                     ("Common.InvalidInput", "validationErrorItem"),
                     ("Common.Validation", "validationErrorItem"),
                     ("Plant.PlantPositionId.Required", "validationErrorItem"),
+                    ("Plant.RowVersion.Required", "validationErrorItem"),
+                    ("Plant.RowVersion.InvalidFormat", "validationErrorItem"),
+                    ("Plant.RowVersion.NotAllowed", "validationErrorItem"),
                     ("Plant.VarietyId.Required", "validationErrorItem"),
                     ("Plant.PlantingDate.Required", "validationErrorItem"),
                     ("Plant.Reason.TooLong", "validationErrorItem"),
@@ -1740,6 +1745,59 @@ public class OpenApiErrorMappingIntegrityTests
                     ("Plant.CurrentPlantChanged", "errorCode"),
                     ("Variety.Inactive", "errorCode"),
                     ("Plant.OpenTasksNotConfirmed", "errorCode"),
+                    ("MemberOrchard.OrchardInactive", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ]
+            }
+        },
+        ["Plants_UpdateInformation"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(PlantsController),
+            ActionMethodName = nameof(PlantsController.UpdateInformationAsync),
+            OperationId = "Plants_UpdateInformation",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Plant.Id.Required", "validationErrorItem"),
+                    ("Plant.RowVersion.Required", "validationErrorItem"),
+                    ("Plant.RowVersion.InvalidFormat", "validationErrorItem"),
+                    ("Plant.VarietyId.Required", "validationErrorItem"),
+                    ("Plant.PlantingDate.Required", "validationErrorItem"),
+                    ("Plant.PlantingDate.InFuture", "validationErrorItem"),
+                    ("Plant.Notes.TooLong", "validationErrorItem"),
+                    ("Plant.PlantingDateInFuture", "both"),
+                    ("Plant.StatusEffectiveDateBeforePlantingDate", "both"),
+                    ("Plant.ReplacementPlantingDateBeforeOldPlantEffectiveDate", "both")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("Plant.NotFound", "errorCode"),
+                    ("Variety.NotFound", "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    ("Plant.CannotChangeTerminalPlant", "errorCode"),
+                    ("Variety.Inactive", "errorCode"),
                     ("MemberOrchard.OrchardInactive", "errorCode")
                 ],
                 [415] =
@@ -2729,7 +2787,7 @@ public class OpenApiErrorMappingIntegrityTests
     {
         var registry = OpenApiErrorMappingRegistry.Instance;
 
-        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(68), "The reviewed oracle must contain exactly 68 operations.");
+        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(69), "The reviewed oracle must contain exactly 69 operations.");
         Assert.That(registry.Mappings, Has.Count.EqualTo(_authoritativeExpectedErrorMatrix.Count),
             "Registry operation count must match the reviewed oracle.");
 
@@ -2793,7 +2851,7 @@ public class OpenApiErrorMappingIntegrityTests
             .Where(x => x.Value.HasRequestBody)
             .ToList();
 
-        Assert.That(bodyOps, Has.Count.EqualTo(32), "Exactly 32 operations must have a request body.");
+        Assert.That(bodyOps, Has.Count.EqualTo(33), "Exactly 33 operations must have a request body.");
 
         foreach (var (opId, spec) in bodyOps)
         {

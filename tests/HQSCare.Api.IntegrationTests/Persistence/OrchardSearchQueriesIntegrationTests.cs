@@ -8,6 +8,8 @@ using HQSCare.Domain.Enums;
 using HQSCare.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using NetTopologySuite.Geometries;
 using NUnit.Framework;
 
@@ -662,7 +664,10 @@ public class OrchardSearchQueriesIntegrationTests
         var observer = new SqlQueryObserver();
         using var factory = _factory.WithWebHostBuilder(builder =>
             builder.ConfigureServices(services =>
-                services.AddSingleton<Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor>(observer)));
+            {
+                services.RemoveAll<IHostedService>();
+                services.AddSingleton<Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor>(observer);
+            }));
 
         using (var scope = factory.Services.CreateScope())
         {

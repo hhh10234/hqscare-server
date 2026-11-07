@@ -86,6 +86,9 @@ internal sealed class PlantRepository(ApplicationDbContext context) : IPlantRepo
         await context.Plants.AddAsync(plant, ct);
     }
 
+    public void SetOriginalRowVersion(Plant plant, byte[] rowVersion) =>
+        context.Entry(plant).Property(p => p.RowVersion).OriginalValue = rowVersion;
+
     // Replacing a plant ends the old one on the new one's planting date, so the date keys tie (SPEC §10.8). An ended plant
     // is never modified again, so its rowversion marks when it ended; rowversion values never repeat, so the order is total.
     private static IOrderedQueryable<Plant> OrderNewestFirst(IQueryable<Plant> plants) =>

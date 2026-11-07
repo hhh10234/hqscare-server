@@ -524,6 +524,11 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.Property<string>("ChangedFields")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("ClientIp")
+                        .HasMaxLength(45)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(45)");
+
                     b.Property<Guid>("EntityId")
                         .HasColumnType("uniqueidentifier");
 
@@ -546,6 +551,9 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("ChangedBy");
+
+                    b.HasIndex("ChangedAt", "Id")
+                        .HasFilter("[ClientIp] IS NOT NULL");
 
                     b.HasIndex("EntityType", "EntityId", "ChangedAt")
                         .IsDescending(false, false, true);

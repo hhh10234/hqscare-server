@@ -91,6 +91,7 @@ Phân loại trạng thái kiểm tra:
 | [019](.sdd/rfcs/ADR-019-do-chinh-xac-decimal-trong-quan-ly-nong-nghiep.md) | Phân định độ chính xác Decimal: (18,2) cho Tiền tệ VND, (18,4) cho Số lượng vật tư, Hệ số quy đổi đơn vị và Đơn giá vốn bình quân gia quyền | `[Quy tắc tài liệu]` |
 | [020](.sdd/rfcs/ADR-020-nettopologysuite-va-du-lieu-khong-gian-sqlserver.md) | Tích hợp NetTopologySuite (Phương án A) và SQL Server geometry (SRID 4326) cho Dữ liệu Không gian; CPM tương thích EF Core 10.0.12 | `[Quy tắc tài liệu]` |
 | [021](.sdd/rfcs/ADR-021-ghi-nhan-chu-dong-change-history-trong-uow.md) | Ghi nhận chủ động Lịch sử Biến động Dữ liệu (ChangeHistory) trong cùng Database Transaction của Unit of Work; phân định ActorType | `[Quy tắc tài liệu]` |
+| [022](.sdd/rfcs/ADR-022-persisted-audit-ip-retention.md) | Persisted audit IP nullable, restricted access, null sau30ngày, restore purge-before-use; không thay policy backup | `[Đã tích hợp]` migration/retention coordinator/startup/worker và tests UC038; Navigator review source + sandbox execution 2026-11-07, không claim tự chạy lại mọi suite. Production monitoring/grants/fencing/backup expiry chưa xác minh; [runbook](docs/audit-ip-retention-runbook.md). |
 
 > Quyết định mới: copy [`.sdd/rfcs/_template.md`](.sdd/rfcs/_template.md), đánh số tiếp theo,
 > thêm một dòng vào bảng trên. **Số ADR là định danh bất biến** — nhiều file `.rules/`

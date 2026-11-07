@@ -24,6 +24,8 @@ public class ReplacePlantCommandHandlerTests
     private static readonly DateOnly _oldPlantingDate = new(2026, 1, 10);
     private static readonly DateOnly _newPlantingDate = new(2026, 10, 20);
     private const string _reason = "Old tree removed after storm damage.";
+    private const string _rowVersion = "AQIDBAUGBwg=";
+    private const string _staleRowVersion = "CAcGBQQDAgE=";
 
     private FakePlantRepository _plantRepository = null!;
     private FakeMemberOrchardRepository _orchardRepository = null!;
@@ -74,6 +76,8 @@ public class ReplacePlantCommandHandlerTests
     private Plant SeedActivePlant(Guid positionId)
     {
         var plant = Plant.Create(positionId, Guid.NewGuid(), _oldPlantingDate, _vietnamToday).Value;
+        typeof(Plant).GetProperty(nameof(Plant.RowVersion))!
+            .SetValue(plant, Convert.FromBase64String(_rowVersion));
         _plantRepository.Plants.Add(plant);
         return plant;
     }
@@ -92,7 +96,8 @@ public class ReplacePlantCommandHandlerTests
         DateOnly? plantingDate = null,
         string? reason = _reason,
         string? confirmedOpenTasksVersion = null) =>
-        new(positionId, currentPlantId, _varietyId, plantingDate ?? _newPlantingDate, reason, confirmedOpenTasksVersion);
+        new(positionId, currentPlantId, _varietyId, plantingDate ?? _newPlantingDate, reason, confirmedOpenTasksVersion,
+            currentPlantId is null ? null : _rowVersion);
 
     private static PlantOpenTaskDto OpenTask() =>
         new(Guid.NewGuid(), CareTaskType.Corrective, CareTaskTargetScope.Plant, CareTaskStatus.Scheduled, new DateOnly(2026, 11, 2));
@@ -128,12 +133,14 @@ public class ReplacePlantCommandHandlerTests
         var positionId = SeedPosition(orchardOwnerId: Guid.NewGuid());
         var oldPlant = SeedActivePlant(positionId);
 
-        var result = await CreateHandler().Handle(Command(positionId, oldPlant.Id), CancellationToken.None);
+        var result = await CreateHandler().Handle(
+            Command(positionId, oldPlant.Id) with { RowVersion = _staleRowVersion }, CancellationToken.None);
 
         Assert.Multiple(() =>
         {
             Assert.That(result.IsFailure, Is.True);
             Assert.That(result.Error.Code, Is.EqualTo(PlantPositionErrors.NotFoundCode));
+            Assert.That(_plantRepository.OriginalRowVersions, Is.Empty);
             Assert.That(_plantQueries.CallCount, Is.Zero);
             AssertNothingChanged(oldPlant);
         });
@@ -145,12 +152,14 @@ public class ReplacePlantCommandHandlerTests
         var positionId = SeedPosition(orchardInactive: true);
         var oldPlant = SeedActivePlant(positionId);
 
-        var result = await CreateHandler().Handle(Command(positionId, oldPlant.Id), CancellationToken.None);
+        var result = await CreateHandler().Handle(
+            Command(positionId, oldPlant.Id) with { RowVersion = _staleRowVersion }, CancellationToken.None);
 
         Assert.Multiple(() =>
         {
             Assert.That(result.IsFailure, Is.True);
             Assert.That(result.Error, Is.EqualTo(MemberOrchardErrors.OrchardInactive));
+            Assert.That(_plantRepository.OriginalRowVersions, Is.Empty);
             AssertNothingChanged(oldPlant);
         });
     }
@@ -176,7 +185,8 @@ public class ReplacePlantCommandHandlerTests
     {
         var positionId = SeedPosition();
 
-        var result = await CreateHandler().Handle(Command(positionId, Guid.NewGuid()), CancellationToken.None);
+        var result = await CreateHandler().Handle(
+            Command(positionId, Guid.NewGuid()) with { RowVersion = _staleRowVersion }, CancellationToken.None);
 
         Assert.Multiple(() =>
         {
@@ -197,7 +207,8 @@ public class ReplacePlantCommandHandlerTests
         var plantY = SeedActivePlant(positionId);
         _plantQueries.OpenTasksByPlantId[plantY.Id] = [OpenTask()];
 
-        var result = await CreateHandler().Handle(Command(positionId, plantX.Id), CancellationToken.None);
+        var result = await CreateHandler().Handle(
+            Command(positionId, plantX.Id) with { RowVersion = _staleRowVersion }, CancellationToken.None);
 
         Assert.Multiple(() =>
         {
@@ -217,7 +228,8 @@ public class ReplacePlantCommandHandlerTests
         var positionId = SeedPosition();
         var oldPlant = SeedActivePlant(positionId);
 
-        var result = await CreateHandler().Handle(Command(positionId, Guid.NewGuid()), CancellationToken.None);
+        var result = await CreateHandler().Handle(
+            Command(positionId, Guid.NewGuid()) with { RowVersion = _staleRowVersion }, CancellationToken.None);
 
         Assert.Multiple(() =>
         {
@@ -262,6 +274,47 @@ public class ReplacePlantCommandHandlerTests
             Assert.That(oldPlant.StatusReason, Is.EqualTo("Died in drought."));
             Assert.That(_plantRepository.Plants, Has.Count.EqualTo(1));
             Assert.That(_changeHistoryRepository.Entries, Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task Handle_WhenPlantVersionIsStaleDespiteConfirmedTasks_ReturnsConflictBeforeTaskLookup()
+    {
+        var positionId = SeedPosition();
+        var oldPlant = SeedActivePlant(positionId);
+        _plantQueries.OpenTasksByPlantId[oldPlant.Id] = [OpenTask()];
+        var taskVersion = (await _plantQueries.GetOpenTasksSnapshotAsync(oldPlant.Id)).Version;
+        var callsBefore = _plantQueries.CallCount;
+        var command = Command(positionId, oldPlant.Id, confirmedOpenTasksVersion: taskVersion)
+            with { RowVersion = _staleRowVersion };
+
+        var result = await CreateHandler().Handle(command, CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error, Is.EqualTo(CommonErrors.ConcurrencyConflict));
+            Assert.That(_plantQueries.CallCount, Is.EqualTo(callsBefore));
+            Assert.That(_plantRepository.OriginalRowVersions, Is.Empty);
+            AssertNothingChanged(oldPlant);
+        });
+    }
+
+    [Test]
+    public async Task Handle_WhenClientVersionMatches_ForwardsDecodedOriginalVersion()
+    {
+        var positionId = SeedPosition();
+        var oldPlant = SeedActivePlant(positionId);
+        var command = Command(positionId, oldPlant.Id) with { RowVersion = "  " + _rowVersion + "  " };
+
+        var result = await CreateHandler().Handle(command, CancellationToken.None);
+
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(_plantRepository.OriginalRowVersions, Has.Count.EqualTo(1));
+        Assert.Multiple(() =>
+        {
+            Assert.That(_plantRepository.OriginalRowVersions[0].Plant, Is.SameAs(oldPlant));
+            Assert.That(_plantRepository.OriginalRowVersions[0].RowVersion, Is.EqualTo(Convert.FromBase64String(_rowVersion)));
         });
     }
 
@@ -468,6 +521,7 @@ public class ReplacePlantCommandHandlerTests
             Assert.That(oldPlant.StatusReason, Is.EqualTo("Died in drought."));
             Assert.That(newPlant.ReplacesPlantId, Is.EqualTo(oldPlant.Id));
             Assert.That(_plantQueries.CallCount, Is.Zero);
+            Assert.That(_plantRepository.OriginalRowVersions, Is.Empty);
             Assert.That(_changeHistoryRepository.Entries, Has.Count.EqualTo(1));
             Assert.That(_changeHistoryRepository.Entries[0].EntityId, Is.EqualTo(newPlant.Id));
             Assert.That(_changeHistoryRepository.Entries[0].Action, Is.EqualTo("Create"));

@@ -1,12 +1,15 @@
 # SPEC — Phân cấp Không gian Vườn & Số hóa Cây trồng (Orchard Spatial Hierarchy & Plant Digitization)
 
-> Version: 1.8.3-integration-accepted | Owner: Navigator backend | Ngày: 2026-11-07
-> Status: **ACCEPTED — UC042/UC043 integrated implementation** — Navigator nghiệm thu merged tree PR20 với develop986e90c theo Duyệt trong plan `2026-11-06-pr20-uc042-043-integration`: G3 generation/contract, G4 SQL/HTTP/regression/mutations và changed coverage đạt; Git publication/CI/merge được kiểm riêng, chưa coi là deployed hoặc FE sync. Giữ phê duyệt/acceptance lịch sử Batch2, UC036 §13, UC037 §14 và UC039/040/041. D1 giữ duy nhất full GET detail17, UC038 dùng detail đọc/version và được giữ PUT snapshot10; chưa sửa/kiểm chứng UC038. D2 timeline suy dựng không phải audit events hoặc transactional snapshot. Không mở UC044/UC067, runtime/services hoặc write-version prerequisites qua PR20. Snapshot/nguồn duyệt giữ tại hồ sơ Navigator `reviews/PR20-acceptance-20261107.md`.
+> Version: 1.9.0-uc038-integrated-design | Owner: Navigator backend | Ngày: 2026-11-07
+> Status: **UC042/UC043 ACCEPTED; UC038 APPROVED DESIGN, chưa acceptance** — Giữ nguyên nghiệm thu PR20 merge1642004 và các phê duyệt lịch sử. UC038 §17 áp D1 duy nhất full GET17 UC043 và PUT snapshot10/deferred committed token, bounded client-version prerequisites UC039/activeUC040, audit-IP/retention theo policy đã chốt. Execution có giới hạn theo continuation plan issue32, không lấy SPEC làm giấy phép migration/SQL/runtime/Git publication. Không FE/deployment/DONE claim, không mở UC sau UC038.
 
 ## Lịch sử sửa đổi
 
 | Phiên bản | Ngày | Người sửa / Vai trò | Căn cứ duyệt & Nội dung thay đổi |
 | --- | --- | --- | --- |
+| 1.9.0-uc038-integrated-design | 2026-11-07 | Navigator backend | Hợp nhất design UC038 vào §17 trên PR20 đã accepted, giữ nguyên §14/15/16 và AC lịch sử. Đồng bộ thân §10.4/10.8 và §11.4/11.9 cho bounded breaking rowVersion prerequisites; full GET17 dùng UC043, PUT10 riêng. Snapshot trước union được ghi log24; execution/nonDB theo Duyệt plan, chưa migration/SQL/runtime/UC038 acceptance. |
+| 1.8.1-uc038-d1-design | 2026-11-07 | Navigator backend | Sau PR20 merge1642004 áp D1 vào thân §15.2: duy nhất full GET detail17 UC043, editor location.positionId/version; PUT snapshot10 riêng, không history reread. Khi hợp nhất giữ UC042§15/UC043§16 và chuyển UC038§17. Snapshot trước sửa tại hồ sơ Navigator uc038-before-pr20-resume-20261107; chưa nghiệm thu UC038 hoặc mở migration/SQL/runtime qua sửa SPEC. |
+| 1.8.0-approved-design | 2026-11-06 | Navigator backend | Issue32: §15 UC038/read snapshot, bounded breaking client-version prerequisites UC039/activeUC040, nullable audit IP/migration refusal Down và retention startup/periodic fail-closed. Người dùng trực tiếp chốt IP30ngày/access hạn chế/restore purge-before-use; backup expiry chưa xác minh. Snapshot trướcDuyệt SHA256 4c6cda8e0e4604634ff61fb85a5e70d5f7e8b4013874914d29194da9013cdb2c. Chỉ lập planDRAFT, chưa implementation/runtime approval. |
 | 1.8.3-integration-accepted | 2026-11-07 | Navigator | Nghiệm thu implementation UC042/043 trên merged tree develop986e90c: hai full runs 2536 pass/lượt, SQL bounds/counts/projection, mutation red→restore→green, changed executable coverage 731/733 lines và 112/112 branch paths; generation2 byte-equal và baseline preserved. Sửa mô tả SQL thực đo và HTTP enum binding trong thân SPEC. Git/CI/merge/publication kiểm riêng; không claim FE/deployment hoặc UC038 đạt. |
 | 1.8.2-integration-design | 2026-11-06 | Navigator | Hợp nhất SPEC develop986e90c với PR20 sau snapshot/duyệt HOW; giữ nguyên thân UC037§14 và AC lịch sử, chuyển UC042→§15/UC043→§16, cập nhật references hiện hành. Giữ toàn bộ lịch sử số mục cũ. Chốt D1/D2 trong thân SPEC; chưa acceptance merged tree hoặc mở G3/G4. |
 | 1.8.1-how-decisions | 2026-11-06 | Navigator | Chốt D1 giữ full GET detail UC043, UC038 dùng detail đọc/version và PUT snapshot riêng; chưa thực hiện UC038. Chốt D2 timeline suy dựng gồm historical terminal và same-day terminal trước Active, không phải audit events hoặc transactional snapshot; sửa thân §15.3/§15.8. HOW/G1/G2 chỉ theo Duyệt plan PR20, chưa acceptance. Khi merge giữ UC037 §14, chuyển UC042→§15, UC043→§16 bởi Navigator. |
@@ -220,7 +223,7 @@
 > bản đồ GeoJSON, chỉ đọc) — xem **Mục 12**; gạch đầu dòng "KHÔNG xây dựng truy vấn GeoJSON bản đồ" dưới đây không còn áp dụng cho
 > UC-041. **Cập nhật 2026-11-05 (v1.6.0-draft):** **UC-036 Configure Plant Positions** được đặc tả tầng Application/API dạng DRAFT tại
 > **Mục 13** (đang chờ Navigator duyệt); các gạch đầu dòng liên quan tới thuật toán nội suy toạ độ và Command/Query/API của UC-036
-> dưới đây được thay thế bởi Mục 13 đã phê duyệt thiết kế. **UC037 được mở Application/API theo §14** riêng cho registration, giữ history boundary và acceptance lịch sử. **UC042 Search theo §15 và UC043 Detail/History theo §16 được duyệt thiết kế tích hợp PR20 ngày2026-11-06**, thay thế riêng các lệnh hoãn read-only CQRS/API/GeoJSON tương ứng dưới đây; claims implementation lịch sử vẫn cần kiểm merged tree. UC038 và UC044 không được mở execution bởi PR20; UC033–035 và Batch2 giữ phạm vi/lịch sử hiện hành. Không suy mở toàn bộ Plant APIs.
+> dưới đây được thay thế bởi Mục 13 đã phê duyệt thiết kế. **UC037 được mở Application/API theo §14** riêng cho registration, giữ history boundary và acceptance lịch sử. **UC042 Search theo §15 và UC043 Detail/History theo §16 được duyệt thiết kế tích hợp PR20 ngày2026-11-06**, thay thế riêng các lệnh hoãn read-only CQRS/API/GeoJSON tương ứng dưới đây; claims implementation lịch sử vẫn cần kiểm merged tree. UC038 và UC044 không được mở execution bởi PR20; UC033–035 và Batch2 giữ phạm vi/lịch sử hiện hành. Không suy mở toàn bộ Plant APIs. **UC038 §17** mở thiết kế correction/prerequisites version và audit-retention riêng; execution chỉ theo Duyệt plan issue32, không mở UC044 hoặc thay acceptance PR20.
 
 - KHÔNG tạo REST API Controllers, Endpoints hay Route HTTP cho phân hệ không gian vườn trong Đợt 2 — Lý do: Đợt 2 chỉ tập trung phạm vi cốt lõi Domain Model & Persistence (theo Mục 5.2 kế hoạch tổng thể); các API sẽ được xây dựng theo Feature SPEC độc lập tiếp theo.
 - KHÔNG khai báo Command / Query MediatR, DTOs hay AutoMapper cho `UC-033` đến `UC-044` trong Đợt 2 — Lý do: Hoãn (deferred) cho tầng Application của các đợt phát triển tính năng use case.
@@ -347,11 +350,11 @@
 ### 10.4 Hợp đồng API
 
 - `POST /api/plants/{id}/status-changes` — operationId `Plants_ChangeStatus`; body
-  `{ newStatus, effectiveDate (yyyy-MM-dd), reason, confirmedOpenTasksVersion? (string | null, ≤ 64 ký tự) }`; thành công **200**
+  `{ newStatus, effectiveDate (yyyy-MM-dd), reason, rowVersion (required base64 SQL8bytes), confirmedOpenTasksVersion? (string | null, ≤ 64 ký tự) }`; thành công **200**
   body rỗng. (Trước 1.3.0 là cờ `confirmOpenTasks`; 1.3.0 là `confirmedOpenTaskIds` — đều đã bỏ.)
 - Mã lỗi: 400 (`Plant.Id.Required`, `Plant.NewStatus.Required`, `Plant.NewStatus.InvalidValue`, `Plant.EffectiveDate.Required`,
   `Plant.Reason.Required`, `Plant.Reason.TooLong`, `Plant.ConfirmedOpenTasksVersion.TooLong`, `Plant.StatusEffectiveDateBeforePlantingDate`,
-  `Plant.StatusEffectiveDateInFuture`), 401, 403, 404 `Plant.NotFound`, 409 (`Plant.CannotChangeTerminalPlant`,
+  `Plant.StatusEffectiveDateInFuture`, `Plant.RowVersion.Required`, `Plant.RowVersion.InvalidFormat`), 401, 403, 404 `Plant.NotFound`, 409 (`Plant.CannotChangeTerminalPlant`,
   `Plant.OpenTasksNotConfirmed`, `MemberOrchard.OrchardInactive`, `Common.ConcurrencyConflict`), 415.
 - Extension của 409 `Plant.OpenTasksNotConfirmed`: `openTasks` (`{ id, taskType, targetScope, status, executionDate }`),
   `openTaskCount` (số nguyên), `openTasksVersion` (chuỗi) — mô tả chi tiết trong `API-CHANGELOG.md` (2026-10-29, 2026-10-31); không
@@ -396,12 +399,7 @@ Không có migration mới (bảng `ChangeHistories` và cột của `Plants` đ
 
 ### 10.8 Còn mở / việc tiếp theo
 
-- `rowVersion` chưa nhận từ client ở UC-039 (chưa API nào trả `rowVersion` của cây). **Sửa đổi 1.3.0:** bỏ nhận định "rủi ro ghi đè
-  thấp". Thao tác trên một cây đã đổi bị chặn nhờ id cây trên route + 409 `Plant.CannotChangeTerminalPlant`, và ở UC-040 nhờ
-  `currentPlantId` (§11.3) — **chỉ vì** `Plant` hiện chỉ đổi trạng thái một lần (`Active` → kết thúc, cây đã kết thúc không bị sửa
-  nữa). Hai lần lưu đúng cùng lúc vẫn bị `RowVersion` phía server chặn (409 `Common.ConcurrencyConflict`).
-  **Điều kiện cần giữ:** khi thêm bất kỳ thao tác nào sửa cây `Active` mà không kết thúc nó (vd. sửa giống/ghi chú ở UC-043), id cây
-  không còn đủ để biết người dùng đang xem phiên bản nào → phải trả `rowVersion` trong DTO và nhận lại ở request (`.rules/api-contract.md`).
+- **UC038 §17 prerequisite design, chưa nghiệm thu:** giả định ID/state đủ vì Plant chỉ Active→terminal hết hiệu lực khi correction Active được thêm. UC039 nhận required client rowVersion base64 SQL8bytes từ canonical GET detail UC043; sau owner/inactive/terminal guards compare trước tasks và gán OriginalValue qua repository. Missing/invalid400 Plant.RowVersion.Required/InvalidFormat; stale/save-race409 Common.ConcurrencyConflict, không fetch latest/retry. Task confirmation độc lập.
 - Xác nhận task đang mở gắn với **phiên bản** của tập task người dùng đã xem (`confirmedOpenTasksVersion`, sửa đổi 1.5.0 — §10.3; bản 1.3.0 dùng danh sách id).
 - ~~Cho UC-040/043: `PlantRepository.GetHistoryByPositionIdAsync` chỉ sắp theo `StatusEffectiveDate` — trùng ngày khi thay cây
   nên thứ tự không xác định; cần tiêu chí sắp xếp ổn định.~~ **Đã đóng ở v1.2.0** — xem §11.6.
@@ -483,14 +481,15 @@ Không có migration mới (bảng `ChangeHistories` và cột của `Plants` đ
 ### 11.4 Hợp đồng API
 
 - `POST /api/plants/positions/{positionId}/replacements` — operationId `Plants_Replace`; body
-  `{ currentPlantId (uuid | null), varietyId, plantingDate (yyyy-MM-dd), reason?, confirmedOpenTasksVersion? (string | null) }`;
-  thành công **201**, body `{ id }` (id cây mới), header `Location: /api/plants/{id}` (endpoint GET chi tiết cây sẽ có ở UC-043).
+  `{ currentPlantId (uuid | null), varietyId, plantingDate (yyyy-MM-dd), reason?, rowVersion? (conditional §17.4), confirmedOpenTasksVersion? (string | null) }`;
+  thành công **201**, body `{ id }` (id cây mới), header `Location: /api/plants/{id}` (canonical GET detail UC043 §16, editor theo §17.2).
   `required` trong OpenAPI: `currentPlantId`, `varietyId`, `plantingDate` — `reason` tuỳ chọn vì chỉ bắt buộc khi cây cũ còn
-  `Active` (kiểm ở Domain, 400 `Plant.StatusReasonRequired`); `currentPlantId` bắt buộc có mặt (FE luôn gửi, có thể `null`).
+  `Active` (kiểm ở Domain, 400 `Plant.StatusReasonRequired`); currentPlantId schema required-nullable giữ publication cũ, runtime omission bind null theo behavior hiện hữu. Không JsonRequired/presence tracking; conditional rowVersion và IDguard/version precedence theo §17.4.
   (Trước 1.3.0: không có `currentPlantId`, xác nhận task bằng cờ `confirmOpenTasks`; 1.3.0: `confirmedOpenTaskIds` — đã bỏ ở 1.5.0.)
 - Mã lỗi: 400 (`Plant.PlantPositionId.Required`, `Plant.VarietyId.Required`, `Plant.PlantingDate.Required`, `Plant.Reason.TooLong`,
   `Plant.ConfirmedOpenTasksVersion.TooLong`, `Plant.PlantingDateInFuture`, `Plant.StatusReasonRequired`,
-  `Plant.StatusEffectiveDateBeforePlantingDate`, `Plant.ReplacementPlantingDateBeforeOldPlantEffectiveDate`), 401, 403, 404
+  `Plant.StatusEffectiveDateBeforePlantingDate`, `Plant.ReplacementPlantingDateBeforeOldPlantEffectiveDate`,
+  `Plant.RowVersion.Required`, `Plant.RowVersion.InvalidFormat`, `Plant.RowVersion.NotAllowed`), 401, 403, 404
   (`PlantPosition.NotFound`, `Variety.NotFound`), 409 (`Plant.NoPlantToReplace`, `Plant.CurrentPlantChanged`, `Variety.Inactive`,
   `Plant.OpenTasksNotConfirmed`, `MemberOrchard.OrchardInactive`, `Common.ConcurrencyConflict`, `Common.UniqueConstraintViolation`),
   415. Chi tiết trong `API-CHANGELOG.md` (hai entry 2026-10-30 và entry 2026-10-31).
@@ -555,8 +554,7 @@ Không có migration mới.
 
 ### 11.9 Còn mở / việc tiếp theo
 
-- `rowVersion` chưa nhận từ client; `currentPlantId` thay thế trong khi cây chỉ đổi trạng thái một lần — xem điều kiện cần giữ ở §10.8
-  (sửa đổi 1.3.0; bản 1.2.0 coi đây là rủi ro thấp — sai với tình huống hai tab).
+- **UC038 §17.4 prerequisite design, chưa nghiệm thu:** Active replacement nhận client rowVersion theo conditional matrix; currentPlantId giữ identity guard, không thay version. Validation400 Required/InvalidFormat/NotAllowed; stale/save-race409 Common.ConcurrencyConflict. Terminal immutable path và task/reason/201{id}/Location/unique-conflict semantics giữ nguyên.
 - Header `Location` trỏ `/api/plants/{id}`; endpoint GET tương ứng chưa có cho tới UC-043. **Đã đóng ở 1.7.0** — `Plants_GetById` (§16.4).
 
 ---
@@ -1595,6 +1593,81 @@ HarvestRecord (chỉ đọc bảng). Khi tìm thấy cây thuộc chủ sở h�
 - **Phối hợp:** truy vấn đọc trực tiếp bảng `CareTasks`/`CareTaskPlants`/`InspectionResults`/`Findings`; đổi schema/enum ở đó phải chạy lại
   `PlantDetailQueriesIntegrationTests`.
 - Diagram (class + "Sq - View Plant Details and History") sẽ cập nhật theo code. Quyền xem của Đại diện HTX vẫn chưa có UC (như §12.8).
+
+---
+
+## 17. UC-038 Update Plant Information và prerequisites giới hạn — v1.8.0
+
+### 17.1 Phê duyệt thiết kế và phạm vi
+
+Navigator phê duyệt thiết kế 2026-11-06 sau đọc nguồn/survey §10–11; snapshot SPEC trướcDuyệt SHA256 `4c6cda8e0e4604634ff61fb85a5e70d5f7e8b4013874914d29194da9013cdb2c`. Người dùng trực tiếp chốt policy persisted audit-IP:30ngày rồi null riêngIP, access hạn chế, backup immutable theo policy riêng được xác minh, restore purge-before-use. Đây là quyết định mới cho DB audit, không sửa ADR011/021 lịch sử hoặc suy retention file log. Issue32 XL/Medium, dependent slices một release: A schema/read/version plumbing; R retention/startup gate; B mutation/guards/tests/publication. Thiết kế được duyệt; HOW/source integration và nonDB gates theo Duyệt continuation plan issue32. Migration generation/SQL/runtime/Git publication chưa mở bởi SPEC. Giới hạn hoãn Plant API §8 không áp dụng phạm vi §17 này; UC043 implementation đã accepted riêng theo §16, không triển khai lại; UC064/feature UC039 mới vẫn ngoài phạm vi.
+
+### 17.2 Read và write contract
+
+- GET `/api/plants/{id:guid}`, operationId `Plants_GetById`, tái dùng duy nhất full `PlantDetailDto` 17 fields của UC043 PR20; không action/query GET snapshot trùng hoặc đổi response UC043. OrchardOwner, missing/foreign404 Plant.NotFound qua ownership projection; owned inactive orchard/terminal Plant đọc read-only. Editor lấy `id`, `varietyId`, `plantingDate`, `notes`, `lifecycleStatus`, `statusEffectiveDate`, `statusReason`, `replacesPlantId`, `rowVersion` base64 SQL8bytes từ detail; vị trí lấy `location.positionId`, không top-level `plantPositionId`. Các histories theo UC043, không IP/audit; không cache/aggregate exposure. D1 Navigator chốt trong PR20 được áp dụng ở thân SPEC này trước resume; đây không phải UC038 compatibility/FE sync đã được kiểm.
+- PUT `/api/plants/{id:guid}`, operationId `Plants_UpdateInformation`; full editable set varietyId, plantingDate ISO yyyy-MM-dd, notes, rowVersion. Required value types nullable để validation; thiếu/null/empty variety hoặc date/version sai400 theo catalog. Notes omitted/null/blank=>null, nonblank trim<=500; không omitted-means-preserve. Unknown JSON members giữ behavior hiện hữu, không có quyền sửa identity/lifecycle qua extras, không global JSON changes.
+- PUT200 giữ riêng `PlantInformationDto` snapshot10 fields: id, plantPositionId, varietyId, plantingDate, notes, lifecycleStatus, statusEffectiveDate, statusReason, replacesPlantId, rowVersion; rowVersion sau commit thông qua deferred provider/pattern UoW. PUT không reread full detail/history và không buộc GET/PUT cùng response type. GET200 full detail17 theo UC043; auth401/wrong-role403, malformed/wrong-type400 theo MVC hiện hành, unsupported media415. Field errors Plant.Id.Required, Plant.VarietyId.Required, Plant.PlantingDate.Required/InFuture, Plant.Notes.TooLong và Plant.RowVersion.Required/InvalidFormat; tái dùng metadata/constants hiện có, không cùngcode khácHTTP.
+- Well-formed write: owner masking trước inactive409 MemberOrchard.OrchardInactive, terminal409 Plant.CannotChangeTerminalPlant, version và catalog. Validation pipeline có thể400 trước handler cho malformed request; không hứa mask validation bằng404. Terminal Dead/Removed/Ended reject kể cả no-op.
+- Sau owner/state/version checks, normalized no-op200 version stable, không mutation/history/UPDATE. Stale no-op409 Common.ConcurrencyConflict. Không hứa no-op serialization với writer commit sau thời điểm check.
+
+### 17.3 Correction và chronology (EARS)
+
+- WHEN owned Active Plant được sửa, THE hệ thống SHALL chỉ đổi VarietyId/PlantingDate/Notes và derived StatusEffectiveDate theo quy tắc dưới; không lifecycle/statusReason/position/replacement link, không sửa predecessor hoặc lịch sử cũ.
+- WHERE variety không đổi, THE hệ thống SHALL cho giữ giống đã inactive. WHERE đổi variety, THE hệ thống SHALL require existing/active, missing404 Variety.NotFound/inactive409 Variety.Inactive. Correction sang FruitType khác được phép; không cascade task/season/catalog.
+- PlantingDate không sau VietnamToday từ TimeProvider. Domain defense400 Plant.PlantingDateInFuture; field validation Plant.PlantingDate.InFuture.
+- WHEN Active StatusEffectiveDate bằng PlantingDate cũ, THE hệ thống SHALL đồng bộ effective date bằng ngày trồng mới. WHERE legacy Active hai ngày khác nhau, THE hệ thống SHALL giữ effective date và reject date mới vượt nó bằng400 Plant.StatusEffectiveDateBeforePlantingDate; không normalize legacy/reason.
+- WHERE ReplacesPlantId có giá trị, THE hệ thống SHALL kiểm ngày sửa >= predecessor.StatusEffectiveDate bằng một bounded lookup; vi phạm400 Plant.ReplacementPlantingDateBeforeOldPlantEffectiveDate. Missing/inconsistent predecessor không được bỏ guard để success; ghi lỗi toàn vẹn theo error handling hiện hành, không lộ dữ liệu. Không hydrate toàn chain hoặc mutate terminal.
+
+### 17.4 Client version prerequisite UC039/040 (BREAKING)
+
+- SQL rowversion từ GET→client→request→repository OriginalValue, không server fresh-read thay token, không tự fetch latest/replay. UC038 compare trước no-op; UC039 sau owner/inactive/terminal trước tasks; UC040 giữ NoPlantToReplace/CurrentPlantChanged precedence trước version khi input hợp lệ. EF chỉ Infrastructure; Plant repository thêm original-version abstraction. UoW save-race409 Common.ConcurrencyConflict, không auto-retry.
+- UC039 required rowVersion SQL8bytes; missing/null/blank400 Required, malformed/length400 InvalidFormat. Existing task-confirmation token độc lập; response200 rỗng không đổi.
+
+| UC040 currentPlantId input | rowVersion | Validation và handler |
+| --- | --- | --- |
+| non-null | omitted/null/blank | 400 Plant.RowVersion.Required |
+| non-null | invalid base64/not8bytes | 400 Plant.RowVersion.InvalidFormat |
+| non-null | valid8bytes | IDguard trước version; ID lệch409 CurrentPlantChanged, version lệch409 Common.ConcurrencyConflict |
+| null/omitted | null/omitted | qua validation; DB Active409 CurrentPlantChanged, terminal path không require token |
+| null/omitted | bất kỳ non-null kể cảblank | 400 Plant.RowVersion.NotAllowed |
+
+Required/format cascade tránh duplicate errors. currentPlantId schema required-nullable giữ như publication cũ, runtime omission bind null được mô tả và test. Không JsonRequired/presence tracking mới. UC040 terminal immutable path/201{id}/Location, task/reason/unique conflict hiện hữu giữ nguyên; null-ID terminal không compare originalversion. UC037/map contract không đổi. Body schema descriptions/runtime assertions thể hiện conditional rule, không nâng package generator.
+
+### 17.5 Atomic audit/IP và migration
+
+- Actual UC038 mutation ghi đúng một ChangeHistory Action Update trong cùng UoW; ChangedFields chỉ fields thực đổi, old/new JSON camelCase ISO gồm derived effective date nếu đổi; JWT actor User, UTC TimeProvider, Reason null. Failure/no-op không history; save fail rollback cả Plant/history.
+- Nullable ClientIp varchar45 trên ChangeHistory; optional trailing factory argument giữ callers cũ, không retrofit IP toànrepo hoặc claim audit cũ đầy đủ. Legacy rows null, không default/backfill. New UC038 lấy IClientIpProvider qua trusted RemoteIpAddress/forwarded-header pipeline, không body/header tự khai. Audit boundary normalize mappedIPv4 và IPv6 bỏ scope qua address bytes, canonical<=45; null/unknown/unparseable=>unknown, không truncate hoặc fail businesswrite vì IP. Không đổi shared formatter/security log.
+- Không public DTO/OpenAPI IP, không old/newJSON nhétIP, không generic log request/entity/notes/IP. Data access/export chỉ authorized security/operations personnel, không mở audit endpoint/UI hoặc grants mới. Xác minh grants/backup thuộc vận hành, chưa claim đã kiểm.
+- Migration mới AddColumn nullable + filtered index `(ChangedAt,Id) WHERE ClientIp IS NOT NULL`, không INCLUDE giá trịIP, giữ index/FK/action constraints cũ. Index có căn cứ predicate/order, chưa benchmark; không claim measured SLA. Sinh migration/Designer/model snapshot chỉ sau plan approval qua runner; không sửa committed migrations. Down phải từ chối schema downgrade tường minh, không DROP COLUMN/INDEX; rollback app giữ schema. Không tự apply migration vào DB phục vụFE.
+
+### 17.6 Retention thực thi (policy người dùng chốt)
+
+- Expired khi ChangedAt <= UTC now - 30x24h từ TimeProvider. Xóa thành null **chỉ ClientIp**, giữ actor/timestamp/old/new/reason/rows/Plant rowversion. Mọi ChangeHistory non-null IP trong bảng được áp policy (kể cả restore); không filter Plant/Action. Không audit bản saoIP bịxóa. Unknown cũng được null sau hạn.
+- IAuditIpRetentionStore maintenance abstraction Application; Infrastructure/Persistence/Repositories scoped adapter dùng guarded bounded ExecuteUpdate, deterministic order ChangedAt,Id, batch tối đa500. IDs subquery một statement ưu tiên; nếu translator cần bounded select-then-update thì lặp expired/non-null predicate trên UPDATE và kiểm SQL. Không update toàn bảng unbounded/materialize history. Return actual affected; final EXISTS với cutoff mới, không count0/lessthanbatch làm proof drained khi concurrent nodes. Idempotent/multi-instance safe, không distributed lock/package.
+- Shared coordinator scoped và worker scope riêng; singleton không capture DbContext. Startup: sau initialiser migration/seed và trước RunAsync, drain batches đến final EXISTS=false; budget2phút, cancellation/SQLfailure/backlog hếtbudget => startupfail, không serve. Linked cancellation deadline truyền xuống SQL, budget còn phụ thuộc cancellation responsiveness; không claim hard process deadline. Không purge trong document generation getdocument theo convention Program/worker, không skip Development/Testing và không production disable toggle.
+- Periodic worker: chạy ngay khi host bắt đầu rồi mỗi5phút qua TimeProvider, tối đa20batch hoặc30giây/cycle; nếu final backlog/failure => log safe status và StopApplication (fail-closed node), không fake readiness endpoint. Normal shutdown cancellation không báo thành công hoặcError. Startup catch-up sau restart trướcserve. Không thay authworker.
+- Log heartbeat/count/duration/lastsuccess/backlog/cutoff, không IP/IDs/SQLparams/notes. Target vận hành là cleanup vào cycle kế tiếp trong điều kiện healthy, **không hard SLA5phút hoặc physical deletion đúng từng mili-giây sau30ngày**. Downtime/DBunreachable không thể purge: ngừng sử dụng dữ liệu, catch-up trướcresume. Availability phụ thuộc retention là lựa chọn thiết kế đã chốt, không loopretry vô hạn để tiếp tục serve.
+- Rollback chỉ retention-capable build; không legacy-only app làm retention biến mất. Không tự thêm independent runner/SQLAgent/sidecar. Không deploy/cấu hình scheduler/killrestart API hiện hữu trong task.
+- Restore phải fence **mọi** API/worker/BI/export/direct consumers, restore isolated, purge+final check trước releasefence. Startup gate không chứng minh mọi consumer fenced, không support live online restore dưới nodes đang chạy. Immutable backup không sửa; thời hạn backup xác minh riêng, chưa chốt số ngày; không claim backupxóaIP30ngày. Runbook ghi rõ monitoring/fence/grants/backup evidence UNVERIFIED và điều kiện trước deployment, không coi tài liệu là rehearsalproduction.
+
+### 17.7 Kiểm chứng bắt buộc và nghiệm thu theo phạm vi
+
+Navigator ngày2026-11-07 nhận AC38-01..08 và10 theo source review và execution sandbox trong plan issue32 (R7–R12): Domain525/Application927/Architecture237, fullAPI1015, timer-barrier targeted14; build0warning/error, changed business89.89%line và84.43%branchlowerbound. Runbook tại `docs/audit-ip-retention-runbook.md`; operational grants/monitoring/fence/backup expiry vẫn UNVERIFIED, không production/deploy/FE claim. AC38-09 còn chờ changelog/sourcecommit/immutablepublication trong cùng featurePR; chưa nghiệm thu trọnissue hoặc DONE. Không thay acceptance PR20/UC043.
+
+- [x] AC38-01 Required/null/wrongtype/notes500-501/trim/VNmidnight/versioninvalid, auth401/403/ownermasking404/inactive/terminal; GET đọcinactive/terminal, không lộIP/audit.
+- [x] AC38-02 Date tiến/lùi/derived/legacy/predecessor/sameday/future, inactiveunchanged/newinactive/crossFruitType, identity/lifecycle/history cũ khôngđổi.
+- [x] AC38-03 SQL realGETv1→PUTv2→nextupdate roundtrip; no-op versionstable/noUPDATE/noaudit, stale no-op409; versioncompare+OriginalValue và response saucommit.
+- [x] AC38-04 UC038×UC038/status/replacement: stale-aftercommit riêng race-at-save, success/loser DBfreshscope và atomic history; independent tasksnapshot không bù Planttoken. Giữ UC040 omitted/nullID/terminal behavior, positive/negative code precedence, cập nhật exact command/testcallers đồngbộ.
+- [x] AC38-05 Mutation/IP/history atomic rollback và providerIPv4/IPv6/scoped/mapped/null/invalid/spoofedheader; migration oldrowsnull/newIP45/index/FK/Downrefusal, khôngIP DTO/logs. Không downgrade DBthật.
+- [x] AC38-06 Retention exactcutoff/recent1tick/UTC/clockadvance/500bounds/multiplebatches/EXISTS/idempotent/concurrentnodes, onlyIPnull/otherfieldsunchanged/Plantversionstable; SQL generated guarded/bounded query, failure/cancellation/backlog không reported success.
+- [x] AC38-07 Production workerloop controlledclock/barriers, startup blocked-before-ready/failure/deadline, periodic failure/backlog StopApplication; documentgeneration noDBI/O, restore simulation gate trướcHTTP. Tests không sleep/retrytolàm xanh; simulation không productionrestoreproof.
+- [x] AC38-08 Unit/Domain/Application/Architecture/API assigned suites, source businesslogic>=80%line vàbranch, build0warning0error; no packages/suppression/assertionrelax. Runner tuần tự/freshlogs/SQLslotđộcquyền duyệt riêng, API FE/services/secrets guards còn nguyên.
+- [ ] AC38-09 Runtime MVCtypedProblemDetails/catalog/OpenAPI/schema descriptions/changelog match, breakingUC039/activeUC040 và GETdependency được báoFE. Sourcecommitthật+schemaSHA256/bytes/immutablepublication trongcùngfeaturePR; noFE/deploy/E2Eclaim.
+- [x] AC38-10 Policy/access/export/retention/restore/rollback runbook phảnánh cơ chế testđược và externaloperationalconditions chưaverified; không claim xóabackup30ngày hoặc tạopolicy giả.
+
+### 17.8 Điểm dừng và quyền triển khai
+
+Plan phải nêu exactallowlist/teststrategy/evidence/risks/rollback và estimateXL; Navigator snapshot trước approval HOW. Agent lậpDRAFT rồi dừng, không tựtickAC/DoD/DONE/SPEC/ADR. Migrationgeneration/tests/runtime chỉ được mở theo Duyệtplan riêng; không khởiđộng SQL/Redis/API hoặc đụng FE đang phục vụ. Navigator giữ writer SPEC/decision/runbook, agent chỉ source/test đúngallowlist sauduyệt, dừngREVIEW. Không mởUCkhác sauUC038.
 
 ---
 

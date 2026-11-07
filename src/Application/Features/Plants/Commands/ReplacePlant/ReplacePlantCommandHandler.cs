@@ -1,5 +1,6 @@
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Time;
+using HQSCare.Application.Features.Orchards.Common;
 using HQSCare.Application.Features.Plants.DTOs;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
@@ -48,6 +49,17 @@ internal sealed class ReplacePlantCommandHandler(
         if (request.CurrentPlantId != expectedCurrentPlantId)
         {
             return Result.Failure<ReplacePlantResponseDto>(PlantErrors.CurrentPlantChanged);
+        }
+
+        if (oldPlant.LifecycleStatus == PlantLifecycleStatus.Active)
+        {
+            if (!RowVersionHelper.TryParse(request.RowVersion, out var rowVersion)
+                || !oldPlant.RowVersion.SequenceEqual(rowVersion))
+            {
+                return Result.Failure<ReplacePlantResponseDto>(CommonErrors.ConcurrencyConflict);
+            }
+
+            plantRepository.SetOriginalRowVersion(oldPlant, rowVersion);
         }
 
         var varietyStatus = await plantQueries.GetVarietyStatusAsync(request.VarietyId, cancellationToken);

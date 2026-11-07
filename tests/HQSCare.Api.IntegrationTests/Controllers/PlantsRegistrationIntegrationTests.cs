@@ -1047,6 +1047,7 @@ public sealed class PlantsRegistrationIntegrationTests
         RollbackObservationState observation,
         int failAfterAddCount) : IPlantRepository
     {
+        public void SetOriginalRowVersion(Plant plant, byte[] rowVersion) => inner.SetOriginalRowVersion(plant, rowVersion);
         public Task<Plant?> GetByIdAsync(Guid id, CancellationToken ct = default) => inner.GetByIdAsync(id, ct);
         public Task<Plant?> GetActiveByPositionIdAsync(Guid plantPositionId, CancellationToken ct = default) => inner.GetActiveByPositionIdAsync(plantPositionId, ct);
         public Task<IReadOnlyList<Plant>> GetHistoryByPositionIdAsync(Guid plantPositionId, CancellationToken ct = default) => inner.GetHistoryByPositionIdAsync(plantPositionId, ct);

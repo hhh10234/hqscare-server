@@ -5,6 +5,7 @@ using HQSCare.Api.ForwardedHeaders;
 using HQSCare.Application;
 using HQSCare.Infrastructure;
 using HQSCare.Infrastructure.Persistence;
+using HQSCare.Infrastructure.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 using Serilog;
@@ -102,6 +103,9 @@ try
         using var scope = app.Services.CreateScope();
         var initialiser = scope.ServiceProvider.GetRequiredService<ApplicationDbContextInitialiser>();
         await initialiser.InitialiseAsync();
+
+        var retention = scope.ServiceProvider.GetRequiredService<AuditIpRetentionCoordinator>();
+        await retention.EnsureStartupAsync(app.Lifetime.ApplicationStopping);
     }
 
     await app.RunAsync();

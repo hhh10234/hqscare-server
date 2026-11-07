@@ -8,6 +8,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using NetTopologySuite.Geometries;
 using NUnit.Framework;
 
@@ -21,14 +23,26 @@ namespace HQSCare.Api.IntegrationTests.Persistence;
 [TestFixture]
 public class Phase7SupplyChainPersistenceIntegrationTests
 {
-    private CustomWebApplicationFactory _factory = null!;
+    private sealed class MigrationTestWebApplicationFactory : CustomWebApplicationFactory
+    {
+        protected override void ConfigureWebHost(Microsoft.AspNetCore.Hosting.IWebHostBuilder builder)
+        {
+            base.ConfigureWebHost(builder);
+            builder.ConfigureServices(services =>
+            {
+                services.RemoveAll<IHostedService>();
+            });
+        }
+    }
+
+    private MigrationTestWebApplicationFactory _factory = null!;
     private static readonly DateOnly _today = new(2026, 10, 27);
     private static readonly DateTimeOffset _now = new(2026, 10, 27, 8, 0, 0, TimeSpan.FromHours(7));
 
     [SetUp]
     public void SetUp()
     {
-        _factory = new CustomWebApplicationFactory();
+        _factory = new MigrationTestWebApplicationFactory();
     }
 
     [TearDown]
@@ -113,9 +127,9 @@ public class Phase7SupplyChainPersistenceIntegrationTests
             VALUES ({0}, {1}, {2}, {3}, {4}, {5})",
             tokenId, baselineAdminId, "tokenhash_abc", tokenExpiry, _now, sessionId);
 
-        // Step B: Upgrade to latest migration (applies Phase1B auth evolution & role transitions)
+        // Step B: Upgrade to Phase 7 migration (applies Phase1B auth evolution & role transitions)
         var migrator = db.GetService<IMigrator>();
-        await migrator.MigrateAsync();
+        await migrator.MigrateAsync("20261027115632_AddSupplyChainModules");
 
         // Step C: Verify legacy roles migrated to new roles, username generated, and refresh token session preserved intact
         using (var freshScope = _factory.Services.CreateScope())
@@ -156,8 +170,9 @@ public class Phase7SupplyChainPersistenceIntegrationTests
             });
         }
 
-        // Step D: Rollback to prior migration and re-apply
+        // Step D: Rollback to prior migration and re-apply in pre-UC038 historical range, then upgrade to latest
         await migrator.MigrateAsync("20261026142318_AddHarvestRevenueAndSummaries");
+        await migrator.MigrateAsync("20261027115632_AddSupplyChainModules");
         await migrator.MigrateAsync();
 
         var pending = await db.Database.GetPendingMigrationsAsync();

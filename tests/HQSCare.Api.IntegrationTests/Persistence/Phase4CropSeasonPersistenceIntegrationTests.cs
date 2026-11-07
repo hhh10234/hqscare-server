@@ -7,6 +7,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using NetTopologySuite.Geometries;
 using NUnit.Framework;
 
@@ -15,14 +17,54 @@ namespace HQSCare.Api.IntegrationTests.Persistence;
 [TestFixture]
 public class Phase4CropSeasonPersistenceIntegrationTests
 {
-    private CustomWebApplicationFactory _factory = null!;
+    private sealed class MigrationTestWebApplicationFactory : CustomWebApplicationFactory
+    {
+        protected override void ConfigureWebHost(Microsoft.AspNetCore.Hosting.IWebHostBuilder builder)
+        {
+            base.ConfigureWebHost(builder);
+            builder.ConfigureServices(services =>
+            {
+                services.RemoveAll<IHostedService>();
+            });
+        }
+    }
+
+    private MigrationTestWebApplicationFactory _factory = null!;
     private static readonly GeometryFactory _geometryFactory = new(new PrecisionModel(), 4326);
     private static readonly DateOnly _today = new(2026, 10, 23);
 
     [SetUp]
     public void SetUp()
     {
-        _factory = new CustomWebApplicationFactory();
+        _factory = new MigrationTestWebApplicationFactory();
+    }
+
+    private static async Task ResetAndMigrateToAsync(ApplicationDbContext db, string? targetMigration = null)
+    {
+        CustomWebApplicationFactory.AssertSafeIntegrationTestDatabase(db.Database.GetConnectionString()!);
+        await db.Database.ExecuteSqlRawAsync(@"
+            DECLARE @sql NVARCHAR(MAX) = N'';
+            SELECT @sql += N'ALTER TABLE ' + QUOTENAME(s.name) + N'.' + QUOTENAME(t.name) +
+                           N' DROP CONSTRAINT ' + QUOTENAME(fk.name) + N';' + CHAR(13)
+            FROM sys.foreign_keys fk
+            JOIN sys.tables t ON fk.parent_object_id = t.object_id
+            JOIN sys.schemas s ON t.schema_id = s.schema_id;
+
+            SELECT @sql += N'DROP TABLE ' + QUOTENAME(s.name) + N'.' + QUOTENAME(t.name) + N';' + CHAR(13)
+            FROM sys.tables t
+            JOIN sys.schemas s ON t.schema_id = s.schema_id;
+
+            EXEC sp_executesql @sql;");
+
+        var migrator = db.GetService<IMigrator>();
+        if (targetMigration != null)
+        {
+            await migrator.MigrateAsync(targetMigration);
+        }
+        else
+        {
+            await migrator.MigrateAsync();
+        }
     }
 
     [TearDown]
@@ -549,9 +591,9 @@ public class Phase4CropSeasonPersistenceIntegrationTests
 
         try
         {
-            // 1. Downgrade database schema to Batch 3 (AddInventoryAndExpenses)
+            // 1. Establish clean baseline schema and migrate UP to Batch 3 (AddInventoryAndExpenses)
+            await ResetAndMigrateToAsync(context, "20261023052600_AddInventoryAndExpenses");
             var migrator = context.GetInfrastructure().GetRequiredService<IMigrator>();
-            await migrator.MigrateAsync("20261023052600_AddInventoryAndExpenses");
 
             // 2. Seed representative Batch 1 (MasterData), Batch 2 (Spatial) and Batch 3 (Financial) entities
             var orchard = MemberOrchard.Create($"VO-{Guid.NewGuid():N}"[..10], "Vườn Bảo Toàn", "Bến Tre", 5000.0000m);
@@ -684,7 +726,7 @@ public class Phase4CropSeasonPersistenceIntegrationTests
         finally
         {
             // Restore to latest migration and clean up seeded IDs (no catch swallowing exceptions)
-            await context.Database.MigrateAsync();
+            await ResetAndMigrateToAsync(context);
 
             context.ChangeTracker.Clear();
             if (expenseId.HasValue)

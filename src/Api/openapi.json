@@ -9391,6 +9391,283 @@
             "Bearer": [ ]
           }
         ]
+      },
+      "put": {
+        "tags": [
+          "Plants"
+        ],
+        "operationId": "Plants_UpdateInformation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePlantInformationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlantInformationDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `Plant.Id.Required` (location: `validationErrorItem`): Plant identifier is required. Conditions: Plant ID field is missing or empty GUID.\n- `Plant.Notes.TooLong` (location: `validationErrorItem`): Notes must not exceed 500 characters. Conditions: Notes string length exceeds 500 characters.\n- `Plant.PlantingDate.InFuture` (location: `validationErrorItem`): Planting date cannot be in the future. Conditions: PlantingDate is after today in Vietnam time.\n- `Plant.PlantingDate.Required` (location: `validationErrorItem`): Planting date is required. Conditions: Planting date field is missing or null.\n- `Plant.PlantingDateInFuture` (location: `both`): Planting date cannot be in the future. Conditions: The planting date is after today in Vietnam time (UTC+7).\n- `Plant.ReplacementPlantingDateBeforeOldPlantEffectiveDate` (location: `both`): Replacement planting date cannot be earlier than old plant status effective date. Conditions: The new planting date is earlier than the date the predecessor plant ended.\n- `Plant.RowVersion.InvalidFormat` (location: `validationErrorItem`): Plant row version must be a base64-encoded eight-byte value. Conditions: Row version is not valid base64 or does not decode to eight bytes.\n- `Plant.RowVersion.Required` (location: `validationErrorItem`): Plant row version is required. Conditions: Row version is missing, null, empty, or whitespace when the operation requires a plant version.\n- `Plant.StatusEffectiveDateBeforePlantingDate` (location: `both`): Status effective date cannot be earlier than planting date. Conditions: The effective date is earlier than the planting date.\n- `Plant.VarietyId.Required` (location: `validationErrorItem`): Variety identifier is required. Conditions: Variety ID field is missing or empty GUID.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.InvalidJsonFormat",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body cannot be parsed as valid JSON."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "Plant.Id.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Plant ID field is missing or empty GUID."
+              },
+              {
+                "code": "Plant.Notes.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Notes string length exceeds 500 characters."
+              },
+              {
+                "code": "Plant.PlantingDate.InFuture",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "PlantingDate is after today in Vietnam time."
+              },
+              {
+                "code": "Plant.PlantingDate.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Planting date field is missing or null."
+              },
+              {
+                "code": "Plant.PlantingDateInFuture",
+                "location": "both",
+                "source": "operation",
+                "conditions": "The planting date is after today in Vietnam time (UTC+7)."
+              },
+              {
+                "code": "Plant.ReplacementPlantingDateBeforeOldPlantEffectiveDate",
+                "location": "both",
+                "source": "operation",
+                "conditions": "The new planting date is earlier than the date the predecessor plant ended."
+              },
+              {
+                "code": "Plant.RowVersion.InvalidFormat",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Row version is not valid base64 or does not decode to eight bytes."
+              },
+              {
+                "code": "Plant.RowVersion.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Row version is missing, null, empty, or whitespace when the operation requires a plant version."
+              },
+              {
+                "code": "Plant.StatusEffectiveDateBeforePlantingDate",
+                "location": "both",
+                "source": "operation",
+                "conditions": "The effective date is earlier than the planting date."
+              },
+              {
+                "code": "Plant.VarietyId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Variety ID field is missing or empty GUID."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-body",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `Plant.NotFound` (location: `errorCode`): The plant was not found. Conditions: The plant does not exist or does not belong to the authenticated owner's orchard.\n- `Variety.NotFound` (location: `errorCode`): The variety was not found. Conditions: The specified variety does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Plant.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The plant does not exist or does not belong to the authenticated owner's orchard."
+              },
+              {
+                "code": "Variety.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The specified variety does not exist."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `MemberOrchard.OrchardInactive` (location: `errorCode`): The member orchard is inactive. Conditions: The orchard owning the plant is inactive.\n- `Plant.CannotChangeTerminalPlant` (location: `errorCode`): Cannot change status of a plant in terminal status. Conditions: Terminal plant information cannot be updated.\n- `Variety.Inactive` (location: `errorCode`): The variety is retired. Conditions: The specified variety is inactive.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.ConcurrencyConflict",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              },
+              {
+                "code": "MemberOrchard.OrchardInactive",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The orchard owning the plant is inactive."
+              },
+              {
+                "code": "Plant.CannotChangeTerminalPlant",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Terminal plant information cannot be updated."
+              },
+              {
+                "code": "Variety.Inactive",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The specified variety is inactive."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-uow-concurrency"
+            ]
+          },
+          "415": {
+            "description": "Unsupported Media Type. Request body content type not supported.\n\n**Possible Error Codes:**\n- `Common.UnsupportedMediaType` (location: `errorCode`): Request Content-Type is not supported by the endpoint. Conditions: Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.UnsupportedMediaType",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-content-negotiation"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       }
     },
     "/api/plants/positions/{positionId}/history": {
@@ -9990,7 +10267,7 @@
             "description": "OK"
           },
           "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `Plant.ConfirmedOpenTasksVersion.TooLong` (location: `validationErrorItem`): Confirmed open tasks version must not exceed 64 characters. Conditions: The confirmedOpenTasksVersion string is longer than 64 characters.\n- `Plant.EffectiveDate.Required` (location: `validationErrorItem`): Effective date is required. Conditions: Effective date field is missing or null.\n- `Plant.Id.Required` (location: `validationErrorItem`): Plant identifier is required. Conditions: Plant ID field is missing or empty GUID.\n- `Plant.NewStatus.InvalidValue` (location: `validationErrorItem`): New status value is invalid. Conditions: New status is not Dead or Removed.\n- `Plant.NewStatus.Required` (location: `validationErrorItem`): New status is required. Conditions: New status field is missing or null.\n- `Plant.Reason.Required` (location: `validationErrorItem`): Status change reason is required. Conditions: Reason field is missing, null, empty, or consists only of whitespace.\n- `Plant.Reason.TooLong` (location: `validationErrorItem`): Status change reason must not exceed 500 characters. Conditions: Reason string length exceeds 500 characters.\n- `Plant.StatusEffectiveDateBeforePlantingDate` (location: `both`): Status effective date cannot be earlier than planting date. Conditions: The effective date is earlier than the plant's planting date.\n- `Plant.StatusEffectiveDateInFuture` (location: `both`): Status effective date cannot be in the future. Conditions: The effective date is after today in Vietnam time (UTC+7).",
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `Plant.ConfirmedOpenTasksVersion.TooLong` (location: `validationErrorItem`): Confirmed open tasks version must not exceed 64 characters. Conditions: The confirmedOpenTasksVersion string is longer than 64 characters.\n- `Plant.EffectiveDate.Required` (location: `validationErrorItem`): Effective date is required. Conditions: Effective date field is missing or null.\n- `Plant.Id.Required` (location: `validationErrorItem`): Plant identifier is required. Conditions: Plant ID field is missing or empty GUID.\n- `Plant.NewStatus.InvalidValue` (location: `validationErrorItem`): New status value is invalid. Conditions: New status is not Dead or Removed.\n- `Plant.NewStatus.Required` (location: `validationErrorItem`): New status is required. Conditions: New status field is missing or null.\n- `Plant.Reason.Required` (location: `validationErrorItem`): Status change reason is required. Conditions: Reason field is missing, null, empty, or consists only of whitespace.\n- `Plant.Reason.TooLong` (location: `validationErrorItem`): Status change reason must not exceed 500 characters. Conditions: Reason string length exceeds 500 characters.\n- `Plant.RowVersion.InvalidFormat` (location: `validationErrorItem`): Plant row version must be a base64-encoded eight-byte value. Conditions: Row version is not valid base64 or does not decode to eight bytes.\n- `Plant.RowVersion.Required` (location: `validationErrorItem`): Plant row version is required. Conditions: Row version is missing, null, empty, or whitespace when the operation requires a plant version.\n- `Plant.StatusEffectiveDateBeforePlantingDate` (location: `both`): Status effective date cannot be earlier than planting date. Conditions: The effective date is earlier than the plant's planting date.\n- `Plant.StatusEffectiveDateInFuture` (location: `both`): Status effective date cannot be in the future. Conditions: The effective date is after today in Vietnam time (UTC+7).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10070,6 +10347,18 @@
                 "location": "validationErrorItem",
                 "source": "operation",
                 "conditions": "Reason string length exceeds 500 characters."
+              },
+              {
+                "code": "Plant.RowVersion.InvalidFormat",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Row version is not valid base64 or does not decode to eight bytes."
+              },
+              {
+                "code": "Plant.RowVersion.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Row version is missing, null, empty, or whitespace when the operation requires a plant version."
               },
               {
                 "code": "Plant.StatusEffectiveDateBeforePlantingDate",
@@ -10257,7 +10546,7 @@
             }
           },
           "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `Plant.ConfirmedOpenTasksVersion.TooLong` (location: `validationErrorItem`): Confirmed open tasks version must not exceed 64 characters. Conditions: The confirmedOpenTasksVersion string is longer than 64 characters.\n- `Plant.PlantPositionId.Required` (location: `validationErrorItem`): Plant position identifier is required. Conditions: Plant position ID route value is missing or empty GUID.\n- `Plant.PlantingDate.Required` (location: `validationErrorItem`): Planting date is required. Conditions: Planting date field is missing or null.\n- `Plant.PlantingDateInFuture` (location: `both`): Planting date cannot be in the future. Conditions: The new planting date is after today in Vietnam time (UTC+7).\n- `Plant.Reason.TooLong` (location: `validationErrorItem`): Status change reason must not exceed 500 characters. Conditions: Reason string length exceeds 500 characters.\n- `Plant.ReplacementPlantingDateBeforeOldPlantEffectiveDate` (location: `both`): Replacement planting date cannot be earlier than old plant status effective date. Conditions: The new planting date is earlier than the date the already-ended old plant ended.\n- `Plant.StatusEffectiveDateBeforePlantingDate` (location: `both`): Status effective date cannot be earlier than planting date. Conditions: The new planting date is earlier than the active old plant's planting date.\n- `Plant.StatusReasonRequired` (location: `both`): Status reason is required for terminal or non-active status. Conditions: The position still has an active plant and no reason was given for ending it.\n- `Plant.VarietyId.Required` (location: `validationErrorItem`): Variety identifier is required. Conditions: Variety ID field is missing or empty GUID.",
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `Plant.ConfirmedOpenTasksVersion.TooLong` (location: `validationErrorItem`): Confirmed open tasks version must not exceed 64 characters. Conditions: The confirmedOpenTasksVersion string is longer than 64 characters.\n- `Plant.PlantPositionId.Required` (location: `validationErrorItem`): Plant position identifier is required. Conditions: Plant position ID route value is missing or empty GUID.\n- `Plant.PlantingDate.Required` (location: `validationErrorItem`): Planting date is required. Conditions: Planting date field is missing or null.\n- `Plant.PlantingDateInFuture` (location: `both`): Planting date cannot be in the future. Conditions: The new planting date is after today in Vietnam time (UTC+7).\n- `Plant.Reason.TooLong` (location: `validationErrorItem`): Status change reason must not exceed 500 characters. Conditions: Reason string length exceeds 500 characters.\n- `Plant.ReplacementPlantingDateBeforeOldPlantEffectiveDate` (location: `both`): Replacement planting date cannot be earlier than old plant status effective date. Conditions: The new planting date is earlier than the date the already-ended old plant ended.\n- `Plant.RowVersion.InvalidFormat` (location: `validationErrorItem`): Plant row version must be a base64-encoded eight-byte value. Conditions: Row version is not valid base64 or does not decode to eight bytes.\n- `Plant.RowVersion.NotAllowed` (location: `validationErrorItem`): Plant row version is not allowed without a current plant identifier. Conditions: Replacement currentPlantId is null or omitted and rowVersion is any non-null value, including blank.\n- `Plant.RowVersion.Required` (location: `validationErrorItem`): Plant row version is required. Conditions: Row version is missing, null, empty, or whitespace when the operation requires a plant version.\n- `Plant.StatusEffectiveDateBeforePlantingDate` (location: `both`): Status effective date cannot be earlier than planting date. Conditions: The new planting date is earlier than the active old plant's planting date.\n- `Plant.StatusReasonRequired` (location: `both`): Status reason is required for terminal or non-active status. Conditions: The position still has an active plant and no reason was given for ending it.\n- `Plant.VarietyId.Required` (location: `validationErrorItem`): Variety identifier is required. Conditions: Variety ID field is missing or empty GUID.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10331,6 +10620,24 @@
                 "location": "both",
                 "source": "operation",
                 "conditions": "The new planting date is earlier than the date the already-ended old plant ended."
+              },
+              {
+                "code": "Plant.RowVersion.InvalidFormat",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Row version is not valid base64 or does not decode to eight bytes."
+              },
+              {
+                "code": "Plant.RowVersion.NotAllowed",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Replacement currentPlantId is null or omitted and rowVersion is any non-null value, including blank."
+              },
+              {
+                "code": "Plant.RowVersion.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Row version is missing, null, empty, or whitespace when the operation requires a plant version."
               },
               {
                 "code": "Plant.StatusEffectiveDateBeforePlantingDate",
@@ -13760,6 +14067,12 @@
               "null",
               "string"
             ]
+          },
+          "rowVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -16195,6 +16508,56 @@
           }
         }
       },
+      "PlantInformationDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "plantPositionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "varietyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "plantingDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lifecycleStatus": {
+            "$ref": "#/components/schemas/PlantLifecycleStatus"
+          },
+          "statusEffectiveDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "statusReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "replacesPlantId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "rowVersion": {
+            "type": "string"
+          }
+        }
+      },
       "PlantingRowDto": {
         "type": "object",
         "properties": {
@@ -17136,6 +17499,12 @@
             ]
           },
           "confirmedOpenTasksVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rowVersion": {
             "type": [
               "null",
               "string"
@@ -18110,6 +18479,43 @@
             "format": "byte"
           },
           "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "UpdatePlantInformationRequest": {
+        "required": [
+          "varietyId",
+          "plantingDate",
+          "notes",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "varietyId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "plantingDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rowVersion": {
             "type": [
               "null",
               "string"
@@ -22424,6 +22830,33 @@
         "description": "Plant identifier is required.",
         "conditions": "Plant ID field is missing or empty GUID.",
         "distinctions": "Field-level validation error for plant identifier."
+      },
+      "Plant.RowVersion.Required": {
+        "code": "Plant.RowVersion.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Plant row version is required.",
+        "conditions": "Row version is missing, null, empty, or whitespace when the operation requires a plant version.",
+        "distinctions": "Field-level validation error for the client plant version; independent of open-task confirmation."
+      },
+      "Plant.RowVersion.InvalidFormat": {
+        "code": "Plant.RowVersion.InvalidFormat",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Plant row version must be a base64-encoded eight-byte value.",
+        "conditions": "Row version is not valid base64 or does not decode to eight bytes.",
+        "distinctions": "Malformed client plant version, rather than a well-formed stale version conflict."
+      },
+      "Plant.RowVersion.NotAllowed": {
+        "code": "Plant.RowVersion.NotAllowed",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Plant row version is not allowed without a current plant identifier.",
+        "conditions": "Replacement currentPlantId is null or omitted and rowVersion is any non-null value, including blank.",
+        "distinctions": "Terminal replacement does not accept an active plant version."
       },
       "Plant.NewStatus.Required": {
         "code": "Plant.NewStatus.Required",

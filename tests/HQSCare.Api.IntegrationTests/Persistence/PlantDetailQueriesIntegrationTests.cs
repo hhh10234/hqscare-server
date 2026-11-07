@@ -9,6 +9,8 @@ using HQSCare.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using NUnit.Framework;
 
 namespace HQSCare.Api.IntegrationTests.Persistence;
@@ -601,7 +603,10 @@ public class PlantDetailQueriesIntegrationTests
         var observer = new SqlQueryObserver();
         using var factory = _factory.WithWebHostBuilder(builder =>
             builder.ConfigureServices(services =>
-                services.AddSingleton<Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor>(observer)));
+            {
+                services.RemoveAll<IHostedService>();
+                services.AddSingleton<Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor>(observer);
+            }));
 
         using var scope = factory.Services.CreateScope();
         var queries = scope.ServiceProvider.GetRequiredService<IPlantQueries>();
@@ -643,7 +648,10 @@ public class PlantDetailQueriesIntegrationTests
         var observer = new SqlQueryObserver();
         using var factory = _factory.WithWebHostBuilder(builder =>
             builder.ConfigureServices(services =>
-                services.AddSingleton<Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor>(observer)));
+            {
+                services.RemoveAll<IHostedService>();
+                services.AddSingleton<Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor>(observer);
+            }));
 
         using var scope = factory.Services.CreateScope();
         var queries = scope.ServiceProvider.GetRequiredService<IPlantQueries>();

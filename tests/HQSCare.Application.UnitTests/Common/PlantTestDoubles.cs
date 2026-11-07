@@ -11,6 +11,12 @@ namespace HQSCare.Application.UnitTests.Common;
 public sealed class FakePlantRepository : IPlantRepository
 {
     public List<Plant> Plants { get; } = [];
+    public List<(Plant Plant, byte[] RowVersion)> OriginalRowVersions { get; } = [];
+
+    public void SetOriginalRowVersion(Plant plant, byte[] rowVersion)
+    {
+        OriginalRowVersions.Add((plant, rowVersion.ToArray()));
+    }
 
     // Entities built in memory have an empty RowVersion, so list position stands in for the database rowversion key.
     private IEnumerable<Plant> NewestFirst(Guid plantPositionId) =>

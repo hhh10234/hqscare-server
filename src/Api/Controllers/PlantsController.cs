@@ -1,6 +1,7 @@
 using HQSCare.Application.Features.Plants.Commands.ChangePlantStatus;
 using HQSCare.Application.Features.Plants.Commands.RegisterPlants;
 using HQSCare.Application.Features.Plants.Commands.ReplacePlant;
+using HQSCare.Application.Features.Plants.Commands.UpdatePlantInformation;
 using HQSCare.Application.Features.Plants.DTOs;
 using HQSCare.Application.Features.Plants.Queries.GetPlantDetail;
 using HQSCare.Application.Features.Plants.Queries.GetPlantPositionHistory;
@@ -38,6 +39,30 @@ public sealed class PlantsController : ApiControllerBase
         CancellationToken cancellationToken)
     {
         var result = await Sender.Send(new GetPlantPositionHistoryQuery(positionId), cancellationToken);
+        return HandleResult(result);
+    }
+
+    [HttpPut("{id:guid}", Name = "Plants_UpdateInformation")]
+    [ActionName("UpdateInformation")]
+    [ProducesResponseType(typeof(PlantInformationDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> UpdateInformationAsync(
+        [FromRoute] Guid id,
+        [FromBody] UpdatePlantInformationRequest request,
+        CancellationToken cancellationToken)
+    {
+        var command = new UpdatePlantInformationCommand(
+            id,
+            request.VarietyId,
+            request.PlantingDate,
+            request.Notes,
+            request.RowVersion);
+
+        var result = await Sender.Send(command, cancellationToken);
         return HandleResult(result);
     }
 
@@ -90,7 +115,8 @@ public sealed class PlantsController : ApiControllerBase
             request.NewStatus,
             request.EffectiveDate,
             request.Reason,
-            request.ConfirmedOpenTasksVersion);
+            request.ConfirmedOpenTasksVersion,
+            request.RowVersion);
 
         var result = await Sender.Send(command, cancellationToken);
         return HandleResult(result);
@@ -114,7 +140,8 @@ public sealed class PlantsController : ApiControllerBase
             request.VarietyId,
             request.PlantingDate,
             request.Reason,
-            request.ConfirmedOpenTasksVersion);
+            request.ConfirmedOpenTasksVersion,
+            request.RowVersion);
 
         var result = await Sender.Send(command, cancellationToken);
         var location = result.IsSuccess ? $"/api/plants/{result.Value.Id}" : null;

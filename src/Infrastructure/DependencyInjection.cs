@@ -69,6 +69,9 @@ public static class DependencyInjection
         });
 
         services.AddScoped<IUnitOfWork, UnitOfWork>();
+        services.AddScoped<IAuditIpRetentionStore, AuditIpRetentionStore>();
+        services.AddScoped<AuditIpRetentionCoordinator>();
+        services.AddHostedService<AuditIpRetentionWorker>();
 
         services.AddSingleton<IPasswordHasher, PasswordHasher>();
         services.AddSingleton<IDummyHashProvider, DummyHashProvider>();

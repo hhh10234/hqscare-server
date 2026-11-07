@@ -6,4 +6,5 @@ public sealed record ChangePlantStatusRequest(
     PlantLifecycleStatus? NewStatus,
     DateOnly? EffectiveDate,
     string? Reason,
-    string? ConfirmedOpenTasksVersion = null);
+    string? ConfirmedOpenTasksVersion = null,
+    string? RowVersion = null);

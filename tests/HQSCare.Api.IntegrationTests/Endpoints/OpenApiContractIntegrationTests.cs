@@ -32,6 +32,7 @@ public class OpenApiContractIntegrationTests
         ["post /api/plants/{id}/status-changes"] = "Plants_ChangeStatus",
         ["post /api/plants/positions/{positionId}/replacements"] = "Plants_Replace",
         ["get /api/plants/{id}"] = "Plants_GetById",
+        ["put /api/plants/{id}"] = "Plants_UpdateInformation",
         ["get /api/plants/positions/{positionId}/history"] = "Plants_GetPositionHistory",
         ["post /api/orchards/{orchardId}/plants/registrations"] = "Plants_RegisterPlants",
         ["get /api/orchardmap"] = "OrchardMap_GetMap",

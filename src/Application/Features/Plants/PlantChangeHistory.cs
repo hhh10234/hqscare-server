@@ -79,5 +79,51 @@ internal static class PlantChangeHistory
             actorType: ActorType.User,
             changedAt: changedAt);
 
+    public static ChangeHistory InformationUpdate(
+        Plant plant,
+        Guid oldVarietyId,
+        DateOnly oldPlantingDate,
+        string? oldNotes,
+        DateOnly oldEffectiveDate,
+        Guid changedBy,
+        DateTimeOffset changedAt,
+        string clientIp)
+    {
+        var oldValues = new Dictionary<string, object?>();
+        var newValues = new Dictionary<string, object?>();
+        var fields = new List<string>();
+        if (oldVarietyId != plant.VarietyId)
+        {
+            fields.Add(nameof(Plant.VarietyId));
+            oldValues.Add("varietyId", oldVarietyId);
+            newValues.Add("varietyId", plant.VarietyId);
+        }
+
+        if (oldPlantingDate != plant.PlantingDate)
+        {
+            fields.Add(nameof(Plant.PlantingDate));
+            oldValues.Add("plantingDate", FormatDate(oldPlantingDate));
+            newValues.Add("plantingDate", FormatDate(plant.PlantingDate));
+        }
+
+        if (!string.Equals(oldNotes, plant.Notes, StringComparison.Ordinal))
+        {
+            fields.Add(nameof(Plant.Notes));
+            oldValues.Add("notes", oldNotes);
+            newValues.Add("notes", plant.Notes);
+        }
+
+        if (oldEffectiveDate != plant.StatusEffectiveDate)
+        {
+            fields.Add(nameof(Plant.StatusEffectiveDate));
+            oldValues.Add("statusEffectiveDate", FormatDate(oldEffectiveDate));
+            newValues.Add("statusEffectiveDate", FormatDate(plant.StatusEffectiveDate));
+        }
+
+        return ChangeHistory.Create(nameof(Plant), plant.Id, "Update", string.Join(',', fields),
+            JsonSerializer.Serialize(oldValues), JsonSerializer.Serialize(newValues), null,
+            changedBy, ActorType.User, changedAt, clientIp);
+    }
+
     private static string FormatDate(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 }

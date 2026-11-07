@@ -52,8 +52,21 @@ public class ChangePlantStatusIntegrationTests
         string? newStatus,
         DateOnly? effectiveDate,
         string? reason = "Tree died after flooding.",
-        string? confirmedOpenTasksVersion = null)
+        string? confirmedOpenTasksVersion = null,
+        string? rowVersion = null)
     {
+        string? resolvedRowVersion = rowVersion;
+        if (resolvedRowVersion is null)
+        {
+            using var scope = _factory.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var plant = await db.Plants.AsNoTracking().FirstOrDefaultAsync(p => p.Id == plantId);
+            if (plant is not null)
+            {
+                resolvedRowVersion = Convert.ToBase64String(plant.RowVersion);
+            }
+        }
+
         using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/plants/{plantId}/status-changes")
         {
             Content = JsonContent.Create(new
@@ -61,7 +74,8 @@ public class ChangePlantStatusIntegrationTests
                 newStatus,
                 effectiveDate = effectiveDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                 reason,
-                confirmedOpenTasksVersion
+                confirmedOpenTasksVersion,
+                rowVersion = resolvedRowVersion
             })
         };
         if (token is not null)
@@ -167,9 +181,15 @@ public class ChangePlantStatusIntegrationTests
         // Arrange
         var owner = await _client.CreateAndLoginUserAsync(_factory);
         var nonExistentId = Guid.NewGuid();
+        var dummyRowVersion = Convert.ToBase64String(new byte[8] { 1, 2, 3, 4, 5, 6, 7, 8 });
 
         // Act
-        var response = await PostChangeStatusAsync(nonExistentId, owner.Token, "Dead", PlantSpatialSeeder.VietnamToday().AddDays(-1));
+        var response = await PostChangeStatusAsync(
+            nonExistentId,
+            owner.Token,
+            "Dead",
+            PlantSpatialSeeder.VietnamToday().AddDays(-1),
+            rowVersion: dummyRowVersion);
 
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
@@ -427,5 +447,23 @@ public class ChangePlantStatusIntegrationTests
             .Select(e => e.GetProperty("code").GetString())
             .ToList();
         Assert.That(validationErrors, Does.Contain("Plant.NewStatus.InvalidValue"));
+    }
+
+    [Test]
+    public async Task ChangeStatus_WhenStaleRowVersion_Returns409Conflict()
+    {
+        var owner = await _client.CreateAndLoginUserAsync(_factory);
+        var seeded = await PlantSpatialSeeder.SeedPlantAsync(_factory.Services, owner.UserId);
+        var today = PlantSpatialSeeder.VietnamToday();
+        const string staleRowVersion = "AQIDBAUGBwg=";
+
+        var response = await PostChangeStatusAsync(
+            seeded.PlantId, owner.Token, "Dead", today.AddDays(-1), "Tree died after flooding.",
+            rowVersion: staleRowVersion);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+        var content = await response.Content.ReadAsStringAsync();
+        using var doc = JsonDocument.Parse(content);
+        Assert.That(doc.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo("Common.ConcurrencyConflict"));
     }
 }

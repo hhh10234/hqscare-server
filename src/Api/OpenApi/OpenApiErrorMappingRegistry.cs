@@ -1198,6 +1198,8 @@ public sealed class OpenApiErrorMappingRegistry
                     StatusCodes.Status400BadRequest,
                     ErrorPayloadLocation.ValidationErrorItem,
                     PlantValidationCodes.IdRequired,
+                    PlantValidationCodes.RowVersionRequired,
+                    PlantValidationCodes.RowVersionInvalidFormat,
                     PlantValidationCodes.NewStatusRequired,
                     PlantValidationCodes.NewStatusInvalidValue,
                     PlantValidationCodes.EffectiveDateRequired,
@@ -1253,6 +1255,9 @@ public sealed class OpenApiErrorMappingRegistry
                     StatusCodes.Status400BadRequest,
                     ErrorPayloadLocation.ValidationErrorItem,
                     PlantValidationCodes.PlantPositionIdRequired,
+                    PlantValidationCodes.RowVersionRequired,
+                    PlantValidationCodes.RowVersionInvalidFormat,
+                    PlantValidationCodes.RowVersionNotAllowed,
                     PlantValidationCodes.VarietyIdRequired,
                     PlantValidationCodes.PlantingDateRequired,
                     PlantValidationCodes.ReasonTooLong,
@@ -1312,6 +1317,70 @@ public sealed class OpenApiErrorMappingRegistry
                     MemberOrchardErrors.OrchardInactive.Code,
                     ErrorPayloadLocation.ErrorCode,
                     "The orchard owning the position is inactive.");
+            });
+
+        // 20b. Plants_UpdateInformation (UC-038)
+        ForAction<PlantsController>(
+            nameof(PlantsController.UpdateInformationAsync),
+            expectedOperationId: "Plants_UpdateInformation",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    PlantValidationCodes.IdRequired,
+                    PlantValidationCodes.RowVersionRequired,
+                    PlantValidationCodes.RowVersionInvalidFormat,
+                    PlantValidationCodes.VarietyIdRequired,
+                    PlantValidationCodes.PlantingDateRequired,
+                    RegisterPlantsValidationCodes.PlantingDateInFuture,
+                    RegisterPlantsValidationCodes.NotesTooLong);
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest,
+                    PlantErrors.PlantingDateInFuture.Code,
+                    ErrorPayloadLocation.Both,
+                    "The planting date is after today in Vietnam time (UTC+7).");
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest,
+                    PlantErrors.StatusEffectiveDateBeforePlantingDate.Code,
+                    ErrorPayloadLocation.Both,
+                    "The effective date is earlier than the planting date.");
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest,
+                    PlantErrors.ReplacementPlantingDateBeforeOldPlantEffectiveDate.Code,
+                    ErrorPayloadLocation.Both,
+                    "The new planting date is earlier than the date the predecessor plant ended.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    PlantErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The plant does not exist or does not belong to the authenticated owner's orchard.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    VarietyErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The specified variety does not exist.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    PlantErrors.CannotChangeTerminalPlant.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Terminal plant information cannot be updated.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    VarietyErrors.Inactive.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The specified variety is inactive.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    MemberOrchardErrors.OrchardInactive.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The orchard owning the plant is inactive.");
             });
 
         // 21. OrchardMap_GetMap (UC-041)

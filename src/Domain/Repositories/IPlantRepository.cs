@@ -12,4 +12,5 @@ public interface IPlantRepository
     Task<bool> HasAnyPlantByPositionIdAsync(Guid plantPositionId, CancellationToken ct = default);
     Task<HashSet<Guid>> GetPositionIdsWithPlantsByRowIdAsync(Guid rowId, CancellationToken ct = default);
     Task AddAsync(Plant plant, CancellationToken ct = default);
+    void SetOriginalRowVersion(Plant plant, byte[] rowVersion);
 }

@@ -14,6 +14,74 @@
 
 ## [Chưa phát hành]
 
+### 2026-11-07 — Issue #32: Update Plant Information (UC-038)
+
+> **PUBLICATION STATUS:** Contract and implementation accepted by Backend Navigator. Publication takes effect only when the feature PR containing this source commit and immutable metadata is merged into `develop`; this does not certify deployment, production operations, FE synchronization or E2E behavior.
+> **Source Commit:** [`55c79bae2f0516efcca10829c4f1ed3c0c70f338`](https://github.com/hhh10234/hqscare-server/commit/55c79bae2f0516efcca10829c4f1ed3c0c70f338), based on `develop` commit `1642004a96a22b8a3351cc1b7073559de6b100c7`; [immutable schema](https://github.com/hhh10234/hqscare-server/blob/55c79bae2f0516efcca10829c4f1ed3c0c70f338/src/Api/openapi.json), [raw schema](https://raw.githubusercontent.com/hhh10234/hqscare-server/55c79bae2f0516efcca10829c4f1ed3c0c70f338/src/Api/openapi.json). Source and publication metadata are delivered in the same feature PR; the source commit's changelog is the pre-publication candidate, not this final metadata entry.
+> **Schema (`src/Api/openapi.json`):** 1,056,474 raw bytes, SHA-256 `6ef9d8a7e24e9adb453c328857927df9a0ca0ef8f8d47bdd07cbc34b5c62ff3c` (xác nhận tính tất định qua 2 lượt generation sạch tại `131-navigator-contract-r10-review.txt`). Thêm 1 operation `Plants_UpdateInformation` (tổng 69 operations, 51 paths, 159 schemas).
+> **Verification Baseline:** Hoàn tất 1,015/1,015 tests pass toàn bộ suite `HQSCare.Api.IntegrationTests` (log 139), 33/33 pass `OrchardSearchQueriesIntegrationTests` (log 136), 28/28 pass `PlantDetailQueriesIntegrationTests` (log 137), và 14/14 pass targeted `AuditIpRetentionWorkerTests` & `CoordinatorTests` sau khi hoàn tất barrier timer synchronization (log 148). Authoritative changed business coverage đạt 338/376 executable lines (89.89%), 103/122 branches lower-bound (84.43% >= 80%, log 132).
+> **Tài liệu vận hành liên kết:** Xem runbook bảo lưu và dọn dẹp địa chỉ IP tại [`docs/audit-ip-retention-runbook.md`](docs/audit-ip-retention-runbook.md) và đặc tả hợp nhất SPEC `feat-orchard-spatial` §17.
+
+- ➕ **ADDED** Bổ sung endpoint cập nhật thông tin cây trồng: **`PUT /api/plants/{id}`** (`Plants_UpdateInformation`):
+  - **Chức năng**: Cho phép chủ sở hữu vườn cập nhật thông tin giống cây (`varietyId`), ngày trồng (`plantingDate`) và ghi chú (`notes`) của một cây trồng đang hoạt động (`active only`, `LifecycleStatus == PlantLifecycleStatus.Active`). Cây ở trạng thái kết thúc (terminal: `Dead`, `Removed`) bị từ chối với **`409 Conflict`** (`Plant.CannotChangeTerminalPlant`).
+  - **Phân quyền & Bảo mật**: Yêu cầu xác thực vai trò `OrchardOwner`. Cây không tồn tại, vườn không thuộc quyền sở hữu của người gọi, hoặc người gọi chưa được gán vườn đều trả về **`404 Not Found`** (`Plant.NotFound` hoặc `MemberOrchard.NotFound`) nhằm tránh rò rỉ sự tồn tại của tài nguyên. Vườn ở trạng thái `Inactive` trả về **`409 Conflict`** (`MemberOrchard.OrchardInactive`).
+  - **Mô hình Hợp đồng D1 (`GET 17 fields -> PUT 4 fields snapshot -> Response 10 fields`)**:
+    - Client đọc thông tin chi tiết đầy đủ 17 trường từ `GET /api/plants/{id}` (`Plants_GetById`, UC-043), bao gồm `location.positionId` (`plantPositionId`), `varietyId`, `plantingDate`, `notes`, và `rowVersion` (chuỗi base64 8 bytes của SQL Server `rowversion`).
+    - **Request body (`UpdatePlantInformationRequest`) chỉ gồm 4 trường**:
+      ```json
+      {
+        "varietyId": "uuid",
+        "plantingDate": "yyyy-MM-dd",
+        "notes": "string | null",
+        "rowVersion": "base64-string-8-bytes"
+      }
+      ```
+    - **Response body (`PlantInformationDto`) gồm 10 trường** (`200 OK`):
+      ```json
+      {
+        "id": "uuid",
+        "plantPositionId": "uuid",
+        "varietyId": "uuid",
+        "plantingDate": "yyyy-MM-dd",
+        "notes": "string | null",
+        "lifecycleStatus": "Active",
+        "statusEffectiveDate": "yyyy-MM-dd",
+        "statusReason": "string | null",
+        "replacesPlantId": "uuid | null",
+        "rowVersion": "base64-string-8-bytes"
+      }
+      ```
+  - **Quy tắc trường dữ liệu & Bất biến nghiệp vụ (SPEC §17)**:
+    - `notes`: Cho phép gửi `null`, chuỗi rỗng hoặc bỏ qua (omitted) để xóa ghi chú; chuỗi được `Trim()`, rỗng hoặc omitted tự động chuẩn hóa thành `null`. Giới hạn độ dài tối đa 500 ký tự (`Plant.Notes.TooLong`).
+    - `plantingDate`: Bắt buộc (`Plant.PlantingDate.Required`), không được là ngày tương lai theo giờ Việt Nam (`Plant.PlantingDate.InFuture`). Khi cây `Active` có `StatusEffectiveDate` bằng `PlantingDate` cũ, hệ thống tự động đồng bộ ngày hiệu lực theo ngày trồng mới; trường hợp legacy hai ngày khác nhau, ngày trồng mới không được vượt quá `StatusEffectiveDate` hiện tại (`Plant.StatusEffectiveDateBeforePlantingDate`). Nếu cây có cây tiền nhiệm (`replacesPlantId`), ngày trồng mới không được trước `StatusEffectiveDate` của cây tiền nhiệm (`Plant.ReplacementPlantingDateBeforeOldPlantEffectiveDate`).
+    - `varietyId`: Bắt buộc (`Plant.VarietyId.Required`). Cho phép đổi sang giống khác loại quả (`crossFruitType` được phép theo SPEC §17). Nếu `varietyId` không đổi so với DB hiện tại, giống ở trạng thái Inactive vẫn được chấp nhận (`unchanged inactive allowed`). Nếu đổi sang giống mới khác với DB, giống mới bắt buộc phải tồn tại và đang hoạt động (`Variety.NotFound`, `Variety.Inactive`).
+  - **Kiểm soát Đồng thời Lạc quan & Concurrency Token**:
+    - Yêu cầu bắt buộc `rowVersion` (chuỗi base64 của đúng 8 bytes, mã lỗi `Plant.RowVersion.Required`, `Plant.RowVersion.InvalidFormat`).
+    - Server đối soát giá trị gốc `OriginalValue` của concurrency token với cơ sở dữ liệu. Nếu token bị cũ/lỗi thời (stale), server trả về **`409 Conflict`** với mã chuẩn **`Common.ConcurrencyConflict`**.
+  - **Thứ tự ưu tiên Stale Detection trước No-Op**:
+    - Kiểm tra tính tươi mới của `rowVersion` được thực thi **TRƯỚC** khi đánh giá no-op. Nếu client gửi payload trùng khớp với DB hiện tại nhưng đi kèm token cũ, server vẫn từ chối với `409 Conflict` (`Common.ConcurrencyConflict`) để bảo đảm client nhận biết trạng thái đã phân kỳ.
+  - **Xử lý No-Op (Idempotent 200 OK)**:
+    - Nếu token tươi mới và toàn bộ payload (`varietyId`, `plantingDate`, `notes`) sau khi chuẩn hóa trùng khớp tuyệt đối với dữ liệu hiện tại trong cơ sở dữ liệu (Exact Equality No-Op): server trả về `200 OK` với `PlantInformationDto` hiện tại, không ghi bản ghi audit `ChangeHistory` mới và không tăng `rowversion` của entity.
+  - **Audit Trail & Bảo mật Địa chỉ IP (ADR-021 & ADR-022)**:
+    - Khi có đột biến dữ liệu thực sự, hệ thống tự động ghi nhận một bản ghi `ChangeHistory` (`Action = "Update"`, `EntityName = "Plant"`) trong cùng transaction cơ sở dữ liệu với `ActorType = ActorType.User`.
+    - Thu thập địa chỉ IP client chuẩn (canonical IP) từ kết nối mạng hoặc từ proxy tin cậy (loại bỏ headers giả mạo không tin cậy), lưu vào cột mới `ClientIp` (nullable varchar(45)). Dữ liệu IP được quản lý vòng đời bởi background retention worker và dọn sạch sau 30 ngày (xem runbook).
+  - **Phản hồi**: `200 OK` (`PlantInformationDto`), `400 Bad Request` (`Common.ValidationFailed`), `401 Unauthorized`, `403 Forbidden`, `404 Not Found` (`Plant.NotFound`), `409 Conflict` (`Common.ConcurrencyConflict`, `Plant.CannotChangeTerminalPlant`, `Variety.Inactive`, `MemberOrchard.OrchardInactive`), `415 Unsupported Media Type`.
+
+- 💥 **BREAKING** Cập nhật bắt buộc concurrency token trên **`POST /api/plants/{id}/status-changes`** (`Plants_ChangeStatus`, UC-039):
+  - **Bắt buộc trường `rowVersion`**: Request body (`ChangePlantStatusRequest`) nay yêu cầu bắt buộc trường `rowVersion` (chuỗi base64 biểu diễn đúng 8 bytes).
+  - Client không gửi hoặc gửi `null` sẽ bị từ chối với **`400 Bad Request`** (`validationErrors[].code = "Plant.RowVersion.Required"`).
+  - Gửi chuỗi không đúng định dạng base64 hoặc không đủ 8 bytes sẽ bị từ chối với **`400 Bad Request`** (`validationErrors[].code = "Plant.RowVersion.InvalidFormat"`).
+  - Khi token không khớp với DB hiện tại, trả về **`409 Conflict`** (`Common.ConcurrencyConflict`).
+
+- 💥 **BREAKING** Cập nhật ma trận concurrency token có điều kiện trên **`POST /api/plants/positions/{positionId}/replacements`** (`Plants_Replace`, active UC-040):
+  - **Ma trận Concurrency Token có điều kiện**:
+    - Khi thay thế cây tại vị trí đang có cây hoạt động (`currentPlantId` khác `null`): trường `rowVersion` của cây cũ là **bắt buộc** trong request body (`Plant.RowVersion.Required`, `Plant.RowVersion.InvalidFormat`).
+    - Khi thay thế tại vị trí trống / cây đã kết thúc (`currentPlantId` là `null`): trường `rowVersion` không được cung cấp; nếu gửi sẽ bị từ chối với **`400 Bad Request`** (`Plant.RowVersion.NotAllowed`).
+  - **Thứ tự ưu tiên kiểm tra (Validation Precedence)**:
+    - Kiểm tra `currentPlantId` được thực thi trước kiểm tra `rowVersion`.
+  - **Tách biệt độc lập giữa Plant RowVersion và Task Token**:
+    - Trường `rowVersion` kiểm soát tính đồng thời của bản ghi cây trồng (`Plant`), hoàn toàn độc lập với trường `confirmedOpenTasksVersion` (chuỗi tối đa 64 ký tự của tác vụ mở, mã lỗi `Plant.ConfirmedOpenTasksVersion.TooLong`). Hai token phục vụ hai mục đích bảo vệ độc lập và không thể dùng thay thế cho nhau.
+
 ### 2026-11-07 — PR20 integration: UC-042 / UC-043
 
 > **PUBLICATION STATUS:** Integrated implementation and contract accepted by Backend Navigator. Publication takes effect only when this PR, including the immutable source pin, is merged into `develop`; this does not certify deployment or FE synchronization.

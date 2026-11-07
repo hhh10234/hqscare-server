@@ -18,7 +18,39 @@ public class ChangePlantStatusCommandValidatorTests
     }
 
     private static ChangePlantStatusCommand ValidCommand() =>
-        new(Guid.NewGuid(), PlantLifecycleStatus.Dead, new DateOnly(2026, 10, 20), "Tree died after flooding.", null);
+        new(Guid.NewGuid(), PlantLifecycleStatus.Dead, new DateOnly(2026, 10, 20), "Tree died after flooding.", null, "AQIDBAUGBwg=");
+
+    [TestCase(null)]
+    [TestCase("")]
+    [TestCase("   ")]
+    public void Validate_WhenRowVersionIsMissing_ReturnsOnlyRequired(string? rowVersion)
+    {
+        var result = _validator.TestValidate(ValidCommand() with { RowVersion = rowVersion });
+
+        result.ShouldHaveValidationErrorFor(x => x.RowVersion)
+            .WithErrorCode(PlantValidationCodes.RowVersionRequired)
+            .Only();
+    }
+
+    [TestCase("not-base64")]
+    [TestCase("AQ==")]
+    [TestCase("AQIDBAUGBwgJ")]
+    public void Validate_WhenRowVersionIsMalformed_ReturnsOnlyInvalidFormat(string rowVersion)
+    {
+        var result = _validator.TestValidate(ValidCommand() with { RowVersion = rowVersion });
+
+        result.ShouldHaveValidationErrorFor(x => x.RowVersion)
+            .WithErrorCode(PlantValidationCodes.RowVersionInvalidFormat)
+            .Only();
+    }
+
+    [Test]
+    public void Validate_WhenRowVersionHasSurroundingWhitespace_AcceptsEightBytes()
+    {
+        var result = _validator.TestValidate(ValidCommand() with { RowVersion = "  AQIDBAUGBwg=  " });
+
+        result.ShouldNotHaveAnyValidationErrors();
+    }
 
     [Test]
     public void Validate_WhenNewStatusIsDead_ShouldNotHaveAnyValidationErrors()

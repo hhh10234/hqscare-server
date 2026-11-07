@@ -1,5 +1,6 @@
 using FluentValidation;
 using HQSCare.Application.Common.Validation;
+using HQSCare.Application.Features.Orchards.Common;
 using HQSCare.Domain.Entities;
 
 namespace HQSCare.Application.Features.Plants.Commands.ReplacePlant;
@@ -12,6 +13,26 @@ public sealed class ReplacePlantCommandValidator : AbstractValidator<ReplacePlan
             .NotEmpty()
                 .WithErrorCode(PlantValidationCodes.PlantPositionIdRequired)
                 .WithMessage("Plant position ID is required.");
+
+        When(x => x.CurrentPlantId is not null, () =>
+        {
+            RuleFor(x => x.RowVersion)
+                .Cascade(CascadeMode.Stop)
+                .NotEmpty()
+                    .WithErrorCode(PlantValidationCodes.RowVersionRequired)
+                    .WithMessage("Plant row version is required.")
+                .Must(RowVersionHelper.IsValidRowVersion)
+                    .WithErrorCode(PlantValidationCodes.RowVersionInvalidFormat)
+                    .WithMessage("Plant row version must be a base64-encoded eight-byte value.");
+        });
+
+        When(x => x.CurrentPlantId is null, () =>
+        {
+            RuleFor(x => x.RowVersion)
+                .Null()
+                    .WithErrorCode(PlantValidationCodes.RowVersionNotAllowed)
+                    .WithMessage("Plant row version is not allowed without a current plant identifier.");
+        });
 
         RuleFor(x => x.VarietyId)
             .NotEmpty()

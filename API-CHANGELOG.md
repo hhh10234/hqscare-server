@@ -14,9 +14,10 @@
 
 ## [Chưa phát hành]
 
-### 2026-11-07 — Candidate Issue #34: Create and Update Variety Lifecycle Version (UC-045/UC-046)
+### 2026-11-08 — Issue #34: Create and Update Variety Lifecycle Version (UC-045/UC-046)
 
-> **CANDIDATE PUBLICATION STATUS:** Candidate entry for Issue #34. Publication takes effect only when the feature PR containing this source commit and immutable metadata is merged into `develop`; this does not certify deployment, production operations, FE synchronization or E2E behavior.
+> **PUBLICATION STATUS:** Contract and implementation accepted by Backend Navigator. Publication takes effect only when the feature PR containing this source commit and immutable metadata is merged into `develop`; this does not certify deployment, production operations, FE synchronization or E2E behavior.
+> **Source Commit:** [`fbdf23859302d437ce7a758c1af7ecf377bf437c`](https://github.com/hhh10234/hqscare-server/commit/fbdf23859302d437ce7a758c1af7ecf377bf437c), based on `develop` commit `e6b0ed577e9ea8dc526837d13d308a13b8dac968`; [immutable schema](https://github.com/hhh10234/hqscare-server/blob/fbdf23859302d437ce7a758c1af7ecf377bf437c/src/Api/openapi.json), [raw schema](https://raw.githubusercontent.com/hhh10234/hqscare-server/fbdf23859302d437ce7a758c1af7ecf377bf437c/src/Api/openapi.json). Source and publication metadata are delivered in the same feature PR; the source commit's changelog is the pre-publication candidate, not this final metadata entry.
 > **Schema (`src/Api/openapi.json`):** 1,152,721 raw bytes, SHA-256 `c70d1ebea40148c0c7c21b56ed575b2b05b9b66de6754c811dd308a492a7170c` (khớp byte-exact Candidate 017; bổ sung 6 operations, 0 DELETE).
 > **Verification Baseline:** Hoàn tất 19/19 tests pass `VarietyLifecycleIntegrationTests` (log 019), 83/83 pass unit tests & code coverage >= 80% line/branch cho các tệp nghiệp vụ VarietyLifecycle (`017b`), 100% pass Domain (528/528), Application (1010/1010), Architecture (237/237) tests.
 

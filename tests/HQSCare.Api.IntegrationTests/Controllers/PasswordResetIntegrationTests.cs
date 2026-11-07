@@ -2072,6 +2072,23 @@ public class PasswordResetIntegrationTests
     [Test]
     public async Task Worker_WhenRedisActivationThrows_RollsBackSqlTransactionAndClearsPendingCode()
     {
+        // The manually driven worker must be the only consumer while arranging the fault.
+        var backgroundWorker = _factory.Services.GetServices<IHostedService>()
+            .OfType<PasswordResetDeliveryWorker>().Single();
+        await backgroundWorker.StopAsync(CancellationToken.None);
+
+        try
+        {
+            await AssertRedisActivationFailureAsync();
+        }
+        finally
+        {
+            await backgroundWorker.StartAsync(CancellationToken.None);
+        }
+    }
+
+    private async Task AssertRedisActivationFailureAsync()
+    {
         // Arrange
         var unique = Guid.NewGuid().ToString("N")[..8];
         var username = $"act_fail_{unique}";

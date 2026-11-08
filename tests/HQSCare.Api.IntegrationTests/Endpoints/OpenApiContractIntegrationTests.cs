@@ -95,7 +95,11 @@ public class OpenApiContractIntegrationTests
         ["post /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions/preview"] = "PlantPositions_PreviewPositions",
         ["post /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions"] = "PlantPositions_ConfigurePositions",
         ["patch /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions/{positionId}"] = "PlantPositions_CorrectPositionCoordinates",
-        ["get /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions"] = "PlantPositions_GetPositions"
+        ["get /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions"] = "PlantPositions_GetPositions",
+        ["post /api/orchards/{orchardId}/inventory-items/materials"] = "InventoryItems_CreateLocalMaterial",
+        ["post /api/orchards/{orchardId}/inventory-items/tools"] = "InventoryItems_CreateLocalTool",
+        ["get /api/orchards/{orchardId}/inventory-items/{id}"] = "InventoryItems_GetById",
+        ["get /api/orchards/{orchardId}/inventory-items"] = "InventoryItems_GetPaged"
     };
 
     private CustomWebApplicationFactory _factory = null!;

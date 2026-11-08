@@ -6,6 +6,11 @@ namespace HQSCare.Infrastructure.Persistence.Repositories;
 
 internal sealed class UnitRepository(ApplicationDbContext context) : IUnitRepository
 {
+    public async Task<Unit?> GetByIdAsync(Guid id, CancellationToken ct = default)
+    {
+        return await context.Units.AsNoTracking().FirstOrDefaultAsync(f => f.Id == id, ct);
+    }
+
     public async Task<Unit?> GetByCodeAsync(string code, CancellationToken ct = default)
     {
         return await context.Units.AsNoTracking().FirstOrDefaultAsync(f => f.Code == code, ct);

@@ -2174,6 +2174,182 @@ public class OpenApiErrorMappingIntegrityTests
                 ]
             }
         },
+        ["CropSeasons_Create"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(CropSeasonsController),
+            ActionMethodName = nameof(CropSeasonsController.CreateAsync),
+            OperationId = "CropSeasons_Create",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-unique-constraint", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (CropSeasonValidationCodes.MemberOrchardIdRequired, "validationErrorItem"),
+                    (CropSeasonComparisonValidationCodes.ZoneIdRequired, "validationErrorItem"),
+                    (CropSeasonValidationCodes.VarietyIdRequired, "validationErrorItem"),
+                    (CropSeasonValidationCodes.CurrentLifecycleStageIdRequired, "validationErrorItem"),
+                    (CropSeasonValidationCodes.BaselineLifecycleIdRequired, "validationErrorItem"),
+                    (CropSeasonValidationCodes.InitialSeasonalStageIdRequired, "validationErrorItem"),
+                    (CropSeasonValidationCodes.StartDateRequired, "validationErrorItem"),
+                    (CropSeasonValidationCodes.SeasonNameRequired, "validationErrorItem"),
+                    (CropSeasonValidationCodes.SeasonNameTooLong, "validationErrorItem"),
+                    (CropSeasonErrors.NoActivePlantsInZone.Code, "errorCode"),
+                    (CropSeasonErrors.InitialSeasonalStageMismatch.Code, "errorCode"),
+                    (CropSeasonErrors.InvalidDates.Code, "errorCode"),
+                    (CropSeasonErrors.CrossOrchardExpense.Code, "errorCode"),
+                    (CropSeasonErrors.SeasonNameRequired.Code, "errorCode"),
+                    (CropSeasonErrors.VarietyMismatch.Code, "errorCode"),
+                    (CropSeasonErrors.LifecycleStageNotFound.Code, "errorCode")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    (MemberOrchardErrors.NotFoundCode, "errorCode"),
+                    (ZoneErrors.NotFoundCode, "errorCode"),
+                    (VarietyErrors.NotFoundCode, "errorCode"),
+                    (VarietyLifecycleErrors.NotFoundCode, "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.UniqueConstraintViolation", "errorCode"),
+                    (CropSeasonErrors.ActiveSeasonAlreadyExists.Code, "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ]
+            }
+        },
+        ["CropSeasons_ApplyCarePlan"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(CropSeasonsController),
+            ActionMethodName = nameof(CropSeasonsController.ApplyCarePlanAsync),
+            OperationId = "CropSeasons_ApplyCarePlan",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-uow-unique-constraint", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (CropSeasonValidationCodes.IdRequired, "validationErrorItem"),
+                    (CropSeasonValidationCodes.RowVersionRequired, "validationErrorItem"),
+                    (CropSeasonValidationCodes.RowVersionInvalidFormat, "validationErrorItem"),
+                    (CropSeasonErrors.SeasonNotActive.Code, "errorCode"),
+                    (CropSeasonErrors.LifecycleStageNotFound.Code, "errorCode"),
+                    (VarietyLifecycleErrors.SeasonalStagesRequired.Code, "errorCode"),
+                    (CropSeasonErrors.InitialSeasonalStageMismatch.Code, "errorCode"),
+                    (CropSeasonErrors.OneTimeExpectedDateRequired.Code, "errorCode"),
+                    (CropSeasonErrors.InvalidDates.Code, "errorCode"),
+                    (CropSeasonErrors.InvalidCareActionInOneTimeDates.Code, "errorCode"),
+                    (CropSeasonErrors.InvalidSeasonalStageInExpectedReviewDates.Code, "errorCode")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    (CropSeasonErrors.NotFoundCode, "errorCode"),
+                    (VarietyLifecycleErrors.NotFoundCode, "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    ("Common.UniqueConstraintViolation", "errorCode"),
+                    (CropSeasonErrors.CarePlanAlreadyApplied.Code, "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ]
+            }
+        },
+        ["CropSeasons_GetById"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(CropSeasonsController),
+            ActionMethodName = nameof(CropSeasonsController.GetByIdAsync),
+            OperationId = "CropSeasons_GetById",
+            HasRequestBody = false,
+            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.Validation", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    (CropSeasonErrors.NotFoundCode, "errorCode")
+                ]
+            }
+        },
+        ["CropSeasons_GetPaged"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(CropSeasonsController),
+            ActionMethodName = nameof(CropSeasonsController.GetPagedAsync),
+            OperationId = "CropSeasons_GetPaged",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (CropSeasonValidationCodes.MemberOrchardIdRequired, "validationErrorItem"),
+                    (CropSeasonValidationCodes.ZoneIdRequired, "validationErrorItem"),
+                    (CropSeasonValidationCodes.VarietyIdRequired, "validationErrorItem"),
+                    (CropSeasonValidationCodes.StatusInvalidValue, "validationErrorItem"),
+                    (CommonValidationCodes.PageNumberOutOfRange, "validationErrorItem"),
+                    (CommonValidationCodes.PageSizeOutOfRange, "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    (MemberOrchardErrors.NotFoundCode, "errorCode")
+                ]
+            }
+        },
         ["PlantingRows_GetRows"] = new ExpectedOperationSpec
         {
             ControllerType = typeof(PlantingRowsController),
@@ -3041,7 +3217,7 @@ public class OpenApiErrorMappingIntegrityTests
     {
         var registry = OpenApiErrorMappingRegistry.Instance;
 
-        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(75), "The reviewed oracle must contain exactly 75 operations.");
+        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(79), "The reviewed oracle must contain exactly 79 operations.");
         Assert.That(registry.Mappings, Has.Count.EqualTo(_authoritativeExpectedErrorMatrix.Count),
             "Registry operation count must match the reviewed oracle.");
 
@@ -3105,7 +3281,7 @@ public class OpenApiErrorMappingIntegrityTests
             .Where(x => x.Value.HasRequestBody)
             .ToList();
 
-        Assert.That(bodyOps, Has.Count.EqualTo(35), "Exactly 35 operations must have a request body.");
+        Assert.That(bodyOps, Has.Count.EqualTo(37), "Exactly 37 operations must have a request body.");
 
         foreach (var (opId, spec) in bodyOps)
         {

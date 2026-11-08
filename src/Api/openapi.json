@@ -1377,6 +1377,925 @@
         }
       }
     },
+    "/api/crop-seasons": {
+      "post": {
+        "tags": [
+          "CropSeasons"
+        ],
+        "operationId": "CropSeasons_Create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCropSeasonCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateCropSeasonResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `CropSeason.BaselineLifecycleId.Required` (location: `validationErrorItem`): Baseline lifecycle identifier is required. Conditions: Baseline lifecycle identifier is missing, null, or empty GUID.\n- `CropSeason.CrossOrchardExpense` (location: `errorCode`): Operational expense cannot reference a crop season from a different member orchard. Conditions: Attempting to associate an operational expense with a crop season belonging to another orchard.\n- `CropSeason.CurrentLifecycleStageId.Required` (location: `validationErrorItem`): Current lifecycle stage identifier is required. Conditions: Current lifecycle stage identifier is missing, null, or empty GUID.\n- `CropSeason.InitialSeasonalStageId.Required` (location: `validationErrorItem`): Initial seasonal stage identifier is required. Conditions: Initial seasonal stage identifier is missing, null, or empty GUID.\n- `CropSeason.InitialSeasonalStageMismatch` (location: `errorCode`): Initial seasonal stage does not belong to the selected current lifecycle stage. Conditions: Attempting to create a crop season with an initial seasonal stage not matching the lifecycle stage.\n- `CropSeason.InvalidDates` (location: `errorCode`): Season end date must be greater than or equal to start date. Conditions: Attempting to close or set a season end date earlier than the start date.\n- `CropSeason.LifecycleStageNotFound` (location: `errorCode`): Current lifecycle stage does not belong to the baseline lifecycle. Conditions: Attempting to create a crop season or apply a care plan with a current lifecycle stage ID not present in the baseline.\n- `CropSeason.MemberOrchardId.Required` (location: `validationErrorItem`): Member orchard identifier is required. Conditions: Member orchard identifier is missing, null, or empty GUID.\n- `CropSeason.NoActivePlantsInZone` (location: `errorCode`): The selected zone does not contain any active plants of the specified variety. Conditions: Attempting to create a crop season on a zone with zero active plants for the given variety.\n- `CropSeason.SeasonName.Required` (location: `validationErrorItem`): Season name is required. Conditions: Season name is missing, null, empty, or whitespace.\n- `CropSeason.SeasonName.TooLong` (location: `validationErrorItem`): Season name cannot exceed 150 characters. Conditions: Season name exceeds maximum allowed length of 150 characters.\n- `CropSeason.SeasonNameRequired` (location: `errorCode`): Season name cannot be empty. Conditions: Attempting to create or update a crop season without a season name.\n- `CropSeason.StartDate.Required` (location: `validationErrorItem`): Season start date is required. Conditions: Season start date field is missing or default.\n- `CropSeason.VarietyId.Required` (location: `validationErrorItem`): Variety identifier is required. Conditions: Variety identifier is missing, null, or empty GUID.\n- `CropSeason.VarietyMismatch` (location: `errorCode`): Baseline lifecycle variety does not match season variety. Conditions: Attempting to create a crop season with a baseline lifecycle configured for a different variety.\n- `CropSeason.ZoneId.Required` (location: `validationErrorItem`): Zone identifier cannot be empty. Conditions: ZoneId route parameter is empty Guid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.InvalidJsonFormat",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body cannot be parsed as valid JSON."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "CropSeason.BaselineLifecycleId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Baseline lifecycle identifier is missing, null, or empty GUID."
+              },
+              {
+                "code": "CropSeason.CrossOrchardExpense",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to associate an operational expense with a crop season belonging to another orchard."
+              },
+              {
+                "code": "CropSeason.CurrentLifecycleStageId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Current lifecycle stage identifier is missing, null, or empty GUID."
+              },
+              {
+                "code": "CropSeason.InitialSeasonalStageId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Initial seasonal stage identifier is missing, null, or empty GUID."
+              },
+              {
+                "code": "CropSeason.InitialSeasonalStageMismatch",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to create a crop season with an initial seasonal stage not matching the lifecycle stage."
+              },
+              {
+                "code": "CropSeason.InvalidDates",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to close or set a season end date earlier than the start date."
+              },
+              {
+                "code": "CropSeason.LifecycleStageNotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to create a crop season or apply a care plan with a current lifecycle stage ID not present in the baseline."
+              },
+              {
+                "code": "CropSeason.MemberOrchardId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Member orchard identifier is missing, null, or empty GUID."
+              },
+              {
+                "code": "CropSeason.NoActivePlantsInZone",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to create a crop season on a zone with zero active plants for the given variety."
+              },
+              {
+                "code": "CropSeason.SeasonName.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Season name is missing, null, empty, or whitespace."
+              },
+              {
+                "code": "CropSeason.SeasonName.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Season name exceeds maximum allowed length of 150 characters."
+              },
+              {
+                "code": "CropSeason.SeasonNameRequired",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to create or update a crop season without a season name."
+              },
+              {
+                "code": "CropSeason.StartDate.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Season start date field is missing or default."
+              },
+              {
+                "code": "CropSeason.VarietyId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Variety identifier is missing, null, or empty GUID."
+              },
+              {
+                "code": "CropSeason.VarietyMismatch",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to create a crop season with a baseline lifecycle configured for a different variety."
+              },
+              {
+                "code": "CropSeason.ZoneId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "ZoneId route parameter is empty Guid."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-body",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `MemberOrchard.NotFound` (location: `errorCode`): The member orchard was not found. Conditions: The requested orchard ID does not exist in the database.\n- `Variety.NotFound` (location: `errorCode`): The variety was not found. Conditions: The requested variety ID does not exist in the database.\n- `VarietyLifecycle.NotFound` (location: `errorCode`): The variety lifecycle template was not found. Conditions: The requested variety lifecycle template ID does not exist in the database.\n- `Zone.NotFound` (location: `errorCode`): The zone was not found. Conditions: The requested zone ID does not exist in the database.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "MemberOrchard.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested orchard ID does not exist in the database."
+              },
+              {
+                "code": "Variety.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested variety ID does not exist in the database."
+              },
+              {
+                "code": "VarietyLifecycle.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested variety lifecycle template ID does not exist in the database."
+              },
+              {
+                "code": "Zone.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested zone ID does not exist in the database."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.UniqueConstraintViolation` (location: `errorCode`): A record with the same unique key already exists. Conditions: Database unique constraint violation (SQL Server error 2601 or 2627) on insert or update.\n- `CropSeason.ActiveSeasonAlreadyExists` (location: `errorCode`): An active crop season already exists for this zone and variety. Conditions: An active crop season already exists for this zone and variety.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.UniqueConstraintViolation",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Database unique constraint violation (SQL Server error 2601 or 2627) on insert or update."
+              },
+              {
+                "code": "CropSeason.ActiveSeasonAlreadyExists",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "An active crop season already exists for this zone and variety."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-uow-unique-constraint"
+            ]
+          },
+          "415": {
+            "description": "Unsupported Media Type. Request body content type not supported.\n\n**Possible Error Codes:**\n- `Common.UnsupportedMediaType` (location: `errorCode`): Request Content-Type is not supported by the endpoint. Conditions: Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.UnsupportedMediaType",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-content-negotiation"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "get": {
+        "tags": [
+          "CropSeasons"
+        ],
+        "operationId": "CropSeasons_GetPaged",
+        "parameters": [
+          {
+            "name": "memberOrchardId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "zoneId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "varietyId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pageNumber",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 10
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedListOfCropSeasonSummaryDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.PageNumber.OutOfRange` (location: `validationErrorItem`): Page number must be greater than or equal to 1 and offset must not overflow. Conditions: Query parameter pageNumber is less than 1 or causes integer overflow when calculating offset.\n- `Common.PageSize.OutOfRange` (location: `validationErrorItem`): Page size must be between 1 and 100. Conditions: Query parameter pageSize is less than 1 or greater than 100.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `CropSeason.MemberOrchardId.Required` (location: `validationErrorItem`): Member orchard identifier is required. Conditions: Member orchard identifier is missing, null, or empty GUID.\n- `CropSeason.Status.InvalidValue` (location: `validationErrorItem`): Status is invalid. Conditions: The optional status filter is outside Active and Closed.\n- `CropSeason.VarietyId.Required` (location: `validationErrorItem`): Variety identifier is required. Conditions: Variety identifier is missing, null, or empty GUID.\n- `CropSeason.ZoneId.Required` (location: `validationErrorItem`): Zone identifier cannot be empty. Conditions: ZoneId route parameter is empty Guid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.PageNumber.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Query parameter pageNumber is less than 1 or causes integer overflow when calculating offset."
+              },
+              {
+                "code": "Common.PageSize.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Query parameter pageSize is less than 1 or greater than 100."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "CropSeason.MemberOrchardId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Member orchard identifier is missing, null, or empty GUID."
+              },
+              {
+                "code": "CropSeason.Status.InvalidValue",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The optional status filter is outside Active and Closed."
+              },
+              {
+                "code": "CropSeason.VarietyId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Variety identifier is missing, null, or empty GUID."
+              },
+              {
+                "code": "CropSeason.ZoneId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "ZoneId route parameter is empty Guid."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-query",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `MemberOrchard.NotFound` (location: `errorCode`): The member orchard was not found. Conditions: The requested member orchard was not found or does not belong to the current user.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "MemberOrchard.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested member orchard was not found or does not belong to the current user."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/crop-seasons/{id}/care-plan": {
+      "post": {
+        "tags": [
+          "CropSeasons"
+        ],
+        "operationId": "CropSeasons_ApplyCarePlan",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplySeasonalCarePlanRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplySeasonalCarePlanResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `CropSeason.Id.Required` (location: `validationErrorItem`): Crop season identifier is required. Conditions: Crop season identifier is missing, null, or empty GUID.\n- `CropSeason.InitialSeasonalStageMismatch` (location: `errorCode`): Initial seasonal stage does not belong to the selected current lifecycle stage. Conditions: Attempting to create a crop season with an initial seasonal stage not matching the lifecycle stage.\n- `CropSeason.InvalidCareActionInOneTimeDates` (location: `errorCode`): One or more care action IDs in oneTimeDates do not belong to the initial seasonal stage. Conditions: Attempting to supply one-time execution dates for care action IDs not configured in the initial seasonal stage.\n- `CropSeason.InvalidDates` (location: `errorCode`): Season end date must be greater than or equal to start date. Conditions: Attempting to close or set a season end date earlier than the start date.\n- `CropSeason.InvalidSeasonalStageInExpectedReviewDates` (location: `errorCode`): One or more stage IDs in expectedReviewDates do not belong to the current lifecycle stage. Conditions: Attempting to supply review dates for seasonal stage IDs not belonging to the pinned current lifecycle stage.\n- `CropSeason.LifecycleStageNotFound` (location: `errorCode`): Current lifecycle stage does not belong to the baseline lifecycle. Conditions: Attempting to create a crop season or apply a care plan with a current lifecycle stage ID not present in the baseline.\n- `CropSeason.OneTimeExpectedDateRequired` (location: `errorCode`): Expected date is required for one-time care action. Conditions: Attempting to schedule one-time care action without concrete date supplied by orchard owner.\n- `CropSeason.RowVersion.InvalidFormat` (location: `validationErrorItem`): Row version must be a valid base64 string decoding to 8 bytes. Conditions: Row version is not valid base64 or does not decode to exactly 8 bytes.\n- `CropSeason.RowVersion.Required` (location: `validationErrorItem`): Row version concurrency token is required. Conditions: Row version is missing, null, empty, or whitespace when applying a seasonal care plan.\n- `CropSeason.SeasonNotActive` (location: `errorCode`): Operation requires an active crop season. Conditions: Attempting to apply care plans, adjust tasks, or review stages on a closed season.\n- `VarietyLifecycle.SeasonalStagesRequired` (location: `errorCode`): At least one lifecycle stage must contain seasonal stages. Conditions: Attempting to validate a variety lifecycle template where no stage contains seasonal stages.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.InvalidJsonFormat",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body cannot be parsed as valid JSON."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "CropSeason.Id.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Crop season identifier is missing, null, or empty GUID."
+              },
+              {
+                "code": "CropSeason.InitialSeasonalStageMismatch",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to create a crop season with an initial seasonal stage not matching the lifecycle stage."
+              },
+              {
+                "code": "CropSeason.InvalidCareActionInOneTimeDates",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to supply one-time execution dates for care action IDs not configured in the initial seasonal stage."
+              },
+              {
+                "code": "CropSeason.InvalidDates",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to close or set a season end date earlier than the start date."
+              },
+              {
+                "code": "CropSeason.InvalidSeasonalStageInExpectedReviewDates",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to supply review dates for seasonal stage IDs not belonging to the pinned current lifecycle stage."
+              },
+              {
+                "code": "CropSeason.LifecycleStageNotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to create a crop season or apply a care plan with a current lifecycle stage ID not present in the baseline."
+              },
+              {
+                "code": "CropSeason.OneTimeExpectedDateRequired",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to schedule one-time care action without concrete date supplied by orchard owner."
+              },
+              {
+                "code": "CropSeason.RowVersion.InvalidFormat",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Row version is not valid base64 or does not decode to exactly 8 bytes."
+              },
+              {
+                "code": "CropSeason.RowVersion.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Row version is missing, null, empty, or whitespace when applying a seasonal care plan."
+              },
+              {
+                "code": "CropSeason.SeasonNotActive",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to apply care plans, adjust tasks, or review stages on a closed season."
+              },
+              {
+                "code": "VarietyLifecycle.SeasonalStagesRequired",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to validate a variety lifecycle template where no stage contains seasonal stages."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-body",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `CropSeason.NotFound` (location: `errorCode`): The crop season was not found. Conditions: The requested crop season was not found or does not belong to the orchard.\n- `VarietyLifecycle.NotFound` (location: `errorCode`): The variety lifecycle template was not found. Conditions: The requested baseline variety lifecycle was not found.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "CropSeason.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested crop season was not found or does not belong to the orchard."
+              },
+              {
+                "code": "VarietyLifecycle.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested baseline variety lifecycle was not found."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `Common.UniqueConstraintViolation` (location: `errorCode`): A record with the same unique key already exists. Conditions: Database unique constraint violation (SQL Server error 2601 or 2627) on insert or update.\n- `CropSeason.CarePlanAlreadyApplied` (location: `errorCode`): Seasonal care plan has already been applied to this crop season. Conditions: Seasonal care plan has already been applied to this crop season.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.ConcurrencyConflict",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              },
+              {
+                "code": "Common.UniqueConstraintViolation",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Database unique constraint violation (SQL Server error 2601 or 2627) on insert or update."
+              },
+              {
+                "code": "CropSeason.CarePlanAlreadyApplied",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Seasonal care plan has already been applied to this crop season."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-uow-concurrency",
+              "common-uow-unique-constraint"
+            ]
+          },
+          "415": {
+            "description": "Unsupported Media Type. Request body content type not supported.\n\n**Possible Error Codes:**\n- `Common.UnsupportedMediaType` (location: `errorCode`): Request Content-Type is not supported by the endpoint. Conditions: Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.UnsupportedMediaType",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-content-negotiation"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/crop-seasons/{id}": {
+      "get": {
+        "tags": [
+          "CropSeasons"
+        ],
+        "operationId": "CropSeasons_GetById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CropSeasonDetailDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `CropSeason.NotFound` (location: `errorCode`): The crop season was not found. Conditions: The requested crop season was not found or does not belong to the orchard.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "CropSeason.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested crop season was not found or does not belong to the orchard."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/zones/{zoneId}/crop-seasons/compare": {
       "get": {
         "tags": [
@@ -15038,6 +15957,70 @@
           }
         }
       },
+      "ApplySeasonalCarePlanRequestDto": {
+        "type": "object",
+        "properties": {
+          "rowVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "oneTimeDates": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          "expectedReviewDates": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        }
+      },
+      "ApplySeasonalCarePlanResponseDto": {
+        "type": "object",
+        "properties": {
+          "cropSeasonId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "planId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "lifecycleVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "appliedDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "activeStage": {
+            "$ref": "#/components/schemas/CropSeasonStageDto"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rowVersion": {
+            "type": "string"
+          }
+        }
+      },
       "AuthResponseDto": {
         "required": [
           "accessToken",
@@ -15877,6 +16860,120 @@
           }
         }
       },
+      "CreateCropSeasonCommand": {
+        "required": [
+          "memberOrchardId",
+          "zoneId",
+          "varietyId",
+          "currentLifecycleStageId",
+          "baselineLifecycleId",
+          "initialSeasonalStageId",
+          "seasonName",
+          "startDate"
+        ],
+        "type": "object",
+        "properties": {
+          "memberOrchardId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "zoneId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "varietyId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "currentLifecycleStageId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "baselineLifecycleId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "initialSeasonalStageId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "seasonName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "startDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "endDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        }
+      },
+      "CreateCropSeasonResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "seasonName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "endDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "initialSeasonalStageId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "baselineLifecycleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "rowVersion": {
+            "type": "string"
+          }
+        }
+      },
       "CreateFruitTypeCommand": {
         "required": [
           "code",
@@ -16296,6 +17393,81 @@
           }
         }
       },
+      "CropSeasonDetailDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "memberOrchardId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "zoneId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "zoneName": {
+            "type": "string"
+          },
+          "varietyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "varietyName": {
+            "type": "string"
+          },
+          "seasonName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "endDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "currentLifecycleStageId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "currentLifecycleStageName": {
+            "type": "string"
+          },
+          "baselineLifecycleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "baselineLifecycleVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "initialSeasonalStageId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "hasCarePlan": {
+            "type": "boolean"
+          },
+          "stages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CropSeasonStageDto"
+            }
+          },
+          "rowVersion": {
+            "type": "string"
+          }
+        }
+      },
       "CropSeasonFinancialComparisonDto": {
         "required": [
           "totalRecordedRevenue",
@@ -16394,6 +17566,90 @@
           "percentage": {
             "type": "number",
             "format": "double"
+          }
+        }
+      },
+      "CropSeasonStageDto": {
+        "type": "object",
+        "properties": {
+          "stageId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "stageName": {
+            "type": "string"
+          },
+          "stageOrder": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "status": {
+            "type": "string"
+          },
+          "startDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "expectedReviewDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "expectedCares": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExpectedCareDto"
+            }
+          }
+        }
+      },
+      "CropSeasonSummaryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "seasonName": {
+            "type": "string"
+          },
+          "zoneId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "zoneName": {
+            "type": "string"
+          },
+          "varietyName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "endDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "hasCarePlan": {
+            "type": "boolean"
+          },
+          "activeStageName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rowVersion": {
+            "type": "string"
           }
         }
       },
@@ -16540,6 +17796,29 @@
           },
           "costAttributionStatus": {
             "type": "string"
+          }
+        }
+      },
+      "ExpectedCareDto": {
+        "type": "object",
+        "properties": {
+          "expectedCareId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "careActionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "careType": {
+            "type": "string"
+          },
+          "recurrence": {
+            "type": "string"
+          },
+          "expectedDate": {
+            "type": "string",
+            "format": "date"
           }
         }
       },
@@ -17717,6 +18996,24 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/CooperativeIndicatorItemDto"
+            }
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/PaginationMetadata"
+          }
+        }
+      },
+      "PaginatedListOfCropSeasonSummaryDto": {
+        "required": [
+          "items",
+          "metadata"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CropSeasonSummaryDto"
             }
           },
           "metadata": {
@@ -21099,6 +22396,51 @@
         "conditions": "Attempting to associate an operational expense with a crop season belonging to another orchard.",
         "distinctions": "Enforces cross-orchard boundary isolation per GBR-04 and UC-075 alt 4.3."
       },
+      "CropSeason.NoActivePlantsInZone": {
+        "code": "CropSeason.NoActivePlantsInZone",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "The selected zone does not contain any active plants of the specified variety.",
+        "conditions": "Attempting to create a crop season on a zone with zero active plants for the given variety.",
+        "distinctions": "Enforces active planting precondition per UC-047:598–600."
+      },
+      "CropSeason.InvalidCareActionInOneTimeDates": {
+        "code": "CropSeason.InvalidCareActionInOneTimeDates",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "One or more care action IDs in oneTimeDates do not belong to the initial seasonal stage.",
+        "conditions": "Attempting to supply one-time execution dates for care action IDs not configured in the initial seasonal stage.",
+        "distinctions": "Enforces action key validity against the pinned initial stage per UC-048."
+      },
+      "CropSeason.InvalidSeasonalStageInExpectedReviewDates": {
+        "code": "CropSeason.InvalidSeasonalStageInExpectedReviewDates",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "One or more stage IDs in expectedReviewDates do not belong to the current lifecycle stage.",
+        "conditions": "Attempting to supply review dates for seasonal stage IDs not belonging to the pinned current lifecycle stage.",
+        "distinctions": "Enforces stage key validity against the pinned lifecycle stage per UC-048."
+      },
+      "CropSeason.VarietyMismatch": {
+        "code": "CropSeason.VarietyMismatch",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Baseline lifecycle variety does not match season variety.",
+        "conditions": "Attempting to create a crop season with a baseline lifecycle configured for a different variety.",
+        "distinctions": "Enforces variety consistency between season and baseline lifecycle."
+      },
+      "CropSeason.LifecycleStageNotFound": {
+        "code": "CropSeason.LifecycleStageNotFound",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Current lifecycle stage does not belong to the baseline lifecycle.",
+        "conditions": "Attempting to create a crop season or apply a care plan with a current lifecycle stage ID not present in the baseline.",
+        "distinctions": "Enforces lifecycle stage existence in the pinned baseline lifecycle."
+      },
       "CropSeason.NotFound": {
         "code": "CropSeason.NotFound",
         "layer": "Domain",
@@ -23933,6 +25275,114 @@
         "description": "Duplicate crop season identifiers are not allowed in comparison request.",
         "conditions": "Query parameter seasonIds contains duplicate values.",
         "distinctions": "Enforces distinct season IDs per SPEC 9.2."
+      },
+      "CropSeason.Id.Required": {
+        "code": "CropSeason.Id.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Crop season identifier is required.",
+        "conditions": "Crop season identifier is missing, null, or empty GUID.",
+        "distinctions": "Field-level validation error for crop season identifier reference."
+      },
+      "CropSeason.MemberOrchardId.Required": {
+        "code": "CropSeason.MemberOrchardId.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Member orchard identifier is required.",
+        "conditions": "Member orchard identifier is missing, null, or empty GUID.",
+        "distinctions": "Field-level validation error for target member orchard scope."
+      },
+      "CropSeason.VarietyId.Required": {
+        "code": "CropSeason.VarietyId.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Variety identifier is required.",
+        "conditions": "Variety identifier is missing, null, or empty GUID.",
+        "distinctions": "Field-level validation error for crop variety reference."
+      },
+      "CropSeason.CurrentLifecycleStageId.Required": {
+        "code": "CropSeason.CurrentLifecycleStageId.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Current lifecycle stage identifier is required.",
+        "conditions": "Current lifecycle stage identifier is missing, null, or empty GUID.",
+        "distinctions": "Field-level validation error for pinned lifecycle stage reference."
+      },
+      "CropSeason.BaselineLifecycleId.Required": {
+        "code": "CropSeason.BaselineLifecycleId.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Baseline lifecycle identifier is required.",
+        "conditions": "Baseline lifecycle identifier is missing, null, or empty GUID.",
+        "distinctions": "Field-level validation error for pinned baseline lifecycle reference."
+      },
+      "CropSeason.InitialSeasonalStageId.Required": {
+        "code": "CropSeason.InitialSeasonalStageId.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Initial seasonal stage identifier is required.",
+        "conditions": "Initial seasonal stage identifier is missing, null, or empty GUID.",
+        "distinctions": "Field-level validation error for initial seasonal stage activation."
+      },
+      "CropSeason.StartDate.Required": {
+        "code": "CropSeason.StartDate.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Season start date is required.",
+        "conditions": "Season start date field is missing or default.",
+        "distinctions": "Field-level validation error for season timeline start date."
+      },
+      "CropSeason.SeasonName.Required": {
+        "code": "CropSeason.SeasonName.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Season name is required.",
+        "conditions": "Season name is missing, null, empty, or whitespace.",
+        "distinctions": "Enforces mandatory season identification."
+      },
+      "CropSeason.SeasonName.TooLong": {
+        "code": "CropSeason.SeasonName.TooLong",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Season name cannot exceed 150 characters.",
+        "conditions": "Season name exceeds maximum allowed length of 150 characters.",
+        "distinctions": "Field length restriction per CropSeason entity schema."
+      },
+      "CropSeason.RowVersion.Required": {
+        "code": "CropSeason.RowVersion.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Row version concurrency token is required.",
+        "conditions": "Row version is missing, null, empty, or whitespace when applying a seasonal care plan.",
+        "distinctions": "Field-level validation error for optimistic concurrency check."
+      },
+      "CropSeason.RowVersion.InvalidFormat": {
+        "code": "CropSeason.RowVersion.InvalidFormat",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Row version must be a valid base64 string decoding to 8 bytes.",
+        "conditions": "Row version is not valid base64 or does not decode to exactly 8 bytes.",
+        "distinctions": "Malformed client row version format error."
+      },
+      "CropSeason.Status.InvalidValue": {
+        "code": "CropSeason.Status.InvalidValue",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Status is invalid.",
+        "conditions": "The optional status filter is outside Active and Closed.",
+        "distinctions": "Null means no status filter."
       },
       "Dashboard.Indicator.Invalid": {
         "code": "Dashboard.Indicator.Invalid",

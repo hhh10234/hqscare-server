@@ -1,5 +1,10 @@
+using HQSCare.Application.Common.Models;
+using HQSCare.Application.Features.CropSeasons.Commands.ApplySeasonalCarePlan;
+using HQSCare.Application.Features.CropSeasons.Commands.CreateCropSeason;
 using HQSCare.Application.Features.CropSeasons.DTOs;
 using HQSCare.Application.Features.CropSeasons.Queries.CompareCropSeasons;
+using HQSCare.Application.Features.CropSeasons.Queries.GetCropSeasonDetail;
+using HQSCare.Application.Features.CropSeasons.Queries.GetCropSeasonsPaged;
 using HQSCare.Application.Features.SeasonProductionSummaries.Commands.PublishSeasonProductionSummary;
 using HQSCare.Application.Features.SeasonProductionSummaries.DTOs;
 using HQSCare.Application.Features.SeasonProductionSummaries.Queries.GetPublishedSeasonProductionSummary;
@@ -14,6 +19,95 @@ namespace HQSCare.Api.Controllers;
 [Route("api/crop-seasons")]
 public sealed class CropSeasonsController : ApiControllerBase
 {
+    [Authorize(Roles = Roles.OrchardOwner)]
+    [HttpPost(Name = "CropSeasons_Create")]
+    [ActionName("Create")]
+    [ProducesResponseType(typeof(CreateCropSeasonResponseDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status415UnsupportedMediaType)]
+    public async Task<IActionResult> CreateAsync(
+        [FromBody] CreateCropSeasonCommand command,
+        CancellationToken cancellationToken)
+    {
+        var result = await Sender.Send(command, cancellationToken);
+        var location = result.IsSuccess ? $"/api/crop-seasons/{result.Value.Id}" : null;
+        return HandleCreatedResult(result, location);
+    }
+
+    [Authorize(Roles = Roles.OrchardOwner)]
+    [HttpPost("{id:guid}/care-plan", Name = "CropSeasons_ApplyCarePlan")]
+    [ActionName("ApplyCarePlan")]
+    [ProducesResponseType(typeof(ApplySeasonalCarePlanResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status415UnsupportedMediaType)]
+    public async Task<IActionResult> ApplyCarePlanAsync(
+        [FromRoute] Guid id,
+        [FromBody] ApplySeasonalCarePlanRequestDto request,
+        CancellationToken cancellationToken)
+    {
+        var command = new ApplySeasonalCarePlanCommand(
+            id,
+            request.RowVersion,
+            request.OneTimeDates,
+            request.ExpectedReviewDates);
+
+        var result = await Sender.Send(command, cancellationToken);
+        return HandleResult(result);
+    }
+
+    [Authorize(Roles = Roles.OrchardOwner)]
+    [HttpGet("{id:guid}", Name = "CropSeasons_GetById")]
+    [ActionName("GetById")]
+    [ProducesResponseType(typeof(CropSeasonDetailDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetByIdAsync(
+        [FromRoute] Guid id,
+        CancellationToken cancellationToken)
+    {
+        var result = await Sender.Send(new GetCropSeasonDetailQuery(id), cancellationToken);
+        return HandleResult(result);
+    }
+
+    [Authorize(Roles = Roles.OrchardOwner)]
+    [HttpGet(Name = "CropSeasons_GetPaged")]
+    [ActionName("GetPaged")]
+    [ProducesResponseType(typeof(PaginatedList<CropSeasonSummaryDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetPagedAsync(
+        [FromQuery] Guid? memberOrchardId,
+        [FromQuery] Guid? zoneId,
+        [FromQuery] Guid? varietyId,
+        [FromQuery] string? status,
+        [FromQuery] int pageNumber = 1,
+        [FromQuery] int pageSize = 10,
+        CancellationToken cancellationToken = default)
+    {
+        var query = new GetCropSeasonsPagedQuery(
+            memberOrchardId,
+            zoneId,
+            varietyId,
+            status,
+            pageNumber,
+            pageSize);
+
+        var result = await Sender.Send(query, cancellationToken);
+        return HandleResult(result);
+    }
+
     [Authorize(Roles = Roles.OrchardOwner)]
     [HttpGet("/api/zones/{zoneId:guid}/crop-seasons/compare")]
     [ProducesResponseType(typeof(CropSeasonComparisonDto), StatusCodes.Status200OK)]

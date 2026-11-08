@@ -158,4 +158,49 @@ public static class CropSeasonErrors
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error CrossOrchardExpense =
         Error.Validation("CropSeason.CrossOrchardExpense", "Operational expense cannot reference a crop season from a different member orchard.");
+
+    [ErrorMetadata(
+        Description = "The selected zone does not contain any active plants of the specified variety.",
+        Conditions = "Attempting to create a crop season on a zone with zero active plants for the given variety.",
+        Distinctions = "Enforces active planting precondition per UC-047:598–600.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error NoActivePlantsInZone =
+        Error.Validation("CropSeason.NoActivePlantsInZone", "The selected zone does not contain any active plants of the specified variety.");
+
+    [ErrorMetadata(
+        Description = "One or more care action IDs in oneTimeDates do not belong to the initial seasonal stage.",
+        Conditions = "Attempting to supply one-time execution dates for care action IDs not configured in the initial seasonal stage.",
+        Distinctions = "Enforces action key validity against the pinned initial stage per UC-048.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error InvalidCareActionInOneTimeDates =
+        Error.Validation("CropSeason.InvalidCareActionInOneTimeDates", "One or more care action IDs in oneTimeDates do not belong to the initial seasonal stage.");
+
+    [ErrorMetadata(
+        Description = "One or more stage IDs in expectedReviewDates do not belong to the current lifecycle stage.",
+        Conditions = "Attempting to supply review dates for seasonal stage IDs not belonging to the pinned current lifecycle stage.",
+        Distinctions = "Enforces stage key validity against the pinned lifecycle stage per UC-048.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error InvalidSeasonalStageInExpectedReviewDates =
+        Error.Validation("CropSeason.InvalidSeasonalStageInExpectedReviewDates", "One or more stage IDs in expectedReviewDates do not belong to the current lifecycle stage.");
+
+    [ErrorMetadata(
+        Description = "Baseline lifecycle variety does not match season variety.",
+        Conditions = "Attempting to create a crop season with a baseline lifecycle configured for a different variety.",
+        Distinctions = "Enforces variety consistency between season and baseline lifecycle.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error VarietyMismatch =
+        Error.Validation("CropSeason.VarietyMismatch", "Baseline lifecycle variety does not match season variety.");
+
+    [ErrorMetadata(
+        Description = "Current lifecycle stage does not belong to the baseline lifecycle.",
+        Conditions = "Attempting to create a crop season or apply a care plan with a current lifecycle stage ID not present in the baseline.",
+        Distinctions = "Enforces lifecycle stage existence in the pinned baseline lifecycle.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error LifecycleStageNotFound =
+        Error.Validation("CropSeason.LifecycleStageNotFound", "Current lifecycle stage does not belong to the baseline lifecycle.");
 }

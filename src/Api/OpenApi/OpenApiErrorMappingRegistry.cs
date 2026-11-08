@@ -1634,6 +1634,143 @@ public sealed class OpenApiErrorMappingRegistry
                     ErrorPayloadLocation.ErrorCode,
                     "The requested crop season does not exist.");
             });
+
+        // CropSeasons_Create (UC-047)
+        ForAction<CropSeasonsController>(
+            nameof(CropSeasonsController.CreateAsync),
+            expectedOperationId: "CropSeasons_Create",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-unique-constraint");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    CropSeasonValidationCodes.MemberOrchardIdRequired,
+                    CropSeasonValidationCodes.ZoneIdRequired,
+                    CropSeasonValidationCodes.VarietyIdRequired,
+                    CropSeasonValidationCodes.CurrentLifecycleStageIdRequired,
+                    CropSeasonValidationCodes.BaselineLifecycleIdRequired,
+                    CropSeasonValidationCodes.InitialSeasonalStageIdRequired,
+                    CropSeasonValidationCodes.StartDateRequired,
+                    CropSeasonValidationCodes.SeasonNameRequired,
+                    CropSeasonValidationCodes.SeasonNameTooLong);
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ErrorCode,
+                    CropSeasonErrors.NoActivePlantsInZone.Code,
+                    CropSeasonErrors.InitialSeasonalStageMismatch.Code,
+                    CropSeasonErrors.InvalidDates.Code,
+                    CropSeasonErrors.CrossOrchardExpense.Code,
+                    CropSeasonErrors.SeasonNameRequired.Code,
+                    CropSeasonErrors.VarietyMismatch.Code,
+                    CropSeasonErrors.LifecycleStageNotFound.Code);
+                mapping.AddOperationErrors(
+                    StatusCodes.Status404NotFound,
+                    ErrorPayloadLocation.ErrorCode,
+                    MemberOrchardErrors.NotFoundCode,
+                    ZoneErrors.NotFoundCode,
+                    VarietyErrors.NotFoundCode,
+                    VarietyLifecycleErrors.NotFoundCode);
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    CropSeasonErrors.ActiveSeasonAlreadyExists.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "An active crop season already exists for this zone and variety.");
+            });
+
+        // CropSeasons_ApplyCarePlan (UC-048)
+        ForAction<CropSeasonsController>(
+            nameof(CropSeasonsController.ApplyCarePlanAsync),
+            expectedOperationId: "CropSeasons_ApplyCarePlan",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-uow-unique-constraint");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    CropSeasonValidationCodes.IdRequired,
+                    CropSeasonValidationCodes.RowVersionRequired,
+                    CropSeasonValidationCodes.RowVersionInvalidFormat);
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ErrorCode,
+                    CropSeasonErrors.SeasonNotActive.Code,
+                    CropSeasonErrors.LifecycleStageNotFound.Code,
+                    VarietyLifecycleErrors.SeasonalStagesRequired.Code,
+                    CropSeasonErrors.InitialSeasonalStageMismatch.Code,
+                    CropSeasonErrors.OneTimeExpectedDateRequired.Code,
+                    CropSeasonErrors.InvalidDates.Code,
+                    CropSeasonErrors.InvalidCareActionInOneTimeDates.Code,
+                    CropSeasonErrors.InvalidSeasonalStageInExpectedReviewDates.Code);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    CropSeasonErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The requested crop season was not found or does not belong to the orchard.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    VarietyLifecycleErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The requested baseline variety lifecycle was not found.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    CropSeasonErrors.CarePlanAlreadyApplied.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Seasonal care plan has already been applied to this crop season.");
+            });
+
+        // CropSeasons_GetById
+        ForAction<CropSeasonsController>(
+            nameof(CropSeasonsController.GetByIdAsync),
+            expectedOperationId: "CropSeasons_GetById",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    CropSeasonErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The requested crop season was not found or does not belong to the orchard.");
+            });
+
+        // CropSeasons_GetPaged
+        ForAction<CropSeasonsController>(
+            nameof(CropSeasonsController.GetPagedAsync),
+            expectedOperationId: "CropSeasons_GetPaged",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-query");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    CropSeasonValidationCodes.MemberOrchardIdRequired,
+                    CropSeasonValidationCodes.ZoneIdRequired,
+                    CropSeasonValidationCodes.VarietyIdRequired,
+                    CropSeasonValidationCodes.StatusInvalidValue,
+                    CommonValidationCodes.PageNumberOutOfRange,
+                    CommonValidationCodes.PageSizeOutOfRange);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    MemberOrchardErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The requested member orchard was not found or does not belong to the current user.");
+            });
         // 22. PlantingRows_GetRows
         ForAction<PlantingRowsController>(
             nameof(PlantingRowsController.GetRowsAsync),

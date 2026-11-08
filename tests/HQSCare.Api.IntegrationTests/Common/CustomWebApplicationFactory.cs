@@ -35,6 +35,7 @@ public class CustomWebApplicationFactory(
     public string JwtKey { get; } = jwtKey ?? Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
     public FakeSmtpEmailSender FakeSmtpSender { get; } = new();
     public PublicationTestInterceptor PublicationInterceptor { get; } = new();
+    public SafePlanUniqueFailureObserver PlanUniqueObserver { get; } = new();
 
     public Func<string, Task>? OnVerifyAndConsumeCodeHook { get; set; }
     public Func<string, int, int, Task>? OnBeforeActivateCodeHook { get; set; }
@@ -94,6 +95,7 @@ public class CustomWebApplicationFactory(
             services.RemoveAll<ISmtpEmailSender>();
             services.AddSingleton<ISmtpEmailSender>(FakeSmtpSender);
             services.AddSingleton<Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor>(PublicationInterceptor);
+            services.AddSingleton<Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor>(PlanUniqueObserver);
 
             var codeServiceDescriptor = services.FirstOrDefault(d => d.ServiceType == typeof(IPasswordResetCodeService));
             if (codeServiceDescriptor is not null)

@@ -2562,6 +2562,133 @@ public sealed class OpenApiErrorMappingRegistry
                     ErrorPayloadLocation.ErrorCode,
                     "The variety lifecycle was not found or does not belong to the orchard.");
             });
+
+        // InventoryItems_CreateLocalMaterial
+        ForAction<InventoryItemsController>(
+            nameof(InventoryItemsController.CreateLocalMaterialAsync),
+            expectedOperationId: "InventoryItems_CreateLocalMaterial",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    InventoryItemValidationCodes.OrchardIdRequired,
+                    InventoryItemValidationCodes.ItemNameRequired,
+                    InventoryItemValidationCodes.ItemNameTooLong,
+                    InventoryItemValidationCodes.StockUnitIdRequired,
+                    InventoryItemValidationCodes.ConversionFactorRequired,
+                    InventoryItemValidationCodes.ConversionFactorPositive,
+                    InventoryItemValidationCodes.ConversionFactorOutOfRange,
+                    InventoryItemValidationCodes.ConversionFactorPrecisionInvalid,
+                    InventoryItemValidationCodes.PurchasePackageTooLong);
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest,
+                    InventoryItemErrors.StockUnitInactiveCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The referenced stock unit is inactive.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    MemberOrchardErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The member orchard was not found or does not belong to the authenticated owner.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    UnitErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The requested unit does not exist.");
+            });
+
+        // InventoryItems_CreateLocalTool
+        ForAction<InventoryItemsController>(
+            nameof(InventoryItemsController.CreateLocalToolAsync),
+            expectedOperationId: "InventoryItems_CreateLocalTool",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    InventoryItemValidationCodes.OrchardIdRequired,
+                    InventoryItemValidationCodes.ItemNameRequired,
+                    InventoryItemValidationCodes.ItemNameTooLong,
+                    InventoryItemValidationCodes.StockUnitIdRequired);
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest,
+                    InventoryItemErrors.StockUnitInactiveCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The referenced stock unit is inactive.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    MemberOrchardErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The member orchard was not found or does not belong to the authenticated owner.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    UnitErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The requested unit does not exist.");
+            });
+
+        // InventoryItems_GetById
+        ForAction<InventoryItemsController>(
+            nameof(InventoryItemsController.GetByIdAsync),
+            expectedOperationId: "InventoryItems_GetById",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    InventoryItemValidationCodes.OrchardIdRequired,
+                    InventoryItemValidationCodes.ItemIdRequired);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    MemberOrchardErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The member orchard was not found or does not belong to the authenticated owner.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    InventoryItemErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The requested inventory item was not found or does not belong to the orchard.");
+            });
+
+        // InventoryItems_GetPaged
+        ForAction<InventoryItemsController>(
+            nameof(InventoryItemsController.GetPagedAsync),
+            expectedOperationId: "InventoryItems_GetPaged",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-query");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    InventoryItemValidationCodes.OrchardIdRequired,
+                    InventoryItemValidationCodes.PageNumberOutOfRange,
+                    InventoryItemValidationCodes.PageSizeOutOfRange,
+                    InventoryItemValidationCodes.SearchTermTooLong,
+                    InventoryItemValidationCodes.ItemTypeInvalidValue,
+                    InventoryItemValidationCodes.StatusInvalidValue);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    MemberOrchardErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The member orchard was not found or does not belong to the authenticated owner.");
+            });
     }
 
     public void ForAction<TController>(

@@ -3199,6 +3199,160 @@ public class OpenApiErrorMappingIntegrityTests
                     (VarietyLifecycleErrors.NotFoundCode, "errorCode")
                 ]
             }
+        },
+        ["InventoryItems_CreateLocalMaterial"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InventoryItemsController),
+            ActionMethodName = nameof(InventoryItemsController.CreateLocalMaterialAsync),
+            OperationId = "InventoryItems_CreateLocalMaterial",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("InventoryItem.OrchardId.Required", "validationErrorItem"),
+                    ("InventoryItem.ItemName.Required", "validationErrorItem"),
+                    ("InventoryItem.ItemName.TooLong", "validationErrorItem"),
+                    ("InventoryItem.StockUnitId.Required", "validationErrorItem"),
+                    ("InventoryItem.ConversionFactor.Required", "validationErrorItem"),
+                    ("InventoryItem.ConversionFactor.Positive", "validationErrorItem"),
+                    ("InventoryItem.ConversionFactor.OutOfRange", "validationErrorItem"),
+                    ("InventoryItem.ConversionFactor.PrecisionInvalid", "validationErrorItem"),
+                    ("InventoryItem.PurchasePackage.TooLong", "validationErrorItem"),
+                    ("InventoryItem.StockUnitInactive", "errorCode")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode"),
+                    ("Unit.NotFound", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ]
+            }
+        },
+        ["InventoryItems_CreateLocalTool"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InventoryItemsController),
+            ActionMethodName = nameof(InventoryItemsController.CreateLocalToolAsync),
+            OperationId = "InventoryItems_CreateLocalTool",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("InventoryItem.OrchardId.Required", "validationErrorItem"),
+                    ("InventoryItem.ItemName.Required", "validationErrorItem"),
+                    ("InventoryItem.ItemName.TooLong", "validationErrorItem"),
+                    ("InventoryItem.StockUnitId.Required", "validationErrorItem"),
+                    ("InventoryItem.StockUnitInactive", "errorCode")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode"),
+                    ("Unit.NotFound", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ]
+            }
+        },
+        ["InventoryItems_GetById"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InventoryItemsController),
+            ActionMethodName = nameof(InventoryItemsController.GetByIdAsync),
+            OperationId = "InventoryItems_GetById",
+            HasRequestBody = false,
+            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("InventoryItem.OrchardId.Required", "validationErrorItem"),
+                    ("InventoryItem.ItemId.Required", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode"),
+                    ("InventoryItem.NotFound", "errorCode")
+                ]
+            }
+        },
+        ["InventoryItems_GetPaged"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InventoryItemsController),
+            ActionMethodName = nameof(InventoryItemsController.GetPagedAsync),
+            OperationId = "InventoryItems_GetPaged",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("InventoryItem.OrchardId.Required", "validationErrorItem"),
+                    ("InventoryItem.PageNumber.OutOfRange", "validationErrorItem"),
+                    ("InventoryItem.PageSize.OutOfRange", "validationErrorItem"),
+                    ("InventoryItem.SearchTerm.TooLong", "validationErrorItem"),
+                    ("InventoryItem.ItemType.InvalidValue", "validationErrorItem"),
+                    ("InventoryItem.Status.InvalidValue", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode")
+                ]
+            }
         }
     };
 
@@ -3217,7 +3371,7 @@ public class OpenApiErrorMappingIntegrityTests
     {
         var registry = OpenApiErrorMappingRegistry.Instance;
 
-        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(79), "The reviewed oracle must contain exactly 79 operations.");
+        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(83), "The reviewed oracle must contain exactly 83 operations.");
         Assert.That(registry.Mappings, Has.Count.EqualTo(_authoritativeExpectedErrorMatrix.Count),
             "Registry operation count must match the reviewed oracle.");
 
@@ -3281,7 +3435,7 @@ public class OpenApiErrorMappingIntegrityTests
             .Where(x => x.Value.HasRequestBody)
             .ToList();
 
-        Assert.That(bodyOps, Has.Count.EqualTo(37), "Exactly 37 operations must have a request body.");
+        Assert.That(bodyOps, Has.Count.EqualTo(39), "Exactly 39 operations must have a request body.");
 
         foreach (var (opId, spec) in bodyOps)
         {

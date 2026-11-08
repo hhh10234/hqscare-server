@@ -4591,6 +4591,819 @@
         ]
       }
     },
+    "/api/orchards/{orchardId}/inventory-items/materials": {
+      "post": {
+        "tags": [
+          "InventoryItems"
+        ],
+        "operationId": "InventoryItems_CreateLocalMaterial",
+        "parameters": [
+          {
+            "name": "orchardId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateLocalMaterialRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryItemDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `InventoryItem.ConversionFactor.OutOfRange` (location: `validationErrorItem`): Conversion factor exceeds maximum range. Conditions: Conversion factor exceeds 99999999999999.9999.\n- `InventoryItem.ConversionFactor.Positive` (location: `validationErrorItem`): Conversion factor must be positive. Conditions: Conversion factor is less than or equal to zero.\n- `InventoryItem.ConversionFactor.PrecisionInvalid` (location: `validationErrorItem`): Conversion factor precision is invalid. Conditions: Conversion factor has more than 4 meaningful decimal digits.\n- `InventoryItem.ConversionFactor.Required` (location: `validationErrorItem`): Conversion factor is required. Conditions: Conversion factor is explicitly null in material request.\n- `InventoryItem.ItemName.Required` (location: `validationErrorItem`): Item name is required. Conditions: Item name is missing, empty, or whitespace.\n- `InventoryItem.ItemName.TooLong` (location: `validationErrorItem`): Item name exceeds maximum length. Conditions: Item name length exceeds 150 characters.\n- `InventoryItem.OrchardId.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The orchard ID is Guid.Empty.\n- `InventoryItem.PurchasePackage.TooLong` (location: `validationErrorItem`): Purchase package exceeds maximum length. Conditions: Purchase package length exceeds 100 characters.\n- `InventoryItem.StockUnitId.Required` (location: `validationErrorItem`): Stock unit identifier is required. Conditions: The stock unit ID is Guid.Empty.\n- `InventoryItem.StockUnitInactive` (location: `errorCode`): The referenced stock unit is inactive. Conditions: The referenced stock unit is inactive.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.InvalidJsonFormat",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body cannot be parsed as valid JSON."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "InventoryItem.ConversionFactor.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Conversion factor exceeds 99999999999999.9999."
+              },
+              {
+                "code": "InventoryItem.ConversionFactor.Positive",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Conversion factor is less than or equal to zero."
+              },
+              {
+                "code": "InventoryItem.ConversionFactor.PrecisionInvalid",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Conversion factor has more than 4 meaningful decimal digits."
+              },
+              {
+                "code": "InventoryItem.ConversionFactor.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Conversion factor is explicitly null in material request."
+              },
+              {
+                "code": "InventoryItem.ItemName.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Item name is missing, empty, or whitespace."
+              },
+              {
+                "code": "InventoryItem.ItemName.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Item name length exceeds 150 characters."
+              },
+              {
+                "code": "InventoryItem.OrchardId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The orchard ID is Guid.Empty."
+              },
+              {
+                "code": "InventoryItem.PurchasePackage.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Purchase package length exceeds 100 characters."
+              },
+              {
+                "code": "InventoryItem.StockUnitId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The stock unit ID is Guid.Empty."
+              },
+              {
+                "code": "InventoryItem.StockUnitInactive",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The referenced stock unit is inactive."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-body",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `MemberOrchard.NotFound` (location: `errorCode`): The member orchard was not found. Conditions: The member orchard was not found or does not belong to the authenticated owner.\n- `Unit.NotFound` (location: `errorCode`): The unit was not found. Conditions: The requested unit does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "MemberOrchard.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The member orchard was not found or does not belong to the authenticated owner."
+              },
+              {
+                "code": "Unit.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested unit does not exist."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "415": {
+            "description": "Unsupported Media Type. Request body content type not supported.\n\n**Possible Error Codes:**\n- `Common.UnsupportedMediaType` (location: `errorCode`): Request Content-Type is not supported by the endpoint. Conditions: Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.UnsupportedMediaType",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-content-negotiation"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/orchards/{orchardId}/inventory-items/tools": {
+      "post": {
+        "tags": [
+          "InventoryItems"
+        ],
+        "operationId": "InventoryItems_CreateLocalTool",
+        "parameters": [
+          {
+            "name": "orchardId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateLocalToolRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryItemDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `InventoryItem.ItemName.Required` (location: `validationErrorItem`): Item name is required. Conditions: Item name is missing, empty, or whitespace.\n- `InventoryItem.ItemName.TooLong` (location: `validationErrorItem`): Item name exceeds maximum length. Conditions: Item name length exceeds 150 characters.\n- `InventoryItem.OrchardId.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The orchard ID is Guid.Empty.\n- `InventoryItem.StockUnitId.Required` (location: `validationErrorItem`): Stock unit identifier is required. Conditions: The stock unit ID is Guid.Empty.\n- `InventoryItem.StockUnitInactive` (location: `errorCode`): The referenced stock unit is inactive. Conditions: The referenced stock unit is inactive.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.InvalidJsonFormat",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body cannot be parsed as valid JSON."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "InventoryItem.ItemName.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Item name is missing, empty, or whitespace."
+              },
+              {
+                "code": "InventoryItem.ItemName.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Item name length exceeds 150 characters."
+              },
+              {
+                "code": "InventoryItem.OrchardId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The orchard ID is Guid.Empty."
+              },
+              {
+                "code": "InventoryItem.StockUnitId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The stock unit ID is Guid.Empty."
+              },
+              {
+                "code": "InventoryItem.StockUnitInactive",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The referenced stock unit is inactive."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-body",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `MemberOrchard.NotFound` (location: `errorCode`): The member orchard was not found. Conditions: The member orchard was not found or does not belong to the authenticated owner.\n- `Unit.NotFound` (location: `errorCode`): The unit was not found. Conditions: The requested unit does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "MemberOrchard.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The member orchard was not found or does not belong to the authenticated owner."
+              },
+              {
+                "code": "Unit.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested unit does not exist."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "415": {
+            "description": "Unsupported Media Type. Request body content type not supported.\n\n**Possible Error Codes:**\n- `Common.UnsupportedMediaType` (location: `errorCode`): Request Content-Type is not supported by the endpoint. Conditions: Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.UnsupportedMediaType",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-content-negotiation"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/orchards/{orchardId}/inventory-items/{id}": {
+      "get": {
+        "tags": [
+          "InventoryItems"
+        ],
+        "operationId": "InventoryItems_GetById",
+        "parameters": [
+          {
+            "name": "orchardId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryItemDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `InventoryItem.ItemId.Required` (location: `validationErrorItem`): Inventory item identifier is required. Conditions: The inventory item ID is Guid.Empty.\n- `InventoryItem.OrchardId.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The orchard ID is Guid.Empty.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "InventoryItem.ItemId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The inventory item ID is Guid.Empty."
+              },
+              {
+                "code": "InventoryItem.OrchardId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The orchard ID is Guid.Empty."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `InventoryItem.NotFound` (location: `errorCode`): The inventory item was not found. Conditions: The requested inventory item was not found or does not belong to the orchard.\n- `MemberOrchard.NotFound` (location: `errorCode`): The member orchard was not found. Conditions: The member orchard was not found or does not belong to the authenticated owner.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "InventoryItem.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested inventory item was not found or does not belong to the orchard."
+              },
+              {
+                "code": "MemberOrchard.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The member orchard was not found or does not belong to the authenticated owner."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/orchards/{orchardId}/inventory-items": {
+      "get": {
+        "tags": [
+          "InventoryItems"
+        ],
+        "operationId": "InventoryItems_GetPaged",
+        "parameters": [
+          {
+            "name": "orchardId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "pageNumber",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          },
+          {
+            "name": "itemType",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/InventoryItemType"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/InventoryItemStatus"
+            }
+          },
+          {
+            "name": "searchTerm",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedListOfInventoryItemDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `InventoryItem.ItemType.InvalidValue` (location: `validationErrorItem`): Item type filter is invalid. Conditions: Item type value is not a valid InventoryItemType enum value.\n- `InventoryItem.OrchardId.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The orchard ID is Guid.Empty.\n- `InventoryItem.PageNumber.OutOfRange` (location: `validationErrorItem`): Page number is out of range. Conditions: Page number is less than 1.\n- `InventoryItem.PageSize.OutOfRange` (location: `validationErrorItem`): Page size is out of range. Conditions: Page size is less than 1 or greater than 100.\n- `InventoryItem.SearchTerm.TooLong` (location: `validationErrorItem`): Search term exceeds maximum length. Conditions: Search term length exceeds 100 characters.\n- `InventoryItem.Status.InvalidValue` (location: `validationErrorItem`): Status filter is invalid. Conditions: Status value is not a valid InventoryItemStatus enum value.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "InventoryItem.ItemType.InvalidValue",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Item type value is not a valid InventoryItemType enum value."
+              },
+              {
+                "code": "InventoryItem.OrchardId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The orchard ID is Guid.Empty."
+              },
+              {
+                "code": "InventoryItem.PageNumber.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Page number is less than 1."
+              },
+              {
+                "code": "InventoryItem.PageSize.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Page size is less than 1 or greater than 100."
+              },
+              {
+                "code": "InventoryItem.SearchTerm.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Search term length exceeds 100 characters."
+              },
+              {
+                "code": "InventoryItem.Status.InvalidValue",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Status value is not a valid InventoryItemStatus enum value."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-query",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `MemberOrchard.NotFound` (location: `errorCode`): The member orchard was not found. Conditions: The member orchard was not found or does not belong to the authenticated owner.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "MemberOrchard.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The member orchard was not found or does not belong to the authenticated owner."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/member-orchards": {
       "get": {
         "tags": [
@@ -17041,6 +17854,52 @@
           }
         }
       },
+      "CreateLocalMaterialRequest": {
+        "required": [
+          "itemName",
+          "stockUnitId"
+        ],
+        "type": "object",
+        "properties": {
+          "itemName": {
+            "type": "string"
+          },
+          "stockUnitId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "conversionFactor": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double",
+            "default": 1
+          },
+          "purchasePackage": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "CreateLocalToolRequest": {
+        "required": [
+          "itemName",
+          "stockUnitId"
+        ],
+        "type": "object",
+        "properties": {
+          "itemName": {
+            "type": "string"
+          },
+          "stockUnitId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
       "CreateOrchardOwnerCommand": {
         "required": [
           "username",
@@ -17961,6 +18820,79 @@
         "enum": [
           "NoAbnormality",
           "AbnormalityFound"
+        ]
+      },
+      "InventoryItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "memberOrchardId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "itemType": {
+            "$ref": "#/components/schemas/InventoryItemType"
+          },
+          "itemName": {
+            "type": "string"
+          },
+          "stockUnitId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "stockUnitCode": {
+            "type": "string"
+          },
+          "stockUnitName": {
+            "type": "string"
+          },
+          "conversionFactor": {
+            "type": "number",
+            "format": "double"
+          },
+          "purchasePackage": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "onHandQuantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "reservedQuantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "availableQuantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "materialAvailableQuantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "status": {
+            "$ref": "#/components/schemas/InventoryItemStatus"
+          },
+          "rowVersion": {
+            "type": "string"
+          }
+        }
+      },
+      "InventoryItemStatus": {
+        "enum": [
+          "Active",
+          "Retired"
+        ]
+      },
+      "InventoryItemType": {
+        "enum": [
+          "ConsumableMaterial",
+          "ReusableTool"
         ]
       },
       "LifecycleStageDto": {
@@ -19032,6 +19964,24 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/FruitTypeDto"
+            }
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/PaginationMetadata"
+          }
+        }
+      },
+      "PaginatedListOfInventoryItemDto": {
+        "required": [
+          "items",
+          "metadata"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryItemDto"
             }
           },
           "metadata": {
@@ -21928,6 +22878,9 @@
       "name": "FruitTypes"
     },
     {
+      "name": "InventoryItems"
+    },
+    {
       "name": "MemberOrchards"
     },
     {
@@ -23358,6 +24311,15 @@
         "description": "Invalid tool purchase price.",
         "conditions": "Attempting to record a tool purchase without a price or with a negative price.",
         "distinctions": "Enforces non-negative mandatory price for tool purchase per UC-070."
+      },
+      "InventoryItem.StockUnitInactive": {
+        "code": "InventoryItem.StockUnitInactive",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "The referenced stock unit is inactive.",
+        "conditions": "Attempting to create an inventory item with an inactive stock unit.",
+        "distinctions": "Business validation failure when the referenced master unit is retired or inactive."
       },
       "InventoryItem.NotFound": {
         "code": "InventoryItem.NotFound",
@@ -25500,6 +26462,141 @@
         "description": "Status is invalid.",
         "conditions": "The optional status filter is outside Active and Inactive.",
         "distinctions": "Null means no status filter."
+      },
+      "InventoryItem.OrchardId.Required": {
+        "code": "InventoryItem.OrchardId.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Orchard identifier is required.",
+        "conditions": "The orchard ID is Guid.Empty.",
+        "distinctions": "Field-level validation error for orchard identifier."
+      },
+      "InventoryItem.ItemId.Required": {
+        "code": "InventoryItem.ItemId.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Inventory item identifier is required.",
+        "conditions": "The inventory item ID is Guid.Empty.",
+        "distinctions": "Field-level validation error for target inventory item identifier."
+      },
+      "InventoryItem.ItemName.Required": {
+        "code": "InventoryItem.ItemName.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Item name is required.",
+        "conditions": "Item name is missing, empty, or whitespace.",
+        "distinctions": "Field-level validation error for inventory item name."
+      },
+      "InventoryItem.ItemName.TooLong": {
+        "code": "InventoryItem.ItemName.TooLong",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Item name exceeds maximum length.",
+        "conditions": "Item name length exceeds 150 characters.",
+        "distinctions": "Field-level validation error for maximum item name length."
+      },
+      "InventoryItem.StockUnitId.Required": {
+        "code": "InventoryItem.StockUnitId.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Stock unit identifier is required.",
+        "conditions": "The stock unit ID is Guid.Empty.",
+        "distinctions": "Field-level validation error for master unit reference."
+      },
+      "InventoryItem.ConversionFactor.Required": {
+        "code": "InventoryItem.ConversionFactor.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Conversion factor is required.",
+        "conditions": "Conversion factor is explicitly null in material request.",
+        "distinctions": "Field-level validation error for explicit null conversion factor."
+      },
+      "InventoryItem.ConversionFactor.Positive": {
+        "code": "InventoryItem.ConversionFactor.Positive",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Conversion factor must be positive.",
+        "conditions": "Conversion factor is less than or equal to zero.",
+        "distinctions": "Field-level validation error for conversion factor lower bound."
+      },
+      "InventoryItem.ConversionFactor.OutOfRange": {
+        "code": "InventoryItem.ConversionFactor.OutOfRange",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Conversion factor exceeds maximum range.",
+        "conditions": "Conversion factor exceeds 99999999999999.9999.",
+        "distinctions": "Field-level validation error for decimal(18,4) upper bound before SQL."
+      },
+      "InventoryItem.ConversionFactor.PrecisionInvalid": {
+        "code": "InventoryItem.ConversionFactor.PrecisionInvalid",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Conversion factor precision is invalid.",
+        "conditions": "Conversion factor has more than 4 meaningful decimal digits.",
+        "distinctions": "Field-level validation error to prevent silent rounding and truncation into 0."
+      },
+      "InventoryItem.PurchasePackage.TooLong": {
+        "code": "InventoryItem.PurchasePackage.TooLong",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Purchase package exceeds maximum length.",
+        "conditions": "Purchase package length exceeds 100 characters.",
+        "distinctions": "Field-level validation error for maximum purchase package length."
+      },
+      "InventoryItem.PageNumber.OutOfRange": {
+        "code": "InventoryItem.PageNumber.OutOfRange",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Page number is out of range.",
+        "conditions": "Page number is less than 1.",
+        "distinctions": "Field-level validation error for pagination page number."
+      },
+      "InventoryItem.PageSize.OutOfRange": {
+        "code": "InventoryItem.PageSize.OutOfRange",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Page size is out of range.",
+        "conditions": "Page size is less than 1 or greater than 100.",
+        "distinctions": "Field-level validation error for pagination page size."
+      },
+      "InventoryItem.SearchTerm.TooLong": {
+        "code": "InventoryItem.SearchTerm.TooLong",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Search term exceeds maximum length.",
+        "conditions": "Search term length exceeds 100 characters.",
+        "distinctions": "Field-level validation error for search term."
+      },
+      "InventoryItem.ItemType.InvalidValue": {
+        "code": "InventoryItem.ItemType.InvalidValue",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Item type filter is invalid.",
+        "conditions": "Item type value is not a valid InventoryItemType enum value.",
+        "distinctions": "Field-level validation error for item type filter."
+      },
+      "InventoryItem.Status.InvalidValue": {
+        "code": "InventoryItem.Status.InvalidValue",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Status filter is invalid.",
+        "conditions": "Status value is not a valid InventoryItemStatus enum value.",
+        "distinctions": "Field-level validation error for status filter."
       },
       "MemberOrchard.Status.InvalidValue": {
         "code": "MemberOrchard.Status.InvalidValue",

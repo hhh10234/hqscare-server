@@ -98,6 +98,10 @@ internal static class OpenApiContractValidator
             ["get /api/dashboards/records/{recordType}/{recordId}"] = new("get", "/api/dashboards/records/{recordType}/{recordId}", false, 200, true),
             ["get /api/notifications"] = new("get", "/api/notifications", false, 200, true),
             ["post /api/notifications/{id}/open"] = new("post", "/api/notifications/{id}/open", false, 200, true),
+            ["post /api/orchards/{orchardId}/inventory-items/materials"] = new("post", "/api/orchards/{orchardId}/inventory-items/materials", true, 201, true),
+            ["post /api/orchards/{orchardId}/inventory-items/tools"] = new("post", "/api/orchards/{orchardId}/inventory-items/tools", true, 201, true),
+            ["get /api/orchards/{orchardId}/inventory-items/{id}"] = new("get", "/api/orchards/{orchardId}/inventory-items/{id}", false, 200, true),
+            ["get /api/orchards/{orchardId}/inventory-items"] = new("get", "/api/orchards/{orchardId}/inventory-items", false, 200, true),
 
             ["post /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions/preview"] = new("post", "/api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions/preview", true, 200, true),
             ["post /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions"] = new("post", "/api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions", true, 201, true, [200, 201]),

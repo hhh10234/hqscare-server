@@ -14,11 +14,11 @@
 
 ## [Chưa phát hành]
 
-### 2026-11-08 — Issue #37: Crop Season Management & Seasonal Care Plan (UC-047/UC-048) [CANDIDATE]
+### 2026-11-08 — Issue #37: Crop Season Management & Seasonal Care Plan (UC-047/UC-048)
 
-> **PUBLICATION STATUS:** Candidate — Chưa xuất bản chính thức. Bản ghi này là hợp đồng candidate phục vụ nghiệm thu kỹ thuật và đối chiếu offline. Publication metadata chính thức (source commit, PR merge vào `develop`, tag bất biến) sẽ được gán cùng feature PR sau khi hoàn tất acceptance. Chưa chứng nhận deployment, đồng bộ FE hay production runtime.
-> **Branch:** `feat/issue-37-crop-season-care-plan-api`.
-> **Schema (`src/Api/openapi.json`):** 1,219,434 raw bytes, SHA-256 `9030ec87db189c770070480e99e14460c4e5284e8eb1e586bcfd5ea2121faa58` (xác nhận tính tất định qua 2 lượt generation build sạch tuần tự). Bổ sung 4 operations, 3 paths mới, 9 schemas mới, 17 mã lỗi mới trong `x-error-catalog.codes`, 0 operation bị xóa/sửa đổi (tổng 79 operations, 58 paths, 182 schemas).
+> **PUBLICATION STATUS:** Contract and implementation accepted by Backend Navigator. Publication takes effect only when the feature PR containing this source commit and immutable metadata is merged into `develop`; this does not certify deployment, production operations, FE synchronization or E2E behavior.
+> **Source Commit:** [`d50c04d328a0bd31b6c45dab8e5a923032d724ea`](https://github.com/hhh10234/hqscare-server/commit/d50c04d328a0bd31b6c45dab8e5a923032d724ea), based on `develop` commit `3290bf8110b78d13ba24d58939261e0d1b81d5f7`; [immutable schema](https://github.com/hhh10234/hqscare-server/blob/d50c04d328a0bd31b6c45dab8e5a923032d724ea/src/Api/openapi.json), [raw schema](https://raw.githubusercontent.com/hhh10234/hqscare-server/d50c04d328a0bd31b6c45dab8e5a923032d724ea/src/Api/openapi.json). Source and publication metadata are delivered in the same feature PR; the source commit's changelog is the pre-publication candidate, not this final metadata entry.
+> **Schema (`src/Api/openapi.json`):** 1,219,434 raw bytes, SHA-256 `9030ec87db189c770070480e99e14460c4e5284e8eb1e586bcfd5ea2121faa58` (xác nhận tính tất định qua 2 lượt generation build sạch tuần tự; bổ sung 4 operations, 3 paths mới, 9 schemas mới, 17 mã lỗi mới trong `x-error-catalog.codes`, 0 operation bị xóa/sửa đổi).
 > **Verification Baseline:** Hoàn tất 33/33 pass, 1 skipped (cross-orchard expense) trên integration fixture `CropSeasonsControllerTests` qua 2 lượt pass tuần tự. Business logic code coverage đạt line >= 80% (CreateCropSeasonCommandHandler.Handle 84.04%, ApplySeasonalCarePlanCommandHandler.Handle 85.47%, GetCropSeasonsPagedQueryHandler.Handle 100%, GetCropSeasonDetailQueryHandler.Handle 100%). Hoàn tất 1,050/1,050 pass Application tests, 237/237 pass Architecture tests.
 
 - ➕ **ADDED** Bổ sung 4 endpoints quản lý Mùa vụ và Kế hoạch chăm sóc mùa vụ (Crop Season & Seasonal Care Plan Management):

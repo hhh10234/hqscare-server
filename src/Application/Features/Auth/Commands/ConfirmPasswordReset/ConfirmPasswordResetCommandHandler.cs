@@ -1,6 +1,5 @@
-using System.Security.Cryptography;
-using System.Text;
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Common.Security;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Errors;
@@ -28,7 +27,7 @@ internal sealed class ConfirmPasswordResetCommandHandler(
             return Result.Failure(AuthErrors.InvalidPasswordResetCode);
         }
 
-        var codeHash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(request.Code.Trim())));
+        var codeHash = PasswordResetCodeBinding.Hash(user.Id, user.RowVersion, request.Code);
         var verifyResult = await passwordResetCodeService.VerifyAndConsumeCodeAsync(normalizedEmail, codeHash, cancellationToken);
 
         if (verifyResult != PasswordResetVerifyResult.Success)

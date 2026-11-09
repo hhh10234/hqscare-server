@@ -4,6 +4,24 @@ namespace HQSCare.Domain.Errors;
 
 public static class UserErrors
 {
+    [ErrorMetadata(
+        Description = "The recovery email change code is invalid or expired.",
+        Conditions = "The challenge is missing, expired, exhausted, already consumed, or does not match the current account version and new email.",
+        Distinctions = "Authenticated email-change verification, not a password reset code.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.Both)]
+    public static readonly Error InvalidEmailChangeCode =
+        Error.Validation("User.InvalidEmailChangeCode", "The recovery email change code is invalid or expired.");
+
+    [ErrorMetadata(
+        Description = "Please wait before requesting another recovery email change code.",
+        Conditions = "The account has requested a code within the cooldown period or a newer challenge replaced the pending send.",
+        Distinctions = "Account-level email-change cooldown, not an IP rate limit.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error EmailChangeCooldown =
+        Error.Conflict("User.EmailChangeCooldown", "Please wait before requesting another recovery email change code.");
+
     public const string NotFoundCode = "User.NotFound";
     public const string AccountLockedTemporarilyCode = "User.AccountLockedTemporarily";
 
@@ -87,4 +105,49 @@ public static class UserErrors
         Location = ErrorPayloadLocation.Both)]
     public static readonly Error InvalidCurrentPassword =
         Error.Validation("User.InvalidCurrentPassword", "The current password provided is incorrect.");
+
+    [ErrorMetadata(
+        Description = "A user with this phone number already exists.",
+        Conditions = "Account creation or update attempt with a phone number that is already registered to another active user.",
+        Distinctions = "Distinct from User.EmailAlreadyExists and Common.UniqueConstraintViolation.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error PhoneNumberAlreadyExists =
+        Error.Conflict("User.PhoneNumberAlreadyExists", "A user with this phone number already exists.");
+
+    [ErrorMetadata(
+        Description = "The account is not currently locked.",
+        Conditions = "Administrative unlock attempt on an account that is not locked out.",
+        Distinctions = "State conflict error.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error AccountNotLocked =
+        Error.Conflict("User.AccountNotLocked", "The account is not currently locked.");
+
+    [ErrorMetadata(
+        Description = "The account must be activated before it can be unlocked.",
+        Conditions = "Administrative unlock attempt on an inactive orchard owner account.",
+        Distinctions = "Distinct from User.AccountNotLocked, which applies to active accounts without a temporary lockout.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error AccountInactive =
+        Error.Conflict("User.AccountInactive", "The account must be activated before it can be unlocked.");
+
+    [ErrorMetadata(
+        Description = "The account already has the requested status.",
+        Conditions = "Attempting to activate an already active account or deactivate an already inactive account.",
+        Distinctions = "Idempotent/state conflict error.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error StatusAlreadySet =
+        Error.Conflict("User.StatusAlreadySet", "The account already has the requested status.");
+
+    [ErrorMetadata(
+        Description = "Only orchard owner accounts can be managed via this endpoint.",
+        Conditions = "Attempting to perform orchard owner operations on a non-owner user.",
+        Distinctions = "Role boundary enforcement error.",
+        DefaultHttpStatus = 403,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error CannotModifyNonOrchardOwner =
+        Error.Forbidden("User.CannotModifyNonOrchardOwner", "Only orchard owner accounts can be managed via this endpoint.");
 }

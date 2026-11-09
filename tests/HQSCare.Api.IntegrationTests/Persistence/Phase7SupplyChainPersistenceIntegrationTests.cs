@@ -135,9 +135,23 @@ public class Phase7SupplyChainPersistenceIntegrationTests
         using (var freshScope = _factory.Services.CreateScope())
         {
             var freshDb = freshScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            // Project only columns present at this historical migration, not the current User entity.
             var reloadedAdmin = await freshDb.Users.AsNoTracking()
-                .Include(u => u.RefreshTokens)
-                .FirstOrDefaultAsync(u => u.Id == baselineAdminId);
+                .Where(u => u.Id == baselineAdminId)
+                .Select(u => new
+                {
+                    u.Role,
+                    u.Username,
+                    u.Email,
+                    RefreshTokens = u.RefreshTokens.Select(t => new
+                    {
+                        t.TokenHash,
+                        t.SessionId,
+                        t.ExpiresAt,
+                        t.RevokedAt
+                    }).ToList()
+                })
+                .FirstOrDefaultAsync();
 
             Assert.That(reloadedAdmin, Is.Not.Null);
             Assert.Multiple(() =>
@@ -153,11 +167,13 @@ public class Phase7SupplyChainPersistenceIntegrationTests
                 Assert.That(token.TokenHash, Is.EqualTo("tokenhash_abc"));
                 Assert.That(token.SessionId, Is.EqualTo(sessionId), "RefreshToken SessionId must be preserved.");
                 Assert.That(token.ExpiresAt, Is.EqualTo(tokenExpiry), "RefreshToken ExpiresAt must be preserved.");
-                Assert.That(!token.IsRevoked && !token.IsExpired(_now), Is.True, "Valid refresh token must not drop session.");
+                Assert.That(token.RevokedAt is null && _now < token.ExpiresAt, Is.True, "Valid refresh token must not drop session.");
             });
 
             var reloadedCustomer = await freshDb.Users.AsNoTracking()
-                .FirstOrDefaultAsync(u => u.Id == baselineCustomerId);
+                .Where(u => u.Id == baselineCustomerId)
+                .Select(u => new { u.Role, u.Username, u.Email })
+                .FirstOrDefaultAsync();
 
             Assert.That(reloadedCustomer, Is.Not.Null);
             Assert.Multiple(() =>

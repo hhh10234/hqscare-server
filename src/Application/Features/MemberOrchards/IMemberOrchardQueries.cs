@@ -6,6 +6,9 @@ namespace HQSCare.Application.Features.MemberOrchards;
 
 public interface IMemberOrchardQueries
 {
+    Task<PaginatedList<MemberOrchardDto>> GetAvailableOrchardsPagedAsync(
+        int pageNumber, int pageSize, CancellationToken ct = default);
+
     Task<MemberOrchardDetailDto?> GetByIdAsync(Guid id, CancellationToken ct = default);
 
     Task<PaginatedList<MemberOrchardDetailDto>> GetPagedListAsync(

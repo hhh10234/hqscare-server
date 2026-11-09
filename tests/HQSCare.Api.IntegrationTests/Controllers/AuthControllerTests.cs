@@ -53,7 +53,7 @@ public class AuthControllerTests
         // Arrange
         var request = new
         {
-            Username = _factory.SeedAdminUsername,
+            Identifier = _factory.SeedAdminUsername,
             Password = _factory.SeedAdminPassword
         };
 
@@ -79,7 +79,7 @@ public class AuthControllerTests
         var paddedUsername = $"  {_factory.SeedAdminUsername!.ToUpperInvariant()}  ";
         var request = new
         {
-            Username = paddedUsername,
+            Identifier = paddedUsername,
             Password = _factory.SeedAdminPassword
         };
 
@@ -109,7 +109,7 @@ public class AuthControllerTests
 
         var request = new
         {
-            Username = testUsername,
+            Identifier = testUsername,
             Password = "WrongPassword123!"
         };
 
@@ -151,7 +151,7 @@ public class AuthControllerTests
         // Arrange: Login as admin to obtain a refresh token
         var loginRequest = new
         {
-            Username = _factory.SeedAdminUsername,
+            Identifier = _factory.SeedAdminUsername,
             Password = _factory.SeedAdminPassword
         };
         var loginResponse = await _client.PostAsJsonAsync("/api/auth/login", loginRequest);
@@ -194,7 +194,7 @@ public class AuthControllerTests
         // Arrange: Login as admin
         var loginRequest = new
         {
-            Username = _factory.SeedAdminUsername,
+            Identifier = _factory.SeedAdminUsername,
             Password = _factory.SeedAdminPassword
         };
         var loginResponse = await _client.PostAsJsonAsync("/api/auth/login", loginRequest);

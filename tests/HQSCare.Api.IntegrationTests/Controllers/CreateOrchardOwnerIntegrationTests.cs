@@ -3,6 +3,8 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using HQSCare.Api.IntegrationTests.Common;
+using HQSCare.Application.Common.Models;
+using HQSCare.Application.Features.MemberOrchards.DTOs;
 using HQSCare.Application.Features.Auth.DTOs;
 using HQSCare.Application.Features.Users.DTOs;
 using HQSCare.Domain.Constants;
@@ -68,6 +70,101 @@ public class CreateOrchardOwnerIntegrationTests
     }
 
     [Test]
+    public async Task AvailableOrchards_WhenRepresentativeRequestsPages_ReturnsOnlyActiveOwnerlessOrchardsInStableOrder()
+    {
+        var token = await _client.GetAdminTokenAsync(_factory);
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var sharedName = $"Available Orchard {suffix}";
+        var first = MemberOrchard.Create($"AV1_{suffix}", sharedName, "First address", 0m, "First contact");
+        var second = MemberOrchard.Create($"AV2_{suffix}", sharedName, "Second address", null, null);
+        var inactive = MemberOrchard.Create($"AVI_{suffix}", sharedName, "Inactive address");
+        Assert.That(inactive.Deactivate("Unavailable for onboarding").IsSuccess, Is.True);
+        var (_, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory);
+        var assigned = MemberOrchard.Create($"AVA_{suffix}", sharedName, "Assigned address", ownerId: ownerId);
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            await db.MemberOrchards.AddRangeAsync(first, second, inactive, assigned);
+            await db.SaveChangesAsync();
+        }
+
+        // Compare each page against an independent SQL projection, including the name/ID tie-break.
+        using var verification = _factory.Services.CreateScope();
+        var freshDb = verification.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var expected = await freshDb.MemberOrchards.AsNoTracking()
+            .Where(o => o.Status == HQSCare.Domain.Enums.OrchardStatus.Active && o.OwnerId == null)
+            .OrderBy(o => o.OrchardName).ThenBy(o => o.Id)
+            .Select(o => new { o.Id, o.OrchardCode, o.OrchardName, o.Address, o.ApproximateArea, o.ContactInformation, o.RowVersion })
+            .ToListAsync();
+        const int pageSize = 100;
+        var actual = new List<MemberOrchardDto>();
+        var pages = (int)Math.Ceiling(expected.Count / (double)pageSize);
+        for (var page = 1; page <= pages; page++)
+        {
+            using var response = await _client.GetAsync($"/api/member-orchards/available?PageNumber={page}&PageSize={pageSize}");
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            var body = await response.Content.ReadFromJsonAsync<PaginatedList<MemberOrchardDto>>(_jsonOptions);
+            Assert.That(body, Is.Not.Null);
+            Assert.Multiple(() =>
+            {
+                Assert.That(body!.Metadata.TotalCount, Is.EqualTo(expected.Count));
+                Assert.That(body.Metadata.PageNumber, Is.EqualTo(page));
+                Assert.That(body.Items.Select(o => o.Id), Is.EqualTo(expected.Skip((page - 1) * pageSize).Take(pageSize).Select(o => o.Id)));
+            });
+            actual.AddRange(body!.Items);
+        }
+
+        Assert.That(actual.Select(o => o.Id), Is.EqualTo(expected.Select(o => o.Id)));
+        Assert.That(actual.Select(o => o.Id), Does.Not.Contain(inactive.Id).And.Not.Contain(assigned.Id));
+        foreach (var seeded in new[] { first, second })
+        {
+            var item = actual.Single(o => o.Id == seeded.Id);
+            var persisted = expected.Single(o => o.Id == seeded.Id);
+            Assert.Multiple(() =>
+            {
+                Assert.That(item.OrchardCode, Is.EqualTo(persisted.OrchardCode));
+                Assert.That(item.OrchardName, Is.EqualTo(persisted.OrchardName));
+                Assert.That(item.Address, Is.EqualTo(persisted.Address));
+                Assert.That(item.ApproximateArea, Is.EqualTo(persisted.ApproximateArea));
+                Assert.That(item.ContactInformation, Is.EqualTo(persisted.ContactInformation));
+                Assert.That(item.RowVersion, Is.EqualTo(persisted.RowVersion).And.Not.Empty);
+                Assert.That(item.Status, Is.EqualTo("Active"));
+                Assert.That(item.OwnerId, Is.Null);
+            });
+        }
+    }
+
+    [TestCase(false, HttpStatusCode.Unauthorized)]
+    [TestCase(true, HttpStatusCode.Forbidden)]
+    public async Task AvailableOrchards_WhenCallerIsNotRepresentative_ReturnsProblemDetails(bool authenticated, HttpStatusCode status)
+    {
+        if (authenticated)
+        {
+            var (token, _, _, _) = await _client.CreateAndLoginCustomerAsync(_factory);
+            _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        }
+
+        using var response = await _client.GetAsync("/api/member-orchards/available");
+        Assert.That(response.StatusCode, Is.EqualTo(status));
+        Assert.That(response.Content.Headers.ContentType!.MediaType, Is.EqualTo("application/problem+json"));
+    }
+
+    [Test]
+    public async Task AvailableOrchards_WhenPaginationInvalid_ReturnsFieldValidationProblem()
+    {
+        var token = await _client.GetAdminTokenAsync(_factory);
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using var response = await _client.GetAsync("/api/member-orchards/available?PageNumber=0&PageSize=101");
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        using var problem = await response.Content.ReadFromJsonAsync<JsonDocument>();
+        Assert.That(problem!.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo("Common.ValidationFailed"));
+        var codes = problem.RootElement.GetProperty("validationErrors").EnumerateArray()
+            .Select(e => e.GetProperty("code").GetString()).ToArray();
+        Assert.That(codes, Does.Contain("Common.PageNumber.OutOfRange").And.Contain("Common.PageSize.OutOfRange"));
+    }
+
+    [Test]
     public async Task CreateOrchardOwner_WhenValidRequest_CreatesUserAndAssignsOrchardAtomically_Returns201Created()
     {
         // Arrange
@@ -78,18 +175,19 @@ public class CreateOrchardOwnerIntegrationTests
         var username = $"owner_{suffix}";
         var email = $"owner_{suffix}@hqscare.com";
         const string password = "StrongPassword123!";
+        var phoneNumber = $"09{System.Security.Cryptography.RandomNumberGenerator.GetInt32(10000000, 100000000)}";
 
         var payload = new
         {
             Username = username,
             Email = email,
             FullName = "Nguyen Van Chu Vuon",
-            PhoneNumber = "0987654321",
+            PhoneNumber = phoneNumber,
             InitialPassword = password,
             OrchardId = orchard.Id
         };
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/users/orchard-owners")
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/orchard-owners")
         {
             Content = JsonContent.Create(payload)
         };
@@ -113,10 +211,10 @@ public class CreateOrchardOwnerIntegrationTests
             Assert.That(createdDto.Username, Is.EqualTo(username.ToLowerInvariant()));
             Assert.That(createdDto.Email, Is.EqualTo(email.ToLowerInvariant()));
             Assert.That(createdDto.FullName, Is.EqualTo("Nguyen Van Chu Vuon"));
-            Assert.That(createdDto.PhoneNumber, Is.EqualTo("0987654321"));
+            Assert.That(createdDto.PhoneNumber, Is.EqualTo(phoneNumber));
             Assert.That(createdDto.Role, Is.EqualTo(Roles.OrchardOwner));
             Assert.That(createdDto.OrchardId, Is.EqualTo(orchard.Id));
-            Assert.That(response.Headers.Location!.ToString(), Is.EqualTo($"/api/users/{createdDto.Id}"));
+            Assert.That(response.Headers.Location!.ToString(), Is.EqualTo($"/api/orchard-owners/{createdDto.Id}"));
         });
 
         // Verify DB atomic state: User exists, Orchard owner assigned
@@ -143,12 +241,13 @@ public class CreateOrchardOwnerIntegrationTests
             Username = "unauth_user",
             Email = "unauth@hqscare.com",
             FullName = "Unauth User",
+            PhoneNumber = $"09{System.Security.Cryptography.RandomNumberGenerator.GetInt32(10000000, 100000000)}",
             InitialPassword = "StrongPassword123!",
             OrchardId = Guid.NewGuid()
         };
 
         // Act
-        var response = await _client.PostAsJsonAsync("/api/users/orchard-owners", payload);
+        var response = await _client.PostAsJsonAsync("/api/orchard-owners", payload);
 
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
@@ -169,11 +268,12 @@ public class CreateOrchardOwnerIntegrationTests
             Username = $"forbidden_{Guid.NewGuid():N}"[..15],
             Email = $"forbidden_{Guid.NewGuid():N}@hqscare.com",
             FullName = "Forbidden Test",
+            PhoneNumber = $"09{System.Security.Cryptography.RandomNumberGenerator.GetInt32(10000000, 100000000)}",
             InitialPassword = "StrongPassword123!",
             OrchardId = orchard.Id
         };
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/users/orchard-owners")
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/orchard-owners")
         {
             Content = JsonContent.Create(payload)
         };
@@ -203,7 +303,7 @@ public class CreateOrchardOwnerIntegrationTests
             OrchardId = Guid.Empty
         };
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/users/orchard-owners")
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/orchard-owners")
         {
             Content = JsonContent.Create(payload)
         };
@@ -236,11 +336,12 @@ public class CreateOrchardOwnerIntegrationTests
             Username = $"notfound_{Guid.NewGuid():N}"[..15],
             Email = $"notfound_{Guid.NewGuid():N}@hqscare.com",
             FullName = "NotFound Test",
+            PhoneNumber = $"09{System.Security.Cryptography.RandomNumberGenerator.GetInt32(10000000, 100000000)}",
             InitialPassword = "StrongPassword123!",
             OrchardId = nonExistentOrchardId
         };
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/users/orchard-owners")
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/orchard-owners")
         {
             Content = JsonContent.Create(payload)
         };
@@ -270,11 +371,12 @@ public class CreateOrchardOwnerIntegrationTests
             Username = existingUsername,
             Email = $"unique_{Guid.NewGuid():N}@hqscare.com",
             FullName = "Duplicate Username Test",
+            PhoneNumber = $"09{System.Security.Cryptography.RandomNumberGenerator.GetInt32(10000000, 100000000)}",
             InitialPassword = "StrongPassword123!",
             OrchardId = orchard.Id
         };
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/users/orchard-owners")
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/orchard-owners")
         {
             Content = JsonContent.Create(payload)
         };
@@ -304,11 +406,12 @@ public class CreateOrchardOwnerIntegrationTests
             Username = $"new_user_{Guid.NewGuid():N}"[..15],
             Email = existingEmail,
             FullName = "Duplicate Email Test",
+            PhoneNumber = $"09{System.Security.Cryptography.RandomNumberGenerator.GetInt32(10000000, 100000000)}",
             InitialPassword = "StrongPassword123!",
             OrchardId = orchard.Id
         };
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/users/orchard-owners")
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/orchard-owners")
         {
             Content = JsonContent.Create(payload)
         };
@@ -347,11 +450,12 @@ public class CreateOrchardOwnerIntegrationTests
             Username = $"new_owner_{Guid.NewGuid():N}"[..15],
             Email = $"new_owner_{Guid.NewGuid():N}@hqscare.com",
             FullName = "Already Assigned Test",
+            PhoneNumber = $"09{System.Security.Cryptography.RandomNumberGenerator.GetInt32(10000000, 100000000)}",
             InitialPassword = "StrongPassword123!",
             OrchardId = assignedOrchard.Id
         };
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/users/orchard-owners")
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/orchard-owners")
         {
             Content = JsonContent.Create(payload)
         };
@@ -505,6 +609,7 @@ public class CreateOrchardOwnerIntegrationTests
             Username = user1Username,
             Email = user1Email,
             FullName = "Race Winner Or Loser 1",
+            PhoneNumber = $"09{System.Security.Cryptography.RandomNumberGenerator.GetInt32(10000000, 100000000)}",
             InitialPassword = "StrongPassword123!",
             OrchardId = orchardId
         };
@@ -516,17 +621,18 @@ public class CreateOrchardOwnerIntegrationTests
             Username = user2Username,
             Email = user2Email,
             FullName = "Race Winner Or Loser 2",
+            PhoneNumber = $"09{System.Security.Cryptography.RandomNumberGenerator.GetInt32(10000000, 100000000)}",
             InitialPassword = "StrongPassword123!",
             OrchardId = orchardId
         };
 
-        using var req1 = new HttpRequestMessage(HttpMethod.Post, "/api/users/orchard-owners")
+        using var req1 = new HttpRequestMessage(HttpMethod.Post, "/api/orchard-owners")
         {
             Content = JsonContent.Create(payload1)
         };
         req1.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
 
-        using var req2 = new HttpRequestMessage(HttpMethod.Post, "/api/users/orchard-owners")
+        using var req2 = new HttpRequestMessage(HttpMethod.Post, "/api/orchard-owners")
         {
             Content = JsonContent.Create(payload2)
         };
@@ -631,6 +737,7 @@ public class CreateOrchardOwnerIntegrationTests
             Username = sharedUsername,
             Email = $"user1_{Guid.NewGuid():N}@hqscare.com",
             FullName = "Unique Race User 1",
+            PhoneNumber = $"09{System.Security.Cryptography.RandomNumberGenerator.GetInt32(10000000, 100000000)}",
             InitialPassword = "StrongPassword123!",
             OrchardId = orchard1Id
         };
@@ -640,17 +747,18 @@ public class CreateOrchardOwnerIntegrationTests
             Username = sharedUsername,
             Email = $"user2_{Guid.NewGuid():N}@hqscare.com",
             FullName = "Unique Race User 2",
+            PhoneNumber = $"09{System.Security.Cryptography.RandomNumberGenerator.GetInt32(10000000, 100000000)}",
             InitialPassword = "StrongPassword123!",
             OrchardId = orchard2Id
         };
 
-        using var req1 = new HttpRequestMessage(HttpMethod.Post, "/api/users/orchard-owners")
+        using var req1 = new HttpRequestMessage(HttpMethod.Post, "/api/orchard-owners")
         {
             Content = JsonContent.Create(payload1)
         };
         req1.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
 
-        using var req2 = new HttpRequestMessage(HttpMethod.Post, "/api/users/orchard-owners")
+        using var req2 = new HttpRequestMessage(HttpMethod.Post, "/api/orchard-owners")
         {
             Content = JsonContent.Create(payload2)
         };
@@ -753,6 +861,7 @@ public class CreateOrchardOwnerIntegrationTests
             Username = $"u1_{Guid.NewGuid():N}"[..15],
             Email = sharedEmail,
             FullName = "Unique Email Race User 1",
+            PhoneNumber = $"09{System.Security.Cryptography.RandomNumberGenerator.GetInt32(10000000, 100000000)}",
             InitialPassword = "StrongPassword123!",
             OrchardId = orchard1Id
         };
@@ -762,17 +871,18 @@ public class CreateOrchardOwnerIntegrationTests
             Username = $"u2_{Guid.NewGuid():N}"[..15],
             Email = sharedEmail,
             FullName = "Unique Email Race User 2",
+            PhoneNumber = $"09{System.Security.Cryptography.RandomNumberGenerator.GetInt32(10000000, 100000000)}",
             InitialPassword = "StrongPassword123!",
             OrchardId = orchard2Id
         };
 
-        using var req1 = new HttpRequestMessage(HttpMethod.Post, "/api/users/orchard-owners")
+        using var req1 = new HttpRequestMessage(HttpMethod.Post, "/api/orchard-owners")
         {
             Content = JsonContent.Create(payload1)
         };
         req1.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
 
-        using var req2 = new HttpRequestMessage(HttpMethod.Post, "/api/users/orchard-owners")
+        using var req2 = new HttpRequestMessage(HttpMethod.Post, "/api/orchard-owners")
         {
             Content = JsonContent.Create(payload2)
         };
@@ -848,12 +958,12 @@ public class CreateOrchardOwnerIntegrationTests
             Username = username,
             Email = $"orchard_{suffix}@hqscare.com",
             FullName = "Initial Password User",
-            PhoneNumber = "0987654321",
+            PhoneNumber = $"09{System.Security.Cryptography.RandomNumberGenerator.GetInt32(10000000, 100000000)}",
             InitialPassword = initialPassword,
             OrchardId = orchardId
         };
 
-        using var createReq = new HttpRequestMessage(HttpMethod.Post, "/api/users/orchard-owners")
+        using var createReq = new HttpRequestMessage(HttpMethod.Post, "/api/orchard-owners")
         {
             Content = JsonContent.Create(createPayload)
         };
@@ -865,7 +975,7 @@ public class CreateOrchardOwnerIntegrationTests
         // Act: Login with initialPassword
         var loginPayload = new
         {
-            Username = username,
+            Identifier = username,
             Password = initialPassword
         };
 

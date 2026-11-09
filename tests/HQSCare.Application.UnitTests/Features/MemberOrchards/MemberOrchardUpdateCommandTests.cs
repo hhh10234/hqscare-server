@@ -334,6 +334,10 @@ public class GetMemberOrchardByIdQueryTests
 
     private sealed class StubQueries(MemberOrchardDetailDto? detail) : IMemberOrchardQueries
     {
+        public Task<PaginatedList<MemberOrchardDto>> GetAvailableOrchardsPagedAsync(
+            int pageNumber, int pageSize, CancellationToken ct = default)
+            => throw new NotSupportedException();
+
         public Task<PaginatedList<MemberOrchardDetailDto>> GetPagedListAsync(
             int pageNumber, int pageSize, string? searchTerm, OrchardStatus? status,
             CancellationToken ct = default) => throw new NotSupportedException();

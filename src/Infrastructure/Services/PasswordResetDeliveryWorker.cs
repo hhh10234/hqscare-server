@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Security.Cryptography;
-using System.Text;
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Common.Security;
 using HQSCare.Domain.Repositories;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -114,7 +114,7 @@ public sealed class PasswordResetDeliveryWorker(
         }
 
         var code = RandomNumberGenerator.GetInt32(100000, 1000000).ToString(CultureInfo.InvariantCulture);
-        var codeHash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(code)));
+        var codeHash = PasswordResetCodeBinding.Hash(user.Id, user.RowVersion, code);
 
         // F3: Atomic pending write with generation/attempt fencing
         var pendingSet = await codeService.SetPendingCodeAsync(user.Email, delivery.Generation, delivery.AttemptNumber, codeHash, ct);

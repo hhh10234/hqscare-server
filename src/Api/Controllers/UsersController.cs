@@ -1,10 +1,12 @@
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.Users.Commands.CreateOrchardOwner;
-using HQSCare.Application.Features.Users.Commands.DeleteUser;
-using HQSCare.Application.Features.Users.Commands.UpdateUserStatus;
+using HQSCare.Application.Features.Users.Commands.ResetOrchardOwnerAccess;
+using HQSCare.Application.Features.Users.Commands.ToggleOrchardOwnerStatus;
+using HQSCare.Application.Features.Users.Commands.UnlockOrchardOwner;
+using HQSCare.Application.Features.Users.Commands.UpdateOrchardOwner;
 using HQSCare.Application.Features.Users.DTOs;
-using HQSCare.Application.Features.Users.Queries.GetUserById;
-using HQSCare.Application.Features.Users.Queries.GetUsersPaged;
+using HQSCare.Application.Features.Users.Queries.GetOrchardOwnerById;
+using HQSCare.Application.Features.Users.Queries.GetOrchardOwnersPaged;
 using HQSCare.Domain.Constants;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -14,7 +16,7 @@ namespace HQSCare.Api.Controllers;
 [Authorize(Roles = Roles.CooperativeRepresentative)]
 public sealed class UsersController : ApiControllerBase
 {
-    [HttpPost("orchard-owners")]
+    [HttpPost("/api/orchard-owners")]
     [ProducesResponseType(typeof(CreateOrchardOwnerResponseDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
@@ -26,65 +28,113 @@ public sealed class UsersController : ApiControllerBase
         CancellationToken cancellationToken)
     {
         var result = await Sender.Send(command, cancellationToken);
-        var location = result.IsSuccess ? $"/api/users/{result.Value.Id}" : null;
+        var location = result.IsSuccess ? $"/api/orchard-owners/{result.Value.Id}" : null;
         return HandleCreatedResult(result, location);
     }
 
-    [HttpGet]
-    [ProducesResponseType(typeof(PaginatedList<UserDto>), StatusCodes.Status200OK)]
+    [HttpGet("/api/orchard-owners/{id:guid}")]
+    [ProducesResponseType(typeof(OrchardOwnerDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
-    public async Task<IActionResult> GetUsersAsync(
-        [FromQuery] GetUsersPagedQuery query,
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetOrchardOwnerByIdAsync(
+        [FromRoute] Guid id,
+        CancellationToken cancellationToken)
+    {
+        var result = await Sender.Send(new GetOrchardOwnerByIdQuery(id), cancellationToken);
+        return HandleResult(result);
+    }
+
+    [HttpGet("/api/orchard-owners")]
+    [ProducesResponseType(typeof(PaginatedList<OrchardOwnerDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> GetOrchardOwnersPagedAsync(
+        [FromQuery] GetOrchardOwnersPagedQuery query,
         CancellationToken cancellationToken)
     {
         var result = await Sender.Send(query, cancellationToken);
         return HandleResult(result);
     }
 
-    [HttpGet("{id:guid}")]
-    [ProducesResponseType(typeof(UserDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetUserByIdAsync(
-        [FromRoute] Guid id,
-        CancellationToken cancellationToken)
-    {
-        var result = await Sender.Send(new GetUserByIdQuery(id), cancellationToken);
-        return HandleResult(result);
-    }
-
-    [HttpPut("{id:guid}/status")]
+    [HttpPut("/api/orchard-owners/{id:guid}")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> UpdateStatusAsync(
+    public async Task<IActionResult> UpdateOrchardOwnerAsync(
         [FromRoute] Guid id,
-        [FromBody] UpdateUserStatusRequest request,
+        [FromBody] UpdateOrchardOwnerRequest request,
         CancellationToken cancellationToken)
     {
-        var result = await Sender.Send(new UpdateUserStatusCommand(id, request.IsActive), cancellationToken);
+        var command = new UpdateOrchardOwnerCommand(
+            id,
+            request.FullName,
+            request.PhoneNumber,
+            request.Email,
+            request.RowVersion ?? []);
+
+        var result = await Sender.Send(command, cancellationToken);
         return HandleResult(result);
     }
 
-    [HttpDelete("{id:guid}")]
+    [HttpPut("/api/orchard-owners/{id:guid}/status")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> DeleteUserAsync(
+    public async Task<IActionResult> ToggleOrchardOwnerStatusAsync(
         [FromRoute] Guid id,
+        [FromBody] ToggleOrchardOwnerStatusRequest request,
         CancellationToken cancellationToken)
     {
-        var result = await Sender.Send(new DeleteUserCommand(id), cancellationToken);
+        var command = new ToggleOrchardOwnerStatusCommand(
+            id,
+            request.IsActive,
+            request.Reason,
+            request.RowVersion ?? []);
+        var result = await Sender.Send(command, cancellationToken);
         return HandleResult(result);
     }
+
+    [HttpPost("/api/orchard-owners/{id:guid}/reset-access")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    [ProducesResponseType(typeof(ResetOrchardOwnerAccessResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ResetOrchardOwnerAccessAsync(
+        [FromRoute] Guid id,
+        [FromBody] ResetOrchardOwnerAccessRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await Sender.Send(new ResetOrchardOwnerAccessCommand(
+            id, request.IdentityVerified, request.Reason, request.RowVersion ?? []), cancellationToken);
+        return HandleResult(result);
+    }
+
+    [HttpPost("/api/orchard-owners/{id:guid}/unlock")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> UnlockOrchardOwnerAsync(
+        [FromRoute] Guid id,
+        [FromBody] UnlockOrchardOwnerRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await Sender.Send(new UnlockOrchardOwnerCommand(id, request.Reason), cancellationToken);
+        return HandleResult(result);
+    }
+
 }

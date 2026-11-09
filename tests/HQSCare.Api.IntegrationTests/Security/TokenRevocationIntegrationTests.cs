@@ -8,7 +8,15 @@ using System.Text.Json;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Features.Auth.DTOs;
+using HQSCare.Application.Features.Users.Commands.DeleteUser;
+using HQSCare.Application.Features.Users.Commands.UpdateUserStatus;
+using HQSCare.Application.Features.Users.DTOs;
+using HQSCare.Domain.Common;
 using HQSCare.Domain.Constants;
+using MediatR;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Http;
 using HQSCare.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -119,6 +127,44 @@ public class TokenRevocationIntegrationTests
         return handler.WriteToken(handler.CreateToken(tokenDescriptor));
     }
 
+    private async Task<string> GetOwnerRowVersionAsync(Guid targetUserId, string representativeToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/orchard-owners/{targetUserId}");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", representativeToken);
+        var response = await _client.SendAsync(request);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var owner = await response.Content.ReadFromJsonAsync<OrchardOwnerDto>(_jsonOptions);
+        Assert.That(owner, Is.Not.Null);
+        return owner!.RowVersion;
+    }
+
+    private async Task<Result> SendLegacyCommandAsRepresentativeAsync(
+        string accessToken,
+        IRequest<Result> command,
+        CancellationToken ct = default)
+    {
+        // Retired HTTP routes must stay closed; preserve legacy pipeline coverage with a validated JWT actor.
+        using var scope = _factory.Services.CreateScope();
+        var accessor = scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>();
+        var previousContext = accessor.HttpContext;
+        var context = new DefaultHttpContext { RequestServices = scope.ServiceProvider, RequestAborted = ct };
+        context.Request.Headers.Authorization = $"Bearer {accessToken}";
+        accessor.HttpContext = context;
+        try
+        {
+            var authentication = await context.AuthenticateAsync(JwtBearerDefaults.AuthenticationScheme);
+            Assert.That(authentication.Succeeded, Is.True, "The fixture actor must pass real JWT and revocation validation.");
+            Assert.That(authentication.Principal, Is.Not.Null);
+            context.User = authentication.Principal!;
+            Assert.That(context.User.IsInRole(Roles.CooperativeRepresentative), Is.True);
+            return await scope.ServiceProvider.GetRequiredService<ISender>().Send(command, ct);
+        }
+        finally
+        {
+            accessor.HttpContext = previousContext;
+        }
+    }
+
     [Test]
     public async Task DeactivateRevokesAccess_AC1()
     {
@@ -133,9 +179,10 @@ public class TokenRevocationIntegrationTests
 
         // 2. Admin deactivates account
         var adminToken = await _client.GetAdminTokenAsync(_factory);
-        using var deactRequest = new HttpRequestMessage(HttpMethod.Put, $"/api/users/{userId}/status");
+        var activeVersion = await GetOwnerRowVersionAsync(userId, adminToken);
+        using var deactRequest = new HttpRequestMessage(HttpMethod.Put, $"/api/orchard-owners/{userId}/status");
         deactRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
-        deactRequest.Content = JsonContent.Create(new { IsActive = false });
+        deactRequest.Content = JsonContent.Create(new { IsActive = false, Reason = "Suspend owner access", RowVersion = activeVersion });
         var deactResponse = await _client.SendAsync(deactRequest);
         Assert.That(deactResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
@@ -156,9 +203,10 @@ public class TokenRevocationIntegrationTests
         });
 
         // 5. Admin reactivates account
-        using var reactRequest = new HttpRequestMessage(HttpMethod.Put, $"/api/users/{userId}/status");
+        var inactiveVersion = await GetOwnerRowVersionAsync(userId, adminToken);
+        using var reactRequest = new HttpRequestMessage(HttpMethod.Put, $"/api/orchard-owners/{userId}/status");
         reactRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
-        reactRequest.Content = JsonContent.Create(new { IsActive = true });
+        reactRequest.Content = JsonContent.Create(new { IsActive = true, Reason = "Restore owner access", RowVersion = inactiveVersion });
         var reactResponse = await _client.SendAsync(reactRequest);
         Assert.That(reactResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
@@ -169,7 +217,7 @@ public class TokenRevocationIntegrationTests
         Assert.That(response3.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
 
         // 7. Login again with password -> 200, new token works
-        var loginResponse2 = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = password });
+        var loginResponse2 = await _client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = password });
         Assert.That(loginResponse2.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var auth2 = await loginResponse2.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
 
@@ -185,18 +233,38 @@ public class TokenRevocationIntegrationTests
         // 1. Create and login as Admin 2
         var (admin2Id, _, _, _, admin2Auth) = await _client.RegisterAndLoginUserAsync(_factory, role: Roles.CooperativeRepresentative);
 
-        // 2. Admin 1 deactivates Admin 2
+        // The legacy command still revokes representative access; its former public route stays retired.
         var admin1Token = await _client.GetAdminTokenAsync(_factory);
-        using var deactRequest = new HttpRequestMessage(HttpMethod.Put, $"/api/users/{admin2Id}/status");
-        deactRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", admin1Token);
-        deactRequest.Content = JsonContent.Create(new { IsActive = false });
-        var deactResponse = await _client.SendAsync(deactRequest);
-        Assert.That(deactResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var deactivation = await SendLegacyCommandAsRepresentativeAsync(
+            admin1Token, new UpdateUserStatusCommand(admin2Id, false));
+        Assert.That(deactivation.IsSuccess, Is.True);
 
-        // 3. Admin 2 attempts to reactivate self with old access token -> 401
-        using var selfReactRequest = new HttpRequestMessage(HttpMethod.Put, $"/api/users/{admin2Id}/status");
+        string rowVersion;
+        using (var verificationScope = _factory.Services.CreateScope())
+        {
+            var verificationDb = verificationScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var persisted = await verificationDb.Users.AsNoTracking().SingleAsync(user => user.Id == admin2Id);
+            Assert.That(persisted.IsActive, Is.False, "The command must commit through the real unit of work.");
+            rowVersion = Convert.ToBase64String(persisted.RowVersion);
+        }
+
+        using var accessRequest = new HttpRequestMessage(HttpMethod.Get, "/api/account/me");
+        accessRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", admin2Auth.AccessToken);
+        var accessResponse = await _client.SendAsync(accessRequest);
+        Assert.That(accessResponse.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+
+        var refreshResponse = await _client.PostAsJsonAsync("/api/auth/refresh-token", new { admin2Auth.RefreshToken });
+        var refreshProblem = await refreshResponse.Content.ReadFromJsonAsync<JsonDocument>();
+        Assert.Multiple(() =>
+        {
+            Assert.That(refreshResponse.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+            Assert.That(refreshProblem!.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo("Auth.InvalidRefreshToken"));
+        });
+
+        // Authentication must reject the old token before any current status endpoint can execute.
+        using var selfReactRequest = new HttpRequestMessage(HttpMethod.Put, $"/api/orchard-owners/{admin2Id}/status");
         selfReactRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", admin2Auth.AccessToken);
-        selfReactRequest.Content = JsonContent.Create(new { IsActive = true });
+        selfReactRequest.Content = JsonContent.Create(new { IsActive = true, Reason = "Attempt self-reactivation", RowVersion = rowVersion });
         var selfReactResponse = await _client.SendAsync(selfReactRequest);
         Assert.That(selfReactResponse.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
 
@@ -219,12 +287,33 @@ public class TokenRevocationIntegrationTests
         var response1 = await _client.SendAsync(request1);
         Assert.That(response1.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
-        // 2. Admin soft-deletes user
+        // Preserve handler/UoW/Redis coverage without reintroducing the retired DELETE route.
         var adminToken = await _client.GetAdminTokenAsync(_factory);
-        using var deleteRequest = new HttpRequestMessage(HttpMethod.Delete, $"/api/users/{userId}");
-        deleteRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
-        var deleteResponse = await _client.SendAsync(deleteRequest);
-        Assert.That(deleteResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var deletion = await SendLegacyCommandAsRepresentativeAsync(adminToken, new DeleteUserCommand(userId));
+        Assert.That(deletion.IsSuccess, Is.True);
+
+        using (var verificationScope = _factory.Services.CreateScope())
+        {
+            var db = verificationScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var deleted = await db.Users.IgnoreQueryFilters().AsNoTracking().SingleAsync(user => user.Id == userId);
+            var representativeId = new JwtSecurityTokenHandler().ReadJwtToken(adminToken).Subject;
+            Assert.Multiple(() =>
+            {
+                Assert.That(deleted.IsDeleted, Is.True);
+                Assert.That(deleted.IsActive, Is.False);
+                Assert.That(deleted.DeletedAt, Is.Not.Null);
+                Assert.That(deleted.DeletedBy, Is.EqualTo(Guid.Parse(representativeId)));
+            });
+            Assert.That(await db.Users.AsNoTracking().AnyAsync(user => user.Id == userId), Is.False);
+        }
+
+        var refreshResponse = await _client.PostAsJsonAsync("/api/auth/refresh-token", new { auth.RefreshToken });
+        var refreshProblem = await refreshResponse.Content.ReadFromJsonAsync<JsonDocument>();
+        Assert.Multiple(() =>
+        {
+            Assert.That(refreshResponse.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+            Assert.That(refreshProblem!.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo("Auth.InvalidRefreshToken"));
+        });
 
         // 3. Same access token calls /me -> 401
         using var request2 = new HttpRequestMessage(HttpMethod.Get, "/api/account/me");
@@ -240,7 +329,7 @@ public class TokenRevocationIntegrationTests
         var (_, username, email, oldPassword, authSession1) = await _client.RegisterAndLoginUserAsync(_factory);
 
         // 2. Login second time for Session 2
-        var login2Response = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = oldPassword });
+        var login2Response = await _client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = oldPassword });
         Assert.That(login2Response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var authSession2 = await login2Response.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
 
@@ -275,7 +364,7 @@ public class TokenRevocationIntegrationTests
         Assert.That(postRes2.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
 
         // 5. Login with new password works -> new token returns 200
-        var loginNewRes = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = newPassword });
+        var loginNewRes = await _client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = newPassword });
         Assert.That(loginNewRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var authNew = await loginNewRes.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
 
@@ -304,7 +393,7 @@ public class TokenRevocationIntegrationTests
 
         await TestAuthHelpers.SeedUserAsync(timeFactory, username, email, oldPassword, fullName: "Same Second User", phoneNumber: "0912345678");
 
-        var loginRes1 = await timeClient.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = oldPassword });
+        var loginRes1 = await timeClient.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = oldPassword });
         Assert.That(loginRes1.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var auth1 = await loginRes1.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
 
@@ -326,7 +415,7 @@ public class TokenRevocationIntegrationTests
         });
 
         // Act 3: Relogin with new password at T1
-        var loginRes2 = await timeClient.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = newPassword });
+        var loginRes2 = await timeClient.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = newPassword });
         Assert.That(loginRes2.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var auth2 = await loginRes2.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
 
@@ -366,7 +455,7 @@ public class TokenRevocationIntegrationTests
         // 1. Register user and login twice -> Session 1 and Session 2
         var (_, username, email, password, authSession1) = await _client.RegisterAndLoginUserAsync(_factory);
 
-        var login2Response = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = password });
+        var login2Response = await _client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = password });
         Assert.That(login2Response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var authSession2 = await login2Response.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
 
@@ -422,7 +511,7 @@ public class TokenRevocationIntegrationTests
         var password = "StrongPassword123!";
         await TestAuthHelpers.SeedUserAsync(customFactory, username, email, password, fullName: "Fail Closed User", phoneNumber: "0912345678");
 
-        var loginRes = await client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = password });
+        var loginRes = await client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = password });
         Assert.That(loginRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var auth = await loginRes.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
 
@@ -563,7 +652,7 @@ public class TokenRevocationIntegrationTests
         // 1. User registers and logs in twice (Session 1, Session 2)
         var (_, username, email, password, authSession1) = await _client.RegisterAndLoginUserAsync(_factory);
 
-        var login2Res = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = password });
+        var login2Res = await _client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = password });
         Assert.That(login2Res.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var authSession2 = await login2Res.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
 
@@ -617,7 +706,7 @@ public class TokenRevocationIntegrationTests
         // 1. User logs in twice (Session 1, Session 2)
         var (_, username, email, password, authSession1) = await _client.RegisterAndLoginUserAsync(_factory);
 
-        var login2Res = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = password });
+        var login2Res = await _client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = password });
         Assert.That(login2Res.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var authSession2 = await login2Res.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
 
@@ -723,7 +812,7 @@ public class TokenRevocationIntegrationTests
         await TestAuthHelpers.SeedUserAsync(timeFactory, username, email, password, fullName: "Claims Test User", phoneNumber: "0912345678");
 
         // Act: Login to receive access token
-        var loginRes = await timeClient.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = password });
+        var loginRes = await timeClient.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = password });
         Assert.That(loginRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var auth = await loginRes.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
         Assert.That(auth, Is.Not.Null);
@@ -786,43 +875,53 @@ public class TokenRevocationIntegrationTests
     }
 
     [Test]
-    public async Task UpdateUserStatus_WhenCannotDeactivateSelf_DoesNotRevokeAccessToken_Integration()
+    public async Task UpdateOwnerStatus_WhenRepresentativeTargetsSelf_DoesNotRevokeAccessToken_Integration()
     {
         // 1. Create and login as Admin
         var (adminId, _, _, _, adminAuth) = await _client.RegisterAndLoginUserAsync(_factory, role: Roles.CooperativeRepresentative);
 
-        // 2. Admin attempts to deactivate self -> 400 Bad Request (CannotDeactivateSelf)
-        using var statusReq = new HttpRequestMessage(HttpMethod.Put, $"/api/users/{adminId}/status");
+        byte[] rowVersion;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            rowVersion = await db.Users.Where(user => user.Id == adminId).Select(user => user.RowVersion).SingleAsync();
+        }
+
+        using var statusReq = new HttpRequestMessage(HttpMethod.Put, $"/api/orchard-owners/{adminId}/status");
         statusReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminAuth.AccessToken);
-        statusReq.Content = JsonContent.Create(new { IsActive = false });
+        statusReq.Content = JsonContent.Create(new { IsActive = false, Reason = "Attempt to suspend representative", RowVersion = rowVersion });
         var statusRes = await _client.SendAsync(statusReq);
-        Assert.That(statusRes.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(statusRes.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+        using var problem = await statusRes.Content.ReadFromJsonAsync<JsonDocument>();
+        Assert.That(problem!.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo("User.CannotModifyNonOrchardOwner"));
 
         // 3. Admin's access token must still be valid (RevokeAllAsync must NOT have been called)
         using var meReq = new HttpRequestMessage(HttpMethod.Get, "/api/account/me");
         meReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminAuth.AccessToken);
         var meRes = await _client.SendAsync(meReq);
         Assert.That(meRes.StatusCode, Is.EqualTo(HttpStatusCode.OK),
-            "CannotDeactivateSelf failure must NOT revoke access token on subsequent authenticated requests.");
+            "A rejected non-owner status change must not revoke the representative's access token.");
     }
 
     [Test]
-    public async Task DeleteUser_WhenCannotDeleteSelf_DoesNotRevokeAccessToken_Integration()
+    public async Task DeleteUser_WhenRetiredRouteTargetsSelf_DoesNotRevokeAccessToken_Integration()
     {
         // 1. Create and login as Admin
         var (adminId, _, _, _, adminAuth) = await _client.RegisterAndLoginUserAsync(_factory, role: Roles.CooperativeRepresentative);
 
-        // 2. Admin attempts to delete self -> 400 Bad Request (CannotDeleteSelf)
+        // The retired endpoint must not invoke the legacy delete handler.
         using var delReq = new HttpRequestMessage(HttpMethod.Delete, $"/api/users/{adminId}");
         delReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminAuth.AccessToken);
         var delRes = await _client.SendAsync(delReq);
-        Assert.That(delRes.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(delRes.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        using var problem = await delRes.Content.ReadFromJsonAsync<JsonDocument>();
+        Assert.That(problem!.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo("Common.EndpointNotFound"));
 
         // 3. Admin's access token must still be valid (RevokeAllAsync must NOT have been called)
         using var meReq = new HttpRequestMessage(HttpMethod.Get, "/api/account/me");
         meReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminAuth.AccessToken);
         var meRes = await _client.SendAsync(meReq);
         Assert.That(meRes.StatusCode, Is.EqualTo(HttpStatusCode.OK),
-            "CannotDeleteSelf failure must NOT revoke access token on subsequent authenticated requests.");
+            "A retired delete route must not revoke access tokens on subsequent authenticated requests.");
     }
 }

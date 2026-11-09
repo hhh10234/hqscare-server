@@ -5,6 +5,7 @@ using HQSCare.Application.Features.Users.Commands.DeleteUser;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Errors;
+using HQSCare.Domain.Events;
 using HQSCare.Domain.Repositories;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
@@ -17,6 +18,7 @@ public class AccountCommandTests
 {
     private FakeUserRepository _userRepository;
     private FakePasswordHasher _passwordHasher;
+    private FakeChangeHistoryRepository _changeHistoryRepository;
     private FakeTimeProvider _timeProvider;
     private FakeTokenRevocationService _tokenRevocationService;
     private DateTimeOffset _now;
@@ -28,6 +30,7 @@ public class AccountCommandTests
         _timeProvider = new FakeTimeProvider(_now);
         _userRepository = new FakeUserRepository();
         _passwordHasher = new FakePasswordHasher();
+        _changeHistoryRepository = new FakeChangeHistoryRepository();
         _tokenRevocationService = new FakeTokenRevocationService();
     }
 
@@ -41,6 +44,7 @@ public class AccountCommandTests
         provider.Register<ICurrentUser>(currentUser);
         provider.Register<IUserRepository>(_userRepository);
         provider.Register<IPasswordHasher>(_passwordHasher);
+        provider.Register<IChangeHistoryRepository>(_changeHistoryRepository);
         provider.Register<TimeProvider>(_timeProvider);
         provider.Register<ITokenRevocationService>(_tokenRevocationService);
         provider.Register<IClientIpProvider>(ipProvider ?? new FakeClientIpProvider("10.0.0.10"));
@@ -137,6 +141,8 @@ public class AccountCommandTests
             Assert.That(result.IsSuccess, Is.True);
             Assert.That(user.PasswordHash, Is.EqualTo("hashed_NewPassword123!"));
             Assert.That(activeToken.IsRevoked, Is.True); // Revoked all existing sessions
+            Assert.That(user.DomainEvents, Has.Count.EqualTo(1));
+            Assert.That(user.DomainEvents[0], Is.TypeOf<UserPasswordChangedDomainEvent>());
         });
     }
 

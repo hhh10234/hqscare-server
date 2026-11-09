@@ -45,7 +45,7 @@ public class CreateOrchardOwnerCommandValidatorTests
             username!,
             "valid@hqscare.com",
             "Valid Full Name",
-            null,
+            "0912345678",
             "ValidPassword123!",
             Guid.NewGuid());
 
@@ -65,7 +65,7 @@ public class CreateOrchardOwnerCommandValidatorTests
             username,
             "valid@hqscare.com",
             "Valid Full Name",
-            null,
+            "0912345678",
             "ValidPassword123!",
             Guid.NewGuid());
 
@@ -86,7 +86,7 @@ public class CreateOrchardOwnerCommandValidatorTests
             longUsername,
             "valid@hqscare.com",
             "Valid Full Name",
-            null,
+            "0912345678",
             "ValidPassword123!",
             Guid.NewGuid());
 
@@ -108,7 +108,7 @@ public class CreateOrchardOwnerCommandValidatorTests
             username,
             "valid@hqscare.com",
             "Valid Full Name",
-            null,
+            "0912345678",
             "ValidPassword123!",
             Guid.NewGuid());
 
@@ -130,7 +130,7 @@ public class CreateOrchardOwnerCommandValidatorTests
             "valid_user",
             email!,
             "Valid Full Name",
-            null,
+            "0912345678",
             "ValidPassword123!",
             Guid.NewGuid());
 
@@ -151,7 +151,7 @@ public class CreateOrchardOwnerCommandValidatorTests
             "valid_user",
             email,
             "Valid Full Name",
-            null,
+            "0912345678",
             "ValidPassword123!",
             Guid.NewGuid());
 
@@ -173,7 +173,7 @@ public class CreateOrchardOwnerCommandValidatorTests
             "valid_user",
             "valid@hqscare.com",
             fullName!,
-            null,
+            "0912345678",
             "ValidPassword123!",
             Guid.NewGuid());
 
@@ -193,7 +193,7 @@ public class CreateOrchardOwnerCommandValidatorTests
             "valid_user",
             "valid@hqscare.com",
             "Valid Full Name",
-            null,
+            "0912345678",
             "ValidPassword123!",
             Guid.Empty);
 
@@ -203,5 +203,98 @@ public class CreateOrchardOwnerCommandValidatorTests
         // Assert
         result.ShouldHaveValidationErrorFor(x => x.OrchardId)
             .WithErrorCode(UserValidationCodes.OrchardIdRequired);
+    }
+
+    [Test]
+    public void Validate_WhenInputsHaveSurroundingWhitespace_NormalizesAndPassesValidation()
+    {
+        // Arrange: inputs with leading/trailing spaces and uppercase email/username
+        var command = new CreateOrchardOwnerCommand(
+            "   Valid_User.01   ",
+            "   VALID.EMAIL@HQSCARE.COM   ",
+            "   Valid Full Name   ",
+            "   0912345678   ",
+            "ValidPassword123!",
+            Guid.NewGuid());
+
+        // Act
+        var result = _validator.TestValidate(command);
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            result.ShouldNotHaveAnyValidationErrors();
+            Assert.That(command.Username, Is.EqualTo("valid_user.01"));
+            Assert.That(command.Email, Is.EqualTo("valid.email@hqscare.com"));
+            Assert.That(command.FullName, Is.EqualTo("Valid Full Name"));
+            Assert.That(command.PhoneNumber, Is.EqualTo("0912345678"));
+        });
+    }
+
+    [Test]
+    public void Validate_WhenPasswordHasWhitespace_PreservesRawPasswordWithoutTrimming()
+    {
+        // Arrange: password with leading and trailing spaces MUST be preserved verbatim
+        const string rawPassword = "  ValidPassword123!  ";
+        var command = new CreateOrchardOwnerCommand(
+            "valid_user",
+            "valid@hqscare.com",
+            "Valid Full Name",
+            "0912345678",
+            rawPassword,
+            Guid.NewGuid());
+
+        // Act
+        var result = _validator.TestValidate(command);
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            result.ShouldNotHaveAnyValidationErrors();
+            Assert.That(command.InitialPassword, Is.EqualTo(rawPassword));
+        });
+    }
+
+    [TestCase(null)]
+    [TestCase("")]
+    [TestCase("   ")]
+    public void Validate_WhenPhoneNumberWhitespaceOrNull_ShouldHavePhoneNumberRequired(string? phoneNumber)
+    {
+        // Arrange
+        var command = new CreateOrchardOwnerCommand(
+            "valid_user",
+            "valid@hqscare.com",
+            "Valid Full Name",
+            phoneNumber!,
+            "ValidPassword123!",
+            Guid.NewGuid());
+
+        // Act
+        var result = _validator.TestValidate(command);
+
+        // Assert
+        result.ShouldHaveValidationErrorFor(x => x.PhoneNumber)
+            .WithErrorCode(UserValidationCodes.PhoneNumberRequired);
+    }
+
+    [TestCase(null)]
+    [TestCase("")]
+    public void Validate_WhenPasswordNullOrEmpty_ShouldHavePasswordRequired(string? password)
+    {
+        // Arrange
+        var command = new CreateOrchardOwnerCommand(
+            "valid_user",
+            "valid@hqscare.com",
+            "Valid Full Name",
+            "0912345678",
+            password!,
+            Guid.NewGuid());
+
+        // Act
+        var result = _validator.TestValidate(command);
+
+        // Assert
+        result.ShouldHaveValidationErrorFor(x => x.InitialPassword)
+            .WithErrorCode(UserValidationCodes.PasswordRequired);
     }
 }

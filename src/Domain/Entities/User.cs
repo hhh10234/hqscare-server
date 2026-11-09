@@ -1,5 +1,6 @@
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Constants;
+using HQSCare.Domain.Errors;
 
 namespace HQSCare.Domain.Entities;
 
@@ -49,6 +50,14 @@ public sealed class User : BaseAuditableEntity, ISoftDeletable
 
     public string Role { get; private set; } = Roles.OrchardOwner;
 
+    public bool MustChangePassword { get; private set; }
+
+    public bool HasTemporaryPassword { get; private set; }
+
+    public bool TemporaryPasswordConsumed { get; private set; }
+
+    public Guid? LastAuthenticatedSessionId { get; private set; }
+
     public bool IsActive { get; private set; }
 
     public bool IsDeleted { get; private set; }
@@ -92,9 +101,46 @@ public sealed class User : BaseAuditableEntity, ISoftDeletable
         PhoneNumber = NormalizePhoneNumber(phoneNumber);
     }
 
+    public void UpdateDetails(string fullName, string email, string? phoneNumber)
+    {
+        FullName = fullName.Trim();
+        Email = NormalizeEmail(email);
+        PhoneNumber = NormalizePhoneNumber(phoneNumber);
+    }
+
+    public void RequirePasswordChange()
+    {
+        MustChangePassword = true;
+    }
+
+    public void SetTemporaryPassword(string passwordHash, DateTimeOffset utcNow)
+    {
+        PasswordHash = passwordHash;
+        MustChangePassword = true;
+        HasTemporaryPassword = true;
+        TemporaryPasswordConsumed = false;
+        RevokeAllRefreshTokens(utcNow);
+    }
+
+    public Result RegisterSuccessfulLogin(Guid sessionId)
+    {
+        if (HasTemporaryPassword && TemporaryPasswordConsumed)
+        {
+            return Result.Failure(UserErrors.InvalidCredentials);
+        }
+
+        TemporaryPasswordConsumed = HasTemporaryPassword;
+        // Updating the user row serializes login against password resets and deactivation.
+        LastAuthenticatedSessionId = sessionId;
+        return Result.Success();
+    }
+
     public void ChangePassword(string newPasswordHash, DateTimeOffset utcNow)
     {
         PasswordHash = newPasswordHash;
+        MustChangePassword = false;
+        HasTemporaryPassword = false;
+        TemporaryPasswordConsumed = false;
         RevokeAllRefreshTokens(utcNow);
     }
 

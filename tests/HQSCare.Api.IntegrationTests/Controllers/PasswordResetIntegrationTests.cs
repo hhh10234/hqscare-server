@@ -9,6 +9,7 @@ using System.Text.Json;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Api.RateLimiting;
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Common.Security;
 using HQSCare.Application.Features.Auth.DTOs;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Constants;
@@ -61,6 +62,14 @@ public class PasswordResetIntegrationTests
     public void OneTimeTearDown()
     {
         _factory.Dispose();
+    }
+
+    private async Task<string> GetBoundCodeHashAsync(string email, string code)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var user = await db.Users.AsNoTracking().SingleAsync(u => u.Email == email);
+        return PasswordResetCodeBinding.Hash(user.Id, user.RowVersion, code);
     }
 
     [Test]
@@ -273,7 +282,7 @@ public class PasswordResetIntegrationTests
 
         // 2. Directly seed active code in Redis using RedisPasswordResetCodeService
         const string validCode = "789123";
-        var codeHash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(validCode)));
+        var codeHash = await GetBoundCodeHashAsync(email, validCode);
         var normalizedEmail = User.NormalizeEmail(email);
 
         using (var scope = _factory.Services.CreateScope())
@@ -307,11 +316,11 @@ public class PasswordResetIntegrationTests
 
         // 5. Verify old password cannot log in
         _client.DefaultRequestHeaders.Authorization = null;
-        var oldLoginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = oldPassword });
+        var oldLoginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = oldPassword });
         Assert.That(oldLoginResponse.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
 
         // 6. Verify new password logs in successfully
-        var newLoginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = newPassword });
+        var newLoginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = newPassword });
         Assert.That(newLoginResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
         var newAuth = await newLoginResponse.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
@@ -330,7 +339,7 @@ public class PasswordResetIntegrationTests
         await TestAuthHelpers.SeedUserAsync(_factory, username, email, password, role: Roles.OrchardOwner);
 
         const string validCode = "654321";
-        var codeHash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(validCode)));
+        var codeHash = await GetBoundCodeHashAsync(email, validCode);
         var normalizedEmail = User.NormalizeEmail(email);
 
         using (var scope = _factory.Services.CreateScope())
@@ -427,11 +436,11 @@ public class PasswordResetIntegrationTests
 
         // 6. Old password fails
         _client.DefaultRequestHeaders.Authorization = null;
-        var oldLogin = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = oldPassword });
+        var oldLogin = await _client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = oldPassword });
         Assert.That(oldLogin.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
 
         // 7. New password succeeds
-        var newLogin = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = newPassword });
+        var newLogin = await _client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = newPassword });
         Assert.That(newLogin.StatusCode, Is.EqualTo(HttpStatusCode.OK));
     }
 
@@ -747,7 +756,7 @@ public class PasswordResetIntegrationTests
         // Simulate that generation 1 was activated in Redis during attempt 1
         var normalizedEmail = User.NormalizeEmail(email);
         const string code = "333444";
-        var codeHash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(code)));
+        var codeHash = await GetBoundCodeHashAsync(email, code);
 
         using (var scope = _factory.Services.CreateScope())
         {
@@ -805,7 +814,7 @@ public class PasswordResetIntegrationTests
 
         var normalizedEmail = User.NormalizeEmail(email);
         const string code = "555666";
-        var codeHash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(code)));
+        var codeHash = await GetBoundCodeHashAsync(email, code);
 
         using (var scope = _factory.Services.CreateScope())
         {
@@ -1464,7 +1473,7 @@ public class PasswordResetIntegrationTests
         _factory.FakeSmtpSender.Reset();
 
         // Login to get access & refresh token for ChangePassword
-        var loginResp = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = "OldPassword123!" });
+        var loginResp = await _client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = "OldPassword123!" });
         Assert.That(loginResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var authData = (await loginResp.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions))!;
 
@@ -1527,12 +1536,12 @@ public class PasswordResetIntegrationTests
         Assert.That(refreshResp.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
 
         // Assert: Old password cannot login
-        var oldLoginResp = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = "OldPassword123!" });
+        var oldLoginResp = await _client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = "OldPassword123!" });
         Assert.That(oldLoginResp.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
 
         // Assert: Winning new password can login
         var winningPassword = confirmResp.StatusCode == HttpStatusCode.OK ? "ResetNewPassword123!" : "ChangeNewPassword123!";
-        var newLoginResp = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = winningPassword });
+        var newLoginResp = await _client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = winningPassword });
         Assert.That(newLoginResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
     }
 
@@ -1892,7 +1901,7 @@ public class PasswordResetIntegrationTests
         using (var redisScope = _factory.Services.CreateScope())
         {
             var codeService = redisScope.ServiceProvider.GetRequiredService<IPasswordResetCodeService>();
-            var codeHash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(code)));
+            var codeHash = await GetBoundCodeHashAsync(email, code);
             await codeService.SetPendingCodeAsync(email, 1, 1, codeHash, CancellationToken.None);
             await codeService.ActivateCodeAsync(email, 1, 1, CancellationToken.None);
         }

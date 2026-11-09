@@ -49,7 +49,53 @@ internal sealed class ProblemDetailsAuthorizationMiddlewareResultHandler(
             return;
         }
 
+        var authUser = context.RequestServices.GetRequiredService<ICurrentUser>();
+        if (authUser.IdOrNull.HasValue)
+        {
+            var passwordChangeGateService = context.RequestServices.GetRequiredService<IPasswordChangeGateService>();
+            var mustChange = await passwordChangeGateService.MustChangePasswordAsync(authUser.Id, context.RequestAborted);
+            if (mustChange && !IsAllowedDuringPasswordChangeGate(context))
+            {
+                var userId = authUser.Id;
+                var path = context.Request.Path.Value ?? string.Empty;
+                var clientIp = ClientIpFormatter.Format(context.Connection.RemoteIpAddress);
+
+                SecurityLogMessages.AccessDenied(logger, userId, path, clientIp);
+
+                await WriteProblemDetailsAsync(
+                    context,
+                    StatusCodes.Status403Forbidden,
+                    "Forbidden",
+                    "Password change is required before accessing other resources.",
+                    ApiErrorCodes.Forbidden);
+                return;
+            }
+        }
+
         await _defaultHandler.HandleAsync(next, context, policy, authorizeResult);
+    }
+
+    private static bool IsAllowedDuringPasswordChangeGate(HttpContext context)
+    {
+        var path = context.Request.Path.Value?.TrimEnd('/') ?? string.Empty;
+        var method = context.Request.Method;
+
+        if (HttpMethods.IsGet(method) && string.Equals(path, "/api/account/me", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (HttpMethods.IsPost(method))
+        {
+            if (string.Equals(path, "/api/account/change-password", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(path, "/api/auth/logout", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(path, "/api/auth/refresh-token", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static async Task WriteProblemDetailsAsync(

@@ -13,6 +13,26 @@ internal sealed class SmtpEmailSender(
     ILogger<SmtpEmailSender> logger)
     : ISmtpEmailSender
 {
+    public async Task SendRecoveryEmailChangeEmailAsync(string toEmail, string code, CancellationToken ct = default)
+    {
+        var settings = options.Value;
+        using var client = new SmtpClient(settings.Host, settings.Port) { EnableSsl = settings.EnableSsl };
+        if (!string.IsNullOrWhiteSpace(settings.UserName) && !string.IsNullOrWhiteSpace(settings.Password))
+        {
+            client.Credentials = new NetworkCredential(settings.UserName, settings.Password);
+        }
+
+        using var message = new MailMessage
+        {
+            From = new MailAddress(settings.SenderEmail, settings.SenderName),
+            Subject = "HQSCare Recovery Email Change Verification",
+            Body = $"Your recovery email change verification code is {code}. It expires in 10 minutes. If you did not request this change, ignore this email.",
+            IsBodyHtml = false
+        };
+        message.To.Add(toEmail);
+        await client.SendMailAsync(message, ct);
+    }
+
     public async Task SendPasswordResetEmailAsync(string toEmail, string code, CancellationToken ct = default)
     {
         var settings = options.Value;

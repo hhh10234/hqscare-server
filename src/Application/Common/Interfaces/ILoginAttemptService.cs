@@ -9,4 +9,6 @@ public interface ILoginAttemptService
     Task<LoginFailureResult> RecordFailureAsync(string normalizedUsername, CancellationToken ct = default);
 
     Task ResetAsync(string normalizedUsername, CancellationToken ct = default);
+
+    Task<bool> TryUnlockAsync(string normalizedUsername, CancellationToken ct = default);
 }

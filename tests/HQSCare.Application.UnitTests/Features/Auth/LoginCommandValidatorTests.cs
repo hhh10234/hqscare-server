@@ -41,8 +41,8 @@ public class LoginCommandValidatorTests
         var result = _validator.TestValidate(command);
 
         // Assert
-        result.ShouldHaveValidationErrorFor(x => x.Username)
-            .WithErrorCode(UserValidationCodes.UsernameRequired);
+        result.ShouldHaveValidationErrorFor(x => x.Identifier)
+            .WithErrorCode(UserValidationCodes.IdentifierRequired);
     }
 
     [TestCase("ab")]
@@ -55,8 +55,8 @@ public class LoginCommandValidatorTests
         var result = _validator.TestValidate(command);
 
         // Assert
-        result.ShouldHaveValidationErrorFor(x => x.Username)
-            .WithErrorCode(UserValidationCodes.UsernameTooShort);
+        result.ShouldHaveValidationErrorFor(x => x.Identifier)
+            .WithErrorCode(UserValidationCodes.IdentifierTooShort);
     }
 
     [Test]
@@ -70,12 +70,12 @@ public class LoginCommandValidatorTests
         var result = _validator.TestValidate(command);
 
         // Assert
-        result.ShouldHaveValidationErrorFor(x => x.Username)
-            .WithErrorCode(UserValidationCodes.UsernameTooLong);
+        result.ShouldHaveValidationErrorFor(x => x.Identifier)
+            .WithErrorCode(UserValidationCodes.IdentifierTooLong);
     }
 
     [TestCase("user name")]
-    [TestCase("user@name")]
+    [TestCase("user@")]
     public void Validate_WhenUsernameInvalidFormat_ShouldHaveUsernameInvalidFormat(string username)
     {
         // Arrange
@@ -85,8 +85,8 @@ public class LoginCommandValidatorTests
         var result = _validator.TestValidate(command);
 
         // Assert
-        result.ShouldHaveValidationErrorFor(x => x.Username)
-            .WithErrorCode(UserValidationCodes.UsernameInvalidFormat);
+        result.ShouldHaveValidationErrorFor(x => x.Identifier)
+            .WithErrorCode(UserValidationCodes.IdentifierInvalidFormat);
     }
 
     [TestCase(null)]

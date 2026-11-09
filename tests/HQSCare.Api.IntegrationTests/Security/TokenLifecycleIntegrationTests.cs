@@ -71,7 +71,7 @@ public class TokenLifecycleIntegrationTests
         }
 
         // Act: User logs in -> triggers inline cleanup of expired tokens
-        var loginRes = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = password });
+        var loginRes = await _client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = password });
         Assert.That(loginRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
         // Assert: Expired token was purged from DB; revoked non-expired token was retained
@@ -107,7 +107,7 @@ public class TokenLifecycleIntegrationTests
         var password = "StrongPassword123!";
         await TestAuthHelpers.SeedUserAsync(_factory, username, email, password, fullName: "Lifecycle Test User");
 
-        var loginRes = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = password });
+        var loginRes = await _client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = password });
         Assert.That(loginRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var authData = await loginRes.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
         var rawActive = authData!.RefreshToken;
@@ -181,7 +181,7 @@ public class TokenLifecycleIntegrationTests
         await TestAuthHelpers.SeedUserAsync(timeFactory, username, email, password, fullName: "Lifecycle Test User");
 
         // Act 1: Login at T0
-        var loginRes = await timeClient.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = password });
+        var loginRes = await timeClient.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = password });
         Assert.That(loginRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var loginAuth = await loginRes.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
         Assert.That(loginAuth, Is.Not.Null);

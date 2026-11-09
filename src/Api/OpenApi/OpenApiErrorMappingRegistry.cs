@@ -1582,6 +1582,8 @@ public sealed class OpenApiErrorMappingRegistry
                     StatusCodes.Status400BadRequest,
                     ErrorPayloadLocation.ValidationErrorItem,
                     PlantValidationCodes.IdRequired,
+                    PlantValidationCodes.RowVersionRequired,
+                    PlantValidationCodes.RowVersionInvalidFormat,
                     PlantValidationCodes.NewStatusRequired,
                     PlantValidationCodes.NewStatusInvalidValue,
                     PlantValidationCodes.EffectiveDateRequired,
@@ -1637,6 +1639,9 @@ public sealed class OpenApiErrorMappingRegistry
                     StatusCodes.Status400BadRequest,
                     ErrorPayloadLocation.ValidationErrorItem,
                     PlantValidationCodes.PlantPositionIdRequired,
+                    PlantValidationCodes.RowVersionRequired,
+                    PlantValidationCodes.RowVersionInvalidFormat,
+                    PlantValidationCodes.RowVersionNotAllowed,
                     PlantValidationCodes.VarietyIdRequired,
                     PlantValidationCodes.PlantingDateRequired,
                     PlantValidationCodes.ReasonTooLong,
@@ -1696,6 +1701,70 @@ public sealed class OpenApiErrorMappingRegistry
                     MemberOrchardErrors.OrchardInactive.Code,
                     ErrorPayloadLocation.ErrorCode,
                     "The orchard owning the position is inactive.");
+            });
+
+        // 20b. Plants_UpdateInformation (UC-038)
+        ForAction<PlantsController>(
+            nameof(PlantsController.UpdateInformationAsync),
+            expectedOperationId: "Plants_UpdateInformation",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    PlantValidationCodes.IdRequired,
+                    PlantValidationCodes.RowVersionRequired,
+                    PlantValidationCodes.RowVersionInvalidFormat,
+                    PlantValidationCodes.VarietyIdRequired,
+                    PlantValidationCodes.PlantingDateRequired,
+                    RegisterPlantsValidationCodes.PlantingDateInFuture,
+                    RegisterPlantsValidationCodes.NotesTooLong);
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest,
+                    PlantErrors.PlantingDateInFuture.Code,
+                    ErrorPayloadLocation.Both,
+                    "The planting date is after today in Vietnam time (UTC+7).");
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest,
+                    PlantErrors.StatusEffectiveDateBeforePlantingDate.Code,
+                    ErrorPayloadLocation.Both,
+                    "The effective date is earlier than the planting date.");
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest,
+                    PlantErrors.ReplacementPlantingDateBeforeOldPlantEffectiveDate.Code,
+                    ErrorPayloadLocation.Both,
+                    "The new planting date is earlier than the date the predecessor plant ended.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    PlantErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The plant does not exist or does not belong to the authenticated owner's orchard.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    VarietyErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The specified variety does not exist.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    PlantErrors.CannotChangeTerminalPlant.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Terminal plant information cannot be updated.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    VarietyErrors.Inactive.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The specified variety is inactive.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    MemberOrchardErrors.OrchardInactive.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The orchard owning the plant is inactive.");
             });
 
         // 21. OrchardMap_GetMap (UC-041)
@@ -1948,6 +2017,143 @@ public sealed class OpenApiErrorMappingRegistry
                     CropSeasonErrors.NotFoundCode,
                     ErrorPayloadLocation.ErrorCode,
                     "The requested crop season does not exist.");
+            });
+
+        // CropSeasons_Create (UC-047)
+        ForAction<CropSeasonsController>(
+            nameof(CropSeasonsController.CreateAsync),
+            expectedOperationId: "CropSeasons_Create",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-unique-constraint");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    CropSeasonValidationCodes.MemberOrchardIdRequired,
+                    CropSeasonValidationCodes.ZoneIdRequired,
+                    CropSeasonValidationCodes.VarietyIdRequired,
+                    CropSeasonValidationCodes.CurrentLifecycleStageIdRequired,
+                    CropSeasonValidationCodes.BaselineLifecycleIdRequired,
+                    CropSeasonValidationCodes.InitialSeasonalStageIdRequired,
+                    CropSeasonValidationCodes.StartDateRequired,
+                    CropSeasonValidationCodes.SeasonNameRequired,
+                    CropSeasonValidationCodes.SeasonNameTooLong);
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ErrorCode,
+                    CropSeasonErrors.NoActivePlantsInZone.Code,
+                    CropSeasonErrors.InitialSeasonalStageMismatch.Code,
+                    CropSeasonErrors.InvalidDates.Code,
+                    CropSeasonErrors.CrossOrchardExpense.Code,
+                    CropSeasonErrors.SeasonNameRequired.Code,
+                    CropSeasonErrors.VarietyMismatch.Code,
+                    CropSeasonErrors.LifecycleStageNotFound.Code);
+                mapping.AddOperationErrors(
+                    StatusCodes.Status404NotFound,
+                    ErrorPayloadLocation.ErrorCode,
+                    MemberOrchardErrors.NotFoundCode,
+                    ZoneErrors.NotFoundCode,
+                    VarietyErrors.NotFoundCode,
+                    VarietyLifecycleErrors.NotFoundCode);
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    CropSeasonErrors.ActiveSeasonAlreadyExists.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "An active crop season already exists for this zone and variety.");
+            });
+
+        // CropSeasons_ApplyCarePlan (UC-048)
+        ForAction<CropSeasonsController>(
+            nameof(CropSeasonsController.ApplyCarePlanAsync),
+            expectedOperationId: "CropSeasons_ApplyCarePlan",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-uow-unique-constraint");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    CropSeasonValidationCodes.IdRequired,
+                    CropSeasonValidationCodes.RowVersionRequired,
+                    CropSeasonValidationCodes.RowVersionInvalidFormat);
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ErrorCode,
+                    CropSeasonErrors.SeasonNotActive.Code,
+                    CropSeasonErrors.LifecycleStageNotFound.Code,
+                    VarietyLifecycleErrors.SeasonalStagesRequired.Code,
+                    CropSeasonErrors.InitialSeasonalStageMismatch.Code,
+                    CropSeasonErrors.OneTimeExpectedDateRequired.Code,
+                    CropSeasonErrors.InvalidDates.Code,
+                    CropSeasonErrors.InvalidCareActionInOneTimeDates.Code,
+                    CropSeasonErrors.InvalidSeasonalStageInExpectedReviewDates.Code);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    CropSeasonErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The requested crop season was not found or does not belong to the orchard.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    VarietyLifecycleErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The requested baseline variety lifecycle was not found.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    CropSeasonErrors.CarePlanAlreadyApplied.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Seasonal care plan has already been applied to this crop season.");
+            });
+
+        // CropSeasons_GetById
+        ForAction<CropSeasonsController>(
+            nameof(CropSeasonsController.GetByIdAsync),
+            expectedOperationId: "CropSeasons_GetById",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    CropSeasonErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The requested crop season was not found or does not belong to the orchard.");
+            });
+
+        // CropSeasons_GetPaged
+        ForAction<CropSeasonsController>(
+            nameof(CropSeasonsController.GetPagedAsync),
+            expectedOperationId: "CropSeasons_GetPaged",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-query");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    CropSeasonValidationCodes.MemberOrchardIdRequired,
+                    CropSeasonValidationCodes.ZoneIdRequired,
+                    CropSeasonValidationCodes.VarietyIdRequired,
+                    CropSeasonValidationCodes.StatusInvalidValue,
+                    CommonValidationCodes.PageNumberOutOfRange,
+                    CommonValidationCodes.PageSizeOutOfRange);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    MemberOrchardErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The requested member orchard was not found or does not belong to the current user.");
             });
         // 22. PlantingRows_GetRows
         ForAction<PlantingRowsController>(
@@ -2438,7 +2644,73 @@ public sealed class OpenApiErrorMappingRegistry
                     "The requested operation exceeds the resource budget limit.");
             });
 
-        // 31. Plants_RegisterPlants (UC-037)
+        // 31. OrchardMap_Search (UC-042)
+        ForAction<OrchardMapController>(
+            nameof(OrchardMapController.SearchAsync),
+            expectedOperationId: "OrchardMap_Search",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-query");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    OrchardMapValidationCodes.SearchTermRequired,
+                    CommonValidationCodes.SearchTermTooLong,
+                    OrchardMapValidationCodes.LifecycleStatusesInvalidValue,
+                    OrchardMapValidationCodes.ObjectTypesInvalidValue);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    MemberOrchardErrors.NotFoundForOwner.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The authenticated Orchard Owner has no member orchard assigned.");
+            });
+
+        // 32. Plants_GetById (UC-043)
+        ForAction<PlantsController>(
+            nameof(PlantsController.GetByIdAsync),
+            expectedOperationId: "Plants_GetById",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest,
+                    PlantValidationCodes.IdRequired,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    "Plant ID route parameter is empty (Guid.Empty).");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    PlantErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The plant does not exist or does not belong to the authenticated owner's orchard.");
+            });
+
+        // 33. Plants_GetPositionHistory (UC-043)
+        ForAction<PlantsController>(
+            nameof(PlantsController.GetPositionHistoryAsync),
+            expectedOperationId: "Plants_GetPositionHistory",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest,
+                    PlantValidationCodes.PlantPositionIdRequired,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    "Plant position ID route parameter is empty (Guid.Empty).");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    PlantPositionErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The plant position does not exist or does not belong to the authenticated owner's orchard.");
+            });
+
+        // Plants_RegisterPlants (UC-037)
         ForAction<PlantsController>(
             nameof(PlantsController.RegisterPlantsAsync),
             expectedOperationId: "Plants_RegisterPlants",
@@ -2499,6 +2771,255 @@ public sealed class OpenApiErrorMappingRegistry
                     PlantErrors.OccupiedPositionsConfirmationRequiredCode,
                     PlantErrors.StaleConfirmationSnapshotCode,
                     PlantErrors.ActivePlantAlreadyExistsAtPositionCode);
+            });
+
+        // VarietyLifecycles_Create (UC-045)
+        ForAction<VarietyLifecyclesController>(
+            nameof(VarietyLifecyclesController.CreateAsync),
+            expectedOperationId: "VarietyLifecycles_Create",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-unique-constraint");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    VarietyLifecycleValidationCodes.VarietyIdRequired,
+                    VarietyLifecycleValidationCodes.EffectiveDateRequired,
+                    VarietyLifecycleValidationCodes.StagesRequired,
+                    VarietyLifecycleValidationCodes.StagesElementRequired,
+                    VarietyLifecycleValidationCodes.StageOrderInvalid,
+                    VarietyLifecycleValidationCodes.StageOrderDuplicate,
+                    VarietyLifecycleValidationCodes.StageNameRequired,
+                    VarietyLifecycleValidationCodes.StageNameTooLong,
+                    VarietyLifecycleValidationCodes.SeasonalStagesNotNull,
+                    VarietyLifecycleValidationCodes.SeasonalStagesRequired,
+                    VarietyLifecycleValidationCodes.SeasonalStagesElementRequired,
+                    VarietyLifecycleValidationCodes.SeasonalStageOrderInvalid,
+                    VarietyLifecycleValidationCodes.SeasonalStageOrderDuplicate,
+                    VarietyLifecycleValidationCodes.SeasonalStageNameRequired,
+                    VarietyLifecycleValidationCodes.SeasonalStageNameTooLong,
+                    VarietyLifecycleValidationCodes.CareActionsNotNull,
+                    VarietyLifecycleValidationCodes.CareActionsElementRequired,
+                    VarietyLifecycleValidationCodes.CareTypeRequired,
+                    VarietyLifecycleValidationCodes.CareTypeTooLong,
+                    VarietyLifecycleValidationCodes.RecurrenceInvalid,
+                    VarietyLifecycleValidationCodes.RecurringRuleInvalid,
+                    VarietyLifecycleValidationCodes.OneTimeRuleInvalid,
+                    VarietyLifecycleValidationCodes.DefaultQuantityInvalid,
+                    VarietyLifecycleValidationCodes.DefaultQuantityScalePrecision,
+                    VarietyLifecycleValidationCodes.DefaultInventoryItemIdInvalid);
+                mapping.AddOperationErrors(
+                    StatusCodes.Status404NotFound, ErrorPayloadLocation.ErrorCode,
+                    MemberOrchardErrors.NotFoundCode,
+                    VarietyErrors.NotFoundCode,
+                    InventoryItemErrors.NotFoundCode);
+                mapping.AddOperationErrors(
+                    StatusCodes.Status409Conflict, ErrorPayloadLocation.ErrorCode,
+                    MemberOrchardErrors.OrchardInactive.Code,
+                    VarietyLifecycleErrors.ActiveLifecycleAlreadyExistsCode,
+                    CommonErrors.ConcurrencyConflict.Code);
+            });
+
+        // VarietyLifecycles_Update (UC-046)
+        ForAction<VarietyLifecyclesController>(
+            nameof(VarietyLifecyclesController.UpdateAsync),
+            expectedOperationId: "VarietyLifecycles_Update",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    VarietyLifecycleValidationCodes.EffectiveDateRequired,
+                    VarietyLifecycleValidationCodes.RowVersionRequired,
+                    VarietyLifecycleValidationCodes.RowVersionInvalid,
+                    VarietyLifecycleValidationCodes.ReasonTooLong,
+                    VarietyLifecycleValidationCodes.StagesRequired,
+                    VarietyLifecycleValidationCodes.StagesElementRequired,
+                    VarietyLifecycleValidationCodes.StageOrderInvalid,
+                    VarietyLifecycleValidationCodes.StageOrderDuplicate,
+                    VarietyLifecycleValidationCodes.StageNameRequired,
+                    VarietyLifecycleValidationCodes.StageNameTooLong,
+                    VarietyLifecycleValidationCodes.SeasonalStagesNotNull,
+                    VarietyLifecycleValidationCodes.SeasonalStagesRequired,
+                    VarietyLifecycleValidationCodes.SeasonalStagesElementRequired,
+                    VarietyLifecycleValidationCodes.SeasonalStageOrderInvalid,
+                    VarietyLifecycleValidationCodes.SeasonalStageOrderDuplicate,
+                    VarietyLifecycleValidationCodes.SeasonalStageNameRequired,
+                    VarietyLifecycleValidationCodes.SeasonalStageNameTooLong,
+                    VarietyLifecycleValidationCodes.CareActionsNotNull,
+                    VarietyLifecycleValidationCodes.CareActionsElementRequired,
+                    VarietyLifecycleValidationCodes.CareTypeRequired,
+                    VarietyLifecycleValidationCodes.CareTypeTooLong,
+                    VarietyLifecycleValidationCodes.RecurrenceInvalid,
+                    VarietyLifecycleValidationCodes.RecurringRuleInvalid,
+                    VarietyLifecycleValidationCodes.OneTimeRuleInvalid,
+                    VarietyLifecycleValidationCodes.DefaultQuantityInvalid,
+                    VarietyLifecycleValidationCodes.DefaultQuantityScalePrecision,
+                    VarietyLifecycleValidationCodes.DefaultInventoryItemIdInvalid);
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest,
+                    VarietyLifecycleErrors.EffectiveDatePrecedesCurrentCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "New version effective date must be on or after current version effective date.");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status404NotFound, ErrorPayloadLocation.ErrorCode,
+                    MemberOrchardErrors.NotFoundCode,
+                    VarietyLifecycleErrors.NotFoundCode,
+                    InventoryItemErrors.NotFoundCode);
+                mapping.AddOperationErrors(
+                    StatusCodes.Status409Conflict, ErrorPayloadLocation.ErrorCode,
+                    MemberOrchardErrors.OrchardInactive.Code,
+                    VarietyLifecycleErrors.CannotUpdateHistoricalVersionCode,
+                    CommonErrors.ConcurrencyConflict.Code);
+            });
+
+        // VarietyLifecycles_GetById
+        ForAction<VarietyLifecyclesController>(
+            nameof(VarietyLifecyclesController.GetByIdAsync),
+            expectedOperationId: "VarietyLifecycles_GetById",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    VarietyLifecycleErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The variety lifecycle was not found or does not belong to the orchard.");
+            });
+
+        // VarietyLifecycles_GetCurrentByVariety
+        ForAction<VarietyLifecyclesController>(
+            nameof(VarietyLifecyclesController.GetCurrentByVarietyAsync),
+            expectedOperationId: "VarietyLifecycles_GetCurrentByVariety",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-query");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    VarietyLifecycleErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The current variety lifecycle was not found for the specified variety.");
+            });
+
+        // VarietyLifecycles_GetPaged
+        ForAction<VarietyLifecyclesController>(
+            nameof(VarietyLifecyclesController.GetPagedAsync),
+            expectedOperationId: "VarietyLifecycles_GetPaged",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-query");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    CommonValidationCodes.PageNumberOutOfRange,
+                    CommonValidationCodes.PageSizeOutOfRange);
+            });
+
+        // VarietyLifecycles_GetVersions
+        ForAction<VarietyLifecyclesController>(
+            nameof(VarietyLifecyclesController.GetVersionsAsync),
+            expectedOperationId: "VarietyLifecycles_GetVersions",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    VarietyLifecycleErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The variety lifecycle was not found or does not belong to the orchard.");
+            });
+
+        // InventoryItems_CreateLocalMaterial
+        ForAction<InventoryItemsController>(
+            nameof(InventoryItemsController.CreateLocalMaterialAsync),
+            expectedOperationId: "InventoryItems_CreateLocalMaterial",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    InventoryItemValidationCodes.OrchardIdRequired,
+                    InventoryItemValidationCodes.ItemNameRequired,
+                    InventoryItemValidationCodes.ItemNameTooLong,
+                    InventoryItemValidationCodes.StockUnitIdRequired,
+                    InventoryItemValidationCodes.ConversionFactorRequired,
+                    InventoryItemValidationCodes.ConversionFactorPositive,
+                    InventoryItemValidationCodes.ConversionFactorOutOfRange,
+                    InventoryItemValidationCodes.ConversionFactorPrecisionInvalid,
+                    InventoryItemValidationCodes.PurchasePackageTooLong);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    MemberOrchardErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The member orchard was not found or does not belong to the authenticated owner.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    UnitErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The requested unit does not exist.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    InventoryItemErrors.StockUnitInactiveCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The stock unit is inactive and cannot be selected.");
+            });
+
+        // InventoryItems_CreateLocalTool
+        ForAction<InventoryItemsController>(
+            nameof(InventoryItemsController.CreateLocalToolAsync),
+            expectedOperationId: "InventoryItems_CreateLocalTool",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    InventoryItemValidationCodes.OrchardIdRequired,
+                    InventoryItemValidationCodes.ItemNameRequired,
+                    InventoryItemValidationCodes.ItemNameTooLong,
+                    InventoryItemValidationCodes.StockUnitIdRequired);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    MemberOrchardErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The member orchard was not found or does not belong to the authenticated owner.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    UnitErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The requested unit does not exist.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    InventoryItemErrors.StockUnitInactiveCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The stock unit is inactive and cannot be selected.");
             });
     }
 

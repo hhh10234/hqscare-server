@@ -14,6 +14,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using NUnit.Framework;
 
 namespace HQSCare.Api.IntegrationTests.Persistence;
@@ -21,7 +23,19 @@ namespace HQSCare.Api.IntegrationTests.Persistence;
 [TestFixture]
 public class MigrationIntegrationTests
 {
-    private CustomWebApplicationFactory _factory = null!;
+    private sealed class MigrationTestWebApplicationFactory : CustomWebApplicationFactory
+    {
+        protected override void ConfigureWebHost(Microsoft.AspNetCore.Hosting.IWebHostBuilder builder)
+        {
+            base.ConfigureWebHost(builder);
+            builder.ConfigureServices(services =>
+            {
+                services.RemoveAll<IHostedService>();
+            });
+        }
+    }
+
+    private MigrationTestWebApplicationFactory _factory = null!;
 
     private const string _priorMigration = "20261021141116_Phase1_InputProducts_UnfilteredUniqueNameManufacturer";
     private const string _targetMigration = "20261021150000_Phase1B_Auth_Evolution_Username_And_Roles";
@@ -29,7 +43,35 @@ public class MigrationIntegrationTests
     [SetUp]
     public void SetUp()
     {
-        _factory = new CustomWebApplicationFactory();
+        _factory = new MigrationTestWebApplicationFactory();
+    }
+
+    private static async Task ResetAndMigrateToAsync(ApplicationDbContext db, string? targetMigration = null)
+    {
+        CustomWebApplicationFactory.AssertSafeIntegrationTestDatabase(db.Database.GetConnectionString()!);
+        await db.Database.ExecuteSqlRawAsync(@"
+            DECLARE @sql NVARCHAR(MAX) = N'';
+            SELECT @sql += N'ALTER TABLE ' + QUOTENAME(s.name) + N'.' + QUOTENAME(t.name) +
+                           N' DROP CONSTRAINT ' + QUOTENAME(fk.name) + N';' + CHAR(13)
+            FROM sys.foreign_keys fk
+            JOIN sys.tables t ON fk.parent_object_id = t.object_id
+            JOIN sys.schemas s ON t.schema_id = s.schema_id;
+
+            SELECT @sql += N'DROP TABLE ' + QUOTENAME(s.name) + N'.' + QUOTENAME(t.name) + N';' + CHAR(13)
+            FROM sys.tables t
+            JOIN sys.schemas s ON t.schema_id = s.schema_id;
+
+            EXEC sp_executesql @sql;");
+
+        var migrator = db.GetService<IMigrator>();
+        if (targetMigration != null)
+        {
+            await migrator.MigrateAsync(targetMigration);
+        }
+        else
+        {
+            await migrator.MigrateAsync();
+        }
     }
 
     [TearDown]
@@ -119,8 +161,8 @@ public class MigrationIntegrationTests
 
         var migrator = db.Database.GetService<IMigrator>();
 
-        // Step 1: Migrate DOWN to prior baseline migration
-        await migrator.MigrateAsync(_priorMigration);
+        // Step 1: Establish clean baseline schema and migrate UP to prior baseline migration
+        await ResetAndMigrateToAsync(db, _priorMigration);
 
         // Step 2: Seed rich legacy data directly into database without Username column
         var deletedAdmin0Id = Guid.NewGuid();
@@ -298,8 +340,8 @@ public class MigrationIntegrationTests
 
         var migrator = db.Database.GetService<IMigrator>();
 
-        // Step 1: Migrate DOWN to prior baseline migration
-        await migrator.MigrateAsync(_priorMigration);
+        // Step 1: Establish clean baseline schema and migrate UP to prior baseline migration
+        await ResetAndMigrateToAsync(db, _priorMigration);
 
         // Step 2: Seed ZERO Admins, but 1 Customer with email prefix 'admin'
         var customerId = Guid.NewGuid();
@@ -383,8 +425,8 @@ public class MigrationIntegrationTests
 
         var migrator = db.Database.GetService<IMigrator>();
 
-        // Step 1: Migrate DOWN to prior baseline migration
-        await migrator.MigrateAsync(_priorMigration);
+        // Step 1: Establish clean baseline schema and migrate UP to prior baseline migration
+        await ResetAndMigrateToAsync(db, _priorMigration);
 
         // Step 2: Seed legacy Customer with active refresh token and known raw token
         var dummyLegacyUser = User.Create(
@@ -487,8 +529,8 @@ public class MigrationIntegrationTests
 
         var migrator = db.Database.GetService<IMigrator>();
 
-        // Step 1: Migrate DOWN to prior baseline migration
-        await migrator.MigrateAsync(_priorMigration);
+        // Step 1: Establish clean baseline schema and migrate UP to prior baseline migration
+        await ResetAndMigrateToAsync(db, _priorMigration);
 
         // Step 2: Seed legacy Customer with active refresh token and known raw token
         var dummyLegacyUser = User.Create(

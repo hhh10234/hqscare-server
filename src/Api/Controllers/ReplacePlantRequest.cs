@@ -5,4 +5,5 @@ public sealed record ReplacePlantRequest(
     Guid VarietyId,
     DateOnly? PlantingDate,
     string? Reason = null,
-    string? ConfirmedOpenTasksVersion = null);
+    string? ConfirmedOpenTasksVersion = null,
+    string? RowVersion = null);

@@ -28,9 +28,9 @@ public class OpenApiErrorCatalogIntegrityTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(catalog, Has.Count.EqualTo(556), "Error catalog must contain exactly 556 unique codes.");
-            Assert.That(domainCount, Is.EqualTo(332), "Domain layer must declare exactly 332 error codes.");
-            Assert.That(appCount, Is.EqualTo(214), "Application layer must declare exactly 214 validation codes.");
+            Assert.That(catalog, Has.Count.EqualTo(618), "Error catalog must contain exactly 618 unique codes.");
+            Assert.That(domainCount, Is.EqualTo(340), "Domain layer must declare exactly 340 error codes.");
+            Assert.That(appCount, Is.EqualTo(268), "Application layer must declare exactly 268 validation codes.");
             Assert.That(apiCount, Is.EqualTo(10), "Api layer must declare exactly 10 error codes.");
         });
     }
@@ -321,7 +321,12 @@ public class OpenApiErrorCatalogIntegrityTests
             "CropSeason.KeepReviewRequiresReasonAndNextDate",
             "CropSeason.ObservationsRequired",
             "CropSeason.OneTimeExpectedDateRequired",
-            "CropSeason.CrossOrchardExpense"
+            "CropSeason.CrossOrchardExpense",
+            "CropSeason.NoActivePlantsInZone",
+            "CropSeason.InvalidCareActionInOneTimeDates",
+            "CropSeason.InvalidSeasonalStageInExpectedReviewDates",
+            "CropSeason.VarietyMismatch",
+            "CropSeason.LifecycleStageNotFound"
         ];
 
         Assert.Multiple(() =>

@@ -1,3 +1,4 @@
+using System.Globalization;
 using HQSCare.Application.Features.OrchardMap;
 using HQSCare.Application.Features.OrchardMap.DTOs;
 using HQSCare.Domain.Entities;
@@ -14,6 +15,13 @@ internal sealed class ZoneRepository(ApplicationDbContext context) : IZoneReposi
     private const int _maxZones = 500;
     private const int _maxRows = 2000;
     private const int _maxPositions = 5000;
+
+    // Search results are a short list per object type that the owner narrows with more criteria (UC-042).
+    private const int _maxSearchResultsPerType = 200;
+
+    // The default collation differs between machines (dev Vietnamese_CI_AS, CI SQL_Latin1_General_CP1_CI_AS); forcing one keeps
+    // name matching identical everywhere. Not Vietnamese_CI_AI: it treats u/ư, o/ơ, d/đ as different letters, so "buoi" misses "Bưởi".
+    private const string _accentInsensitiveCollation = "Latin1_General_100_CI_AI";
 
     private static readonly GeometryFactory _geometryFactory = new(new PrecisionModel(), 4326);
 
@@ -184,6 +192,305 @@ internal sealed class ZoneRepository(ApplicationDbContext context) : IZoneReposi
         }
 
         return new OrchardMapLayersDto(zones, rows, positions, truncated);
+    }
+
+    public async Task<MapSearchItemsDto> SearchAsync(Guid orchardId, OrchardSearchCriteria criteria, CancellationToken ct = default)
+    {
+        // A criterion that does not describe an object type excludes that type, so the type is not queried at all.
+        var hasPlantOnlyCriteria = criteria.VarietyId.HasValue || criteria.LifecycleStatuses.Count > 0;
+        int? positionCode = int.TryParse(criteria.SearchTerm, NumberStyles.None, CultureInfo.InvariantCulture, out var parsedCode)
+            ? parsedCode
+            : null;
+        var truncated = new List<OrchardObjectType>();
+
+        var (zones, zonesTruncated) =
+            criteria.ObjectTypes.Contains(OrchardObjectType.Zone) && !criteria.RowId.HasValue && !hasPlantOnlyCriteria
+                ? await SearchZonesAsync(orchardId, criteria, ct)
+                : ([], false);
+        if (zonesTruncated)
+        {
+            truncated.Add(OrchardObjectType.Zone);
+        }
+
+        var (rows, rowsTruncated) = criteria.ObjectTypes.Contains(OrchardObjectType.Row) && !hasPlantOnlyCriteria
+            ? await SearchRowsAsync(orchardId, criteria, ct)
+            : ([], false);
+        if (rowsTruncated)
+        {
+            truncated.Add(OrchardObjectType.Row);
+        }
+
+        // Positions have no name, so a search term can only match their number.
+        var (positions, positionsTruncated) =
+            criteria.ObjectTypes.Contains(OrchardObjectType.Position) && !hasPlantOnlyCriteria &&
+            (criteria.SearchTerm is null || positionCode.HasValue)
+                ? await SearchPositionsAsync(orchardId, criteria, positionCode, ct)
+                : ([], false);
+        if (positionsTruncated)
+        {
+            truncated.Add(OrchardObjectType.Position);
+        }
+
+        var (plants, plantsTruncated) = criteria.ObjectTypes.Contains(OrchardObjectType.Plant)
+            ? await SearchPlantsAsync(orchardId, criteria, ct)
+            : ([], false);
+        if (plantsTruncated)
+        {
+            truncated.Add(OrchardObjectType.Plant);
+        }
+
+        return new MapSearchItemsDto(zones, rows, positions, plants, truncated);
+    }
+
+    private async Task<(IReadOnlyList<MapSearchZoneDto> Items, bool Truncated)> SearchZonesAsync(
+        Guid orchardId,
+        OrchardSearchCriteria criteria,
+        CancellationToken ct)
+    {
+        var query = context.Zones
+            .AsNoTracking()
+            .Where(z => z.MemberOrchardId == orchardId);
+
+        if (criteria.ZoneId is { } zoneId)
+        {
+            query = query.Where(z => z.Id == zoneId);
+        }
+
+        if (criteria.SearchTerm is { } term)
+        {
+            var upperTerm = term.ToUpperInvariant();
+            query = query.Where(z =>
+                z.ZoneCode.Contains(upperTerm) ||
+                EF.Functions.Collate(z.ZoneName, _accentInsensitiveCollation).Contains(term));
+        }
+
+        var rawZones = await query
+            .OrderBy(z => z.ZoneCode)
+            .ThenBy(z => z.Id)
+            .Take(_maxSearchResultsPerType + 1)
+            .Select(z => new { z.Id, z.ZoneCode, z.ZoneName, z.ZonePolygon })
+            .ToListAsync(ct);
+
+        var items = rawZones
+            .Take(_maxSearchResultsPerType)
+            .Select(z => new MapSearchZoneDto(z.Id, z.ZoneCode, z.ZoneName, GeoJsonGeometryMapper.ToGeoJson(z.ZonePolygon)))
+            .ToList();
+
+        return (items, rawZones.Count > _maxSearchResultsPerType);
+    }
+
+    private async Task<(IReadOnlyList<MapSearchRowDto> Items, bool Truncated)> SearchRowsAsync(
+        Guid orchardId,
+        OrchardSearchCriteria criteria,
+        CancellationToken ct)
+    {
+        var query = context.PlantingRows
+            .AsNoTracking()
+            .Where(r => r.Zone!.MemberOrchardId == orchardId);
+
+        if (criteria.ZoneId is { } zoneId)
+        {
+            query = query.Where(r => r.ZoneId == zoneId);
+        }
+
+        if (criteria.RowId is { } rowId)
+        {
+            query = query.Where(r => r.Id == rowId);
+        }
+
+        if (criteria.SearchTerm is { } term)
+        {
+            var upperTerm = term.ToUpperInvariant();
+            query = query.Where(r =>
+                r.RowCode.Contains(upperTerm) ||
+                EF.Functions.Collate(r.RowName, _accentInsensitiveCollation).Contains(term));
+        }
+
+        var rawRows = await query
+            .OrderBy(r => r.Zone!.ZoneCode)
+            .ThenBy(r => r.RowCode)
+            .ThenBy(r => r.Id)
+            .Take(_maxSearchResultsPerType + 1)
+            .Select(r => new { r.Id, r.ZoneId, r.Zone!.ZoneCode, r.RowCode, r.RowName, r.RowLineGeometry })
+            .ToListAsync(ct);
+
+        var items = rawRows
+            .Take(_maxSearchResultsPerType)
+            .Select(r => new MapSearchRowDto(
+                r.Id,
+                r.ZoneId,
+                r.ZoneCode,
+                r.RowCode,
+                r.RowName,
+                GeoJsonGeometryMapper.ToGeoJson(r.RowLineGeometry)))
+            .ToList();
+
+        return (items, rawRows.Count > _maxSearchResultsPerType);
+    }
+
+    private async Task<(IReadOnlyList<MapSearchPositionDto> Items, bool Truncated)> SearchPositionsAsync(
+        Guid orchardId,
+        OrchardSearchCriteria criteria,
+        int? positionCode,
+        CancellationToken ct)
+    {
+        var query = context.PlantPositions
+            .AsNoTracking()
+            .Where(p => p.PlantingRow!.Zone!.MemberOrchardId == orchardId);
+
+        if (criteria.ZoneId is { } zoneId)
+        {
+            query = query.Where(p => p.PlantingRow!.ZoneId == zoneId);
+        }
+
+        if (criteria.RowId is { } rowId)
+        {
+            query = query.Where(p => p.PlantingRowId == rowId);
+        }
+
+        if (positionCode is { } code)
+        {
+            query = query.Where(p => p.PositionCode == code);
+        }
+
+        var rawPositions = await query
+            .OrderBy(p => p.PlantingRow!.Zone!.ZoneCode)
+            .ThenBy(p => p.PlantingRow!.RowCode)
+            .ThenBy(p => p.PositionCode)
+            .ThenBy(p => p.Id)
+            .Take(_maxSearchResultsPerType + 1)
+            .Select(p => new
+            {
+                p.Id,
+                p.PlantingRow!.ZoneId,
+                p.PlantingRow.Zone!.ZoneCode,
+                p.PlantingRowId,
+                p.PlantingRow.RowCode,
+                p.PositionCode,
+                p.Coordinates,
+                CurrentPlant = p.Plants
+                    .Where(pl => pl.LifecycleStatus == PlantLifecycleStatus.Active)
+                    .Select(pl => new
+                    {
+                        pl.Id,
+                        pl.VarietyId,
+                        VarietyName = pl.Variety!.Name,
+                        pl.LifecycleStatus,
+                        pl.PlantingDate
+                    })
+                    .FirstOrDefault()
+            })
+            .ToListAsync(ct);
+
+        var items = rawPositions
+            .Take(_maxSearchResultsPerType)
+            .Select(p => new MapSearchPositionDto(
+                p.Id,
+                p.ZoneId,
+                p.ZoneCode,
+                p.PlantingRowId,
+                p.RowCode,
+                p.PositionCode,
+                GeoJsonGeometryMapper.ToGeoJson(p.Coordinates),
+                p.CurrentPlant is null
+                    ? null
+                    : new MapPlantDto(
+                        p.CurrentPlant.Id,
+                        p.CurrentPlant.VarietyId,
+                        p.CurrentPlant.VarietyName,
+                        p.CurrentPlant.LifecycleStatus,
+                        p.CurrentPlant.PlantingDate)))
+            .ToList();
+
+        return (items, rawPositions.Count > _maxSearchResultsPerType);
+    }
+
+    private async Task<(IReadOnlyList<MapSearchPlantDto> Items, bool Truncated)> SearchPlantsAsync(
+        Guid orchardId,
+        OrchardSearchCriteria criteria,
+        CancellationToken ct)
+    {
+        var query = context.Plants
+            .AsNoTracking()
+            .Where(pl => pl.PlantPosition!.PlantingRow!.Zone!.MemberOrchardId == orchardId);
+
+        if (criteria.ZoneId is { } zoneId)
+        {
+            query = query.Where(pl => pl.PlantPosition!.PlantingRow!.ZoneId == zoneId);
+        }
+
+        if (criteria.RowId is { } rowId)
+        {
+            query = query.Where(pl => pl.PlantPosition!.PlantingRowId == rowId);
+        }
+
+        if (criteria.VarietyId is { } varietyId)
+        {
+            query = query.Where(pl => pl.VarietyId == varietyId);
+        }
+
+        if (criteria.LifecycleStatuses.Count > 0)
+        {
+            var statuses = criteria.LifecycleStatuses.ToArray();
+            query = query.Where(pl => statuses.Contains(pl.LifecycleStatus));
+        }
+
+        if (criteria.SearchTerm is { } term)
+        {
+            var upperTerm = term.ToUpperInvariant();
+            query = query.Where(pl =>
+                pl.Variety!.Code.Contains(upperTerm) ||
+                EF.Functions.Collate(pl.Variety!.Name, _accentInsensitiveCollation).Contains(term));
+        }
+
+        // Plants of one position (replacement history) list the current plant first, then the newest.
+        var rawPlants = await query
+            .OrderBy(pl => pl.PlantPosition!.PlantingRow!.Zone!.ZoneCode)
+            .ThenBy(pl => pl.PlantPosition!.PlantingRow!.RowCode)
+            .ThenBy(pl => pl.PlantPosition!.PositionCode)
+            .ThenBy(pl => pl.LifecycleStatus == PlantLifecycleStatus.Active ? 0 : 1)
+            .ThenByDescending(pl => pl.PlantingDate)
+            .ThenBy(pl => pl.Id)
+            .Take(_maxSearchResultsPerType + 1)
+            .Select(pl => new
+            {
+                pl.Id,
+                pl.PlantPosition!.PlantingRow!.ZoneId,
+                pl.PlantPosition.PlantingRow.Zone!.ZoneCode,
+                pl.PlantPosition.PlantingRowId,
+                pl.PlantPosition.PlantingRow.RowCode,
+                pl.PlantPositionId,
+                pl.PlantPosition.PositionCode,
+                pl.VarietyId,
+                VarietyCode = pl.Variety!.Code,
+                VarietyName = pl.Variety.Name,
+                pl.LifecycleStatus,
+                pl.PlantingDate,
+                pl.StatusEffectiveDate,
+                pl.PlantPosition.Coordinates
+            })
+            .ToListAsync(ct);
+
+        var items = rawPlants
+            .Take(_maxSearchResultsPerType)
+            .Select(pl => new MapSearchPlantDto(
+                pl.Id,
+                pl.ZoneId,
+                pl.ZoneCode,
+                pl.PlantingRowId,
+                pl.RowCode,
+                pl.PlantPositionId,
+                pl.PositionCode,
+                pl.VarietyId,
+                pl.VarietyCode,
+                pl.VarietyName,
+                pl.LifecycleStatus,
+                pl.PlantingDate,
+                pl.StatusEffectiveDate,
+                GeoJsonGeometryMapper.ToGeoJson(pl.Coordinates)))
+            .ToList();
+
+        return (items, rawPlants.Count > _maxSearchResultsPerType);
     }
 
     private async Task<(IReadOnlyList<MapZoneDto> Items, bool Truncated)> GetZonesAsync(

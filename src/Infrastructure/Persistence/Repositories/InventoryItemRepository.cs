@@ -10,6 +10,7 @@ internal sealed class InventoryItemRepository(ApplicationDbContext context)
     public async Task<InventoryItem?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
         return await context.InventoryItems
+            .Include(x => x.StockUnit)
             .FirstOrDefaultAsync(x => x.Id == id, ct);
     }
 

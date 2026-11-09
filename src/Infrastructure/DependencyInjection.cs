@@ -16,6 +16,7 @@ using HQSCare.Application.Features.SeasonProductionSummaries;
 using HQSCare.Application.Features.Units;
 using HQSCare.Application.Features.Users;
 using HQSCare.Application.Features.Varieties;
+using HQSCare.Application.Features.VarietyLifecycles;
 using HQSCare.Domain.Repositories;
 using HQSCare.Infrastructure.Authentication;
 using HQSCare.Infrastructure.Persistence;
@@ -71,6 +72,9 @@ public static class DependencyInjection
         });
 
         services.AddScoped<IUnitOfWork, UnitOfWork>();
+        services.AddScoped<IAuditIpRetentionStore, AuditIpRetentionStore>();
+        services.AddScoped<AuditIpRetentionCoordinator>();
+        services.AddHostedService<AuditIpRetentionWorker>();
 
         services.AddSingleton<IPasswordHasher, PasswordHasher>();
         services.AddSingleton<IDummyHashProvider, DummyHashProvider>();
@@ -109,10 +113,11 @@ public static class DependencyInjection
         services.AddScoped<IOrchardQueries, OrchardQueries>();
         services.AddScoped<ISpatialTransactionManager, SpatialTransactionManager>();
         services.AddScoped<IPublicationTransactionManager, PublicationTransactionManager>();
-        services.AddScoped<IInventoryItemRepository, InventoryItemRepository>();
         services.AddScoped<IOperationalExpenseRepository, OperationalExpenseRepository>();
         services.AddScoped<IVarietyLifecycleRepository, VarietyLifecycleRepository>();
+        services.AddScoped<IVarietyLifecycleQueries, VarietyLifecycleQueries>();
         services.AddScoped<ICropSeasonRepository, CropSeasonRepository>();
+        services.AddScoped<ICropSeasonQueries, CropSeasonQueries>();
         services.AddScoped<IPasswordResetRepository, PasswordResetRepository>();
         services.AddScoped<IWorkerRepository, WorkerRepository>();
         services.AddScoped<ICareTaskRepository, CareTaskRepository>();

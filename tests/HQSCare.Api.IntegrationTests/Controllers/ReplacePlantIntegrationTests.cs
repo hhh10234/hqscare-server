@@ -53,7 +53,8 @@ public class ReplacePlantIntegrationTests
         Guid? varietyId,
         DateOnly? plantingDate,
         string? reason = _reason,
-        string? confirmedOpenTasksVersion = null)
+        string? confirmedOpenTasksVersion = null,
+        string? rowVersion = null)
     {
         var body = new Dictionary<string, object?>
         {
@@ -64,6 +65,18 @@ public class ReplacePlantIntegrationTests
         if (currentPlantId.HasValue)
         {
             body["currentPlantId"] = currentPlantId.Value;
+            string? resolvedRowVersion = rowVersion;
+            if (resolvedRowVersion is null)
+            {
+                using var scope = _factory.Services.CreateScope();
+                var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                var plant = await db.Plants.AsNoTracking().FirstOrDefaultAsync(p => p.Id == currentPlantId.Value);
+                if (plant is not null)
+                {
+                    resolvedRowVersion = Convert.ToBase64String(plant.RowVersion);
+                }
+            }
+            body["rowVersion"] = resolvedRowVersion;
         }
 
         if (varietyId.HasValue)
@@ -628,5 +641,23 @@ public class ReplacePlantIntegrationTests
             Assert.That(plants[0].Id, Is.EqualTo(seeded.PlantId));
             Assert.That(plants[0].LifecycleStatus, Is.EqualTo(PlantLifecycleStatus.Active));
         });
+    }
+
+    [Test]
+    public async Task Replace_WhenCurrentPlantIdWithStaleRowVersion_Returns409Conflict()
+    {
+        var owner = await _client.CreateAndLoginUserAsync(_factory);
+        var seeded = await PlantSpatialSeeder.SeedPlantAsync(_factory.Services, owner.UserId);
+        var today = PlantSpatialSeeder.VietnamToday();
+        const string staleRowVersion = "CQgHBgUEAwI=";
+
+        var response = await PostReplaceAsync(
+            seeded.PositionId, owner.Token, seeded.PlantId, seeded.VarietyId, today.AddDays(-1), _reason,
+            rowVersion: staleRowVersion);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+        var content = await response.Content.ReadAsStringAsync();
+        using var doc = JsonDocument.Parse(content);
+        Assert.That(doc.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo("Common.ConcurrencyConflict"));
     }
 }

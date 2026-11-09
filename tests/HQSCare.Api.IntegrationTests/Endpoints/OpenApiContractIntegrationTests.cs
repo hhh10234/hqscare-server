@@ -31,8 +31,12 @@ public class OpenApiContractIntegrationTests
         ["put /api/users/{id}/status"] = "Users_UpdateStatus",
         ["post /api/plants/{id}/status-changes"] = "Plants_ChangeStatus",
         ["post /api/plants/positions/{positionId}/replacements"] = "Plants_Replace",
+        ["get /api/plants/{id}"] = "Plants_GetById",
+        ["put /api/plants/{id}"] = "Plants_UpdateInformation",
+        ["get /api/plants/positions/{positionId}/history"] = "Plants_GetPositionHistory",
         ["post /api/orchards/{orchardId}/plants/registrations"] = "Plants_RegisterPlants",
         ["get /api/orchardmap"] = "OrchardMap_GetMap",
+        ["get /api/orchardmap/search"] = "OrchardMap_Search",
         ["get /api/orchards/{orchardId}/boundary"] = "Orchards_GetBoundary",
         ["post /api/orchards/{orchardId}/boundary"] = "Orchards_ConfigureBoundary",
         ["get /api/orchards/{orchardId}/zones"] = "Orchards_GetZones",
@@ -68,6 +72,12 @@ public class OpenApiContractIntegrationTests
         ["post /api/units"] = "Units_Create",
         ["put /api/units/{id}"] = "Units_Update",
         ["put /api/units/{id}/status"] = "Units_UpdateStatus",
+        ["post /api/variety-lifecycles"] = "VarietyLifecycles_Create",
+        ["put /api/variety-lifecycles/{id}"] = "VarietyLifecycles_Update",
+        ["get /api/variety-lifecycles/{id}"] = "VarietyLifecycles_GetById",
+        ["get /api/variety-lifecycles/current"] = "VarietyLifecycles_GetCurrentByVariety",
+        ["get /api/variety-lifecycles"] = "VarietyLifecycles_GetPaged",
+        ["get /api/variety-lifecycles/{id}/versions"] = "VarietyLifecycles_GetVersions",
         ["get /api/varieties"] = "Varieties_GetPaged",
         ["get /api/varieties/{id}"] = "Varieties_GetById",
         ["post /api/varieties"] = "Varieties_Create",
@@ -82,6 +92,10 @@ public class OpenApiContractIntegrationTests
         ["get /api/crop-seasons/{cropSeasonId}/production-summary/preview"] = "CropSeasons_GetSeasonProductionSummaryPreview",
         ["post /api/crop-seasons/{cropSeasonId}/production-summary/publish"] = "CropSeasons_PublishSeasonProductionSummary",
         ["get /api/crop-seasons/{cropSeasonId}/production-summary"] = "CropSeasons_GetPublishedSeasonProductionSummary",
+        ["post /api/crop-seasons"] = "CropSeasons_Create",
+        ["post /api/crop-seasons/{id}/care-plan"] = "CropSeasons_ApplyCarePlan",
+        ["get /api/crop-seasons/{id}"] = "CropSeasons_GetById",
+        ["get /api/crop-seasons"] = "CropSeasons_GetPaged",
         ["get /api/dashboards/orchard-operational"] = "Dashboards_GetOrchardOperationalDashboard",
         ["get /api/dashboards/orchard-operational/indicators/{indicator}"] = "Dashboards_GetOrchardOperationalIndicator",
         ["get /api/dashboards/cooperative-coordination"] = "Dashboards_GetCooperativeCoordinationDashboard",
@@ -93,20 +107,13 @@ public class OpenApiContractIntegrationTests
         ["post /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions/preview"] = "PlantPositions_PreviewPositions",
         ["post /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions"] = "PlantPositions_ConfigurePositions",
         ["patch /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions/{positionId}"] = "PlantPositions_CorrectPositionCoordinates",
-        ["get /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions"] = "PlantPositions_GetPositions"
+        ["get /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions"] = "PlantPositions_GetPositions",
+        ["post /api/orchards/{orchardId}/inventory-items/materials"] = "InventoryItems_CreateLocalMaterial",
+        ["post /api/orchards/{orchardId}/inventory-items/tools"] = "InventoryItems_CreateLocalTool"
     };
 
     private CustomWebApplicationFactory _factory = null!;
     private HttpClient _client = null!;
-
-    static OpenApiContractIntegrationTests()
-    {
-        if (OpenApiContractValidator.ContractMatrix is IDictionary<string, ExpectedOperationContract> matrix)
-        {
-            matrix["get /api/orchards/{orchardId}/zones/all"] =
-                new("get", "/api/orchards/{orchardId}/zones/all", false, 200, true);
-        }
-    }
 
     [OneTimeSetUp]
     public void OneTimeSetUp()

@@ -713,5 +713,15 @@ public class InventoryItemCommandTests
             Guid orchardId, int pageNumber, int pageSize, string? searchTerm, InventoryItemType? itemType,
             InventoryItemStatus? status, CancellationToken ct = default) =>
             Task.FromResult(new PaginatedList<InventoryItemDto>([], 0, pageNumber, pageSize));
+
+        public Task<PaginatedList<InventoryItemDto>> GetPagedAsync(
+            Guid orchardId,
+            int pageNumber,
+            int pageSize,
+            InventoryItemType? itemType,
+            InventoryItemStatus? status,
+            string? searchTerm,
+            CancellationToken ct = default) =>
+            GetPagedListAsync(orchardId, pageNumber, pageSize, searchTerm, itemType, status, ct);
     }
 }

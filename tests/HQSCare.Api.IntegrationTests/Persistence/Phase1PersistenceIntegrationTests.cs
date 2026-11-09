@@ -8,6 +8,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using NetTopologySuite.Geometries;
 using NUnit.Framework;
 
@@ -16,7 +18,47 @@ namespace HQSCare.Api.IntegrationTests.Persistence;
 [TestFixture]
 public class Phase1PersistenceIntegrationTests
 {
-    private CustomWebApplicationFactory _factory = null!;
+    private sealed class MigrationTestWebApplicationFactory : CustomWebApplicationFactory
+    {
+        protected override void ConfigureWebHost(Microsoft.AspNetCore.Hosting.IWebHostBuilder builder)
+        {
+            base.ConfigureWebHost(builder);
+            builder.ConfigureServices(services =>
+            {
+                services.RemoveAll<IHostedService>();
+            });
+        }
+    }
+
+    private MigrationTestWebApplicationFactory _factory = null!;
+
+    private static async Task ResetAndMigrateToAsync(ApplicationDbContext db, string? targetMigration = null)
+    {
+        CustomWebApplicationFactory.AssertSafeIntegrationTestDatabase(db.Database.GetConnectionString()!);
+        await db.Database.ExecuteSqlRawAsync(@"
+            DECLARE @sql NVARCHAR(MAX) = N'';
+            SELECT @sql += N'ALTER TABLE ' + QUOTENAME(s.name) + N'.' + QUOTENAME(t.name) +
+                           N' DROP CONSTRAINT ' + QUOTENAME(fk.name) + N';' + CHAR(13)
+            FROM sys.foreign_keys fk
+            JOIN sys.tables t ON fk.parent_object_id = t.object_id
+            JOIN sys.schemas s ON t.schema_id = s.schema_id;
+
+            SELECT @sql += N'DROP TABLE ' + QUOTENAME(s.name) + N'.' + QUOTENAME(t.name) + N';' + CHAR(13)
+            FROM sys.tables t
+            JOIN sys.schemas s ON t.schema_id = s.schema_id;
+
+            EXEC sp_executesql @sql;");
+
+        var migrator = db.GetService<IMigrator>();
+        if (targetMigration != null)
+        {
+            await migrator.MigrateAsync(targetMigration);
+        }
+        else
+        {
+            await migrator.MigrateAsync();
+        }
+    }
     private static readonly GeometryFactory _geometryFactory = new(new PrecisionModel(), 4326);
     private static readonly string[] _expectedSetNullTables =
     [
@@ -62,7 +104,7 @@ public class Phase1PersistenceIntegrationTests
     [SetUp]
     public void SetUp()
     {
-        _factory = new CustomWebApplicationFactory();
+        _factory = new MigrationTestWebApplicationFactory();
     }
 
     [TearDown]
@@ -721,12 +763,9 @@ public class Phase1PersistenceIntegrationTests
 
         try
         {
-            await context.Database.ExecuteSqlRawAsync(
-                "UPDATE [MemberOrchards] SET [OwnerId] = NULL; DELETE FROM [SeasonProductionSummaryGrades]; DELETE FROM [SeasonProductionSummaries]; DELETE FROM [Notifications]; DELETE FROM [RefreshTokens]; DELETE FROM [Users];");
-
-            // 1. Migrate up to baseline migration
+            // 1. Establish clean baseline schema and migrate UP to baseline migration
+            await ResetAndMigrateToAsync(context, "20260929044954_RemoveRefreshTokenCreatedByIp");
             var migrator = context.GetInfrastructure().GetRequiredService<IMigrator>();
-            await migrator.MigrateAsync("20260929044954_RemoveRefreshTokenCreatedByIp");
 
             // 2. Seed baseline data in Users and RefreshTokens
             var baselineUserId = Guid.NewGuid();
@@ -788,7 +827,7 @@ public class Phase1PersistenceIntegrationTests
         }
         finally
         {
-            await context.Database.MigrateAsync();
+            await ResetAndMigrateToAsync(context);
             await context.Database.ExecuteSqlRawAsync(
                 "UPDATE [MemberOrchards] SET [OwnerId] = NULL; DELETE FROM [SeasonProductionSummaryGrades]; DELETE FROM [SeasonProductionSummaries]; DELETE FROM [Notifications]; DELETE FROM [RefreshTokens]; DELETE FROM [Users];");
             var initialiser = scope.ServiceProvider.GetRequiredService<ApplicationDbContextInitialiser>();

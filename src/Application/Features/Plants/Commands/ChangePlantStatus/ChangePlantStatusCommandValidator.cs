@@ -1,5 +1,6 @@
 using FluentValidation;
 using HQSCare.Application.Common.Validation;
+using HQSCare.Application.Features.Orchards.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 
@@ -13,6 +14,15 @@ public sealed class ChangePlantStatusCommandValidator : AbstractValidator<Change
             .NotEmpty()
                 .WithErrorCode(PlantValidationCodes.IdRequired)
                 .WithMessage("Plant ID is required.");
+
+        RuleFor(x => x.RowVersion)
+            .Cascade(CascadeMode.Stop)
+            .NotEmpty()
+                .WithErrorCode(PlantValidationCodes.RowVersionRequired)
+                .WithMessage("Plant row version is required.")
+            .Must(RowVersionHelper.IsValidRowVersion)
+                .WithErrorCode(PlantValidationCodes.RowVersionInvalidFormat)
+                .WithMessage("Plant row version must be a base64-encoded eight-byte value.");
 
         RuleFor(x => x.NewStatus)
             .NotNull()

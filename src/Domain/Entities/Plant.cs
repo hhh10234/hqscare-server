@@ -173,6 +173,57 @@ public sealed class Plant : BaseEntity
         return Result.Success(plant);
     }
 
+    public Result UpdateInformation(
+        Guid varietyId,
+        DateOnly plantingDate,
+        string? notes,
+        DateOnly today,
+        DateOnly? predecessorEffectiveDate = null)
+    {
+        if (LifecycleStatus != PlantLifecycleStatus.Active)
+        {
+            return Result.Failure(PlantErrors.CannotChangeTerminalPlant);
+        }
+
+        if (varietyId == Guid.Empty)
+        {
+            throw new ArgumentException("Variety identifier cannot be empty Guid.", nameof(varietyId));
+        }
+
+        var normalizedNotes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
+        if (normalizedNotes?.Length > MaxNotesLength)
+        {
+            throw new ArgumentException($"Notes cannot exceed {MaxNotesLength} characters.", nameof(notes));
+        }
+
+        if (plantingDate > today)
+        {
+            return Result.Failure(PlantErrors.PlantingDateInFuture);
+        }
+
+        if (ReplacesPlantId.HasValue && !predecessorEffectiveDate.HasValue)
+        {
+            throw new InvalidOperationException("A replacement plant requires its predecessor's effective date.");
+        }
+
+        if (predecessorEffectiveDate.HasValue && plantingDate < predecessorEffectiveDate.Value)
+        {
+            return Result.Failure(PlantErrors.ReplacementPlantingDateBeforeOldPlantEffectiveDate);
+        }
+
+        var effectiveDate = StatusEffectiveDate == PlantingDate ? plantingDate : StatusEffectiveDate;
+        if (plantingDate > effectiveDate)
+        {
+            return Result.Failure(PlantErrors.StatusEffectiveDateBeforePlantingDate);
+        }
+
+        VarietyId = varietyId;
+        PlantingDate = plantingDate;
+        Notes = normalizedNotes;
+        StatusEffectiveDate = effectiveDate;
+        return Result.Success();
+    }
+
     public Result EndPlant(
         PlantLifecycleStatus terminalStatus,
         DateOnly effectiveDate,

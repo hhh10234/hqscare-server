@@ -466,6 +466,9 @@ public class MemberOrchardUpdateIntegrationTests
         public Task<MemberOrchard?> GetByPlantPositionIdAsync(Guid plantPositionId, CancellationToken ct = default)
             => inner.GetByPlantPositionIdAsync(plantPositionId, ct);
 
+        public Task<MemberOrchard?> GetByOwnerIdAsync(Guid ownerId, CancellationToken ct = default)
+            => inner.GetByOwnerIdAsync(ownerId, ct);
+
         public async Task<MemberOrchard?> GetForUpdateAsync(
             Guid id, byte[] originalRowVersion, CancellationToken ct = default)
         {

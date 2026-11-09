@@ -159,14 +159,16 @@ public static class InventoryItemErrors
     public static readonly Error InputProductInactive =
         Error.Conflict("InventoryItem.InputProductInactive", "The shared input product is inactive and cannot be mapped.");
 
-    [ErrorMetadata(
+    public const string StockUnitInactiveCode = "InventoryItem.StockUnitInactive";
+
+    [ErrorMetadata(StockUnitInactiveCode,
         Description = "Stock unit is inactive and cannot be newly selected.",
         Conditions = "Creating an item with an inactive stock unit, or changing an item's stock unit to one.",
         Distinctions = "Items that already use the unit keep it.",
         DefaultHttpStatus = 409,
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error StockUnitInactive =
-        Error.Conflict("InventoryItem.StockUnitInactive", "The stock unit is inactive and cannot be selected.");
+        Error.Conflict(StockUnitInactiveCode, "The stock unit is inactive and cannot be selected.");
 
     [ErrorMetadata(
         Description = "Derived stock receipt quantity, price, or cost is out of range.",

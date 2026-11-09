@@ -59,4 +59,10 @@ internal sealed class MemberOrchardRepository(ApplicationDbContext context)
             .Select(pp => pp.PlantingRow!.Zone!.MemberOrchard!)
             .FirstOrDefaultAsync(ct);
     }
+
+    public async Task<MemberOrchard?> GetByOwnerIdAsync(Guid ownerId, CancellationToken ct = default)
+    {
+        return await context.MemberOrchards
+            .FirstOrDefaultAsync(o => o.OwnerId == ownerId, ct);
+    }
 }

@@ -12,4 +12,6 @@ public interface IOrchardMapQueries
         MapBoundingBox? area,
         DateOnly today,
         CancellationToken ct = default);
+
+    Task<MapSearchItemsDto> SearchAsync(Guid orchardId, OrchardSearchCriteria criteria, CancellationToken ct = default);
 }

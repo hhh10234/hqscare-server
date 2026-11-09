@@ -45,6 +45,14 @@ public class PlantStaleRequestIntegrationTests
         _factory.Dispose();
     }
 
+    private async Task<string> GetPlantRowVersionAsync(Guid plantId)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var plant = await db.Plants.AsNoTracking().SingleAsync(p => p.Id == plantId);
+        return Convert.ToBase64String(plant.RowVersion);
+    }
+
     private async Task<HttpResponseMessage> PostReplaceAsync(
         Guid positionId,
         string? token,
@@ -52,7 +60,10 @@ public class PlantStaleRequestIntegrationTests
         Guid? varietyId,
         DateOnly? plantingDate,
         string? reason = _reason,
-        string? confirmedOpenTasksVersion = null)
+        string? confirmedOpenTasksVersion = null,
+        string? rowVersion = null,
+        bool explicitNullCurrentPlantId = false,
+        bool explicitNullRowVersion = false)
     {
         var body = new Dictionary<string, object?>
         {
@@ -64,6 +75,10 @@ public class PlantStaleRequestIntegrationTests
         {
             body["currentPlantId"] = currentPlantId.Value;
         }
+        else if (explicitNullCurrentPlantId)
+        {
+            body["currentPlantId"] = null;
+        }
 
         if (varietyId.HasValue)
         {
@@ -73,6 +88,15 @@ public class PlantStaleRequestIntegrationTests
         if (confirmedOpenTasksVersion is not null)
         {
             body["confirmedOpenTasksVersion"] = confirmedOpenTasksVersion;
+        }
+
+        if (rowVersion is not null)
+        {
+            body["rowVersion"] = rowVersion;
+        }
+        else if (explicitNullRowVersion)
+        {
+            body["rowVersion"] = null;
         }
 
         using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/plants/positions/{positionId}/replacements")
@@ -94,17 +118,34 @@ public class PlantStaleRequestIntegrationTests
         string? newStatus,
         DateOnly? effectiveDate,
         string? reason,
-        string? confirmedOpenTasksVersion = null)
+        string? confirmedOpenTasksVersion = null,
+        string? rowVersion = null,
+        bool explicitNullRowVersion = false)
     {
+        var body = new Dictionary<string, object?>
+        {
+            ["newStatus"] = newStatus,
+            ["effectiveDate"] = effectiveDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            ["reason"] = reason
+        };
+
+        if (confirmedOpenTasksVersion is not null)
+        {
+            body["confirmedOpenTasksVersion"] = confirmedOpenTasksVersion;
+        }
+
+        if (rowVersion is not null)
+        {
+            body["rowVersion"] = rowVersion;
+        }
+        else if (explicitNullRowVersion)
+        {
+            body["rowVersion"] = null;
+        }
+
         using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/plants/{plantId}/status-changes")
         {
-            Content = JsonContent.Create(new
-            {
-                newStatus,
-                effectiveDate = effectiveDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                reason,
-                confirmedOpenTasksVersion
-            })
+            Content = JsonContent.Create(body)
         };
 
         if (token is not null)
@@ -147,6 +188,7 @@ public class PlantStaleRequestIntegrationTests
         // Arrange
         var owner = await _client.CreateAndLoginUserAsync(_factory);
         var seeded = await PlantSpatialSeeder.SeedPlantAsync(_factory.Services, owner.UserId);
+        var rowVersionX = await GetPlantRowVersionAsync(seeded.PlantId);
         var taskId = await PlantSpatialSeeder.SeedOpenCorrectiveTaskAsync(_factory.Services, seeded);
         var today = PlantSpatialSeeder.VietnamToday();
         var date = today.AddDays(-1);
@@ -154,20 +196,20 @@ public class PlantStaleRequestIntegrationTests
         const string reasonB = "Replaced from tab B.";
 
         // Tab A: replace without confirming open task -> 409 OpenTasksNotConfirmed
-        var responseA1 = await PostReplaceAsync(seeded.PositionId, owner.Token, seeded.PlantId, seeded.VarietyId, date, reasonA);
+        var responseA1 = await PostReplaceAsync(seeded.PositionId, owner.Token, seeded.PlantId, seeded.VarietyId, date, reasonA, rowVersion: rowVersionX);
         Assert.That(responseA1.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
         Assert.That(await ReadErrorCodeAsync(responseA1), Is.EqualTo("Plant.OpenTasksNotConfirmed"));
         Assert.That(await ReadOpenTaskIdsAsync(responseA1), Is.EqualTo([taskId]));
         var (_, version) = await ReadOpenTasksSummaryAsync(responseA1);
 
         // Tab B: replace with confirmed task -> 201 Created (new plant Y)
-        var responseB = await PostReplaceAsync(seeded.PositionId, owner.Token, seeded.PlantId, seeded.VarietyId, date, reasonB, confirmedOpenTasksVersion: version);
+        var responseB = await PostReplaceAsync(seeded.PositionId, owner.Token, seeded.PlantId, seeded.VarietyId, date, reasonB, confirmedOpenTasksVersion: version, rowVersion: rowVersionX);
         Assert.That(responseB.StatusCode, Is.EqualTo(HttpStatusCode.Created));
         using var docB = JsonDocument.Parse(await responseB.Content.ReadAsStringAsync());
         var newPlantId = docB.RootElement.GetProperty("id").GetGuid();
 
-        // Tab A sends again with confirmed task -> 409 CurrentPlantChanged
-        var responseA2 = await PostReplaceAsync(seeded.PositionId, owner.Token, seeded.PlantId, seeded.VarietyId, date, reasonA, confirmedOpenTasksVersion: version);
+        // Tab A sends again with confirmed task and tab A's original token (now stale) -> 409 CurrentPlantChanged
+        var responseA2 = await PostReplaceAsync(seeded.PositionId, owner.Token, seeded.PlantId, seeded.VarietyId, date, reasonA, confirmedOpenTasksVersion: version, rowVersion: rowVersionX);
         Assert.That(responseA2.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
         Assert.That(await ReadErrorCodeAsync(responseA2), Is.EqualTo("Plant.CurrentPlantChanged"));
 
@@ -200,17 +242,18 @@ public class PlantStaleRequestIntegrationTests
         // Arrange
         var owner = await _client.CreateAndLoginUserAsync(_factory);
         var seeded = await PlantSpatialSeeder.SeedPlantAsync(_factory.Services, owner.UserId);
+        var rowVersionX = await GetPlantRowVersionAsync(seeded.PlantId);
         var today = PlantSpatialSeeder.VietnamToday();
         var date = today.AddDays(-1);
         const string reasonA = "Replaced from tab A.";
         const string reasonB = "Tree died, reported from tab B.";
 
         // Tab B: status change X to Dead -> 200 OK
-        var responseB = await PostChangeStatusAsync(seeded.PlantId, owner.Token, "Dead", date, reasonB);
+        var responseB = await PostChangeStatusAsync(seeded.PlantId, owner.Token, "Dead", date, reasonB, rowVersion: rowVersionX);
         Assert.That(responseB.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
-        // Tab A: replace X -> 409 CurrentPlantChanged
-        var responseA = await PostReplaceAsync(seeded.PositionId, owner.Token, seeded.PlantId, seeded.VarietyId, date, reasonA);
+        // Tab A: replace X with stale token -> 409 CurrentPlantChanged
+        var responseA = await PostReplaceAsync(seeded.PositionId, owner.Token, seeded.PlantId, seeded.VarietyId, date, reasonA, rowVersion: rowVersionX);
         Assert.That(responseA.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
         Assert.That(await ReadErrorCodeAsync(responseA), Is.EqualTo("Plant.CurrentPlantChanged"));
 
@@ -236,12 +279,12 @@ public class PlantStaleRequestIntegrationTests
         var today = PlantSpatialSeeder.VietnamToday();
         var date = today.AddDays(-1);
 
-        // Tab B: replaces on ended plant position (currentPlantId = null) -> 201 Created (new plant Y)
-        var responseB = await PostReplaceAsync(seeded.PositionId, owner.Token, currentPlantId: null, seeded.VarietyId, date, reason: null);
+        // Tab B: replaces on ended plant position (currentPlantId = null, rowVersion = null) -> 201 Created (new plant Y)
+        var responseB = await PostReplaceAsync(seeded.PositionId, owner.Token, currentPlantId: null, seeded.VarietyId, date, reason: null, rowVersion: null);
         Assert.That(responseB.StatusCode, Is.EqualTo(HttpStatusCode.Created));
 
-        // Tab A: attempts to replace on same empty position (currentPlantId = null) -> 409 CurrentPlantChanged
-        var responseA = await PostReplaceAsync(seeded.PositionId, owner.Token, currentPlantId: null, seeded.VarietyId, date, reason: null);
+        // Tab A: attempts to replace on same empty position (currentPlantId = null, rowVersion = null) -> 409 CurrentPlantChanged
+        var responseA = await PostReplaceAsync(seeded.PositionId, owner.Token, currentPlantId: null, seeded.VarietyId, date, reason: null, rowVersion: null);
         Assert.That(responseA.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
         Assert.That(await ReadErrorCodeAsync(responseA), Is.EqualTo("Plant.CurrentPlantChanged"));
 
@@ -262,12 +305,13 @@ public class PlantStaleRequestIntegrationTests
         // Arrange
         var owner = await _client.CreateAndLoginUserAsync(_factory);
         var seeded = await PlantSpatialSeeder.SeedPlantAsync(_factory.Services, owner.UserId);
+        var rowVersionX = await GetPlantRowVersionAsync(seeded.PlantId);
         var task1Id = await PlantSpatialSeeder.SeedOpenCorrectiveTaskAsync(_factory.Services, seeded);
         var today = PlantSpatialSeeder.VietnamToday();
         var date = today.AddDays(-1);
 
         // Tab A: replace without confirming -> 409 with [T1]
-        var responseA1 = await PostReplaceAsync(seeded.PositionId, owner.Token, seeded.PlantId, seeded.VarietyId, date, _reason);
+        var responseA1 = await PostReplaceAsync(seeded.PositionId, owner.Token, seeded.PlantId, seeded.VarietyId, date, _reason, rowVersion: rowVersionX);
         Assert.That(responseA1.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
         Assert.That(await ReadOpenTaskIdsAsync(responseA1), Is.EqualTo([task1Id]));
         var (_, v1) = await ReadOpenTasksSummaryAsync(responseA1);
@@ -276,7 +320,7 @@ public class PlantStaleRequestIntegrationTests
         var task2Id = await PlantSpatialSeeder.SeedOpenCorrectiveTaskAsync(_factory.Services, seeded);
 
         // Tab A: sends v1 -> 409 OpenTasksNotConfirmed with [T1, T2] and new version
-        var responseA2 = await PostReplaceAsync(seeded.PositionId, owner.Token, seeded.PlantId, seeded.VarietyId, date, _reason, confirmedOpenTasksVersion: v1);
+        var responseA2 = await PostReplaceAsync(seeded.PositionId, owner.Token, seeded.PlantId, seeded.VarietyId, date, _reason, confirmedOpenTasksVersion: v1, rowVersion: rowVersionX);
         Assert.That(responseA2.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
         Assert.That(await ReadErrorCodeAsync(responseA2), Is.EqualTo("Plant.OpenTasksNotConfirmed"));
         Assert.That(await ReadOpenTaskIdsAsync(responseA2), Is.EquivalentTo([task1Id, task2Id]));
@@ -300,7 +344,7 @@ public class PlantStaleRequestIntegrationTests
         }
 
         // Tab A: sends v2 -> 201 Created
-        var responseA3 = await PostReplaceAsync(seeded.PositionId, owner.Token, seeded.PlantId, seeded.VarietyId, date, _reason, confirmedOpenTasksVersion: v2);
+        var responseA3 = await PostReplaceAsync(seeded.PositionId, owner.Token, seeded.PlantId, seeded.VarietyId, date, _reason, confirmedOpenTasksVersion: v2, rowVersion: rowVersionX);
         Assert.That(responseA3.StatusCode, Is.EqualTo(HttpStatusCode.Created));
     }
 
@@ -310,13 +354,14 @@ public class PlantStaleRequestIntegrationTests
         // Arrange
         var owner = await _client.CreateAndLoginUserAsync(_factory);
         var seeded = await PlantSpatialSeeder.SeedPlantAsync(_factory.Services, owner.UserId);
+        var rowVersionX = await GetPlantRowVersionAsync(seeded.PlantId);
         var task1Id = await PlantSpatialSeeder.SeedOpenCorrectiveTaskAsync(_factory.Services, seeded);
         var today = PlantSpatialSeeder.VietnamToday();
         var date = today.AddDays(-1);
         const string reason = "Tree died after storm.";
 
         // Tab A: status change without confirming -> 409 with [T1]
-        var responseA1 = await PostChangeStatusAsync(seeded.PlantId, owner.Token, "Dead", date, reason);
+        var responseA1 = await PostChangeStatusAsync(seeded.PlantId, owner.Token, "Dead", date, reason, rowVersion: rowVersionX);
         Assert.That(responseA1.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
         Assert.That(await ReadOpenTaskIdsAsync(responseA1), Is.EqualTo([task1Id]));
         var (_, v1) = await ReadOpenTasksSummaryAsync(responseA1);
@@ -325,7 +370,7 @@ public class PlantStaleRequestIntegrationTests
         var task2Id = await PlantSpatialSeeder.SeedOpenCorrectiveTaskAsync(_factory.Services, seeded);
 
         // Tab A: status change sending v1 -> 409 OpenTasksNotConfirmed with [T1, T2] and new version
-        var responseA2 = await PostChangeStatusAsync(seeded.PlantId, owner.Token, "Dead", date, reason, confirmedOpenTasksVersion: v1);
+        var responseA2 = await PostChangeStatusAsync(seeded.PlantId, owner.Token, "Dead", date, reason, confirmedOpenTasksVersion: v1, rowVersion: rowVersionX);
         Assert.That(responseA2.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
         Assert.That(await ReadErrorCodeAsync(responseA2), Is.EqualTo("Plant.OpenTasksNotConfirmed"));
         Assert.That(await ReadOpenTaskIdsAsync(responseA2), Is.EquivalentTo([task1Id, task2Id]));
@@ -345,7 +390,7 @@ public class PlantStaleRequestIntegrationTests
         }
 
         // Tab A: status change sending v2 -> 200 OK, plant is Dead
-        var responseA3 = await PostChangeStatusAsync(seeded.PlantId, owner.Token, "Dead", date, reason, confirmedOpenTasksVersion: v2);
+        var responseA3 = await PostChangeStatusAsync(seeded.PlantId, owner.Token, "Dead", date, reason, confirmedOpenTasksVersion: v2, rowVersion: rowVersionX);
         Assert.That(responseA3.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
         using (var scope = _factory.Services.CreateScope())
@@ -354,5 +399,205 @@ public class PlantStaleRequestIntegrationTests
             var plant = await db.Plants.AsNoTracking().SingleAsync(p => p.Id == seeded.PlantId);
             Assert.That(plant.LifecycleStatus, Is.EqualTo(PlantLifecycleStatus.Dead));
         }
+    }
+
+    [Test]
+    public async Task Replace_WhenCurrentPlantIdNotNullAndRowVersionOmitted_Returns400Required()
+    {
+        var owner = await _client.CreateAndLoginUserAsync(_factory);
+        var seeded = await PlantSpatialSeeder.SeedPlantAsync(_factory.Services, owner.UserId);
+        var today = PlantSpatialSeeder.VietnamToday();
+
+        var response = await PostReplaceAsync(seeded.PositionId, owner.Token, seeded.PlantId, seeded.VarietyId, today.AddDays(-1), rowVersion: null);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+
+        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.That(doc.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo("Common.ValidationFailed"));
+        Assert.That(doc.RootElement.GetProperty("validationErrors").EnumerateArray()
+            .Any(e => e.GetProperty("code").GetString() == "Plant.RowVersion.Required"), Is.True);
+    }
+
+    [Test]
+    public async Task Replace_WhenCurrentPlantIdNullAndRowVersionProvided_Returns400NotAllowed()
+    {
+        var owner = await _client.CreateAndLoginUserAsync(_factory);
+        var seeded = await PlantSpatialSeeder.SeedPlantAsync(_factory.Services, owner.UserId, plantAlreadyEnded: true);
+        var today = PlantSpatialSeeder.VietnamToday();
+
+        var response = await PostReplaceAsync(seeded.PositionId, owner.Token, currentPlantId: null, seeded.VarietyId, today.AddDays(-1), rowVersion: "AQIDBAUGBwg=");
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+
+        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.That(doc.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo("Common.ValidationFailed"));
+        Assert.That(doc.RootElement.GetProperty("validationErrors").EnumerateArray()
+            .Any(e => e.GetProperty("code").GetString() == "Plant.RowVersion.NotAllowed"), Is.True);
+    }
+
+    [Test]
+    public async Task Replace_WhenRowVersionMalformed_Returns400InvalidFormat()
+    {
+        var owner = await _client.CreateAndLoginUserAsync(_factory);
+        var seeded = await PlantSpatialSeeder.SeedPlantAsync(_factory.Services, owner.UserId);
+        var today = PlantSpatialSeeder.VietnamToday();
+
+        var response = await PostReplaceAsync(seeded.PositionId, owner.Token, seeded.PlantId, seeded.VarietyId, today.AddDays(-1), rowVersion: "malformed-not-8-bytes");
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+
+        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.That(doc.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo("Common.ValidationFailed"));
+        Assert.That(doc.RootElement.GetProperty("validationErrors").EnumerateArray()
+            .Any(e => e.GetProperty("code").GetString() == "Plant.RowVersion.InvalidFormat"), Is.True);
+    }
+
+    [Test]
+    public async Task ChangeStatus_WhenRowVersionOmitted_Returns400Required()
+    {
+        var owner = await _client.CreateAndLoginUserAsync(_factory);
+        var seeded = await PlantSpatialSeeder.SeedPlantAsync(_factory.Services, owner.UserId);
+        var today = PlantSpatialSeeder.VietnamToday();
+
+        var response = await PostChangeStatusAsync(seeded.PlantId, owner.Token, "Dead", today.AddDays(-1), "Reason", rowVersion: null);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+
+        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.That(doc.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo("Common.ValidationFailed"));
+        Assert.That(doc.RootElement.GetProperty("validationErrors").EnumerateArray()
+            .Any(e => e.GetProperty("code").GetString() == "Plant.RowVersion.Required"), Is.True);
+    }
+
+    [Test]
+    public async Task ChangeStatus_WhenRowVersionMalformed_Returns400InvalidFormat()
+    {
+        var owner = await _client.CreateAndLoginUserAsync(_factory);
+        var seeded = await PlantSpatialSeeder.SeedPlantAsync(_factory.Services, owner.UserId);
+        var today = PlantSpatialSeeder.VietnamToday();
+
+        var response = await PostChangeStatusAsync(seeded.PlantId, owner.Token, "Dead", today.AddDays(-1), "Reason", rowVersion: "malformed-string");
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+
+        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.That(doc.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo("Common.ValidationFailed"));
+        Assert.That(doc.RootElement.GetProperty("validationErrors").EnumerateArray()
+            .Any(e => e.GetProperty("code").GetString() == "Plant.RowVersion.InvalidFormat"), Is.True);
+    }
+
+    [Test]
+    public async Task ChangeStatus_WhenRowVersionStale_Returns409Conflict()
+    {
+        var owner = await _client.CreateAndLoginUserAsync(_factory);
+        var seeded = await PlantSpatialSeeder.SeedPlantAsync(_factory.Services, owner.UserId);
+        var today = PlantSpatialSeeder.VietnamToday();
+
+        const string staleVersion = "AQIDBAUGBwg=";
+        var response = await PostChangeStatusAsync(seeded.PlantId, owner.Token, "Dead", today.AddDays(-1), "Reason", rowVersion: staleVersion);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+
+        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.That(doc.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo("Common.ConcurrencyConflict"));
+    }
+
+    [Test]
+    public async Task Replace_WhenCurrentPlantIdNotNullAndRowVersionBlank_Returns400Required()
+    {
+        var owner = await _client.CreateAndLoginUserAsync(_factory);
+        var seeded = await PlantSpatialSeeder.SeedPlantAsync(_factory.Services, owner.UserId);
+        var today = PlantSpatialSeeder.VietnamToday();
+
+        var response = await PostReplaceAsync(seeded.PositionId, owner.Token, seeded.PlantId, seeded.VarietyId, today.AddDays(-1), rowVersion: "");
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+
+        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.That(doc.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo("Common.ValidationFailed"));
+        Assert.That(doc.RootElement.GetProperty("validationErrors").EnumerateArray()
+            .Any(e => e.GetProperty("code").GetString() == "Plant.RowVersion.Required"), Is.True);
+    }
+
+    [Test]
+    public async Task Replace_WhenCurrentPlantIdNullAndRowVersionBlank_Returns400NotAllowed()
+    {
+        var owner = await _client.CreateAndLoginUserAsync(_factory);
+        var seeded = await PlantSpatialSeeder.SeedPlantAsync(_factory.Services, owner.UserId, plantAlreadyEnded: true);
+        var today = PlantSpatialSeeder.VietnamToday();
+
+        var response = await PostReplaceAsync(seeded.PositionId, owner.Token, currentPlantId: null, seeded.VarietyId, today.AddDays(-1), rowVersion: "", explicitNullCurrentPlantId: true);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+
+        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.That(doc.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo("Common.ValidationFailed"));
+        Assert.That(doc.RootElement.GetProperty("validationErrors").EnumerateArray()
+            .Any(e => e.GetProperty("code").GetString() == "Plant.RowVersion.NotAllowed"), Is.True);
+    }
+
+    [Test]
+    public async Task Replace_WhenCurrentPlantIdOmittedAndRowVersionOmitted_WhenPositionHasActivePlant_Returns409CurrentPlantChanged()
+    {
+        var owner = await _client.CreateAndLoginUserAsync(_factory);
+        var seeded = await PlantSpatialSeeder.SeedPlantAsync(_factory.Services, owner.UserId, plantAlreadyEnded: false);
+        var today = PlantSpatialSeeder.VietnamToday();
+
+        var response = await PostReplaceAsync(seeded.PositionId, owner.Token, currentPlantId: null, seeded.VarietyId, today.AddDays(-1), rowVersion: null);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+
+        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.That(doc.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo("Plant.CurrentPlantChanged"));
+    }
+
+    [Test]
+    public async Task Replace_WhenCurrentPlantIdOmittedAndRowVersionProvided_Returns400NotAllowed()
+    {
+        var owner = await _client.CreateAndLoginUserAsync(_factory);
+        var seeded = await PlantSpatialSeeder.SeedPlantAsync(_factory.Services, owner.UserId, plantAlreadyEnded: true);
+        var today = PlantSpatialSeeder.VietnamToday();
+
+        var response = await PostReplaceAsync(seeded.PositionId, owner.Token, currentPlantId: null, seeded.VarietyId, today.AddDays(-1), rowVersion: "AQIDBAUGBwg=");
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+
+        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.That(doc.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo("Common.ValidationFailed"));
+        Assert.That(doc.RootElement.GetProperty("validationErrors").EnumerateArray()
+            .Any(e => e.GetProperty("code").GetString() == "Plant.RowVersion.NotAllowed"), Is.True);
+    }
+
+    [Test]
+    public async Task Replace_WhenCurrentPlantIdExplicitNullAndRowVersionOmitted_WhenPositionHasEndedPlant_Returns201Created()
+    {
+        var owner = await _client.CreateAndLoginUserAsync(_factory);
+        var seeded = await PlantSpatialSeeder.SeedPlantAsync(_factory.Services, owner.UserId, plantAlreadyEnded: true);
+        var today = PlantSpatialSeeder.VietnamToday();
+
+        var response = await PostReplaceAsync(seeded.PositionId, owner.Token, currentPlantId: null, seeded.VarietyId, today.AddDays(-1), rowVersion: null, explicitNullCurrentPlantId: true);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+    }
+
+    [Test]
+    public async Task ChangeStatus_WhenRowVersionBlank_Returns400Required()
+    {
+        var owner = await _client.CreateAndLoginUserAsync(_factory);
+        var seeded = await PlantSpatialSeeder.SeedPlantAsync(_factory.Services, owner.UserId);
+        var today = PlantSpatialSeeder.VietnamToday();
+
+        var response = await PostChangeStatusAsync(seeded.PlantId, owner.Token, "Dead", today.AddDays(-1), "Reason", rowVersion: "");
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+
+        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.That(doc.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo("Common.ValidationFailed"));
+        Assert.That(doc.RootElement.GetProperty("validationErrors").EnumerateArray()
+            .Any(e => e.GetProperty("code").GetString() == "Plant.RowVersion.Required"), Is.True);
+    }
+
+    [Test]
+    public async Task ChangeStatus_WhenRowVersionExplicitNull_Returns400Required()
+    {
+        var owner = await _client.CreateAndLoginUserAsync(_factory);
+        var seeded = await PlantSpatialSeeder.SeedPlantAsync(_factory.Services, owner.UserId);
+        var today = PlantSpatialSeeder.VietnamToday();
+
+        var response = await PostChangeStatusAsync(seeded.PlantId, owner.Token, "Dead", today.AddDays(-1), "Reason", rowVersion: null, explicitNullRowVersion: true);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+
+        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.That(doc.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo("Common.ValidationFailed"));
+        Assert.That(doc.RootElement.GetProperty("validationErrors").EnumerateArray()
+            .Any(e => e.GetProperty("code").GetString() == "Plant.RowVersion.Required"), Is.True);
     }
 }

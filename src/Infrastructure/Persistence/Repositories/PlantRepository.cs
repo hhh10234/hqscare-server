@@ -1,16 +1,31 @@
 using System.Globalization;
+using System.Linq.Expressions;
+using HQSCare.Application.Features.OrchardMap;
 using HQSCare.Application.Features.Plants;
 using HQSCare.Application.Features.Plants.DTOs;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Repositories;
 using Microsoft.EntityFrameworkCore;
+using NetTopologySuite.Geometries;
 
 namespace HQSCare.Infrastructure.Persistence.Repositories;
 
 internal sealed class PlantRepository(ApplicationDbContext context) : IPlantRepository, IPlantQueries
 {
     private const int _maxOpenTasks = 100;
+    private const int _maxHistoryItems = 50;
+
+    private static readonly Expression<Func<PlantPosition, PositionLocationRow>> _toLocationRow = pp => new PositionLocationRow(
+        pp.Id,
+        pp.PositionCode,
+        pp.PlantingRowId,
+        pp.PlantingRow!.RowCode,
+        pp.PlantingRow.RowName,
+        pp.PlantingRow.ZoneId,
+        pp.PlantingRow.Zone!.ZoneCode,
+        pp.PlantingRow.Zone.ZoneName,
+        pp.Coordinates);
 
     // Write-side (IPlantRepository)
     public async Task<Plant?> GetByIdAsync(Guid id, CancellationToken ct = default)
@@ -71,6 +86,9 @@ internal sealed class PlantRepository(ApplicationDbContext context) : IPlantRepo
         await context.Plants.AddAsync(plant, ct);
     }
 
+    public void SetOriginalRowVersion(Plant plant, byte[] rowVersion) =>
+        context.Entry(plant).Property(p => p.RowVersion).OriginalValue = rowVersion;
+
     // Replacing a plant ends the old one on the new one's planting date, so the date keys tie (SPEC §10.8). An ended plant
     // is never modified again, so its rowversion marks when it ended; rowversion values never repeat, so the order is total.
     private static IOrderedQueryable<Plant> OrderNewestFirst(IQueryable<Plant> plants) =>
@@ -81,13 +99,16 @@ internal sealed class PlantRepository(ApplicationDbContext context) : IPlantRepo
             .ThenByDescending(p => p.RowVersion);
 
     // Read-side (IPlantQueries)
-    private IQueryable<CareTask> OpenTasksTargeting(Guid plantId) =>
+    private IQueryable<CareTask> TasksTargeting(Guid plantId) =>
         context.CareTasks
             .AsNoTracking()
+            .Where(t => t.TargetPlantId == plantId || t.TargetPlants.Any(tp => tp.PlantId == plantId));
+
+    private IQueryable<CareTask> OpenTasksTargeting(Guid plantId) =>
+        TasksTargeting(plantId)
             .Where(t => t.Status == CareTaskStatus.Scheduled
                 || t.Status == CareTaskStatus.InProgress
-                || t.Status == CareTaskStatus.Completed)
-            .Where(t => t.TargetPlantId == plantId || t.TargetPlants.Any(tp => tp.PlantId == plantId));
+                || t.Status == CareTaskStatus.Completed);
 
     public async Task<PlantOpenTasksSnapshotDto> GetOpenTasksSnapshotAsync(Guid plantId, CancellationToken ct = default)
     {
@@ -127,6 +148,183 @@ internal sealed class PlantRepository(ApplicationDbContext context) : IPlantRepo
             .Select(v => (MasterDataStatus?)v.Status)
             .FirstOrDefaultAsync(ct);
     }
+
+    public async Task<PlantDetailDto?> GetDetailAsync(Guid ownerId, Guid plantId, CancellationToken ct = default)
+    {
+        // Ownership is part of the query: a plant of another owner's orchard reads exactly like a missing one (404, GBR-04).
+        var plant = await context.Plants
+            .AsNoTracking()
+            .Where(p => p.Id == plantId && p.PlantPosition!.PlantingRow!.Zone!.MemberOrchard!.OwnerId == ownerId)
+            .Select(p => new
+            {
+                p.Id,
+                p.RowVersion,
+                p.PlantPositionId,
+                p.VarietyId,
+                VarietyCode = p.Variety!.Code,
+                VarietyName = p.Variety.Name,
+                p.PlantingDate,
+                p.LifecycleStatus,
+                p.StatusEffectiveDate,
+                p.StatusReason,
+                p.Notes,
+                p.ReplacesPlantId
+            })
+            .FirstOrDefaultAsync(ct);
+
+        if (plant is null)
+        {
+            return null;
+        }
+
+        var location = await context.PlantPositions
+            .AsNoTracking()
+            .Where(pp => pp.Id == plant.PlantPositionId)
+            .Select(_toLocationRow)
+            .SingleAsync(ct);
+        var (positionHistory, positionHistoryCount) = await GetPositionPlantsAsync(plant.PlantPositionId, ct);
+        var linkedHistory = await GetLinkedHistoryAsync(plant.Id, ct);
+
+        return new PlantDetailDto(
+            plant.Id,
+            plant.RowVersion,
+            ToLocationDto(location),
+            plant.VarietyId,
+            plant.VarietyCode,
+            plant.VarietyName,
+            plant.PlantingDate,
+            plant.LifecycleStatus,
+            plant.LifecycleStatus != PlantLifecycleStatus.Active,
+            plant.StatusEffectiveDate,
+            plant.StatusReason,
+            plant.Notes,
+            plant.ReplacesPlantId,
+            PlantStatusHistory.Build(plant.LifecycleStatus, plant.PlantingDate, plant.StatusEffectiveDate, plant.StatusReason),
+            positionHistory,
+            positionHistoryCount,
+            linkedHistory);
+    }
+
+    public async Task<PlantPositionHistoryDto?> GetPositionHistoryAsync(Guid ownerId, Guid positionId, CancellationToken ct = default)
+    {
+        var location = await context.PlantPositions
+            .AsNoTracking()
+            .Where(pp => pp.Id == positionId && pp.PlantingRow!.Zone!.MemberOrchard!.OwnerId == ownerId)
+            .Select(_toLocationRow)
+            .FirstOrDefaultAsync(ct);
+
+        if (location is null)
+        {
+            return null;
+        }
+
+        var (plants, plantCount) = await GetPositionPlantsAsync(location.PositionId, ct);
+        return new PlantPositionHistoryDto(ToLocationDto(location), plants, plantCount);
+    }
+
+    private static PlantLocationDto ToLocationDto(PositionLocationRow row) => new(
+        row.PositionId,
+        row.PositionCode,
+        row.RowId,
+        row.RowCode,
+        row.RowName,
+        row.ZoneId,
+        row.ZoneCode,
+        row.ZoneName,
+        GeoJsonGeometryMapper.ToGeoJson(row.Coordinates));
+
+    private async Task<(IReadOnlyList<PlantPositionHistoryItemDto> Plants, int Count)> GetPositionPlantsAsync(
+        Guid positionId,
+        CancellationToken ct)
+    {
+        var plantsAtPosition = context.Plants.AsNoTracking().Where(p => p.PlantPositionId == positionId);
+
+        var plants = await OrderNewestFirst(plantsAtPosition)
+            .Take(_maxHistoryItems)
+            .Select(p => new PlantPositionHistoryItemDto(
+                p.Id,
+                p.VarietyId,
+                p.Variety!.Code,
+                p.Variety.Name,
+                p.PlantingDate,
+                p.LifecycleStatus,
+                p.StatusEffectiveDate,
+                p.StatusReason,
+                p.ReplacesPlantId))
+            .ToListAsync(ct);
+        var count = await plantsAtPosition.CountAsync(ct);
+
+        return (plants, count);
+    }
+
+    // Only records aimed at this plant itself count; Row/Zone-level records are not its own history (SPEC §14).
+    private async Task<PlantLinkedHistoryDto> GetLinkedHistoryAsync(Guid plantId, CancellationToken ct)
+    {
+        var routineTasks = TasksTargeting(plantId).Where(t => t.TaskType == CareTaskType.RoutineCare);
+        var correctiveTasks = TasksTargeting(plantId).Where(t => t.TaskType == CareTaskType.Corrective);
+        var inspections = context.InspectionResults.AsNoTracking().Where(i => i.TargetPlantId == plantId);
+        var findings = context.Findings.AsNoTracking().Where(f => f.AffectedPlantId == plantId);
+
+        var careTaskItems = await NewestTasks(routineTasks).ToListAsync(ct);
+        var careTaskCount = await routineTasks.CountAsync(ct);
+        var correctiveTaskItems = await NewestTasks(correctiveTasks).ToListAsync(ct);
+        var correctiveTaskCount = await correctiveTasks.CountAsync(ct);
+
+        var inspectionItems = await inspections
+            .OrderByDescending(i => i.InspectionDate)
+            .ThenByDescending(i => i.Id)
+            .Take(_maxHistoryItems)
+            .Select(i => new PlantInspectionHistoryItemDto(i.Id, i.InspectionDate, i.Result, i.Notes))
+            .ToListAsync(ct);
+        var inspectionCount = await inspections.CountAsync(ct);
+
+        var findingItems = await findings
+            .OrderByDescending(f => f.RecordedDate)
+            .ThenByDescending(f => f.Id)
+            .Take(_maxHistoryItems)
+            .Select(f => new PlantFindingHistoryItemDto(f.Id, f.RecordedDate, f.Status, f.Description, f.ResolvedDate, f.InspectionResultId))
+            .ToListAsync(ct);
+        var findingCount = await findings.CountAsync(ct);
+
+        // HarvestRecord is linked to a Zone and a crop season only, so no harvest can be attributed to one plant (SPEC §14).
+        return new PlantLinkedHistoryDto(
+            careTaskItems,
+            careTaskCount,
+            correctiveTaskItems,
+            correctiveTaskCount,
+            inspectionItems,
+            inspectionCount,
+            findingItems,
+            findingCount,
+            HarvestHistoryAvailable: false);
+    }
+
+    private static IQueryable<PlantTaskHistoryItemDto> NewestTasks(IQueryable<CareTask> tasks) =>
+        tasks
+            .OrderByDescending(t => t.ExecutionDate)
+            .ThenByDescending(t => t.Id)
+            .Take(_maxHistoryItems)
+            .Select(t => new PlantTaskHistoryItemDto(
+                t.Id,
+                t.TaskType,
+                t.TargetScope,
+                t.Status,
+                t.ExecutionDate,
+                t.CompletedAt,
+                t.VerifiedAt,
+                t.ExpectedCare != null ? t.ExpectedCare.CareAction!.CareType : null,
+                t.FindingId));
+
+    private sealed record PositionLocationRow(
+        Guid PositionId,
+        int PositionCode,
+        Guid RowId,
+        string RowCode,
+        string RowName,
+        Guid ZoneId,
+        string ZoneCode,
+        string ZoneName,
+        Point Coordinates);
 
     public async Task<long> GetCandidatePositionCountByRowIdAsync(
         Guid orchardId, Guid zoneId, Guid rowId, CancellationToken ct = default)

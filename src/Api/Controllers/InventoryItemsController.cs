@@ -1,5 +1,7 @@
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.InventoryItems.Commands.CreateInventoryItem;
+using HQSCare.Application.Features.InventoryItems.Commands.CreateLocalMaterial;
+using HQSCare.Application.Features.InventoryItems.Commands.CreateLocalTool;
 using HQSCare.Application.Features.InventoryItems.Commands.RecordMaterialStockReceipt;
 using HQSCare.Application.Features.InventoryItems.Commands.UpdateInventoryItem;
 using HQSCare.Application.Features.InventoryItems.Commands.UpdateInventoryItemStatus;
@@ -68,6 +70,54 @@ public sealed class InventoryItemsController : ApiControllerBase
         var command = new CreateInventoryItemCommand(
             orchardId, request.ItemType, request.ItemName, request.StockUnitId, request.InputProductId,
             request.PurchasePackage, request.ConversionFactor);
+        var result = await Sender.Send(command, ct);
+        var location = result.IsSuccess ? $"/api/orchards/{orchardId}/inventory-items/{result.Value.Id}" : null;
+        return HandleCreatedResult(result, location);
+    }
+
+    [HttpPost("materials", Name = "InventoryItems_CreateLocalMaterial")]
+    [ProducesResponseType(typeof(LocalInventoryItemDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status415UnsupportedMediaType)]
+    public async Task<IActionResult> CreateLocalMaterialAsync(
+        [FromRoute] Guid orchardId,
+        [FromBody] CreateLocalMaterialRequest request,
+        CancellationToken ct)
+    {
+        var command = new CreateLocalMaterialCommand(
+            orchardId,
+            request.ItemName,
+            request.StockUnitId,
+            request.ConversionFactor,
+            request.PurchasePackage);
+
+        var result = await Sender.Send(command, ct);
+        var location = result.IsSuccess ? $"/api/orchards/{orchardId}/inventory-items/{result.Value.Id}" : null;
+        return HandleCreatedResult(result, location);
+    }
+
+    [HttpPost("tools", Name = "InventoryItems_CreateLocalTool")]
+    [ProducesResponseType(typeof(LocalInventoryItemDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status415UnsupportedMediaType)]
+    public async Task<IActionResult> CreateLocalToolAsync(
+        [FromRoute] Guid orchardId,
+        [FromBody] CreateLocalToolRequest request,
+        CancellationToken ct)
+    {
+        var command = new CreateLocalToolCommand(
+            orchardId,
+            request.ItemName,
+            request.StockUnitId);
+
         var result = await Sender.Send(command, ct);
         var location = result.IsSuccess ? $"/api/orchards/{orchardId}/inventory-items/{result.Value.Id}" : null;
         return HandleCreatedResult(result, location);

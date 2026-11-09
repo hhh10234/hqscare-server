@@ -104,4 +104,37 @@ public static class VarietyLifecycleErrors
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error CrossOrchardInventoryItem =
         Error.Validation("VarietyLifecycle.CrossOrchardInventoryItem", "Default inventory item must belong to the same member orchard.");
+
+    public const string CannotUpdateHistoricalVersionCode = "VarietyLifecycle.CannotUpdateHistoricalVersion";
+
+    [ErrorMetadata(CannotUpdateHistoricalVersionCode,
+        Description = "Only the current active lifecycle template can be updated.",
+        Conditions = "Attempting to update a historical or inactive variety lifecycle template.",
+        Distinctions = "Prevents historical version branching per GBR-13 and GBR-45.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error CannotUpdateHistoricalVersion =
+        Error.Conflict(CannotUpdateHistoricalVersionCode, "Only the current active lifecycle template can be updated.");
+
+    public const string ActiveLifecycleAlreadyExistsCode = "VarietyLifecycle.ActiveLifecycleAlreadyExists";
+
+    [ErrorMetadata(ActiveLifecycleAlreadyExistsCode,
+        Description = "An active variety lifecycle template already exists for this variety in the member orchard.",
+        Conditions = "Attempting to create a duplicate active variety lifecycle template when one is already active.",
+        Distinctions = "Enforces single active template per orchard and variety per GBR-41 and GBR-45.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error ActiveLifecycleAlreadyExists =
+        Error.Conflict(ActiveLifecycleAlreadyExistsCode, "An active variety lifecycle template already exists for this variety in the member orchard.");
+
+    public const string EffectiveDatePrecedesCurrentCode = "VarietyLifecycle.EffectiveDatePrecedesCurrent";
+
+    [ErrorMetadata(EffectiveDatePrecedesCurrentCode,
+        Description = "New version effective date must be on or after current version effective date.",
+        Conditions = "Attempting to create a new version with an effective date earlier than the current version.",
+        Distinctions = "Enforces chronological version ordering per GBR-45.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error EffectiveDatePrecedesCurrent =
+        Error.Validation(EffectiveDatePrecedesCurrentCode, "New version effective date must be on or after current version effective date.");
 }

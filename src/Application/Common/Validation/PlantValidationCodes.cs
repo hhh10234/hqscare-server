@@ -13,6 +13,30 @@ public static class PlantValidationCodes
     public const string IdRequired = "Plant.Id.Required";
 
     [ValidationCodeMetadata(
+        Description = "Plant row version is required.",
+        Conditions = "Row version is missing, null, empty, or whitespace when the operation requires a plant version.",
+        Distinctions = "Field-level validation error for the client plant version; independent of open-task confirmation.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string RowVersionRequired = "Plant.RowVersion.Required";
+
+    [ValidationCodeMetadata(
+        Description = "Plant row version must be a base64-encoded eight-byte value.",
+        Conditions = "Row version is not valid base64 or does not decode to eight bytes.",
+        Distinctions = "Malformed client plant version, rather than a well-formed stale version conflict.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string RowVersionInvalidFormat = "Plant.RowVersion.InvalidFormat";
+
+    [ValidationCodeMetadata(
+        Description = "Plant row version is not allowed without a current plant identifier.",
+        Conditions = "Replacement currentPlantId is null or omitted and rowVersion is any non-null value, including blank.",
+        Distinctions = "Terminal replacement does not accept an active plant version.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string RowVersionNotAllowed = "Plant.RowVersion.NotAllowed";
+
+    [ValidationCodeMetadata(
         Description = "New status is required.",
         Conditions = "New status field is missing or null.",
         Distinctions = "Field-level validation error for target plant lifecycle status.",

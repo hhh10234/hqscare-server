@@ -75,5 +75,29 @@ public static class OrchardMapValidationCodes
         DefaultHttpStatus = 400,
         Location = ErrorPayloadLocation.ValidationErrorItem)]
     public const string MaxLatitudeOutOfRange = "OrchardMap.MaxLatitude.OutOfRange";
+
+    [ValidationCodeMetadata(
+        Description = "A search term or at least one search criterion is required.",
+        Conditions = "searchTerm is empty or whitespace and zoneId, rowId, varietyId and lifecycleStatuses are all absent.",
+        Distinctions = "Field-level validation error for the orchard object search query (UC-042).",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string SearchTermRequired = "OrchardMap.SearchTerm.Required";
+
+    [ValidationCodeMetadata(
+        Description = "Plant lifecycle status is not a supported value.",
+        Conditions = "A lifecycleStatuses item is not one of Active, Dead, Removed, Ended.",
+        Distinctions = "Field-level validation error for the orchard object search query (UC-042).",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string LifecycleStatusesInvalidValue = "OrchardMap.LifecycleStatuses.InvalidValue";
+
+    [ValidationCodeMetadata(
+        Description = "Orchard object type is not a supported value.",
+        Conditions = "An objectTypes item is not one of Zone, Row, Position, Plant.",
+        Distinctions = "Field-level validation error for the orchard object search query (UC-042).",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string ObjectTypesInvalidValue = "OrchardMap.ObjectTypes.InvalidValue";
 }
 

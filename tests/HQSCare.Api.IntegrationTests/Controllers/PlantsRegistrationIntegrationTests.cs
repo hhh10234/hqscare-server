@@ -1047,6 +1047,7 @@ public sealed class PlantsRegistrationIntegrationTests
         RollbackObservationState observation,
         int failAfterAddCount) : IPlantRepository
     {
+        public void SetOriginalRowVersion(Plant plant, byte[] rowVersion) => inner.SetOriginalRowVersion(plant, rowVersion);
         public Task<Plant?> GetByIdAsync(Guid id, CancellationToken ct = default) => inner.GetByIdAsync(id, ct);
         public Task<Plant?> GetActiveByPositionIdAsync(Guid plantPositionId, CancellationToken ct = default) => inner.GetActiveByPositionIdAsync(plantPositionId, ct);
         public Task<IReadOnlyList<Plant>> GetHistoryByPositionIdAsync(Guid plantPositionId, CancellationToken ct = default) => inner.GetHistoryByPositionIdAsync(plantPositionId, ct);
@@ -1080,6 +1081,12 @@ public sealed class PlantsRegistrationIntegrationTests
 
         public Task<MasterDataStatus?> GetVarietyStatusAsync(Guid varietyId, CancellationToken ct = default) =>
             inner.GetVarietyStatusAsync(varietyId, ct);
+
+        public Task<PlantDetailDto?> GetDetailAsync(Guid ownerId, Guid plantId, CancellationToken ct = default) =>
+            inner.GetDetailAsync(ownerId, plantId, ct);
+
+        public Task<PlantPositionHistoryDto?> GetPositionHistoryAsync(Guid ownerId, Guid positionId, CancellationToken ct = default) =>
+            inner.GetPositionHistoryAsync(ownerId, positionId, ct);
 
         public Task<long> GetCandidatePositionCountByRowIdAsync(Guid orchardId, Guid zoneId, Guid rowId, CancellationToken ct = default) =>
             Task.FromResult(simulatedCandidateCount);

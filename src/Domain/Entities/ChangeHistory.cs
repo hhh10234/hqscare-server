@@ -20,7 +20,8 @@ public sealed class ChangeHistory : BaseEntity
         string? reason,
         Guid? changedBy,
         ActorType actorType,
-        DateTimeOffset changedAt)
+        DateTimeOffset changedAt,
+        string? clientIp)
         : base(id)
     {
         EntityType = entityType.Trim();
@@ -33,11 +34,13 @@ public sealed class ChangeHistory : BaseEntity
         ChangedBy = changedBy;
         ActorType = actorType;
         ChangedAt = changedAt;
+        ClientIp = clientIp;
     }
 
     public const int MaxEntityTypeLength = 50;
     public const int MaxActionLength = 20;
     public const int MaxReasonLength = 500;
+    public const int MaxClientIpLength = 45;
 
     public string EntityType { get; private set; } = string.Empty;
 
@@ -59,6 +62,8 @@ public sealed class ChangeHistory : BaseEntity
 
     public DateTimeOffset ChangedAt { get; private set; }
 
+    public string? ClientIp { get; private set; }
+
     public User? Changer { get; private set; }
 
     public static ChangeHistory Create(
@@ -71,7 +76,8 @@ public sealed class ChangeHistory : BaseEntity
         string? reason,
         Guid? changedBy,
         ActorType actorType,
-        DateTimeOffset changedAt)
+        DateTimeOffset changedAt,
+        string? clientIp = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(entityType);
         ArgumentException.ThrowIfNullOrWhiteSpace(action);
@@ -112,6 +118,7 @@ public sealed class ChangeHistory : BaseEntity
             reason,
             changedBy,
             actorType,
-            changedAt);
+            changedAt,
+            clientIp);
     }
 }

@@ -10,5 +10,6 @@ public sealed record ReplacePlantCommand(
     Guid VarietyId,
     DateOnly? PlantingDate,
     string? Reason,
-    string? ConfirmedOpenTasksVersion) : ICommand<Result<ReplacePlantResponseDto>>;
+    string? ConfirmedOpenTasksVersion,
+    string? RowVersion) : ICommand<Result<ReplacePlantResponseDto>>;
 

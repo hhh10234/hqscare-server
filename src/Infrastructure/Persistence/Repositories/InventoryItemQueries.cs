@@ -89,4 +89,16 @@ internal sealed class InventoryItemQueries(ApplicationDbContext context) : IInve
 
         return new PaginatedList<InventoryItemDto>(items, count, pageNumber, pageSize);
     }
+
+    public Task<PaginatedList<InventoryItemDto>> GetPagedAsync(
+        Guid orchardId,
+        int pageNumber,
+        int pageSize,
+        InventoryItemType? itemType,
+        InventoryItemStatus? status,
+        string? searchTerm,
+        CancellationToken ct = default)
+    {
+        return GetPagedListAsync(orchardId, pageNumber, pageSize, searchTerm, itemType, status, ct);
+    }
 }

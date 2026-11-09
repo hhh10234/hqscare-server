@@ -165,10 +165,100 @@ internal sealed class UnitOfWork(ApplicationDbContext context) : IUnitOfWork
             return SeasonProductionSummaryErrors.AlreadyPublished;
         }
 
+        if (sqlException.Message.Contains("'UQ_ActiveCropSeason_Zone_Variety'", StringComparison.Ordinal))
+        {
+            return CropSeasonErrors.ActiveSeasonAlreadyExists;
+        }
+
+        if (sqlException.Message.Contains("'UQ_SeasonalCarePlan_CropSeason'", StringComparison.Ordinal))
+        {
+            var failingPlanEntry = exception.Entries.FirstOrDefault(e => e.State == EntityState.Added && e.Entity is SeasonalCarePlan);
+            if (failingPlanEntry?.Entity is SeasonalCarePlan failingPlan)
+            {
+                var seasonEntry = context.ChangeTracker.Entries<CropSeason>()
+                    .FirstOrDefault(e => e.State == EntityState.Modified && e.Entity.Id == failingPlan.CropSeasonId);
+
+                if (seasonEntry is not null
+                    && context.ChangeTracker.Entries<SeasonalCarePlan>().Any(p => p.State == EntityState.Added && p.Entity.CropSeasonId == seasonEntry.Entity.Id)
+                    && context.ChangeTracker.Entries<CropSeasonStage>().Any(s => s.State == EntityState.Added && s.Entity.CropSeasonId == seasonEntry.Entity.Id))
+                {
+                    var originalToken = seasonEntry.Property(x => x.RowVersion).OriginalValue as byte[];
+                    if (originalToken is { Length: > 0 })
+                    {
+                        var persistedToken = await context.CropSeasons.AsNoTracking()
+                            .Where(s => s.Id == seasonEntry.Entity.Id)
+                            .Select(s => s.RowVersion)
+                            .FirstOrDefaultAsync(ct);
+
+                        if (persistedToken is not null && !persistedToken.SequenceEqual(originalToken))
+                        {
+                            return CommonErrors.ConcurrencyConflict;
+                        }
+                    }
+                }
+            }
+
+            return CropSeasonErrors.CarePlanAlreadyApplied;
+        }
+
+        if (sqlException.Message.Contains("'IX_CropSeasonStages_CropSeasonId_StageOrder'", StringComparison.Ordinal)
+            || sqlException.Message.Contains("'UQ_ActiveStage_Per_Season'", StringComparison.Ordinal))
+        {
+            var failingStageEntry = exception.Entries.FirstOrDefault(e => e.State == EntityState.Added && e.Entity is CropSeasonStage);
+            if (failingStageEntry?.Entity is CropSeasonStage failingStage)
+            {
+                var seasonEntry = context.ChangeTracker.Entries<CropSeason>()
+                    .FirstOrDefault(e => e.State == EntityState.Modified && e.Entity.Id == failingStage.CropSeasonId);
+
+                if (seasonEntry is not null
+                    && context.ChangeTracker.Entries<SeasonalCarePlan>().Any(p => p.State == EntityState.Added && p.Entity.CropSeasonId == seasonEntry.Entity.Id)
+                    && context.ChangeTracker.Entries<CropSeasonStage>().Any(s => s.State == EntityState.Added && s.Entity.CropSeasonId == seasonEntry.Entity.Id))
+                {
+                    var originalToken = seasonEntry.Property(x => x.RowVersion).OriginalValue as byte[];
+                    if (originalToken is { Length: > 0 })
+                    {
+                        var persistedToken = await context.CropSeasons.AsNoTracking()
+                            .Where(s => s.Id == seasonEntry.Entity.Id)
+                            .Select(s => s.RowVersion)
+                            .FirstOrDefaultAsync(ct);
+
+                        if (persistedToken is not null && !persistedToken.SequenceEqual(originalToken))
+                        {
+                            return CommonErrors.ConcurrencyConflict;
+                        }
+                    }
+                }
+            }
+
+            return CommonErrors.UniqueConstraintViolation;
+        }
+
         if (sqlException.Message.Contains("'UQ_Plants_ActivePlant_Per_Position'", StringComparison.Ordinal)
             && exception.Entries.Any(e => e.Entity is Plant))
         {
             return PlantErrors.ActivePlantAlreadyExistsAtPosition;
+        }
+
+        if (sqlException.Message.Contains("'UQ_Current_VarietyLifecycle_Orchard_Variety'", StringComparison.Ordinal))
+        {
+            var addedCandidate = exception.Entries
+                .Where(e => e.State == EntityState.Added)
+                .Select(e => e.Entity)
+                .OfType<VarietyLifecycle>()
+                .FirstOrDefault();
+
+            if (addedCandidate is not null && addedCandidate.Version == 1)
+            {
+                return VarietyLifecycleErrors.ActiveLifecycleAlreadyExists;
+            }
+
+            return CommonErrors.ConcurrencyConflict;
+        }
+
+        if (sqlException.Message.Contains("'UQ_VarietyLifecycle_Orchard_Variety_Version'", StringComparison.Ordinal)
+            && exception.Entries.Any(e => e.Entity is VarietyLifecycle))
+        {
+            return CommonErrors.ConcurrencyConflict;
         }
 
         return CommonErrors.UniqueConstraintViolation;

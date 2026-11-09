@@ -91,7 +91,7 @@ internal static class PlantSpatialSeeder
         return task.Id;
     }
 
-    public static async Task<IReadOnlyList<Guid>> SeedOpenCorrectiveTasksAsync(IServiceProvider services, SeededPlant seeded, int count)
+    public static async Task<IReadOnlyList<Guid>> SeedOpenCorrectiveTasksAsync(IServiceProvider services, SeededPlant seeded, int count, bool sameExecutionDate = false)
     {
         using var scope = services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -109,7 +109,7 @@ internal static class PlantSpatialSeeder
         for (var i = 0; i < count; i++)
         {
             var task = CareTask.CreateCorrective(seeded.OrchardId, finding.Id, "Spray fungicide.",
-                CareTaskTargetScope.Plant, today.AddDays(1 + i), finding: finding,
+                CareTaskTargetScope.Plant, today.AddDays(sameExecutionDate ? 1 : 1 + i), finding: finding,
                 targetPlantId: plant.Id, targetPlant: plant).Value;
             db.CareTasks.Add(task);
             taskIds.Add(task.Id);
@@ -118,6 +118,114 @@ internal static class PlantSpatialSeeder
         await db.SaveChangesAsync();
         return taskIds;
     }
+
+    // A routine task needs the active crop season of the plant's zone and variety, and only one may be active, so all routine
+    // tasks of a seeded plant are created in a single call.
+    public static async Task<IReadOnlyList<Guid>> SeedRoutineCareTasksAsync(
+        IServiceProvider services,
+        SeededPlant seeded,
+        params (CareTaskTargetScope Scope, DateOnly ExecutionDate)[] tasks)
+    {
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var today = VietnamToday();
+
+        var plant = await LoadPlantWithLocationAsync(db, seeded.PlantId);
+        var row = plant.PlantPosition!.PlantingRow!;
+        var zone = row.Zone!;
+
+        var lifecycle = VarietyLifecycle.Create(seeded.OrchardId, seeded.VarietyId, today, 1).Value;
+        var lifecycleStage = lifecycle.AddLifecycleStage(10, "Productive").Value;
+        var seasonalStage = lifecycleStage.AddSeasonalStage(10, "Flowering").Value;
+        var season = CropSeason.Create(zone.Id, seeded.VarietyId, lifecycleStage.Id, lifecycle.Id, seasonalStage.Id,
+            "Season 2026", today, baselineLifecycle: lifecycle, zone: zone).Value;
+        var stage = season.AddStage(seasonalStage.Id, 10, "Stage 1", today.AddDays(30)).Value;
+        db.VarietyLifecycles.Add(lifecycle);
+        db.CropSeasons.Add(season);
+
+        var taskIds = new List<Guid>(tasks.Length);
+        foreach (var (targetScope, executionDate) in tasks)
+        {
+            var result = targetScope switch
+            {
+                CareTaskTargetScope.Plant => CareTask.CreateRoutine(seeded.OrchardId, season.Id, stage.Id, targetScope,
+                    executionDate, cropSeason: season, cropSeasonStage: stage, targetPlantId: plant.Id, targetPlant: plant),
+                CareTaskTargetScope.SpecificPlants => CareTask.CreateRoutine(seeded.OrchardId, season.Id, stage.Id, targetScope,
+                    executionDate, cropSeason: season, cropSeasonStage: stage, targetZoneId: zone.Id, targetZone: zone,
+                    specificPlants: [plant]),
+                CareTaskTargetScope.Row => CareTask.CreateRoutine(seeded.OrchardId, season.Id, stage.Id, targetScope,
+                    executionDate, cropSeason: season, cropSeasonStage: stage, targetRowId: row.Id, targetRow: row,
+                    targetRowZone: zone),
+                CareTaskTargetScope.Zone => CareTask.CreateRoutine(seeded.OrchardId, season.Id, stage.Id, targetScope,
+                    executionDate, cropSeason: season, cropSeasonStage: stage, targetZoneId: zone.Id, targetZone: zone),
+                _ => throw new ArgumentOutOfRangeException(nameof(tasks), targetScope, "Unsupported routine task target."),
+            };
+            Assert.That(result.IsSuccess, Is.True, $"Seed routine task must be valid: {result.Error.Code}");
+            db.CareTasks.Add(result.Value);
+            taskIds.Add(result.Value.Id);
+        }
+
+        await db.SaveChangesAsync();
+        return taskIds;
+    }
+
+    public static async Task<Guid> SeedInspectionAsync(
+        IServiceProvider services,
+        SeededPlant seeded,
+        DateOnly inspectionDate,
+        InspectionScope inspectionScope = InspectionScope.Plant)
+    {
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var today = VietnamToday();
+
+        var plant = await LoadPlantWithLocationAsync(db, seeded.PlantId);
+        var row = plant.PlantPosition!.PlantingRow!;
+        var result = inspectionScope switch
+        {
+            InspectionScope.Plant => InspectionResult.Create(seeded.OrchardId, inspectionDate, inspectionScope,
+                InspectionOutcome.AbnormalityFound, today, targetPlantId: plant.Id, targetPlant: plant, notes: "Leaves yellowing."),
+            InspectionScope.Row => InspectionResult.Create(seeded.OrchardId, inspectionDate, inspectionScope,
+                InspectionOutcome.NoAbnormality, today, targetRowId: row.Id, targetRow: row, targetRowZone: row.Zone),
+            _ => throw new ArgumentOutOfRangeException(nameof(inspectionScope), inspectionScope, "Unsupported inspection scope."),
+        };
+        Assert.That(result.IsSuccess, Is.True, $"Seed inspection must be valid: {result.Error.Code}");
+
+        db.InspectionResults.Add(result.Value);
+        await db.SaveChangesAsync();
+        return result.Value.Id;
+    }
+
+    public static async Task<Guid> SeedFindingAsync(
+        IServiceProvider services,
+        SeededPlant seeded,
+        DateOnly recordedDate,
+        InspectionScope affectedScope = InspectionScope.Plant)
+    {
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+
+        var plant = await LoadPlantWithLocationAsync(db, seeded.PlantId);
+        var row = plant.PlantPosition!.PlantingRow!;
+        var result = affectedScope switch
+        {
+            InspectionScope.Plant => Finding.Create(seeded.OrchardId, recordedDate, affectedScope, "Leaf spots observed.",
+                affectedPlantId: plant.Id, affectedPlant: plant),
+            InspectionScope.Row => Finding.Create(seeded.OrchardId, recordedDate, affectedScope, "Aphids along the row.",
+                affectedRowId: row.Id, affectedRow: row, affectedRowZone: row.Zone),
+            _ => throw new ArgumentOutOfRangeException(nameof(affectedScope), affectedScope, "Unsupported finding scope."),
+        };
+        Assert.That(result.IsSuccess, Is.True, $"Seed finding must be valid: {result.Error.Code}");
+
+        db.Findings.Add(result.Value);
+        await db.SaveChangesAsync();
+        return result.Value.Id;
+    }
+
+    private static Task<Plant> LoadPlantWithLocationAsync(ApplicationDbContext db, Guid plantId) =>
+        db.Plants
+            .Include(p => p.PlantPosition!).ThenInclude(pp => pp.PlantingRow!).ThenInclude(r => r.Zone)
+            .SingleAsync(p => p.Id == plantId);
 
     public static async Task<SeededPosition> SeedPositionWithoutPlantAsync(IServiceProvider services, Guid ownerId)
     {

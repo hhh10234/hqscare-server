@@ -17,7 +17,46 @@ public class ReplacePlantCommandValidatorTests
     }
 
     private static ReplacePlantCommand ValidCommand() =>
-        new(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), new DateOnly(2026, 10, 20), "Old tree removed after storm damage.", null);
+        new(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), new DateOnly(2026, 10, 20), "Old tree removed after storm damage.", null, "AQIDBAUGBwg=");
+
+    [TestCase(null)]
+    [TestCase("")]
+    [TestCase("   ")]
+    public void Validate_WhenCurrentPlantIdSetAndVersionMissing_ReturnsOnlyRequired(string? rowVersion)
+    {
+        var result = _validator.TestValidate(ValidCommand() with { RowVersion = rowVersion });
+
+        result.ShouldHaveValidationErrorFor(x => x.RowVersion)
+            .WithErrorCode(PlantValidationCodes.RowVersionRequired)
+            .Only();
+    }
+
+    [TestCase("not-base64")]
+    [TestCase("AQ==")]
+    [TestCase("AQIDBAUGBwgJ")]
+    public void Validate_WhenCurrentPlantIdSetAndVersionMalformed_ReturnsOnlyInvalidFormat(string rowVersion)
+    {
+        var result = _validator.TestValidate(ValidCommand() with { RowVersion = rowVersion });
+
+        result.ShouldHaveValidationErrorFor(x => x.RowVersion)
+            .WithErrorCode(PlantValidationCodes.RowVersionInvalidFormat)
+            .Only();
+    }
+
+    [TestCase("")]
+    [TestCase("   ")]
+    [TestCase("not-base64")]
+    [TestCase("AQIDBAUGBwg=")]
+    public void Validate_WhenCurrentPlantIdNullAndVersionNonNull_ReturnsOnlyNotAllowed(string rowVersion)
+    {
+        var command = ValidCommand() with { CurrentPlantId = null, RowVersion = rowVersion };
+
+        var result = _validator.TestValidate(command);
+
+        result.ShouldHaveValidationErrorFor(x => x.RowVersion)
+            .WithErrorCode(PlantValidationCodes.RowVersionNotAllowed)
+            .Only();
+    }
 
     [Test]
     public void Validate_WhenCommandIsValid_ShouldNotHaveAnyValidationErrors()
@@ -106,7 +145,7 @@ public class ReplacePlantCommandValidatorTests
     [Test]
     public void Validate_WhenCurrentPlantIdIsNull_ShouldNotHaveAnyValidationErrors()
     {
-        var command = ValidCommand() with { CurrentPlantId = null };
+        var command = ValidCommand() with { CurrentPlantId = null, RowVersion = null };
 
         var result = _validator.TestValidate(command);
 

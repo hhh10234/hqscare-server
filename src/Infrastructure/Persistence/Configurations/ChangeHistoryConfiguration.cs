@@ -51,6 +51,13 @@ internal sealed class ChangeHistoryConfiguration : IEntityTypeConfiguration<Chan
         builder.Property(x => x.ChangedAt)
             .IsRequired();
 
+        builder.Property(x => x.ClientIp)
+            .HasMaxLength(ChangeHistory.MaxClientIpLength)
+            .IsUnicode(false);
+
+        builder.HasIndex(x => new { x.ChangedAt, x.Id })
+            .HasFilter("[ClientIp] IS NOT NULL");
+
         builder.HasIndex(x => new { x.EntityType, x.EntityId, x.ChangedAt })
             .IsDescending(false, false, true);
 

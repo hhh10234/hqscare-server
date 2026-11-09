@@ -492,6 +492,12 @@ public class MaterialStockReceiptCommandTests
 
         public Task<MemberOrchard?> GetByPlantPositionIdAsync(Guid plantPositionId, CancellationToken ct = default) =>
             throw new NotImplementedException();
+
+        public Task<MemberOrchard?> GetByOwnerIdAsync(Guid ownerId, CancellationToken ct = default)
+        {
+            ct.ThrowIfCancellationRequested();
+            return Task.FromResult(Orchards.FirstOrDefault(o => o.OwnerId == ownerId));
+        }
     }
 
     private sealed class FakeInventoryItemRepository : IInventoryItemRepository

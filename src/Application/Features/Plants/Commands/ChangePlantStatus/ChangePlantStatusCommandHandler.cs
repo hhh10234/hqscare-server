@@ -1,5 +1,6 @@
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Time;
+using HQSCare.Application.Features.Orchards.Common;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
@@ -41,6 +42,14 @@ internal sealed class ChangePlantStatusCommandHandler(
         {
             return Result.Failure(PlantErrors.CannotChangeTerminalPlant);
         }
+
+        if (!RowVersionHelper.TryParse(request.RowVersion, out var rowVersion)
+            || !plant.RowVersion.SequenceEqual(rowVersion))
+        {
+            return Result.Failure(CommonErrors.ConcurrencyConflict);
+        }
+
+        plantRepository.SetOriginalRowVersion(plant, rowVersion);
 
         // The version covers every open task, so a task created or closed after the warning changes it and must be confirmed again.
         var openTasks = await plantQueries.GetOpenTasksSnapshotAsync(plant.Id, cancellationToken);

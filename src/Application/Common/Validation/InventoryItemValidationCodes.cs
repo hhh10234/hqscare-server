@@ -15,6 +15,12 @@ public static class InventoryItemValidationCodes
     public const string IdRequired = "InventoryItem.Id.Required";
 
     [ValidationCodeMetadata(
+        Description = "Inventory item identifier is required.",
+        Conditions = "The inventory item ID is Guid.Empty.",
+        Distinctions = "Field-level validation error for target inventory item identifier.")]
+    public const string ItemIdRequired = "InventoryItem.ItemId.Required";
+
+    [ValidationCodeMetadata(
         Description = "Item type is required.",
         Conditions = "itemType is missing or null when creating an item.",
         Distinctions = "Item type is immutable once created.")]
@@ -43,6 +49,24 @@ public static class InventoryItemValidationCodes
         Conditions = "stockUnitId is missing or an empty GUID.",
         Distinctions = "Unit existence and active status are verified by the command handler.")]
     public const string StockUnitIdRequired = "InventoryItem.StockUnitId.Required";
+
+    [ValidationCodeMetadata(
+        Description = "Conversion factor is required.",
+        Conditions = "Conversion factor is explicitly null in material request.",
+        Distinctions = "Field-level validation error for explicit null conversion factor.")]
+    public const string ConversionFactorRequired = "InventoryItem.ConversionFactor.Required";
+
+    [ValidationCodeMetadata(
+        Description = "Conversion factor must be positive.",
+        Conditions = "Conversion factor is less than or equal to zero.",
+        Distinctions = "Field-level validation error for conversion factor lower bound.")]
+    public const string ConversionFactorPositive = "InventoryItem.ConversionFactor.Positive";
+
+    [ValidationCodeMetadata(
+        Description = "Conversion factor precision is invalid.",
+        Conditions = "Conversion factor has more than 4 meaningful decimal digits.",
+        Distinctions = "Field-level validation error to prevent silent rounding and truncation into 0.")]
+    public const string ConversionFactorPrecisionInvalid = "InventoryItem.ConversionFactor.PrecisionInvalid";
 
     [ValidationCodeMetadata(
         Description = "Input product identifier is invalid.",
@@ -85,6 +109,24 @@ public static class InventoryItemValidationCodes
         Conditions = "The optional status filter is outside Active and Retired.",
         Distinctions = "Null means no status filter.")]
     public const string StatusInvalidValue = "InventoryItem.Status.InvalidValue";
+
+    [ValidationCodeMetadata(
+        Description = "Page number is out of range.",
+        Conditions = "Page number is less than 1.",
+        Distinctions = "Field-level validation error for pagination page number.")]
+    public const string PageNumberOutOfRange = "InventoryItem.PageNumber.OutOfRange";
+
+    [ValidationCodeMetadata(
+        Description = "Page size is out of range.",
+        Conditions = "Page size is less than 1 or greater than 100.",
+        Distinctions = "Field-level validation error for pagination page size.")]
+    public const string PageSizeOutOfRange = "InventoryItem.PageSize.OutOfRange";
+
+    [ValidationCodeMetadata(
+        Description = "Search term exceeds maximum length.",
+        Conditions = "Search term length exceeds 100 characters.",
+        Distinctions = "Field-level validation error for search term.")]
+    public const string SearchTermTooLong = "InventoryItem.SearchTerm.TooLong";
 
     [ValidationCodeMetadata(
         Description = "Receipt timestamp is required.",

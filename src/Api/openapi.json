@@ -1377,6 +1377,1683 @@
         }
       }
     },
+    "/api/care-tasks": {
+      "get": {
+        "tags": [
+          "CareTasks"
+        ],
+        "operationId": "CareTasks_GetPaged",
+        "parameters": [
+          {
+            "name": "memberOrchardId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "pageNumber",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 10
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/CareTaskStatus"
+            }
+          },
+          {
+            "name": "taskType",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/CareTaskType"
+            }
+          },
+          {
+            "name": "zoneId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cropSeasonId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "fromDate",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "toDate",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "isOverdueOnly",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedListOfCareTaskSummaryDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `CareTask.FromDate.GreaterThanToDate` (location: `validationErrorItem`): From date cannot be greater than to date. Conditions: From date filter is later than to date filter in date range criteria.\n- `CareTask.MemberOrchardId.Required` (location: `validationErrorItem`): Member orchard identifier is required. Conditions: Member orchard identifier is missing, null, or empty GUID.\n- `CareTask.PageNumber.OutOfRange` (location: `validationErrorItem`): Page number is out of range. Conditions: Page number is less than 1 or causes integer overflow when calculating offset.\n- `CareTask.PageSize.OutOfRange` (location: `validationErrorItem`): Page size is out of range. Conditions: Page size is less than 1 or greater than 100.\n- `CareTask.Status.InvalidValue` (location: `validationErrorItem`): Care task status filter is invalid. Conditions: Status value is not a valid CareTaskStatus enum member.\n- `CareTask.TaskType.InvalidValue` (location: `validationErrorItem`): Care task type filter is invalid. Conditions: Task type value is not a valid CareTaskType enum member.\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "CareTask.FromDate.GreaterThanToDate",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "From date filter is later than to date filter in date range criteria."
+              },
+              {
+                "code": "CareTask.MemberOrchardId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Member orchard identifier is missing, null, or empty GUID."
+              },
+              {
+                "code": "CareTask.PageNumber.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Page number is less than 1 or causes integer overflow when calculating offset."
+              },
+              {
+                "code": "CareTask.PageSize.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Page size is less than 1 or greater than 100."
+              },
+              {
+                "code": "CareTask.Status.InvalidValue",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Status value is not a valid CareTaskStatus enum member."
+              },
+              {
+                "code": "CareTask.TaskType.InvalidValue",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Task type value is not a valid CareTaskType enum member."
+              },
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-query",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `MemberOrchard.NotFound` (location: `errorCode`): The member orchard was not found. Conditions: The member orchard was not found or does not belong to the authenticated owner.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "MemberOrchard.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The member orchard was not found or does not belong to the authenticated owner."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "CareTasks"
+        ],
+        "operationId": "CareTasks_CreateRoutine",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRoutineCareTaskRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateCareTaskResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `CareTask.AmbiguousCarePlanAdjustment` (location: `errorCode`): Multiple structural care plan adjustments exist on the same effective date. Conditions: Attempting to snapshot care task cycle when two or more structural adjustments for the same care action share the winning maximum effective date.\n- `CareTask.CropSeasonId.Required` (location: `validationErrorItem`): Crop season identifier is required. Conditions: Crop season identifier is missing, null, or empty GUID.\n- `CareTask.CropSeasonStageId.Required` (location: `validationErrorItem`): Crop season stage identifier is required. Conditions: Crop season stage identifier is missing, null, or empty GUID.\n- `CareTask.CrossOrchardTarget` (location: `errorCode`): Care task target or linked entity belongs to a different orchard or invalid scope. Conditions: Target Zone, Row, Plant, SpecificPlants item, CropSeason, ExpectedCare, Finding, Worker, or InventoryItem does not match the task's MemberOrchardId or TargetScope.\n- `CareTask.ExecutionDate.Required` (location: `validationErrorItem`): Execution date is required. Conditions: Execution date field is missing or default.\n- `CareTask.ExecutionMethod.InvalidValue` (location: `validationErrorItem`): Execution method is invalid. Conditions: Execution method value is not a valid CareTaskExecutionMethod enum member.\n- `CareTask.InvalidStructuralAdjustmentInterval` (location: `errorCode`): Care plan structural adjustment contains an invalid cycle interval. Conditions: Attempting to snapshot care task cycle from a structural care plan adjustment where NewCycleIntervalDays is less than or equal to zero.\n- `CareTask.Notes.TooLong` (location: `validationErrorItem`): Notes cannot exceed 1000 characters. Conditions: Notes string length exceeds maximum limit of 1000 characters.\n- `CareTask.PlannedResources.DuplicateItem` (location: `validationErrorItem`): Duplicate inventory item in planned resources. Conditions: Planned resources collection contains duplicate inventory item identifiers.\n- `CareTask.PlannedResources.ElementRequired` (location: `validationErrorItem`): Planned resource element cannot be null. Conditions: Planned resources collection contains a null element.\n- `CareTask.PlannedResources.InvalidQuantity` (location: `validationErrorItem`): Planned resource quantity must be greater than zero. Conditions: Planned resource quantity is less than or equal to zero.\n- `CareTask.PlannedResources.ItemIdRequired` (location: `validationErrorItem`): Inventory item identifier is required for planned resource. Conditions: Inventory item identifier is missing, null, or empty GUID in planned resource.\n- `CareTask.SpecificPlantIds.DuplicateItem` (location: `validationErrorItem`): Specific plant identifiers cannot contain duplicates. Conditions: Specific plant identifiers collection contains duplicate GUID elements.\n- `CareTask.SpecificPlantIds.Required` (location: `validationErrorItem`): Specific plant identifiers are required. Conditions: Specific plant identifiers collection is null or empty when scope is SpecificPlants.\n- `CareTask.TargetPlantId.Required` (location: `validationErrorItem`): Target plant identifier is required. Conditions: Target plant identifier is missing, null, or empty GUID when scope is Plant.\n- `CareTask.TargetRowId.Required` (location: `validationErrorItem`): Target row identifier is required. Conditions: Target row identifier is missing, null, or empty GUID when scope is Row.\n- `CareTask.TargetScope.InvalidValue` (location: `validationErrorItem`): Target scope is invalid. Conditions: Target scope value is not a valid CareTaskTargetScope enum member.\n- `CareTask.TargetZoneId.Required` (location: `validationErrorItem`): Target zone identifier is required. Conditions: Target zone identifier is missing, null, or empty GUID when scope is Zone or SpecificPlants.\n- `CareTask.WorkInstructions.TooLong` (location: `validationErrorItem`): Work instructions cannot exceed 2000 characters. Conditions: Work instructions string length exceeds maximum limit of 2000 characters.\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "CareTask.AmbiguousCarePlanAdjustment",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to snapshot care task cycle when two or more structural adjustments for the same care action share the winning maximum effective date."
+              },
+              {
+                "code": "CareTask.CropSeasonId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Crop season identifier is missing, null, or empty GUID."
+              },
+              {
+                "code": "CareTask.CropSeasonStageId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Crop season stage identifier is missing, null, or empty GUID."
+              },
+              {
+                "code": "CareTask.CrossOrchardTarget",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Target Zone, Row, Plant, SpecificPlants item, CropSeason, ExpectedCare, Finding, Worker, or InventoryItem does not match the task's MemberOrchardId or TargetScope."
+              },
+              {
+                "code": "CareTask.ExecutionDate.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Execution date field is missing or default."
+              },
+              {
+                "code": "CareTask.ExecutionMethod.InvalidValue",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Execution method value is not a valid CareTaskExecutionMethod enum member."
+              },
+              {
+                "code": "CareTask.InvalidStructuralAdjustmentInterval",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to snapshot care task cycle from a structural care plan adjustment where NewCycleIntervalDays is less than or equal to zero."
+              },
+              {
+                "code": "CareTask.Notes.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Notes string length exceeds maximum limit of 1000 characters."
+              },
+              {
+                "code": "CareTask.PlannedResources.DuplicateItem",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Planned resources collection contains duplicate inventory item identifiers."
+              },
+              {
+                "code": "CareTask.PlannedResources.ElementRequired",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Planned resources collection contains a null element."
+              },
+              {
+                "code": "CareTask.PlannedResources.InvalidQuantity",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Planned resource quantity is less than or equal to zero."
+              },
+              {
+                "code": "CareTask.PlannedResources.ItemIdRequired",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Inventory item identifier is missing, null, or empty GUID in planned resource."
+              },
+              {
+                "code": "CareTask.SpecificPlantIds.DuplicateItem",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Specific plant identifiers collection contains duplicate GUID elements."
+              },
+              {
+                "code": "CareTask.SpecificPlantIds.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Specific plant identifiers collection is null or empty when scope is SpecificPlants."
+              },
+              {
+                "code": "CareTask.TargetPlantId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Target plant identifier is missing, null, or empty GUID when scope is Plant."
+              },
+              {
+                "code": "CareTask.TargetRowId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Target row identifier is missing, null, or empty GUID when scope is Row."
+              },
+              {
+                "code": "CareTask.TargetScope.InvalidValue",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Target scope value is not a valid CareTaskTargetScope enum member."
+              },
+              {
+                "code": "CareTask.TargetZoneId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Target zone identifier is missing, null, or empty GUID when scope is Zone or SpecificPlants."
+              },
+              {
+                "code": "CareTask.WorkInstructions.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Work instructions string length exceeds maximum limit of 2000 characters."
+              },
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.InvalidJsonFormat",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body cannot be parsed as valid JSON."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-body",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `CropSeason.CareActionNotFound` (location: `errorCode`): Care action was not found in the seasonal care plan. Conditions: Attempting to adjust an action that is not present in the current care plan.\n- `CropSeason.NotFound` (location: `errorCode`): The crop season was not found. Conditions: The requested crop season ID does not exist in the database.\n- `CropSeason.StageNotFound` (location: `errorCode`): Crop season stage was not found. Conditions: Attempting to review or transition a stage ID that does not exist in the crop season.\n- `InventoryItem.NotFound` (location: `errorCode`): The inventory item was not found. Conditions: The requested inventory item ID does not exist in the database.\n- `MemberOrchard.NotFound` (location: `errorCode`): The member orchard was not found. Conditions: The requested orchard ID does not exist in the database.\n- `Plant.NotFound` (location: `errorCode`): The plant was not found. Conditions: The requested plant ID does not exist in the database.\n- `PlantingRow.NotFound` (location: `errorCode`): The planting row was not found. Conditions: The requested planting row ID does not exist in the database.\n- `Zone.NotFound` (location: `errorCode`): The zone was not found. Conditions: The requested zone ID does not exist in the database.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "CropSeason.CareActionNotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to adjust an action that is not present in the current care plan."
+              },
+              {
+                "code": "CropSeason.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested crop season ID does not exist in the database."
+              },
+              {
+                "code": "CropSeason.StageNotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to review or transition a stage ID that does not exist in the crop season."
+              },
+              {
+                "code": "InventoryItem.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested inventory item ID does not exist in the database."
+              },
+              {
+                "code": "MemberOrchard.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested orchard ID does not exist in the database."
+              },
+              {
+                "code": "Plant.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested plant ID does not exist in the database."
+              },
+              {
+                "code": "PlantingRow.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested planting row ID does not exist in the database."
+              },
+              {
+                "code": "Zone.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested zone ID does not exist in the database."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `CareTask.CropSeasonNotActive` (location: `errorCode`): Routine care task requires an active crop season. Conditions: Routine care task can only be created for an active crop season.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "CareTask.CropSeasonNotActive",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Routine care task can only be created for an active crop season."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "415": {
+            "description": "Unsupported Media Type. Request body content type not supported.\n\n**Possible Error Codes:**\n- `Common.UnsupportedMediaType` (location: `errorCode`): Request Content-Type is not supported by the endpoint. Conditions: Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.UnsupportedMediaType",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-content-negotiation"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/care-tasks/{id}": {
+      "get": {
+        "tags": [
+          "CareTasks"
+        ],
+        "operationId": "CareTasks_GetById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CareTaskDetailDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `CareTask.Id.Required` (location: `validationErrorItem`): Care task identifier is required. Conditions: Care task identifier is missing, null, or empty GUID.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "CareTask.Id.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Care task identifier is missing, null, or empty GUID."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `CareTask.NotFound` (location: `errorCode`): The care task was not found. Conditions: The care task was not found or does not belong to the authenticated owner's orchard.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "CareTask.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The care task was not found or does not belong to the authenticated owner's orchard."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/care-tasks/{id}/details": {
+      "put": {
+        "tags": [
+          "CareTasks"
+        ],
+        "operationId": "CareTasks_UpdateDetails",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCareTaskDetailsRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateCareTaskDetailsResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `CareTask.ExecutionMethod.InvalidValue` (location: `validationErrorItem`): Execution method is invalid. Conditions: Execution method value is not a valid CareTaskExecutionMethod enum member.\n- `CareTask.Id.Required` (location: `validationErrorItem`): Care task identifier is required. Conditions: Care task identifier is missing, null, or empty GUID.\n- `CareTask.Notes.TooLong` (location: `validationErrorItem`): Notes cannot exceed 1000 characters. Conditions: Notes string length exceeds maximum limit of 1000 characters.\n- `CareTask.PlannedResources.DuplicateItem` (location: `validationErrorItem`): Duplicate inventory item in planned resources. Conditions: Planned resources collection contains duplicate inventory item identifiers.\n- `CareTask.PlannedResources.ElementRequired` (location: `validationErrorItem`): Planned resource element cannot be null. Conditions: Planned resources collection contains a null element.\n- `CareTask.PlannedResources.InvalidQuantity` (location: `validationErrorItem`): Planned resource quantity must be greater than zero. Conditions: Planned resource quantity is less than or equal to zero.\n- `CareTask.PlannedResources.ItemIdRequired` (location: `validationErrorItem`): Inventory item identifier is required for planned resource. Conditions: Inventory item identifier is missing, null, or empty GUID in planned resource.\n- `CareTask.RowVersion.Invalid` (location: `validationErrorItem`): Row version must be a valid base64 string decoding to 8 bytes. Conditions: Row version is not valid base64 or does not decode to exactly 8 bytes.\n- `CareTask.RowVersion.Required` (location: `validationErrorItem`): Row version concurrency token is required. Conditions: Row version is missing, null, empty, or whitespace when mutating a care task.\n- `CareTask.WorkInstructions.TooLong` (location: `validationErrorItem`): Work instructions cannot exceed 2000 characters. Conditions: Work instructions string length exceeds maximum limit of 2000 characters.\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "CareTask.ExecutionMethod.InvalidValue",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Execution method value is not a valid CareTaskExecutionMethod enum member."
+              },
+              {
+                "code": "CareTask.Id.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Care task identifier is missing, null, or empty GUID."
+              },
+              {
+                "code": "CareTask.Notes.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Notes string length exceeds maximum limit of 1000 characters."
+              },
+              {
+                "code": "CareTask.PlannedResources.DuplicateItem",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Planned resources collection contains duplicate inventory item identifiers."
+              },
+              {
+                "code": "CareTask.PlannedResources.ElementRequired",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Planned resources collection contains a null element."
+              },
+              {
+                "code": "CareTask.PlannedResources.InvalidQuantity",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Planned resource quantity is less than or equal to zero."
+              },
+              {
+                "code": "CareTask.PlannedResources.ItemIdRequired",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Inventory item identifier is missing, null, or empty GUID in planned resource."
+              },
+              {
+                "code": "CareTask.RowVersion.Invalid",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Row version is not valid base64 or does not decode to exactly 8 bytes."
+              },
+              {
+                "code": "CareTask.RowVersion.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Row version is missing, null, empty, or whitespace when mutating a care task."
+              },
+              {
+                "code": "CareTask.WorkInstructions.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Work instructions string length exceeds maximum limit of 2000 characters."
+              },
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.InvalidJsonFormat",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body cannot be parsed as valid JSON."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-body",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `CareTask.NotFound` (location: `errorCode`): The care task was not found. Conditions: The requested care task ID does not exist in the database.\n- `InventoryItem.NotFound` (location: `errorCode`): The inventory item was not found. Conditions: The requested inventory item ID does not exist in the database.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "CareTask.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested care task ID does not exist in the database."
+              },
+              {
+                "code": "InventoryItem.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested inventory item ID does not exist in the database."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `CareTask.DetailsLockedAfterStart` (location: `errorCode`): Care task execution details are locked after the task has started. Conditions: Execution details cannot be modified after the care task has started.\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "CareTask.DetailsLockedAfterStart",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Execution details cannot be modified after the care task has started."
+              },
+              {
+                "code": "Common.ConcurrencyConflict",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-uow-concurrency"
+            ]
+          },
+          "415": {
+            "description": "Unsupported Media Type. Request body content type not supported.\n\n**Possible Error Codes:**\n- `Common.UnsupportedMediaType` (location: `errorCode`): Request Content-Type is not supported by the endpoint. Conditions: Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.UnsupportedMediaType",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-content-negotiation"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/care-tasks/{id}/notes": {
+      "patch": {
+        "tags": [
+          "CareTasks"
+        ],
+        "operationId": "CareTasks_UpdateNotes",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCareTaskNotesRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateCareTaskNotesResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `CareTask.Id.Required` (location: `validationErrorItem`): Care task identifier is required. Conditions: Care task identifier is missing, null, or empty GUID.\n- `CareTask.Notes.TooLong` (location: `validationErrorItem`): Notes cannot exceed 1000 characters. Conditions: Notes string length exceeds maximum limit of 1000 characters.\n- `CareTask.RowVersion.Invalid` (location: `validationErrorItem`): Row version must be a valid base64 string decoding to 8 bytes. Conditions: Row version is not valid base64 or does not decode to exactly 8 bytes.\n- `CareTask.RowVersion.Required` (location: `validationErrorItem`): Row version concurrency token is required. Conditions: Row version is missing, null, empty, or whitespace when mutating a care task.\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "CareTask.Id.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Care task identifier is missing, null, or empty GUID."
+              },
+              {
+                "code": "CareTask.Notes.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Notes string length exceeds maximum limit of 1000 characters."
+              },
+              {
+                "code": "CareTask.RowVersion.Invalid",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Row version is not valid base64 or does not decode to exactly 8 bytes."
+              },
+              {
+                "code": "CareTask.RowVersion.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Row version is missing, null, empty, or whitespace when mutating a care task."
+              },
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.InvalidJsonFormat",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body cannot be parsed as valid JSON."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-body",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `CareTask.NotFound` (location: `errorCode`): The care task was not found. Conditions: The care task was not found or does not belong to the authenticated owner's orchard.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "CareTask.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The care task was not found or does not belong to the authenticated owner's orchard."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `CareTask.InvalidStatusTransition` (location: `errorCode`): Invalid care task lifecycle status transition. Conditions: The requested care task status transition is not valid from the current status.\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "CareTask.InvalidStatusTransition",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested care task status transition is not valid from the current status."
+              },
+              {
+                "code": "Common.ConcurrencyConflict",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-uow-concurrency"
+            ]
+          },
+          "415": {
+            "description": "Unsupported Media Type. Request body content type not supported.\n\n**Possible Error Codes:**\n- `Common.UnsupportedMediaType` (location: `errorCode`): Request Content-Type is not supported by the endpoint. Conditions: Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.UnsupportedMediaType",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-content-negotiation"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/care-tasks/{id}/reschedule": {
+      "patch": {
+        "tags": [
+          "CareTasks"
+        ],
+        "operationId": "CareTasks_Reschedule",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RescheduleCareTaskRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RescheduleCareTaskResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `CareTask.Id.Required` (location: `validationErrorItem`): Care task identifier is required. Conditions: Care task identifier is missing, null, or empty GUID.\n- `CareTask.NewExecutionDate.Required` (location: `validationErrorItem`): New execution date is required. Conditions: New execution date field is missing or default when rescheduling a care task.\n- `CareTask.PastExecutionDateNotAllowed` (location: `errorCode`): Execution date cannot be in the past when rescheduling a care task. Conditions: Rescheduled execution date cannot be in the past.\n- `CareTask.Reason.TooLong` (location: `validationErrorItem`): Reschedule reason cannot exceed 1000 characters. Conditions: Reschedule reason string length exceeds maximum limit of 1000 characters.\n- `CareTask.RowVersion.Invalid` (location: `validationErrorItem`): Row version must be a valid base64 string decoding to 8 bytes. Conditions: Row version is not valid base64 or does not decode to exactly 8 bytes.\n- `CareTask.RowVersion.Required` (location: `validationErrorItem`): Row version concurrency token is required. Conditions: Row version is missing, null, empty, or whitespace when mutating a care task.\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "CareTask.Id.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Care task identifier is missing, null, or empty GUID."
+              },
+              {
+                "code": "CareTask.NewExecutionDate.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "New execution date field is missing or default when rescheduling a care task."
+              },
+              {
+                "code": "CareTask.PastExecutionDateNotAllowed",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Rescheduled execution date cannot be in the past."
+              },
+              {
+                "code": "CareTask.Reason.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Reschedule reason string length exceeds maximum limit of 1000 characters."
+              },
+              {
+                "code": "CareTask.RowVersion.Invalid",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Row version is not valid base64 or does not decode to exactly 8 bytes."
+              },
+              {
+                "code": "CareTask.RowVersion.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Row version is missing, null, empty, or whitespace when mutating a care task."
+              },
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.InvalidJsonFormat",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body cannot be parsed as valid JSON."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-body",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `CareTask.NotFound` (location: `errorCode`): The care task was not found. Conditions: The care task was not found or does not belong to the authenticated owner's orchard.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "CareTask.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The care task was not found or does not belong to the authenticated owner's orchard."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `CareTask.InvalidStatusTransition` (location: `errorCode`): Invalid care task lifecycle status transition. Conditions: The requested care task status transition is not valid from the current status.\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "CareTask.InvalidStatusTransition",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested care task status transition is not valid from the current status."
+              },
+              {
+                "code": "Common.ConcurrencyConflict",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-uow-concurrency"
+            ]
+          },
+          "415": {
+            "description": "Unsupported Media Type. Request body content type not supported.\n\n**Possible Error Codes:**\n- `Common.UnsupportedMediaType` (location: `errorCode`): Request Content-Type is not supported by the endpoint. Conditions: Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.UnsupportedMediaType",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-content-negotiation"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/care-tasks/{id}/cancel": {
+      "post": {
+        "tags": [
+          "CareTasks"
+        ],
+        "operationId": "CareTasks_Cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelCareTaskRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancelCareTaskResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `CareTask.CancellationReason.Required` (location: `validationErrorItem`): Cancellation reason is required. Conditions: Cancellation reason is missing, null, empty, or whitespace when cancelling a care task.\n- `CareTask.CancellationReason.TooLong` (location: `validationErrorItem`): Cancellation reason cannot exceed 500 characters. Conditions: Cancellation reason string length exceeds maximum limit of 500 characters.\n- `CareTask.CancellationReasonRequired` (location: `errorCode`): Cancellation reason is required when cancelling a care task. Conditions: A cancellation reason is required when cancelling a care task.\n- `CareTask.Id.Required` (location: `validationErrorItem`): Care task identifier is required. Conditions: Care task identifier is missing, null, or empty GUID.\n- `CareTask.RowVersion.Invalid` (location: `validationErrorItem`): Row version must be a valid base64 string decoding to 8 bytes. Conditions: Row version is not valid base64 or does not decode to exactly 8 bytes.\n- `CareTask.RowVersion.Required` (location: `validationErrorItem`): Row version concurrency token is required. Conditions: Row version is missing, null, empty, or whitespace when mutating a care task.\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "CareTask.CancellationReason.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Cancellation reason is missing, null, empty, or whitespace when cancelling a care task."
+              },
+              {
+                "code": "CareTask.CancellationReason.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Cancellation reason string length exceeds maximum limit of 500 characters."
+              },
+              {
+                "code": "CareTask.CancellationReasonRequired",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "A cancellation reason is required when cancelling a care task."
+              },
+              {
+                "code": "CareTask.Id.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Care task identifier is missing, null, or empty GUID."
+              },
+              {
+                "code": "CareTask.RowVersion.Invalid",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Row version is not valid base64 or does not decode to exactly 8 bytes."
+              },
+              {
+                "code": "CareTask.RowVersion.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Row version is missing, null, empty, or whitespace when mutating a care task."
+              },
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.InvalidJsonFormat",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body cannot be parsed as valid JSON."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-body",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `CareTask.NotFound` (location: `errorCode`): The care task was not found. Conditions: The care task was not found or does not belong to the authenticated owner's orchard.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "CareTask.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The care task was not found or does not belong to the authenticated owner's orchard."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `CareTask.InvalidStatusTransition` (location: `errorCode`): Invalid care task lifecycle status transition. Conditions: The requested care task status transition is not valid from the current status.\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "CareTask.InvalidStatusTransition",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested care task status transition is not valid from the current status."
+              },
+              {
+                "code": "Common.ConcurrencyConflict",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-uow-concurrency"
+            ]
+          },
+          "415": {
+            "description": "Unsupported Media Type. Request body content type not supported.\n\n**Possible Error Codes:**\n- `Common.UnsupportedMediaType` (location: `errorCode`): Request Content-Type is not supported by the endpoint. Conditions: Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.UnsupportedMediaType",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-content-negotiation"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/crop-seasons": {
       "post": {
         "tags": [
@@ -17070,6 +18747,39 @@
           }
         }
       },
+      "CancelCareTaskRequestDto": {
+        "required": [
+          "cancellationReason",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "cancellationReason": {
+            "type": "string"
+          },
+          "rowVersion": {
+            "type": "string"
+          }
+        }
+      },
+      "CancelCareTaskResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CareTaskStatus"
+          },
+          "cancellationReason": {
+            "type": "string"
+          },
+          "rowVersion": {
+            "type": "string"
+          }
+        }
+      },
       "CareActionDto": {
         "type": "object",
         "properties": {
@@ -17142,6 +18852,147 @@
           "OneTime"
         ]
       },
+      "CareTaskDetailDto": {
+        "required": [
+          "id",
+          "memberOrchardId",
+          "taskType",
+          "status",
+          "targetScope",
+          "specificPlantIds",
+          "executionDate",
+          "executionMethod",
+          "isOverdue",
+          "resources",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "memberOrchardId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "taskType": {
+            "$ref": "#/components/schemas/CareTaskType"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CareTaskStatus"
+          },
+          "targetScope": {
+            "$ref": "#/components/schemas/CareTaskTargetScope"
+          },
+          "targetZoneId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "targetRowId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "targetPlantId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "specificPlantIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "executionDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "executionMethod": {
+            "$ref": "#/components/schemas/CareTaskExecutionMethod"
+          },
+          "workInstructions": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "cropSeasonId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "cropSeasonStageId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "expectedCareId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "findingId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "chosenTreatment": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "cycleIntervalDays": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "isOverdue": {
+            "type": "boolean"
+          },
+          "resources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResourceDto"
+            }
+          },
+          "rowVersion": {
+            "type": "string"
+          }
+        }
+      },
+      "CareTaskExecutionMethod": {
+        "enum": [
+          "Personal",
+          "Worker"
+        ]
+      },
       "CareTaskStatus": {
         "enum": [
           "Scheduled",
@@ -17150,6 +19001,68 @@
           "Verified",
           "Cancelled"
         ]
+      },
+      "CareTaskSummaryDto": {
+        "required": [
+          "id",
+          "taskType",
+          "status",
+          "targetScope",
+          "targetDescription",
+          "executionDate",
+          "executionMethod",
+          "isOverdue",
+          "plannedResourceCount",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "taskType": {
+            "$ref": "#/components/schemas/CareTaskType"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CareTaskStatus"
+          },
+          "targetScope": {
+            "$ref": "#/components/schemas/CareTaskTargetScope"
+          },
+          "targetDescription": {
+            "type": "string"
+          },
+          "executionDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "executionMethod": {
+            "$ref": "#/components/schemas/CareTaskExecutionMethod"
+          },
+          "isOverdue": {
+            "type": "boolean"
+          },
+          "cropSeasonName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "cropSeasonStageName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "plannedResourceCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rowVersion": {
+            "type": "string"
+          }
+        }
       },
       "CareTaskTargetScope": {
         "enum": [
@@ -17673,6 +19586,27 @@
           }
         }
       },
+      "CreateCareTaskResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CareTaskStatus"
+          },
+          "shortageWarnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskResourceShortageWarningDto"
+            }
+          },
+          "rowVersion": {
+            "type": "string"
+          }
+        }
+      },
       "CreateCropSeasonCommand": {
         "required": [
           "memberOrchardId",
@@ -17991,6 +19925,95 @@
           },
           "rowLineGeometry": {
             "$ref": "#/components/schemas/GeoJsonLineStringDto"
+          }
+        }
+      },
+      "CreateRoutineCareTaskRequestDto": {
+        "required": [
+          "targetScope",
+          "executionDate",
+          "executionMethod",
+          "cropSeasonId",
+          "cropSeasonStageId"
+        ],
+        "type": "object",
+        "properties": {
+          "targetScope": {
+            "$ref": "#/components/schemas/CareTaskTargetScope"
+          },
+          "targetZoneId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "targetRowId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "targetPlantId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "specificPlantIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "executionDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "executionMethod": {
+            "$ref": "#/components/schemas/CareTaskExecutionMethod"
+          },
+          "cropSeasonId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "cropSeasonStageId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expectedCareId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "workInstructions": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "plannedResources": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PlannedResourceInputDto"
+            }
           }
         }
       },
@@ -19917,6 +21940,24 @@
           }
         }
       },
+      "PaginatedListOfCareTaskSummaryDto": {
+        "required": [
+          "items",
+          "metadata"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CareTaskSummaryDto"
+            }
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/PaginationMetadata"
+          }
+        }
+      },
       "PaginatedListOfCooperativeIndicatorItemDto": {
         "required": [
           "items",
@@ -20183,6 +22224,23 @@
           },
           "hasNextPage": {
             "type": "boolean"
+          }
+        }
+      },
+      "PlannedResourceInputDto": {
+        "required": [
+          "inventoryItemId",
+          "plannedQuantity"
+        ],
+        "type": "object",
+        "properties": {
+          "inventoryItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "plannedQuantity": {
+            "type": "number",
+            "format": "double"
           }
         }
       },
@@ -21351,6 +23409,87 @@
           }
         }
       },
+      "RescheduleCareTaskRequestDto": {
+        "required": [
+          "newExecutionDate",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "newExecutionDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rowVersion": {
+            "type": "string"
+          }
+        }
+      },
+      "RescheduleCareTaskResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "executionDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "rowVersion": {
+            "type": "string"
+          }
+        }
+      },
+      "ResourceDto": {
+        "required": [
+          "inventoryItemId",
+          "inventoryItemName",
+          "itemType",
+          "unitName",
+          "plannedQuantity",
+          "reservedQuantity",
+          "isShortage",
+          "shortageQuantity"
+        ],
+        "type": "object",
+        "properties": {
+          "inventoryItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "inventoryItemName": {
+            "type": "string"
+          },
+          "itemType": {
+            "$ref": "#/components/schemas/InventoryItemType"
+          },
+          "unitName": {
+            "type": "string"
+          },
+          "plannedQuantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "reservedQuantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "isShortage": {
+            "type": "boolean"
+          },
+          "shortageQuantity": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "SafeCampaignItemDetailDto": {
         "required": [
           "campaignItemId",
@@ -22163,6 +24302,19 @@
           }
         }
       },
+      "TaskResourceShortageWarningDto": {
+        "type": "object",
+        "properties": {
+          "inventoryItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "shortageQuantity": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "UnitDto": {
         "required": [
           "id",
@@ -22219,6 +24371,95 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "UpdateCareTaskDetailsRequestDto": {
+        "required": [
+          "executionMethod",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "workInstructions": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "executionMethod": {
+            "$ref": "#/components/schemas/CareTaskExecutionMethod"
+          },
+          "plannedResources": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PlannedResourceInputDto"
+            }
+          },
+          "rowVersion": {
+            "type": "string"
+          }
+        }
+      },
+      "UpdateCareTaskDetailsResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "shortageWarnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskResourceShortageWarningDto"
+            }
+          },
+          "rowVersion": {
+            "type": "string"
+          }
+        }
+      },
+      "UpdateCareTaskNotesRequestDto": {
+        "required": [
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rowVersion": {
+            "type": "string"
+          }
+        }
+      },
+      "UpdateCareTaskNotesResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rowVersion": {
+            "type": "string"
           }
         }
       },
@@ -22869,6 +25110,9 @@
       "name": "Auth"
     },
     {
+      "name": "CareTasks"
+    },
+    {
       "name": "CropSeasons"
     },
     {
@@ -23141,6 +25385,24 @@
         "description": "Only the orchard owner can verify or request rework on a care task.",
         "conditions": "A user who is not the owner of the member orchard attempts to verify or request rework on a care task.",
         "distinctions": "Enforces GBR-58 and UC-058 exclusive orchard owner verification authority."
+      },
+      "CareTask.InvalidStructuralAdjustmentInterval": {
+        "code": "CareTask.InvalidStructuralAdjustmentInterval",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Care plan structural adjustment contains an invalid cycle interval.",
+        "conditions": "Attempting to snapshot care task cycle from a structural care plan adjustment where NewCycleIntervalDays is less than or equal to zero.",
+        "distinctions": "Enforces positive structural adjustment cycle interval policy per SPEC §4.2 and ADR-014."
+      },
+      "CareTask.AmbiguousCarePlanAdjustment": {
+        "code": "CareTask.AmbiguousCarePlanAdjustment",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Multiple structural care plan adjustments exist on the same effective date.",
+        "conditions": "Attempting to snapshot care task cycle when two or more structural adjustments for the same care action share the winning maximum effective date.",
+        "distinctions": "Enforces fail-closed tie-breaker policy on ambiguous cycle adjustments per SPEC §4.2."
       },
       "CareTask.NotFound": {
         "code": "CareTask.NotFound",
@@ -26165,6 +28427,267 @@
         "description": "Password reset code format is invalid.",
         "conditions": "Password reset code does not match exactly 6 numeric digits.",
         "distinctions": "Field-level validation error for confirm password reset request format."
+      },
+      "CareTask.MemberOrchardId.Required": {
+        "code": "CareTask.MemberOrchardId.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Member orchard identifier is required.",
+        "conditions": "Member orchard identifier is missing, null, or empty GUID.",
+        "distinctions": "Field-level validation error for member orchard scope in care task queries."
+      },
+      "CareTask.Id.Required": {
+        "code": "CareTask.Id.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Care task identifier is required.",
+        "conditions": "Care task identifier is missing, null, or empty GUID.",
+        "distinctions": "Field-level validation error for care task identifier in by-id queries."
+      },
+      "CareTask.PageNumber.OutOfRange": {
+        "code": "CareTask.PageNumber.OutOfRange",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Page number is out of range.",
+        "conditions": "Page number is less than 1 or causes integer overflow when calculating offset.",
+        "distinctions": "Field-level validation error for pagination page number in care task queries."
+      },
+      "CareTask.PageSize.OutOfRange": {
+        "code": "CareTask.PageSize.OutOfRange",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Page size is out of range.",
+        "conditions": "Page size is less than 1 or greater than 100.",
+        "distinctions": "Field-level validation error for pagination page size in care task queries."
+      },
+      "CareTask.Status.InvalidValue": {
+        "code": "CareTask.Status.InvalidValue",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Care task status filter is invalid.",
+        "conditions": "Status value is not a valid CareTaskStatus enum member.",
+        "distinctions": "Field-level validation error for status filter in care task queries."
+      },
+      "CareTask.TaskType.InvalidValue": {
+        "code": "CareTask.TaskType.InvalidValue",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Care task type filter is invalid.",
+        "conditions": "Task type value is not a valid CareTaskType enum member.",
+        "distinctions": "Field-level validation error for task type filter in care task queries."
+      },
+      "CareTask.FromDate.GreaterThanToDate": {
+        "code": "CareTask.FromDate.GreaterThanToDate",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "From date cannot be greater than to date.",
+        "conditions": "From date filter is later than to date filter in date range criteria.",
+        "distinctions": "Field-level validation error for date range coherence in care task queries."
+      },
+      "CareTask.TargetScope.InvalidValue": {
+        "code": "CareTask.TargetScope.InvalidValue",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Target scope is invalid.",
+        "conditions": "Target scope value is not a valid CareTaskTargetScope enum member.",
+        "distinctions": "Field-level validation error for target scope in care task creation."
+      },
+      "CareTask.ExecutionDate.Required": {
+        "code": "CareTask.ExecutionDate.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Execution date is required.",
+        "conditions": "Execution date field is missing or default.",
+        "distinctions": "Field-level validation error for care task execution date."
+      },
+      "CareTask.ExecutionMethod.InvalidValue": {
+        "code": "CareTask.ExecutionMethod.InvalidValue",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Execution method is invalid.",
+        "conditions": "Execution method value is not a valid CareTaskExecutionMethod enum member.",
+        "distinctions": "Field-level validation error for care task execution method."
+      },
+      "CareTask.CropSeasonId.Required": {
+        "code": "CareTask.CropSeasonId.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Crop season identifier is required.",
+        "conditions": "Crop season identifier is missing, null, or empty GUID.",
+        "distinctions": "Field-level validation error for crop season link in routine care task."
+      },
+      "CareTask.CropSeasonStageId.Required": {
+        "code": "CareTask.CropSeasonStageId.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Crop season stage identifier is required.",
+        "conditions": "Crop season stage identifier is missing, null, or empty GUID.",
+        "distinctions": "Field-level validation error for crop season stage link in routine care task."
+      },
+      "CareTask.TargetZoneId.Required": {
+        "code": "CareTask.TargetZoneId.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Target zone identifier is required.",
+        "conditions": "Target zone identifier is missing, null, or empty GUID when scope is Zone or SpecificPlants.",
+        "distinctions": "Field-level validation error for target zone in scoped care task."
+      },
+      "CareTask.TargetRowId.Required": {
+        "code": "CareTask.TargetRowId.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Target row identifier is required.",
+        "conditions": "Target row identifier is missing, null, or empty GUID when scope is Row.",
+        "distinctions": "Field-level validation error for target row in row-scoped care task."
+      },
+      "CareTask.TargetPlantId.Required": {
+        "code": "CareTask.TargetPlantId.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Target plant identifier is required.",
+        "conditions": "Target plant identifier is missing, null, or empty GUID when scope is Plant.",
+        "distinctions": "Field-level validation error for target plant in plant-scoped care task."
+      },
+      "CareTask.SpecificPlantIds.Required": {
+        "code": "CareTask.SpecificPlantIds.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Specific plant identifiers are required.",
+        "conditions": "Specific plant identifiers collection is null or empty when scope is SpecificPlants.",
+        "distinctions": "Field-level validation error for specific plants in multi-plant care task."
+      },
+      "CareTask.SpecificPlantIds.DuplicateItem": {
+        "code": "CareTask.SpecificPlantIds.DuplicateItem",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Specific plant identifiers cannot contain duplicates.",
+        "conditions": "Specific plant identifiers collection contains duplicate GUID elements.",
+        "distinctions": "Field-level validation error for uniqueness in specific plants list."
+      },
+      "CareTask.WorkInstructions.TooLong": {
+        "code": "CareTask.WorkInstructions.TooLong",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Work instructions cannot exceed 2000 characters.",
+        "conditions": "Work instructions string length exceeds maximum limit of 2000 characters.",
+        "distinctions": "Field-level validation error for work instructions length."
+      },
+      "CareTask.Notes.TooLong": {
+        "code": "CareTask.Notes.TooLong",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Notes cannot exceed 1000 characters.",
+        "conditions": "Notes string length exceeds maximum limit of 1000 characters.",
+        "distinctions": "Field-level validation error for care task notes length."
+      },
+      "CareTask.PlannedResources.ElementRequired": {
+        "code": "CareTask.PlannedResources.ElementRequired",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Planned resource element cannot be null.",
+        "conditions": "Planned resources collection contains a null element.",
+        "distinctions": "Field-level validation error for null resource element."
+      },
+      "CareTask.PlannedResources.ItemIdRequired": {
+        "code": "CareTask.PlannedResources.ItemIdRequired",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Inventory item identifier is required for planned resource.",
+        "conditions": "Inventory item identifier is missing, null, or empty GUID in planned resource.",
+        "distinctions": "Field-level validation error for inventory item reference in planned resource."
+      },
+      "CareTask.PlannedResources.InvalidQuantity": {
+        "code": "CareTask.PlannedResources.InvalidQuantity",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Planned resource quantity must be greater than zero.",
+        "conditions": "Planned resource quantity is less than or equal to zero.",
+        "distinctions": "Field-level validation error for positive planned resource quantity."
+      },
+      "CareTask.PlannedResources.DuplicateItem": {
+        "code": "CareTask.PlannedResources.DuplicateItem",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Duplicate inventory item in planned resources.",
+        "conditions": "Planned resources collection contains duplicate inventory item identifiers.",
+        "distinctions": "Field-level validation error for unique inventory item allocation in planned resources."
+      },
+      "CareTask.RowVersion.Required": {
+        "code": "CareTask.RowVersion.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Row version concurrency token is required.",
+        "conditions": "Row version is missing, null, empty, or whitespace when mutating a care task.",
+        "distinctions": "Field-level validation error for optimistic concurrency token."
+      },
+      "CareTask.RowVersion.Invalid": {
+        "code": "CareTask.RowVersion.Invalid",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Row version must be a valid base64 string decoding to 8 bytes.",
+        "conditions": "Row version is not valid base64 or does not decode to exactly 8 bytes.",
+        "distinctions": "Field-level validation error for malformed row version concurrency token."
+      },
+      "CareTask.NewExecutionDate.Required": {
+        "code": "CareTask.NewExecutionDate.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "New execution date is required.",
+        "conditions": "New execution date field is missing or default when rescheduling a care task.",
+        "distinctions": "Field-level validation error for rescheduled execution date."
+      },
+      "CareTask.Reason.TooLong": {
+        "code": "CareTask.Reason.TooLong",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Reschedule reason cannot exceed 1000 characters.",
+        "conditions": "Reschedule reason string length exceeds maximum limit of 1000 characters.",
+        "distinctions": "Field-level validation error for reschedule reason length."
+      },
+      "CareTask.CancellationReason.Required": {
+        "code": "CareTask.CancellationReason.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Cancellation reason is required.",
+        "conditions": "Cancellation reason is missing, null, empty, or whitespace when cancelling a care task.",
+        "distinctions": "Field-level validation error for mandatory cancellation reason per GBR-61."
+      },
+      "CareTask.CancellationReason.TooLong": {
+        "code": "CareTask.CancellationReason.TooLong",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Cancellation reason cannot exceed 500 characters.",
+        "conditions": "Cancellation reason string length exceeds maximum limit of 500 characters.",
+        "distinctions": "Field-level validation error for cancellation reason length per GBR-61."
       },
       "Common.PageNumber.OutOfRange": {
         "code": "Common.PageNumber.OutOfRange",

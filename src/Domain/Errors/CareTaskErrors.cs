@@ -176,4 +176,22 @@ public static class CareTaskErrors
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error OnlyOwnerCanVerify =
         Error.Forbidden("CareTask.OnlyOwnerCanVerify", "Only the owner of the member orchard can verify or request rework on a care task.");
+
+    [ErrorMetadata(
+        Description = "Care plan structural adjustment contains an invalid cycle interval.",
+        Conditions = "Attempting to snapshot care task cycle from a structural care plan adjustment where NewCycleIntervalDays is less than or equal to zero.",
+        Distinctions = "Enforces positive structural adjustment cycle interval policy per SPEC §4.2 and ADR-014.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error InvalidStructuralAdjustmentInterval =
+        Error.Validation("CareTask.InvalidStructuralAdjustmentInterval", "Care plan structural adjustment contains an invalid cycle interval.");
+
+    [ErrorMetadata(
+        Description = "Multiple structural care plan adjustments exist on the same effective date.",
+        Conditions = "Attempting to snapshot care task cycle when two or more structural adjustments for the same care action share the winning maximum effective date.",
+        Distinctions = "Enforces fail-closed tie-breaker policy on ambiguous cycle adjustments per SPEC §4.2.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error AmbiguousCarePlanAdjustment =
+        Error.Validation("CareTask.AmbiguousCarePlanAdjustment", "Multiple structural care plan adjustments exist for the same care action on the same effective date.");
 }

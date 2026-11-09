@@ -22,7 +22,6 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
@@ -61,6 +60,117 @@ public class PasswordResetIntegrationTests
     public void OneTimeTearDown()
     {
         _factory.Dispose();
+    }
+
+    private async Task RunWithOwnedWorkerAsync(Func<Task> testBody)
+    {
+        var worker = new PasswordResetDeliveryWorker(
+            _factory.Services.GetRequiredService<IServiceScopeFactory>(),
+            _factory.Services.GetRequiredService<TimeProvider>(),
+            _factory.Services.GetRequiredService<ILogger<PasswordResetDeliveryWorker>>());
+        using var cts = new CancellationTokenSource();
+        await RunWithCustomWorkerAsync(worker, cts, testBody);
+    }
+
+    private async Task RunWithCustomWorkerAsync(
+        PasswordResetDeliveryWorker worker,
+        CancellationTokenSource cts,
+        Func<Task> testBody,
+        Action? restoreHooks = null)
+    {
+        Exception? primaryException = null;
+        Exception? workerLoopFault = null;
+        var cleanupExceptions = new List<Exception>();
+
+        try
+        {
+            try
+            {
+                await worker.StartAsync(cts.Token);
+                await testBody();
+            }
+            catch (Exception ex)
+            {
+                primaryException = ex;
+                throw;
+            }
+            finally
+            {
+                try
+                {
+                    await cts.CancelAsync();
+                }
+                catch (Exception ex)
+                {
+                    cleanupExceptions.Add(ex);
+                }
+
+                if (worker.ExecuteTask is not null)
+                {
+                    try
+                    {
+                        await worker.ExecuteTask.WaitAsync(CancellationToken.None);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        // Expected when cts is cancelled in teardown
+                    }
+                    catch (Exception ex)
+                    {
+                        workerLoopFault = ex;
+                    }
+                }
+
+                try
+                {
+                    await worker.StopAsync(CancellationToken.None);
+                }
+                catch (Exception ex)
+                {
+                    cleanupExceptions.Add(ex);
+                }
+
+                try
+                {
+                    worker.Dispose();
+                }
+                catch (Exception ex)
+                {
+                    cleanupExceptions.Add(ex);
+                }
+            }
+
+            if (primaryException is null)
+            {
+                if (workerLoopFault is not null)
+                {
+                    throw new InvalidOperationException(
+                        "PasswordResetDeliveryWorker background loop encountered an unexpected fault.",
+                        workerLoopFault);
+                }
+
+                if (cleanupExceptions.Count > 0)
+                {
+                    throw new AggregateException(
+                        "Worker cleanup encountered errors during teardown.",
+                        cleanupExceptions);
+                }
+            }
+        }
+        finally
+        {
+            if (restoreHooks is not null)
+            {
+                restoreHooks();
+            }
+            else
+            {
+                _factory.FakeSmtpSender.BeforeSendHook = null;
+                _factory.FakeSmtpSender.AfterSendHook = null;
+                _factory.FakeSmtpSender.ShouldFail = false;
+                _factory.OnVerifyAndConsumeCodeHook = null;
+            }
+        }
     }
 
     [Test]
@@ -374,65 +484,68 @@ public class PasswordResetIntegrationTests
     [Test]
     public async Task FullLifecycle_ThroughProductionWorkerAndFakeSmtpSender_DispatchesEmailAndSuccessfullyResetsPassword()
     {
-        // Arrange
-        var (oldToken, username, email, oldPassword, userId) = await _client.CreateAndLoginUserAsync(_factory);
-        _factory.FakeSmtpSender.Reset();
-
-        // Act: 1. Request password reset via HTTP API
-        _client.DefaultRequestHeaders.Authorization = null;
-        var requestResponse = await _client.PostAsJsonAsync("/api/auth/password-reset/request", new { Email = email });
-        Assert.That(requestResponse.StatusCode, Is.EqualTo(HttpStatusCode.Accepted));
-
-        // 2. Wait for production worker to process job and dispatch email through FakeSmtpSender
-        var dispatched = await _factory.FakeSmtpSender.WaitForEmailAsync(email, TimeSpan.FromSeconds(8));
-        Assert.Multiple(() =>
+        await RunWithOwnedWorkerAsync(async () =>
         {
-            Assert.That(dispatched.Email, Is.EqualTo(email).IgnoreCase);
-            Assert.That(dispatched.Code, Has.Length.EqualTo(6));
-        });
+            // Arrange
+            var (oldToken, username, email, oldPassword, userId) = await _client.CreateAndLoginUserAsync(_factory);
+            _factory.FakeSmtpSender.Reset();
 
-        // 3. Verify in SQL that worker updated delivery to Activated (polling until barrier transaction commits)
-        var deadline = DateTime.UtcNow.AddSeconds(5);
-        PasswordResetDelivery? delivery = null;
-        while (DateTime.UtcNow < deadline)
-        {
-            using var scope = _factory.Services.CreateScope();
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            delivery = await db.PasswordResetDeliveries.FirstOrDefaultAsync(d => d.UserId == userId);
-            if (delivery?.Status == PasswordResetDeliveryStatus.Activated)
+            // Act: 1. Request password reset via HTTP API
+            _client.DefaultRequestHeaders.Authorization = null;
+            var requestResponse = await _client.PostAsJsonAsync("/api/auth/password-reset/request", new { Email = email });
+            Assert.That(requestResponse.StatusCode, Is.EqualTo(HttpStatusCode.Accepted));
+
+            // 2. Wait for production worker to process job and dispatch email through FakeSmtpSender
+            var dispatched = await _factory.FakeSmtpSender.WaitForEmailAsync(email, TimeSpan.FromSeconds(8));
+            Assert.Multiple(() =>
             {
-                break;
+                Assert.That(dispatched.Email, Is.EqualTo(email).IgnoreCase);
+                Assert.That(dispatched.Code, Has.Length.EqualTo(6));
+            });
+
+            // 3. Verify in SQL that worker updated delivery to Activated (polling until barrier transaction commits)
+            var deadline = DateTime.UtcNow.AddSeconds(5);
+            PasswordResetDelivery? delivery = null;
+            while (DateTime.UtcNow < deadline)
+            {
+                using var scope = _factory.Services.CreateScope();
+                var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                delivery = await db.PasswordResetDeliveries.FirstOrDefaultAsync(d => d.UserId == userId);
+                if (delivery?.Status == PasswordResetDeliveryStatus.Activated)
+                {
+                    break;
+                }
+
+                await Task.Delay(50);
             }
 
-            await Task.Delay(50);
-        }
+            Assert.That(delivery, Is.Not.Null);
+            Assert.That(delivery!.Status, Is.EqualTo(PasswordResetDeliveryStatus.Activated));
 
-        Assert.That(delivery, Is.Not.Null);
-        Assert.That(delivery!.Status, Is.EqualTo(PasswordResetDeliveryStatus.Activated));
+            // 4. Confirm password reset with the dispatched code
+            const string newPassword = "BrandNewPassword456!";
+            var confirmResponse = await _client.PostAsJsonAsync("/api/auth/password-reset/confirm", new
+            {
+                Email = email,
+                Code = dispatched.Code,
+                NewPassword = newPassword
+            });
+            Assert.That(confirmResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
-        // 4. Confirm password reset with the dispatched code
-        const string newPassword = "BrandNewPassword456!";
-        var confirmResponse = await _client.PostAsJsonAsync("/api/auth/password-reset/confirm", new
-        {
-            Email = email,
-            Code = dispatched.Code,
-            NewPassword = newPassword
+            // 5. Old token revoked
+            _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", oldToken);
+            var meResponse = await _client.GetAsync("/api/account/me");
+            Assert.That(meResponse.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+
+            // 6. Old password fails
+            _client.DefaultRequestHeaders.Authorization = null;
+            var oldLogin = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = oldPassword });
+            Assert.That(oldLogin.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+
+            // 7. New password succeeds
+            var newLogin = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = newPassword });
+            Assert.That(newLogin.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         });
-        Assert.That(confirmResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-
-        // 5. Old token revoked
-        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", oldToken);
-        var meResponse = await _client.GetAsync("/api/account/me");
-        Assert.That(meResponse.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
-
-        // 6. Old password fails
-        _client.DefaultRequestHeaders.Authorization = null;
-        var oldLogin = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = oldPassword });
-        Assert.That(oldLogin.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
-
-        // 7. New password succeeds
-        var newLogin = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = newPassword });
-        Assert.That(newLogin.StatusCode, Is.EqualTo(HttpStatusCode.OK));
     }
 
     [Test]
@@ -768,27 +881,30 @@ public class PasswordResetIntegrationTests
         }
 
         // Wait for background worker to reclaim the expired delivery job
-        var deadline = DateTime.UtcNow.AddSeconds(8);
-        PasswordResetDelivery? updatedDelivery = null;
-        while (DateTime.UtcNow < deadline)
+        await RunWithOwnedWorkerAsync(async () =>
         {
-            using var scope = _factory.Services.CreateScope();
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            updatedDelivery = await db.PasswordResetDeliveries.FirstOrDefaultAsync(d => d.UserId == userId);
-            if (updatedDelivery?.Status == PasswordResetDeliveryStatus.Activated)
+            var deadline = DateTime.UtcNow.AddSeconds(8);
+            PasswordResetDelivery? updatedDelivery = null;
+            while (DateTime.UtcNow < deadline)
             {
-                break;
+                using var scope = _factory.Services.CreateScope();
+                var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                updatedDelivery = await db.PasswordResetDeliveries.FirstOrDefaultAsync(d => d.UserId == userId);
+                if (updatedDelivery?.Status == PasswordResetDeliveryStatus.Activated)
+                {
+                    break;
+                }
+                await Task.Delay(100);
             }
-            await Task.Delay(100);
-        }
 
-        Assert.Multiple(() =>
-        {
-            Assert.That(updatedDelivery, Is.Not.Null);
-            Assert.That(updatedDelivery!.Status, Is.EqualTo(PasswordResetDeliveryStatus.Activated));
-            Assert.That(updatedDelivery.AttemptNumber, Is.EqualTo(2));
-            Assert.That(_factory.FakeSmtpSender.SentEmails.Any(e => string.Equals(e.Email, email, StringComparison.OrdinalIgnoreCase)), Is.False,
-                "Worker must NOT re-send SMTP when generation was already activated.");
+            Assert.Multiple(() =>
+            {
+                Assert.That(updatedDelivery, Is.Not.Null);
+                Assert.That(updatedDelivery!.Status, Is.EqualTo(PasswordResetDeliveryStatus.Activated));
+                Assert.That(updatedDelivery.AttemptNumber, Is.EqualTo(2));
+                Assert.That(_factory.FakeSmtpSender.SentEmails.Any(e => string.Equals(e.Email, email, StringComparison.OrdinalIgnoreCase)), Is.False,
+                    "Worker must NOT re-send SMTP when generation was already activated.");
+            });
         });
     }
 
@@ -833,27 +949,30 @@ public class PasswordResetIntegrationTests
         }
 
         // Wait for background worker to reclaim
-        var deadline = DateTime.UtcNow.AddSeconds(8);
-        PasswordResetDelivery? updatedDelivery = null;
-        while (DateTime.UtcNow < deadline)
+        await RunWithOwnedWorkerAsync(async () =>
         {
-            using var scope = _factory.Services.CreateScope();
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            updatedDelivery = await db.PasswordResetDeliveries.FirstOrDefaultAsync(d => d.UserId == userId);
-            if (updatedDelivery?.Status == PasswordResetDeliveryStatus.Activated)
+            var deadline = DateTime.UtcNow.AddSeconds(8);
+            PasswordResetDelivery? updatedDelivery = null;
+            while (DateTime.UtcNow < deadline)
             {
-                break;
+                using var scope = _factory.Services.CreateScope();
+                var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                updatedDelivery = await db.PasswordResetDeliveries.FirstOrDefaultAsync(d => d.UserId == userId);
+                if (updatedDelivery?.Status == PasswordResetDeliveryStatus.Activated)
+                {
+                    break;
+                }
+                await Task.Delay(100);
             }
-            await Task.Delay(100);
-        }
 
-        Assert.Multiple(() =>
-        {
-            Assert.That(updatedDelivery, Is.Not.Null);
-            Assert.That(updatedDelivery!.Status, Is.EqualTo(PasswordResetDeliveryStatus.Activated));
-            Assert.That(updatedDelivery.AttemptNumber, Is.EqualTo(2));
-            Assert.That(_factory.FakeSmtpSender.SentEmails.Any(e => string.Equals(e.Email, email, StringComparison.OrdinalIgnoreCase)), Is.False,
-                "Worker must NOT re-send SMTP when generation was already consumed.");
+            Assert.Multiple(() =>
+            {
+                Assert.That(updatedDelivery, Is.Not.Null);
+                Assert.That(updatedDelivery!.Status, Is.EqualTo(PasswordResetDeliveryStatus.Activated));
+                Assert.That(updatedDelivery.AttemptNumber, Is.EqualTo(2));
+                Assert.That(_factory.FakeSmtpSender.SentEmails.Any(e => string.Equals(e.Email, email, StringComparison.OrdinalIgnoreCase)), Is.False,
+                    "Worker must NOT re-send SMTP when generation was already consumed.");
+            });
         });
     }
 
@@ -895,42 +1014,45 @@ public class PasswordResetIntegrationTests
     [Test]
     public async Task RedisKeys_DoNotContainRawEmailAddress_AndUseHashedIdentifier()
     {
-        var sensitiveEmail = $"secret_owner_{Guid.NewGuid():N}@corporate.gov.vn";
-        var username = $"secret_{Guid.NewGuid().ToString("N")[..8]}";
-        await TestAuthHelpers.SeedUserAsync(_factory, username, sensitiveEmail, "Pass@123456!", role: Roles.OrchardOwner);
-        _factory.FakeSmtpSender.Reset();
-
-        // Act: Make request via HTTP
-        var response = await _client.PostAsJsonAsync("/api/auth/password-reset/request", new { Email = sensitiveEmail });
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Accepted));
-
-        // Wait for email
-        await _factory.FakeSmtpSender.WaitForEmailAsync(sensitiveEmail, TimeSpan.FromSeconds(8));
-
-        // Assert: Query Redis for keys matching raw email parts
-        using var scope = _factory.Services.CreateScope();
-        var multiplexer = scope.ServiceProvider.GetRequiredService<IConnectionMultiplexer>();
-        var server = multiplexer.GetServer("localhost", 6379);
-
-        var allKeys = new List<string>();
-        await foreach (var key in server.KeysAsync(pattern: "*pwdreset:*"))
+        await RunWithOwnedWorkerAsync(async () =>
         {
-            allKeys.Add((string)key!);
-        }
-        var normalizedEmail = User.NormalizeEmail(sensitiveEmail);
-        var expectedHash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(normalizedEmail)));
+            var sensitiveEmail = $"secret_owner_{Guid.NewGuid():N}@corporate.gov.vn";
+            var username = $"secret_{Guid.NewGuid().ToString("N")[..8]}";
+            await TestAuthHelpers.SeedUserAsync(_factory, username, sensitiveEmail, "Pass@123456!", role: Roles.OrchardOwner);
+            _factory.FakeSmtpSender.Reset();
 
-        Assert.Multiple(() =>
-        {
-            // Verify NO key contains raw email or any part of it
-            Assert.That(allKeys.Any(k => k.Contains(sensitiveEmail, StringComparison.OrdinalIgnoreCase)), Is.False,
-                "Zero raw email addresses must exist in Redis keyspace.");
-            Assert.That(allKeys.Any(k => k.Contains("corporate.gov.vn", StringComparison.OrdinalIgnoreCase)), Is.False,
-                "Domain name must not appear in Redis keyspace.");
+            // Act: Make request via HTTP
+            var response = await _client.PostAsJsonAsync("/api/auth/password-reset/request", new { Email = sensitiveEmail });
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Accepted));
 
-            // Verify keys contain the SHA-256 hex identifier
-            Assert.That(allKeys.Any(k => k.Contains(expectedHash)), Is.True,
-                "Keys must use SHA-256 hex hash of the normalized email.");
+            // Wait for email
+            await _factory.FakeSmtpSender.WaitForEmailAsync(sensitiveEmail, TimeSpan.FromSeconds(8));
+
+            // Assert: Query Redis for keys matching raw email parts
+            using var scope = _factory.Services.CreateScope();
+            var multiplexer = scope.ServiceProvider.GetRequiredService<IConnectionMultiplexer>();
+            var server = multiplexer.GetServer("localhost", 6379);
+
+            var allKeys = new List<string>();
+            await foreach (var key in server.KeysAsync(pattern: "*pwdreset:*"))
+            {
+                allKeys.Add((string)key!);
+            }
+            var normalizedEmail = User.NormalizeEmail(sensitiveEmail);
+            var expectedHash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(normalizedEmail)));
+
+            Assert.Multiple(() =>
+            {
+                // Verify NO key contains raw email or any part of it
+                Assert.That(allKeys.Any(k => k.Contains(sensitiveEmail, StringComparison.OrdinalIgnoreCase)), Is.False,
+                    "Zero raw email addresses must exist in Redis keyspace.");
+                Assert.That(allKeys.Any(k => k.Contains("corporate.gov.vn", StringComparison.OrdinalIgnoreCase)), Is.False,
+                    "Domain name must not appear in Redis keyspace.");
+
+                // Verify keys contain the SHA-256 hex identifier
+                Assert.That(allKeys.Any(k => k.Contains(expectedHash)), Is.True,
+                    "Keys must use SHA-256 hex hash of the normalized email.");
+            });
         });
     }
 
@@ -1083,15 +1205,18 @@ public class PasswordResetIntegrationTests
             return Task.CompletedTask;
         };
 
-        // Now commit the transaction
-        await tx.CommitAsync();
+        // Now commit the transaction and run owned worker to auto-dispatch
+        await RunWithOwnedWorkerAsync(async () =>
+        {
+            await tx.CommitAsync();
 
-        // Worker scans, claims, and dispatches email
-        var dispatched = await emailDispatchedSem.WaitAsync(TimeSpan.FromSeconds(5));
-        Assert.That(dispatched, Is.True, "Worker must dispatch email once transaction has been committed.");
+            // Worker scans, claims, and dispatches email
+            var dispatched = await emailDispatchedSem.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.That(dispatched, Is.True, "Worker must dispatch email once transaction has been committed.");
 
-        var received = await _factory.FakeSmtpSender.WaitForEmailAsync(email, TimeSpan.FromSeconds(5));
-        Assert.That(received.Email, Is.EqualTo(email));
+            var received = await _factory.FakeSmtpSender.WaitForEmailAsync(email, TimeSpan.FromSeconds(5));
+            Assert.That(received.Email, Is.EqualTo(email));
+        });
     }
 
     [Test]
@@ -1165,40 +1290,34 @@ public class PasswordResetIntegrationTests
     [Test]
     public async Task TwoWorkers_CompetingForSamePendingJob_LosingWorkerFailsClaimWithConcurrencyConflictAndDoesNotSend()
     {
-        var backgroundWorker = _factory.Services.GetServices<IHostedService>()
-            .OfType<PasswordResetDeliveryWorker>().Single();
-        await backgroundWorker.StopAsync(CancellationToken.None);
+        // Arrange
+        var unique = Guid.NewGuid().ToString("N")[..8];
+        var username = $"claim_race_{unique}";
+        var email = $"claim_race_{unique}@hqscare.com";
+        var normalizedEmail = User.NormalizeEmail(email);
+        var userId = await TestAuthHelpers.SeedUserAsync(_factory, username, email, "Pass@123456!", role: Roles.OrchardOwner);
 
-        try
+        _factory.FakeSmtpSender.Reset();
+
+        var timeProvider = _factory.Services.GetRequiredService<TimeProvider>();
+        Guid deliveryId;
+        using (var setupScope = _factory.Services.CreateScope())
         {
-            // Arrange
-            var unique = Guid.NewGuid().ToString("N")[..8];
-            var username = $"claim_race_{unique}";
-            var email = $"claim_race_{unique}@hqscare.com";
-            var normalizedEmail = User.NormalizeEmail(email);
-            var userId = await TestAuthHelpers.SeedUserAsync(_factory, username, email, "Pass@123456!", role: Roles.OrchardOwner);
+            var db = setupScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            await db.Database.ExecuteSqlRawAsync("UPDATE PasswordResetDeliveries SET Status = 3 WHERE Status IN (0, 1)");
 
-            _factory.FakeSmtpSender.Reset();
+            var coordination = PasswordResetCoordination.Create(userId, initialGeneration: 1);
+            await db.PasswordResetCoordinations.AddAsync(coordination);
 
-            var timeProvider = _factory.Services.GetRequiredService<TimeProvider>();
-            Guid deliveryId;
-            using (var setupScope = _factory.Services.CreateScope())
-            {
-                var db = setupScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-                await db.Database.ExecuteSqlRawAsync("UPDATE PasswordResetDeliveries SET Status = 3 WHERE Status IN (0, 1)");
+            var delivery = PasswordResetDelivery.Create(userId, generation: 1, timeProvider.GetUtcNow());
+            await db.PasswordResetDeliveries.AddAsync(delivery);
+            await db.SaveChangesAsync();
+            deliveryId = delivery.Id;
 
-                var coordination = PasswordResetCoordination.Create(userId, initialGeneration: 1);
-                await db.PasswordResetCoordinations.AddAsync(coordination);
-
-                var delivery = PasswordResetDelivery.Create(userId, generation: 1, timeProvider.GetUtcNow());
-                await db.PasswordResetDeliveries.AddAsync(delivery);
-                await db.SaveChangesAsync();
-                deliveryId = delivery.Id;
-
-                var codeService = setupScope.ServiceProvider.GetRequiredService<IPasswordResetCodeService>();
-                var codeHash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes("654321")));
-                await codeService.SetPendingCodeAsync(normalizedEmail, generation: 1, attemptNumber: 1, codeHash);
-            }
+            var codeService = setupScope.ServiceProvider.GetRequiredService<IPasswordResetCodeService>();
+            var codeHash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes("654321")));
+            await codeService.SetPendingCodeAsync(normalizedEmail, generation: 1, attemptNumber: 1, codeHash);
+        }
 
             // One-shot gates keep both readers on the original row version before the winning claim commits.
             var worker1LoadedPending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -1291,84 +1410,82 @@ public class PasswordResetIntegrationTests
                 Assert.That(delivery.LeaseOwner, Is.EqualTo($"worker-{Environment.MachineName}"));
             }
         }
-        finally
-        {
-            await backgroundWorker.StartAsync(CancellationToken.None);
-        }
-    }
 
     [Test]
     public async Task Worker_WhenSmtpDispatchFails_PreservesPreviousActiveCodeInRedis()
     {
-        // Arrange
-        var unique = Guid.NewGuid().ToString("N")[..8];
-        var username = $"smtp_fail_{unique}";
-        var email = $"smtp_fail_{unique}@hqscare.com";
-        var normalizedEmail = User.NormalizeEmail(email);
-        await TestAuthHelpers.SeedUserAsync(_factory, username, email, "Pass@123456!", role: Roles.OrchardOwner);
-
-        _factory.FakeSmtpSender.Reset();
-
-        // 1. Legitimate Generation 1: Request, dispatch via worker, and activate in Redis & SQL
-        var req1Resp = await _client.PostAsJsonAsync("/api/auth/password-reset/request", new { Email = email });
-        Assert.That(req1Resp.StatusCode, Is.EqualTo(HttpStatusCode.Accepted));
-
-        var sent1 = await _factory.FakeSmtpSender.WaitForEmailAsync(email, TimeSpan.FromSeconds(5));
-        Assert.That(sent1.Email, Is.EqualTo(email));
-
-        // Wait for worker to complete activation of Generation 1
-        var deadline = DateTime.UtcNow.AddSeconds(5);
-        while (DateTime.UtcNow < deadline)
+        await RunWithOwnedWorkerAsync(async () =>
         {
-            using var scope = _factory.Services.CreateScope();
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var d1 = await db.PasswordResetDeliveries.FirstOrDefaultAsync(d => d.Generation == 1 && d.Status == PasswordResetDeliveryStatus.Activated);
-            if (d1 is not null)
+            // Arrange
+            var unique = Guid.NewGuid().ToString("N")[..8];
+            var username = $"smtp_fail_{unique}";
+            var email = $"smtp_fail_{unique}@hqscare.com";
+            var normalizedEmail = User.NormalizeEmail(email);
+            await TestAuthHelpers.SeedUserAsync(_factory, username, email, "Pass@123456!", role: Roles.OrchardOwner);
+
+            _factory.FakeSmtpSender.Reset();
+
+            // 1. Legitimate Generation 1: Request, dispatch via worker, and activate in Redis & SQL
+            var req1Resp = await _client.PostAsJsonAsync("/api/auth/password-reset/request", new { Email = email });
+            Assert.That(req1Resp.StatusCode, Is.EqualTo(HttpStatusCode.Accepted));
+
+            var sent1 = await _factory.FakeSmtpSender.WaitForEmailAsync(email, TimeSpan.FromSeconds(5));
+            Assert.That(sent1.Email, Is.EqualTo(email));
+
+            // Wait for worker to complete activation of Generation 1
+            var deadline = DateTime.UtcNow.AddSeconds(5);
+            while (DateTime.UtcNow < deadline)
             {
-                break;
+                using var scope = _factory.Services.CreateScope();
+                var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                var d1 = await db.PasswordResetDeliveries.FirstOrDefaultAsync(d => d.Generation == 1 && d.Status == PasswordResetDeliveryStatus.Activated);
+                if (d1 is not null)
+                {
+                    break;
+                }
+                await Task.Delay(50);
             }
-            await Task.Delay(50);
-        }
 
-        // 2. Clear Redis cooldown key to allow Generation 2 request
-        var redis = _factory.Services.GetRequiredService<IConnectionMultiplexer>().GetDatabase();
-        var redisOptions = _factory.Services.GetRequiredService<IOptions<RedisOptions>>();
-        var emailHash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(normalizedEmail)));
-        await redis.KeyDeleteAsync($"{redisOptions.Value.KeyPrefix}:pwdreset:cooldown:{emailHash}");
+            // 2. Clear Redis cooldown key to allow Generation 2 request
+            var redis = _factory.Services.GetRequiredService<IConnectionMultiplexer>().GetDatabase();
+            var redisOptions = _factory.Services.GetRequiredService<IOptions<RedisOptions>>();
+            var emailHash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(normalizedEmail)));
+            await redis.KeyDeleteAsync($"{redisOptions.Value.KeyPrefix}:pwdreset:cooldown:{emailHash}");
 
-        // 3. Configure FakeSmtpSender to fail on Generation 2 dispatch
-        _factory.FakeSmtpSender.ShouldFail = true;
-        using var gen2SmtpAttemptedSem = new SemaphoreSlim(0, 1);
-        _factory.FakeSmtpSender.BeforeSendHook = (toEmail, _) =>
-        {
-            if (toEmail == email)
+            // 3. Configure FakeSmtpSender to fail on Generation 2 dispatch
+            _factory.FakeSmtpSender.ShouldFail = true;
+            using var gen2SmtpAttemptedSem = new SemaphoreSlim(0, 1);
+            _factory.FakeSmtpSender.BeforeSendHook = (toEmail, _) =>
             {
-                gen2SmtpAttemptedSem.Release();
-            }
-            return Task.CompletedTask;
-        };
+                if (toEmail == email)
+                {
+                    gen2SmtpAttemptedSem.Release();
+                }
+                return Task.CompletedTask;
+            };
 
-        // Generation 2 arrives via HTTP request
-        var req2Resp = await _client.PostAsJsonAsync("/api/auth/password-reset/request", new { Email = email });
-        Assert.That(req2Resp.StatusCode, Is.EqualTo(HttpStatusCode.Accepted));
+            // Generation 2 arrives via HTTP request
+            var req2Resp = await _client.PostAsJsonAsync("/api/auth/password-reset/request", new { Email = email });
+            Assert.That(req2Resp.StatusCode, Is.EqualTo(HttpStatusCode.Accepted));
 
-        // Verify worker picked up Gen 2, passed SetPendingCode, and actually attempted SMTP dispatch
-        var smtpAttempted = await gen2SmtpAttemptedSem.WaitAsync(TimeSpan.FromSeconds(5));
-        Assert.That(smtpAttempted, Is.True, "Worker must actually attempt SMTP dispatch for Generation 2.");
+            // Verify worker picked up Gen 2, passed SetPendingCode, and actually attempted SMTP dispatch
+            var smtpAttempted = await gen2SmtpAttemptedSem.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.That(smtpAttempted, Is.True, "Worker must actually attempt SMTP dispatch for Generation 2.");
 
-        // Wait for worker error handler to clear pending Generation 2 code
-        await Task.Delay(300);
-        _factory.FakeSmtpSender.ShouldFail = false;
+            // Wait for worker error handler to clear pending Generation 2 code
+            await Task.Delay(300);
+            _factory.FakeSmtpSender.ShouldFail = false;
 
-        // Assert: Gen 1 active code is still valid because SMTP failure only cleared pending Gen 2
-        var confirmResp = await _client.PostAsJsonAsync("/api/auth/password-reset/confirm", new
-        {
-            Email = email,
-            Code = sent1.Code,
-            NewPassword = "NewPassword123!"
+            // Assert: Gen 1 active code is still valid because SMTP failure only cleared pending Gen 2
+            var confirmResp = await _client.PostAsJsonAsync("/api/auth/password-reset/confirm", new
+            {
+                Email = email,
+                Code = sent1.Code,
+                NewPassword = "NewPassword123!"
+            });
+
+            Assert.That(confirmResp.StatusCode, Is.EqualTo(HttpStatusCode.OK), "Previous active code must remain valid when a newer attempt fails at SMTP dispatch.");
         });
-
-        Assert.That(confirmResp.StatusCode, Is.EqualTo(HttpStatusCode.OK), "Previous active code must remain valid when a newer attempt fails at SMTP dispatch.");
     }
 
     [Test]
@@ -1396,190 +1513,196 @@ public class PasswordResetIntegrationTests
     [Test]
     public async Task ConfirmPasswordReset_ConcurrentRaceRequests_OnlyOneConsumesCodeAndSucceeds()
     {
-        // Arrange
-        var unique = Guid.NewGuid().ToString("N")[..8];
-        var username = $"raceconf_{unique}";
-        var email = $"raceconf_{unique}@hqscare.com";
-        var userId = await TestAuthHelpers.SeedUserAsync(_factory, username, email, "InitialPass@123!", role: Roles.OrchardOwner);
-
-        _factory.FakeSmtpSender.Reset();
-
-        var requestResp = await _client.PostAsJsonAsync("/api/auth/password-reset/request", new { Email = email });
-        Assert.That(requestResp.StatusCode, Is.EqualTo(HttpStatusCode.Accepted));
-
-        var sent = await _factory.FakeSmtpSender.WaitForEmailAsync(email, TimeSpan.FromSeconds(5));
-
-        // Wait for worker to commit activation in SQL
-        using (var dbScope = _factory.Services.CreateScope())
+        await RunWithOwnedWorkerAsync(async () =>
         {
-            var db = dbScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var deadline = DateTime.UtcNow.AddSeconds(5);
-            while (DateTime.UtcNow < deadline)
+            // Arrange
+            var unique = Guid.NewGuid().ToString("N")[..8];
+            var username = $"raceconf_{unique}";
+            var email = $"raceconf_{unique}@hqscare.com";
+            var userId = await TestAuthHelpers.SeedUserAsync(_factory, username, email, "InitialPass@123!", role: Roles.OrchardOwner);
+
+            _factory.FakeSmtpSender.Reset();
+
+            var requestResp = await _client.PostAsJsonAsync("/api/auth/password-reset/request", new { Email = email });
+            Assert.That(requestResp.StatusCode, Is.EqualTo(HttpStatusCode.Accepted));
+
+            var sent = await _factory.FakeSmtpSender.WaitForEmailAsync(email, TimeSpan.FromSeconds(5));
+
+            // Wait for worker to commit activation in SQL
+            using (var dbScope = _factory.Services.CreateScope())
             {
-                var delivery = await db.PasswordResetDeliveries.FirstOrDefaultAsync(d => d.UserId == userId && d.Generation == 1 && d.Status == PasswordResetDeliveryStatus.Activated);
-                if (delivery is not null)
+                var db = dbScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                var deadline = DateTime.UtcNow.AddSeconds(5);
+                while (DateTime.UtcNow < deadline)
                 {
-                    break;
+                    var delivery = await db.PasswordResetDeliveries.FirstOrDefaultAsync(d => d.UserId == userId && d.Generation == 1 && d.Status == PasswordResetDeliveryStatus.Activated);
+                    if (delivery is not null)
+                    {
+                        break;
+                    }
+                    await Task.Delay(50);
                 }
-                await Task.Delay(50);
             }
-        }
 
-        // Act: Send two concurrent confirm requests with the SAME valid code
-        var task1 = _client.PostAsJsonAsync("/api/auth/password-reset/confirm", new
-        {
-            Email = email,
-            Code = sent.Code,
-            NewPassword = "NewPass@123456!"
-        });
-        var task2 = _client.PostAsJsonAsync("/api/auth/password-reset/confirm", new
-        {
-            Email = email,
-            Code = sent.Code,
-            NewPassword = "NewPass@123456!"
-        });
+            // Act: Send two concurrent confirm requests with the SAME valid code
+            var task1 = _client.PostAsJsonAsync("/api/auth/password-reset/confirm", new
+            {
+                Email = email,
+                Code = sent.Code,
+                NewPassword = "NewPass@123456!"
+            });
+            var task2 = _client.PostAsJsonAsync("/api/auth/password-reset/confirm", new
+            {
+                Email = email,
+                Code = sent.Code,
+                NewPassword = "NewPass@123456!"
+            });
 
-        await Task.WhenAll(task1, task2);
-        var resp1 = await task1;
-        var resp2 = await task2;
+            await Task.WhenAll(task1, task2);
+            var resp1 = await task1;
+            var resp2 = await task2;
 
-        // Assert: Atomic Lua consume ensures exactly one gets 200 OK and other gets 401 Unauthorized
-        var statuses = new[] { resp1.StatusCode, resp2.StatusCode };
-        Assert.Multiple(() =>
-        {
-            Assert.That(statuses, Does.Contain(HttpStatusCode.OK));
-            Assert.That(statuses, Does.Contain(HttpStatusCode.Unauthorized));
+            // Assert: Atomic Lua consume ensures exactly one gets 200 OK and other gets 401 Unauthorized
+            var statuses = new[] { resp1.StatusCode, resp2.StatusCode };
+            Assert.Multiple(() =>
+            {
+                Assert.That(statuses, Does.Contain(HttpStatusCode.OK));
+                Assert.That(statuses, Does.Contain(HttpStatusCode.Unauthorized));
+            });
         });
     }
 
     [Test]
     public async Task ConfirmPasswordReset_ConcurrentWithChangePassword_RevokesSessionsAndProtectsAccount()
     {
-        // Arrange
-        var unique = Guid.NewGuid().ToString("N")[..8];
-        var username = $"session_rev_{unique}";
-        var email = $"session_rev_{unique}@hqscare.com";
-        var userId = await TestAuthHelpers.SeedUserAsync(_factory, username, email, "OldPassword123!", role: Roles.OrchardOwner);
-
-        _factory.FakeSmtpSender.Reset();
-
-        // Login to get access & refresh token for ChangePassword
-        var loginResp = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = "OldPassword123!" });
-        Assert.That(loginResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var authData = (await loginResp.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions))!;
-
-        // Request and wait for reset email
-        await _client.PostAsJsonAsync("/api/auth/password-reset/request", new { Email = email });
-        var sent = await _factory.FakeSmtpSender.WaitForEmailAsync(email, TimeSpan.FromSeconds(5));
-
-        // Wait for worker to commit activation in SQL
-        var deadline = DateTime.UtcNow.AddSeconds(5);
-        while (DateTime.UtcNow < deadline)
+        await RunWithOwnedWorkerAsync(async () =>
         {
-            using var scope = _factory.Services.CreateScope();
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var delivery = await db.PasswordResetDeliveries.FirstOrDefaultAsync(d => d.UserId == userId && d.Status == PasswordResetDeliveryStatus.Activated);
-            if (delivery is not null)
+            // Arrange
+            var unique = Guid.NewGuid().ToString("N")[..8];
+            var username = $"session_rev_{unique}";
+            var email = $"session_rev_{unique}@hqscare.com";
+            var userId = await TestAuthHelpers.SeedUserAsync(_factory, username, email, "OldPassword123!", role: Roles.OrchardOwner);
+
+            _factory.FakeSmtpSender.Reset();
+
+            // Login to get access & refresh token for ChangePassword
+            var loginResp = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = "OldPassword123!" });
+            Assert.That(loginResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            var authData = (await loginResp.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions))!;
+
+            // Request and wait for reset email
+            await _client.PostAsJsonAsync("/api/auth/password-reset/request", new { Email = email });
+            var sent = await _factory.FakeSmtpSender.WaitForEmailAsync(email, TimeSpan.FromSeconds(5));
+
+            // Wait for worker to commit activation in SQL
+            var deadline = DateTime.UtcNow.AddSeconds(5);
+            while (DateTime.UtcNow < deadline)
             {
-                break;
+                using var scope = _factory.Services.CreateScope();
+                var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                var delivery = await db.PasswordResetDeliveries.FirstOrDefaultAsync(d => d.UserId == userId && d.Status == PasswordResetDeliveryStatus.Activated);
+                if (delivery is not null)
+                {
+                    break;
+                }
+
+                await Task.Delay(50);
             }
 
-            await Task.Delay(50);
-        }
+            // Concurrent race: POST /api/auth/password-reset/confirm vs POST /api/account/change-password
+            // Both contend on User.RowVersion for the same user account
+            using var clientChangePass = _factory.CreateClient();
+            clientChangePass.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", authData.AccessToken);
 
-        // Concurrent race: POST /api/auth/password-reset/confirm vs POST /api/account/change-password
-        // Both contend on User.RowVersion for the same user account
-        using var clientChangePass = _factory.CreateClient();
-        clientChangePass.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", authData.AccessToken);
+            var confirmTask = _client.PostAsJsonAsync("/api/auth/password-reset/confirm", new
+            {
+                Email = email,
+                Code = sent.Code,
+                NewPassword = "ResetNewPassword123!"
+            });
 
-        var confirmTask = _client.PostAsJsonAsync("/api/auth/password-reset/confirm", new
-        {
-            Email = email,
-            Code = sent.Code,
-            NewPassword = "ResetNewPassword123!"
+            var changePassTask = clientChangePass.PostAsJsonAsync("/api/account/change-password", new
+            {
+                CurrentPassword = "OldPassword123!",
+                NewPassword = "ChangeNewPassword123!"
+            });
+
+            await Task.WhenAll(confirmTask, changePassTask);
+            var confirmResp = await confirmTask;
+            var changePassResp = await changePassTask;
+
+            // Assert: One write succeeds (200 OK); the contending write receives 409 Conflict (or 401 Unauthorized if token revoked)
+            var statuses = new[] { confirmResp.StatusCode, changePassResp.StatusCode };
+            Assert.Multiple(() =>
+            {
+                Assert.That(statuses, Does.Contain(HttpStatusCode.OK), "At least one password change must succeed.");
+                Assert.That(statuses.Any(s => s is HttpStatusCode.Conflict or HttpStatusCode.Unauthorized), Is.True,
+                    "Contending concurrent write must be safely resolved via 409 Conflict or 401 Unauthorized.");
+            });
+
+            // Assert: Previous refresh token is revoked
+            var refreshResp = await _client.PostAsJsonAsync("/api/auth/refresh-token", new
+            {
+                AccessToken = authData.AccessToken,
+                RefreshToken = authData.RefreshToken
+            });
+            Assert.That(refreshResp.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+
+            // Assert: Old password cannot login
+            var oldLoginResp = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = "OldPassword123!" });
+            Assert.That(oldLoginResp.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+
+            // Assert: Winning new password can login
+            var winningPassword = confirmResp.StatusCode == HttpStatusCode.OK ? "ResetNewPassword123!" : "ChangeNewPassword123!";
+            var newLoginResp = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = winningPassword });
+            Assert.That(newLoginResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         });
-
-        var changePassTask = clientChangePass.PostAsJsonAsync("/api/account/change-password", new
-        {
-            CurrentPassword = "OldPassword123!",
-            NewPassword = "ChangeNewPassword123!"
-        });
-
-        await Task.WhenAll(confirmTask, changePassTask);
-        var confirmResp = await confirmTask;
-        var changePassResp = await changePassTask;
-
-        // Assert: One write succeeds (200 OK); the contending write receives 409 Conflict (or 401 Unauthorized if token revoked)
-        var statuses = new[] { confirmResp.StatusCode, changePassResp.StatusCode };
-        Assert.Multiple(() =>
-        {
-            Assert.That(statuses, Does.Contain(HttpStatusCode.OK), "At least one password change must succeed.");
-            Assert.That(statuses.Any(s => s is HttpStatusCode.Conflict or HttpStatusCode.Unauthorized), Is.True,
-                "Contending concurrent write must be safely resolved via 409 Conflict or 401 Unauthorized.");
-        });
-
-        // Assert: Previous refresh token is revoked
-        var refreshResp = await _client.PostAsJsonAsync("/api/auth/refresh-token", new
-        {
-            AccessToken = authData.AccessToken,
-            RefreshToken = authData.RefreshToken
-        });
-        Assert.That(refreshResp.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
-
-        // Assert: Old password cannot login
-        var oldLoginResp = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = "OldPassword123!" });
-        Assert.That(oldLoginResp.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
-
-        // Assert: Winning new password can login
-        var winningPassword = confirmResp.StatusCode == HttpStatusCode.OK ? "ResetNewPassword123!" : "ChangeNewPassword123!";
-        var newLoginResp = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = winningPassword });
-        Assert.That(newLoginResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
     }
 
     [Test]
     public async Task ConfirmPasswordReset_WhenUserRowVersionModifiedConcurrently_Returns409ConflictWithProblemDetails()
     {
-        // Arrange
-        var unique = Guid.NewGuid().ToString("N")[..8];
-        var username = $"rowver_conf_{unique}";
-        var email = $"rowver_conf_{unique}@hqscare.com";
-        var userId = await TestAuthHelpers.SeedUserAsync(_factory, username, email, "OldPassword123!", role: Roles.OrchardOwner);
-
-        _factory.FakeSmtpSender.Reset();
-
-        // Request and wait for reset email
-        await _client.PostAsJsonAsync("/api/auth/password-reset/request", new { Email = email });
-        var sent = await _factory.FakeSmtpSender.WaitForEmailAsync(email, TimeSpan.FromSeconds(5));
-
-        // Wait for worker to commit activation in SQL
-        var deadline = DateTime.UtcNow.AddSeconds(5);
-        while (DateTime.UtcNow < deadline)
+        await RunWithOwnedWorkerAsync(async () =>
         {
-            using var scope = _factory.Services.CreateScope();
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var delivery = await db.PasswordResetDeliveries.FirstOrDefaultAsync(d => d.UserId == userId && d.Status == PasswordResetDeliveryStatus.Activated);
-            if (delivery is not null)
+            // Arrange
+            var unique = Guid.NewGuid().ToString("N")[..8];
+            var username = $"rowver_conf_{unique}";
+            var email = $"rowver_conf_{unique}@hqscare.com";
+            var userId = await TestAuthHelpers.SeedUserAsync(_factory, username, email, "OldPassword123!", role: Roles.OrchardOwner);
+
+            _factory.FakeSmtpSender.Reset();
+
+            // Request and wait for reset email
+            await _client.PostAsJsonAsync("/api/auth/password-reset/request", new { Email = email });
+            var sent = await _factory.FakeSmtpSender.WaitForEmailAsync(email, TimeSpan.FromSeconds(5));
+
+            // Wait for worker to commit activation in SQL
+            var deadline = DateTime.UtcNow.AddSeconds(5);
+            while (DateTime.UtcNow < deadline)
             {
-                break;
+                using var scope = _factory.Services.CreateScope();
+                var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                var delivery = await db.PasswordResetDeliveries.FirstOrDefaultAsync(d => d.UserId == userId && d.Status == PasswordResetDeliveryStatus.Activated);
+                if (delivery is not null)
+                {
+                    break;
+                }
+
+                await Task.Delay(50);
             }
 
-            await Task.Delay(50);
-        }
+            // Attach hook: exactly after ConfirmPasswordResetCommandHandler has loaded User and consumed code in Redis,
+            // but BEFORE uow.SaveChangesAsync commits, a concurrent transaction updates User in SQL Server,
+            // advancing User.RowVersion and forcing a true SQL RowVersion concurrency conflict on the handler's commit.
+            _factory.OnVerifyAndConsumeCodeHook = async _ =>
+            {
+                using var concurrentScope = _factory.Services.CreateScope();
+                var concurrentDb = concurrentScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                var concurrentUser = await concurrentDb.Users.FirstAsync(u => u.Id == userId);
+                concurrentUser.ChangePassword("ConcurrentNewPass123!", DateTimeOffset.UtcNow);
+                await concurrentDb.SaveChangesAsync();
+            };
 
-        // Attach hook: exactly after ConfirmPasswordResetCommandHandler has loaded User and consumed code in Redis,
-        // but BEFORE uow.SaveChangesAsync commits, a concurrent transaction updates User in SQL Server,
-        // advancing User.RowVersion and forcing a true SQL RowVersion concurrency conflict on the handler's commit.
-        _factory.OnVerifyAndConsumeCodeHook = async _ =>
-        {
-            using var concurrentScope = _factory.Services.CreateScope();
-            var concurrentDb = concurrentScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var concurrentUser = await concurrentDb.Users.FirstAsync(u => u.Id == userId);
-            concurrentUser.ChangePassword("ConcurrentNewPass123!", DateTimeOffset.UtcNow);
-            await concurrentDb.SaveChangesAsync();
-        };
-
-        try
-        {
             var confResp = await _client.PostAsJsonAsync("/api/auth/password-reset/confirm", new
             {
                 Email = email,
@@ -1618,11 +1741,7 @@ public class PasswordResetIntegrationTests
                 NewPassword = "ResetNewPassword123!"
             });
             Assert.That(replayResp.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
-        }
-        finally
-        {
-            _factory.OnVerifyAndConsumeCodeHook = null;
-        }
+        });
     }
 
     [Test]
@@ -2072,19 +2191,7 @@ public class PasswordResetIntegrationTests
     [Test]
     public async Task Worker_WhenRedisActivationThrows_RollsBackSqlTransactionAndClearsPendingCode()
     {
-        // The manually driven worker must be the only consumer while arranging the fault.
-        var backgroundWorker = _factory.Services.GetServices<IHostedService>()
-            .OfType<PasswordResetDeliveryWorker>().Single();
-        await backgroundWorker.StopAsync(CancellationToken.None);
-
-        try
-        {
-            await AssertRedisActivationFailureAsync();
-        }
-        finally
-        {
-            await backgroundWorker.StartAsync(CancellationToken.None);
-        }
+        await AssertRedisActivationFailureAsync();
     }
 
     private async Task AssertRedisActivationFailureAsync()
@@ -2437,12 +2544,6 @@ public class PasswordResetIntegrationTests
             expiredSynthetic1Id = expiredSynthetic1.Id;
         }
 
-        var backgroundWorker = _factory.Services.GetServices<IHostedService>().OfType<PasswordResetDeliveryWorker>().FirstOrDefault();
-        if (backgroundWorker is not null)
-        {
-            await backgroundWorker.StopAsync(CancellationToken.None);
-        }
-
         using var cts = new CancellationTokenSource();
         _factory.FakeSmtpSender.AfterSendHook = null;
 
@@ -2477,36 +2578,27 @@ public class PasswordResetIntegrationTests
             fakeClock,
             _factory.Services.GetRequiredService<ILogger<PasswordResetDeliveryWorker>>());
 
-        // Act: Execute worker through production ExecuteAsync / TryPurgeDiscardedAsync loop
-        await worker.StartAsync(cts.Token);
-        try
+        // Act & Assert within fault-preserving lifecycle:
+        await RunWithCustomWorkerAsync(worker, cts, async () =>
         {
             if (worker.ExecuteTask is not null)
             {
-                await worker.ExecuteTask;
+                try
+                {
+                    await worker.ExecuteTask.WaitAsync(CancellationToken.None);
+                }
+                catch (OperationCanceledException)
+                {
+                }
             }
-        }
-        catch (OperationCanceledException)
-        {
-            // Expected upon cts.Cancel()
-        }
-        finally
-        {
-            _factory.FakeSmtpSender.AfterSendHook = null;
-            if (backgroundWorker is not null)
+
+            // Assert
+            Assert.Multiple(() =>
             {
-                await backgroundWorker.StartAsync(CancellationToken.None);
-            }
-        }
+                Assert.That(_factory.FakeSmtpSender.SentEmails.Count, Is.EqualTo(2), "Both real deliveries must dispatch emails.");
+            });
 
-        // Assert
-        Assert.Multiple(() =>
-        {
-            Assert.That(_factory.FakeSmtpSender.SentEmails.Count, Is.EqualTo(2), "Both real deliveries must dispatch emails.");
-        });
-
-        using (var verifyScope = _factory.Services.CreateScope())
-        {
+            using var verifyScope = _factory.Services.CreateScope();
             var db = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var s1StillExists = await db.PasswordResetDeliveries.AnyAsync(d => d.Id == expiredSynthetic1Id);
             var s2StillExists = await db.PasswordResetDeliveries.AnyAsync(d => d.Id == expiredSynthetic2Id);
@@ -2521,7 +2613,11 @@ public class PasswordResetIntegrationTests
                 .Where(d => (d.UserId == user1Id || d.UserId == user2Id) && d.Status == PasswordResetDeliveryStatus.Activated)
                 .CountAsync();
             Assert.That(activeDeliveries, Is.EqualTo(2), "Both real jobs must transition to Activated.");
-        }
+        },
+        restoreHooks: () =>
+        {
+            _factory.FakeSmtpSender.AfterSendHook = null;
+        });
     }
 
     [Test]
@@ -2554,12 +2650,6 @@ public class PasswordResetIntegrationTests
             expiredSyntheticId = expiredSynthetic.Id;
         }
 
-        var backgroundWorker = _factory.Services.GetServices<IHostedService>().OfType<PasswordResetDeliveryWorker>().FirstOrDefault();
-        if (backgroundWorker is not null)
-        {
-            await backgroundWorker.StopAsync(CancellationToken.None);
-        }
-
         using var cts = new CancellationTokenSource();
         var purgeAttempts = 0;
         var tcsRetryPurged = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -2583,42 +2673,35 @@ public class PasswordResetIntegrationTests
             fakeClock,
             _factory.Services.GetRequiredService<ILogger<PasswordResetDeliveryWorker>>());
 
-        // Act: Start worker through production ExecuteAsync / TryPurgeDiscardedAsync loop
-        await worker.StartAsync(cts.Token);
-
-        // Await the second purge cycle completion (triggered after the 1-minute backoff)
-        var purgeCompleted = await Task.WhenAny(tcsRetryPurged.Task, Task.Delay(5000));
-        Assert.That(purgeCompleted, Is.EqualTo(tcsRetryPurged.Task), "Retry purge must complete after 1-minute backoff.");
-
-        await cts.CancelAsync();
-        try
+        // Act & Assert within fault-preserving lifecycle:
+        await RunWithCustomWorkerAsync(worker, cts, async () =>
         {
+            // Await the second purge cycle completion (triggered after the 1-minute backoff)
+            var purgeTask = tcsRetryPurged.Task.WaitAsync(CancellationToken.None);
+            var delayTask = Task.Delay(5000);
+            var purgeCompleted = await Task.WhenAny(purgeTask, delayTask);
+            Assert.That(purgeCompleted, Is.SameAs(purgeTask), "Retry purge must complete after 1-minute backoff.");
+
+            await cts.CancelAsync();
             if (worker.ExecuteTask is not null)
             {
-                await worker.ExecuteTask;
+                try
+                {
+                    await worker.ExecuteTask.WaitAsync(CancellationToken.None);
+                }
+                catch (OperationCanceledException)
+                {
+                }
             }
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        finally
-        {
-            _factory.FakeSmtpSender.AfterSendHook = null;
-            if (backgroundWorker is not null)
+
+            // Assert
+            Assert.Multiple(() =>
             {
-                await backgroundWorker.StartAsync(CancellationToken.None);
-            }
-        }
+                Assert.That(_factory.FakeSmtpSender.SentEmails.Count(e => e.Email == email), Is.EqualTo(1), "Real job must dispatch email despite purge error.");
+                Assert.That(purgeAttempts, Is.GreaterThanOrEqualTo(2), "Purge must be retried after the 1-minute backoff.");
+            });
 
-        // Assert
-        Assert.Multiple(() =>
-        {
-            Assert.That(_factory.FakeSmtpSender.SentEmails.Count(e => e.Email == email), Is.EqualTo(1), "Real job must dispatch email despite purge error.");
-            Assert.That(purgeAttempts, Is.GreaterThanOrEqualTo(2), "Purge must be retried after the 1-minute backoff.");
-        });
-
-        using (var verifyScope = _factory.Services.CreateScope())
-        {
+            using var verifyScope = _factory.Services.CreateScope();
             var db = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var realDelivery = await db.PasswordResetDeliveries
                 .FirstOrDefaultAsync(d => d.UserId == userId && d.Status == PasswordResetDeliveryStatus.Activated);
@@ -2626,19 +2709,17 @@ public class PasswordResetIntegrationTests
 
             var expiredStillExists = await db.PasswordResetDeliveries.AnyAsync(d => d.Id == expiredSyntheticId);
             Assert.That(expiredStillExists, Is.False, "Expired synthetic must be purged on retry after backoff.");
-        }
+        },
+        restoreHooks: () =>
+        {
+            _factory.FakeSmtpSender.AfterSendHook = null;
+        });
     }
 
     [Test]
     public async Task PasswordResetDeliveries_BacklogQueryPlanAndLogicalReads_Analysis()
     {
-        var backgroundWorker = _factory.Services.GetServices<IHostedService>()
-            .OfType<PasswordResetDeliveryWorker>().Single();
-        await backgroundWorker.StopAsync(CancellationToken.None);
-
-        try
-        {
-            // Arrange: Seed 1 Pending job, 1 Claimed job with expired lease, and 50 Discarded records (25 eligible for purge, 25 fresh)
+        // Arrange: Seed 1 Pending job, 1 Claimed job with expired lease, and 50 Discarded records (25 eligible for purge, 25 fresh)
             var u1 = Guid.NewGuid().ToString("N")[..8];
             var email1 = $"active_pend_{u1}@hqscare.com";
             var user1Id = await TestAuthHelpers.SeedUserAsync(_factory, $"u1_{u1}", email1, "Pass@123456!", role: Roles.OrchardOwner);
@@ -2795,11 +2876,6 @@ public class PasswordResetIntegrationTests
             await TestContext.Out.WriteLineAsync(output);
             await TestContext.Progress.WriteLineAsync(output);
         }
-        finally
-        {
-            await backgroundWorker.StartAsync(CancellationToken.None);
-        }
-    }
 
     private static async Task<List<string>> GetShowPlanAsync(SqlConnection connection, string sql)
     {

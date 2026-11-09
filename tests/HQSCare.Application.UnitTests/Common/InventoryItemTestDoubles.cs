@@ -47,6 +47,13 @@ public sealed class FakeInventoryItemRepository : IInventoryItemRepository
         return Task.FromResult(Items.FirstOrDefault(i => i.Id == id));
     }
 
+    public Task<IReadOnlyList<InventoryItem>> GetByIdsAsync(IEnumerable<Guid> ids, CancellationToken ct = default)
+    {
+        var idSet = ids.ToHashSet();
+        IReadOnlyList<InventoryItem> result = Items.Where(i => idSet.Contains(i.Id)).ToList();
+        return Task.FromResult(result);
+    }
+
     public Task<InventoryItem?> GetWithMovementsByIdAsync(Guid id, CancellationToken ct = default)
     {
         return GetByIdAsync(id, ct);

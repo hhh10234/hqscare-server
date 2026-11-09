@@ -11,49 +11,69 @@ internal sealed class OpenApiContractDocumentTransformer : IOpenApiDocumentTrans
         OpenApiDocumentTransformerContext context,
         CancellationToken cancellationToken)
     {
-        if (document.Components?.Schemas != null &&
-            document.Components.Schemas.TryGetValue("ProblemDetails", out var problemDetailsSchema) &&
-            problemDetailsSchema is OpenApiSchema pdSchema)
+        if (document.Components?.Schemas != null)
         {
-            pdSchema.Properties ??= new Dictionary<string, IOpenApiSchema>();
-
-            pdSchema.Properties["errorCode"] = new OpenApiSchema
+            if (document.Components.Schemas.TryGetValue("ProblemDetails", out var problemDetailsSchema) &&
+                problemDetailsSchema is OpenApiSchema pdSchema)
             {
-                Type = JsonSchemaType.String
-            };
+                pdSchema.Properties ??= new Dictionary<string, IOpenApiSchema>();
 
-            pdSchema.Properties["traceId"] = new OpenApiSchema
-            {
-                Type = JsonSchemaType.String
-            };
+                pdSchema.Properties["errorCode"] = new OpenApiSchema
+                {
+                    Type = JsonSchemaType.String
+                };
 
-            pdSchema.Properties["errors"] = new OpenApiSchema
-            {
-                Type = JsonSchemaType.Object,
-                AdditionalProperties = new OpenApiSchema
+                pdSchema.Properties["traceId"] = new OpenApiSchema
+                {
+                    Type = JsonSchemaType.String
+                };
+
+                pdSchema.Properties["errors"] = new OpenApiSchema
+                {
+                    Type = JsonSchemaType.Object,
+                    AdditionalProperties = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.Array,
+                        Items = new OpenApiSchema
+                        {
+                            Type = JsonSchemaType.String
+                        }
+                    }
+                };
+
+                pdSchema.Properties["validationErrors"] = new OpenApiSchema
                 {
                     Type = JsonSchemaType.Array,
                     Items = new OpenApiSchema
                     {
-                        Type = JsonSchemaType.String
+                        Type = JsonSchemaType.Object,
+                        Properties = new Dictionary<string, IOpenApiSchema>
+                        {
+                            ["field"] = new OpenApiSchema { Type = JsonSchemaType.String },
+                            ["code"] = new OpenApiSchema { Type = JsonSchemaType.String },
+                            ["message"] = new OpenApiSchema { Type = JsonSchemaType.String }
+                        }
                     }
-                }
-            };
+                };
+            }
 
-            pdSchema.Properties["validationErrors"] = new OpenApiSchema
-            {
-                Type = JsonSchemaType.Array,
-                Items = new OpenApiSchema
-                {
-                    Type = JsonSchemaType.Object,
-                    Properties = new Dictionary<string, IOpenApiSchema>
-                    {
-                        ["field"] = new OpenApiSchema { Type = JsonSchemaType.String },
-                        ["code"] = new OpenApiSchema { Type = JsonSchemaType.String },
-                        ["message"] = new OpenApiSchema { Type = JsonSchemaType.String }
-                    }
-                }
-            };
+            SetRequiredProperties(document.Components.Schemas, "CreateRoutineCareTaskRequestDto",
+                "targetScope", "executionDate", "executionMethod", "cropSeasonId", "cropSeasonStageId");
+
+            SetRequiredProperties(document.Components.Schemas, "UpdateCareTaskDetailsRequestDto",
+                "executionMethod", "rowVersion");
+
+            SetRequiredProperties(document.Components.Schemas, "UpdateCareTaskNotesRequestDto",
+                "rowVersion");
+
+            SetRequiredProperties(document.Components.Schemas, "RescheduleCareTaskRequestDto",
+                "newExecutionDate", "rowVersion");
+
+            SetRequiredProperties(document.Components.Schemas, "CancelCareTaskRequestDto",
+                "cancellationReason", "rowVersion");
+
+            SetRequiredProperties(document.Components.Schemas, "PlannedResourceInputDto",
+                "inventoryItemId", "plannedQuantity");
         }
 
         if (document.Paths != null)
@@ -69,6 +89,22 @@ internal sealed class OpenApiContractDocumentTransformer : IOpenApiDocumentTrans
 
                 foreach (var (_, operation) in pathItem.Operations)
                 {
+                    if (string.Equals(operation.OperationId, "CareTasks_GetPaged", StringComparison.Ordinal) ||
+                        string.Equals(operation.OperationId, "CareTasks_GetById", StringComparison.Ordinal))
+                    {
+                        if (operation.Parameters != null)
+                        {
+                            foreach (var parameter in operation.Parameters)
+                            {
+                                if (parameter is OpenApiParameter p &&
+                                    string.Equals(p.Name, "memberOrchardId", StringComparison.Ordinal))
+                                {
+                                    p.Required = true;
+                                }
+                            }
+                        }
+                    }
+
                     if (operation.RequestBody?.Content != null && operation.RequestBody.Content.Count > 0)
                     {
                         if (operation.RequestBody.Content.TryGetValue("application/json", out var jsonBodyMedia))
@@ -113,5 +149,21 @@ internal sealed class OpenApiContractDocumentTransformer : IOpenApiDocumentTrans
         }
 
         return Task.CompletedTask;
+    }
+
+    private static void SetRequiredProperties(
+        IDictionary<string, IOpenApiSchema> schemas,
+        string schemaName,
+        params string[] requiredProperties)
+    {
+        if (schemas.TryGetValue(schemaName, out var schema) &&
+            schema is OpenApiSchema openApiSchema)
+        {
+            openApiSchema.Required ??= new HashSet<string>();
+            foreach (var prop in requiredProperties)
+            {
+                openApiSchema.Required.Add(prop);
+            }
+        }
     }
 }

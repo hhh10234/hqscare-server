@@ -14,6 +14,73 @@
 
 ## [Chưa phát hành]
 
+### 2026-11-09 — Issue #36: CareTask Management API (Routine Care Tasks — Slice 1 Read & Slice 2 Mutations)
+
+> **PRE-PUBLICATION CANDIDATE (SLICE 1 READ & SLICE 2 MUTATIONS):** Contract and implementation staged locally in worktree `D:\HQSCare_CareTask_Integration`. Publication takes effect only when the full feature PR containing Slice 1 & Slice 2 is merged into `develop`; this entry does not certify publication, production deployment, or FE synchronization.
+> **Local Schema (`src/Api/openapi.json` & `src/Api/HQSCare.Api.json`):** 1,386,287 raw bytes, SHA-256 `33CF4D57FA7387ED15ADF53BA9FDAB15B758D67CBFBDDC2C6D44EDE74C14F3F9` (xác nhận đối chiếu nội bộ: 7 operations, 6 paths `/api/care-tasks*`, gồm 2 operations đọc và 5 operations ghi; schemas liên quan DTOs, requests, responses và enums; 0 operation bị xóa/sửa đổi ngoài hợp đồng).
+> **Verification Baseline (Slice 1 Read & Slice 2 Mutations):** Hoàn tất 49/49 pass x 2 lượt tuần tự trên live SQL Server fixture `CareTasksControllerTests` (logs 204 & 205), đo độ phủ 5 mutation handlers đạt 369/429 lines (86.01%) và query `CareTaskQueries.cs` đạt 98/98 lines (100.0%) (log 206). Hoàn tất 122/122 pass trên targeted CareTask Application unit tests (log 162), 237/237 pass trên Architecture tests (log 185b), 4/4 pass trên tracking offline tests (log 197). Khẳng định tính tất định qua 2 lượt generation thật riêng biệt với cache output độc lập (logs 229, 230, 231, 232, 233).
+
+- ➕ **ADDED** Bổ sung 2 endpoints đọc và 5 endpoints ghi quản lý công việc chăm sóc định kỳ dành cho Chủ vườn (`OrchardOwner`):
+  - **`GET /api/care-tasks`** (`CareTasks_GetPaged` — 200 OK): Truy vấn danh sách công việc phân trang kèm bộ lọc và chỉ báo quá hạn (`isOverdue`).
+    * Yêu cầu xác thực vai trò `OrchardOwner`.
+    * Query parameters:
+      - `memberOrchardId` (GUID, **bắt buộc**): Vườn cần tra cứu công việc. Nếu thiếu hoặc rỗng trả về 400 Bad Request; nếu vườn không tồn tại hoặc thuộc chủ sở hữu khác trả về 404 Not Found (`MemberOrchard.NotFound`) nhằm che giấu quyền sở hữu per ADR-014.
+      - `pageNumber` (int, mặc định 1; < 1 trả về 400 ValidationFailed).
+      - `pageSize` (int, mặc định 10; < 1 hoặc > 100 trả về 400 ValidationFailed).
+      - `status` (string enum, tùy chọn: `Scheduled`, `InProgress`, `Completed`, `Verified`, `Cancelled`).
+      - `taskType` (string enum, tùy chọn: `RoutineCare`, `Corrective`).
+      - `zoneId` (GUID, tùy chọn).
+      - `cropSeasonId` (GUID, tùy chọn).
+      - `fromDate` (date `yyyy-MM-dd`, tùy chọn).
+      - `toDate` (date `yyyy-MM-dd`, tùy chọn; nếu `fromDate > toDate` trả về 400 ValidationFailed).
+      - `isOverdueOnly` (bool, mặc định `false`): Lọc chỉ lấy các công việc quá hạn tại ngày hiện tại theo giờ Việt Nam.
+    * Sắp xếp ổn định (stable tie-breaking) theo `ExecutionDate ASC, Id ASC` (`uniqueidentifier`).
+    * Trả về `PaginatedListOfCareTaskSummaryDto` gồm `items` và `metadata` (`pageNumber`, `pageSize`, `totalCount`, `totalPages`, `hasPreviousPage`, `hasNextPage`).
+  - **`GET /api/care-tasks/{id}`** (`CareTasks_GetById` — 200 OK): Truy vấn thông tin chi tiết toàn diện của công việc chăm sóc theo `id` (GUID trong route).
+    * Yêu cầu xác thực vai trò `OrchardOwner`.
+    * Nếu task không tồn tại hoặc thuộc về vườn của chủ sở hữu khác, trả về **`404 Not Found`** (`CareTask.NotFound`) che giấu sự tồn tại per ADR-014.
+    * Trả về `CareTaskDetailDto` bao gồm: thông tin cơ bản, phạm vi mục tiêu (`targetScope`, `targetZoneId`, `targetRowId`, `targetPlantId`, `specificPlantIds`), hướng dẫn công việc (`workInstructions`), ghi chú (`notes`), thông tin mùa vụ (`cropSeasonId`, `cropSeasonStageId`, `expectedCareId`), chỉ báo quá hạn `isOverdue`, danh sách định mức tài nguyên (`resources` thuộc kiểu `ResourceDto` phản ánh chính xác số lượng kế hoạch `plannedQuantity`, số lượng giữ chỗ `reservedQuantity`, cờ thiếu hụt `isShortage` và lượng thiếu hụt `shortageQuantity` theo công thức SPEC §3.2), và `rowVersion` (base64 token).
+  - **`POST /api/care-tasks`** (`CareTasks_CreateRoutine` — 201 Created): Khởi tạo công việc chăm sóc định kỳ.
+    * Yêu cầu xác thực vai trò `OrchardOwner`.
+    * Request body (`CreateRoutineCareTaskRequestDto`):
+      - Các trường bắt buộc (`required`): `targetScope`, `executionDate`, `executionMethod`, `cropSeasonId`, `cropSeasonStageId`.
+      - Ràng buộc target IDs theo ngữ cảnh (`conditional`): khi `targetScope` là Zone yêu cầu `targetZoneId`; khi `targetScope` là Row yêu cầu `targetRowId` (tự động suy zone); khi `targetScope` là Plant yêu cầu `targetPlantId` (tự động suy row và zone, không bắt buộc gửi `targetZoneId` hay `targetRowId`); khi `targetScope` là SpecificPlants yêu cầu `targetZoneId` và `specificPlantIds` không rỗng (không trùng phần tử), theo đúng `CreateRoutineCareTaskCommandValidator.cs:15–49` và `CreateRoutineCareTaskCommandHandler.cs:84–151`.
+      - Các trường tùy chọn: `expectedCareId`, `workInstructions`, `notes`.
+      - Ma trận tài nguyên `plannedResources` (mỗi phần tử `PlannedResourceInputDto` bắt buộc có `inventoryItemId` và `plannedQuantity` decimal 18,4 > 0):
+        * Khi không liên kết (`expectedCareId` null/omitted): `plannedResources` null hoặc omitted sẽ mặc định là mảng rỗng `[]` (không dùng tài nguyên kho).
+        * Khi có liên kết (`expectedCareId` có giá trị): `plannedResources` omitted hoặc `null` sẽ kế thừa toàn bộ định mức mặc định từ ExpectedCare; nếu truyền mảng rỗng `[]` tường minh sẽ ghi đè không dùng tài nguyên; nếu truyền danh sách `[ ... ]` sẽ ghi đè định mức chỉ định.
+    * Trả về Header `Location: /api/care-tasks/{id}` và body `CreateCareTaskResponseDto`: `id`, `status` (`Scheduled`), `shortageWarnings`, `rowVersion`.
+  - **`PUT /api/care-tasks/{id}/details`** (`CareTasks_UpdateDetails` — 200 OK): Cập nhật chi tiết hướng dẫn công việc, ghi chú, phương thức thực hiện và danh sách tài nguyên định mức.
+    * Request body (`UpdateCareTaskDetailsRequestDto`):
+      - Các trường bắt buộc (`required`): `executionMethod`, `rowVersion` (bắt buộc để kiểm soát optimistic concurrency).
+      - Các trường tùy chọn: `workInstructions`, `notes`.
+      - Ma trận tài nguyên `plannedResources`:
+        * omitted hoặc `null`: giữ nguyên danh sách tài nguyên hiện tại của task (không thay đổi tài nguyên).
+        * `[]` (mảng rỗng): xóa toàn bộ tài nguyên đã kế hoạch và giải phóng giữ chỗ kho.
+        * `[ ... ]` (danh sách không rỗng): thay thế toàn bộ danh sách tài nguyên cũ bằng danh sách mới.
+    * Trả về `UpdateCareTaskDetailsResponseDto`: `id`, `shortageWarnings`, `rowVersion`.
+  - **`PATCH /api/care-tasks/{id}/notes`** (`CareTasks_UpdateNotes` — 200 OK): Cập nhật nhanh ghi chú công việc.
+    * Request body (`UpdateCareTaskNotesRequestDto`): `notes` (tùy chọn), `rowVersion` (bắt buộc `required`).
+    * Trả về `UpdateCareTaskNotesResponseDto`: `id`, `notes`, `rowVersion`.
+  - **`PATCH /api/care-tasks/{id}/reschedule`** (`CareTasks_Reschedule` — 200 OK): Dời ngày thực hiện công việc.
+    * Request body (`RescheduleCareTaskRequestDto`): `newExecutionDate` (bắt buộc `required`, không ở quá khứ theo giờ VN), `reason` (tùy chọn), `rowVersion` (bắt buộc `required`).
+    * Trả về `RescheduleCareTaskResponseDto`: `id`, `executionDate`, `rowVersion` (đúng 3 trường per SPEC §4.2; lưu ý: trường ngày trả về là `executionDate`, trong khi request body là `newExecutionDate`).
+  - **`POST /api/care-tasks/{id}/cancel`** (`CareTasks_Cancel` — 200 OK): Hủy bỏ công việc chăm sóc chưa hoàn thành và tự động giải phóng toàn bộ tài nguyên giữ chỗ.
+    * Request body (`CancelCareTaskRequestDto`): `cancellationReason` (bắt buộc `required`, tối đa 500 ký tự), `rowVersion` (bắt buộc `required`).
+    * Trả về `CancelCareTaskResponseDto`: `id`, `status` (`Cancelled`), `cancellationReason`, `rowVersion`.
+
+- **Bảo mật, Quyền hạn & Multi-tenancy**:
+  - Toàn bộ 7 endpoints xác thực qua JWT (`ICurrentUser.Id`).
+  - Phân định rõ ràng: Danh tính người gọi chỉ lấy từ JWT token, không dùng param định danh người dùng.
+  - Phản hồi bảo mật: Tuyệt đối không để lộ token lời mời nhân công (`invitationToken`), địa chỉ IP client, hay các trường audit nội bộ.
+  - Xử lý lỗi toàn diện: Mọi nhánh lỗi 400, 401, 403, 404, 409, 415 trả về RFC 9457 `application/problem+json` theo `ProblemDetails`. Khắc phục xung đột đồng thời qua HTTP 409 Conflict (`Common.ConcurrencyConflict`).
+
+- **Bảo mật, Quyền hạn & Multi-tenancy**:
+  - Toàn bộ 7 endpoints xác thực qua JWT (`ICurrentUser.Id`).
+  - Phân định rõ ràng: Danh tính người gọi chỉ lấy từ JWT token, không dùng param định danh người dùng.
+  - Phản hồi bảo mật: Tuyệt đối không để lộ token lời mời nhân công (`invitationToken`), địa chỉ IP client, hay các trường audit nội bộ.
+  - Xử lý lỗi toàn diện: Mọi nhánh lỗi 400, 401, 403, 404, 409, 415 trả về RFC 9457 `application/problem+json` theo `ProblemDetails`. Khắc phục xung đột đồng thời qua HTTP 409 Conflict (`Common.ConcurrencyConflict`).
+
 ### 2026-11-08 — Issue #38: Local Inventory Item API (Material & Tool)
 
 > **PUBLICATION STATUS:** Contract and implementation accepted by Backend Navigator. Publication takes effect only when the feature PR containing this source commit and immutable metadata is merged into `develop`; this does not certify deployment, production operations, FE synchronization or E2E behavior.

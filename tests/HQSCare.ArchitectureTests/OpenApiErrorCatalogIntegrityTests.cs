@@ -28,9 +28,9 @@ public class OpenApiErrorCatalogIntegrityTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(catalog, Has.Count.EqualTo(582), "Error catalog must contain exactly 582 unique codes.");
-            Assert.That(domainCount, Is.EqualTo(333), "Domain layer must declare exactly 333 error codes.");
-            Assert.That(appCount, Is.EqualTo(239), "Application layer must declare exactly 239 validation codes.");
+            Assert.That(catalog, Has.Count.EqualTo(613), "Error catalog must contain exactly 613 unique codes.");
+            Assert.That(domainCount, Is.EqualTo(335), "Domain layer must declare exactly 335 error codes.");
+            Assert.That(appCount, Is.EqualTo(268), "Application layer must declare exactly 268 validation codes.");
             Assert.That(apiCount, Is.EqualTo(10), "Api layer must declare exactly 10 error codes.");
         });
     }
@@ -369,6 +369,8 @@ public class OpenApiErrorCatalogIntegrityTests
             "CareTask.DuplicateAssignment",
             "CareTask.InsufficientMaterialReservation",
             "CareTask.OnlyOwnerCanVerify",
+            "CareTask.InvalidStructuralAdjustmentInterval",
+            "CareTask.AmbiguousCarePlanAdjustment",
             WorkerErrors.NotFoundCode,
             "Worker.DuplicatePhoneInOrchard",
             "Worker.InvalidPhone",

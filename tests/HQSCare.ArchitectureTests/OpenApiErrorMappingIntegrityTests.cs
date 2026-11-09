@@ -3353,6 +3353,323 @@ public class OpenApiErrorMappingIntegrityTests
                     ("MemberOrchard.NotFound", "errorCode")
                 ]
             }
+        },
+        ["CareTasks_GetPaged"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(CareTasksController),
+            ActionMethodName = nameof(CareTasksController.GetPagedAsync),
+            OperationId = "CareTasks_GetPaged",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (CareTaskValidationCodes.MemberOrchardIdRequired, "validationErrorItem"),
+                    (CareTaskValidationCodes.PageNumberOutOfRange, "validationErrorItem"),
+                    (CareTaskValidationCodes.PageSizeOutOfRange, "validationErrorItem"),
+                    (CareTaskValidationCodes.StatusInvalidValue, "validationErrorItem"),
+                    (CareTaskValidationCodes.TaskTypeInvalidValue, "validationErrorItem"),
+                    (CareTaskValidationCodes.FromDateGreaterThanToDate, "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode")
+                ]
+            }
+        },
+        ["CareTasks_GetById"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(CareTasksController),
+            ActionMethodName = nameof(CareTasksController.GetByIdAsync),
+            OperationId = "CareTasks_GetById",
+            HasRequestBody = false,
+            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (CareTaskValidationCodes.IdRequired, "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    (CareTaskErrors.NotFoundCode, "errorCode")
+                ]
+            }
+        },
+        ["CareTasks_CreateRoutine"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(CareTasksController),
+            ActionMethodName = nameof(CareTasksController.CreateRoutineAsync),
+            OperationId = "CareTasks_CreateRoutine",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (CareTaskValidationCodes.TargetScopeInvalid, "validationErrorItem"),
+                    (CareTaskValidationCodes.ExecutionDateRequired, "validationErrorItem"),
+                    (CareTaskValidationCodes.ExecutionMethodInvalid, "validationErrorItem"),
+                    (CareTaskValidationCodes.CropSeasonIdRequired, "validationErrorItem"),
+                    (CareTaskValidationCodes.CropSeasonStageIdRequired, "validationErrorItem"),
+                    (CareTaskValidationCodes.TargetZoneIdRequired, "validationErrorItem"),
+                    (CareTaskValidationCodes.TargetRowIdRequired, "validationErrorItem"),
+                    (CareTaskValidationCodes.TargetPlantIdRequired, "validationErrorItem"),
+                    (CareTaskValidationCodes.SpecificPlantIdsRequired, "validationErrorItem"),
+                    (CareTaskValidationCodes.SpecificPlantIdsDuplicate, "validationErrorItem"),
+                    (CareTaskValidationCodes.WorkInstructionsTooLong, "validationErrorItem"),
+                    (CareTaskValidationCodes.NotesTooLong, "validationErrorItem"),
+                    (CareTaskValidationCodes.PlannedResourcesElementRequired, "validationErrorItem"),
+                    (CareTaskValidationCodes.PlannedResourcesItemIdRequired, "validationErrorItem"),
+                    (CareTaskValidationCodes.PlannedResourcesInvalidQuantity, "validationErrorItem"),
+                    (CareTaskValidationCodes.PlannedResourcesDuplicateItem, "validationErrorItem"),
+                    (CareTaskErrors.CrossOrchardTarget.Code, "errorCode"),
+                    (CareTaskErrors.InvalidStructuralAdjustmentInterval.Code, "errorCode"),
+                    (CareTaskErrors.AmbiguousCarePlanAdjustment.Code, "errorCode")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    (MemberOrchardErrors.NotFoundCode, "errorCode"),
+                    (CropSeasonErrors.NotFoundCode, "errorCode"),
+                    (CropSeasonErrors.StageNotFound.Code, "errorCode"),
+                    (CropSeasonErrors.CareActionNotFound.Code, "errorCode"),
+                    (ZoneErrors.NotFoundCode, "errorCode"),
+                    (PlantingRowErrors.NotFoundCode, "errorCode"),
+                    (PlantErrors.NotFoundCode, "errorCode"),
+                    (InventoryItemErrors.NotFoundCode, "errorCode")
+                ],
+                [409] =
+                [
+                    (CareTaskErrors.CropSeasonNotActive.Code, "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ]
+            }
+        },
+        ["CareTasks_UpdateDetails"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(CareTasksController),
+            ActionMethodName = nameof(CareTasksController.UpdateDetailsAsync),
+            OperationId = "CareTasks_UpdateDetails",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (CareTaskValidationCodes.IdRequired, "validationErrorItem"),
+                    (CareTaskValidationCodes.RowVersionRequired, "validationErrorItem"),
+                    (CareTaskValidationCodes.RowVersionInvalid, "validationErrorItem"),
+                    (CareTaskValidationCodes.ExecutionMethodInvalid, "validationErrorItem"),
+                    (CareTaskValidationCodes.WorkInstructionsTooLong, "validationErrorItem"),
+                    (CareTaskValidationCodes.NotesTooLong, "validationErrorItem"),
+                    (CareTaskValidationCodes.PlannedResourcesElementRequired, "validationErrorItem"),
+                    (CareTaskValidationCodes.PlannedResourcesItemIdRequired, "validationErrorItem"),
+                    (CareTaskValidationCodes.PlannedResourcesInvalidQuantity, "validationErrorItem"),
+                    (CareTaskValidationCodes.PlannedResourcesDuplicateItem, "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    (CareTaskErrors.NotFoundCode, "errorCode"),
+                    (InventoryItemErrors.NotFoundCode, "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    (CareTaskErrors.DetailsLockedAfterStart.Code, "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ]
+            }
+        },
+        ["CareTasks_UpdateNotes"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(CareTasksController),
+            ActionMethodName = nameof(CareTasksController.UpdateNotesAsync),
+            OperationId = "CareTasks_UpdateNotes",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (CareTaskValidationCodes.IdRequired, "validationErrorItem"),
+                    (CareTaskValidationCodes.RowVersionRequired, "validationErrorItem"),
+                    (CareTaskValidationCodes.RowVersionInvalid, "validationErrorItem"),
+                    (CareTaskValidationCodes.NotesTooLong, "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    (CareTaskErrors.NotFoundCode, "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    (CareTaskErrors.InvalidStatusTransition.Code, "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ]
+            }
+        },
+        ["CareTasks_Reschedule"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(CareTasksController),
+            ActionMethodName = nameof(CareTasksController.RescheduleAsync),
+            OperationId = "CareTasks_Reschedule",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (CareTaskValidationCodes.IdRequired, "validationErrorItem"),
+                    (CareTaskValidationCodes.RowVersionRequired, "validationErrorItem"),
+                    (CareTaskValidationCodes.RowVersionInvalid, "validationErrorItem"),
+                    (CareTaskValidationCodes.NewExecutionDateRequired, "validationErrorItem"),
+                    (CareTaskValidationCodes.ReasonTooLong, "validationErrorItem"),
+                    (CareTaskErrors.PastExecutionDateNotAllowed.Code, "errorCode")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    (CareTaskErrors.NotFoundCode, "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    (CareTaskErrors.InvalidStatusTransition.Code, "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ]
+            }
+        },
+        ["CareTasks_Cancel"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(CareTasksController),
+            ActionMethodName = nameof(CareTasksController.CancelAsync),
+            OperationId = "CareTasks_Cancel",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (CareTaskValidationCodes.IdRequired, "validationErrorItem"),
+                    (CareTaskValidationCodes.RowVersionRequired, "validationErrorItem"),
+                    (CareTaskValidationCodes.RowVersionInvalid, "validationErrorItem"),
+                    (CareTaskValidationCodes.CancellationReasonRequired, "validationErrorItem"),
+                    (CareTaskValidationCodes.CancellationReasonTooLong, "validationErrorItem"),
+                    (CareTaskErrors.CancellationReasonRequired.Code, "errorCode")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    (CareTaskErrors.NotFoundCode, "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    (CareTaskErrors.InvalidStatusTransition.Code, "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ]
+            }
         }
     };
 
@@ -3371,7 +3688,7 @@ public class OpenApiErrorMappingIntegrityTests
     {
         var registry = OpenApiErrorMappingRegistry.Instance;
 
-        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(83), "The reviewed oracle must contain exactly 83 operations.");
+        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(90), "The reviewed oracle must contain exactly 90 operations.");
         Assert.That(registry.Mappings, Has.Count.EqualTo(_authoritativeExpectedErrorMatrix.Count),
             "Registry operation count must match the reviewed oracle.");
 
@@ -3435,7 +3752,7 @@ public class OpenApiErrorMappingIntegrityTests
             .Where(x => x.Value.HasRequestBody)
             .ToList();
 
-        Assert.That(bodyOps, Has.Count.EqualTo(39), "Exactly 39 operations must have a request body.");
+        Assert.That(bodyOps, Has.Count.EqualTo(44), "Exactly 44 operations must have a request body.");
 
         foreach (var (opId, spec) in bodyOps)
         {

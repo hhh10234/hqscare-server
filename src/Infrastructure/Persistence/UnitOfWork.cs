@@ -24,6 +24,15 @@ internal sealed class UnitOfWork(ApplicationDbContext context) : IUnitOfWork
         {
             return Result.Failure(await ResolveUniqueConflictAsync(ex, ct));
         }
+        catch (Exception ex) when (ex is DbUpdateException or InvalidOperationException)
+        {
+            if (await HasConcurrentCarePlanConflictAsync(null, ct))
+            {
+                return Result.Failure(CommonErrors.ConcurrencyConflict);
+            }
+
+            throw;
+        }
     }
 
     private async Task<Error> ResolveUniqueConflictAsync(DbUpdateException exception, CancellationToken ct)
@@ -124,29 +133,10 @@ internal sealed class UnitOfWork(ApplicationDbContext context) : IUnitOfWork
         if (sqlException.Message.Contains("'UQ_SeasonalCarePlan_CropSeason'", StringComparison.Ordinal))
         {
             var failingPlanEntry = exception.Entries.FirstOrDefault(e => e.State == EntityState.Added && e.Entity is SeasonalCarePlan);
-            if (failingPlanEntry?.Entity is SeasonalCarePlan failingPlan)
+            if (failingPlanEntry?.Entity is SeasonalCarePlan failingPlan
+                && await HasConcurrentCarePlanConflictAsync(failingPlan.CropSeasonId, ct))
             {
-                var seasonEntry = context.ChangeTracker.Entries<CropSeason>()
-                    .FirstOrDefault(e => e.State == EntityState.Modified && e.Entity.Id == failingPlan.CropSeasonId);
-
-                if (seasonEntry is not null
-                    && context.ChangeTracker.Entries<SeasonalCarePlan>().Any(p => p.State == EntityState.Added && p.Entity.CropSeasonId == seasonEntry.Entity.Id)
-                    && context.ChangeTracker.Entries<CropSeasonStage>().Any(s => s.State == EntityState.Added && s.Entity.CropSeasonId == seasonEntry.Entity.Id))
-                {
-                    var originalToken = seasonEntry.Property(x => x.RowVersion).OriginalValue as byte[];
-                    if (originalToken is { Length: > 0 })
-                    {
-                        var persistedToken = await context.CropSeasons.AsNoTracking()
-                            .Where(s => s.Id == seasonEntry.Entity.Id)
-                            .Select(s => s.RowVersion)
-                            .FirstOrDefaultAsync(ct);
-
-                        if (persistedToken is not null && !persistedToken.SequenceEqual(originalToken))
-                        {
-                            return CommonErrors.ConcurrencyConflict;
-                        }
-                    }
-                }
+                return CommonErrors.ConcurrencyConflict;
             }
 
             return CropSeasonErrors.CarePlanAlreadyApplied;
@@ -156,29 +146,10 @@ internal sealed class UnitOfWork(ApplicationDbContext context) : IUnitOfWork
             || sqlException.Message.Contains("'UQ_ActiveStage_Per_Season'", StringComparison.Ordinal))
         {
             var failingStageEntry = exception.Entries.FirstOrDefault(e => e.State == EntityState.Added && e.Entity is CropSeasonStage);
-            if (failingStageEntry?.Entity is CropSeasonStage failingStage)
+            if (failingStageEntry?.Entity is CropSeasonStage failingStage
+                && await HasConcurrentCarePlanConflictAsync(failingStage.CropSeasonId, ct))
             {
-                var seasonEntry = context.ChangeTracker.Entries<CropSeason>()
-                    .FirstOrDefault(e => e.State == EntityState.Modified && e.Entity.Id == failingStage.CropSeasonId);
-
-                if (seasonEntry is not null
-                    && context.ChangeTracker.Entries<SeasonalCarePlan>().Any(p => p.State == EntityState.Added && p.Entity.CropSeasonId == seasonEntry.Entity.Id)
-                    && context.ChangeTracker.Entries<CropSeasonStage>().Any(s => s.State == EntityState.Added && s.Entity.CropSeasonId == seasonEntry.Entity.Id))
-                {
-                    var originalToken = seasonEntry.Property(x => x.RowVersion).OriginalValue as byte[];
-                    if (originalToken is { Length: > 0 })
-                    {
-                        var persistedToken = await context.CropSeasons.AsNoTracking()
-                            .Where(s => s.Id == seasonEntry.Entity.Id)
-                            .Select(s => s.RowVersion)
-                            .FirstOrDefaultAsync(ct);
-
-                        if (persistedToken is not null && !persistedToken.SequenceEqual(originalToken))
-                        {
-                            return CommonErrors.ConcurrencyConflict;
-                        }
-                    }
-                }
+                return CommonErrors.ConcurrencyConflict;
             }
 
             return CommonErrors.UniqueConstraintViolation;
@@ -213,6 +184,33 @@ internal sealed class UnitOfWork(ApplicationDbContext context) : IUnitOfWork
         }
 
         return CommonErrors.UniqueConstraintViolation;
+    }
+
+    private async Task<bool> HasConcurrentCarePlanConflictAsync(Guid? targetCropSeasonId, CancellationToken ct)
+    {
+        var seasonEntry = context.ChangeTracker.Entries<CropSeason>()
+            .FirstOrDefault(e => e.State == EntityState.Modified
+                && (targetCropSeasonId is null || e.Entity.Id == targetCropSeasonId.Value));
+
+        if (seasonEntry is null
+            || !context.ChangeTracker.Entries<SeasonalCarePlan>().Any(p => p.State == EntityState.Added && p.Entity.CropSeasonId == seasonEntry.Entity.Id)
+            || !context.ChangeTracker.Entries<CropSeasonStage>().Any(s => s.State == EntityState.Added && s.Entity.CropSeasonId == seasonEntry.Entity.Id))
+        {
+            return false;
+        }
+
+        var originalToken = seasonEntry.Property(x => x.RowVersion).OriginalValue as byte[];
+        if (originalToken is not { Length: > 0 })
+        {
+            return false;
+        }
+
+        var persistedToken = await context.CropSeasons.AsNoTracking()
+            .Where(s => s.Id == seasonEntry.Entity.Id)
+            .Select(s => s.RowVersion)
+            .FirstOrDefaultAsync(ct);
+
+        return persistedToken is not null && !persistedToken.SequenceEqual(originalToken);
     }
 
     private static bool IsUniqueConstraintViolation(DbUpdateException ex)

@@ -1,6 +1,6 @@
 # SPEC — Kho Vật Tư & Quản Lý Chi Phí Vận Hành (Inventory & Operational Expenses - feat-inventory-costing)
 
-> Version: 1.1.0 (APPROVED) | Owner: Backend Team | Ngày: 2026-11-06 (§10 — API UC-068 Manage Orchard Inventory Items)  
+> Version: 1.2.0 (APPROVED) | Owner: Backend Team | Ngày: 2026-11-09 (§11 — API UC-069 Record Material Stock Receipt)
 > Status: APPROVED — Đặc tả kỹ thuật chính thức cho phân hệ Kho vật tư và Chi phí vận hành trực tiếp (Đợt 3 / Batch 3) đã được Navigator và Người dùng phê duyệt nghiệm thu (`BE-domain-batch3-decision-sync-acceptance-2026-10-23.md`).
 
 ## Lịch sử sửa đổi
@@ -9,10 +9,11 @@
 | --- | --- | --- | --- |
 | 1.0.0 | 2026-10-23 | Backend Team | Navigator và Người dùng phê duyệt nghiệm thu (`BE-domain-batch3-decision-sync-acceptance-2026-10-23.md`): Domain & Persistence Đợt 3 cho `InventoryItem`, `InventoryMovement`, `OperationalExpense`; quyết định Q4, Q5. |
 | 1.1.0 | 2026-11-06 | Người phụ trách UC-068 (duong0701) | Người phụ trách duyệt plan `2026-11-06-uc068-orchard-inventory-items` và quyết định thiết kế ngày 2026-11-06: triển khai UC-068 Manage Orchard Inventory Items ở tầng Application/API. Bổ sung **Mục 10**; cập nhật ghi chú đầu Mục 8. Không sửa Domain/Persistence đã duyệt ngoài 2 method `InventoryItem` (§10.2), không migration, không thêm NuGet. |
+| 1.2.0 | 2026-11-09 | Codex (plan/đặc tả/review), Gemini (code/test) | Người dùng duyệt D1–D6 của plan `2026-11-08-uc069-material-stock-receipt` ngày 2026-11-08 và yêu cầu cập nhật SPEC sau khi hoàn thiện. Bổ sung **Mục 11**, mở API/CQRS UC-069 theo quyết định đã duyệt; không đổi thuật toán Domain, persistence, package hoặc chức năng khác. Backend đã kiểm chứng, chờ review triển khai; trạng thái APPROVED ghi nhận thiết kế đã được người dùng duyệt, không thay việc nghiệm thu code. |
 
 ---
 
-> ℹ️ **Phạm vi tài liệu:** Đây là bản đặc tả kỹ thuật cấp phân hệ (SPEC) chính thức cho phạm vi **Domain & Persistence** của 3 thực thể: `InventoryItem` (Aggregate Root), `InventoryMovement` (Child Entity) và `OperationalExpense` (Aggregate Root). Các phần về API Endpoints, MediatR CQRS, DTOs, Mapping và điều phối quy trình công việc ngoài vườn (Task Orchestration / CareTasks) được hoãn (deferred) cho các feature spec độc lập tiếp theo. Các quyết định kỹ thuật Q4 (thuật toán WAC prospective) và Q5 (phân tầng Amount, loại bỏ ExpenseDate <= today) đã được Người dùng và Navigator phê duyệt chính thức ngày 2026-10-23.
+> ℹ️ **Phạm vi tài liệu:** Đây là bản đặc tả kỹ thuật cấp phân hệ (SPEC) chính thức cho phạm vi **Domain & Persistence** của 3 thực thể: `InventoryItem` (Aggregate Root), `InventoryMovement` (Child Entity) và `OperationalExpense` (Aggregate Root). Các phần về API Endpoints, MediatR CQRS, DTOs, Mapping và điều phối quy trình công việc ngoài vườn (Task Orchestration / CareTasks) được hoãn (deferred) cho các feature spec độc lập tiếp theo, ngoại trừ phạm vi API/CQRS đã được duyệt tại §10–11. Các quyết định kỹ thuật Q4 (thuật toán WAC prospective) và Q5 (phân tầng Amount, loại bỏ ExpenseDate <= today) đã được Người dùng và Navigator phê duyệt chính thức ngày 2026-10-23.
 
 ---
 
@@ -329,8 +330,8 @@
 
 ## 8. Ngoài phạm vi (Out of Scope)
 
-> **Cập nhật 2026-11-06 (v1.1.0):** API/CQRS của **UC-068 Manage Orchard Inventory Items** đã triển khai — xem **Mục 10**. Hai gạch đầu dòng
-> "KHÔNG xây dựng API Endpoints" và "KHÔNG tạo MediatR Commands/Queries, DTOs" dưới đây **vẫn áp dụng cho UC-069…UC-077**.
+> **Cập nhật 2026-11-09 (v1.2.0):** API/CQRS của **UC-068 Manage Orchard Inventory Items** và **UC-069 Record Material Stock Receipt** đã triển khai — xem **Mục 10–11**. Hai gạch đầu dòng
+> "KHÔNG xây dựng API Endpoints" và "KHÔNG tạo MediatR Commands/Queries, DTOs" dưới đây **vẫn áp dụng cho UC-070…UC-077**. Các mục API là phần mở rộng được duyệt sau phạm vi Domain/Persistence ban đầu.
 
 - **KHÔNG xây dựng API Endpoints / REST Routes** (`/api/inventory`, `/api/expenses`) trong Đợt 3 — Lý do: Phạm vi Đợt 3 chỉ tập trung vào Domain & Persistence schema; API/CQRS sẽ được mở qua feature SPEC độc lập tiếp theo.
 - **KHÔNG tạo MediatR Commands/Queries, DTOs hay AutoMapper profiles** cho các use case `UC-068` đến `UC-077` — Lý do: Tách biệt ranh giới theo kế hoạch phân kỳ của dự án.
@@ -448,6 +449,83 @@ Unit test: `InventoryItemEntityTests` (`UpdateDefinition`, `Reactivate`), `Inven
 4. Dùng lại mặt hàng không kiểm lại sản phẩm / đơn vị (chỉ chặn khi **chọn mới**).
 5. Vườn `Inactive` vẫn quản lý kho được.
 6. `CooperativeRepresentative` chưa đọc được kho vườn.
+
+---
+
+## 11. Bổ sung tầng Application/API — UC-069 Record Material Stock Receipt (v1.2.0, 2026-11-09)
+
+> Thiết kế được người dùng duyệt qua D1–D6 của plan `.sdd/plans/2026-11-08-uc069-material-stock-receipt.md` ngày 2026-11-08. Theo chỉ dẫn của người dùng, Codex cập nhật mục này sau triển khai và kiểm chứng; Gemini không sửa SPEC. Backend đã kiểm chứng trên nhánh `feat/uc067-shared-input-product-catalog`, trạng thái bàn giao **REVIEW**, chưa commit/push và chưa bao gồm frontend.
+
+### 11.1 Actor, quyền và phạm vi
+
+- Actor chỉ lấy từ JWT đã xác thực qua `ICurrentUser`. Chỉ `OrchardOwner` và đúng `MemberOrchard.OwnerId` được nhập kho; anonymous → 401, role khác → 403.
+- Vườn không tồn tại hoặc không thuộc actor → 404 `MemberOrchard.NotFound`; item không tồn tại hoặc không thuộc vườn đã kiểm quyền → 404 `InventoryItem.NotFound`.
+- Chỉ nhận vật tư `ConsumableMaterial`; công cụ → 400 `InventoryItem.InvalidItemType`. Item `Retired` → 409 `InventoryItem.ItemRetired`; kích hoạt lại qua UC-068 trước khi nhập.
+- Vườn `Inactive`, đơn vị hoặc sản phẩm đã gắn trước đó chuyển sang ngưng dùng vẫn được nhập vật tư. Không chọn mới hoặc sửa các tham chiếu này trong UC-069.
+- Chỉ nhập thực tế tự mua với `PrivatePurchase`. Không mở luồng bàn giao HTX/UC-022, mua công cụ, điều chỉnh kiểm kê, xem/sửa/xóa phiếu hoặc báo cáo trong use case này.
+
+### 11.2 Hợp đồng API
+
+| Method + route | operationId | Thành công |
+| --- | --- | --- |
+| `POST /api/orchards/{orchardId}/inventory-items/{itemId}/receipts` | `InventoryItems_RecordMaterialReceipt` | 200, body rỗng |
+
+Đây là action cập nhật aggregate kho hiện có; không dựng `Location` cho resource chưa có endpoint đọc. Client tải lại item qua GET UC-068 để nhận `onHandQuantity`, `weightedAverageCost` và `rowVersion` mới.
+
+| Field body | Quy tắc |
+| --- | --- |
+| `receivedAt` | Bắt buộc, `DateTimeOffset`, lớn hơn mốc UTC nhỏ nhất và không lớn hơn `TimeProvider.GetUtcNow()`; chấp nhận ghi nhận lùi ngày, chuẩn hóa UTC khi lưu. |
+| `packageQuantity` | Số lượng gói, bắt buộc > 0, ≤ `99999999999999.9999`, tối đa 4 chữ số thập phân có nghĩa. |
+| `packagePrice` | Đơn giá mỗi gói, bắt buộc > 0, cùng giới hạn decimal(18,4) như số lượng. |
+| `sourceType` | Bắt buộc và chỉ `PrivatePurchase`; giá trị enum khác hoặc ngoài enum bị từ chối. |
+| `note` | Tùy chọn, trim; tối đa 500 ký tự sau trim; rỗng thành null. |
+| `rowVersion` | Bắt buộc, chuỗi base64 biểu diễn đúng 8 byte. |
+
+Route IDs là đối tượng đích. Body không định nghĩa actor, `sourceReferenceId`, hệ số quy đổi, tồn kho, WAC hoặc tổng tiền; trường actor gửi thêm không được dùng để xác định người thao tác hay audit.
+
+### 11.3 Quy tắc ghi kho, tiền và thời gian
+
+- WHEN request hợp lệ, THE hệ thống SHALL lấy `ConversionFactor` từ item đã kiểm quyền, tính `stockQuantity = packageQuantity × ConversionFactor`, tăng `OnHandQuantity` và tạo đúng một movement `Receipt`, nguồn `PrivatePurchase`, `SourceReferenceId = null`.
+- THE hệ thống SHALL tiền kiểm trước khi mutate: hệ số và đầu vào hợp lệ; lượng quy đổi dương, nằm trong decimal(18,4) và không mất chính xác ở scale 4; tồn sau nhập nằm trong miền decimal(18,4) có dấu; đơn giá theo đơn vị kho sau làm tròn 4 chữ số phải dương; WAC cuối nằm trong miền decimal(18,4); tổng tiền làm tròn 2 chữ số nằm trong decimal(18,2). Vi phạm miền giá trị → 400 `InventoryItem.ReceiptValueOutOfRange`.
+- Tổng tiền là `packageQuantity × packagePrice`, làm tròn `ToEven` về 2 chữ số. Giá trị làm tròn bằng 0 vẫn được phép nếu các điều kiện còn lại đạt; không thêm điều kiện Amount > 0 ngoài thiết kế đã duyệt.
+- THE hệ thống SHALL gọi lại `InventoryItem.RecordStockReceipt` và giữ nguyên thuật toán §9 Q4: tồn cũ ≤ 0 hoặc WAC cũ null → lấy đơn giá mới; tồn cũ dương và WAC đã biết → bình quân gia quyền. Giữ độ chính xác trung gian decimal, WAC cuối làm tròn 4 chữ số `ToEven`.
+- WHEN nhập kho lùi ngày, THE hệ thống SHALL áp dụng WAC tại lúc ghi nhận, không tính lại movement cũ hoặc giá vốn task đã nghiệm thu; `CostBasisAtPosting` cũ giữ nguyên cả khi đã biết giá và khi null.
+- `MovementDate` là `receivedAt` đã chuẩn hóa UTC; thời điểm audit lấy từ clock của server. Không đồng nhất ngày nhận hàng do người dùng nhập với thời điểm thực hiện thao tác.
+
+### 11.4 Concurrency và audit nguyên tử
+
+- Sau kiểm quyền vườn/item, so `rowVersion`, rồi kiểm loại/trạng thái và số học. Không nạp toàn bộ lịch sử movements để nhập kho.
+- Version cũ, replay cùng version sau lần nhập thành công hoặc race khi lưu → 409 `Common.ConcurrencyConflict`. Không tự retry thao tác ghi. Không mở cơ chế idempotency key trong phạm vi này.
+- Handler không tự `SaveChanges`; UoW hiện hữu lưu item, movement và `ChangeHistory` trong cùng transaction. Lỗi concurrency hoặc ghi audit phải không để lại thay đổi tồn/WAC hay receipt mới.
+- Audit `EntityType = InventoryItem`, `Action = Update`, actor từ JWT, `ActorType = User`, thời điểm server. Snapshot trước/sau chứa tồn và WAC; snapshot sau thêm `ReceiptMovementId`. `ChangedFields` luôn có `OnHandQuantity`, chỉ thêm `WeightedAverageCost` nếu WAC thực sự đổi.
+- Không migration, package, repository mới hoặc sửa thuật toán Domain. Chỉ bổ sung catalog lỗi, command/validator/handler, request/action và metadata OpenAPI cần cho UC-069.
+
+### 11.5 Lỗi công khai
+
+Mọi lỗi theo ProblemDetails. Chi tiết đầy đủ ở `API-CHANGELOG.md` entry 2026-11-08 và OpenAPI `InventoryItems_RecordMaterialReceipt`.
+
+- 400 validation: `Common.ValidationFailed`; tái sử dụng mã ID/rowVersion; thêm 9 mã `InventoryItem.ReceivedAt.Required|OutOfRange`, `PackageQuantity.Required|OutOfRange`, `PackagePrice.Required|OutOfRange`, `SourceType.Required|InvalidValue`, `Note.TooLong`.
+- 400 nghiệp vụ: `InventoryItem.InvalidItemType`, `InventoryItem.InvalidConversionFactor`, `InventoryItem.InvalidReceiptPrice`, `InventoryItem.ReceiptValueOutOfRange` (mã mới).
+- 401 `Auth.Unauthorized`; 403 `Auth.Forbidden`; 404 `MemberOrchard.NotFound`, `InventoryItem.NotFound`; 409 `Common.ConcurrencyConflict`, `InventoryItem.ItemRetired`; 415 `Common.UnsupportedMediaType`.
+- JSON/binding sai kiểu theo hợp đồng framework hiện hữu (`Common.InvalidJsonFormat`, `Common.InvalidInputType`), không dựng format riêng.
+
+### 11.6 Tiêu chí kiểm chứng và giới hạn bàn giao
+
+| Tiêu chí | Test tiêu biểu |
+| --- | --- |
+| Nhập local/mapped, quy đổi, tồn/WAC/movement/audit sau SQL reload | `RecordReceipt_LocalMaterial_Factor1_UpdatesStockWacAndCreatesMovementAndHistory`, `RecordReceipt_MappedMaterial_Factor25_AppliesConversionFactorAndCalculatesWac` |
+| Các chuyển tiếp WAC, làm tròn ToEven, giữ reservation/lịch sử | `RecordReceipt_WacTransitions_CalculatesProspectiveWacCorrectly`, `RecordReceipt_WacTieBreaker_RoundsToEvenCorrectly`, `RecordReceipt_WithPreexistingReservationAndMovements_PreservesReservationAndHistory` |
+| Phân quyền, chéo vườn và actor không thể giả mạo | `RecordReceipt_OtherOwnerOrchard_Returns404`, `RecordReceipt_ItemFromOtherOrchardViaOwnOrchard_Returns404`, `RecordReceipt_ExtraActorFieldInPayload_NeverSpoofsActor`, các ca anonymous/role khác |
+| Công cụ/Retired bị chặn; tham chiếu đã inactive vẫn được dùng | `RecordReceipt_ReusableTool_Returns400InvalidItemType`, `RecordReceipt_RetiredItem_Returns409ItemRetired`, `RecordReceipt_InactiveOrchardAndRetiredUnitAndInactiveProduct_AllowsReceipt` |
+| Validation, binding, số học biên không ghi dữ liệu sai | `MaterialStockReceiptValidatorTests`, `MaterialStockReceiptCommandTests`, `RecordReceipt_DerivedStockPrecisionLoss_Returns400ReceiptValueOutOfRange`, `RecordReceipt_UnitPriceRoundsToZero_Returns400ReceiptValueOutOfRange`, các ca amount/tồn vượt miền |
+| Race thực, stale và replay | `Safety_DeterministicConcurrentWrites_OnlyOneSucceedsAndOneReturns409`, `RecordReceipt_StaleRowVersion_Returns409ConcurrencyConflict`, `RecordReceipt_ReplaySameOriginalVersionAfterSuccess_Returns409` |
+| Audit lỗi rollback cả item/movement | `Safety_AuditHistoryFailure_RollsBackItemAndMovementsAndReturns500` |
+| Nhập lùi ngày không hồi tố task đã chốt, cả giá đã biết/null | `Safety_BackdatedReceipt_DoesNotRevalueClosedTask` (2 cases) |
+| DI vẫn dùng injected clock; tương thích metadata validator | `Safety_ValidatorDependencyInjection_PrefersInjectedClockOverParameterlessConstructor`, full `ValidationRulesTests` |
+
+Evidence thật và các lần thất bại được lưu trong plan UC-069 và `.sdd/evidence/2026-11-08-uc069-material-stock-receipt/`. Hai lượt full suite liên tiếp `08-test-all-first.txt`, `08-test-all-second.txt` cùng đạt 2.718 pass, 0 fail, 0 skip (Domain 508, Application 1.044, Architecture 237, API Integration 929). Build `07-build.txt` đạt 0 warning/error. Audit `07-review-audit.txt` đo coverage Application UC-069 188/195 dòng (96,41%) và xác nhận 76 operation, 151 schema cũ không đổi; kiểm tra định dạng/file lượt 08 đạt.
+
+**Việc riêng chưa sửa:** projection `availableQuantity` vật tư của UC-068 đang lấy pool dụng cụ. Người dùng chọn tách việc này ngày 2026-11-08; theo dõi tại `.sdd/plans/2026-11-08-uc068-material-availability-followup.md`. UC-069 không sửa projection đó; chưa coi giá trị khả dụng của DTO UC-068 là đã được khắc phục. Frontend UC-069 và UC-070…077 tiếp tục ngoài phạm vi task backend này.
 
 ---
 

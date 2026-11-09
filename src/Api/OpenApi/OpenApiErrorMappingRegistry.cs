@@ -724,6 +724,60 @@ public sealed class OpenApiErrorMappingRegistry
                     ErrorPayloadLocation.ErrorCode, "The inventory item is already retired.");
             });
 
+        ForAction<InventoryItemsController>(
+            nameof(InventoryItemsController.RecordMaterialReceiptAsync),
+            expectedOperationId: "InventoryItems_RecordMaterialReceipt",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    InventoryItemValidationCodes.OrchardIdRequired,
+                    InventoryItemValidationCodes.IdRequired,
+                    InventoryItemValidationCodes.RowVersionRequired,
+                    InventoryItemValidationCodes.RowVersionInvalidFormat,
+                    InventoryItemValidationCodes.ReceivedAtRequired,
+                    InventoryItemValidationCodes.ReceivedAtOutOfRange,
+                    InventoryItemValidationCodes.PackageQuantityRequired,
+                    InventoryItemValidationCodes.PackageQuantityOutOfRange,
+                    InventoryItemValidationCodes.PackagePriceRequired,
+                    InventoryItemValidationCodes.PackagePriceOutOfRange,
+                    InventoryItemValidationCodes.SourceTypeRequired,
+                    InventoryItemValidationCodes.SourceTypeInvalidValue,
+                    InventoryItemValidationCodes.NoteTooLong);
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest, InventoryItemErrors.InvalidItemType.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Only consumable materials can record stock receipts.");
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest, InventoryItemErrors.InvalidConversionFactor.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The conversion factor of the inventory item must be greater than zero.");
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest, InventoryItemErrors.InvalidReceiptPrice.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Package quantity and package price must be greater than zero.");
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest, InventoryItemErrors.ReceiptValueOutOfRange.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Derived stock receipt quantity, price, or cost exceeds supported range or precision.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound, MemberOrchardErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The member orchard was not found or does not belong to the authenticated owner.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound, InventoryItemErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode, "The inventory item was not found or does not belong to the orchard.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, InventoryItemErrors.ItemRetired.Code,
+                    ErrorPayloadLocation.ErrorCode, "The inventory item is retired; reactivate it before recording receipts.");
+            });
+
         ForAction<MemberOrchardsController>(
             nameof(MemberOrchardsController.GetMemberOrchardByIdAsync),
             expectedOperationId: "MemberOrchards_GetMemberOrchardById",

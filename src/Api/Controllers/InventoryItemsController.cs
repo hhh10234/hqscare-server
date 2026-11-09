@@ -1,5 +1,6 @@
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.InventoryItems.Commands.CreateInventoryItem;
+using HQSCare.Application.Features.InventoryItems.Commands.RecordMaterialStockReceipt;
 using HQSCare.Application.Features.InventoryItems.Commands.UpdateInventoryItem;
 using HQSCare.Application.Features.InventoryItems.Commands.UpdateInventoryItemStatus;
 using HQSCare.Application.Features.InventoryItems.DTOs;
@@ -107,6 +108,26 @@ public sealed class InventoryItemsController : ApiControllerBase
         CancellationToken ct)
     {
         var command = new UpdateInventoryItemStatusCommand(orchardId, itemId, request.IsActive, request.RowVersion);
+        return HandleResult(await Sender.Send(command, ct));
+    }
+
+    [HttpPost("{itemId:guid}/receipts", Name = "InventoryItems_RecordMaterialReceipt")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status415UnsupportedMediaType)]
+    public async Task<IActionResult> RecordMaterialReceiptAsync(
+        [FromRoute] Guid orchardId,
+        [FromRoute] Guid itemId,
+        [FromBody] RecordMaterialStockReceiptRequest request,
+        CancellationToken ct)
+    {
+        var command = new RecordMaterialStockReceiptCommand(
+            orchardId, itemId, request.ReceivedAt, request.PackageQuantity, request.PackagePrice,
+            request.SourceType, request.Note, request.RowVersion);
         return HandleResult(await Sender.Send(command, ct));
     }
 }

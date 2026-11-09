@@ -3085,6 +3085,64 @@ public class OpenApiErrorMappingIntegrityTests
                     ("Common.UnsupportedMediaType", "errorCode")
                 ]
             }
+        },
+        ["InventoryItems_RecordMaterialReceipt"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InventoryItemsController),
+            ActionMethodName = nameof(InventoryItemsController.RecordMaterialReceiptAsync),
+            OperationId = "InventoryItems_RecordMaterialReceipt",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("InventoryItem.OrchardId.Required", "validationErrorItem"),
+                    ("InventoryItem.Id.Required", "validationErrorItem"),
+                    ("InventoryItem.RowVersion.Required", "validationErrorItem"),
+                    ("InventoryItem.RowVersion.InvalidFormat", "validationErrorItem"),
+                    ("InventoryItem.ReceivedAt.Required", "validationErrorItem"),
+                    ("InventoryItem.ReceivedAt.OutOfRange", "validationErrorItem"),
+                    ("InventoryItem.PackageQuantity.Required", "validationErrorItem"),
+                    ("InventoryItem.PackageQuantity.OutOfRange", "validationErrorItem"),
+                    ("InventoryItem.PackagePrice.Required", "validationErrorItem"),
+                    ("InventoryItem.PackagePrice.OutOfRange", "validationErrorItem"),
+                    ("InventoryItem.SourceType.Required", "validationErrorItem"),
+                    ("InventoryItem.SourceType.InvalidValue", "validationErrorItem"),
+                    ("InventoryItem.Note.TooLong", "validationErrorItem"),
+                    ("InventoryItem.InvalidItemType", "errorCode"),
+                    ("InventoryItem.InvalidConversionFactor", "errorCode"),
+                    ("InventoryItem.InvalidReceiptPrice", "errorCode"),
+                    ("InventoryItem.ReceiptValueOutOfRange", "errorCode")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode"),
+                    ("InventoryItem.NotFound", "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    ("InventoryItem.ItemRetired", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ]
+            }
         }
     };
 
@@ -3103,7 +3161,7 @@ public class OpenApiErrorMappingIntegrityTests
     {
         var registry = OpenApiErrorMappingRegistry.Instance;
 
-        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(76), "The reviewed oracle must contain exactly 76 operations.");
+        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(77), "The reviewed oracle must contain exactly 77 operations.");
         Assert.That(registry.Mappings, Has.Count.EqualTo(_authoritativeExpectedErrorMatrix.Count),
             "Registry operation count must match the reviewed oracle.");
 
@@ -3167,7 +3225,7 @@ public class OpenApiErrorMappingIntegrityTests
             .Where(x => x.Value.HasRequestBody)
             .ToList();
 
-        Assert.That(bodyOps, Has.Count.EqualTo(38), "Exactly 38 operations must have a request body.");
+        Assert.That(bodyOps, Has.Count.EqualTo(39), "Exactly 39 operations must have a request body.");
 
         foreach (var (opId, spec) in bodyOps)
         {

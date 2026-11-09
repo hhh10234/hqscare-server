@@ -167,4 +167,13 @@ public static class InventoryItemErrors
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error StockUnitInactive =
         Error.Conflict("InventoryItem.StockUnitInactive", "The stock unit is inactive and cannot be selected.");
+
+    [ErrorMetadata(
+        Description = "Derived stock receipt quantity, price, or cost is out of range.",
+        Conditions = "Derived stock quantity, unit price, total amount, or weighted average cost exceeds storage bounds or precision limits.",
+        Distinctions = "Guards against decimal overflow and precision loss before mutating domain state.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error ReceiptValueOutOfRange =
+        Error.Validation("InventoryItem.ReceiptValueOutOfRange", "Derived stock receipt quantity, price, or cost exceeds supported range or precision.");
 }

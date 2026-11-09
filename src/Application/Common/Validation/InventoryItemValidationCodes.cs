@@ -85,4 +85,58 @@ public static class InventoryItemValidationCodes
         Conditions = "The optional status filter is outside Active and Retired.",
         Distinctions = "Null means no status filter.")]
     public const string StatusInvalidValue = "InventoryItem.Status.InvalidValue";
+
+    [ValidationCodeMetadata(
+        Description = "Receipt timestamp is required.",
+        Conditions = "receivedAt is missing or null.",
+        Distinctions = "Must be a valid timestamp in UTC; cannot be in the future.")]
+    public const string ReceivedAtRequired = "InventoryItem.ReceivedAt.Required";
+
+    [ValidationCodeMetadata(
+        Description = "Receipt timestamp is out of range.",
+        Conditions = "receivedAt is DateTimeOffset.MinValue in UTC or later than current system time.",
+        Distinctions = "Historical receipts are permitted; future timestamps are rejected.")]
+    public const string ReceivedAtOutOfRange = "InventoryItem.ReceivedAt.OutOfRange";
+
+    [ValidationCodeMetadata(
+        Description = "Package quantity is required.",
+        Conditions = "packageQuantity is missing or null.",
+        Distinctions = "Must be positive and within decimal(18,4) bounds.")]
+    public const string PackageQuantityRequired = "InventoryItem.PackageQuantity.Required";
+
+    [ValidationCodeMetadata(
+        Description = "Package quantity is out of range.",
+        Conditions = "packageQuantity is not greater than zero, exceeds 99999999999999.9999, or has more than four decimal places.",
+        Distinctions = "Must be positive with up to four decimal places.")]
+    public const string PackageQuantityOutOfRange = "InventoryItem.PackageQuantity.OutOfRange";
+
+    [ValidationCodeMetadata(
+        Description = "Package price is required.",
+        Conditions = "packagePrice is missing or null.",
+        Distinctions = "Must be positive and within decimal(18,4) bounds.")]
+    public const string PackagePriceRequired = "InventoryItem.PackagePrice.Required";
+
+    [ValidationCodeMetadata(
+        Description = "Package price is out of range.",
+        Conditions = "packagePrice is not greater than zero, exceeds 99999999999999.9999, or has more than four decimal places.",
+        Distinctions = "Must be positive with up to four decimal places.")]
+    public const string PackagePriceOutOfRange = "InventoryItem.PackagePrice.OutOfRange";
+
+    [ValidationCodeMetadata(
+        Description = "Movement source type is required.",
+        Conditions = "sourceType is missing or null.",
+        Distinctions = "Only PrivatePurchase is supported for manual material stock receipts.")]
+    public const string SourceTypeRequired = "InventoryItem.SourceType.Required";
+
+    [ValidationCodeMetadata(
+        Description = "Movement source type is invalid.",
+        Conditions = "sourceType is not MovementSourceType.PrivatePurchase or is an undefined enum value.",
+        Distinctions = "Cooperative handover must be recorded through its dedicated workflow.")]
+    public const string SourceTypeInvalidValue = "InventoryItem.SourceType.InvalidValue";
+
+    [ValidationCodeMetadata(
+        Description = "Note exceeds maximum length.",
+        Conditions = "Trimmed note exceeds 500 characters.",
+        Distinctions = "Note is optional; whitespace is permitted.")]
+    public const string NoteTooLong = "InventoryItem.Note.TooLong";
 }

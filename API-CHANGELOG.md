@@ -14,6 +14,26 @@
 
 ## [Chưa phát hành]
 
+### 2026-11-08 — UC-069 Record Material Stock Receipt: ghi nhận nhập kho vật tư thực tế
+
+> Endpoint này **chưa có trên `develop`** (cùng nhánh `feat/uc067-shared-input-product-catalog` với UC-067/068).
+
+- ➕ **ADDED** 1 endpoint mới (FE-05 Inventory & Cost; bảng `InventoryItems`, `InventoryMovements` và `ChangeHistories` đã có, không đổi schema). Chỉ cho `OrchardOwner`, và chỉ trên **vườn của chính mình**: vườn của người khác hoặc không tồn tại → 404 `MemberOrchard.NotFound` (không phân biệt hai trường hợp); mặt hàng không tồn tại hoặc không thuộc vườn → 404 `InventoryItem.NotFound`.
+
+  | Method + route | operationId | Thành công |
+  | --- | --- | --- |
+  | `POST /api/orchards/{orchardId}/inventory-items/{itemId}/receipts` | `InventoryItems_RecordMaterialReceipt` | 200, body rỗng |
+
+  - Thành công trả 200 body rỗng; FE tải lại thông tin mặt hàng qua endpoint GET UC-068 để cập nhật tồn kho, WAC và `rowVersion` mới.
+  - Request body `RecordMaterialStockReceiptRequest`: `{ receivedAt, packageQuantity, packagePrice, sourceType, note?, rowVersion }`. `receivedAt` (ISO 8601 offset, bắt buộc, không được ở tương lai và không nhận `DateTimeOffset.MinValue`, chuẩn hoá UTC khi lưu `InventoryMovement.MovementDate`), `packageQuantity` (số lượng gói, bắt buộc > 0, tối đa 4 chữ số thập phân, trong miền decimal(18,4)), `packagePrice` (đơn giá/gói, bắt buộc > 0, tối đa 4 chữ số thập phân, trong miền decimal(18,4)), `sourceType` (chỉ chấp nhận `PrivatePurchase`, từ chối các nguồn khác hoặc ngoài enum; luồng bàn giao HTX phải qua UC-022), `note` (tuỳ chọn, tối đa 500 ký tự), `rowVersion` (base64 string, bắt buộc đúng 8 byte). Không nhận trường actor, route IDs, hệ số quy đổi, tồn kho, WAC hoặc tổng tiền từ body.
+  - Chỉ áp dụng cho vật tư tiêu hao (`ConsumableMaterial`); công cụ (`ReusableTool`) trả 400 `InventoryItem.InvalidItemType`. Mặt hàng đã ngưng dùng (`Retired`) trả 409 `InventoryItem.ItemRetired` (phải kích hoạt lại qua UC-068 trước khi nhập kho).
+  - Thuật toán WAC tính theo quy tắc bình quân gia quyền tại thời điểm ghi nhận (prospective): ghi nhận muộn không hồi tố hoặc tính lại chi phí các care task đã chốt.
+  - Tiền kiểm số học bảo vệ miền giá trị: lượng quy đổi, tồn kho sau nhập, WAC cuối phải nằm trong miền decimal(18,4) với lượng quy đổi không mất chính xác ở scale 4; tổng tiền sau làm tròn ToEven phải nằm trong miền decimal(18,2). Vi phạm trả 400 `InventoryItem.ReceiptValueOutOfRange`.
+  - Lưu nguyên tử (atomic): cập nhật tồn kho/WAC của `InventoryItem`, thêm `InventoryMovement` (MovementType `Receipt`), và ghi `ChangeHistory` trong cùng một transaction. Concurrency conflict hoặc replay cùng `rowVersion` trả 409 `Common.ConcurrencyConflict`.
+  - **Lỗi** (ProblemDetails): 400 `Common.ValidationFailed` với `validationErrors[].code` ∈ `InventoryItem.OrchardId.Required`, `InventoryItem.Id.Required`, `InventoryItem.RowVersion.Required|InvalidFormat`, `InventoryItem.ReceivedAt.Required|OutOfRange`, `InventoryItem.PackageQuantity.Required|OutOfRange`, `InventoryItem.PackagePrice.Required|OutOfRange`, `InventoryItem.SourceType.Required|InvalidValue`, `InventoryItem.Note.TooLong`; 400 `InventoryItem.InvalidItemType`, `InventoryItem.InvalidConversionFactor`, `InventoryItem.InvalidReceiptPrice`, `InventoryItem.ReceiptValueOutOfRange`; 401 `Auth.Unauthorized`; 403 `Auth.Forbidden` (role khác `OrchardOwner`); 404 `MemberOrchard.NotFound`, `InventoryItem.NotFound`; 409 `Common.ConcurrencyConflict`, `InventoryItem.ItemRetired`; 415 `Common.UnsupportedMediaType`.
+- ➕ **ADDED — mã lỗi:** 1 mã nghiệp vụ `InventoryItem.ReceiptValueOutOfRange` và 9 mã validation `InventoryItem.*` ở trên (tổng catalog 556 mã: Domain 332, Application 214, Api 10).
+- **FE:** chạy `npm run api:sync` sau khi nhánh được merge; thêm bản dịch cho các mã mới.
+
 ### 2026-11-06 — UC-068 Manage Orchard Inventory Items: danh mục vật tư và công cụ của vườn
 
 > Các endpoint này **chưa có trên `develop`** (cùng nhánh `feat/uc067-shared-input-product-catalog` với UC-067).

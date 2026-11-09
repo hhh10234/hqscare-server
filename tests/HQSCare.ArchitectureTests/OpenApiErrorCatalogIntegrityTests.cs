@@ -28,9 +28,9 @@ public class OpenApiErrorCatalogIntegrityTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(catalog, Has.Count.EqualTo(546), "Error catalog must contain exactly 546 unique codes.");
-            Assert.That(domainCount, Is.EqualTo(331), "Domain layer must declare exactly 331 error codes.");
-            Assert.That(appCount, Is.EqualTo(205), "Application layer must declare exactly 205 validation codes.");
+            Assert.That(catalog, Has.Count.EqualTo(556), "Error catalog must contain exactly 556 unique codes.");
+            Assert.That(domainCount, Is.EqualTo(332), "Domain layer must declare exactly 332 error codes.");
+            Assert.That(appCount, Is.EqualTo(214), "Application layer must declare exactly 214 validation codes.");
             Assert.That(apiCount, Is.EqualTo(10), "Api layer must declare exactly 10 error codes.");
         });
     }
@@ -265,6 +265,7 @@ public class OpenApiErrorCatalogIntegrityTests
             "InventoryItem.InvalidItemType",
             "InventoryItem.InvalidTransition",
             "InventoryItem.InvalidToolPrice",
+            "InventoryItem.ReceiptValueOutOfRange",
             OperationalExpenseErrors.NotFoundCode,
             "OperationalExpense.InvalidAmount",
             "OperationalExpense.CategoryRequired",

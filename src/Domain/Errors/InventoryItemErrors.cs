@@ -122,4 +122,15 @@ public static class InventoryItemErrors
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error InvalidToolPrice =
         Error.Validation("InventoryItem.InvalidToolPrice", "Tool purchase unit price is mandatory and must be non-negative.");
+
+    public const string StockUnitInactiveCode = "InventoryItem.StockUnitInactive";
+
+    [ErrorMetadata(StockUnitInactiveCode,
+        Description = "The referenced stock unit is inactive.",
+        Conditions = "Attempting to create an inventory item with an inactive stock unit.",
+        Distinctions = "Business validation failure when the referenced master unit is retired or inactive.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error StockUnitInactive =
+        Error.Validation(StockUnitInactiveCode, "The referenced stock unit is inactive.");
 }

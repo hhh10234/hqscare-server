@@ -1,708 +1,713 @@
-using System.Text.RegularExpressions;
-using HQSCare.Api.OpenApi;
-using HQSCare.Application.Common.Validation;
-using HQSCare.Domain.Common;
-using HQSCare.Domain.Errors;
-using NUnit.Framework;
-
-namespace HQSCare.ArchitectureTests;
-
-[TestFixture]
-public class OpenApiErrorCatalogIntegrityTests
-{
-    private static readonly Regex _twoSegmentRegex = new(
-        @"^[A-Z][A-Za-z0-9]*\.[A-Z][A-Za-z0-9]*$",
-        RegexOptions.Compiled);
-
-    private static readonly Regex _threeSegmentRegex = new(
-        @"^[A-Z][A-Za-z0-9]*\.[A-Z][A-Za-z0-9]*\.[A-Z][A-Za-z0-9]*$",
-        RegexOptions.Compiled);
-
-    [Test]
-    public void ErrorCatalog_ShouldHave_ExactCodes()
-    {
-        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes().Values
-            .Where(entry => !IsReviewedG6Code(entry.Code, entry.Layer)).ToList();
-
-        var domainCount = catalog.Count(c => c.Layer == "Domain");
-        var appCount = catalog.Count(c => c.Layer == "Application");
-        var apiCount = catalog.Count(c => c.Layer == "Api");
-
-        Assert.Multiple(() =>
-        {
-            // Pinned baseline: 549 codes; UC005-009 adds 7 domain and 11 validation codes.
-            // Only the four explicitly reviewed Domain G6 identities are outside this historical baseline.
-            // Independent exact-set checks below keep additional or misplaced G6 codes visible.
-            Assert.That(catalog, Has.Count.EqualTo(567), "Historical error catalog must contain exactly 567 unique codes.");
-            Assert.That(domainCount, Is.EqualTo(334), "Domain layer must declare exactly 334 error codes.");
-            Assert.That(appCount, Is.EqualTo(223), "Application layer must declare exactly 223 validation codes.");
-            Assert.That(apiCount, Is.EqualTo(10), "Api layer must declare exactly 10 error codes.");
-        });
-    }
-
-    private static bool IsReviewedG6Code(string code, string layer)
-        => layer == "Domain" && code is "SecurityOperation.BindingConflict" or "SecurityOperation.Pending"
-            or "SecurityOperation.CredentialAlreadyIssued" or "SecurityOperation.NotAuthorized";
-
-    [Test]
-    public void ErrorCatalog_G6Codes_MustMatchExactReviewedIdentitiesAndMetadata()
-    {
-        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
-        (string Code, Error Error, ErrorType Type, int Status)[] expected =
-        [
-            ("SecurityOperation.BindingConflict", SecurityOperationErrors.BindingConflict, ErrorType.Conflict, 409),
-            ("SecurityOperation.Pending", SecurityOperationErrors.Pending, ErrorType.Conflict, 409),
-            ("SecurityOperation.CredentialAlreadyIssued", SecurityOperationErrors.CredentialAlreadyIssued, ErrorType.Conflict, 409),
-            ("SecurityOperation.NotAuthorized", SecurityOperationErrors.NotAuthorized, ErrorType.Forbidden, 403)
-        ];
-        var actual = catalog.Values.Where(entry => entry.Code.StartsWith("SecurityOperation.", StringComparison.Ordinal)).ToList();
-        Assert.That(actual.Select(entry => entry.Code), Is.EquivalentTo(expected.Select(entry => entry.Code)));
-        foreach (var item in expected)
-        {
-            var entry = catalog[item.Code];
-            Assert.Multiple(() =>
-            {
-                Assert.That(item.Error.Code, Is.EqualTo(item.Code));
-                Assert.That(item.Error.Type, Is.EqualTo(item.Type));
-                Assert.That(entry.Layer, Is.EqualTo("Domain"));
-                Assert.That(entry.DefaultHttpStatus, Is.EqualTo(item.Status));
-                Assert.That(entry.DefaultLocation, Is.EqualTo("errorCode"));
-                Assert.That(entry.Description, Is.EqualTo(item.Error.Description).And.Not.Empty);
-                Assert.That(entry.Conditions, Is.Not.Null.And.Not.Empty);
-                Assert.That(entry.Distinctions, Is.Not.Null.And.Not.Empty);
-            });
-        }
-    }
-
-    [TestCase("SecurityOperation.BindingConflict", "Domain", true)]
-    [TestCase("SecurityOperation.Pending", "Domain", true)]
-    [TestCase("SecurityOperation.CredentialAlreadyIssued", "Domain", true)]
-    [TestCase("SecurityOperation.NotAuthorized", "Domain", true)]
-    [TestCase("SecurityOperation.Unreviewed", "Domain", false)]
-    [TestCase("SecurityOperation.Pending", "Application", false)]
-    [TestCase("SecurityOperation.Pending", "Api", false)]
-    [TestCase("User.AccountInactive", "Domain", false)]
-    public void HistoricalCatalogPartition_OnlyExcludesExactReviewedDomainCodes(string code, string layer, bool excluded)
-        => Assert.That(IsReviewedG6Code(code, layer), Is.EqualTo(excluded));
-
-    [Test]
-    public void ErrorCatalog_MasterDataAndOrchardCodes_MustMatchReviewedBaseline()
-    {
-        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
-        Dictionary<(string Layer, string Aggregate), string[]> expectedGroups = new()
-        {
-            [("Domain", "Orchard")] =
-            [
-                "Orchard.BoundaryModificationForbidden"
-            ],
-            [("Domain", "FruitType")] =
-            [
-                "FruitType.CodeAlreadyExists",
-                "FruitType.NameAlreadyExists",
-                "FruitType.NotFound",
-                "FruitType.AlreadyInactive",
-                "FruitType.AlreadyActive"
-            ],
-            [("Domain", "Variety")] =
-            [
-                "Variety.CodeAlreadyExists",
-                "Variety.NameAlreadyExists",
-                "Variety.NotFound",
-                "Variety.AlreadyInactive",
-                "Variety.AlreadyActive",
-                "Variety.Inactive"
-            ],
-            [("Domain", "Unit")] =
-            [
-                "Unit.CodeAlreadyExists",
-                "Unit.NameAlreadyExists",
-                "Unit.NotFound",
-                "Unit.AlreadyInactive",
-                "Unit.AlreadyActive"
-            ],
-            [("Domain", "MemberOrchard")] =
-            [
-                "MemberOrchard.CodeAlreadyExists",
-                "MemberOrchard.NotFound",
-                "MemberOrchard.AlreadyHasOwner",
-                "MemberOrchard.InvalidBoundaryGeometry",
-                "MemberOrchard.InvalidBoundarySrid",
-                "MemberOrchard.AlreadyInactive",
-                "MemberOrchard.AlreadyActive",
-                "MemberOrchard.ReasonRequired",
-                "MemberOrchard.InvalidOwnerId",
-                "MemberOrchard.ZonesOutsideCorrectedBoundary",
-                "MemberOrchard.BoundaryRequiresActiveOrchard",
-                "MemberOrchard.OrchardInactive",
-                "MemberOrchard.NotFoundForOwner"
-            ],
-            [("Application", "FruitType")] =
-            [
-                "FruitType.IsActive.Required",
-                "FruitType.Code.Required",
-                "FruitType.Code.TooLong",
-                "FruitType.Name.Required",
-                "FruitType.Name.TooLong",
-                "FruitType.Description.TooLong",
-                "FruitType.Id.Required",
-                "FruitType.RowVersion.Required",
-                "FruitType.RowVersion.InvalidFormat",
-                "FruitType.Status.InvalidValue"
-            ],
-            [("Application", "Variety")] =
-            [
-                "Variety.FruitTypeId.Required",
-                "Variety.IsActive.Required",
-                "Variety.Code.Required",
-                "Variety.Code.TooLong",
-                "Variety.Name.Required",
-                "Variety.Name.TooLong",
-                "Variety.Description.TooLong",
-                "Variety.Id.Required",
-                "Variety.RowVersion.Required",
-                "Variety.RowVersion.InvalidFormat",
-                "Variety.Status.InvalidValue"
-            ],
-            [("Application", "Unit")] =
-            [
-                "Unit.IsActive.Required",
-                "Unit.Code.Required",
-                "Unit.Code.TooLong",
-                "Unit.Name.Required",
-                "Unit.Name.TooLong",
-                "Unit.Description.TooLong",
-                "Unit.Id.Required",
-                "Unit.RowVersion.Required",
-                "Unit.RowVersion.InvalidFormat",
-                "Unit.Status.InvalidValue"
-            ],
-            [("Application", "MemberOrchard")] =
-            [
-                "MemberOrchard.Status.InvalidValue",
-                "MemberOrchard.Reason.Required",
-                "MemberOrchard.OrchardId.Required",
-                "MemberOrchard.Reason.TooLong",
-                "MemberOrchard.Boundary.Required",
-                "MemberOrchard.Id.Required",
-                "MemberOrchard.Boundary.InvalidFormat",
-                "MemberOrchard.RowVersion.Required",
-                "MemberOrchard.RowVersion.InvalidFormat",
-                "MemberOrchard.IsActive.Required",
-                "MemberOrchard.OrchardCode.Required",
-                "MemberOrchard.OrchardCode.TooLong",
-                "MemberOrchard.OrchardName.Required",
-                "MemberOrchard.OrchardName.TooLong",
-                "MemberOrchard.Address.Required",
-                "MemberOrchard.Address.TooLong",
-                "MemberOrchard.ApproximateArea.OutOfRange",
-                "MemberOrchard.ContactInformation.TooLong"
-            ]
-        };
-
-        Assert.Multiple(() =>
-        {
-            foreach (var ((layer, aggregate), expectedCodes) in expectedGroups)
-            {
-                var actualCodes = catalog.Values
-                    .Where(entry => entry.Layer == layer
-                        && entry.Code.StartsWith(aggregate + ".", StringComparison.Ordinal))
-                    .Select(entry => entry.Code);
-                Assert.That(actualCodes, Is.EquivalentTo(expectedCodes),
-                    $"The {layer} {aggregate} catalog must match the reviewed code set.");
-            }
-        });
-    }
-
-    [Test]
-    public void ErrorCatalog_UserCodes_MustMatchReviewedAccountScope()
-    {
-        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
-        string[] domainCodes =
-        [
-            "User.AccountInactive", "User.AccountLocked", "User.AccountLockedTemporarily",
-            "User.AccountNotLocked", "User.CannotDeactivateSelf", "User.CannotDeleteSelf",
-            "User.CannotModifyNonOrchardOwner", "User.EmailAlreadyExists", "User.InvalidCredentials",
-            "User.InvalidCurrentPassword", "User.NotFound", "User.PhoneNumberAlreadyExists",
-            "User.StatusAlreadySet", "User.UsernameAlreadyExists",
-            "User.InvalidEmailChangeCode", "User.EmailChangeCooldown"
-        ];
-        string[] validationCodes =
-        [
-            "User.CurrentPassword.Required", "User.Email.InvalidFormat", "User.Email.Required",
-            "User.Email.TooLong", "User.FullName.Required", "User.FullName.TooLong", "User.Id.Required",
-            "User.Identifier.InvalidFormat", "User.Identifier.Required", "User.Identifier.TooLong",
-            "User.Identifier.TooShort", "User.IdentityVerified.Required", "User.IsActive.Required", "User.NewPassword.MissingDigit",
-            "User.NewPassword.MissingLowercase", "User.NewPassword.MissingSpecialChar",
-            "User.NewPassword.MissingUppercase", "User.NewPassword.Required", "User.NewPassword.SameAsCurrent",
-            "User.NewPassword.TooShort", "User.OrchardId.Required", "User.Password.MissingDigit",
-            "User.Password.MissingLowercase", "User.Password.MissingSpecialChar", "User.Password.MissingUppercase",
-            "User.Password.Required", "User.Password.TooShort", "User.PhoneNumber.InvalidFormat",
-            "User.PhoneNumber.Required", "User.PhoneNumber.TooLong", "User.Reason.Required",
-            "User.Reason.TooLong", "User.RowVersion.Required", "User.Username.InvalidFormat",
-            "User.Username.Required", "User.Username.TooLong", "User.Username.TooShort",
-            "User.Code.Required", "User.Code.InvalidFormat"
-        ];
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(catalog.Values.Where(c => c.Layer == "Domain" && c.Code.StartsWith("User.", StringComparison.Ordinal))
-                .Select(c => c.Code), Is.EquivalentTo(domainCodes));
-            Assert.That(catalog.Values.Where(c => c.Layer == "Application" && c.Code.StartsWith("User.", StringComparison.Ordinal))
-                .Select(c => c.Code), Is.EquivalentTo(validationCodes));
-        });
-    }
-
-    [Test]
-    public void ErrorCatalog_AllCodes_MustHaveAuthoritativeMetadata()
-    {
-        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
-
-        foreach (var (code, entry) in catalog)
-        {
-            Assert.Multiple(() =>
-            {
-                Assert.That(entry.Description, Is.Not.Null.And.Not.Empty, $"Code '{code}' must have non-empty Description.");
-                Assert.That(entry.Conditions, Is.Not.Null.And.Not.Empty, $"Code '{code}' must have non-empty Conditions.");
-                Assert.That(entry.Distinctions, Is.Not.Null.And.Not.Empty, $"Code '{code}' must have non-empty Distinctions.");
-                Assert.That(entry.DefaultHttpStatus, Is.InRange(400, 599), $"Code '{code}' must have valid HTTP status code.");
-                Assert.That(entry.DefaultLocation, Is.AnyOf("errorCode", "validationErrorItem", "both"),
-                    $"Code '{code}' location must be 'errorCode', 'validationErrorItem', or 'both'.");
-            });
-        }
-    }
-
-    [Test]
-    public void ErrorCatalog_DomainFactoryMethods_MustMatchDeclaredConstants()
-    {
-        var notFoundSample = UserErrors.NotFound(Guid.NewGuid());
-        var lockedSample = UserErrors.AccountLockedTemporarily(5);
-        var inventoryNotFoundSample = InventoryItemErrors.NotFound(Guid.NewGuid());
-        var expenseNotFoundSample = OperationalExpenseErrors.NotFound(Guid.NewGuid());
-        var varietyLifecycleNotFoundSample = VarietyLifecycleErrors.NotFound(Guid.NewGuid());
-        var cropSeasonNotFoundSample = CropSeasonErrors.NotFound(Guid.NewGuid());
-        var careTaskNotFoundSample = CareTaskErrors.NotFound(Guid.NewGuid());
-        var workerNotFoundSample = WorkerErrors.NotFound(Guid.NewGuid());
-        var inspectionNotFoundSample = InspectionResultErrors.NotFound(Guid.NewGuid());
-        var findingNotFoundSample = FindingErrors.NotFound(Guid.NewGuid());
-        var harvestGradeNotFoundSample = HarvestGradeErrors.NotFound(Guid.NewGuid());
-        var harvestRecordNotFoundSample = HarvestRecordErrors.NotFound(Guid.NewGuid());
-        var revenueTransactionNotFoundSample = RevenueTransactionErrors.NotFound(Guid.NewGuid());
-        var seasonSummaryNotFoundSample = SeasonProductionSummaryErrors.NotFound(Guid.NewGuid());
-        var orchardNotFoundSample = MemberOrchardErrors.NotFound(Guid.NewGuid());
-        var zoneNotFoundSample = ZoneErrors.NotFound(Guid.NewGuid());
-        var plantingRowNotFoundSample = PlantingRowErrors.NotFound(Guid.NewGuid());
-        var plantPositionNotFoundSample = PlantPositionErrors.NotFound(Guid.NewGuid());
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(notFoundSample.Code, Is.EqualTo(UserErrors.NotFoundCode),
-                "UserErrors.NotFound factory code must match UserErrors.NotFoundCode constant.");
-            Assert.That(lockedSample.Code, Is.EqualTo(UserErrors.AccountLockedTemporarilyCode),
-                "UserErrors.AccountLockedTemporarily factory code must match UserErrors.AccountLockedTemporarilyCode constant.");
-            Assert.That(inventoryNotFoundSample.Code, Is.EqualTo(InventoryItemErrors.NotFoundCode),
-                "InventoryItemErrors.NotFound factory code must match InventoryItemErrors.NotFoundCode constant.");
-            Assert.That(expenseNotFoundSample.Code, Is.EqualTo(OperationalExpenseErrors.NotFoundCode),
-                "OperationalExpenseErrors.NotFound factory code must match OperationalExpenseErrors.NotFoundCode constant.");
-            Assert.That(varietyLifecycleNotFoundSample.Code, Is.EqualTo(VarietyLifecycleErrors.NotFoundCode),
-                "VarietyLifecycleErrors.NotFound factory code must match VarietyLifecycleErrors.NotFoundCode constant.");
-            Assert.That(cropSeasonNotFoundSample.Code, Is.EqualTo(CropSeasonErrors.NotFoundCode),
-                "CropSeasonErrors.NotFound factory code must match CropSeasonErrors.NotFoundCode constant.");
-            Assert.That(careTaskNotFoundSample.Code, Is.EqualTo(CareTaskErrors.NotFoundCode),
-                "CareTaskErrors.NotFound factory code must match CareTaskErrors.NotFoundCode constant.");
-            Assert.That(workerNotFoundSample.Code, Is.EqualTo(WorkerErrors.NotFoundCode),
-                "WorkerErrors.NotFound factory code must match WorkerErrors.NotFoundCode constant.");
-            Assert.That(inspectionNotFoundSample.Code, Is.EqualTo(InspectionResultErrors.NotFoundCode),
-                "InspectionResultErrors.NotFound factory code must match InspectionResultErrors.NotFoundCode constant.");
-            Assert.That(findingNotFoundSample.Code, Is.EqualTo(FindingErrors.NotFoundCode),
-                "FindingErrors.NotFound factory code must match FindingErrors.NotFoundCode constant.");
-            Assert.That(harvestGradeNotFoundSample.Code, Is.EqualTo(HarvestGradeErrors.NotFoundCode),
-                "HarvestGradeErrors.NotFound factory code must match HarvestGradeErrors.NotFoundCode constant.");
-            Assert.That(harvestRecordNotFoundSample.Code, Is.EqualTo(HarvestRecordErrors.NotFoundCode),
-                "HarvestRecordErrors.NotFound factory code must match HarvestRecordErrors.NotFoundCode constant.");
-            Assert.That(revenueTransactionNotFoundSample.Code, Is.EqualTo(RevenueTransactionErrors.NotFoundCode),
-                "RevenueTransactionErrors.NotFound factory code must match RevenueTransactionErrors.NotFoundCode constant.");
-            Assert.That(seasonSummaryNotFoundSample.Code, Is.EqualTo(SeasonProductionSummaryErrors.NotFoundCode),
-                "SeasonProductionSummaryErrors.NotFound factory code must match SeasonProductionSummaryErrors.NotFoundCode constant.");
-            Assert.That(orchardNotFoundSample.Code, Is.EqualTo(MemberOrchardErrors.NotFoundCode),
-                "MemberOrchardErrors.NotFound factory code must match MemberOrchardErrors.NotFoundCode constant.");
-            Assert.That(zoneNotFoundSample.Code, Is.EqualTo(ZoneErrors.NotFoundCode),
-                "ZoneErrors.NotFound factory code must match ZoneErrors.NotFoundCode constant.");
-            Assert.That(plantingRowNotFoundSample.Code, Is.EqualTo(PlantingRowErrors.NotFoundCode),
-                "PlantingRowErrors.NotFound factory code must match PlantingRowErrors.NotFoundCode constant.");
-            Assert.That(plantPositionNotFoundSample.Code, Is.EqualTo(PlantPositionErrors.NotFoundCode),
-                "PlantPositionErrors.NotFound factory code must match PlantPositionErrors.NotFoundCode constant.");
-        });
-    }
-
-    [Test]
-    public void ErrorCatalog_Batch3InventoryAndExpenseCodes_MustBeRegisteredWithExpectedMetadata()
-    {
-        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
-
-        string[] expectedBatch3Codes =
-        [
-            InventoryItemErrors.NotFoundCode,
-            "InventoryItem.NegativePhysicalCount",
-            "InventoryItem.AdjustmentReasonRequired",
-            "InventoryItem.UnitCannotBeChanged",
-            "InventoryItem.InsufficientSourcePool",
-            "InventoryItem.InvalidToolQuantity",
-            "InventoryItem.InvalidReceiptPrice",
-            "InventoryItem.InvalidConversionFactor",
-            "InventoryItem.ItemNameRequired",
-            "InventoryItem.AlreadyRetired",
-            "InventoryItem.InvalidItemType",
-            "InventoryItem.InvalidTransition",
-            "InventoryItem.InvalidToolPrice",
-            OperationalExpenseErrors.NotFoundCode,
-            "OperationalExpense.InvalidAmount",
-            "OperationalExpense.CategoryRequired",
-            "OperationalExpense.DeferredTargetNotSupported"
-        ];
-
-        Assert.Multiple(() =>
-        {
-            foreach (var code in expectedBatch3Codes)
-            {
-                Assert.That(catalog.ContainsKey(code), Is.True, $"Error catalog must contain Batch 3 code '{code}'.");
-                var entry = catalog[code];
-                Assert.That(entry.Layer, Is.EqualTo("Domain"));
-                Assert.That(entry.DefaultHttpStatus, Is.AnyOf(400, 404, 409));
-                Assert.That(entry.Description, Is.Not.Null.And.Not.Empty);
-                Assert.That(entry.Conditions, Is.Not.Null.And.Not.Empty);
-                Assert.That(entry.Distinctions, Is.Not.Null.And.Not.Empty);
-            }
-        });
-    }
-
-    [Test]
-    public void ErrorCatalog_Batch4VarietyLifecycleAndCropSeasonCodes_MustBeRegisteredWithExpectedMetadata()
-    {
-        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
-
-        string[] expectedBatch4Codes =
-        [
-            VarietyLifecycleErrors.NotFoundCode,
-            "VarietyLifecycle.StagesRequired",
-            "VarietyLifecycle.SeasonalStagesRequired",
-            "VarietyLifecycle.DuplicateStageOrder",
-            "VarietyLifecycle.InvalidStageOrder",
-            "VarietyLifecycle.InvalidVersion",
-            "VarietyLifecycle.StageNameRequired",
-            "VarietyLifecycle.CareTypeRequired",
-            "VarietyLifecycle.InvalidRecurrenceRule",
-            "VarietyLifecycle.InvalidDefaultQuantity",
-            "VarietyLifecycle.CrossOrchardInventoryItem",
-            CropSeasonErrors.NotFoundCode,
-            "CropSeason.SeasonNameRequired",
-            "CropSeason.InvalidDates",
-            "CropSeason.InitialSeasonalStageMismatch",
-            "CropSeason.ActiveSeasonAlreadyExists",
-            "CropSeason.SeasonNotActive",
-            "CropSeason.CarePlanAlreadyApplied",
-            "CropSeason.ActiveStageAlreadyExists",
-            "CropSeason.AdjustmentReasonRequired",
-            "CropSeason.CareActionNotFound",
-            "CropSeason.StageNotFound",
-            "CropSeason.InvalidStageTransition",
-            "CropSeason.UnfinishedTasksRemain",
-            "CropSeason.KeepReviewRequiresReasonAndNextDate",
-            "CropSeason.ObservationsRequired",
-            "CropSeason.OneTimeExpectedDateRequired",
-            "CropSeason.CrossOrchardExpense"
-        ];
-
-        Assert.Multiple(() =>
-        {
-            foreach (var code in expectedBatch4Codes)
-            {
-                Assert.That(catalog.ContainsKey(code), Is.True, $"Error catalog must contain Batch 4 code '{code}'.");
-                var entry = catalog[code];
-                Assert.That(entry.Layer, Is.EqualTo("Domain"));
-                Assert.That(entry.DefaultHttpStatus, Is.AnyOf(400, 404, 409));
-                Assert.That(entry.Description, Is.Not.Null.And.Not.Empty);
-                Assert.That(entry.Conditions, Is.Not.Null.And.Not.Empty);
-                Assert.That(entry.Distinctions, Is.Not.Null.And.Not.Empty);
-            }
-        });
-    }
-
-    [Test]
-    public void ErrorCatalog_Batch5CareTaskAndFindingCodes_MustBeRegisteredWithExpectedMetadata()
-    {
-        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
-
-        string[] expectedBatch5Codes =
-        [
-            CareTaskErrors.NotFoundCode,
-            "CareTask.InvalidStatusTransition",
-            "CareTask.ReworkReasonRequired",
-            "CareTask.CancellationReasonRequired",
-            "CareTask.TreatmentRequired",
-            "CareTask.CrossOrchardTarget",
-            "CareTask.InvitationNotAllowed",
-            "CareTask.InvitationInvalid",
-            "CareTask.PastExecutionDateNotAllowed",
-            "CareTask.DetailsLockedAfterStart",
-            "CareTask.CropSeasonRequired",
-            "CareTask.CropSeasonNotActive",
-            "CareTask.ToolQuantityMismatch",
-            "CareTask.InvalidResourceQuantity",
-            "CareTask.InvalidPlannedQuantity",
-            "CareTask.CompletionReportRequired",
-            "CareTask.DuplicateAssignment",
-            "CareTask.InsufficientMaterialReservation",
-            "CareTask.OnlyOwnerCanVerify",
-            WorkerErrors.NotFoundCode,
-            "Worker.DuplicatePhoneInOrchard",
-            "Worker.InvalidPhone",
-            InspectionResultErrors.NotFoundCode,
-            "Inspection.InvalidScope",
-            "Inspection.FutureDateNotAllowed",
-            "Inspection.CrossOrchardTarget",
-            FindingErrors.NotFoundCode,
-            "Finding.InvalidScope",
-            "Finding.AlreadyResolved",
-            "Finding.ObservationRequired",
-            "Finding.CrossOrchardTarget",
-            "OperationalExpense.RelatedCareTaskRequired",
-            "OperationalExpense.CareTaskMismatch",
-            "OperationalExpense.CrossOrchardCareTask"
-        ];
-
-        Assert.Multiple(() =>
-        {
-            foreach (var code in expectedBatch5Codes)
-            {
-                Assert.That(catalog.ContainsKey(code), Is.True, $"Error catalog must contain Batch 5 code '{code}'.");
-                var entry = catalog[code];
-                Assert.That(entry.Layer, Is.EqualTo("Domain"));
-                Assert.That(entry.DefaultHttpStatus, Is.AnyOf(400, 403, 404, 409));
-                Assert.That(entry.Description, Is.Not.Null.And.Not.Empty);
-                Assert.That(entry.Conditions, Is.Not.Null.And.Not.Empty);
-                Assert.That(entry.Distinctions, Is.Not.Null.And.Not.Empty);
-            }
-        });
-    }
-
-    [Test]
-    public void ErrorCatalog_Batch6HarvestAndRevenueCodes_MustBeRegisteredWithExpectedMetadata()
-    {
-        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
-
-        string[] expectedBatch6Codes =
-        [
-            HarvestGradeErrors.NotFoundCode,
-            HarvestGradeErrors.DuplicateNameCode,
-            HarvestGradeErrors.InvalidStatusTransitionCode,
-            HarvestGradeErrors.CannotDeleteReferencedCode,
-            HarvestGradeErrors.InvalidOrderCode,
-            HarvestGradeErrors.OrchardOwnershipMismatchCode,
-            HarvestGradeErrors.MemberOrchardIdRequiredCode,
-            HarvestGradeErrors.VarietyIdRequiredCode,
-            HarvestGradeErrors.GradeNameRequiredCode,
-            HarvestGradeErrors.GradeNameExceedsLengthCode,
-            HarvestGradeErrors.DescriptionExceedsLengthCode,
-            HarvestRecordErrors.NotFoundCode,
-            HarvestRecordErrors.OrchardOwnershipMismatchCode,
-            HarvestRecordErrors.InvalidMassUnitCode,
-            HarvestRecordErrors.EnteredQuantityMustBePositiveCode,
-            HarvestRecordErrors.EnteredQuantityScaleExceededCode,
-            HarvestRecordErrors.EnteredQuantityExceedsAllowedRangeCode,
-            HarvestRecordErrors.NormalizedQuantityOverflowCode,
-            HarvestRecordErrors.GradeQuantityMustBePositiveCode,
-            HarvestRecordErrors.GradeQuantityScaleExceededCode,
-            HarvestRecordErrors.GradeQuantityExceedsAllowedRangeCode,
-            HarvestRecordErrors.DiscardedQuantityMustBeNonNegativeCode,
-            HarvestRecordErrors.DiscardedQuantityScaleExceededCode,
-            HarvestRecordErrors.DiscardedQuantityExceedsAllowedRangeCode,
-            HarvestRecordErrors.AccumulationOverflowCode,
-            HarvestRecordErrors.ExceedsTotalHarvestedCode,
-            HarvestRecordErrors.GradeCrossOrchardNotAllowedCode,
-            HarvestRecordErrors.GradeVarietyMismatchCode,
-            HarvestRecordErrors.RetiredGradeNotAllowedForNewSelectionCode,
-            HarvestRecordErrors.ZoneMismatchCropSeasonCode,
-            HarvestRecordErrors.CorrectionReasonRequiredCode,
-            HarvestRecordErrors.SeasonClosedCode,
-            HarvestRecordErrors.CropSeasonIdRequiredCode,
-            HarvestRecordErrors.CropSeasonRequiredCode,
-            HarvestRecordErrors.CropSeasonIdMismatchCode,
-            HarvestRecordErrors.ZoneIdRequiredCode,
-            HarvestRecordErrors.ZoneContextRequiredCode,
-            HarvestRecordErrors.MeasurementUnitIdRequiredCode,
-            HarvestRecordErrors.CorrectionReasonExceedsLengthCode,
-            HarvestGradeQuantityErrors.HarvestRecordIdRequiredCode,
-            HarvestGradeQuantityErrors.HarvestGradeIdRequiredCode,
-            RevenueTransactionErrors.NotFoundCode,
-            RevenueTransactionErrors.AmountMustBeGreaterThanZeroCode,
-            RevenueTransactionErrors.AmountScaleExceededCode,
-            RevenueTransactionErrors.AmountExceedsAllowedRangeCode,
-            RevenueTransactionErrors.TransactionDateRequiredCode,
-            RevenueTransactionErrors.ZoneMismatchCropSeasonCode,
-            RevenueTransactionErrors.GradeRetiredOrNotFoundCode,
-            RevenueTransactionErrors.OrchardOwnershipMismatchCode,
-            RevenueTransactionErrors.CropSeasonIdRequiredCode,
-            RevenueTransactionErrors.CropSeasonRequiredCode,
-            RevenueTransactionErrors.CropSeasonIdMismatchCode,
-            RevenueTransactionErrors.ZoneIdRequiredCode,
-            RevenueTransactionErrors.ZoneContextRequiredCode,
-            RevenueTransactionErrors.HarvestGradeRequiredCode,
-            RevenueTransactionErrors.HarvestGradeIdMismatchCode,
-            RevenueTransactionErrors.InvalidRevenueSourceCode,
-            RevenueTransactionErrors.QuantityMustBePositiveCode,
-            RevenueTransactionErrors.QuantityScaleExceededCode,
-            RevenueTransactionErrors.QuantityExceedsAllowedRangeCode,
-            RevenueTransactionErrors.UnitPriceMustBePositiveCode,
-            RevenueTransactionErrors.UnitPriceScaleExceededCode,
-            RevenueTransactionErrors.UnitPriceExceedsAllowedRangeCode,
-            RevenueTransactionErrors.ReferenceExceedsLengthCode,
-            RevenueTransactionErrors.NoteExceedsLengthCode,
-            SeasonProductionSummaryErrors.NotFoundCode,
-            SeasonProductionSummaryErrors.NoHarvestRecordsCode,
-            SeasonProductionSummaryErrors.AlreadyPublishedCode,
-            SeasonProductionSummaryErrors.PublisherUnauthorizedCode,
-            SeasonProductionSummaryErrors.CropSeasonIdRequiredCode,
-            SeasonProductionSummaryErrors.PublishedByUserIdRequiredCode,
-            SeasonProductionSummaryErrors.TotalYieldMustBePositiveCode,
-            SeasonProductionSummaryErrors.TotalYieldScaleExceededCode,
-            SeasonProductionSummaryErrors.TotalYieldExceedsAllowedRangeCode,
-            SeasonProductionSummaryGradesErrors.SummaryIdRequiredCode,
-            SeasonProductionSummaryGradesErrors.GradeIdRequiredCode,
-            SeasonProductionSummaryGradesErrors.GradeNameRequiredCode,
-            SeasonProductionSummaryGradesErrors.GradeNameExceedsLengthCode,
-            SeasonProductionSummaryGradesErrors.QuantityMustBePositiveCode,
-            SeasonProductionSummaryGradesErrors.QuantityScaleExceededCode,
-            SeasonProductionSummaryGradesErrors.QuantityExceedsAllowedRangeCode
-        ];
-
-        Assert.Multiple(() =>
-        {
-            foreach (var code in expectedBatch6Codes)
-            {
-                Assert.That(catalog.ContainsKey(code), Is.True, $"Error catalog must contain Batch 6 code '{code}'.");
-                var entry = catalog[code];
-                Assert.That(entry.Layer, Is.EqualTo("Domain"));
-                if (code == SeasonProductionSummaryErrors.PublisherUnauthorizedCode)
-                {
-                    Assert.That(entry.DefaultHttpStatus, Is.EqualTo(403));
-                }
-                else
-                {
-                    Assert.That(entry.DefaultHttpStatus, Is.AnyOf(400, 404, 409));
-                }
-                Assert.That(entry.Description, Is.Not.Null.And.Not.Empty);
-                Assert.That(entry.Conditions, Is.Not.Null.And.Not.Empty);
-                Assert.That(entry.Distinctions, Is.Not.Null.And.Not.Empty);
-            }
-        });
-    }
-
-    [Test]
-    public void ErrorCatalog_Batch7SupplyChainCodes_MustBeRegisteredWithExpectedMetadata()
-    {
-        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
-
-        string[] expectedBatch7Codes =
-        [
-            InputCampaignErrors.NotFoundCode,
-            InputCampaignErrors.InvalidOfferedQuantityCode,
-            InputCampaignErrors.CannotPublishWithoutItemsOrValidDeadlineCode,
-            InputCampaignErrors.CampaignNotOpenCode,
-            InputCampaignErrors.RegistrationDeadlineExpiredCode,
-            InputCampaignErrors.CampaignNotReadyForPurchaseCode,
-            InputCampaignErrors.CampaignAlreadyClosedCode,
-            InputCampaignErrors.ContextResolutionFailedCode,
-            CampaignItemErrors.NotFoundCode,
-            CampaignItemErrors.PurchasedQuantityAndPriceRequiredCode,
-            CampaignItemErrors.AllocationExceedsPurchasedQuantityCode,
-            CampaignItemErrors.ContextResolutionFailedCode,
-            InputDemandErrors.NotFoundCode,
-            InputDemandErrors.QuantityMustBePositiveCode,
-            InputDemandErrors.NegativeAllocatedQuantityCode,
-            InputDemandErrors.DemandAlreadySubmittedCode,
-            SupplierDeliveryErrors.NotFoundCode,
-            SupplierDeliveryErrors.ExcessDeliveryNoteRequiredCode,
-            SupplierDeliveryErrors.ReceivedQuantityMustBePositiveCode,
-            SupplierDeliveryErrors.InvalidPriorReceivedQuantityCode,
-            SupplierDeliveryErrors.ExcessReceiptConfirmationRequiredCode,
-            InputHandoverErrors.NotFoundCode,
-            InputHandoverErrors.HandoverExceedsAllocationCode,
-            InputHandoverErrors.HandoverExceedsAvailableStockCode,
-            InputHandoverErrors.InvalidHandoverStatusCode,
-            InputHandoverErrors.ReceivedQuantityRequiredCode,
-            InputHandoverErrors.DiscrepancyReasonRequiredCode,
-            OutputContractErrors.NotFoundCode,
-            OutputContractErrors.ExpiryDatePrecedesSigningCode,
-            OutputContractErrors.ContractAlreadyCompletedCode,
-            OutputContractErrors.ContractCompletionConditionsNotMetCode,
-            ContractItemErrors.NotFoundCode,
-            ContractItemErrors.QualityCriteriaRequiredCode,
-            OrchardSupplyRequestErrors.NotFoundCode,
-            OrchardSupplyRequestErrors.InvalidStatusTransitionCode,
-            SupplyRequestItemErrors.NotFoundCode,
-            SupplyRequestItemErrors.ResponseDeadlineExceedsDeliveryCode,
-            SupplyRequestItemErrors.QualityCriteriaRequiredCode,
-            OutputCommitmentErrors.NotFoundCode,
-            OutputCommitmentErrors.ResponseDeadlineExpiredCode,
-            OutputCommitmentErrors.QuantityMustBePositiveCode,
-            ContractAllocationErrors.NotFoundCode,
-            ContractAllocationErrors.NegativeAllocatedQuantityCode,
-            SupplementaryRequestErrors.NotFoundCode,
-            SupplementaryRequestErrors.ShortageConditionNotMetCode,
-            SupplementaryRequestErrors.AdditionalQuantityMustBePositiveCode,
-            DeliveryLotErrors.NotFoundCode,
-            DeliveryLotErrors.OrchardNotEligibleForDeliveryCode,
-            DeliveryLotErrors.ContextResolutionFailedCode,
-            DeliveryLotErrors.OriginOrchardMismatchCode,
-            DeliveryLotErrors.HarvestRecordMismatchCode,
-            DeliveryLotErrors.SupplementaryRequestMismatchCode,
-            DeliveryLotErrors.MassConservationViolationCode,
-            DeliveryLotErrors.RejectionReasonRequiredCode,
-            DeliveryLotErrors.DeliveredQuantityMustBePositiveCode,
-            DeliveryLotErrors.InvalidStatusForInspectionCode,
-            DeliveryLotErrors.QualityResultRequiredCode
-        ];
-
-        Assert.Multiple(() =>
-        {
-            foreach (var code in expectedBatch7Codes)
-            {
-                Assert.That(catalog.ContainsKey(code), Is.True, $"Error catalog must contain Batch 7 code '{code}'.");
-                var entry = catalog[code];
-                Assert.That(entry.Layer, Is.EqualTo("Domain"));
-                Assert.That(entry.DefaultHttpStatus, Is.AnyOf(400, 404, 409));
-                Assert.That(entry.Description, Is.Not.Null.And.Not.Empty);
-                Assert.That(entry.Conditions, Is.Not.Null.And.Not.Empty);
-                Assert.That(entry.Distinctions, Is.Not.Null.And.Not.Empty);
-            }
-        });
-    }
-
-    [Test]
-    public void ErrorCatalog_NamingConventions_MustFollowLayerRules()
-    {
-        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
-
-        foreach (var (code, entry) in catalog)
-        {
-            if (entry.Layer == "Domain" || entry.Layer == "Api")
-            {
-                Assert.That(_twoSegmentRegex.IsMatch(code), Is.True,
-                    $"{entry.Layer} code '{code}' must follow 2-segment format {{Aggregate}}.{{RuleName}}.");
-            }
-            else if (entry.Layer == "Application")
-            {
-                if (code == ValidationErrorCodes.UnknownRule || code == ValidationErrorCodes.ValidationFailed)
-                {
-                    Assert.That(_twoSegmentRegex.IsMatch(code), Is.True,
-                        $"Framework validation code '{code}' follows 2-segment format.");
-                }
-                else
-                {
-                    Assert.That(_threeSegmentRegex.IsMatch(code), Is.True,
-                        $"Application validation code '{code}' must follow 3-segment format {{Aggregate}}.{{Field}}.{{Rule}}.");
-                }
-            }
-        }
-    }
-}
+using System.Text.RegularExpressions;
+using HQSCare.Api.OpenApi;
+using HQSCare.Application.Common.Validation;
+using HQSCare.Domain.Common;
+using HQSCare.Domain.Errors;
+using NUnit.Framework;
+
+namespace HQSCare.ArchitectureTests;
+
+[TestFixture]
+public class OpenApiErrorCatalogIntegrityTests
+{
+    private static readonly Regex _twoSegmentRegex = new(
+        @"^[A-Z][A-Za-z0-9]*\.[A-Z][A-Za-z0-9]*$",
+        RegexOptions.Compiled);
+
+    private static readonly Regex _threeSegmentRegex = new(
+        @"^[A-Z][A-Za-z0-9]*\.[A-Z][A-Za-z0-9]*\.[A-Z][A-Za-z0-9]*$",
+        RegexOptions.Compiled);
+
+    [Test]
+    public void ErrorCatalog_ShouldHave_ExactCodes()
+    {
+        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes().Values
+            .Where(entry => !IsReviewedG6Code(entry.Code, entry.Layer)).ToList();
+
+        var domainCount = catalog.Count(c => c.Layer == "Domain");
+        var appCount = catalog.Count(c => c.Layer == "Application");
+        var apiCount = catalog.Count(c => c.Layer == "Api");
+
+        Assert.Multiple(() =>
+        {
+            // Pinned baseline: 582 codes on develop; UC005-009 adds 7 domain and 11 validation codes.
+            // Only the four explicitly reviewed Domain G6 identities are outside this historical baseline.
+            // Independent exact-set checks below keep additional or misplaced G6 codes visible.
+            Assert.That(catalog, Has.Count.EqualTo(600), "Historical error catalog must contain exactly 600 unique codes.");
+            Assert.That(domainCount, Is.EqualTo(340), "Domain layer must declare exactly 340 error codes.");
+            Assert.That(appCount, Is.EqualTo(250), "Application layer must declare exactly 250 validation codes.");
+            Assert.That(apiCount, Is.EqualTo(10), "Api layer must declare exactly 10 error codes.");
+        });
+    }
+
+    private static bool IsReviewedG6Code(string code, string layer)
+        => layer == "Domain" && code is "SecurityOperation.BindingConflict" or "SecurityOperation.Pending"
+            or "SecurityOperation.CredentialAlreadyIssued" or "SecurityOperation.NotAuthorized";
+
+    [Test]
+    public void ErrorCatalog_G6Codes_MustMatchExactReviewedIdentitiesAndMetadata()
+    {
+        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
+        (string Code, Error Error, ErrorType Type, int Status)[] expected =
+        [
+            ("SecurityOperation.BindingConflict", SecurityOperationErrors.BindingConflict, ErrorType.Conflict, 409),
+            ("SecurityOperation.Pending", SecurityOperationErrors.Pending, ErrorType.Conflict, 409),
+            ("SecurityOperation.CredentialAlreadyIssued", SecurityOperationErrors.CredentialAlreadyIssued, ErrorType.Conflict, 409),
+            ("SecurityOperation.NotAuthorized", SecurityOperationErrors.NotAuthorized, ErrorType.Forbidden, 403)
+        ];
+        var actual = catalog.Values.Where(entry => entry.Code.StartsWith("SecurityOperation.", StringComparison.Ordinal)).ToList();
+        Assert.That(actual.Select(entry => entry.Code), Is.EquivalentTo(expected.Select(entry => entry.Code)));
+        foreach (var item in expected)
+        {
+            var entry = catalog[item.Code];
+            Assert.Multiple(() =>
+            {
+                Assert.That(item.Error.Code, Is.EqualTo(item.Code));
+                Assert.That(item.Error.Type, Is.EqualTo(item.Type));
+                Assert.That(entry.Layer, Is.EqualTo("Domain"));
+                Assert.That(entry.DefaultHttpStatus, Is.EqualTo(item.Status));
+                Assert.That(entry.DefaultLocation, Is.EqualTo("errorCode"));
+                Assert.That(entry.Description, Is.EqualTo(item.Error.Description).And.Not.Empty);
+                Assert.That(entry.Conditions, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Distinctions, Is.Not.Null.And.Not.Empty);
+            });
+        }
+    }
+
+    [TestCase("SecurityOperation.BindingConflict", "Domain", true)]
+    [TestCase("SecurityOperation.Pending", "Domain", true)]
+    [TestCase("SecurityOperation.CredentialAlreadyIssued", "Domain", true)]
+    [TestCase("SecurityOperation.NotAuthorized", "Domain", true)]
+    [TestCase("SecurityOperation.Unreviewed", "Domain", false)]
+    [TestCase("SecurityOperation.Pending", "Application", false)]
+    [TestCase("SecurityOperation.Pending", "Api", false)]
+    [TestCase("User.AccountInactive", "Domain", false)]
+    public void HistoricalCatalogPartition_OnlyExcludesExactReviewedDomainCodes(string code, string layer, bool excluded)
+        => Assert.That(IsReviewedG6Code(code, layer), Is.EqualTo(excluded));
+
+    [Test]
+    public void ErrorCatalog_MasterDataAndOrchardCodes_MustMatchReviewedBaseline()
+    {
+        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
+        Dictionary<(string Layer, string Aggregate), string[]> expectedGroups = new()
+        {
+            [("Domain", "Orchard")] =
+            [
+                "Orchard.BoundaryModificationForbidden"
+            ],
+            [("Domain", "FruitType")] =
+            [
+                "FruitType.CodeAlreadyExists",
+                "FruitType.NameAlreadyExists",
+                "FruitType.NotFound",
+                "FruitType.AlreadyInactive",
+                "FruitType.AlreadyActive"
+            ],
+            [("Domain", "Variety")] =
+            [
+                "Variety.CodeAlreadyExists",
+                "Variety.NameAlreadyExists",
+                "Variety.NotFound",
+                "Variety.AlreadyInactive",
+                "Variety.AlreadyActive",
+                "Variety.Inactive"
+            ],
+            [("Domain", "Unit")] =
+            [
+                "Unit.CodeAlreadyExists",
+                "Unit.NameAlreadyExists",
+                "Unit.NotFound",
+                "Unit.AlreadyInactive",
+                "Unit.AlreadyActive"
+            ],
+            [("Domain", "MemberOrchard")] =
+            [
+                "MemberOrchard.CodeAlreadyExists",
+                "MemberOrchard.NotFound",
+                "MemberOrchard.AlreadyHasOwner",
+                "MemberOrchard.InvalidBoundaryGeometry",
+                "MemberOrchard.InvalidBoundarySrid",
+                "MemberOrchard.AlreadyInactive",
+                "MemberOrchard.AlreadyActive",
+                "MemberOrchard.ReasonRequired",
+                "MemberOrchard.InvalidOwnerId",
+                "MemberOrchard.ZonesOutsideCorrectedBoundary",
+                "MemberOrchard.BoundaryRequiresActiveOrchard",
+                "MemberOrchard.OrchardInactive",
+                "MemberOrchard.NotFoundForOwner"
+            ],
+            [("Application", "FruitType")] =
+            [
+                "FruitType.IsActive.Required",
+                "FruitType.Code.Required",
+                "FruitType.Code.TooLong",
+                "FruitType.Name.Required",
+                "FruitType.Name.TooLong",
+                "FruitType.Description.TooLong",
+                "FruitType.Id.Required",
+                "FruitType.RowVersion.Required",
+                "FruitType.RowVersion.InvalidFormat",
+                "FruitType.Status.InvalidValue"
+            ],
+            [("Application", "Variety")] =
+            [
+                "Variety.FruitTypeId.Required",
+                "Variety.IsActive.Required",
+                "Variety.Code.Required",
+                "Variety.Code.TooLong",
+                "Variety.Name.Required",
+                "Variety.Name.TooLong",
+                "Variety.Description.TooLong",
+                "Variety.Id.Required",
+                "Variety.RowVersion.Required",
+                "Variety.RowVersion.InvalidFormat",
+                "Variety.Status.InvalidValue"
+            ],
+            [("Application", "Unit")] =
+            [
+                "Unit.IsActive.Required",
+                "Unit.Code.Required",
+                "Unit.Code.TooLong",
+                "Unit.Name.Required",
+                "Unit.Name.TooLong",
+                "Unit.Description.TooLong",
+                "Unit.Id.Required",
+                "Unit.RowVersion.Required",
+                "Unit.RowVersion.InvalidFormat",
+                "Unit.Status.InvalidValue"
+            ],
+            [("Application", "MemberOrchard")] =
+            [
+                "MemberOrchard.Status.InvalidValue",
+                "MemberOrchard.Reason.Required",
+                "MemberOrchard.OrchardId.Required",
+                "MemberOrchard.Reason.TooLong",
+                "MemberOrchard.Boundary.Required",
+                "MemberOrchard.Id.Required",
+                "MemberOrchard.Boundary.InvalidFormat",
+                "MemberOrchard.RowVersion.Required",
+                "MemberOrchard.RowVersion.InvalidFormat",
+                "MemberOrchard.IsActive.Required",
+                "MemberOrchard.OrchardCode.Required",
+                "MemberOrchard.OrchardCode.TooLong",
+                "MemberOrchard.OrchardName.Required",
+                "MemberOrchard.OrchardName.TooLong",
+                "MemberOrchard.Address.Required",
+                "MemberOrchard.Address.TooLong",
+                "MemberOrchard.ApproximateArea.OutOfRange",
+                "MemberOrchard.ContactInformation.TooLong"
+            ]
+        };
+
+        Assert.Multiple(() =>
+        {
+            foreach (var ((layer, aggregate), expectedCodes) in expectedGroups)
+            {
+                var actualCodes = catalog.Values
+                    .Where(entry => entry.Layer == layer
+                        && entry.Code.StartsWith(aggregate + ".", StringComparison.Ordinal))
+                    .Select(entry => entry.Code);
+                Assert.That(actualCodes, Is.EquivalentTo(expectedCodes),
+                    $"The {layer} {aggregate} catalog must match the reviewed code set.");
+            }
+        });
+    }
+
+    [Test]
+    public void ErrorCatalog_UserCodes_MustMatchReviewedAccountScope()
+    {
+        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
+        string[] domainCodes =
+        [
+            "User.AccountInactive", "User.AccountLocked", "User.AccountLockedTemporarily",
+            "User.AccountNotLocked", "User.CannotDeactivateSelf", "User.CannotDeleteSelf",
+            "User.CannotModifyNonOrchardOwner", "User.EmailAlreadyExists", "User.InvalidCredentials",
+            "User.InvalidCurrentPassword", "User.NotFound", "User.PhoneNumberAlreadyExists",
+            "User.StatusAlreadySet", "User.UsernameAlreadyExists",
+            "User.InvalidEmailChangeCode", "User.EmailChangeCooldown"
+        ];
+        string[] validationCodes =
+        [
+            "User.CurrentPassword.Required", "User.Email.InvalidFormat", "User.Email.Required",
+            "User.Email.TooLong", "User.FullName.Required", "User.FullName.TooLong", "User.Id.Required",
+            "User.Identifier.InvalidFormat", "User.Identifier.Required", "User.Identifier.TooLong",
+            "User.Identifier.TooShort", "User.IdentityVerified.Required", "User.IsActive.Required", "User.NewPassword.MissingDigit",
+            "User.NewPassword.MissingLowercase", "User.NewPassword.MissingSpecialChar",
+            "User.NewPassword.MissingUppercase", "User.NewPassword.Required", "User.NewPassword.SameAsCurrent",
+            "User.NewPassword.TooShort", "User.OrchardId.Required", "User.Password.MissingDigit",
+            "User.Password.MissingLowercase", "User.Password.MissingSpecialChar", "User.Password.MissingUppercase",
+            "User.Password.Required", "User.Password.TooShort", "User.PhoneNumber.InvalidFormat",
+            "User.PhoneNumber.Required", "User.PhoneNumber.TooLong", "User.Reason.Required",
+            "User.Reason.TooLong", "User.RowVersion.Required", "User.Username.InvalidFormat",
+            "User.Username.Required", "User.Username.TooLong", "User.Username.TooShort",
+            "User.Code.Required", "User.Code.InvalidFormat"
+        ];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(catalog.Values.Where(c => c.Layer == "Domain" && c.Code.StartsWith("User.", StringComparison.Ordinal))
+                .Select(c => c.Code), Is.EquivalentTo(domainCodes));
+            Assert.That(catalog.Values.Where(c => c.Layer == "Application" && c.Code.StartsWith("User.", StringComparison.Ordinal))
+                .Select(c => c.Code), Is.EquivalentTo(validationCodes));
+        });
+    }
+
+    [Test]
+    public void ErrorCatalog_AllCodes_MustHaveAuthoritativeMetadata()
+    {
+        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
+
+        foreach (var (code, entry) in catalog)
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(entry.Description, Is.Not.Null.And.Not.Empty, $"Code '{code}' must have non-empty Description.");
+                Assert.That(entry.Conditions, Is.Not.Null.And.Not.Empty, $"Code '{code}' must have non-empty Conditions.");
+                Assert.That(entry.Distinctions, Is.Not.Null.And.Not.Empty, $"Code '{code}' must have non-empty Distinctions.");
+                Assert.That(entry.DefaultHttpStatus, Is.InRange(400, 599), $"Code '{code}' must have valid HTTP status code.");
+                Assert.That(entry.DefaultLocation, Is.AnyOf("errorCode", "validationErrorItem", "both"),
+                    $"Code '{code}' location must be 'errorCode', 'validationErrorItem', or 'both'.");
+            });
+        }
+    }
+
+    [Test]
+    public void ErrorCatalog_DomainFactoryMethods_MustMatchDeclaredConstants()
+    {
+        var notFoundSample = UserErrors.NotFound(Guid.NewGuid());
+        var lockedSample = UserErrors.AccountLockedTemporarily(5);
+        var inventoryNotFoundSample = InventoryItemErrors.NotFound(Guid.NewGuid());
+        var expenseNotFoundSample = OperationalExpenseErrors.NotFound(Guid.NewGuid());
+        var varietyLifecycleNotFoundSample = VarietyLifecycleErrors.NotFound(Guid.NewGuid());
+        var cropSeasonNotFoundSample = CropSeasonErrors.NotFound(Guid.NewGuid());
+        var careTaskNotFoundSample = CareTaskErrors.NotFound(Guid.NewGuid());
+        var workerNotFoundSample = WorkerErrors.NotFound(Guid.NewGuid());
+        var inspectionNotFoundSample = InspectionResultErrors.NotFound(Guid.NewGuid());
+        var findingNotFoundSample = FindingErrors.NotFound(Guid.NewGuid());
+        var harvestGradeNotFoundSample = HarvestGradeErrors.NotFound(Guid.NewGuid());
+        var harvestRecordNotFoundSample = HarvestRecordErrors.NotFound(Guid.NewGuid());
+        var revenueTransactionNotFoundSample = RevenueTransactionErrors.NotFound(Guid.NewGuid());
+        var seasonSummaryNotFoundSample = SeasonProductionSummaryErrors.NotFound(Guid.NewGuid());
+        var orchardNotFoundSample = MemberOrchardErrors.NotFound(Guid.NewGuid());
+        var zoneNotFoundSample = ZoneErrors.NotFound(Guid.NewGuid());
+        var plantingRowNotFoundSample = PlantingRowErrors.NotFound(Guid.NewGuid());
+        var plantPositionNotFoundSample = PlantPositionErrors.NotFound(Guid.NewGuid());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(notFoundSample.Code, Is.EqualTo(UserErrors.NotFoundCode),
+                "UserErrors.NotFound factory code must match UserErrors.NotFoundCode constant.");
+            Assert.That(lockedSample.Code, Is.EqualTo(UserErrors.AccountLockedTemporarilyCode),
+                "UserErrors.AccountLockedTemporarily factory code must match UserErrors.AccountLockedTemporarilyCode constant.");
+            Assert.That(inventoryNotFoundSample.Code, Is.EqualTo(InventoryItemErrors.NotFoundCode),
+                "InventoryItemErrors.NotFound factory code must match InventoryItemErrors.NotFoundCode constant.");
+            Assert.That(expenseNotFoundSample.Code, Is.EqualTo(OperationalExpenseErrors.NotFoundCode),
+                "OperationalExpenseErrors.NotFound factory code must match OperationalExpenseErrors.NotFoundCode constant.");
+            Assert.That(varietyLifecycleNotFoundSample.Code, Is.EqualTo(VarietyLifecycleErrors.NotFoundCode),
+                "VarietyLifecycleErrors.NotFound factory code must match VarietyLifecycleErrors.NotFoundCode constant.");
+            Assert.That(cropSeasonNotFoundSample.Code, Is.EqualTo(CropSeasonErrors.NotFoundCode),
+                "CropSeasonErrors.NotFound factory code must match CropSeasonErrors.NotFoundCode constant.");
+            Assert.That(careTaskNotFoundSample.Code, Is.EqualTo(CareTaskErrors.NotFoundCode),
+                "CareTaskErrors.NotFound factory code must match CareTaskErrors.NotFoundCode constant.");
+            Assert.That(workerNotFoundSample.Code, Is.EqualTo(WorkerErrors.NotFoundCode),
+                "WorkerErrors.NotFound factory code must match WorkerErrors.NotFoundCode constant.");
+            Assert.That(inspectionNotFoundSample.Code, Is.EqualTo(InspectionResultErrors.NotFoundCode),
+                "InspectionResultErrors.NotFound factory code must match InspectionResultErrors.NotFoundCode constant.");
+            Assert.That(findingNotFoundSample.Code, Is.EqualTo(FindingErrors.NotFoundCode),
+                "FindingErrors.NotFound factory code must match FindingErrors.NotFoundCode constant.");
+            Assert.That(harvestGradeNotFoundSample.Code, Is.EqualTo(HarvestGradeErrors.NotFoundCode),
+                "HarvestGradeErrors.NotFound factory code must match HarvestGradeErrors.NotFoundCode constant.");
+            Assert.That(harvestRecordNotFoundSample.Code, Is.EqualTo(HarvestRecordErrors.NotFoundCode),
+                "HarvestRecordErrors.NotFound factory code must match HarvestRecordErrors.NotFoundCode constant.");
+            Assert.That(revenueTransactionNotFoundSample.Code, Is.EqualTo(RevenueTransactionErrors.NotFoundCode),
+                "RevenueTransactionErrors.NotFound factory code must match RevenueTransactionErrors.NotFoundCode constant.");
+            Assert.That(seasonSummaryNotFoundSample.Code, Is.EqualTo(SeasonProductionSummaryErrors.NotFoundCode),
+                "SeasonProductionSummaryErrors.NotFound factory code must match SeasonProductionSummaryErrors.NotFoundCode constant.");
+            Assert.That(orchardNotFoundSample.Code, Is.EqualTo(MemberOrchardErrors.NotFoundCode),
+                "MemberOrchardErrors.NotFound factory code must match MemberOrchardErrors.NotFoundCode constant.");
+            Assert.That(zoneNotFoundSample.Code, Is.EqualTo(ZoneErrors.NotFoundCode),
+                "ZoneErrors.NotFound factory code must match ZoneErrors.NotFoundCode constant.");
+            Assert.That(plantingRowNotFoundSample.Code, Is.EqualTo(PlantingRowErrors.NotFoundCode),
+                "PlantingRowErrors.NotFound factory code must match PlantingRowErrors.NotFoundCode constant.");
+            Assert.That(plantPositionNotFoundSample.Code, Is.EqualTo(PlantPositionErrors.NotFoundCode),
+                "PlantPositionErrors.NotFound factory code must match PlantPositionErrors.NotFoundCode constant.");
+        });
+    }
+
+    [Test]
+    public void ErrorCatalog_Batch3InventoryAndExpenseCodes_MustBeRegisteredWithExpectedMetadata()
+    {
+        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
+
+        string[] expectedBatch3Codes =
+        [
+            InventoryItemErrors.NotFoundCode,
+            "InventoryItem.NegativePhysicalCount",
+            "InventoryItem.AdjustmentReasonRequired",
+            "InventoryItem.UnitCannotBeChanged",
+            "InventoryItem.InsufficientSourcePool",
+            "InventoryItem.InvalidToolQuantity",
+            "InventoryItem.InvalidReceiptPrice",
+            "InventoryItem.InvalidConversionFactor",
+            "InventoryItem.ItemNameRequired",
+            "InventoryItem.AlreadyRetired",
+            "InventoryItem.InvalidItemType",
+            "InventoryItem.InvalidTransition",
+            "InventoryItem.InvalidToolPrice",
+            OperationalExpenseErrors.NotFoundCode,
+            "OperationalExpense.InvalidAmount",
+            "OperationalExpense.CategoryRequired",
+            "OperationalExpense.DeferredTargetNotSupported"
+        ];
+
+        Assert.Multiple(() =>
+        {
+            foreach (var code in expectedBatch3Codes)
+            {
+                Assert.That(catalog.ContainsKey(code), Is.True, $"Error catalog must contain Batch 3 code '{code}'.");
+                var entry = catalog[code];
+                Assert.That(entry.Layer, Is.EqualTo("Domain"));
+                Assert.That(entry.DefaultHttpStatus, Is.AnyOf(400, 404, 409));
+                Assert.That(entry.Description, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Conditions, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Distinctions, Is.Not.Null.And.Not.Empty);
+            }
+        });
+    }
+
+    [Test]
+    public void ErrorCatalog_Batch4VarietyLifecycleAndCropSeasonCodes_MustBeRegisteredWithExpectedMetadata()
+    {
+        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
+
+        string[] expectedBatch4Codes =
+        [
+            VarietyLifecycleErrors.NotFoundCode,
+            "VarietyLifecycle.StagesRequired",
+            "VarietyLifecycle.SeasonalStagesRequired",
+            "VarietyLifecycle.DuplicateStageOrder",
+            "VarietyLifecycle.InvalidStageOrder",
+            "VarietyLifecycle.InvalidVersion",
+            "VarietyLifecycle.StageNameRequired",
+            "VarietyLifecycle.CareTypeRequired",
+            "VarietyLifecycle.InvalidRecurrenceRule",
+            "VarietyLifecycle.InvalidDefaultQuantity",
+            "VarietyLifecycle.CrossOrchardInventoryItem",
+            CropSeasonErrors.NotFoundCode,
+            "CropSeason.SeasonNameRequired",
+            "CropSeason.InvalidDates",
+            "CropSeason.InitialSeasonalStageMismatch",
+            "CropSeason.ActiveSeasonAlreadyExists",
+            "CropSeason.SeasonNotActive",
+            "CropSeason.CarePlanAlreadyApplied",
+            "CropSeason.ActiveStageAlreadyExists",
+            "CropSeason.AdjustmentReasonRequired",
+            "CropSeason.CareActionNotFound",
+            "CropSeason.StageNotFound",
+            "CropSeason.InvalidStageTransition",
+            "CropSeason.UnfinishedTasksRemain",
+            "CropSeason.KeepReviewRequiresReasonAndNextDate",
+            "CropSeason.ObservationsRequired",
+            "CropSeason.OneTimeExpectedDateRequired",
+            "CropSeason.CrossOrchardExpense",
+            "CropSeason.NoActivePlantsInZone",
+            "CropSeason.InvalidCareActionInOneTimeDates",
+            "CropSeason.InvalidSeasonalStageInExpectedReviewDates",
+            "CropSeason.VarietyMismatch",
+            "CropSeason.LifecycleStageNotFound"
+        ];
+
+        Assert.Multiple(() =>
+        {
+            foreach (var code in expectedBatch4Codes)
+            {
+                Assert.That(catalog.ContainsKey(code), Is.True, $"Error catalog must contain Batch 4 code '{code}'.");
+                var entry = catalog[code];
+                Assert.That(entry.Layer, Is.EqualTo("Domain"));
+                Assert.That(entry.DefaultHttpStatus, Is.AnyOf(400, 404, 409));
+                Assert.That(entry.Description, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Conditions, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Distinctions, Is.Not.Null.And.Not.Empty);
+            }
+        });
+    }
+
+    [Test]
+    public void ErrorCatalog_Batch5CareTaskAndFindingCodes_MustBeRegisteredWithExpectedMetadata()
+    {
+        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
+
+        string[] expectedBatch5Codes =
+        [
+            CareTaskErrors.NotFoundCode,
+            "CareTask.InvalidStatusTransition",
+            "CareTask.ReworkReasonRequired",
+            "CareTask.CancellationReasonRequired",
+            "CareTask.TreatmentRequired",
+            "CareTask.CrossOrchardTarget",
+            "CareTask.InvitationNotAllowed",
+            "CareTask.InvitationInvalid",
+            "CareTask.PastExecutionDateNotAllowed",
+            "CareTask.DetailsLockedAfterStart",
+            "CareTask.CropSeasonRequired",
+            "CareTask.CropSeasonNotActive",
+            "CareTask.ToolQuantityMismatch",
+            "CareTask.InvalidResourceQuantity",
+            "CareTask.InvalidPlannedQuantity",
+            "CareTask.CompletionReportRequired",
+            "CareTask.DuplicateAssignment",
+            "CareTask.InsufficientMaterialReservation",
+            "CareTask.OnlyOwnerCanVerify",
+            WorkerErrors.NotFoundCode,
+            "Worker.DuplicatePhoneInOrchard",
+            "Worker.InvalidPhone",
+            InspectionResultErrors.NotFoundCode,
+            "Inspection.InvalidScope",
+            "Inspection.FutureDateNotAllowed",
+            "Inspection.CrossOrchardTarget",
+            FindingErrors.NotFoundCode,
+            "Finding.InvalidScope",
+            "Finding.AlreadyResolved",
+            "Finding.ObservationRequired",
+            "Finding.CrossOrchardTarget",
+            "OperationalExpense.RelatedCareTaskRequired",
+            "OperationalExpense.CareTaskMismatch",
+            "OperationalExpense.CrossOrchardCareTask"
+        ];
+
+        Assert.Multiple(() =>
+        {
+            foreach (var code in expectedBatch5Codes)
+            {
+                Assert.That(catalog.ContainsKey(code), Is.True, $"Error catalog must contain Batch 5 code '{code}'.");
+                var entry = catalog[code];
+                Assert.That(entry.Layer, Is.EqualTo("Domain"));
+                Assert.That(entry.DefaultHttpStatus, Is.AnyOf(400, 403, 404, 409));
+                Assert.That(entry.Description, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Conditions, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Distinctions, Is.Not.Null.And.Not.Empty);
+            }
+        });
+    }
+
+    [Test]
+    public void ErrorCatalog_Batch6HarvestAndRevenueCodes_MustBeRegisteredWithExpectedMetadata()
+    {
+        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
+
+        string[] expectedBatch6Codes =
+        [
+            HarvestGradeErrors.NotFoundCode,
+            HarvestGradeErrors.DuplicateNameCode,
+            HarvestGradeErrors.InvalidStatusTransitionCode,
+            HarvestGradeErrors.CannotDeleteReferencedCode,
+            HarvestGradeErrors.InvalidOrderCode,
+            HarvestGradeErrors.OrchardOwnershipMismatchCode,
+            HarvestGradeErrors.MemberOrchardIdRequiredCode,
+            HarvestGradeErrors.VarietyIdRequiredCode,
+            HarvestGradeErrors.GradeNameRequiredCode,
+            HarvestGradeErrors.GradeNameExceedsLengthCode,
+            HarvestGradeErrors.DescriptionExceedsLengthCode,
+            HarvestRecordErrors.NotFoundCode,
+            HarvestRecordErrors.OrchardOwnershipMismatchCode,
+            HarvestRecordErrors.InvalidMassUnitCode,
+            HarvestRecordErrors.EnteredQuantityMustBePositiveCode,
+            HarvestRecordErrors.EnteredQuantityScaleExceededCode,
+            HarvestRecordErrors.EnteredQuantityExceedsAllowedRangeCode,
+            HarvestRecordErrors.NormalizedQuantityOverflowCode,
+            HarvestRecordErrors.GradeQuantityMustBePositiveCode,
+            HarvestRecordErrors.GradeQuantityScaleExceededCode,
+            HarvestRecordErrors.GradeQuantityExceedsAllowedRangeCode,
+            HarvestRecordErrors.DiscardedQuantityMustBeNonNegativeCode,
+            HarvestRecordErrors.DiscardedQuantityScaleExceededCode,
+            HarvestRecordErrors.DiscardedQuantityExceedsAllowedRangeCode,
+            HarvestRecordErrors.AccumulationOverflowCode,
+            HarvestRecordErrors.ExceedsTotalHarvestedCode,
+            HarvestRecordErrors.GradeCrossOrchardNotAllowedCode,
+            HarvestRecordErrors.GradeVarietyMismatchCode,
+            HarvestRecordErrors.RetiredGradeNotAllowedForNewSelectionCode,
+            HarvestRecordErrors.ZoneMismatchCropSeasonCode,
+            HarvestRecordErrors.CorrectionReasonRequiredCode,
+            HarvestRecordErrors.SeasonClosedCode,
+            HarvestRecordErrors.CropSeasonIdRequiredCode,
+            HarvestRecordErrors.CropSeasonRequiredCode,
+            HarvestRecordErrors.CropSeasonIdMismatchCode,
+            HarvestRecordErrors.ZoneIdRequiredCode,
+            HarvestRecordErrors.ZoneContextRequiredCode,
+            HarvestRecordErrors.MeasurementUnitIdRequiredCode,
+            HarvestRecordErrors.CorrectionReasonExceedsLengthCode,
+            HarvestGradeQuantityErrors.HarvestRecordIdRequiredCode,
+            HarvestGradeQuantityErrors.HarvestGradeIdRequiredCode,
+            RevenueTransactionErrors.NotFoundCode,
+            RevenueTransactionErrors.AmountMustBeGreaterThanZeroCode,
+            RevenueTransactionErrors.AmountScaleExceededCode,
+            RevenueTransactionErrors.AmountExceedsAllowedRangeCode,
+            RevenueTransactionErrors.TransactionDateRequiredCode,
+            RevenueTransactionErrors.ZoneMismatchCropSeasonCode,
+            RevenueTransactionErrors.GradeRetiredOrNotFoundCode,
+            RevenueTransactionErrors.OrchardOwnershipMismatchCode,
+            RevenueTransactionErrors.CropSeasonIdRequiredCode,
+            RevenueTransactionErrors.CropSeasonRequiredCode,
+            RevenueTransactionErrors.CropSeasonIdMismatchCode,
+            RevenueTransactionErrors.ZoneIdRequiredCode,
+            RevenueTransactionErrors.ZoneContextRequiredCode,
+            RevenueTransactionErrors.HarvestGradeRequiredCode,
+            RevenueTransactionErrors.HarvestGradeIdMismatchCode,
+            RevenueTransactionErrors.InvalidRevenueSourceCode,
+            RevenueTransactionErrors.QuantityMustBePositiveCode,
+            RevenueTransactionErrors.QuantityScaleExceededCode,
+            RevenueTransactionErrors.QuantityExceedsAllowedRangeCode,
+            RevenueTransactionErrors.UnitPriceMustBePositiveCode,
+            RevenueTransactionErrors.UnitPriceScaleExceededCode,
+            RevenueTransactionErrors.UnitPriceExceedsAllowedRangeCode,
+            RevenueTransactionErrors.ReferenceExceedsLengthCode,
+            RevenueTransactionErrors.NoteExceedsLengthCode,
+            SeasonProductionSummaryErrors.NotFoundCode,
+            SeasonProductionSummaryErrors.NoHarvestRecordsCode,
+            SeasonProductionSummaryErrors.AlreadyPublishedCode,
+            SeasonProductionSummaryErrors.PublisherUnauthorizedCode,
+            SeasonProductionSummaryErrors.CropSeasonIdRequiredCode,
+            SeasonProductionSummaryErrors.PublishedByUserIdRequiredCode,
+            SeasonProductionSummaryErrors.TotalYieldMustBePositiveCode,
+            SeasonProductionSummaryErrors.TotalYieldScaleExceededCode,
+            SeasonProductionSummaryErrors.TotalYieldExceedsAllowedRangeCode,
+            SeasonProductionSummaryGradesErrors.SummaryIdRequiredCode,
+            SeasonProductionSummaryGradesErrors.GradeIdRequiredCode,
+            SeasonProductionSummaryGradesErrors.GradeNameRequiredCode,
+            SeasonProductionSummaryGradesErrors.GradeNameExceedsLengthCode,
+            SeasonProductionSummaryGradesErrors.QuantityMustBePositiveCode,
+            SeasonProductionSummaryGradesErrors.QuantityScaleExceededCode,
+            SeasonProductionSummaryGradesErrors.QuantityExceedsAllowedRangeCode
+        ];
+
+        Assert.Multiple(() =>
+        {
+            foreach (var code in expectedBatch6Codes)
+            {
+                Assert.That(catalog.ContainsKey(code), Is.True, $"Error catalog must contain Batch 6 code '{code}'.");
+                var entry = catalog[code];
+                Assert.That(entry.Layer, Is.EqualTo("Domain"));
+                if (code == SeasonProductionSummaryErrors.PublisherUnauthorizedCode)
+                {
+                    Assert.That(entry.DefaultHttpStatus, Is.EqualTo(403));
+                }
+                else
+                {
+                    Assert.That(entry.DefaultHttpStatus, Is.AnyOf(400, 404, 409));
+                }
+                Assert.That(entry.Description, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Conditions, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Distinctions, Is.Not.Null.And.Not.Empty);
+            }
+        });
+    }
+
+    [Test]
+    public void ErrorCatalog_Batch7SupplyChainCodes_MustBeRegisteredWithExpectedMetadata()
+    {
+        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
+
+        string[] expectedBatch7Codes =
+        [
+            InputCampaignErrors.NotFoundCode,
+            InputCampaignErrors.InvalidOfferedQuantityCode,
+            InputCampaignErrors.CannotPublishWithoutItemsOrValidDeadlineCode,
+            InputCampaignErrors.CampaignNotOpenCode,
+            InputCampaignErrors.RegistrationDeadlineExpiredCode,
+            InputCampaignErrors.CampaignNotReadyForPurchaseCode,
+            InputCampaignErrors.CampaignAlreadyClosedCode,
+            InputCampaignErrors.ContextResolutionFailedCode,
+            CampaignItemErrors.NotFoundCode,
+            CampaignItemErrors.PurchasedQuantityAndPriceRequiredCode,
+            CampaignItemErrors.AllocationExceedsPurchasedQuantityCode,
+            CampaignItemErrors.ContextResolutionFailedCode,
+            InputDemandErrors.NotFoundCode,
+            InputDemandErrors.QuantityMustBePositiveCode,
+            InputDemandErrors.NegativeAllocatedQuantityCode,
+            InputDemandErrors.DemandAlreadySubmittedCode,
+            SupplierDeliveryErrors.NotFoundCode,
+            SupplierDeliveryErrors.ExcessDeliveryNoteRequiredCode,
+            SupplierDeliveryErrors.ReceivedQuantityMustBePositiveCode,
+            SupplierDeliveryErrors.InvalidPriorReceivedQuantityCode,
+            SupplierDeliveryErrors.ExcessReceiptConfirmationRequiredCode,
+            InputHandoverErrors.NotFoundCode,
+            InputHandoverErrors.HandoverExceedsAllocationCode,
+            InputHandoverErrors.HandoverExceedsAvailableStockCode,
+            InputHandoverErrors.InvalidHandoverStatusCode,
+            InputHandoverErrors.ReceivedQuantityRequiredCode,
+            InputHandoverErrors.DiscrepancyReasonRequiredCode,
+            OutputContractErrors.NotFoundCode,
+            OutputContractErrors.ExpiryDatePrecedesSigningCode,
+            OutputContractErrors.ContractAlreadyCompletedCode,
+            OutputContractErrors.ContractCompletionConditionsNotMetCode,
+            ContractItemErrors.NotFoundCode,
+            ContractItemErrors.QualityCriteriaRequiredCode,
+            OrchardSupplyRequestErrors.NotFoundCode,
+            OrchardSupplyRequestErrors.InvalidStatusTransitionCode,
+            SupplyRequestItemErrors.NotFoundCode,
+            SupplyRequestItemErrors.ResponseDeadlineExceedsDeliveryCode,
+            SupplyRequestItemErrors.QualityCriteriaRequiredCode,
+            OutputCommitmentErrors.NotFoundCode,
+            OutputCommitmentErrors.ResponseDeadlineExpiredCode,
+            OutputCommitmentErrors.QuantityMustBePositiveCode,
+            ContractAllocationErrors.NotFoundCode,
+            ContractAllocationErrors.NegativeAllocatedQuantityCode,
+            SupplementaryRequestErrors.NotFoundCode,
+            SupplementaryRequestErrors.ShortageConditionNotMetCode,
+            SupplementaryRequestErrors.AdditionalQuantityMustBePositiveCode,
+            DeliveryLotErrors.NotFoundCode,
+            DeliveryLotErrors.OrchardNotEligibleForDeliveryCode,
+            DeliveryLotErrors.ContextResolutionFailedCode,
+            DeliveryLotErrors.OriginOrchardMismatchCode,
+            DeliveryLotErrors.HarvestRecordMismatchCode,
+            DeliveryLotErrors.SupplementaryRequestMismatchCode,
+            DeliveryLotErrors.MassConservationViolationCode,
+            DeliveryLotErrors.RejectionReasonRequiredCode,
+            DeliveryLotErrors.DeliveredQuantityMustBePositiveCode,
+            DeliveryLotErrors.InvalidStatusForInspectionCode,
+            DeliveryLotErrors.QualityResultRequiredCode
+        ];
+
+        Assert.Multiple(() =>
+        {
+            foreach (var code in expectedBatch7Codes)
+            {
+                Assert.That(catalog.ContainsKey(code), Is.True, $"Error catalog must contain Batch 7 code '{code}'.");
+                var entry = catalog[code];
+                Assert.That(entry.Layer, Is.EqualTo("Domain"));
+                Assert.That(entry.DefaultHttpStatus, Is.AnyOf(400, 404, 409));
+                Assert.That(entry.Description, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Conditions, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Distinctions, Is.Not.Null.And.Not.Empty);
+            }
+        });
+    }
+
+    [Test]
+    public void ErrorCatalog_NamingConventions_MustFollowLayerRules()
+    {
+        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
+
+        foreach (var (code, entry) in catalog)
+        {
+            if (entry.Layer == "Domain" || entry.Layer == "Api")
+            {
+                Assert.That(_twoSegmentRegex.IsMatch(code), Is.True,
+                    $"{entry.Layer} code '{code}' must follow 2-segment format {{Aggregate}}.{{RuleName}}.");
+            }
+            else if (entry.Layer == "Application")
+            {
+                if (code == ValidationErrorCodes.UnknownRule || code == ValidationErrorCodes.ValidationFailed)
+                {
+                    Assert.That(_twoSegmentRegex.IsMatch(code), Is.True,
+                        $"Framework validation code '{code}' follows 2-segment format.");
+                }
+                else
+                {
+                    Assert.That(_threeSegmentRegex.IsMatch(code), Is.True,
+                        $"Application validation code '{code}' must follow 3-segment format {{Aggregate}}.{{Field}}.{{Rule}}.");
+                }
+            }
+        }
+    }
+}

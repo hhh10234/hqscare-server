@@ -1766,7 +1766,7 @@ public class PasswordResetIntegrationTests
         // -------------------------------------------------------------
         // BASELINE MEASUREMENT (Replicating Pre-Synthetic without DB tx on non-existing)
         // -------------------------------------------------------------
-        var baselineFactory = _factory.WithWebHostBuilder(builder =>
+        using var baselineFactory = _factory.WithWebHostBuilder(builder =>
         {
             builder.ConfigureServices(services =>
             {

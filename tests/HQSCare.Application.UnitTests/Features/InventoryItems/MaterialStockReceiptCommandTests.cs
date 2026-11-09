@@ -24,6 +24,7 @@ public class MaterialStockReceiptCommandTests
     private FakeInventoryItemRepository _items = null!;
     private FakeChangeHistoryRepository _history = null!;
     private FakeCurrentUser _currentUser = null!;
+    private FakeClientIpProvider _clientIpProvider = null!;
     private FakeTimeProvider _clock = null!;
 
     private Guid _owner;
@@ -39,6 +40,7 @@ public class MaterialStockReceiptCommandTests
         _items = new FakeInventoryItemRepository();
         _history = new FakeChangeHistoryRepository();
         _currentUser = new FakeCurrentUser(_owner);
+        _clientIpProvider = new FakeClientIpProvider("192.168.1.100");
         _clock = new FakeTimeProvider(_clockNow);
 
         _orchard = MemberOrchard.Create("VO-INV-01", "Main Orchard", "Ben Tre", ownerId: _owner);
@@ -56,6 +58,7 @@ public class MaterialStockReceiptCommandTests
             _items,
             _history,
             _currentUser,
+            _clientIpProvider,
             _clock);
     }
 
@@ -323,6 +326,29 @@ public class MaterialStockReceiptCommandTests
             Assert.That(newDoc.RootElement.GetProperty("OnHandQuantity").GetDecimal(), Is.EqualTo(48m));
             Assert.That(newDoc.RootElement.GetProperty("WeightedAverageCost").GetDecimal(), Is.EqualTo(5_000m));
             Assert.That(newDoc.RootElement.GetProperty("ReceiptMovementId").GetGuid(), Is.EqualTo(movement.Id));
+        });
+    }
+
+    [Test]
+    public async Task Handle_ValidReceipt_StoresClientIpInColumnNotInSnapshots()
+    {
+        var command = CreateCommand();
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(_history.Histories, Has.Count.EqualTo(1));
+
+            var history = _history.Histories.Single();
+            Assert.That(history.ClientIp, Is.EqualTo("192.168.1.100"));
+
+            using var oldDoc = JsonDocument.Parse(history.OldValues!);
+            Assert.That(oldDoc.RootElement.TryGetProperty("ClientIp", out _), Is.False);
+
+            using var newDoc = JsonDocument.Parse(history.NewValues!);
+            Assert.That(newDoc.RootElement.TryGetProperty("ClientIp", out _), Is.False);
         });
     }
 

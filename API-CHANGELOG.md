@@ -14,6 +14,18 @@
 
 ## [Chưa phát hành]
 
+### 2026-11-09 — Sửa `availableQuantity` của vật tư trong GET kho vườn (UC-068) + ClientIp cho audit nhập kho (UC-069)
+
+> Không đổi shape: `openapi.json` giữ nguyên. Cùng nhánh `feat/uc067-shared-input-product-catalog`.
+
+- 🔧 **CHANGED — giá trị trả về:** `GET /api/orchards/{orchardId}/inventory-items` (`InventoryItems_GetItems`) và
+  `GET /api/orchards/{orchardId}/inventory-items/{itemId}` (`InventoryItems_GetItem`): với `itemType = ConsumableMaterial`,
+  `availableQuantity` giờ bằng `onHandQuantity − reservedQuantity` (có thể âm khi giữ chỗ vượt tồn). Trước đây trường này luôn
+  trả `0` cho vật tư vì lấy nhầm pool khả dụng của công cụ. Với `ReusableTool` giá trị không đổi (pool công cụ khả dụng).
+- 🔧 **CHANGED — audit nội bộ:** `POST …/inventory-items/{itemId}/receipts` (`InventoryItems_RecordMaterialReceipt`) ghi IP client
+  vào cột riêng `ChangeHistories.ClientIp` (ADR-022), như UC-070. Không đổi request/response.
+- **FE:** không cần `api:sync` vì shape không đổi; màn hình kho hiển thị đúng khả dụng của vật tư sau khi BE cập nhật.
+
 ### 2026-11-09 — UC-070 Record Tool Purchase: ghi nhận mua công cụ thực tế của vườn
 
 > Endpoint này **chưa có trên `develop`** (cùng nhánh `feat/uc067-shared-input-product-catalog` với UC-067/068/069).

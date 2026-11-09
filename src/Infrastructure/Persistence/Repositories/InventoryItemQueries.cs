@@ -23,7 +23,10 @@ internal sealed class InventoryItemQueries(ApplicationDbContext context) : IInve
         x.ConversionFactor,
         x.OnHandQuantity,
         x.ReservedQuantity,
-        x.AvailableQuantity,
+        // Consumable material availability is on-hand minus reserved; tools keep the AvailableQuantity pool.
+        x.ItemType == InventoryItemType.ConsumableMaterial
+            ? x.OnHandQuantity - x.ReservedQuantity
+            : x.AvailableQuantity,
         x.DamagedQuantity,
         x.LostQuantity,
         x.RetiredQuantity,

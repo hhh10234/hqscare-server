@@ -14,6 +14,7 @@ internal sealed class RecordMaterialStockReceiptCommandHandler(
     IInventoryItemRepository itemRepository,
     IChangeHistoryRepository historyRepository,
     ICurrentUser currentUser,
+    IClientIpProvider clientIpProvider,
     TimeProvider clock) : IRequestHandler<RecordMaterialStockReceiptCommand, Result>
 {
     public async Task<Result> Handle(RecordMaterialStockReceiptCommand request, CancellationToken cancellationToken)
@@ -100,7 +101,8 @@ internal sealed class RecordMaterialStockReceiptCommandHandler(
             reason: null,
             changedBy: currentUser.Id,
             actorType: ActorType.User,
-            changedAt: clock.GetUtcNow());
+            changedAt: clock.GetUtcNow(),
+            clientIp: clientIpProvider.ClientIp);
 
         await historyRepository.AddAsync(history, cancellationToken);
 

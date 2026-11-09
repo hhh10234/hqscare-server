@@ -10,6 +10,7 @@ using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.InputProducts.Commands.CreateInputProduct;
 using HQSCare.Application.Features.InputProducts.DTOs;
 using HQSCare.Application.Features.InventoryItems.DTOs;
+using HQSCare.Domain.Common;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -146,6 +147,16 @@ public class InventoryItemsIntegrationTests
         var item = await db.InventoryItems.Include(i => i.Movements).SingleAsync(i => i.Id == itemId);
         var receipt = item.RecordStockReceipt(10m, 50000m, new DateTimeOffset(2026, 11, 6, 1, 0, 0, TimeSpan.Zero));
         Assert.That(receipt.IsSuccess, Is.True, "Test stock receipt must be valid.");
+        await db.SaveChangesAsync();
+    }
+
+    private async Task SeedStockAsync(Guid itemId, Func<InventoryItem, Result> mutate)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var item = await db.InventoryItems.Include(i => i.Movements).SingleAsync(i => i.Id == itemId);
+        var result = mutate(item);
+        Assert.That(result.IsSuccess, Is.True, "Test stock mutation must succeed.");
         await db.SaveChangesAsync();
     }
 
@@ -881,6 +892,135 @@ public class InventoryItemsIntegrationTests
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         Assert.That(await db.InventoryItems.AnyAsync(i => i.MemberOrchardId == orchardId && i.ItemName == newName), Is.False);
+    }
+
+    [Test]
+    public async Task Get_MaterialWithStockAndReservation_ReturnsOnHandMinusReservedAsAvailable()
+    {
+        var (client, orchardId, _, _) = await SetupOwnerAsync();
+        var unitId = await SeedUnitAsync();
+        var itemName = $"Avail_{Guid.NewGuid():N}"[..20];
+        var request = new CreateInventoryItemRequest(
+            InventoryItemType.ConsumableMaterial,
+            itemName,
+            unitId,
+            null,
+            null,
+            null);
+        var item = await CreateItemAsync(client, orchardId, request);
+
+        await SeedStockAsync(item.Id, i =>
+        {
+            var r = i.RecordStockReceipt(10m, 50000m, new DateTimeOffset(2026, 11, 6, 1, 0, 0, TimeSpan.Zero));
+            return r.IsFailure ? r : i.ReserveMaterial(3m);
+        });
+
+        using var getResponse = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{item.Id}");
+        Assert.That(getResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var detail = await getResponse.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
+        Assert.That(detail, Is.Not.Null);
+
+        using var listResponse = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items?searchTerm={Uri.EscapeDataString(itemName)}");
+        Assert.That(listResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var list = await listResponse.Content.ReadFromJsonAsync<PaginatedList<InventoryItemDto>>(JsonOptions);
+        Assert.That(list, Is.Not.Null);
+        Assert.That(list!.Items, Has.Count.EqualTo(1));
+        var listItem = list.Items[0];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(detail!.OnHandQuantity, Is.EqualTo(10m));
+            Assert.That(detail.ReservedQuantity, Is.EqualTo(3m));
+            Assert.That(detail.AvailableQuantity, Is.EqualTo(7m));
+
+            Assert.That(listItem.OnHandQuantity, Is.EqualTo(10m));
+            Assert.That(listItem.ReservedQuantity, Is.EqualTo(3m));
+            Assert.That(listItem.AvailableQuantity, Is.EqualTo(7m));
+        });
+    }
+
+    [Test]
+    public async Task Get_MaterialReservedAboveOnHand_ReturnsNegativeAvailable()
+    {
+        var (client, orchardId, _, _) = await SetupOwnerAsync();
+        var unitId = await SeedUnitAsync();
+        var itemName = $"Avail_{Guid.NewGuid():N}"[..20];
+        var request = new CreateInventoryItemRequest(
+            InventoryItemType.ConsumableMaterial,
+            itemName,
+            unitId,
+            null,
+            null,
+            null);
+        var item = await CreateItemAsync(client, orchardId, request);
+
+        await SeedStockAsync(item.Id, i =>
+        {
+            var r = i.RecordStockReceipt(2m, 50000m, new DateTimeOffset(2026, 11, 6, 1, 0, 0, TimeSpan.Zero));
+            return r.IsFailure ? r : i.ReserveMaterial(5m);
+        });
+
+        using var getResponse = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{item.Id}");
+        Assert.That(getResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var detail = await getResponse.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
+        Assert.That(detail, Is.Not.Null);
+
+        using var listResponse = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items?searchTerm={Uri.EscapeDataString(itemName)}");
+        Assert.That(listResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var list = await listResponse.Content.ReadFromJsonAsync<PaginatedList<InventoryItemDto>>(JsonOptions);
+        Assert.That(list, Is.Not.Null);
+        Assert.That(list!.Items, Has.Count.EqualTo(1));
+        var listItem = list.Items[0];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(detail!.OnHandQuantity, Is.EqualTo(2m));
+            Assert.That(detail.ReservedQuantity, Is.EqualTo(5m));
+            Assert.That(detail.AvailableQuantity, Is.EqualTo(-3m));
+
+            Assert.That(listItem.OnHandQuantity, Is.EqualTo(2m));
+            Assert.That(listItem.ReservedQuantity, Is.EqualTo(5m));
+            Assert.That(listItem.AvailableQuantity, Is.EqualTo(-3m));
+        });
+    }
+
+    [Test]
+    public async Task Get_Tool_KeepsToolAvailablePool()
+    {
+        var (client, orchardId, _, _) = await SetupOwnerAsync();
+        var unitId = await SeedUnitAsync();
+        var itemName = $"Avail_{Guid.NewGuid():N}"[..20];
+        var request = new CreateInventoryItemRequest(
+            InventoryItemType.ReusableTool,
+            itemName,
+            unitId,
+            null,
+            null,
+            null);
+        var item = await CreateItemAsync(client, orchardId, request);
+
+        await SeedStockAsync(item.Id, i => i.RecordToolPurchase(4, 1000m, new DateTimeOffset(2026, 11, 6, 1, 0, 0, TimeSpan.Zero)));
+
+        using var getResponse = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{item.Id}");
+        Assert.That(getResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var detail = await getResponse.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
+        Assert.That(detail, Is.Not.Null);
+
+        using var listResponse = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items?searchTerm={Uri.EscapeDataString(itemName)}");
+        Assert.That(listResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var list = await listResponse.Content.ReadFromJsonAsync<PaginatedList<InventoryItemDto>>(JsonOptions);
+        Assert.That(list, Is.Not.Null);
+        Assert.That(list!.Items, Has.Count.EqualTo(1));
+        var listItem = list.Items[0];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(detail!.OnHandQuantity, Is.EqualTo(0m));
+            Assert.That(detail.AvailableQuantity, Is.EqualTo(4m));
+
+            Assert.That(listItem.OnHandQuantity, Is.EqualTo(0m));
+            Assert.That(listItem.AvailableQuantity, Is.EqualTo(4m));
+        });
     }
 
     private sealed class InvalidHistoryRepository(ApplicationDbContext context) : IChangeHistoryRepository

@@ -18,7 +18,7 @@ public class CustomWebApplicationFactory(
     TimeProvider? timeProvider = null,
     string? jwtKey = null,
     string environment = "Development",
-    string redisConnectionString = "localhost:6379")
+    string? redisConnectionString = null)
     : WebApplicationFactory<Program>
 {
     public const string DefaultIntegrationConnectionString =
@@ -44,7 +44,18 @@ public class CustomWebApplicationFactory(
     private readonly int _permitLimit = permitLimit;
     private readonly TimeProvider? _timeProvider = timeProvider;
     private readonly string _environment = environment;
-    private readonly string _redisConnectionString = redisConnectionString;
+    private readonly string _redisConnectionString = redisConnectionString ?? GetIntegrationRedisEndpoint();
+
+    public static string GetIntegrationRedisEndpoint() =>
+        ResolveIntegrationRedisEndpoint(Environment.GetEnvironmentVariable("HQSCARE_TEST_REDIS_ENDPOINT"));
+
+    internal static string ResolveIntegrationRedisEndpoint(string? endpoint) => endpoint switch
+    {
+        null => "localhost:6379",
+        "localhost:6379" or "127.0.0.1:6380" => endpoint,
+        _ => throw new InvalidOperationException(
+            "HQSCARE_TEST_REDIS_ENDPOINT must select an approved local integration test Redis endpoint.")
+    };
 
     public static string GetIntegrationConnectionString()
     {
@@ -80,6 +91,8 @@ public class CustomWebApplicationFactory(
         builder.UseSetting("RateLimiting:Policies:RefreshToken:PermitLimit", _permitLimit.ToString(CultureInfo.InvariantCulture));
         builder.UseSetting("RateLimiting:Policies:PasswordResetRequest:PermitLimit", _permitLimit.ToString(CultureInfo.InvariantCulture));
         builder.UseSetting("RateLimiting:Policies:PasswordResetConfirm:PermitLimit", _permitLimit.ToString(CultureInfo.InvariantCulture));
+        builder.UseSetting("RateLimiting:Policies:RecoveryEmailRequest:PermitLimit", _permitLimit.ToString(CultureInfo.InvariantCulture));
+        builder.UseSetting("RateLimiting:Policies:RecoveryEmailConfirm:PermitLimit", _permitLimit.ToString(CultureInfo.InvariantCulture));
         builder.UseSetting("SeedAdmin:Username", SeedAdminUsername ?? string.Empty);
         builder.UseSetting("SeedAdmin:Email", SeedAdminEmail ?? string.Empty);
         builder.UseSetting("SeedAdmin:Password", SeedAdminPassword ?? string.Empty);

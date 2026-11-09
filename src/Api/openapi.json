@@ -89,7 +89,7 @@
             "description": "OK"
           },
           "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `User.FullName.Required` (location: `validationErrorItem`): Full name is required. Conditions: Full name field is missing, null, or empty string.\n- `User.FullName.TooLong` (location: `validationErrorItem`): Full name must not exceed 100 characters. Conditions: Full name string length is greater than 100 characters.\n- `User.PhoneNumber.InvalidFormat` (location: `validationErrorItem`): Phone number format is invalid. Conditions: Phone number string does not match the valid phone regex format.\n- `User.PhoneNumber.TooLong` (location: `validationErrorItem`): Phone number must not exceed 20 characters. Conditions: Phone number string length is greater than 20 characters.",
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `User.FullName.Required` (location: `validationErrorItem`): Full name is required. Conditions: Full name field is missing, null, or empty string.\n- `User.FullName.TooLong` (location: `validationErrorItem`): Full name must not exceed 100 characters. Conditions: Full name string length is greater than 100 characters.\n- `User.PhoneNumber.InvalidFormat` (location: `validationErrorItem`): Phone number format is invalid. Conditions: Phone number string does not match the valid phone regex format.\n- `User.PhoneNumber.Required` (location: `validationErrorItem`): Phone number is required. Conditions: Phone number field is missing, null, or empty string.\n- `User.PhoneNumber.TooLong` (location: `validationErrorItem`): Phone number must not exceed 20 characters. Conditions: Phone number string length is greater than 20 characters.\n- `User.RowVersion.Required` (location: `validationErrorItem`): Row version is required. Conditions: Row version field is missing, null, or empty.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -147,10 +147,22 @@
                 "conditions": "Phone number string does not match the valid phone regex format."
               },
               {
+                "code": "User.PhoneNumber.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Phone number field is missing, null, or empty string."
+              },
+              {
                 "code": "User.PhoneNumber.TooLong",
                 "location": "validationErrorItem",
                 "source": "operation",
                 "conditions": "Phone number string length is greater than 20 characters."
+              },
+              {
+                "code": "User.RowVersion.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Row version field is missing, null, or empty."
               }
             ],
             "x-applied-profiles": [
@@ -179,6 +191,27 @@
               "common-auth-challenge"
             ]
           },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
           "404": {
             "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `User.NotFound` (location: `errorCode`): User with the specified identifier was not found. Conditions: The user profile to update was not found in the database.",
             "content": {
@@ -199,7 +232,7 @@
             "x-applied-profiles": [ ]
           },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `User.PhoneNumberAlreadyExists` (location: `errorCode`): A user with this phone number already exists. Conditions: A user with this phone number already exists.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -213,10 +246,503 @@
                 "location": "errorCode",
                 "source": "profile",
                 "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              },
+              {
+                "code": "User.PhoneNumberAlreadyExists",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "A user with this phone number already exists."
               }
             ],
             "x-applied-profiles": [
               "common-uow-concurrency"
+            ]
+          },
+          "415": {
+            "description": "Unsupported Media Type. Request body content type not supported.\n\n**Possible Error Codes:**\n- `Common.UnsupportedMediaType` (location: `errorCode`): Request Content-Type is not supported by the endpoint. Conditions: Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.UnsupportedMediaType",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-content-negotiation"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/account/recovery-email/request": {
+      "post": {
+        "tags": [
+          "Account"
+        ],
+        "operationId": "Account_RequestRecoveryEmailChange",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestRecoveryEmailChangeCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "429": {
+            "description": "Too Many Requests. Rate limit exceeded.\n\n**Possible Error Codes:**\n- `Common.TooManyRequests` (location: `errorCode`): Rate limit exceeded for the current client IP address. Conditions: Number of requests within the rate limit window exceeded the configured policy permit limit.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.TooManyRequests",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Number of requests within the rate limit window exceeded the configured policy permit limit."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-rate-limiting"
+            ]
+          },
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `User.Email.InvalidFormat` (location: `validationErrorItem`): Email address format is invalid. Conditions: Email string does not match standard RFC email address format.\n- `User.Email.Required` (location: `validationErrorItem`): Email is required. Conditions: Email field is missing, null, or empty string.\n- `User.Email.TooLong` (location: `validationErrorItem`): Email must not exceed 256 characters. Conditions: Email string length is greater than 256 characters.\n- `User.RowVersion.Required` (location: `validationErrorItem`): Row version is required. Conditions: Row version field is missing, null, or empty.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.InvalidJsonFormat",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body cannot be parsed as valid JSON."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "User.Email.InvalidFormat",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Email string does not match standard RFC email address format."
+              },
+              {
+                "code": "User.Email.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Email field is missing, null, or empty string."
+              },
+              {
+                "code": "User.Email.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Email string length is greater than 256 characters."
+              },
+              {
+                "code": "User.RowVersion.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Row version field is missing, null, or empty."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-body",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `User.NotFound` (location: `errorCode`): User with the specified identifier was not found. Conditions: The authenticated user no longer exists.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "User.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The authenticated user no longer exists."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `User.EmailAlreadyExists` (location: `errorCode`): A user with this email address already exists. Conditions: Registration attempt with an email that is already registered in the system.\n- `User.EmailChangeCooldown` (location: `errorCode`): Please wait before requesting another recovery email change code. Conditions: The account has requested a code within the cooldown period or a newer challenge replaced the pending send.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.ConcurrencyConflict",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              },
+              {
+                "code": "User.EmailAlreadyExists",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Registration attempt with an email that is already registered in the system."
+              },
+              {
+                "code": "User.EmailChangeCooldown",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The account has requested a code within the cooldown period or a newer challenge replaced the pending send."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-uow-concurrency"
+            ]
+          },
+          "415": {
+            "description": "Unsupported Media Type. Request body content type not supported.\n\n**Possible Error Codes:**\n- `Common.UnsupportedMediaType` (location: `errorCode`): Request Content-Type is not supported by the endpoint. Conditions: Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.UnsupportedMediaType",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-content-negotiation"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/account/recovery-email/confirm": {
+      "post": {
+        "tags": [
+          "Account"
+        ],
+        "operationId": "Account_ConfirmRecoveryEmailChange",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmRecoveryEmailChangeCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "429": {
+            "description": "Too Many Requests. Rate limit exceeded.\n\n**Possible Error Codes:**\n- `Common.TooManyRequests` (location: `errorCode`): Rate limit exceeded for the current client IP address. Conditions: Number of requests within the rate limit window exceeded the configured policy permit limit.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.TooManyRequests",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Number of requests within the rate limit window exceeded the configured policy permit limit."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-rate-limiting"
+            ]
+          },
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `User.Code.InvalidFormat` (location: `validationErrorItem`): Verification code must contain six digits. Conditions: Email-change verification code is not six ASCII digits.\n- `User.Code.Required` (location: `validationErrorItem`): Verification code is required. Conditions: Email-change verification code is missing or empty.\n- `User.Email.InvalidFormat` (location: `validationErrorItem`): Email address format is invalid. Conditions: Email string does not match standard RFC email address format.\n- `User.Email.Required` (location: `validationErrorItem`): Email is required. Conditions: Email field is missing, null, or empty string.\n- `User.Email.TooLong` (location: `validationErrorItem`): Email must not exceed 256 characters. Conditions: Email string length is greater than 256 characters.\n- `User.InvalidEmailChangeCode` (location: `both`): The recovery email change code is invalid or expired. Conditions: The code does not match an active challenge bound to this account, email and version.\n- `User.RowVersion.Required` (location: `validationErrorItem`): Row version is required. Conditions: Row version field is missing, null, or empty.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.InvalidJsonFormat",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body cannot be parsed as valid JSON."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "User.Code.InvalidFormat",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Email-change verification code is not six ASCII digits."
+              },
+              {
+                "code": "User.Code.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Email-change verification code is missing or empty."
+              },
+              {
+                "code": "User.Email.InvalidFormat",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Email string does not match standard RFC email address format."
+              },
+              {
+                "code": "User.Email.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Email field is missing, null, or empty string."
+              },
+              {
+                "code": "User.Email.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Email string length is greater than 256 characters."
+              },
+              {
+                "code": "User.InvalidEmailChangeCode",
+                "location": "both",
+                "source": "operation",
+                "conditions": "The code does not match an active challenge bound to this account, email and version."
+              },
+              {
+                "code": "User.RowVersion.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Row version field is missing, null, or empty."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-body",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `User.NotFound` (location: `errorCode`): User with the specified identifier was not found. Conditions: The authenticated user no longer exists.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "User.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The authenticated user no longer exists."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `Common.UniqueConstraintViolation` (location: `errorCode`): A record with the same unique key already exists. Conditions: Database unique constraint violation (SQL Server error 2601 or 2627) on insert or update.\n- `User.EmailAlreadyExists` (location: `errorCode`): A user with this email address already exists. Conditions: The requested email belongs to another account.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.ConcurrencyConflict",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              },
+              {
+                "code": "Common.UniqueConstraintViolation",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Database unique constraint violation (SQL Server error 2601 or 2627) on insert or update."
+              },
+              {
+                "code": "User.EmailAlreadyExists",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested email belongs to another account."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-uow-concurrency",
+              "common-uow-unique-constraint"
             ]
           },
           "415": {
@@ -486,7 +1012,7 @@
             }
           },
           "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `User.Password.Required` (location: `validationErrorItem`): Password is required. Conditions: Password field is missing, null, or empty string.\n- `User.Username.InvalidFormat` (location: `validationErrorItem`): Username format is invalid. Conditions: Username contains characters outside the allowed set (letters, digits, underscores, periods, hyphens).\n- `User.Username.Required` (location: `validationErrorItem`): Username is required. Conditions: Username field is missing, null, or empty string.\n- `User.Username.TooLong` (location: `validationErrorItem`): Username must not exceed 50 characters. Conditions: Username string length is greater than 50 characters.\n- `User.Username.TooShort` (location: `validationErrorItem`): Username must be at least 3 characters long. Conditions: Username string length is less than 3 characters.",
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `User.Identifier.InvalidFormat` (location: `validationErrorItem`): Identifier format is invalid. Conditions: Identifier is neither a valid username nor a valid email address.\n- `User.Identifier.Required` (location: `validationErrorItem`): Identifier is required. Conditions: Identifier field is missing, null, or empty string.\n- `User.Identifier.TooLong` (location: `validationErrorItem`): Identifier exceeds maximum allowed length. Conditions: Identifier string length is greater than allowed maximum length (50 for username, 256 for email).\n- `User.Identifier.TooShort` (location: `validationErrorItem`): Identifier must be at least 3 characters long. Conditions: Identifier string length is less than 3 characters.\n- `User.Password.Required` (location: `validationErrorItem`): Password is required. Conditions: Password field is missing, null, or empty string.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -526,34 +1052,34 @@
                 "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
               },
               {
+                "code": "User.Identifier.InvalidFormat",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Identifier is neither a valid username nor a valid email address."
+              },
+              {
+                "code": "User.Identifier.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Identifier field is missing, null, or empty string."
+              },
+              {
+                "code": "User.Identifier.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Identifier string length is greater than allowed maximum length (50 for username, 256 for email)."
+              },
+              {
+                "code": "User.Identifier.TooShort",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Identifier string length is less than 3 characters."
+              },
+              {
                 "code": "User.Password.Required",
                 "location": "validationErrorItem",
                 "source": "operation",
                 "conditions": "Password field is missing, null, or empty string."
-              },
-              {
-                "code": "User.Username.InvalidFormat",
-                "location": "validationErrorItem",
-                "source": "operation",
-                "conditions": "Username contains characters outside the allowed set (letters, digits, underscores, periods, hyphens)."
-              },
-              {
-                "code": "User.Username.Required",
-                "location": "validationErrorItem",
-                "source": "operation",
-                "conditions": "Username field is missing, null, or empty string."
-              },
-              {
-                "code": "User.Username.TooLong",
-                "location": "validationErrorItem",
-                "source": "operation",
-                "conditions": "Username string length is greater than 50 characters."
-              },
-              {
-                "code": "User.Username.TooShort",
-                "location": "validationErrorItem",
-                "source": "operation",
-                "conditions": "Username string length is less than 3 characters."
               }
             ],
             "x-applied-profiles": [
@@ -5395,6 +5921,143 @@
               }
             ],
             "x-applied-profiles": [ ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/member-orchards/available": {
+      "get": {
+        "tags": [
+          "MemberOrchards"
+        ],
+        "operationId": "MemberOrchards_GetAvailable",
+        "parameters": [
+          {
+            "name": "PageNumber",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "PageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedListOfMemberOrchardDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.PageNumber.OutOfRange` (location: `validationErrorItem`): Page number must be greater than or equal to 1 and offset must not overflow. Conditions: Query parameter pageNumber is less than 1 or causes integer overflow when calculating offset.\n- `Common.PageSize.OutOfRange` (location: `validationErrorItem`): Page size must be between 1 and 100. Conditions: Query parameter pageSize is less than 1 or greater than 100.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.PageNumber.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Query parameter pageNumber is less than 1 or causes integer overflow when calculating offset."
+              },
+              {
+                "code": "Common.PageSize.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Query parameter pageSize is less than 1 or greater than 100."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-query",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
           }
         },
         "security": [
@@ -13499,7 +14162,7 @@
         ]
       }
     },
-    "/api/users/orchard-owners": {
+    "/api/orchard-owners": {
       "post": {
         "tags": [
           "Users"
@@ -13527,7 +14190,7 @@
             }
           },
           "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `User.Email.InvalidFormat` (location: `validationErrorItem`): Email address format is invalid. Conditions: Email string does not match standard RFC email address format.\n- `User.Email.Required` (location: `validationErrorItem`): Email is required. Conditions: Email field is missing, null, or empty string.\n- `User.Email.TooLong` (location: `validationErrorItem`): Email must not exceed 256 characters. Conditions: Email string length is greater than 256 characters.\n- `User.FullName.Required` (location: `validationErrorItem`): Full name is required. Conditions: Full name field is missing, null, or empty string.\n- `User.FullName.TooLong` (location: `validationErrorItem`): Full name must not exceed 100 characters. Conditions: Full name string length is greater than 100 characters.\n- `User.OrchardId.Required` (location: `validationErrorItem`): Orchard ID is required. Conditions: Orchard ID parameter is empty (Guid.Empty).\n- `User.Password.MissingDigit` (location: `validationErrorItem`): Password must contain at least one digit. Conditions: Password string lacks a numeric digit.\n- `User.Password.MissingLowercase` (location: `validationErrorItem`): Password must contain at least one lowercase letter. Conditions: Password string lacks a lowercase ASCII character.\n- `User.Password.MissingSpecialChar` (location: `validationErrorItem`): Password must contain at least one special character from the allowed set (! ? * . @ # $ % ^ & + =). Conditions: Password string lacks a special character from the supported set (! ? * . @ # $ % ^ & + =).\n- `User.Password.MissingUppercase` (location: `validationErrorItem`): Password must contain at least one uppercase letter. Conditions: Password string lacks an uppercase ASCII character.\n- `User.Password.Required` (location: `validationErrorItem`): Password is required. Conditions: Password field is missing, null, or empty string.\n- `User.Password.TooShort` (location: `validationErrorItem`): Password must be at least 8 characters long. Conditions: Password string length is less than 8 characters.\n- `User.PhoneNumber.InvalidFormat` (location: `validationErrorItem`): Phone number format is invalid. Conditions: Phone number string does not match the valid phone regex format.\n- `User.PhoneNumber.TooLong` (location: `validationErrorItem`): Phone number must not exceed 20 characters. Conditions: Phone number string length is greater than 20 characters.\n- `User.Username.InvalidFormat` (location: `validationErrorItem`): Username format is invalid. Conditions: Username contains characters outside the allowed set (letters, digits, underscores, periods, hyphens).\n- `User.Username.Required` (location: `validationErrorItem`): Username is required. Conditions: Username field is missing, null, or empty string.\n- `User.Username.TooLong` (location: `validationErrorItem`): Username must not exceed 50 characters. Conditions: Username string length is greater than 50 characters.\n- `User.Username.TooShort` (location: `validationErrorItem`): Username must be at least 3 characters long. Conditions: Username string length is less than 3 characters.",
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `User.Email.InvalidFormat` (location: `validationErrorItem`): Email address format is invalid. Conditions: Email string does not match standard RFC email address format.\n- `User.Email.Required` (location: `validationErrorItem`): Email is required. Conditions: Email field is missing, null, or empty string.\n- `User.Email.TooLong` (location: `validationErrorItem`): Email must not exceed 256 characters. Conditions: Email string length is greater than 256 characters.\n- `User.FullName.Required` (location: `validationErrorItem`): Full name is required. Conditions: Full name field is missing, null, or empty string.\n- `User.FullName.TooLong` (location: `validationErrorItem`): Full name must not exceed 100 characters. Conditions: Full name string length is greater than 100 characters.\n- `User.OrchardId.Required` (location: `validationErrorItem`): Orchard ID is required. Conditions: Orchard ID parameter is empty (Guid.Empty).\n- `User.Password.MissingDigit` (location: `validationErrorItem`): Password must contain at least one digit. Conditions: Password string lacks a numeric digit.\n- `User.Password.MissingLowercase` (location: `validationErrorItem`): Password must contain at least one lowercase letter. Conditions: Password string lacks a lowercase ASCII character.\n- `User.Password.MissingSpecialChar` (location: `validationErrorItem`): Password must contain at least one special character from the allowed set (! ? * . @ # $ % ^ & + =). Conditions: Password string lacks a special character from the supported set (! ? * . @ # $ % ^ & + =).\n- `User.Password.MissingUppercase` (location: `validationErrorItem`): Password must contain at least one uppercase letter. Conditions: Password string lacks an uppercase ASCII character.\n- `User.Password.Required` (location: `validationErrorItem`): Password is required. Conditions: Password field is missing, null, or empty string.\n- `User.Password.TooShort` (location: `validationErrorItem`): Password must be at least 8 characters long. Conditions: Password string length is less than 8 characters.\n- `User.PhoneNumber.InvalidFormat` (location: `validationErrorItem`): Phone number format is invalid. Conditions: Phone number string does not match the valid phone regex format.\n- `User.PhoneNumber.Required` (location: `validationErrorItem`): Phone number is required. Conditions: Phone number field is missing, null, or empty string.\n- `User.PhoneNumber.TooLong` (location: `validationErrorItem`): Phone number must not exceed 20 characters. Conditions: Phone number string length is greater than 20 characters.\n- `User.Username.InvalidFormat` (location: `validationErrorItem`): Username format is invalid. Conditions: Username contains characters outside the allowed set (letters, digits, underscores, periods, hyphens).\n- `User.Username.Required` (location: `validationErrorItem`): Username is required. Conditions: Username field is missing, null, or empty string.\n- `User.Username.TooLong` (location: `validationErrorItem`): Username must not exceed 50 characters. Conditions: Username string length is greater than 50 characters.\n- `User.Username.TooShort` (location: `validationErrorItem`): Username must be at least 3 characters long. Conditions: Username string length is less than 3 characters.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13645,6 +14308,12 @@
                 "conditions": "Phone number string does not match the valid phone regex format."
               },
               {
+                "code": "User.PhoneNumber.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Phone number field is missing, null, or empty string."
+              },
+              {
                 "code": "User.PhoneNumber.TooLong",
                 "location": "validationErrorItem",
                 "source": "operation",
@@ -13742,7 +14411,7 @@
             "x-applied-profiles": [ ]
           },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `Common.UniqueConstraintViolation` (location: `errorCode`): A record with the same unique key already exists. Conditions: Database unique constraint violation (SQL Server error 2601 or 2627) on insert or update.\n- `MemberOrchard.AlreadyHasOwner` (location: `errorCode`): The orchard already has an assigned owner. Conditions: The orchard already has an assigned owner.\n- `User.EmailAlreadyExists` (location: `errorCode`): A user with this email address already exists. Conditions: A user with this email address already exists.\n- `User.UsernameAlreadyExists` (location: `errorCode`): A user with this username already exists. Conditions: A user with this username already exists.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `Common.UniqueConstraintViolation` (location: `errorCode`): A record with the same unique key already exists. Conditions: Database unique constraint violation (SQL Server error 2601 or 2627) on insert or update.\n- `MemberOrchard.AlreadyHasOwner` (location: `errorCode`): The orchard already has an assigned owner. Conditions: The orchard already has an assigned owner.\n- `MemberOrchard.AlreadyInactive` (location: `errorCode`): The orchard is already inactive. Conditions: The member orchard is not in active status.\n- `User.EmailAlreadyExists` (location: `errorCode`): A user with this email address already exists. Conditions: A user with this email address already exists.\n- `User.PhoneNumberAlreadyExists` (location: `errorCode`): A user with this phone number already exists. Conditions: A user with this phone number already exists.\n- `User.UsernameAlreadyExists` (location: `errorCode`): A user with this username already exists. Conditions: A user with this username already exists.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13770,10 +14439,22 @@
                 "conditions": "The orchard already has an assigned owner."
               },
               {
+                "code": "MemberOrchard.AlreadyInactive",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The member orchard is not in active status."
+              },
+              {
                 "code": "User.EmailAlreadyExists",
                 "location": "errorCode",
                 "source": "operation",
                 "conditions": "A user with this email address already exists."
+              },
+              {
+                "code": "User.PhoneNumberAlreadyExists",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "A user with this phone number already exists."
               },
               {
                 "code": "User.UsernameAlreadyExists",
@@ -13814,14 +14495,12 @@
             "Bearer": [ ]
           }
         ]
-      }
-    },
-    "/api/users": {
+      },
       "get": {
         "tags": [
           "Users"
         ],
-        "operationId": "Users_GetUsers",
+        "operationId": "Users_GetOrchardOwnersPaged",
         "parameters": [
           {
             "name": "PageNumber",
@@ -13838,13 +14517,6 @@
               "type": "integer",
               "format": "int32"
             }
-          },
-          {
-            "name": "SearchTerm",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
           }
         ],
         "responses": {
@@ -13853,13 +14525,13 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PaginatedListOfUserDto"
+                  "$ref": "#/components/schemas/PaginatedListOfOrchardOwnerDto"
                 }
               }
             }
           },
           "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.PageNumber.OutOfRange` (location: `validationErrorItem`): Page number must be greater than or equal to 1 and offset must not overflow. Conditions: Query parameter pageNumber is less than 1 or causes integer overflow when calculating offset.\n- `Common.PageSize.OutOfRange` (location: `validationErrorItem`): Page size must be between 1 and 100. Conditions: Query parameter pageSize is less than 1 or greater than 100.\n- `Common.SearchTerm.TooLong` (location: `validationErrorItem`): Search term must not exceed 100 characters. Conditions: Query parameter searchTerm exceeds the maximum length of 100 characters.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.",
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.PageNumber.OutOfRange` (location: `validationErrorItem`): Page number must be greater than or equal to 1 and offset must not overflow. Conditions: Query parameter pageNumber is less than 1 or causes integer overflow when calculating offset.\n- `Common.PageSize.OutOfRange` (location: `validationErrorItem`): Page size must be between 1 and 100. Conditions: Query parameter pageSize is less than 1 or greater than 100.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13891,12 +14563,6 @@
                 "location": "validationErrorItem",
                 "source": "operation",
                 "conditions": "Query parameter pageSize is less than 1 or greater than 100."
-              },
-              {
-                "code": "Common.SearchTerm.TooLong",
-                "location": "validationErrorItem",
-                "source": "operation",
-                "conditions": "Query parameter searchTerm exceeds the maximum length of 100 characters."
               },
               {
                 "code": "Common.Validation",
@@ -13966,12 +14632,12 @@
         ]
       }
     },
-    "/api/users/{id}": {
+    "/api/orchard-owners/{id}": {
       "get": {
         "tags": [
           "Users"
         ],
-        "operationId": "Users_GetUserById",
+        "operationId": "Users_GetOrchardOwnerById",
         "parameters": [
           {
             "name": "id",
@@ -13989,7 +14655,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UserDto"
+                  "$ref": "#/components/schemas/OrchardOwnerDto"
                 }
               }
             }
@@ -14095,161 +14761,11 @@
           }
         ]
       },
-      "delete": {
-        "tags": [
-          "Users"
-        ],
-        "operationId": "Users_DeleteUser",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK"
-          },
-          "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `User.CannotDeleteSelf` (location: `both`): Administrators cannot delete their own account. Conditions: Admin user attempted to delete their own account.\n- `User.Id.Required` (location: `validationErrorItem`): User ID is required. Conditions: User ID route parameter is empty (Guid.Empty).",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "x-error-codes": [
-              {
-                "code": "Common.Validation",
-                "location": "validationErrorItem",
-                "source": "profile",
-                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
-              },
-              {
-                "code": "Common.ValidationFailed",
-                "location": "errorCode",
-                "source": "profile",
-                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
-              },
-              {
-                "code": "User.CannotDeleteSelf",
-                "location": "both",
-                "source": "operation",
-                "conditions": "Admin user attempted to delete their own account."
-              },
-              {
-                "code": "User.Id.Required",
-                "location": "validationErrorItem",
-                "source": "operation",
-                "conditions": "User ID route parameter is empty (Guid.Empty)."
-              }
-            ],
-            "x-applied-profiles": [
-              "common-validation-behaviour"
-            ]
-          },
-          "401": {
-            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "x-error-codes": [
-              {
-                "code": "Auth.Unauthorized",
-                "location": "errorCode",
-                "source": "profile",
-                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
-              }
-            ],
-            "x-applied-profiles": [
-              "common-auth-challenge"
-            ]
-          },
-          "403": {
-            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "x-error-codes": [
-              {
-                "code": "Auth.Forbidden",
-                "location": "errorCode",
-                "source": "profile",
-                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
-              }
-            ],
-            "x-applied-profiles": [
-              "common-authz-forbid"
-            ]
-          },
-          "404": {
-            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `User.NotFound` (location: `errorCode`): User with the specified identifier was not found. Conditions: The target user ID to delete was not found in the database.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "x-error-codes": [
-              {
-                "code": "User.NotFound",
-                "location": "errorCode",
-                "source": "operation",
-                "conditions": "The target user ID to delete was not found in the database."
-              }
-            ],
-            "x-applied-profiles": [ ]
-          },
-          "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "x-error-codes": [
-              {
-                "code": "Common.ConcurrencyConflict",
-                "location": "errorCode",
-                "source": "profile",
-                "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
-              }
-            ],
-            "x-applied-profiles": [
-              "common-uow-concurrency"
-            ]
-          }
-        },
-        "security": [
-          {
-            "Bearer": [ ]
-          }
-        ]
-      }
-    },
-    "/api/users/{id}/status": {
       "put": {
         "tags": [
           "Users"
         ],
-        "operationId": "Users_UpdateStatus",
+        "operationId": "Users_UpdateOrchardOwner",
         "parameters": [
           {
             "name": "id",
@@ -14265,7 +14781,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateUserStatusRequest"
+                "$ref": "#/components/schemas/UpdateOrchardOwnerRequest"
               }
             }
           },
@@ -14276,7 +14792,7 @@
             "description": "OK"
           },
           "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `User.CannotDeactivateSelf` (location: `both`): Administrators cannot deactivate their own account. Conditions: Admin user attempted to deactivate their own account.\n- `User.Id.Required` (location: `validationErrorItem`): User ID is required. Conditions: User ID route or query parameter is empty (Guid.Empty).\n- `User.IsActive.Required` (location: `validationErrorItem`): Active status is required. Conditions: Active status boolean field is missing or null.",
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `User.Email.InvalidFormat` (location: `validationErrorItem`): Email address format is invalid. Conditions: Email string does not match standard RFC email address format.\n- `User.Email.Required` (location: `validationErrorItem`): Email is required. Conditions: Email field is missing, null, or empty string.\n- `User.Email.TooLong` (location: `validationErrorItem`): Email must not exceed 256 characters. Conditions: Email string length is greater than 256 characters.\n- `User.FullName.Required` (location: `validationErrorItem`): Full name is required. Conditions: Full name field is missing, null, or empty string.\n- `User.FullName.TooLong` (location: `validationErrorItem`): Full name must not exceed 100 characters. Conditions: Full name string length is greater than 100 characters.\n- `User.Id.Required` (location: `validationErrorItem`): User ID is required. Conditions: User ID route or query parameter is empty (Guid.Empty).\n- `User.PhoneNumber.InvalidFormat` (location: `validationErrorItem`): Phone number format is invalid. Conditions: Phone number string does not match the valid phone regex format.\n- `User.PhoneNumber.Required` (location: `validationErrorItem`): Phone number is required. Conditions: Phone number field is missing, null, or empty string.\n- `User.PhoneNumber.TooLong` (location: `validationErrorItem`): Phone number must not exceed 20 characters. Conditions: Phone number string length is greater than 20 characters.\n- `User.RowVersion.Required` (location: `validationErrorItem`): Row version is required. Conditions: Row version field is missing, null, or empty.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -14316,10 +14832,34 @@
                 "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
               },
               {
-                "code": "User.CannotDeactivateSelf",
-                "location": "both",
+                "code": "User.Email.InvalidFormat",
+                "location": "validationErrorItem",
                 "source": "operation",
-                "conditions": "Admin user attempted to deactivate their own account."
+                "conditions": "Email string does not match standard RFC email address format."
+              },
+              {
+                "code": "User.Email.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Email field is missing, null, or empty string."
+              },
+              {
+                "code": "User.Email.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Email string length is greater than 256 characters."
+              },
+              {
+                "code": "User.FullName.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Full name field is missing, null, or empty string."
+              },
+              {
+                "code": "User.FullName.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Full name string length is greater than 100 characters."
               },
               {
                 "code": "User.Id.Required",
@@ -14328,10 +14868,28 @@
                 "conditions": "User ID route or query parameter is empty (Guid.Empty)."
               },
               {
-                "code": "User.IsActive.Required",
+                "code": "User.PhoneNumber.InvalidFormat",
                 "location": "validationErrorItem",
                 "source": "operation",
-                "conditions": "Active status boolean field is missing or null."
+                "conditions": "Phone number string does not match the valid phone regex format."
+              },
+              {
+                "code": "User.PhoneNumber.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Phone number field is missing, null, or empty string."
+              },
+              {
+                "code": "User.PhoneNumber.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Phone number string length is greater than 20 characters."
+              },
+              {
+                "code": "User.RowVersion.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Row version field is missing, null, or empty."
               }
             ],
             "x-applied-profiles": [
@@ -14361,7 +14919,7 @@
             ]
           },
           "403": {
-            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.\n- `User.CannotModifyNonOrchardOwner` (location: `errorCode`): Only orchard owner accounts can be managed via this endpoint. Conditions: Only orchard owner accounts can be managed via this endpoint.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -14375,6 +14933,255 @@
                 "location": "errorCode",
                 "source": "profile",
                 "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              },
+              {
+                "code": "User.CannotModifyNonOrchardOwner",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Only orchard owner accounts can be managed via this endpoint."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `User.NotFound` (location: `errorCode`): User with the specified identifier was not found. Conditions: The target user ID to update was not found.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "User.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The target user ID to update was not found."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `Common.UniqueConstraintViolation` (location: `errorCode`): A record with the same unique key already exists. Conditions: Database unique constraint violation (SQL Server error 2601 or 2627) on insert or update.\n- `User.EmailAlreadyExists` (location: `errorCode`): A user with this email address already exists. Conditions: The requested email belongs to another account.\n- `User.PhoneNumberAlreadyExists` (location: `errorCode`): A user with this phone number already exists. Conditions: A user with this phone number already exists.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.ConcurrencyConflict",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              },
+              {
+                "code": "Common.UniqueConstraintViolation",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Database unique constraint violation (SQL Server error 2601 or 2627) on insert or update."
+              },
+              {
+                "code": "User.EmailAlreadyExists",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested email belongs to another account."
+              },
+              {
+                "code": "User.PhoneNumberAlreadyExists",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "A user with this phone number already exists."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-uow-concurrency",
+              "common-uow-unique-constraint"
+            ]
+          },
+          "415": {
+            "description": "Unsupported Media Type. Request body content type not supported.\n\n**Possible Error Codes:**\n- `Common.UnsupportedMediaType` (location: `errorCode`): Request Content-Type is not supported by the endpoint. Conditions: Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.UnsupportedMediaType",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-content-negotiation"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/orchard-owners/{id}/status": {
+      "put": {
+        "tags": [
+          "Users"
+        ],
+        "operationId": "Users_ToggleOrchardOwnerStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToggleOrchardOwnerStatusRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `User.Id.Required` (location: `validationErrorItem`): User ID is required. Conditions: User ID route or query parameter is empty (Guid.Empty).\n- `User.IsActive.Required` (location: `validationErrorItem`): Active status is required. Conditions: Active status boolean field is missing or null.\n- `User.Reason.Required` (location: `validationErrorItem`): Reason is required. Conditions: Reason string field is missing, null, or empty string.\n- `User.Reason.TooLong` (location: `validationErrorItem`): Reason must not exceed 500 characters. Conditions: Reason string length exceeds 500 characters.\n- `User.RowVersion.Required` (location: `validationErrorItem`): Row version is required. Conditions: Row version field is missing, null, or empty.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.InvalidJsonFormat",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body cannot be parsed as valid JSON."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "User.Id.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "User ID route or query parameter is empty (Guid.Empty)."
+              },
+              {
+                "code": "User.IsActive.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Active status boolean field is missing or null."
+              },
+              {
+                "code": "User.Reason.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Reason string field is missing, null, or empty string."
+              },
+              {
+                "code": "User.Reason.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Reason string length exceeds 500 characters."
+              },
+              {
+                "code": "User.RowVersion.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Row version field is missing, null, or empty."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-body",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.\n- `User.CannotModifyNonOrchardOwner` (location: `errorCode`): Only orchard owner accounts can be managed via this endpoint. Conditions: Only orchard owner accounts can be managed via this endpoint.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              },
+              {
+                "code": "User.CannotModifyNonOrchardOwner",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Only orchard owner accounts can be managed via this endpoint."
               }
             ],
             "x-applied-profiles": [
@@ -14401,7 +15208,7 @@
             "x-applied-profiles": [ ]
           },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `User.StatusAlreadySet` (location: `errorCode`): The account already has the requested status. Conditions: The account already has the requested status.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -14415,6 +15222,473 @@
                 "location": "errorCode",
                 "source": "profile",
                 "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              },
+              {
+                "code": "User.StatusAlreadySet",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The account already has the requested status."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-uow-concurrency"
+            ]
+          },
+          "415": {
+            "description": "Unsupported Media Type. Request body content type not supported.\n\n**Possible Error Codes:**\n- `Common.UnsupportedMediaType` (location: `errorCode`): Request Content-Type is not supported by the endpoint. Conditions: Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.UnsupportedMediaType",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-content-negotiation"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/orchard-owners/{id}/reset-access": {
+      "post": {
+        "tags": [
+          "Users"
+        ],
+        "operationId": "Users_ResetOrchardOwnerAccess",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetOrchardOwnerAccessRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResetOrchardOwnerAccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `User.Id.Required` (location: `validationErrorItem`): User ID is required. Conditions: User ID route or query parameter is empty (Guid.Empty).\n- `User.IdentityVerified.Required` (location: `validationErrorItem`): Owner identity verification must be confirmed. Conditions: The representative has not explicitly confirmed identity verification before resetting access.\n- `User.Reason.Required` (location: `validationErrorItem`): Reason is required. Conditions: Reason string field is missing, null, or empty string.\n- `User.Reason.TooLong` (location: `validationErrorItem`): Reason must not exceed 500 characters. Conditions: Reason string length exceeds 500 characters.\n- `User.RowVersion.Required` (location: `validationErrorItem`): Row version is required. Conditions: Row version field is missing, null, or empty.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.InvalidJsonFormat",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body cannot be parsed as valid JSON."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "User.Id.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "User ID route or query parameter is empty (Guid.Empty)."
+              },
+              {
+                "code": "User.IdentityVerified.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The representative has not explicitly confirmed identity verification before resetting access."
+              },
+              {
+                "code": "User.Reason.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Reason string field is missing, null, or empty string."
+              },
+              {
+                "code": "User.Reason.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Reason string length exceeds 500 characters."
+              },
+              {
+                "code": "User.RowVersion.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Row version field is missing, null, or empty."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-body",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.\n- `User.CannotModifyNonOrchardOwner` (location: `errorCode`): Only orchard owner accounts can be managed via this endpoint. Conditions: Only orchard owner accounts can be managed via this endpoint.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              },
+              {
+                "code": "User.CannotModifyNonOrchardOwner",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Only orchard owner accounts can be managed via this endpoint."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `User.NotFound` (location: `errorCode`): User with the specified identifier was not found. Conditions: The target orchard owner was not found.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "User.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The target orchard owner was not found."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `User.AccountInactive` (location: `errorCode`): The account must be activated before it can be unlocked. Conditions: The account must be activated before access can be reset.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.ConcurrencyConflict",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              },
+              {
+                "code": "User.AccountInactive",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The account must be activated before access can be reset."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-uow-concurrency"
+            ]
+          },
+          "415": {
+            "description": "Unsupported Media Type. Request body content type not supported.\n\n**Possible Error Codes:**\n- `Common.UnsupportedMediaType` (location: `errorCode`): Request Content-Type is not supported by the endpoint. Conditions: Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.UnsupportedMediaType",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-content-negotiation"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/orchard-owners/{id}/unlock": {
+      "post": {
+        "tags": [
+          "Users"
+        ],
+        "operationId": "Users_UnlockOrchardOwner",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UnlockOrchardOwnerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `User.Id.Required` (location: `validationErrorItem`): User ID is required. Conditions: User ID route or query parameter is empty (Guid.Empty).\n- `User.Reason.Required` (location: `validationErrorItem`): Reason is required. Conditions: Reason string field is missing, null, or empty string.\n- `User.Reason.TooLong` (location: `validationErrorItem`): Reason must not exceed 500 characters. Conditions: Reason string length exceeds 500 characters.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.InvalidJsonFormat",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body cannot be parsed as valid JSON."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "User.Id.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "User ID route or query parameter is empty (Guid.Empty)."
+              },
+              {
+                "code": "User.Reason.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Reason string field is missing, null, or empty string."
+              },
+              {
+                "code": "User.Reason.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Reason string length exceeds 500 characters."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-body",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.\n- `User.CannotModifyNonOrchardOwner` (location: `errorCode`): Only orchard owner accounts can be managed via this endpoint. Conditions: Only orchard owner accounts can be managed via this endpoint.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              },
+              {
+                "code": "User.CannotModifyNonOrchardOwner",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Only orchard owner accounts can be managed via this endpoint."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `User.NotFound` (location: `errorCode`): User with the specified identifier was not found. Conditions: The target user ID to unlock was not found.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "User.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The target user ID to unlock was not found."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `User.AccountInactive` (location: `errorCode`): The account must be activated before it can be unlocked. Conditions: The account must be activated before it can be unlocked.\n- `User.AccountNotLocked` (location: `errorCode`): The account is not currently locked. Conditions: The account is not currently locked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.ConcurrencyConflict",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              },
+              {
+                "code": "User.AccountInactive",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The account must be activated before it can be unlocked."
+              },
+              {
+                "code": "User.AccountNotLocked",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The account is not currently locked."
               }
             ],
             "x-applied-profiles": [
@@ -16839,7 +18113,8 @@
           "accessToken",
           "refreshToken",
           "expiresAt",
-          "role"
+          "role",
+          "mustChangePassword"
         ],
         "type": "object",
         "properties": {
@@ -16855,6 +18130,9 @@
           },
           "role": {
             "type": "string"
+          },
+          "mustChangePassword": {
+            "type": "boolean"
           }
         }
       },
@@ -17301,6 +18579,33 @@
           },
           "code": {
             "type": "string"
+          }
+        }
+      },
+      "ConfirmRecoveryEmailChangeCommand": {
+        "required": [
+          "rowVersion",
+          "email",
+          "code"
+        ],
+        "type": "object",
+        "properties": {
+          "rowVersion": {
+            "type": "string",
+            "description": "Base64-encoded concurrency token from the current profile; request a new code after the profile changes.",
+            "format": "byte"
+          },
+          "email": {
+            "maxLength": 256,
+            "type": "string",
+            "format": "email"
+          },
+          "code": {
+            "maxLength": 6,
+            "minLength": 6,
+            "pattern": "^[0-9]{6}$",
+            "type": "string",
+            "writeOnly": true
           }
         }
       },
@@ -17902,15 +19207,19 @@
       },
       "CreateOrchardOwnerCommand": {
         "required": [
+          "orchardId",
           "username",
           "email",
           "fullName",
           "phoneNumber",
-          "initialPassword",
-          "orchardId"
+          "initialPassword"
         ],
         "type": "object",
         "properties": {
+          "orchardId": {
+            "type": "string",
+            "format": "uuid"
+          },
           "username": {
             "type": "string"
           },
@@ -17921,17 +19230,10 @@
             "type": "string"
           },
           "phoneNumber": {
-            "type": [
-              "null",
-              "string"
-            ]
+            "type": "string"
           },
           "initialPassword": {
             "type": "string"
-          },
-          "orchardId": {
-            "type": "string",
-            "format": "uuid"
           }
         }
       },
@@ -18926,14 +20228,14 @@
       "LoginCommand": {
         "required": [
           "password",
-          "username"
+          "identifier"
         ],
         "type": "object",
         "properties": {
           "password": {
             "type": "string"
           },
-          "username": {
+          "identifier": {
             "type": "string"
           }
         }
@@ -19373,6 +20675,64 @@
           },
           "rowVersion": {
             "type": "string",
+            "format": "byte"
+          }
+        }
+      },
+      "MemberOrchardDto": {
+        "required": [
+          "id",
+          "orchardCode",
+          "orchardName",
+          "address",
+          "approximateArea",
+          "contactInformation",
+          "status",
+          "ownerId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orchardCode": {
+            "type": "string"
+          },
+          "orchardName": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "approximateArea": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "contactInformation": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "ownerId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "rowVersion": {
+            "type": [
+              "null",
+              "string"
+            ],
             "format": "byte"
           }
         }
@@ -19856,6 +21216,77 @@
           }
         }
       },
+      "OrchardOwnerDto": {
+        "required": [
+          "id",
+          "username",
+          "email",
+          "fullName",
+          "phoneNumber",
+          "role",
+          "isActive",
+          "createdAt",
+          "rowVersion",
+          "orchardId",
+          "orchardName",
+          "orchardAddress",
+          "effectiveStatus"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "username": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "phoneNumber": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "rowVersion": {
+            "type": "string"
+          },
+          "orchardId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "orchardName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "orchardAddress": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "effectiveStatus": {
+            "type": "string"
+          }
+        }
+      },
       "OrchardStatus": {
         "enum": [
           "Active",
@@ -20007,6 +21438,24 @@
           }
         }
       },
+      "PaginatedListOfMemberOrchardDto": {
+        "required": [
+          "items",
+          "metadata"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MemberOrchardDto"
+            }
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/PaginationMetadata"
+          }
+        }
+      },
       "PaginatedListOfNotificationDto": {
         "required": [
           "items",
@@ -20043,6 +21492,24 @@
           }
         }
       },
+      "PaginatedListOfOrchardOwnerDto": {
+        "required": [
+          "items",
+          "metadata"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrchardOwnerDto"
+            }
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/PaginationMetadata"
+          }
+        }
+      },
       "PaginatedListOfPlantingRowDto": {
         "required": [
           "items",
@@ -20072,24 +21539,6 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/UnitDto"
-            }
-          },
-          "metadata": {
-            "$ref": "#/components/schemas/PaginationMetadata"
-          }
-        }
-      },
-      "PaginatedListOfUserDto": {
-        "required": [
-          "items",
-          "metadata"
-        ],
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/UserDto"
             }
           },
           "metadata": {
@@ -21351,6 +22800,60 @@
           }
         }
       },
+      "RequestRecoveryEmailChangeCommand": {
+        "required": [
+          "rowVersion",
+          "email"
+        ],
+        "type": "object",
+        "properties": {
+          "rowVersion": {
+            "type": "string",
+            "description": "Base64-encoded concurrency token from the current profile; request a new code after the profile changes.",
+            "format": "byte"
+          },
+          "email": {
+            "maxLength": 256,
+            "type": "string",
+            "format": "email"
+          }
+        }
+      },
+      "ResetOrchardOwnerAccessRequest": {
+        "required": [
+          "identityVerified",
+          "reason",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "identityVerified": {
+            "type": "boolean",
+            "description": "Must be true after the representative verifies the owner's identity."
+          },
+          "reason": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "rowVersion": {
+            "type": "string",
+            "description": "Base64-encoded concurrency token",
+            "format": "byte"
+          }
+        }
+      },
+      "ResetOrchardOwnerAccessResponseDto": {
+        "required": [
+          "temporaryPassword"
+        ],
+        "type": "object",
+        "properties": {
+          "temporaryPassword": {
+            "type": "string"
+          }
+        }
+      },
       "SafeCampaignItemDetailDto": {
         "required": [
           "campaignItemId",
@@ -22163,6 +23666,31 @@
           }
         }
       },
+      "ToggleOrchardOwnerStatusRequest": {
+        "required": [
+          "isActive",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "isActive": {
+            "type": "boolean"
+          },
+          "reason": {
+            "maxLength": 500,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Required when isActive is false; optional when activating an account."
+          },
+          "rowVersion": {
+            "type": "string",
+            "description": "Base64-encoded concurrency token",
+            "format": "byte"
+          }
+        }
+      },
       "UnitDto": {
         "required": [
           "id",
@@ -22196,6 +23724,17 @@
           "rowVersion": {
             "type": "string",
             "format": "byte"
+          }
+        }
+      },
+      "UnlockOrchardOwnerRequest": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
           }
         }
       },
@@ -22324,6 +23863,33 @@
           }
         }
       },
+      "UpdateOrchardOwnerRequest": {
+        "required": [
+          "fullName",
+          "phoneNumber",
+          "email",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "fullName": {
+            "type": "string"
+          },
+          "phoneNumber": {
+            "type": "string"
+          },
+          "email": {
+            "maxLength": 256,
+            "type": "string",
+            "format": "email"
+          },
+          "rowVersion": {
+            "type": "string",
+            "description": "Base64-encoded concurrency token",
+            "format": "byte"
+          }
+        }
+      },
       "UpdatePlantInformationRequest": {
         "required": [
           "varietyId",
@@ -22417,7 +23983,7 @@
       "UpdateProfileCommand": {
         "required": [
           "fullName",
-          "phoneNumber"
+          "rowVersion"
         ],
         "type": "object",
         "properties": {
@@ -22429,6 +23995,11 @@
               "null",
               "string"
             ]
+          },
+          "rowVersion": {
+            "type": "string",
+            "description": "Base64-encoded concurrency token",
+            "format": "byte"
           }
         }
       },
@@ -22471,20 +24042,6 @@
           "rowVersion": {
             "type": "string",
             "format": "byte"
-          }
-        }
-      },
-      "UpdateUserStatusRequest": {
-        "required": [
-          "isActive"
-        ],
-        "type": "object",
-        "properties": {
-          "isActive": {
-            "type": [
-              "null",
-              "boolean"
-            ]
           }
         }
       },
@@ -22587,50 +24144,6 @@
           }
         }
       },
-      "UserDto": {
-        "required": [
-          "id",
-          "username",
-          "email",
-          "fullName",
-          "phoneNumber",
-          "role",
-          "isActive",
-          "createdAt"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "username": {
-            "type": "string"
-          },
-          "email": {
-            "type": "string"
-          },
-          "fullName": {
-            "type": "string"
-          },
-          "phoneNumber": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "role": {
-            "type": "string"
-          },
-          "isActive": {
-            "type": "boolean"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        }
-      },
       "UserProfileDto": {
         "required": [
           "id",
@@ -22638,7 +24151,8 @@
           "email",
           "fullName",
           "phoneNumber",
-          "role"
+          "role",
+          "rowVersion"
         ],
         "type": "object",
         "properties": {
@@ -22663,6 +24177,39 @@
           },
           "role": {
             "type": "string"
+          },
+          "rowVersion": {
+            "type": "string",
+            "description": "Base64-encoded concurrency token",
+            "format": "byte"
+          },
+          "mustChangePassword": {
+            "type": "boolean",
+            "description": "Indicates whether the user must change password before accessing restricted resources.",
+            "readOnly": true
+          },
+          "orchardId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid",
+            "readOnly": true
+          },
+          "orchardName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "readOnly": true
+          },
+          "orchardAddress": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Read-only physical address of the associated member orchard, if any.",
+            "readOnly": true
           }
         }
       },
@@ -25374,6 +26921,42 @@
         "conditions": "Grade breakdown quantity exceeds 99,999,999,999,999.9999.",
         "distinctions": "Enforces decimal(18,4) storage limit."
       },
+      "SecurityOperation.NotAuthorized": {
+        "code": "SecurityOperation.NotAuthorized",
+        "layer": "Domain",
+        "defaultHttpStatus": 403,
+        "defaultLocation": "errorCode",
+        "description": "The caller is not permitted to dispatch this security operation.",
+        "conditions": "The authenticated caller does not have the cooperative representative role.",
+        "distinctions": "Authorization failure, not an idempotency binding conflict or target account role failure."
+      },
+      "SecurityOperation.BindingConflict": {
+        "code": "SecurityOperation.BindingConflict",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "The idempotency key is bound to a different request.",
+        "conditions": "The stored operation does not match the authenticated actor, target, operation type or normalized request fingerprint.",
+        "distinctions": "Does not disclose the identity or contents of the existing operation."
+      },
+      "SecurityOperation.Pending": {
+        "code": "SecurityOperation.Pending",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "The security operation is pending or its outcome is unknown.",
+        "conditions": "The operation has already been dispatched, is being completed, lacks confirmed receipt evidence or cannot be claimed by this request.",
+        "distinctions": "Does not authorize another Redis mutation or imply rollback of an earlier security change."
+      },
+      "SecurityOperation.CredentialAlreadyIssued": {
+        "code": "SecurityOperation.CredentialAlreadyIssued",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "The completed password reset cannot return the temporary password again.",
+        "conditions": "A replay refers to a password reset whose credential transaction has already committed.",
+        "distinctions": "A new reset requires a new idempotency key and the current account row version."
+      },
       "SupplementaryRequest.ShortageConditionNotMet": {
         "code": "SupplementaryRequest.ShortageConditionNotMet",
         "layer": "Domain",
@@ -25518,6 +27101,24 @@
         "conditions": "The requested unit ID does not exist in the database.",
         "distinctions": "Distinct from validation and authorization errors."
       },
+      "User.InvalidEmailChangeCode": {
+        "code": "User.InvalidEmailChangeCode",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "both",
+        "description": "The recovery email change code is invalid or expired.",
+        "conditions": "The challenge is missing, expired, exhausted, already consumed, or does not match the current account version and new email.",
+        "distinctions": "Authenticated email-change verification, not a password reset code."
+      },
+      "User.EmailChangeCooldown": {
+        "code": "User.EmailChangeCooldown",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "Please wait before requesting another recovery email change code.",
+        "conditions": "The account has requested a code within the cooldown period or a newer challenge replaced the pending send.",
+        "distinctions": "Account-level email-change cooldown, not an IP rate limit."
+      },
       "User.EmailAlreadyExists": {
         "code": "User.EmailAlreadyExists",
         "layer": "Domain",
@@ -25580,6 +27181,51 @@
         "description": "The current password provided is incorrect.",
         "conditions": "Password change request where the provided current password does not match the stored hash.",
         "distinctions": "Form-level validation error returned in both errorCode and validationErrors[].code with field empty string."
+      },
+      "User.PhoneNumberAlreadyExists": {
+        "code": "User.PhoneNumberAlreadyExists",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "A user with this phone number already exists.",
+        "conditions": "Account creation or update attempt with a phone number that is already registered to another active user.",
+        "distinctions": "Distinct from User.EmailAlreadyExists and Common.UniqueConstraintViolation."
+      },
+      "User.AccountNotLocked": {
+        "code": "User.AccountNotLocked",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "The account is not currently locked.",
+        "conditions": "Administrative unlock attempt on an account that is not locked out.",
+        "distinctions": "State conflict error."
+      },
+      "User.AccountInactive": {
+        "code": "User.AccountInactive",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "The account must be activated before it can be unlocked.",
+        "conditions": "Administrative unlock attempt on an inactive orchard owner account.",
+        "distinctions": "Distinct from User.AccountNotLocked, which applies to active accounts without a temporary lockout."
+      },
+      "User.StatusAlreadySet": {
+        "code": "User.StatusAlreadySet",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "The account already has the requested status.",
+        "conditions": "Attempting to activate an already active account or deactivate an already inactive account.",
+        "distinctions": "Idempotent/state conflict error."
+      },
+      "User.CannotModifyNonOrchardOwner": {
+        "code": "User.CannotModifyNonOrchardOwner",
+        "layer": "Domain",
+        "defaultHttpStatus": 403,
+        "defaultLocation": "errorCode",
+        "description": "Only orchard owner accounts can be managed via this endpoint.",
+        "conditions": "Attempting to perform orchard owner operations on a non-owner user.",
+        "distinctions": "Role boundary enforcement error."
       },
       "User.NotFound": {
         "code": "User.NotFound",
@@ -27345,6 +28991,24 @@
         "conditions": "The optional status filter is outside Active and Inactive.",
         "distinctions": "Null means no status filter."
       },
+      "User.Code.Required": {
+        "code": "User.Code.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Verification code is required.",
+        "conditions": "Email-change verification code is missing or empty.",
+        "distinctions": "Required code for authenticated recovery email changes."
+      },
+      "User.Code.InvalidFormat": {
+        "code": "User.Code.InvalidFormat",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Verification code must contain six digits.",
+        "conditions": "Email-change verification code is not six ASCII digits.",
+        "distinctions": "Format validation only; invalid or expired challenges use User.InvalidEmailChangeCode."
+      },
       "User.Username.Required": {
         "code": "User.Username.Required",
         "layer": "Application",
@@ -27380,6 +29044,42 @@
         "description": "Username format is invalid.",
         "conditions": "Username contains characters outside the allowed set (letters, digits, underscores, periods, hyphens).",
         "distinctions": "Field-level validation error for username regex format."
+      },
+      "User.Identifier.Required": {
+        "code": "User.Identifier.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Identifier is required.",
+        "conditions": "Identifier field is missing, null, or empty string.",
+        "distinctions": "Field-level validation error for user login identifier."
+      },
+      "User.Identifier.TooShort": {
+        "code": "User.Identifier.TooShort",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Identifier must be at least 3 characters long.",
+        "conditions": "Identifier string length is less than 3 characters.",
+        "distinctions": "Field-level validation error for minimum login identifier length."
+      },
+      "User.Identifier.TooLong": {
+        "code": "User.Identifier.TooLong",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Identifier exceeds maximum allowed length.",
+        "conditions": "Identifier string length is greater than allowed maximum length (50 for username, 256 for email).",
+        "distinctions": "Field-level validation error for maximum login identifier length."
+      },
+      "User.Identifier.InvalidFormat": {
+        "code": "User.Identifier.InvalidFormat",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Identifier format is invalid.",
+        "conditions": "Identifier is neither a valid username nor a valid email address.",
+        "distinctions": "Field-level validation error for login identifier format."
       },
       "User.Email.Required": {
         "code": "User.Email.Required",
@@ -27479,6 +29179,15 @@
         "description": "Full name must not exceed 100 characters.",
         "conditions": "Full name string length is greater than 100 characters.",
         "distinctions": "Field-level validation error for maximum full name length."
+      },
+      "User.PhoneNumber.Required": {
+        "code": "User.PhoneNumber.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Phone number is required.",
+        "conditions": "Phone number field is missing, null, or empty string.",
+        "distinctions": "Field-level validation error for required contact phone."
       },
       "User.PhoneNumber.TooLong": {
         "code": "User.PhoneNumber.TooLong",
@@ -27596,6 +29305,42 @@
         "description": "Orchard ID is required.",
         "conditions": "Orchard ID parameter is empty (Guid.Empty).",
         "distinctions": "Field-level validation error for orchard identifier."
+      },
+      "User.Reason.Required": {
+        "code": "User.Reason.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Reason is required.",
+        "conditions": "Reason string field is missing, null, or empty string.",
+        "distinctions": "Field-level validation error for administrative operations requiring justification."
+      },
+      "User.Reason.TooLong": {
+        "code": "User.Reason.TooLong",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Reason must not exceed 500 characters.",
+        "conditions": "Reason string length exceeds 500 characters.",
+        "distinctions": "Field-level validation error for administrative operations reason length."
+      },
+      "User.RowVersion.Required": {
+        "code": "User.RowVersion.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Row version is required.",
+        "conditions": "Row version field is missing, null, or empty.",
+        "distinctions": "Field-level validation error for the required concurrency token."
+      },
+      "User.IdentityVerified.Required": {
+        "code": "User.IdentityVerified.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Owner identity verification must be confirmed.",
+        "conditions": "The representative has not explicitly confirmed identity verification before resetting access.",
+        "distinctions": "Field-level validation for administrative password reset, not authentication of the actor."
       },
       "Common.ValidationFailed": {
         "code": "Common.ValidationFailed",

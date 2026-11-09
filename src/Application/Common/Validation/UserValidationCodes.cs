@@ -5,6 +5,22 @@ namespace HQSCare.Application.Common.Validation;
 public static class UserValidationCodes
 {
     [ValidationCodeMetadata(
+        Description = "Verification code is required.",
+        Conditions = "Email-change verification code is missing or empty.",
+        Distinctions = "Required code for authenticated recovery email changes.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string CodeRequired = "User.Code.Required";
+
+    [ValidationCodeMetadata(
+        Description = "Verification code must contain six digits.",
+        Conditions = "Email-change verification code is not six ASCII digits.",
+        Distinctions = "Format validation only; invalid or expired challenges use User.InvalidEmailChangeCode.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string CodeInvalidFormat = "User.Code.InvalidFormat";
+
+    [ValidationCodeMetadata(
         Description = "Username is required.",
         Conditions = "Username field is missing, null, or empty string.",
         Distinctions = "Field-level validation error for user username.",
@@ -35,6 +51,38 @@ public static class UserValidationCodes
         DefaultHttpStatus = 400,
         Location = ErrorPayloadLocation.ValidationErrorItem)]
     public const string UsernameInvalidFormat = "User.Username.InvalidFormat";
+
+    [ValidationCodeMetadata(
+        Description = "Identifier is required.",
+        Conditions = "Identifier field is missing, null, or empty string.",
+        Distinctions = "Field-level validation error for user login identifier.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string IdentifierRequired = "User.Identifier.Required";
+
+    [ValidationCodeMetadata(
+        Description = "Identifier must be at least 3 characters long.",
+        Conditions = "Identifier string length is less than 3 characters.",
+        Distinctions = "Field-level validation error for minimum login identifier length.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string IdentifierTooShort = "User.Identifier.TooShort";
+
+    [ValidationCodeMetadata(
+        Description = "Identifier exceeds maximum allowed length.",
+        Conditions = "Identifier string length is greater than allowed maximum length (50 for username, 256 for email).",
+        Distinctions = "Field-level validation error for maximum login identifier length.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string IdentifierTooLong = "User.Identifier.TooLong";
+
+    [ValidationCodeMetadata(
+        Description = "Identifier format is invalid.",
+        Conditions = "Identifier is neither a valid username nor a valid email address.",
+        Distinctions = "Field-level validation error for login identifier format.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string IdentifierInvalidFormat = "User.Identifier.InvalidFormat";
 
     [ValidationCodeMetadata(
         Description = "Email is required.",
@@ -123,6 +171,14 @@ public static class UserValidationCodes
         DefaultHttpStatus = 400,
         Location = ErrorPayloadLocation.ValidationErrorItem)]
     public const string FullNameTooLong = "User.FullName.TooLong";
+
+    [ValidationCodeMetadata(
+        Description = "Phone number is required.",
+        Conditions = "Phone number field is missing, null, or empty string.",
+        Distinctions = "Field-level validation error for required contact phone.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string PhoneNumberRequired = "User.PhoneNumber.Required";
 
     [ValidationCodeMetadata(
         Description = "Phone number must not exceed 20 characters.",
@@ -227,4 +283,36 @@ public static class UserValidationCodes
         DefaultHttpStatus = 400,
         Location = ErrorPayloadLocation.ValidationErrorItem)]
     public const string OrchardIdRequired = "User.OrchardId.Required";
+
+    [ValidationCodeMetadata(
+        Description = "Reason is required.",
+        Conditions = "Reason string field is missing, null, or empty string.",
+        Distinctions = "Field-level validation error for administrative operations requiring justification.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string ReasonRequired = "User.Reason.Required";
+
+    [ValidationCodeMetadata(
+        Description = "Reason must not exceed 500 characters.",
+        Conditions = "Reason string length exceeds 500 characters.",
+        Distinctions = "Field-level validation error for administrative operations reason length.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string ReasonTooLong = "User.Reason.TooLong";
+
+    [ValidationCodeMetadata(
+        Description = "Row version is required.",
+        Conditions = "Row version field is missing, null, or empty.",
+        Distinctions = "Field-level validation error for the required concurrency token.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string RowVersionRequired = "User.RowVersion.Required";
+
+    [ValidationCodeMetadata(
+        Description = "Owner identity verification must be confirmed.",
+        Conditions = "The representative has not explicitly confirmed identity verification before resetting access.",
+        Distinctions = "Field-level validation for administrative password reset, not authentication of the actor.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string IdentityVerifiedRequired = "User.IdentityVerified.Required";
 }

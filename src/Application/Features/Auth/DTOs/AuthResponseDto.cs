@@ -4,4 +4,5 @@ public sealed record AuthResponseDto(
     string AccessToken,
     string RefreshToken,
     DateTimeOffset ExpiresAt,
-    string Role);
+    string Role,
+    bool MustChangePassword);

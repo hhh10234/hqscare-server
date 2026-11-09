@@ -34,12 +34,12 @@ public class LockoutMessageIntegrationTests
         // Act 1: 4 failed attempts -> 401
         for (var i = 1; i <= 4; i++)
         {
-            var failRes = await client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = wrongPassword });
+            var failRes = await client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = wrongPassword });
             Assert.That(failRes.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
         }
 
         // Act 2: Branch 1 - 5th failed attempt hits the threshold -> 403 User.AccountLockedTemporarily
-        var thresholdRes = await client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = wrongPassword });
+        var thresholdRes = await client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = wrongPassword });
         Assert.That(thresholdRes.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
 
         var thresholdDoc = await thresholdRes.Content.ReadFromJsonAsync<JsonDocument>();
@@ -48,7 +48,7 @@ public class LockoutMessageIntegrationTests
         var thresholdTitle = thresholdDoc.RootElement.GetProperty("title").GetString();
 
         // Act 3: Branch 2 - 6th attempt while already locked -> 403 User.AccountLockedTemporarily
-        var alreadyLockedRes = await client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = correctPassword });
+        var alreadyLockedRes = await client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = correctPassword });
         Assert.That(alreadyLockedRes.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
 
         var alreadyLockedDoc = await alreadyLockedRes.Content.ReadFromJsonAsync<JsonDocument>();
@@ -89,12 +89,12 @@ public class LockoutMessageIntegrationTests
         // 4 failed attempts
         for (var i = 1; i <= 4; i++)
         {
-            var failRes = await client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = wrongPassword });
+            var failRes = await client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = wrongPassword });
             Assert.That(failRes.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
         }
 
         // 5th failed attempt hits threshold
-        var thresholdRes = await client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = wrongPassword });
+        var thresholdRes = await client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = wrongPassword });
         Assert.That(thresholdRes.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
 
         var thresholdDoc = await thresholdRes.Content.ReadFromJsonAsync<JsonDocument>();

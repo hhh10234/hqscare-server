@@ -38,7 +38,7 @@ if activeGen and activeGen > reqGen then
     return 0
 end
 
-redis.call('HSET', activeKey, 'generation', reqGen, 'codeHash', codeHash)
+redis.call('HMSET', activeKey, 'generation', reqGen, 'codeHash', codeHash)
 redis.call('EXPIRE', activeKey, ttlSeconds)
 redis.call('DEL', pendingKey)
 

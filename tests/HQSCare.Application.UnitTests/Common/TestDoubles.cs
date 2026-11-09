@@ -18,6 +18,11 @@ public sealed class FakeUserRepository : IUserRepository
         return Task.FromResult(Users.FirstOrDefault(u => u.Id == id && !u.IsDeleted));
     }
 
+    public Task<User?> GetByIdAsync(Guid id, byte[]? originalRowVersion, CancellationToken ct = default)
+    {
+        return GetByIdAsync(id, ct);
+    }
+
     public Task<User?> GetByUsernameAsync(string username, CancellationToken ct = default)
     {
         return Task.FromResult(Users.FirstOrDefault(u => u.Username == username && !u.IsDeleted));
@@ -41,6 +46,19 @@ public sealed class FakeUserRepository : IUserRepository
     public Task<bool> ExistsByEmailAsync(string email, CancellationToken ct = default)
     {
         return Task.FromResult(Users.Any(u => u.Email == email && !u.IsDeleted));
+    }
+
+    public Task<bool> ExistsByEmailAsync(string email, Guid? excludeUserId, CancellationToken ct = default)
+    {
+        return Task.FromResult(Users.Any(u => u.Email == email && !u.IsDeleted && (excludeUserId == null || u.Id != excludeUserId.Value)));
+    }
+
+    public int ExistsByPhoneNumberCallCount { get; set; }
+
+    public Task<bool> ExistsByPhoneNumberAsync(string phoneNumber, Guid? excludeUserId = null, CancellationToken ct = default)
+    {
+        ExistsByPhoneNumberCallCount++;
+        return Task.FromResult(Users.Any(u => u.PhoneNumber == phoneNumber && !u.IsDeleted && (excludeUserId == null || u.Id != excludeUserId.Value)));
     }
 
     public Task AddAsync(User user, CancellationToken ct = default)
@@ -176,6 +194,7 @@ public sealed class FakeChangeHistoryRepository : IChangeHistoryRepository
 {
     public List<ChangeHistory> Histories { get; } = [];
     public List<ChangeHistory> Entries => Histories;
+    public List<ChangeHistory> ChangeHistories => Histories;
 
     public Task AddAsync(ChangeHistory history, CancellationToken ct = default)
     {
@@ -442,6 +461,40 @@ public sealed class FakeLoginAttemptService : ILoginAttemptService
     public Task ResetAsync(string normalizedUsername, CancellationToken ct = default)
     {
         FailCounts.Remove(normalizedUsername);
+        return Task.CompletedTask;
+    }
+
+    public Task<bool> TryUnlockAsync(string normalizedUsername, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (!LockedUsernames.Remove(normalizedUsername))
+        {
+            return Task.FromResult(false);
+        }
+
+        FailCounts.Remove(normalizedUsername);
+        return Task.FromResult(true);
+    }
+}
+
+public sealed class FakePasswordChangeGateService : IPasswordChangeGateService
+{
+    public HashSet<Guid> UsersMustChange { get; } = [];
+
+    public Task SetMustChangePasswordAsync(Guid userId, CancellationToken ct = default)
+    {
+        UsersMustChange.Add(userId);
+        return Task.CompletedTask;
+    }
+
+    public Task<bool> MustChangePasswordAsync(Guid userId, CancellationToken ct = default)
+    {
+        return Task.FromResult(UsersMustChange.Contains(userId));
+    }
+
+    public Task ClearMustChangePasswordAsync(Guid userId, CancellationToken ct = default)
+    {
+        UsersMustChange.Remove(userId);
         return Task.CompletedTask;
     }
 }

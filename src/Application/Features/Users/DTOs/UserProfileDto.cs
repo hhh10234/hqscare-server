@@ -6,4 +6,9 @@ public sealed record UserProfileDto(
     string Email,
     string FullName,
     string? PhoneNumber,
-    string Role);
+    string Role,
+    byte[] RowVersion,
+    bool MustChangePassword = false,
+    Guid? OrchardId = null,
+    string? OrchardName = null,
+    string? OrchardAddress = null);

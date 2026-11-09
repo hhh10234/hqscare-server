@@ -37,7 +37,7 @@ public sealed class CreateOrchardOwnerCommandValidator : AbstractValidator<Creat
             .ApplyFullNameRules();
 
         RuleFor(x => x.PhoneNumber)
-            .ApplyPhoneNumberRules(x => x.PhoneNumber);
+            .ApplyRequiredPhoneNumberRules();
 
         RuleFor(x => x.InitialPassword)
             .ApplyPasswordRules();

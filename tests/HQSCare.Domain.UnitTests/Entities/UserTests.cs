@@ -84,6 +84,89 @@ public class UserTests
     }
 
     [Test]
+    public void RequirePasswordChange_ThenChangePassword_ClearsRequirementAndRevokesSessions()
+    {
+        var user = User.Create("test_user", "user@test.com", "old_hash", "User");
+        var token = RefreshToken.Create(user.Id, "token_hash", _now.AddDays(7), _now, sessionId: Guid.NewGuid());
+        user.AddRefreshToken(token);
+
+        Assert.That(user.MustChangePassword, Is.False);
+        user.RequirePasswordChange();
+        Assert.That(user.MustChangePassword, Is.True);
+
+        user.ChangePassword("new_hash", _now);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(user.MustChangePassword, Is.False);
+            Assert.That(user.PasswordHash, Is.EqualTo("new_hash"));
+            Assert.That(token.IsRevoked, Is.True);
+        });
+    }
+
+    [Test]
+    public void TemporaryPassword_AllowsOneLoginUntilPasswordIsChanged()
+    {
+        var user = User.Create("test_user", "user@test.com", "old_hash", "User");
+        user.SetTemporaryPassword("temporary_hash", _now);
+        var sessionId = Guid.NewGuid();
+
+        var first = user.RegisterSuccessfulLogin(sessionId);
+        var replay = user.RegisterSuccessfulLogin(Guid.NewGuid());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(first.IsSuccess, Is.True);
+            Assert.That(replay.IsFailure, Is.True);
+            Assert.That(user.LastAuthenticatedSessionId, Is.EqualTo(sessionId));
+            Assert.That(user.TemporaryPasswordConsumed, Is.True);
+            Assert.That(user.MustChangePassword, Is.True);
+            Assert.That(user.PasswordHash, Is.EqualTo("temporary_hash"));
+        });
+
+        user.ChangePassword("permanent_hash", _now.AddMinutes(1));
+        Assert.Multiple(() =>
+        {
+            Assert.That(user.HasTemporaryPassword, Is.False);
+            Assert.That(user.TemporaryPasswordConsumed, Is.False);
+            Assert.That(user.MustChangePassword, Is.False);
+            Assert.That(user.RegisterSuccessfulLogin(Guid.NewGuid()).IsSuccess, Is.True);
+        });
+    }
+
+    [Test]
+    public void SetTemporaryPassword_AfterConsumption_AllowsNewTemporaryPasswordOnce()
+    {
+        var user = User.Create("test_user", "user@test.com", "old_hash", "User");
+        user.SetTemporaryPassword("first_temporary_hash", _now);
+        user.RegisterSuccessfulLogin(Guid.NewGuid());
+
+        user.SetTemporaryPassword("second_temporary_hash", _now.AddMinutes(1));
+
+        Assert.That(user.TemporaryPasswordConsumed, Is.False);
+        Assert.That(user.RegisterSuccessfulLogin(Guid.NewGuid()).IsSuccess, Is.True);
+        Assert.That(user.RegisterSuccessfulLogin(Guid.NewGuid()).IsFailure, Is.True);
+    }
+
+    [Test]
+    public void RehashAndReactivate_WhenPasswordChangeRequired_PreserveRequirement()
+    {
+        var user = User.Create("test_user", "user@test.com", "old_hash", "User");
+        user.RequirePasswordChange();
+
+        user.RehashPassword("upgraded_hash");
+        user.Deactivate(_now);
+        user.Activate();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(user.IsActive, Is.True);
+            Assert.That(user.MustChangePassword, Is.True);
+            Assert.That(user.PasswordHash, Is.EqualTo("upgraded_hash"));
+        });
+    }
+
+    [Test]
     public void RemoveExpiredRefreshTokens_ShouldRemoveExpiredAndBoundaryTokens_AndKeepValidAndRevokedTokens()
     {
         // Arrange

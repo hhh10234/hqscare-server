@@ -10,7 +10,17 @@ public sealed class UpdateProfileCommandValidator : AbstractValidator<UpdateProf
         RuleFor(x => x.FullName)
             .ApplyFullNameRules();
 
-        RuleFor(x => x.PhoneNumber)
-            .ApplyPhoneNumberRules(x => x.PhoneNumber);
+        RuleFor(x => x.PhoneNumber == null ? null : x.PhoneNumber.Trim())
+            .ApplyPhoneNumberRules(x => x.PhoneNumber)
+            .OverridePropertyName(nameof(UpdateProfileCommand.PhoneNumber));
+
+        RuleFor(x => x.RowVersion)
+            .Cascade(CascadeMode.Stop)
+            .NotNull()
+            .WithErrorCode(UserValidationCodes.RowVersionRequired)
+            .WithMessage("Row version is required.")
+            .NotEmpty()
+            .WithErrorCode(UserValidationCodes.RowVersionRequired)
+            .WithMessage("Row version is required.");
     }
 }

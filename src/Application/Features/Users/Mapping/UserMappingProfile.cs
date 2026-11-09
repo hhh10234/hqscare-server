@@ -9,6 +9,10 @@ public sealed class UserMappingProfile : Profile
     public UserMappingProfile()
     {
         CreateMap<User, UserDto>();
-        CreateMap<User, UserProfileDto>();
+        CreateMap<User, UserProfileDto>()
+            .ForCtorParam(nameof(UserProfileDto.MustChangePassword), opt => opt.MapFrom(_ => false))
+            .ForCtorParam(nameof(UserProfileDto.OrchardId), opt => opt.MapFrom(_ => (Guid?)null))
+            .ForCtorParam(nameof(UserProfileDto.OrchardName), opt => opt.MapFrom(_ => (string?)null))
+            .ForCtorParam(nameof(UserProfileDto.OrchardAddress), opt => opt.MapFrom(_ => (string?)null));
     }
 }

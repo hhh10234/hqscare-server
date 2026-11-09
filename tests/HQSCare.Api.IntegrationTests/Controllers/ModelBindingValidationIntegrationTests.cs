@@ -40,9 +40,9 @@ public class ModelBindingValidationIntegrationTests
     [Test]
     public async Task Body_WithInvalidType_ReturnsInvalidInputTypeErrorCodeAndNormalizedPathAndFixedMessage()
     {
-        // Case 1: Body JSON has invalid type (username is array instead of string)
+        // Case 1: Body JSON has invalid type (identifier is array instead of string)
         using var content = new StringContent(
-            """{"username": [1, 2], "password": "ValidPassword123!"}""",
+            """{"identifier": [1, 2], "password": "ValidPassword123!"}""",
             Encoding.UTF8,
             "application/json");
 
@@ -57,16 +57,16 @@ public class ModelBindingValidationIntegrationTests
         Assert.That(root.GetProperty("errorCode").GetString(), Is.EqualTo("Common.ValidationFailed"));
 
         var errors = root.GetProperty("errors");
-        Assert.That(errors.TryGetProperty("username", out var usernameErrors), Is.True, "errors must have 'username' key");
+        Assert.That(errors.TryGetProperty("identifier", out var identifierErrors), Is.True, "errors must have 'identifier' key");
         Assert.That(errors.TryGetProperty("command", out _), Is.False, "errors must not contain redundant 'command' parameter key");
 
         var validationErrors = root.GetProperty("validationErrors").EnumerateArray().ToList();
         Assert.That(validationErrors.Any(e => e.GetProperty("field").GetString() == "command"), Is.False, "validationErrors must not contain 'command'");
 
-        var usernameItem = validationErrors.FirstOrDefault(e => e.GetProperty("field").GetString() == "username");
-        Assert.That(usernameItem.ValueKind, Is.Not.EqualTo(JsonValueKind.Undefined), "Must have validation error for 'username'");
-        Assert.That(usernameItem.GetProperty("code").GetString(), Is.EqualTo("Common.InvalidInputType"));
-        Assert.That(usernameItem.GetProperty("message").GetString(), Is.EqualTo("The value has an invalid type."));
+        var identifierItem = validationErrors.FirstOrDefault(e => e.GetProperty("field").GetString() == "identifier");
+        Assert.That(identifierItem.ValueKind, Is.Not.EqualTo(JsonValueKind.Undefined), "Must have validation error for 'identifier'");
+        Assert.That(identifierItem.GetProperty("code").GetString(), Is.EqualTo("Common.InvalidInputType"));
+        Assert.That(identifierItem.GetProperty("message").GetString(), Is.EqualTo("The value has an invalid type."));
     }
 
     [Test]
@@ -74,7 +74,7 @@ public class ModelBindingValidationIntegrationTests
     {
         // Case 2: Body JSON sent with PascalCase key and invalid type
         using var content = new StringContent(
-            """{"Username": [1, 2], "Password": "ValidPassword123!"}""",
+            """{"Identifier": [1, 2], "Password": "ValidPassword123!"}""",
             Encoding.UTF8,
             "application/json");
 
@@ -89,15 +89,15 @@ public class ModelBindingValidationIntegrationTests
         Assert.That(root.GetProperty("errorCode").GetString(), Is.EqualTo("Common.ValidationFailed"));
 
         var errors = root.GetProperty("errors");
-        Assert.That(errors.TryGetProperty("username", out _), Is.True, "errors must have camelCase 'username' key");
-        Assert.That(errors.TryGetProperty("Username", out _), Is.False, "errors must not have PascalCase 'Username' key");
-        Assert.That(errors.TryGetProperty("$.Username", out _), Is.False, "errors must not have raw JSON path '$.Username'");
+        Assert.That(errors.TryGetProperty("identifier", out _), Is.True, "errors must have camelCase 'identifier' key");
+        Assert.That(errors.TryGetProperty("Identifier", out _), Is.False, "errors must not have PascalCase 'Identifier' key");
+        Assert.That(errors.TryGetProperty("$.Identifier", out _), Is.False, "errors must not have raw JSON path '$.Identifier'");
 
         var validationErrors = root.GetProperty("validationErrors").EnumerateArray().ToList();
-        var usernameItem = validationErrors.FirstOrDefault(e => e.GetProperty("field").GetString() == "username");
-        Assert.That(usernameItem.ValueKind, Is.Not.EqualTo(JsonValueKind.Undefined), "validationErrors must have normalized 'username' field");
-        Assert.That(usernameItem.GetProperty("code").GetString(), Is.EqualTo("Common.InvalidInputType"));
-        Assert.That(usernameItem.GetProperty("message").GetString(), Is.EqualTo("The value has an invalid type."));
+        var identifierItem = validationErrors.FirstOrDefault(e => e.GetProperty("field").GetString() == "identifier");
+        Assert.That(identifierItem.ValueKind, Is.Not.EqualTo(JsonValueKind.Undefined), "validationErrors must have normalized 'identifier' field");
+        Assert.That(identifierItem.GetProperty("code").GetString(), Is.EqualTo("Common.InvalidInputType"));
+        Assert.That(identifierItem.GetProperty("message").GetString(), Is.EqualTo("The value has an invalid type."));
     }
 
     [Test]
@@ -196,7 +196,7 @@ public class ModelBindingValidationIntegrationTests
         var adminToken = await _client.GetAdminTokenAsync(_factory);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
 
-        var response = await _client.GetAsync("/api/users?pageNumber=not_a_number");
+        var response = await _client.GetAsync("/api/orchard-owners?pageNumber=not_a_number");
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
 
@@ -223,7 +223,7 @@ public class ModelBindingValidationIntegrationTests
         var adminToken = await _client.GetAdminTokenAsync(_factory);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
 
-        var response = await _client.GetAsync("/api/users?pageNumber=");
+        var response = await _client.GetAsync("/api/orchard-owners?pageNumber=");
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
 
@@ -246,8 +246,8 @@ public class ModelBindingValidationIntegrationTests
     [Test]
     public async Task Body_WhenMissingRequiredProperty_ReturnsValidatorErrorCodeAndNormalizedPath()
     {
-        // Case 7 (ADR-016 §4 "Sửa đổi 2026-10-01"): Body JSON missing a required property ("username" missing, "password" provided)
-        // FluentValidation is the sole source of "Required" validation: returns 3-segment User.Username.Required
+        // Case 7 (ADR-016 §4 "Sửa đổi 2026-10-01"): Body JSON missing a required property ("identifier" missing, "password" provided)
+        // FluentValidation is the sole source of "Required" validation: returns 3-segment User.Identifier.Required
         using var content = new StringContent(
             """{"password": "ValidPassword123!"}""",
             Encoding.UTF8,
@@ -264,15 +264,15 @@ public class ModelBindingValidationIntegrationTests
         Assert.That(root.GetProperty("errorCode").GetString(), Is.EqualTo("Common.ValidationFailed"));
 
         var errors = root.GetProperty("errors");
-        Assert.That(errors.TryGetProperty("username", out _), Is.True, "errors must have 'username' key");
+        Assert.That(errors.TryGetProperty("identifier", out _), Is.True, "errors must have 'identifier' key");
         Assert.That(errors.TryGetProperty("command", out _), Is.False, "errors must not contain 'command' key");
 
         var validationErrors = root.GetProperty("validationErrors").EnumerateArray().ToList();
         Assert.That(validationErrors.Any(e => e.GetProperty("field").GetString() == "command"), Is.False, "validationErrors must not contain 'command'");
 
-        var usernameItem = validationErrors.FirstOrDefault(e => e.GetProperty("field").GetString() == "username");
-        Assert.That(usernameItem.ValueKind, Is.Not.EqualTo(JsonValueKind.Undefined), "Must have validation error for 'username'");
-        Assert.That(usernameItem.GetProperty("code").GetString(), Is.EqualTo("User.Username.Required"));
-        Assert.That(usernameItem.GetProperty("message").GetString(), Is.EqualTo("Username is required."));
+        var identifierItem = validationErrors.FirstOrDefault(e => e.GetProperty("field").GetString() == "identifier");
+        Assert.That(identifierItem.ValueKind, Is.Not.EqualTo(JsonValueKind.Undefined), "Must have validation error for 'identifier'");
+        Assert.That(identifierItem.GetProperty("code").GetString(), Is.EqualTo("User.Identifier.Required"));
+        Assert.That(identifierItem.GetProperty("message").GetString(), Is.EqualTo("Identifier is required."));
     }
 }

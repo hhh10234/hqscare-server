@@ -25,6 +25,9 @@ public sealed class FakeSmtpEmailSender : ISmtpEmailSender
     public Func<string, string, Task>? BeforeSendHook { get; set; }
     public Func<string, string, Task>? AfterSendHook { get; set; }
 
+    public Task SendRecoveryEmailChangeEmailAsync(string toEmail, string code, CancellationToken ct = default)
+        => SendPasswordResetEmailAsync(toEmail, code, ct);
+
     public async Task SendPasswordResetEmailAsync(string toEmail, string code, CancellationToken ct = default)
     {
         if (BeforeSendHook is not null)

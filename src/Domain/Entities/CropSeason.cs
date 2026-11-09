@@ -247,9 +247,15 @@ public sealed class CropSeason : BaseEntity
 
         var plan = SeasonalCarePlan.Create(Id, baselineLifecycle.Version, createdDate);
         var createdStages = new List<CropSeasonStage>();
+        var orderedSeasonalStages = currentLifecycleStage.SeasonalStages.OrderBy(s => s.StageOrder).ToList();
+        var orderedStageIds = Enumerable.Range(0, orderedSeasonalStages.Count)
+            .Select(_ => Guid.NewGuid())
+            .OrderBy(id => id)
+            .ToList();
 
-        foreach (var seasonalStage in currentLifecycleStage.SeasonalStages.OrderBy(s => s.StageOrder))
+        for (var i = 0; i < orderedSeasonalStages.Count; i++)
         {
+            var seasonalStage = orderedSeasonalStages[i];
             var revDate = expectedReviewDates != null && expectedReviewDates.TryGetValue(seasonalStage.Id, out var d)
                 ? d
                 : (EndDate ?? StartDate.AddDays(30));
@@ -259,7 +265,8 @@ public sealed class CropSeason : BaseEntity
                 seasonalStage.Id,
                 seasonalStage.StageOrder,
                 seasonalStage.StageName,
-                revDate);
+                revDate,
+                orderedStageIds[i]);
 
             if (seasonalStage.Id == InitialSeasonalStageId)
             {

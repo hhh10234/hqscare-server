@@ -178,4 +178,13 @@ public static class InventoryItemErrors
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error ReceiptValueOutOfRange =
         Error.Validation("InventoryItem.ReceiptValueOutOfRange", "Derived stock receipt quantity, price, or cost exceeds supported range or precision.");
+
+    [ErrorMetadata(
+        Description = "Derived tool purchase quantity, price, or amount is out of range.",
+        Conditions = "Derived available quantity, unit price, or storage precision exceeds bounds, or amount preservation fails before mutation.",
+        Distinctions = "Guards against decimal overflow and precision loss before mutating domain state for tool purchases.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error ToolPurchaseValueOutOfRange =
+        Error.Validation("InventoryItem.ToolPurchaseValueOutOfRange", "Derived tool purchase quantity, price, or amount exceeds supported range or precision.");
 }

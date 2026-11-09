@@ -3817,6 +3817,62 @@ public class OpenApiErrorMappingIntegrityTests
                 ]
             }
         },
+        ["InventoryItems_RecordToolPurchase"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InventoryItemsController),
+            ActionMethodName = nameof(InventoryItemsController.RecordToolPurchaseAsync),
+            OperationId = "InventoryItems_RecordToolPurchase",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("InventoryItem.OrchardId.Required", "validationErrorItem"),
+                    ("InventoryItem.Id.Required", "validationErrorItem"),
+                    ("InventoryItem.RowVersion.Required", "validationErrorItem"),
+                    ("InventoryItem.RowVersion.InvalidFormat", "validationErrorItem"),
+                    ("InventoryItem.PurchasedAt.Required", "validationErrorItem"),
+                    ("InventoryItem.PurchasedAt.OutOfRange", "validationErrorItem"),
+                    ("InventoryItem.Quantity.Required", "validationErrorItem"),
+                    ("InventoryItem.Quantity.OutOfRange", "validationErrorItem"),
+                    ("InventoryItem.Amount.Required", "validationErrorItem"),
+                    ("InventoryItem.Amount.OutOfRange", "validationErrorItem"),
+                    ("InventoryItem.Note.TooLong", "validationErrorItem"),
+                    ("InventoryItem.InvalidItemType", "errorCode"),
+                    ("InventoryItem.InvalidToolQuantity", "errorCode"),
+                    ("InventoryItem.InvalidToolPrice", "errorCode"),
+                    ("InventoryItem.ToolPurchaseValueOutOfRange", "errorCode")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode"),
+                    ("InventoryItem.NotFound", "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    ("InventoryItem.ItemRetired", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ]
+            }
+        },
     };
 
     [Test]
@@ -3834,7 +3890,7 @@ public class OpenApiErrorMappingIntegrityTests
     {
         var registry = OpenApiErrorMappingRegistry.Instance;
 
-        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(93), "The reviewed oracle must contain exactly 83 operations.");
+        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(94), "The reviewed oracle must contain exactly 83 operations.");
         Assert.That(registry.Mappings, Has.Count.EqualTo(_authoritativeExpectedErrorMatrix.Count),
             "Registry operation count must match the reviewed oracle.");
 
@@ -3898,7 +3954,7 @@ public class OpenApiErrorMappingIntegrityTests
             .Where(x => x.Value.HasRequestBody)
             .ToList();
 
-        Assert.That(bodyOps, Has.Count.EqualTo(46), "Exactly 46 operations must have a request body.");
+        Assert.That(bodyOps, Has.Count.EqualTo(47), "Exactly 47 operations must have a request body.");
 
         foreach (var (opId, spec) in bodyOps)
         {

@@ -67,6 +67,7 @@ public class OpenApiContractIntegrationTests
         ["put /api/orchards/{orchardId}/inventory-items/{itemId}"] = "InventoryItems_UpdateItem",
         ["put /api/orchards/{orchardId}/inventory-items/{itemId}/status"] = "InventoryItems_UpdateItemStatus",
         ["post /api/orchards/{orchardId}/inventory-items/{itemId}/receipts"] = "InventoryItems_RecordMaterialReceipt",
+        ["post /api/orchards/{orchardId}/inventory-items/{itemId}/tool-purchases"] = "InventoryItems_RecordToolPurchase",
         ["get /api/units"] = "Units_GetPaged",
         ["get /api/units/{id}"] = "Units_GetById",
         ["post /api/units"] = "Units_Create",

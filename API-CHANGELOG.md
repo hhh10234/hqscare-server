@@ -14,6 +14,26 @@
 
 ## [Chưa phát hành]
 
+### 2026-11-09 — UC-070 Record Tool Purchase: ghi nhận mua công cụ thực tế của vườn
+
+> Endpoint này **chưa có trên `develop`** (cùng nhánh `feat/uc067-shared-input-product-catalog` với UC-067/068/069).
+
+- ➕ **ADDED** 1 endpoint mới (FE-05 Inventory & Cost; bảng `InventoryItems`, `InventoryMovements` và `ChangeHistories` đã có, không đổi schema). Chỉ cho `OrchardOwner`, và chỉ trên **vườn của chính mình**: vườn của người khác hoặc không tồn tại → 404 `MemberOrchard.NotFound` (không phân biệt hai trường hợp); mặt hàng không tồn tại hoặc không thuộc vườn → 404 `InventoryItem.NotFound`.
+
+  | Method + route | operationId | Thành công |
+  | --- | --- | --- |
+  | `POST /api/orchards/{orchardId}/inventory-items/{itemId}/tool-purchases` | `InventoryItems_RecordToolPurchase` | 200, body rỗng |
+
+  - Thành công trả 200 body rỗng; FE tải lại thông tin mặt hàng qua endpoint GET UC-068 để nhận `availableQuantity` và `rowVersion` mới.
+  - Request body `RecordToolPurchaseRequest`: `{ purchasedAt, quantity, amount, note?, rowVersion }`. `purchasedAt` (ISO 8601 offset, bắt buộc, không được ở tương lai và không nhận `DateTimeOffset.MinValue`, chuẩn hoá UTC khi lưu `InventoryMovement.MovementDate`; cho phép ghi lùi ngày nhưng không hồi tố), `quantity` (số nguyên dương, bắt buộc trong miền 1..Int32.MaxValue), `amount` (tổng tiền chi tiêu, bắt buộc trong miền 0..9999999999999999.99, tối đa 2 chữ số thập phân có nghĩa, cho phép giá trị 0), `note` (tuỳ chọn, tối đa 500 ký tự), `rowVersion` (base64 string, bắt buộc đúng 8 byte token). Không nhận trường actor, route IDs, đơn giá, hệ số quy đổi, các pool tồn kho hoặc nguồn hàng từ body (nguồn hàng được server cố định là `PrivatePurchase`, `sourceReferenceId: null`).
+  - Chỉ áp dụng cho công cụ (`ReusableTool`); vật tư tiêu hao (`ConsumableMaterial`) trả 400 `InventoryItem.InvalidItemType`. Mặt hàng đã ngưng dùng (`Retired`) trả 409 `InventoryItem.ItemRetired` (phải kích hoạt lại qua UC-068 trước khi ghi nhận mua).
+  - Thuật toán số học và bảo toàn tổng tiền: tổng chi tiêu `amount` là giá trị có thẩm quyền (authoritative canonical total). Hệ thống chia `amount / quantity` với toàn bộ độ chính xác decimal (`rawUnitPrice`) để kiểm tra `decimal.Round(quantity * rawUnitPrice, 2, ToEven) == amount` trước khi ghi nhận. Đơn giá lưu trong `InventoryMovement.UnitPrice` theo thang decimal(18,4) của cơ sở dữ liệu chỉ mang tính chất tham khảo/thông tin; không bao giờ tính lại tổng tiền từ đơn giá đã làm tròn này. Vi phạm miền giá trị lưu trữ hoặc kiểm tra bảo toàn số học trả 400 `InventoryItem.ToolPurchaseValueOutOfRange`.
+  - Nghiệp vụ kho và chi phí: chỉ tăng duy nhất pool `availableQuantity`; không thay đổi `onHandQuantity`, `weightedAverageCost` (WAC), hay 4 pool công cụ còn lại (`reservedQuantity`, `damagedQuantity`, `lostQuantity`, `retiredQuantity`). Không tạo `OperationalExpense`, khấu hao, hay chi phí công việc.
+  - Lưu nguyên tử (atomic): cập nhật `availableQuantity` của `InventoryItem`, thêm 1 bản ghi `InventoryMovements` (MovementType `ToolPurchase`), và ghi `ChangeHistory` (kèm IP client trên cột riêng) trong cùng một transaction. Concurrency conflict hoặc replay cùng `rowVersion` trả 409 `Common.ConcurrencyConflict`.
+  - **Lỗi** (ProblemDetails): 400 `Common.ValidationFailed` với `validationErrors[].code` ∈ `InventoryItem.OrchardId.Required`, `InventoryItem.Id.Required`, `InventoryItem.RowVersion.Required|InvalidFormat`, `InventoryItem.PurchasedAt.Required|OutOfRange`, `InventoryItem.Quantity.Required|OutOfRange`, `InventoryItem.Amount.Required|OutOfRange`, `InventoryItem.Note.TooLong`; 400 `InventoryItem.InvalidItemType`, `InventoryItem.InvalidToolQuantity`, `InventoryItem.InvalidToolPrice`, `InventoryItem.ToolPurchaseValueOutOfRange`; 401 `Auth.Unauthorized`; 403 `Auth.Forbidden` (role khác `OrchardOwner`); 404 `MemberOrchard.NotFound`, `InventoryItem.NotFound`; 409 `Common.ConcurrencyConflict`, `InventoryItem.ItemRetired`; 415 `Common.UnsupportedMediaType`.
+- ➕ **ADDED — mã lỗi:** 1 mã nghiệp vụ `InventoryItem.ToolPurchaseValueOutOfRange` và 6 mã validation `InventoryItem.PurchasedAt.Required`, `InventoryItem.PurchasedAt.OutOfRange`, `InventoryItem.Quantity.Required`, `InventoryItem.Quantity.OutOfRange`, `InventoryItem.Amount.Required`, `InventoryItem.Amount.OutOfRange` (tổng catalog 625 mã: Domain 341, Application 274, Api 10).
+- **FE:** chạy `npm run api:sync` sau khi hợp đồng được bàn giao; thêm bản dịch cho các mã lỗi mới.
+
 ### 2026-11-09 — Hòa giải hợp đồng Inventory khi merge develop vào feature branch (UC-068 / UC-069 / Issue #38)
 
 - 🔧 **CHANGED / HARMONIZED — Inventory API Contract:**

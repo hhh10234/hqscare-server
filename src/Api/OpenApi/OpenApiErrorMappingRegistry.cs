@@ -778,6 +778,58 @@ public sealed class OpenApiErrorMappingRegistry
                     ErrorPayloadLocation.ErrorCode, "The inventory item is retired; reactivate it before recording receipts.");
             });
 
+        ForAction<InventoryItemsController>(
+            nameof(InventoryItemsController.RecordToolPurchaseAsync),
+            expectedOperationId: "InventoryItems_RecordToolPurchase",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    InventoryItemValidationCodes.OrchardIdRequired,
+                    InventoryItemValidationCodes.IdRequired,
+                    InventoryItemValidationCodes.RowVersionRequired,
+                    InventoryItemValidationCodes.RowVersionInvalidFormat,
+                    InventoryItemValidationCodes.PurchasedAtRequired,
+                    InventoryItemValidationCodes.PurchasedAtOutOfRange,
+                    InventoryItemValidationCodes.QuantityRequired,
+                    InventoryItemValidationCodes.QuantityOutOfRange,
+                    InventoryItemValidationCodes.AmountRequired,
+                    InventoryItemValidationCodes.AmountOutOfRange,
+                    InventoryItemValidationCodes.NoteTooLong);
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest, InventoryItemErrors.InvalidItemType.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Only reusable tools can record tool purchases.");
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest, InventoryItemErrors.InvalidToolQuantity.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Tool transaction quantity must be a positive integer.");
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest, InventoryItemErrors.InvalidToolPrice.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Tool purchase unit price is mandatory and must be non-negative.");
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest, InventoryItemErrors.ToolPurchaseValueOutOfRange.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Derived tool purchase quantity, price, or amount exceeds supported range or precision.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound, MemberOrchardErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The member orchard was not found or does not belong to the authenticated owner.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound, InventoryItemErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode, "The inventory item was not found or does not belong to the orchard.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, InventoryItemErrors.ItemRetired.Code,
+                    ErrorPayloadLocation.ErrorCode, "The inventory item is retired; reactivate it before recording tool purchases.");
+            });
+
         ForAction<MemberOrchardsController>(
             nameof(MemberOrchardsController.GetMemberOrchardByIdAsync),
             expectedOperationId: "MemberOrchards_GetMemberOrchardById",

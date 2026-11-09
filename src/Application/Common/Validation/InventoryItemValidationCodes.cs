@@ -181,4 +181,40 @@ public static class InventoryItemValidationCodes
         Conditions = "Trimmed note exceeds 500 characters.",
         Distinctions = "Note is optional; whitespace is permitted.")]
     public const string NoteTooLong = "InventoryItem.Note.TooLong";
+
+    [ValidationCodeMetadata(
+        Description = "Purchase timestamp is required.",
+        Conditions = "purchasedAt is missing or null.",
+        Distinctions = "Must be a valid timestamp in UTC; cannot be in the future.")]
+    public const string PurchasedAtRequired = "InventoryItem.PurchasedAt.Required";
+
+    [ValidationCodeMetadata(
+        Description = "Purchase timestamp is out of range.",
+        Conditions = "purchasedAt is DateTimeOffset.MinValue in UTC or later than current system time.",
+        Distinctions = "Historical purchases are permitted; future timestamps are rejected.")]
+    public const string PurchasedAtOutOfRange = "InventoryItem.PurchasedAt.OutOfRange";
+
+    [ValidationCodeMetadata(
+        Description = "Quantity is required.",
+        Conditions = "quantity is missing or null.",
+        Distinctions = "Quantity must be a positive integer.")]
+    public const string QuantityRequired = "InventoryItem.Quantity.Required";
+
+    [ValidationCodeMetadata(
+        Description = "Quantity is out of range.",
+        Conditions = "quantity is not greater than zero or exceeds Int32.MaxValue.",
+        Distinctions = "Must be a positive integer within 1 to 2147483647.")]
+    public const string QuantityOutOfRange = "InventoryItem.Quantity.OutOfRange";
+
+    [ValidationCodeMetadata(
+        Description = "Amount is required.",
+        Conditions = "amount is missing or null.",
+        Distinctions = "Amount is mandatory; zero is permitted.")]
+    public const string AmountRequired = "InventoryItem.Amount.Required";
+
+    [ValidationCodeMetadata(
+        Description = "Amount is out of range.",
+        Conditions = "amount is negative, exceeds 9999999999999999.99, or has more than two decimal places.",
+        Distinctions = "Must be non-negative with up to two decimal places within decimal(18,2) bounds.")]
+    public const string AmountOutOfRange = "InventoryItem.Amount.OutOfRange";
 }

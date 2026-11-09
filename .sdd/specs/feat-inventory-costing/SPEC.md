@@ -1,6 +1,6 @@
 # SPEC — Kho Vật Tư & Quản Lý Chi Phí Vận Hành (Inventory & Operational Expenses - feat-inventory-costing)
 
-> Version: 1.2.0 (APPROVED) | Owner: Backend Team | Ngày: 2026-11-09 (§11 — API UC-069 Record Material Stock Receipt)
+> Version: 1.3.0 (APPROVED) | Owner: Backend Team | Ngày: 2026-11-09 (§12 — API UC-070 Record Tool Purchase)
 > Status: APPROVED — Đặc tả kỹ thuật chính thức cho phân hệ Kho vật tư và Chi phí vận hành trực tiếp (Đợt 3 / Batch 3) đã được Navigator và Người dùng phê duyệt nghiệm thu (`BE-domain-batch3-decision-sync-acceptance-2026-10-23.md`).
 
 ## Lịch sử sửa đổi
@@ -10,10 +10,11 @@
 | 1.0.0 | 2026-10-23 | Backend Team | Navigator và Người dùng phê duyệt nghiệm thu (`BE-domain-batch3-decision-sync-acceptance-2026-10-23.md`): Domain & Persistence Đợt 3 cho `InventoryItem`, `InventoryMovement`, `OperationalExpense`; quyết định Q4, Q5. |
 | 1.1.0 | 2026-11-06 | Người phụ trách UC-068 (duong0701) | Người phụ trách duyệt plan `2026-11-06-uc068-orchard-inventory-items` và quyết định thiết kế ngày 2026-11-06: triển khai UC-068 Manage Orchard Inventory Items ở tầng Application/API. Bổ sung **Mục 10**; cập nhật ghi chú đầu Mục 8. Không sửa Domain/Persistence đã duyệt ngoài 2 method `InventoryItem` (§10.2), không migration, không thêm NuGet. |
 | 1.2.0 | 2026-11-09 | Codex (plan/đặc tả/review), Gemini (code/test) | Người dùng duyệt D1–D6 của plan `2026-11-08-uc069-material-stock-receipt` ngày 2026-11-08 và yêu cầu cập nhật SPEC sau khi hoàn thiện. Bổ sung **Mục 11**, mở API/CQRS UC-069 theo quyết định đã duyệt; không đổi thuật toán Domain, persistence, package hoặc chức năng khác. Backend đã kiểm chứng, chờ review triển khai; trạng thái APPROVED ghi nhận thiết kế đã được người dùng duyệt, không thay việc nghiệm thu code. |
+| 1.3.0 | 2026-11-09 | Codex (soạn SPEC/review), Gemini (triển khai/test) | Người dùng duyệt D1–D6 và dự thảo §12 của plan UC-070 bằng phản hồi "duyệt" ngày 2026-11-09. Bổ sung API mua công cụ và giải thích rounding tổng tiền riêng ToolPurchase, giữ Domain/persistence/contract cũ. Cập nhật trước code; chưa nghiệm thu implementation. |
 
 ---
 
-> ℹ️ **Phạm vi tài liệu:** Đây là bản đặc tả kỹ thuật cấp phân hệ (SPEC) chính thức cho phạm vi **Domain & Persistence** của 3 thực thể: `InventoryItem` (Aggregate Root), `InventoryMovement` (Child Entity) và `OperationalExpense` (Aggregate Root). Các phần về API Endpoints, MediatR CQRS, DTOs, Mapping và điều phối quy trình công việc ngoài vườn (Task Orchestration / CareTasks) được hoãn (deferred) cho các feature spec độc lập tiếp theo, ngoại trừ phạm vi API/CQRS đã được duyệt tại §10–11. Các quyết định kỹ thuật Q4 (thuật toán WAC prospective) và Q5 (phân tầng Amount, loại bỏ ExpenseDate <= today) đã được Người dùng và Navigator phê duyệt chính thức ngày 2026-10-23.
+> ℹ️ **Phạm vi tài liệu:** Đây là bản đặc tả kỹ thuật cấp phân hệ (SPEC) chính thức cho phạm vi **Domain & Persistence** của 3 thực thể: `InventoryItem` (Aggregate Root), `InventoryMovement` (Child Entity) và `OperationalExpense` (Aggregate Root). Các phần về API Endpoints, MediatR CQRS, DTOs, Mapping và điều phối quy trình công việc ngoài vườn (Task Orchestration / CareTasks) được hoãn (deferred) cho các feature spec độc lập tiếp theo, ngoại trừ phạm vi API/CQRS đã được duyệt tại §10–12. Các quyết định kỹ thuật Q4 (thuật toán WAC prospective) và Q5 (phân tầng Amount, loại bỏ ExpenseDate <= today) đã được Người dùng và Navigator phê duyệt chính thức ngày 2026-10-23.
 
 ---
 
@@ -526,6 +527,37 @@ Mọi lỗi theo ProblemDetails. Chi tiết đầy đủ ở `API-CHANGELOG.md` 
 Evidence thật và các lần thất bại được lưu trong plan UC-069 và `.sdd/evidence/2026-11-08-uc069-material-stock-receipt/`. Hai lượt full suite liên tiếp `08-test-all-first.txt`, `08-test-all-second.txt` cùng đạt 2.718 pass, 0 fail, 0 skip (Domain 508, Application 1.044, Architecture 237, API Integration 929). Build `07-build.txt` đạt 0 warning/error. Audit `07-review-audit.txt` đo coverage Application UC-069 188/195 dòng (96,41%) và xác nhận 76 operation, 151 schema cũ không đổi; kiểm tra định dạng/file lượt 08 đạt.
 
 **Việc riêng chưa sửa:** projection `availableQuantity` vật tư của UC-068 đang lấy pool dụng cụ. Người dùng chọn tách việc này ngày 2026-11-08; theo dõi tại `.sdd/plans/2026-11-08-uc068-material-availability-followup.md`. UC-069 không sửa projection đó; chưa coi giá trị khả dụng của DTO UC-068 là đã được khắc phục. Frontend UC-069 và UC-070…077 tiếp tục ngoài phạm vi task backend này.
+
+---
+
+## 12. Bổ sung tầng Application/API — UC-070 Record Tool Purchase (v1.3.0, 2026-11-09)
+
+> Người dùng duyệt D1–D6 và dự thảo §12 trong plan `.sdd/plans/2026-11-09-uc070-tool-purchase.md` bằng phản hồi "duyệt" ngày 2026-11-09. Codex soạn SPEC trước Gemini code; APPROVED là thiết kế đã duyệt, không là nghiệm thu implementation.
+
+**12.1 Actor và dữ liệu riêng.** THE API SHALL yêu cầu JWT và role OrchardOwner. THE actor SHALL lấy duy nhất từ ICurrentUser. THE handler SHALL kiểm OwnerId trước item. Vườn không tồn tại hoặc không thuộc actor trả 404 MemberOrchard.NotFound; item không tồn tại hoặc khác vườn trả 404 InventoryItem.NotFound. Anonymous trả 401, role khác trả 403. Dữ liệu chi phí mua SHALL không được mở cho cooperative hoặc worker.
+
+**12.2 Contract.** THE API SHALL mở duy nhất POST `/api/orchards/{orchardId}/inventory-items/{itemId}/tool-purchases`, operationId InventoryItems_RecordToolPurchase, trả 200 rỗng. Body purchasedAt/quantity/amount/rowVersion bắt buộc và note tùy chọn theo D2. Request application/json, lỗi application/problem+json; success không có message/Location. Client SHALL reload GET UC-068 để lấy token/pool mới. Các endpoint/DTO trước đó SHALL không đổi.
+
+**12.3 Validation và tiền.** Quantity SHALL là integer trong 1..2147483647; amount SHALL không âm, nằm trong decimal(18,2), tối đa 2 chữ số thập phân có nghĩa. Giá 0 hợp lệ; thiếu/null không bằng 0. PurchasedAt SHALL lớn hơn UTC minimum và không lớn hơn injected clock, nhận offset rồi lưu UTC. Note sau trim tối đa 500 ký tự, whitespace thành null; rowVersion decode đúng 8 byte; IDs khác rỗng. Numeric guard SHALL kiểm miền và bảo toàn amount trước mutate theo D3. RawUnitPrice=amount/quantity SHALL không bị round trước khi gọi RecordToolPurchase. Round(quantity×rawUnitPrice,2,ToEven) SHALL bằng amount. Persisted UnitPrice có scale 4 theo persistence hiện hữu; Amount là tổng tiền chính xác, không tính lại bằng giá đã round. §12 cụ thể hóa đẳng thức §5.2 ở ranh giới rounding riêng ToolPurchase, không đổi receipt/WAC.
+
+**12.4 State và movement.** THE handler SHALL chỉ nhận ReusableTool Active; vật tư trả 400 InvalidItemType, item Retired trả 409 ItemRetired. Vườn hoặc đơn vị tham chiếu inactive SHALL không chặn mua. WHEN thành công, THE aggregate SHALL tăng Available bằng quantity, tạo đúng một ToolPurchase với source PrivatePurchase/reference null, MovementDate UTC, amount theo §12.3. OnHand/WAC/Reserved/Damaged/Lost/Retired, lịch sử và chi phí task/expense SHALL giữ nguyên. Không khấu hao, OperationalExpense hoặc tool usage cost. Backdate SHALL không hồi tố.
+
+**12.5 Concurrency/audit.** THE API SHALL yêu cầu rowVersion 8 byte; stale/replay cùng version/race khi lưu trả 409 Common.ConcurrencyConflict. SHALL không tự retry hoặc bổ sung idempotency store. THE handler SHALL ghi audit theo D5, IP chỉ trong ClientIp với retention hiện hữu, actor JWT và server time. THE UoW SHALL commit item/movement/history nguyên tử; thất bại SHALL không để lại stock/movement/audit một phần.
+
+**12.6 Error matrix.** Lỗi 400 Common.ValidationFailed dùng lại OrchardId.Required, Id.Required, RowVersion.Required|InvalidFormat và Note.TooLong của InventoryItem. Thêm sáu mã InventoryItem.PurchasedAt.Required|OutOfRange, InventoryItem.Quantity.Required|OutOfRange, InventoryItem.Amount.Required|OutOfRange. Binding dùng Common.InvalidJsonFormat/Common.InvalidInputType theo pipeline. Business 400 gồm InventoryItem.InvalidItemType, InvalidToolQuantity, InvalidToolPrice và ToolPurchaseValueOutOfRange. Các mã còn lại: 401 Auth.Unauthorized; 403 Auth.Forbidden; 404 MemberOrchard.NotFound/InventoryItem.NotFound; 409 Common.ConcurrencyConflict/InventoryItem.ItemRetired; 415 Common.UnsupportedMediaType; unexpected 500 Common.UnexpectedError qua global handler. Mã 3 đoạn từ Application, mã nghiệp vụ từ Domain; không khai mã trực tiếp trong handler.
+
+**12.7 Acceptance.** Tất cả TC70 ở test matrix dưới SHALL có test thích hợp; money/storage/race/rollback dùng SQL thật và fresh context. Business coverage ít nhất 80%, build 0 warning, full solution hai lượt cùng số pass/fail/skip, không thêm skip. Architecture/contract oracle chỉ thêm UC-070, giữ assertions cũ. SPEC approval xác nhận thiết kế, không là nghiệm thu triển khai hoặc deployment.
+
+### 12.8 Chi tiết triển khai đã duyệt
+
+- Trình tự xử lý: validation -> orchard ownership -> item cùng orchard -> rowVersion -> loại/trạng thái -> tiền kiểm số học -> RecordToolPurchase -> ChangeHistory -> UoW. Không nạp toàn bộ movement cũ; repository hiện hữu gán OriginalValue từ token client.
+- Amount nằm trong 0..9999999999999999.99 và tối đa hai chữ số thập phân có nghĩa. RawUnitPrice và giá sẽ lưu ở scale4 nằm trong 0..99999999999999.9999. Available cũ và sau mua nằm trong decimal(18,4), không âm và không mất precision. Tiền kiểm trước mutate; vi phạm dẫn xuất trả400 InventoryItem.ToolPurchaseValueOutOfRange. Không dùng exception để điều khiển lỗi số học dự kiến.
+- Giữ đủ precision khi tính amount/quantity, không làm tròn đơn giá trước khi gọi Domain. Domain Round(quantity×rawUnitPrice,2,ToEven) phải bằng amount. Amount=0 tạo movement giá0/tổng0 và vẫn tăng Available. UnitPrice lưu scale4 có thể không tái tạo được tổng tiền; Amount là nguồn tổng chi chính xác. Không thay thuật toán Domain hoặc mapping SQL.
+- Movement: MovementType ToolPurchase, Quantity từ request, UnitPrice suy ra, Amount chính xác, MovementDate=purchasedAt UTC, SourceType=PrivatePurchase, SourceReferenceId=null, PackageQuantity/FromToolStatus/ToToolStatus/Reason=null; note trim, rỗng thànhnull.
+- Audit: EntityType InventoryItem, Action Update, ChangedFields=AvailableQuantity; OldValues/NewValues chứa Available trước/sau. Snapshot sau thêm ToolPurchaseMovementId, Quantity, Amount, PurchasedAt và SourceType. ChangedBy từ ICurrentUser.Id, ActorType User, ChangedAt từ server TimeProvider. IP chỉ truyền qua named argument clientIp lấy IClientIpProvider.ClientIp, lưu riêng ClientIp; không sao chép IP vào JSON/Reason/Note/log. Giữ normalization/nullable/retention ADR022 hiện hữu, không retrofit UC khác.
+- Replay cùng rowVersion sau thành công trả409; cùng nội dung với version mới vẫn là một lần mua mới. Không bổ sung idempotency key, Redis store, chống trùng hóa đơn hoặc tựretry.
+- Test bắt buộc gồm số học/SQL fresh reload (zero, tổng không chia hết, giá rất nhỏ, biên lưu trữ), DI clock/metadata, ownership/actor, bảo toàn pool/WAC/expense, stale/replay, barrier buộc hai request cùng đọc trước lưu, fault SQL sauwrite trướccommit và freshcontext chứng minh rollback cả item/movement/audit. Ma trận TC70-01..15 của plan là tiêu chí kiểm chứng kèm mục này; chấp nhận skip baseline có sẵn đã xác minh từ develop, không thêm hoặc sửa skip.
+- Không mở endpoint đọc/sửa/xóa phiếu, reports, FE, handover, OperationalExpense, depreciation hoặc cơ chế kế toán. Không package/migration, không đổi contract cũ. Nếu thực nghiệm không bảo toàn tổng tiền hoặc cần đổi Domain/persistence, dừng và trình quyết định mới; không bypass aggregate.
 
 ---
 

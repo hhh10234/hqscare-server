@@ -28,9 +28,9 @@ public class OpenApiErrorCatalogIntegrityTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(catalog, Has.Count.EqualTo(618), "Error catalog must contain exactly 618 unique codes.");
-            Assert.That(domainCount, Is.EqualTo(340), "Domain layer must declare exactly 340 error codes.");
-            Assert.That(appCount, Is.EqualTo(268), "Application layer must declare exactly 268 validation codes.");
+            Assert.That(catalog, Has.Count.EqualTo(625), "Error catalog must contain exactly 625 unique codes.");
+            Assert.That(domainCount, Is.EqualTo(341), "Domain layer must declare exactly 341 error codes.");
+            Assert.That(appCount, Is.EqualTo(274), "Application layer must declare exactly 274 validation codes.");
             Assert.That(apiCount, Is.EqualTo(10), "Api layer must declare exactly 10 error codes.");
         });
     }
@@ -266,6 +266,7 @@ public class OpenApiErrorCatalogIntegrityTests
             "InventoryItem.InvalidTransition",
             "InventoryItem.InvalidToolPrice",
             "InventoryItem.ReceiptValueOutOfRange",
+            "InventoryItem.ToolPurchaseValueOutOfRange",
             OperationalExpenseErrors.NotFoundCode,
             "OperationalExpense.InvalidAmount",
             "OperationalExpense.CategoryRequired",
@@ -280,6 +281,37 @@ public class OpenApiErrorCatalogIntegrityTests
                 var entry = catalog[code];
                 Assert.That(entry.Layer, Is.EqualTo("Domain"));
                 Assert.That(entry.DefaultHttpStatus, Is.AnyOf(400, 404, 409));
+                Assert.That(entry.Description, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Conditions, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Distinctions, Is.Not.Null.And.Not.Empty);
+            }
+        });
+    }
+
+    [Test]
+    public void ErrorCatalog_ToolPurchaseValidationCodes_MustBeRegisteredWithExpectedMetadata()
+    {
+        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
+
+        string[] expectedCodes =
+        [
+            InventoryItemValidationCodes.PurchasedAtRequired,
+            InventoryItemValidationCodes.PurchasedAtOutOfRange,
+            InventoryItemValidationCodes.QuantityRequired,
+            InventoryItemValidationCodes.QuantityOutOfRange,
+            InventoryItemValidationCodes.AmountRequired,
+            InventoryItemValidationCodes.AmountOutOfRange
+        ];
+
+        Assert.Multiple(() =>
+        {
+            foreach (var code in expectedCodes)
+            {
+                Assert.That(catalog.ContainsKey(code), Is.True, $"Error catalog must contain validation code '{code}'.");
+                var entry = catalog[code];
+                Assert.That(entry.Layer, Is.EqualTo("Application"));
+                Assert.That(entry.DefaultHttpStatus, Is.EqualTo(400));
+                Assert.That(entry.DefaultLocation, Is.EqualTo("validationErrorItem"));
                 Assert.That(entry.Description, Is.Not.Null.And.Not.Empty);
                 Assert.That(entry.Conditions, Is.Not.Null.And.Not.Empty);
                 Assert.That(entry.Distinctions, Is.Not.Null.And.Not.Empty);

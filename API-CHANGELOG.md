@@ -14,6 +14,25 @@
 
 ## [Chưa phát hành]
 
+### 2026-11-10 — UC-071 Record Stock Adjustment: kiểm kê điều chỉnh tồn kho vật tư
+
+> Endpoint này **chưa có trên `develop`** (cùng nhánh `feat/uc067-shared-input-product-catalog` với UC-067/068/069/070).
+
+- ➕ **ADDED** 1 endpoint mới (FE-05 Inventory & Cost; bảng `InventoryItems`, `InventoryMovements` và `ChangeHistories` đã có, không đổi schema). Chỉ cho `OrchardOwner`, và chỉ trên **vườn của chính mình**: vườn của người khác hoặc không tồn tại → 404 `MemberOrchard.NotFound` (không phân biệt hai trường hợp); mặt hàng không tồn tại hoặc không thuộc vườn → 404 `InventoryItem.NotFound`.
+
+  | Method + route | operationId | Thành công |
+  | --- | --- | --- |
+  | `POST /api/orchards/{orchardId}/inventory-items/{itemId}/adjustments` | `InventoryItems_RecordStockAdjustment` | 200, body rỗng |
+
+  - Thành công trả 200 body rỗng; FE tải lại thông tin mặt hàng qua endpoint GET UC-068 để nhận `onHandQuantity`, `availableQuantity` và `rowVersion` mới.
+  - Request body `RecordStockAdjustmentRequest`: `{ physicalQuantity, reason, note?, rowVersion }`. `physicalQuantity` (số lượng kiểm kê thực tế, bắt buộc trong miền 0..99999999999999.9999, tối đa 4 chữ số thập phân có nghĩa, cho phép giá trị 0), `reason` (chuỗi enum `StockAdjustmentReason` gồm 7 giá trị: `CountDifference`, `Spoilage`, `Damaged`, `Lost`, `UnrecordedPriorUsage`, `DataEntryCorrection`, `Other`), `note` (tuỳ chọn, tối đa 500 ký tự sau trim; bắt buộc không rỗng khi `reason = Other`), `rowVersion` (base64 string, bắt buộc đúng 8 byte token). Không nhận ngày kiểm kê từ request (server dùng giờ hiện tại `TimeProvider.GetUtcNow()`). Không nhận trường actor, route IDs, tồn kho hay đơn giá từ body.
+  - Chỉ áp dụng cho vật tư tiêu hao (`ConsumableMaterial`); công cụ (`ReusableTool`) trả 400 `InventoryItem.InvalidItemType` (kiểm kê công cụ thuộc UC-072). Mặt hàng đã ngưng dùng (`Retired`) trả 409 `InventoryItem.ItemRetired` (phải kích hoạt lại qua UC-068 trước khi điều chỉnh).
+  - Nghiệp vụ kho và giá trị: gán tồn kho `onHandQuantity = physicalQuantity`, ghi đúng 1 bản ghi `InventoryMovements` (MovementType `Adjustment`, SourceType `StockCorrection`, Quantity = delta = physical − OnHand cũ, khác 0 (âm hoặc dương); Reason lưu mã enum, Note trim). Số kiểm kê bằng tồn hiện tại → 400 `InventoryItem.AdjustmentNoChange`, không ghi gì. Nếu delta > 0 và mặt hàng đã có `weightedAverageCost` (WAC), định giá phần chênh lệch tăng: `UnitPrice = WAC`, `Amount = Round(delta * WAC, 2, ToEven)`; ngược lại nếu delta > 0 nhưng WAC null hoặc delta <= 0 thì `UnitPrice` và `Amount` để null. WAC và `reservedQuantity` không đổi trong mọi trường hợp; cho phép tồn kho hoặc khả dụng (`availableQuantity`) âm theo GBR-91 nếu số kiểm kê nhỏ hơn số đang giữ chỗ. Không tạo `OperationalExpense`, chi phí task hay bút toán chi phí.
+  - Lưu nguyên tử (atomic): cập nhật `InventoryItem`, thêm 1 bản ghi `InventoryMovements` và ghi `ChangeHistory` (kèm IP client trên cột riêng `ClientIp`, ADR-022) trong cùng một transaction. Concurrency conflict hoặc replay cùng `rowVersion` trả 409 `Common.ConcurrencyConflict`.
+  - **Lỗi** (ProblemDetails): 400 `Common.ValidationFailed` với `validationErrors[].code` ∈ `InventoryItem.OrchardId.Required`, `InventoryItem.Id.Required`, `InventoryItem.RowVersion.Required|InvalidFormat`, `InventoryItem.PhysicalQuantity.Required|OutOfRange`, `InventoryItem.Reason.Required|InvalidValue`, `InventoryItem.Note.TooLong`, `InventoryItem.Note.RequiredForOtherReason` (`reason` không thuộc enum → 400 `Common.InvalidInputType` (binding) — `InventoryItem.Reason.InvalidValue` chỉ còn cho giá trị số ngoài enum); 400 `InventoryItem.InvalidItemType`, `InventoryItem.AdjustmentValueOutOfRange`, `InventoryItem.AdjustmentNoChange`; 401 `Auth.Unauthorized`; 403 `Auth.Forbidden` (role khác `OrchardOwner`); 404 `MemberOrchard.NotFound`, `InventoryItem.NotFound`; 409 `Common.ConcurrencyConflict`, `InventoryItem.ItemRetired`; 415 `Common.UnsupportedMediaType`.
+- ➕ **ADDED — mã lỗi:** 2 mã nghiệp vụ `InventoryItem.AdjustmentValueOutOfRange`, `InventoryItem.AdjustmentNoChange` và 5 mã validation `InventoryItem.PhysicalQuantity.Required`, `InventoryItem.PhysicalQuantity.OutOfRange`, `InventoryItem.Reason.Required`, `InventoryItem.Reason.InvalidValue`, `InventoryItem.Note.RequiredForOtherReason` (tổng catalog 632 mã: Domain 343, Application 279, Api 10); ➕ **ADDED enum schema:** `StockAdjustmentReason`.
+- **FE:** chạy `npm run api:sync` sau khi hợp đồng được bàn giao; thêm bản dịch cho các mã lỗi mới và nhãn hiển thị cho 7 giá trị của `StockAdjustmentReason`.
+
 ### 2026-11-09 — Sửa `availableQuantity` của vật tư trong GET kho vườn (UC-068) + ClientIp cho audit nhập kho (UC-069)
 
 > Không đổi shape: `openapi.json` giữ nguyên. Cùng nhánh `feat/uc067-shared-input-product-catalog`.

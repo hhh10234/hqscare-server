@@ -3,6 +3,7 @@ using HQSCare.Application.Features.InventoryItems.Commands.CreateInventoryItem;
 using HQSCare.Application.Features.InventoryItems.Commands.CreateLocalMaterial;
 using HQSCare.Application.Features.InventoryItems.Commands.CreateLocalTool;
 using HQSCare.Application.Features.InventoryItems.Commands.RecordMaterialStockReceipt;
+using HQSCare.Application.Features.InventoryItems.Commands.RecordStockAdjustment;
 using HQSCare.Application.Features.InventoryItems.Commands.RecordToolPurchase;
 using HQSCare.Application.Features.InventoryItems.Commands.UpdateInventoryItem;
 using HQSCare.Application.Features.InventoryItems.Commands.UpdateInventoryItemStatus;
@@ -199,6 +200,25 @@ public sealed class InventoryItemsController : ApiControllerBase
         var command = new RecordToolPurchaseCommand(
             orchardId, itemId, request.PurchasedAt, request.Quantity, request.Amount,
             request.Note, request.RowVersion);
+        return HandleResult(await Sender.Send(command, ct));
+    }
+
+    [HttpPost("{itemId:guid}/adjustments", Name = "InventoryItems_RecordStockAdjustment")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status415UnsupportedMediaType)]
+    public async Task<IActionResult> RecordStockAdjustmentAsync(
+        [FromRoute] Guid orchardId,
+        [FromRoute] Guid itemId,
+        [FromBody] RecordStockAdjustmentRequest request,
+        CancellationToken ct)
+    {
+        var command = new RecordStockAdjustmentCommand(
+            orchardId, itemId, request.PhysicalQuantity, request.Reason, request.Note, request.RowVersion);
         return HandleResult(await Sender.Send(command, ct));
     }
 }

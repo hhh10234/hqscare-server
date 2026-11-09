@@ -3873,6 +3873,60 @@ public class OpenApiErrorMappingIntegrityTests
                 ]
             }
         },
+        ["InventoryItems_RecordStockAdjustment"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InventoryItemsController),
+            ActionMethodName = nameof(InventoryItemsController.RecordStockAdjustmentAsync),
+            OperationId = "InventoryItems_RecordStockAdjustment",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("InventoryItem.OrchardId.Required", "validationErrorItem"),
+                    ("InventoryItem.Id.Required", "validationErrorItem"),
+                    ("InventoryItem.RowVersion.Required", "validationErrorItem"),
+                    ("InventoryItem.RowVersion.InvalidFormat", "validationErrorItem"),
+                    ("InventoryItem.PhysicalQuantity.Required", "validationErrorItem"),
+                    ("InventoryItem.PhysicalQuantity.OutOfRange", "validationErrorItem"),
+                    ("InventoryItem.Reason.Required", "validationErrorItem"),
+                    ("InventoryItem.Reason.InvalidValue", "validationErrorItem"),
+                    ("InventoryItem.Note.TooLong", "validationErrorItem"),
+                    ("InventoryItem.Note.RequiredForOtherReason", "validationErrorItem"),
+                    ("InventoryItem.InvalidItemType", "errorCode"),
+                    ("InventoryItem.AdjustmentValueOutOfRange", "errorCode"),
+                    ("InventoryItem.AdjustmentNoChange", "errorCode")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode"),
+                    ("InventoryItem.NotFound", "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    ("InventoryItem.ItemRetired", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ]
+            }
+        },
     };
 
     [Test]
@@ -3890,7 +3944,7 @@ public class OpenApiErrorMappingIntegrityTests
     {
         var registry = OpenApiErrorMappingRegistry.Instance;
 
-        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(94), "The reviewed oracle must contain exactly 83 operations.");
+        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(95), "The reviewed oracle must contain exactly 95 operations.");
         Assert.That(registry.Mappings, Has.Count.EqualTo(_authoritativeExpectedErrorMatrix.Count),
             "Registry operation count must match the reviewed oracle.");
 
@@ -3954,7 +4008,7 @@ public class OpenApiErrorMappingIntegrityTests
             .Where(x => x.Value.HasRequestBody)
             .ToList();
 
-        Assert.That(bodyOps, Has.Count.EqualTo(47), "Exactly 47 operations must have a request body.");
+        Assert.That(bodyOps, Has.Count.EqualTo(48), "Exactly 48 operations must have a request body.");
 
         foreach (var (opId, spec) in bodyOps)
         {

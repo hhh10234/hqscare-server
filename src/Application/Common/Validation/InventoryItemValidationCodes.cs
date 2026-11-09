@@ -217,4 +217,34 @@ public static class InventoryItemValidationCodes
         Conditions = "amount is negative, exceeds 9999999999999999.99, or has more than two decimal places.",
         Distinctions = "Must be non-negative with up to two decimal places within decimal(18,2) bounds.")]
     public const string AmountOutOfRange = "InventoryItem.Amount.OutOfRange";
+
+    [ValidationCodeMetadata(
+        Description = "Physical quantity is required.",
+        Conditions = "physicalQuantity is missing or null.",
+        Distinctions = "Zero is a valid count.")]
+    public const string PhysicalQuantityRequired = "InventoryItem.PhysicalQuantity.Required";
+
+    [ValidationCodeMetadata(
+        Description = "Physical quantity is out of range.",
+        Conditions = "physicalQuantity is negative, exceeds 99999999999999.9999, or has more than four decimal places.",
+        Distinctions = "Must be within decimal(18,4) bounds; trailing zeros are permitted.")]
+    public const string PhysicalQuantityOutOfRange = "InventoryItem.PhysicalQuantity.OutOfRange";
+
+    [ValidationCodeMetadata(
+        Description = "Adjustment reason is required.",
+        Conditions = "reason is missing or null.",
+        Distinctions = "Every stock adjustment must have a reason.")]
+    public const string ReasonRequired = "InventoryItem.Reason.Required";
+
+    [ValidationCodeMetadata(
+        Description = "Adjustment reason is not a supported value.",
+        Conditions = "reason is not a defined StockAdjustmentReason value.",
+        Distinctions = "Allowed: CountDifference, Spoilage, Damaged, Lost, UnrecordedPriorUsage, DataEntryCorrection, Other.")]
+    public const string ReasonInvalidValue = "InventoryItem.Reason.InvalidValue";
+
+    [ValidationCodeMetadata(
+        Description = "Note is required when the adjustment reason is Other.",
+        Conditions = "reason is Other and note is missing, empty, or whitespace.",
+        Distinctions = "Other reasons must be explained; other reasons accept an optional note.")]
+    public const string NoteRequiredForOtherReason = "InventoryItem.Note.RequiredForOtherReason";
 }

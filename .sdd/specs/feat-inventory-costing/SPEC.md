@@ -1,6 +1,6 @@
 # SPEC — Kho Vật Tư & Quản Lý Chi Phí Vận Hành (Inventory & Operational Expenses - feat-inventory-costing)
 
-> Version: 1.3.0 (APPROVED) | Owner: Backend Team | Ngày: 2026-11-09 (§12 — API UC-070 Record Tool Purchase)
+> Version: 1.4.0 (APPROVED) | Owner: Backend Team | Ngày: 2026-11-10 (§13 — API UC-071 Record Stock Adjustment)
 > Status: APPROVED — Đặc tả kỹ thuật chính thức cho phân hệ Kho vật tư và Chi phí vận hành trực tiếp (Đợt 3 / Batch 3) đã được Navigator và Người dùng phê duyệt nghiệm thu (`BE-domain-batch3-decision-sync-acceptance-2026-10-23.md`).
 
 ## Lịch sử sửa đổi
@@ -11,10 +11,11 @@
 | 1.1.0 | 2026-11-06 | Người phụ trách UC-068 (duong0701) | Người phụ trách duyệt plan `2026-11-06-uc068-orchard-inventory-items` và quyết định thiết kế ngày 2026-11-06: triển khai UC-068 Manage Orchard Inventory Items ở tầng Application/API. Bổ sung **Mục 10**; cập nhật ghi chú đầu Mục 8. Không sửa Domain/Persistence đã duyệt ngoài 2 method `InventoryItem` (§10.2), không migration, không thêm NuGet. |
 | 1.2.0 | 2026-11-09 | Codex (plan/đặc tả/review), Gemini (code/test) | Người dùng duyệt D1–D6 của plan `2026-11-08-uc069-material-stock-receipt` ngày 2026-11-08 và yêu cầu cập nhật SPEC sau khi hoàn thiện. Bổ sung **Mục 11**, mở API/CQRS UC-069 theo quyết định đã duyệt; không đổi thuật toán Domain, persistence, package hoặc chức năng khác. Backend đã kiểm chứng, chờ review triển khai; trạng thái APPROVED ghi nhận thiết kế đã được người dùng duyệt, không thay việc nghiệm thu code. |
 | 1.3.0 | 2026-11-09 | Codex (soạn SPEC/review), Gemini (triển khai/test) | Người dùng duyệt D1–D6 và dự thảo §12 của plan UC-070 bằng phản hồi "duyệt" ngày 2026-11-09. Bổ sung API mua công cụ và giải thích rounding tổng tiền riêng ToolPurchase, giữ Domain/persistence/contract cũ. Cập nhật trước code; chưa nghiệm thu implementation. |
+| 1.4.0 | 2026-11-10 | Claude (soạn SPEC/review), Gemini (triển khai/test) | Người dùng chốt D1–D11 của plan `2026-11-10-uc071-stock-adjustment` bằng phản hồi "bắt đầu" ngày 2026-11-10. Bổ sung **Mục 13**: API kiểm kê điều chỉnh tồn kho vật tư, danh mục lý do theo GBR-95, chặn item `Retired` (phê duyệt tường minh theo ghi chú ranh giới §6.1). Cùng ngày, sau khi test SQL ở G04 phát hiện delta = 0 không đổi `rowVersion`, người dùng chọn từ chối delta = 0 (`InventoryItem.AdjustmentNoChange`) thay cho D3 ban đầu. Không đổi Domain `AdjustStock`, persistence hay contract cũ. Cập nhật trước code; chưa nghiệm thu implementation. |
 
 ---
 
-> ℹ️ **Phạm vi tài liệu:** Đây là bản đặc tả kỹ thuật cấp phân hệ (SPEC) chính thức cho phạm vi **Domain & Persistence** của 3 thực thể: `InventoryItem` (Aggregate Root), `InventoryMovement` (Child Entity) và `OperationalExpense` (Aggregate Root). Các phần về API Endpoints, MediatR CQRS, DTOs, Mapping và điều phối quy trình công việc ngoài vườn (Task Orchestration / CareTasks) được hoãn (deferred) cho các feature spec độc lập tiếp theo, ngoại trừ phạm vi API/CQRS đã được duyệt tại §10–12. Các quyết định kỹ thuật Q4 (thuật toán WAC prospective) và Q5 (phân tầng Amount, loại bỏ ExpenseDate <= today) đã được Người dùng và Navigator phê duyệt chính thức ngày 2026-10-23.
+> ℹ️ **Phạm vi tài liệu:** Đây là bản đặc tả kỹ thuật cấp phân hệ (SPEC) chính thức cho phạm vi **Domain & Persistence** của 3 thực thể: `InventoryItem` (Aggregate Root), `InventoryMovement` (Child Entity) và `OperationalExpense` (Aggregate Root). Các phần về API Endpoints, MediatR CQRS, DTOs, Mapping và điều phối quy trình công việc ngoài vườn (Task Orchestration / CareTasks) được hoãn (deferred) cho các feature spec độc lập tiếp theo, ngoại trừ phạm vi API/CQRS đã được duyệt tại §10–13. Các quyết định kỹ thuật Q4 (thuật toán WAC prospective) và Q5 (phân tầng Amount, loại bỏ ExpenseDate <= today) đã được Người dùng và Navigator phê duyệt chính thức ngày 2026-10-23.
 
 ---
 
@@ -332,7 +333,7 @@
 ## 8. Ngoài phạm vi (Out of Scope)
 
 > **Cập nhật 2026-11-09 (v1.2.0):** API/CQRS của **UC-068 Manage Orchard Inventory Items** và **UC-069 Record Material Stock Receipt** đã triển khai — xem **Mục 10–11**. Hai gạch đầu dòng
-> "KHÔNG xây dựng API Endpoints" và "KHÔNG tạo MediatR Commands/Queries, DTOs" dưới đây **vẫn áp dụng cho UC-070…UC-077**. Các mục API là phần mở rộng được duyệt sau phạm vi Domain/Persistence ban đầu.
+> "KHÔNG xây dựng API Endpoints" và "KHÔNG tạo MediatR Commands/Queries, DTOs" dưới đây **vẫn áp dụng cho UC-072…UC-077** (UC-070 mở ở Mục 12 v1.3.0, UC-071 mở ở Mục 13 v1.4.0). Các mục API là phần mở rộng được duyệt sau phạm vi Domain/Persistence ban đầu.
 
 - **KHÔNG xây dựng API Endpoints / REST Routes** (`/api/inventory`, `/api/expenses`) trong Đợt 3 — Lý do: Phạm vi Đợt 3 chỉ tập trung vào Domain & Persistence schema; API/CQRS sẽ được mở qua feature SPEC độc lập tiếp theo.
 - **KHÔNG tạo MediatR Commands/Queries, DTOs hay AutoMapper profiles** cho các use case `UC-068` đến `UC-077` — Lý do: Tách biệt ranh giới theo kế hoạch phân kỳ của dự án.
@@ -558,6 +559,62 @@ Evidence thật và các lần thất bại được lưu trong plan UC-069 và 
 - Replay cùng rowVersion sau thành công trả409; cùng nội dung với version mới vẫn là một lần mua mới. Không bổ sung idempotency key, Redis store, chống trùng hóa đơn hoặc tựretry.
 - Test bắt buộc gồm số học/SQL fresh reload (zero, tổng không chia hết, giá rất nhỏ, biên lưu trữ), DI clock/metadata, ownership/actor, bảo toàn pool/WAC/expense, stale/replay, barrier buộc hai request cùng đọc trước lưu, fault SQL sauwrite trướccommit và freshcontext chứng minh rollback cả item/movement/audit. Ma trận TC70-01..15 của plan là tiêu chí kiểm chứng kèm mục này; chấp nhận skip baseline có sẵn đã xác minh từ develop, không thêm hoặc sửa skip.
 - Không mở endpoint đọc/sửa/xóa phiếu, reports, FE, handover, OperationalExpense, depreciation hoặc cơ chế kế toán. Không package/migration, không đổi contract cũ. Nếu thực nghiệm không bảo toàn tổng tiền hoặc cần đổi Domain/persistence, dừng và trình quyết định mới; không bypass aggregate.
+
+---
+
+## 13. Bổ sung tầng Application/API — UC-071 Record Stock Adjustment (v1.4.0, 2026-11-10)
+
+> Người dùng chốt D1–D11 của plan `.sdd/plans/2026-11-10-uc071-stock-adjustment.md` ngày 2026-11-10. Claude soạn mục này trước khi Gemini code; APPROVED là thiết kế đã duyệt, không là nghiệm thu implementation. Nguồn: SRS UC 1.71, GBR-86/91/94/95/96/97/118; SDS §10.8 Figure 4.93.
+
+### 13.1 Actor, quyền và phạm vi
+
+- THE API SHALL yêu cầu JWT và role `OrchardOwner`; actor SHALL lấy duy nhất từ `ICurrentUser`. Anonymous → 401, role khác → 403.
+- THE handler SHALL kiểm vườn trước item: vườn không tồn tại hoặc `OwnerId != currentUser.Id` → 404 `MemberOrchard.NotFound`; item không tồn tại hoặc khác vườn → 404 `InventoryItem.NotFound`. Không lộ tồn kho/giá trước khi kiểm quyền.
+- THE hệ thống SHALL chỉ nhận vật tư `ConsumableMaterial` (công cụ → 400 `InventoryItem.InvalidItemType`; kiểm kê công cụ thuộc UC-072).
+- WHILE item ở trạng thái `Retired`, THE hệ thống SHALL từ chối với 409 `InventoryItem.ItemRetired` (kích hoạt lại qua UC-068). Đây là phê duyệt tường minh cho trường hợp "kiểm kê xử lý chênh lệch" nêu ở ghi chú ranh giới §6.1. Vườn `Inactive`, đơn vị hoặc sản phẩm đã gắn nay ngưng dùng SHALL không chặn.
+- Ngoài phạm vi: nhập kho (UC-069, GBR-86), tiêu hao theo task (UC-058, GBR-97), xem/sửa/xoá phiếu điều chỉnh, lịch sử biến động (UC-073), điều chỉnh nhiều item một lần, FE.
+
+### 13.2 Hợp đồng API
+
+| Method + route | operationId | Thành công |
+| --- | --- | --- |
+| `POST /api/orchards/{orchardId}/inventory-items/{itemId}/adjustments` | `InventoryItems_RecordStockAdjustment` | 200, body rỗng, không `Location` |
+
+| Field body | Quy tắc |
+| --- | --- |
+| `physicalQuantity` | Bắt buộc, JSON number; `0 ≤ x ≤ 99999999999999.9999`, tối đa 4 chữ số thập phân có nghĩa (ADR-019). 0 hợp lệ. |
+| `reason` | Bắt buộc, enum string `StockAdjustmentReason`: `CountDifference`, `Spoilage`, `Damaged`, `Lost`, `UnrecordedPriorUsage`, `DataEntryCorrection`, `Other` (GBR-95). Không ràng buộc theo chiều tăng/giảm. |
+| `note` | Tùy chọn; trim, tối đa 500 ký tự sau trim, khoảng trắng → null. **Bắt buộc không rỗng khi `reason = Other`** (GBR-95). |
+| `rowVersion` | Bắt buộc, base64 đúng 8 byte. |
+
+Route IDs là đối tượng đích. Body không có thời điểm kiểm kê, actor, tồn, WAC, giá hoặc nguồn; trường gửi thêm không được dùng làm actor/state. Client tải lại GET UC-068 để lấy `onHandQuantity`, `availableQuantity` và `rowVersion` mới. Lệch SDS: SDS dùng `/api/inventoryitems/{id}/adjustments` và không có `rowVersion`; repo theo route orchard và concurrency như UC-068…070.
+
+### 13.3 Quy tắc ghi kho, giá trị và thời gian
+
+- WHEN request hợp lệ, THE hệ thống SHALL gọi `InventoryItem.AdjustStock(physicalQuantity, reason, movementDate, note)` hiện hữu: `delta = physicalQuantity − OnHandQuantity`, `OnHandQuantity = physicalQuantity`, tạo đúng một movement `Adjustment`, `SourceType = StockCorrection`, `SourceReferenceId = null`, `Quantity = delta` (âm, 0 hoặc dương), `Reason` = tên enum, `Note` đã trim/null.
+- WHERE `physicalQuantity` bằng `OnHandQuantity` hiện tại (`delta = 0`), THE hệ thống SHALL từ chối với 400 `InventoryItem.AdjustmentNoChange` và không ghi movement/audit. *(Sửa 2026-11-10 theo quyết định người dùng sau G04: bản đầu cho ghi movement Quantity 0, nhưng khi tồn không đổi EF không sinh UPDATE cho `InventoryItems`, nên `rowVersion` không đổi — replay cùng version ghi trùng và race không bị 409.)*
+- Giá trị (GBR-94/96): delta > 0 và WAC có giá trị → `UnitPrice = WAC`, `Amount = Round(delta × WAC, 2, ToEven)`; delta > 0 và WAC null → `UnitPrice`/`Amount` null; delta ≤ 0 → null. WAC SHALL không đổi trong mọi trường hợp. Không tạo `OperationalExpense`, chi phí task hay bút toán (GBR-86/96/97).
+- THE hệ thống SHALL cho phép số khả dụng âm khi `physicalQuantity < ReservedQuantity` (GBR-91); `ReservedQuantity` không đổi; không cảnh báo trong response. Pool công cụ và movement cũ không đổi.
+- `MovementDate` = `ChangedAt` = `TimeProvider.GetUtcNow()` của server. Không nhận ngày kiểm kê do người dùng nhập, vì kiểm kê đặt tồn tuyệt đối tại thời điểm ghi nhận.
+- Tiền kiểm trước mutate (`StockAdjustmentRules`): physical trong miền và scale ≤ 4; `OnHandQuantity` hiện tại trong miền decimal(18,4) có dấu và scale ≤ 4; `|delta| ≤ 99999999999999.9999`; khi định giá: WAC trong `0..99999999999999.9999` và Amount làm tròn ≤ `9999999999999999.99`. Vi phạm → 400 `InventoryItem.AdjustmentValueOutOfRange`. Không dùng exception điều khiển lỗi số học dự kiến.
+
+### 13.4 Concurrency và audit nguyên tử
+
+- Trình tự: validation → vườn/OwnerId → item cùng vườn (`GetForUpdateAsync` với token client) → so `rowVersion` → loại → `Retired` → tiền kiểm → từ chối delta = 0 → `AdjustStock` → `ChangeHistory` → UoW. Mọi lần ghi thành công đều đổi `OnHandQuantity`, nên SQL luôn có UPDATE kèm kiểm `rowVersion`. Không nạp toàn bộ movement cũ.
+- Version cũ, replay cùng version sau thành công, hoặc race khi lưu → 409 `Common.ConcurrencyConflict`. Không tự retry, không idempotency key.
+- Audit: `EntityType = InventoryItem`, `Action = Update`, `ChangedFields = OnHandQuantity`; OldValues `{OnHandQuantity}`; NewValues `{OnHandQuantity, AdjustmentMovementId, Delta, Reason, UnitPrice, Amount}`; cột `Reason` = tên enum lý do; `ChangedBy = ICurrentUser.Id`, `ActorType = User`, `ChangedAt` server; IP chỉ qua `clientIp` từ `IClientIpProvider` (ADR-022), không chép vào JSON/Note/log. Note không chép vào audit.
+- Handler không gọi `SaveChanges`; UoW lưu item, movement, history trong một transaction; lỗi concurrency hoặc ghi audit không để lại thay đổi một phần.
+- Không migration, package, repository mới hoặc sửa Domain `AdjustStock`/`InventoryMovement`. Bổ sung: enum `StockAdjustmentReason` (Domain/Enums), mã `InventoryItem.AdjustmentValueOutOfRange` và `InventoryItem.AdjustmentNoChange` (Domain), command/validator/rules/handler, request/action và metadata OpenAPI.
+
+### 13.5 Lỗi công khai
+
+- 400 validation `Common.ValidationFailed`: dùng lại `InventoryItem.OrchardId.Required`, `Id.Required`, `RowVersion.Required|InvalidFormat`, `Note.TooLong`; thêm 5 mã `InventoryItem.PhysicalQuantity.Required|OutOfRange`, `InventoryItem.Reason.Required|InvalidValue`, `InventoryItem.Note.RequiredForOtherReason`. Binding sai kiểu/JSON theo pipeline hiện hữu (`Common.InvalidJsonFormat`, `Common.InvalidInputType`).
+- 400 nghiệp vụ: `InventoryItem.InvalidItemType`, `InventoryItem.AdjustmentValueOutOfRange` (mới), `InventoryItem.AdjustmentNoChange` (mới). `AdjustmentReasonRequired`, `NegativePhysicalCount` của Domain là lớp phòng thủ sau validator.
+- 401 `Auth.Unauthorized`; 403 `Auth.Forbidden`; 404 `MemberOrchard.NotFound`, `InventoryItem.NotFound`; 409 `Common.ConcurrencyConflict`, `InventoryItem.ItemRetired`; 415 `Common.UnsupportedMediaType`; 500 `Common.UnexpectedError` qua handler toàn cục.
+
+### 13.6 Tiêu chí kiểm chứng
+
+Ma trận TC71-01…14 của plan là tiêu chí đi kèm mục này: tăng/giảm với SQL fresh reload; khớp sổ (delta = 0) bị từ chối không ghi; định giá WAC/null và WAC không đổi; validation, binding, enum, `Other` thiếu note; phân quyền và actor không giả mạo được; công cụ/`Retired`/tham chiếu inactive; tồn âm và khả dụng âm; guard miền giá trị; stale/replay; race thật bằng barrier hai request; fault SQL trước commit rollback cả item/movement/audit; audit dùng giờ server, lý do, ClientIp; metadata validator; oracle OpenAPI chỉ thêm operation UC-071. Build 0 warning; Architecture/contract chỉ bổ sung, giữ assertion cũ.
 
 ---
 

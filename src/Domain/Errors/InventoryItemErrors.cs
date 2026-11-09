@@ -187,4 +187,22 @@ public static class InventoryItemErrors
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error ToolPurchaseValueOutOfRange =
         Error.Validation("InventoryItem.ToolPurchaseValueOutOfRange", "Derived tool purchase quantity, price, or amount exceeds supported range or precision.");
+
+    [ErrorMetadata(
+        Description = "Derived stock adjustment quantity or amount is out of range.",
+        Conditions = "Current on-hand quantity, adjustment delta, weighted average cost, or valued amount exceeds storage bounds or precision limits.",
+        Distinctions = "Guards against decimal overflow and precision loss before mutating domain state for stock adjustments.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error AdjustmentValueOutOfRange =
+        Error.Validation("InventoryItem.AdjustmentValueOutOfRange", "Derived stock adjustment quantity or amount exceeds supported range or precision.");
+
+    [ErrorMetadata(
+        Description = "Physical count equals the recorded on-hand quantity.",
+        Conditions = "physicalQuantity equals the current OnHandQuantity, so the adjustment would not change stock.",
+        Distinctions = "Stock adjustments must change on-hand quantity; matching counts are not recorded.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error AdjustmentNoChange =
+        Error.Validation("InventoryItem.AdjustmentNoChange", "Physical count equals the recorded on-hand quantity; no adjustment is needed.");
 }

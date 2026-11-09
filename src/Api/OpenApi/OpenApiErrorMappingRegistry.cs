@@ -830,6 +830,53 @@ public sealed class OpenApiErrorMappingRegistry
                     ErrorPayloadLocation.ErrorCode, "The inventory item is retired; reactivate it before recording tool purchases.");
             });
 
+        ForAction<InventoryItemsController>(
+            nameof(InventoryItemsController.RecordStockAdjustmentAsync),
+            expectedOperationId: "InventoryItems_RecordStockAdjustment",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    InventoryItemValidationCodes.OrchardIdRequired,
+                    InventoryItemValidationCodes.IdRequired,
+                    InventoryItemValidationCodes.RowVersionRequired,
+                    InventoryItemValidationCodes.RowVersionInvalidFormat,
+                    InventoryItemValidationCodes.PhysicalQuantityRequired,
+                    InventoryItemValidationCodes.PhysicalQuantityOutOfRange,
+                    InventoryItemValidationCodes.ReasonRequired,
+                    InventoryItemValidationCodes.ReasonInvalidValue,
+                    InventoryItemValidationCodes.NoteTooLong,
+                    InventoryItemValidationCodes.NoteRequiredForOtherReason);
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest, InventoryItemErrors.InvalidItemType.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Only consumable materials can record stock adjustments.");
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest, InventoryItemErrors.AdjustmentValueOutOfRange.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Derived stock adjustment quantity or amount exceeds supported range or precision.");
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest, InventoryItemErrors.AdjustmentNoChange.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Physical count equals the recorded on-hand quantity; no adjustment is needed.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound, MemberOrchardErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The member orchard was not found or does not belong to the authenticated owner.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound, InventoryItemErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode, "The inventory item was not found or does not belong to the orchard.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, InventoryItemErrors.ItemRetired.Code,
+                    ErrorPayloadLocation.ErrorCode, "The inventory item is retired; reactivate it before recording stock adjustments.");
+            });
+
         ForAction<MemberOrchardsController>(
             nameof(MemberOrchardsController.GetMemberOrchardByIdAsync),
             expectedOperationId: "MemberOrchards_GetMemberOrchardById",

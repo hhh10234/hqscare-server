@@ -8073,6 +8073,293 @@
         ]
       }
     },
+    "/api/orchards/{orchardId}/inventory-items/{itemId}/adjustments": {
+      "post": {
+        "tags": [
+          "InventoryItems"
+        ],
+        "operationId": "InventoryItems_RecordStockAdjustment",
+        "parameters": [
+          {
+            "name": "orchardId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordStockAdjustmentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `InventoryItem.AdjustmentNoChange` (location: `errorCode`): Physical count equals the recorded on-hand quantity. Conditions: Physical count equals the recorded on-hand quantity; no adjustment is needed.\n- `InventoryItem.AdjustmentValueOutOfRange` (location: `errorCode`): Derived stock adjustment quantity or amount is out of range. Conditions: Derived stock adjustment quantity or amount exceeds supported range or precision.\n- `InventoryItem.Id.Required` (location: `validationErrorItem`): Inventory item identifier is required. Conditions: The route item identifier is an empty GUID.\n- `InventoryItem.InvalidItemType` (location: `errorCode`): Operation is not supported for this inventory item type. Conditions: Only consumable materials can record stock adjustments.\n- `InventoryItem.Note.RequiredForOtherReason` (location: `validationErrorItem`): Note is required when the adjustment reason is Other. Conditions: reason is Other and note is missing, empty, or whitespace.\n- `InventoryItem.Note.TooLong` (location: `validationErrorItem`): Note exceeds maximum length. Conditions: Trimmed note exceeds 500 characters.\n- `InventoryItem.OrchardId.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The route orchard identifier is an empty GUID.\n- `InventoryItem.PhysicalQuantity.OutOfRange` (location: `validationErrorItem`): Physical quantity is out of range. Conditions: physicalQuantity is negative, exceeds 99999999999999.9999, or has more than four decimal places.\n- `InventoryItem.PhysicalQuantity.Required` (location: `validationErrorItem`): Physical quantity is required. Conditions: physicalQuantity is missing or null.\n- `InventoryItem.Reason.InvalidValue` (location: `validationErrorItem`): Adjustment reason is not a supported value. Conditions: reason is not a defined StockAdjustmentReason value.\n- `InventoryItem.Reason.Required` (location: `validationErrorItem`): Adjustment reason is required. Conditions: reason is missing or null.\n- `InventoryItem.RowVersion.InvalidFormat` (location: `validationErrorItem`): Row version has an invalid length. Conditions: The decoded version does not contain exactly eight bytes.\n- `InventoryItem.RowVersion.Required` (location: `validationErrorItem`): Row version is required. Conditions: The original version is missing, null, or empty.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.InvalidJsonFormat",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body cannot be parsed as valid JSON."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "InventoryItem.AdjustmentNoChange",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Physical count equals the recorded on-hand quantity; no adjustment is needed."
+              },
+              {
+                "code": "InventoryItem.AdjustmentValueOutOfRange",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Derived stock adjustment quantity or amount exceeds supported range or precision."
+              },
+              {
+                "code": "InventoryItem.Id.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The route item identifier is an empty GUID."
+              },
+              {
+                "code": "InventoryItem.InvalidItemType",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Only consumable materials can record stock adjustments."
+              },
+              {
+                "code": "InventoryItem.Note.RequiredForOtherReason",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "reason is Other and note is missing, empty, or whitespace."
+              },
+              {
+                "code": "InventoryItem.Note.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Trimmed note exceeds 500 characters."
+              },
+              {
+                "code": "InventoryItem.OrchardId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The route orchard identifier is an empty GUID."
+              },
+              {
+                "code": "InventoryItem.PhysicalQuantity.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "physicalQuantity is negative, exceeds 99999999999999.9999, or has more than four decimal places."
+              },
+              {
+                "code": "InventoryItem.PhysicalQuantity.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "physicalQuantity is missing or null."
+              },
+              {
+                "code": "InventoryItem.Reason.InvalidValue",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "reason is not a defined StockAdjustmentReason value."
+              },
+              {
+                "code": "InventoryItem.Reason.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "reason is missing or null."
+              },
+              {
+                "code": "InventoryItem.RowVersion.InvalidFormat",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The decoded version does not contain exactly eight bytes."
+              },
+              {
+                "code": "InventoryItem.RowVersion.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The original version is missing, null, or empty."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-body",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `InventoryItem.NotFound` (location: `errorCode`): The inventory item was not found. Conditions: The inventory item was not found or does not belong to the orchard.\n- `MemberOrchard.NotFound` (location: `errorCode`): The member orchard was not found. Conditions: The member orchard was not found or does not belong to the authenticated owner.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "InventoryItem.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The inventory item was not found or does not belong to the orchard."
+              },
+              {
+                "code": "MemberOrchard.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The member orchard was not found or does not belong to the authenticated owner."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `InventoryItem.ItemRetired` (location: `errorCode`): Retired inventory item cannot be modified. Conditions: The inventory item is retired; reactivate it before recording stock adjustments.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.ConcurrencyConflict",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              },
+              {
+                "code": "InventoryItem.ItemRetired",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The inventory item is retired; reactivate it before recording stock adjustments."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-uow-concurrency"
+            ]
+          },
+          "415": {
+            "description": "Unsupported Media Type. Request body content type not supported.\n\n**Possible Error Codes:**\n- `Common.UnsupportedMediaType` (location: `errorCode`): Request Content-Type is not supported by the endpoint. Conditions: Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.UnsupportedMediaType",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-content-negotiation"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/member-orchards": {
       "get": {
         "tags": [
@@ -24087,6 +24374,44 @@
           }
         }
       },
+      "RecordStockAdjustmentRequest": {
+        "required": [
+          "physicalQuantity",
+          "reason",
+          "note",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "physicalQuantity": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "reason": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StockAdjustmentReason"
+              }
+            ]
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
       "RecordToolPurchaseRequest": {
         "required": [
           "purchasedAt",
@@ -25231,6 +25556,18 @@
             "format": "double"
           }
         }
+      },
+      "StockAdjustmentReason": {
+        "enum": [
+          "CountDifference",
+          "Spoilage",
+          "Damaged",
+          "Lost",
+          "UnrecordedPriorUsage",
+          "DataEntryCorrection",
+          "Other",
+          null
+        ]
       },
       "UnitDto": {
         "required": [
@@ -27591,6 +27928,24 @@
         "description": "Derived tool purchase quantity, price, or amount is out of range.",
         "conditions": "Derived available quantity, unit price, or storage precision exceeds bounds, or amount preservation fails before mutation.",
         "distinctions": "Guards against decimal overflow and precision loss before mutating domain state for tool purchases."
+      },
+      "InventoryItem.AdjustmentValueOutOfRange": {
+        "code": "InventoryItem.AdjustmentValueOutOfRange",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Derived stock adjustment quantity or amount is out of range.",
+        "conditions": "Current on-hand quantity, adjustment delta, weighted average cost, or valued amount exceeds storage bounds or precision limits.",
+        "distinctions": "Guards against decimal overflow and precision loss before mutating domain state for stock adjustments."
+      },
+      "InventoryItem.AdjustmentNoChange": {
+        "code": "InventoryItem.AdjustmentNoChange",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Physical count equals the recorded on-hand quantity.",
+        "conditions": "physicalQuantity equals the current OnHandQuantity, so the adjustment would not change stock.",
+        "distinctions": "Stock adjustments must change on-hand quantity; matching counts are not recorded."
       },
       "InventoryItem.NotFound": {
         "code": "InventoryItem.NotFound",
@@ -30183,6 +30538,51 @@
         "description": "Amount is out of range.",
         "conditions": "amount is negative, exceeds 9999999999999999.99, or has more than two decimal places.",
         "distinctions": "Must be non-negative with up to two decimal places within decimal(18,2) bounds."
+      },
+      "InventoryItem.PhysicalQuantity.Required": {
+        "code": "InventoryItem.PhysicalQuantity.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Physical quantity is required.",
+        "conditions": "physicalQuantity is missing or null.",
+        "distinctions": "Zero is a valid count."
+      },
+      "InventoryItem.PhysicalQuantity.OutOfRange": {
+        "code": "InventoryItem.PhysicalQuantity.OutOfRange",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Physical quantity is out of range.",
+        "conditions": "physicalQuantity is negative, exceeds 99999999999999.9999, or has more than four decimal places.",
+        "distinctions": "Must be within decimal(18,4) bounds; trailing zeros are permitted."
+      },
+      "InventoryItem.Reason.Required": {
+        "code": "InventoryItem.Reason.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Adjustment reason is required.",
+        "conditions": "reason is missing or null.",
+        "distinctions": "Every stock adjustment must have a reason."
+      },
+      "InventoryItem.Reason.InvalidValue": {
+        "code": "InventoryItem.Reason.InvalidValue",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Adjustment reason is not a supported value.",
+        "conditions": "reason is not a defined StockAdjustmentReason value.",
+        "distinctions": "Allowed: CountDifference, Spoilage, Damaged, Lost, UnrecordedPriorUsage, DataEntryCorrection, Other."
+      },
+      "InventoryItem.Note.RequiredForOtherReason": {
+        "code": "InventoryItem.Note.RequiredForOtherReason",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Note is required when the adjustment reason is Other.",
+        "conditions": "reason is Other and note is missing, empty, or whitespace.",
+        "distinctions": "Other reasons must be explained; other reasons accept an optional note."
       },
       "MemberOrchard.Status.InvalidValue": {
         "code": "MemberOrchard.Status.InvalidValue",

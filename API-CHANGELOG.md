@@ -14,6 +14,13 @@
 
 ## [Chưa phát hành]
 
+### 2026-11-09 — FE-01: InputProduct read API (đang triển khai)
+
+- ➕ **ADDED** `GET /api/input-products` (`InputProducts_GetPaged`): danh mục vật tư chuẩn, role `CooperativeRepresentative` hoặc `OrchardOwner`. Filter `searchTerm` tìm tên (trim, tối đa 100), `category` so khớp category sau trim (tối đa 50), `status` Active/Inactive; pageNumber mặc định 1, pageSize mặc định 20, miền 1–100. Sort ProductName ASC, Id ASC. Trả 200, items + metadata.
+- ➕ **ADDED** `GET /api/input-products/{id}` (`InputProducts_GetById`): cùng quyền, trả 200 `InputProductDto` hoặc 404 `InputProduct.NotFound`. DTO gồm id/productName/category/purchasePackage/brand/manufacturer/activeIngredient/status; không có code/unit/conversionFactor.
+- ➕ **ADDED** validation codes `InputProduct.Id.Required`, `InputProduct.Category.TooLong`, `InputProduct.Status.InvalidValue`. Errors theo ProblemDetails hiện hữu; invalid query 400, thiếu JWT 401, sai role 403.
+- Chưa nghiệm thu runtime/publication/FE sync. Sau khi OpenAPI của thay đổi này được kiểm chứng và bàn giao, FE sinh lại client từ đúng revision bằng quy trình sync hiện có.
+
 ### 2026-11-08 — Issue #38: Local Inventory Item API (Material & Tool)
 
 > **PUBLICATION STATUS:** Contract and implementation accepted by Backend Navigator. Publication takes effect only when the feature PR containing this source commit and immutable metadata is merged into `develop`; this does not certify deployment, production operations, FE synchronization or E2E behavior.

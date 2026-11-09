@@ -13,6 +13,7 @@ using HQSCare.Application.Features.Orchards.Common;
 using HQSCare.Application.Features.Plants;
 using HQSCare.Application.Features.SeasonProductionSummaries;
 using HQSCare.Application.Features.Units;
+using HQSCare.Application.Features.InputProducts;
 using HQSCare.Application.Features.Users;
 using HQSCare.Application.Features.Varieties;
 using HQSCare.Application.Features.VarietyLifecycles;
@@ -88,6 +89,7 @@ public static class DependencyInjection
         services.AddScoped<IFruitTypeQueries, FruitTypeQueries>();
         services.AddScoped<IUnitRepository, UnitRepository>();
         services.AddScoped<IUnitQueries, UnitQueries>();
+        services.AddScoped<IInputProductQueries, InputProductQueries>();
         services.AddScoped<IVarietyRepository, VarietyRepository>();
         services.AddScoped<IVarietyQueries, VarietyQueries>();
         services.AddScoped<IMemberOrchardQueries, MemberOrchardQueries>();

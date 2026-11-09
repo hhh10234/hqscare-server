@@ -55,6 +55,8 @@ public class OpenApiContractIntegrationTests
         ["post /api/fruit-types"] = "FruitTypes_Create",
         ["put /api/fruit-types/{id}"] = "FruitTypes_Update",
         ["put /api/fruit-types/{id}/status"] = "FruitTypes_UpdateStatus",
+        ["get /api/input-products"] = "InputProducts_GetPaged",
+        ["get /api/input-products/{id}"] = "InputProducts_GetById",
         ["get /api/units"] = "Units_GetPaged",
         ["get /api/units/{id}"] = "Units_GetById",
         ["post /api/units"] = "Units_Create",

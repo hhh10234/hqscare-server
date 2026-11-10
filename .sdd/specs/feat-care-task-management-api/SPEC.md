@@ -1,7 +1,7 @@
 # SPEC — CareTask Management API (UC-052–055, Issue #36)
 
 > Version: 1.0.0 | Owner: Backend Navigator | Ngày: 2026-11-09
-> Status: APPROVED — Navigator nghiệm thu S1 §33 và S2 W1–W5/audit/coverage §57; schema/determinism §61, changelog/offline units §63 và full integration §107 đã nhận sau snapshot/review độc lập đến 2026-11-10. W6 còn publication/source commit cùng feature PR và kiểm bàn giao cuối; chưa nghiệm thu toàn issue DONE, deployment hoặc FE sync.
+> Status: APPROVED — Navigator nghiệm thu S1 §33 và S2 W1–W5/audit/coverage §57. Baseline đã tích hợp develop được nhận: schema/determinism §116, compile/full integration §119, source commit §121 và PR body/CI §123 (2026-11-10). PR #45 đang mở, chưa publication trước merge develop; W6 và nghiệm thu cuối toàn issue còn mở. Không chứng nhận deployment, health API dev hoặc FE E2E/sync.
 > Plan: `.sdd/plans/2026-11-08-care-task-management-api.md`.
 
 ## 1. Bối cảnh và phạm vi
@@ -117,7 +117,7 @@ Nguồn nghiệm thu: plan §35–55 (review source/oracles), §56 và Navigator
 - [x] W3: Details Scheduled only; notes Scheduled/InProgress, terminal409 zero mutation/history/reservations; reschedule past400; cancel mandatoryreason/release own/deactivate invitation.
 - [x] W4: Material shortage nonblocking/tool bounded; freshcontext taskA release không đụng own taskB; rollback task/inventory/audit cùng nhau.
 - [x] W5: True simultaneous same-task và same-inventory writes, một commit/một409; stale token409 và sequential committed response token reuse thành công; malformed8byte validation400.
-- [ ] W6: Audit đúng actor/IPseparate; ProblemDetails/schema/changelog không drift; coverage>=80%, full suites theo gate SQL tuần tự, publication và independent review trước DONE. Phần audit/coverage đã nhận §57; schema/determinism §61 và changelog/offline units §63; full integration §107 nhận log408 1157 passed/0 failed/1 skipped/1158, exit0, sau build405 sạch và artifact407 10/10. Chưa tick vì publication/source commit/schema metadata cùng feature PR và kiểm bàn giao cuối còn mở; không diễn giải các project runs thành một lệnh root solution.
+- [ ] W6: Audit đúng actor/IPseparate; ProblemDetails/schema/changelog không drift; coverage>=80%, full suites theo gate SQL tuần tự, publication và independent review trước DONE. Audit/coverage đã nhận §57: mutations369/429=86.01%, queries98/98=100%; targeted SQL204/205 mỗi lượt49/49. Baseline merged thay baseline full408 trước tích hợp: offline Domain570/Application1408/Architecture269 tổng2247; Architecture574269/269; isolated Release build627 sạch0warning/error; full6291334passed/0failed/1skipped/1335total exit0, workers0, không filter. Skip hiện hữu Expenses `Create_OwnedCrossOrchardMismatch_Returns400CrossOrchardExpense`; không biến project runs thành một lệnh root solution. Schema merged §116:1471576rawbytes/SHA256 `732d69f835914dea2b72045dc1ab49ffacb83f12eed1a2b4a507c7d4b7d30149`,95operations/72paths;587b/589 byte-identical là hai generation, không phải hai clean solution builds. PR #45 chứa source commit thật `1e272df07c45da819aedea6fe5b7c94ba5e3e44f` và metadata pin tại head `62587586050c46cf4c7f85f3c782a7b51db792fe`; Navigator690b nhận body/readback và CI COMPLETED/SUCCESS. Chưa tick: cần commit metadata nghiệm thu này trong cùng feature PR, CI trên head cuối, xác minh merge develop/publication và bàn giao cuối; không claim deployment/API dev health/FE E2E từ các evidence trên.
 
 ## 7. Ngoài phạm vi và gate
 

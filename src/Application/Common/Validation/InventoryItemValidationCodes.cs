@@ -271,4 +271,22 @@ public static class InventoryItemValidationCodes
         Conditions = "toStatus is not a defined ToolStatusTransitionPool value.",
         Distinctions = "Whether the pair is an allowed transition is checked by the domain (InventoryItem.InvalidTransition).")]
     public const string ToStatusInvalidValue = "InventoryItem.ToStatus.InvalidValue";
+
+    [ValidationCodeMetadata(
+        Description = "Period start date is outside the supported range.",
+        Conditions = "fromDate is earlier than 2000-01-01 or later than 2100-12-31.",
+        Distinctions = "The date is a Vietnam calendar day; a malformed date is reported as Common.InvalidInputType instead.")]
+    public const string FromDateOutOfRange = "InventoryItem.FromDate.OutOfRange";
+
+    [ValidationCodeMetadata(
+        Description = "Period end date is outside the supported range.",
+        Conditions = "toDate is earlier than 2000-01-01 or later than 2100-12-31.",
+        Distinctions = "The date is a Vietnam calendar day; a malformed date is reported as Common.InvalidInputType instead.")]
+    public const string ToDateOutOfRange = "InventoryItem.ToDate.OutOfRange";
+
+    [ValidationCodeMetadata(
+        Description = "Period end date is before the start date.",
+        Conditions = "Both fromDate and toDate are supplied within the supported range and toDate is earlier than fromDate.",
+        Distinctions = "Equal dates are valid and select a single day.")]
+    public const string ToDateBeforeFromDate = "InventoryItem.ToDate.BeforeFromDate";
 }

@@ -6742,6 +6742,234 @@
         ]
       }
     },
+    "/api/orchards/{orchardId}/inventory-items/{itemId}/movements": {
+      "get": {
+        "tags": [
+          "InventoryItems"
+        ],
+        "operationId": "InventoryItems_GetMovements",
+        "parameters": [
+          {
+            "name": "orchardId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "fromDate",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "toDate",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "pageNumber",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedListOfInventoryMovementDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.PageNumber.OutOfRange` (location: `validationErrorItem`): Page number must be greater than or equal to 1 and offset must not overflow. Conditions: Query parameter pageNumber is less than 1 or causes integer overflow when calculating offset.\n- `Common.PageSize.OutOfRange` (location: `validationErrorItem`): Page size must be between 1 and 100. Conditions: Query parameter pageSize is less than 1 or greater than 100.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `InventoryItem.FromDate.OutOfRange` (location: `validationErrorItem`): Period start date is outside the supported range. Conditions: fromDate is earlier than 2000-01-01 or later than 2100-12-31.\n- `InventoryItem.Id.Required` (location: `validationErrorItem`): Inventory item identifier is required. Conditions: The route item identifier is an empty GUID.\n- `InventoryItem.OrchardId.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The route orchard identifier is an empty GUID.\n- `InventoryItem.ToDate.BeforeFromDate` (location: `validationErrorItem`): Period end date is before the start date. Conditions: Both fromDate and toDate are supplied within the supported range and toDate is earlier than fromDate.\n- `InventoryItem.ToDate.OutOfRange` (location: `validationErrorItem`): Period end date is outside the supported range. Conditions: toDate is earlier than 2000-01-01 or later than 2100-12-31.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.PageNumber.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Query parameter pageNumber is less than 1 or causes integer overflow when calculating offset."
+              },
+              {
+                "code": "Common.PageSize.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Query parameter pageSize is less than 1 or greater than 100."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "InventoryItem.FromDate.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "fromDate is earlier than 2000-01-01 or later than 2100-12-31."
+              },
+              {
+                "code": "InventoryItem.Id.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The route item identifier is an empty GUID."
+              },
+              {
+                "code": "InventoryItem.OrchardId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The route orchard identifier is an empty GUID."
+              },
+              {
+                "code": "InventoryItem.ToDate.BeforeFromDate",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Both fromDate and toDate are supplied within the supported range and toDate is earlier than fromDate."
+              },
+              {
+                "code": "InventoryItem.ToDate.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "toDate is earlier than 2000-01-01 or later than 2100-12-31."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-query",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `InventoryItem.NotFound` (location: `errorCode`): The inventory item was not found. Conditions: The inventory item was not found or does not belong to the orchard.\n- `MemberOrchard.NotFound` (location: `errorCode`): The member orchard was not found. Conditions: The member orchard was not found or does not belong to the authenticated owner.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "InventoryItem.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The inventory item was not found or does not belong to the orchard."
+              },
+              {
+                "code": "MemberOrchard.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The member orchard was not found or does not belong to the authenticated owner."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/orchards/{orchardId}/inventory-items/materials": {
       "post": {
         "tags": [
@@ -22365,6 +22593,104 @@
           "ReusableTool"
         ]
       },
+      "InventoryMovementDto": {
+        "required": [
+          "id",
+          "movementType",
+          "movementDate",
+          "quantity",
+          "packageQuantity",
+          "unitPrice",
+          "amount",
+          "sourceType",
+          "sourceReferenceId",
+          "fromToolStatus",
+          "toToolStatus",
+          "reason",
+          "note"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "movementType": {
+            "$ref": "#/components/schemas/MovementType"
+          },
+          "movementDate": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "quantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "packageQuantity": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "unitPrice": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "amount": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "sourceType": {
+            "$ref": "#/components/schemas/MovementSourceType"
+          },
+          "sourceReferenceId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "fromToolStatus": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ToolStatus"
+              }
+            ]
+          },
+          "toToolStatus": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ToolStatus"
+              }
+            ]
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "LifecycleStageDto": {
         "type": "object",
         "properties": {
@@ -22913,8 +23239,19 @@
           "PrivatePurchase",
           "CooperativeHandover",
           "TaskUsage",
-          "StockCorrection",
-          null
+          "StockCorrection"
+        ]
+      },
+      "MovementType": {
+        "enum": [
+          "Receipt",
+          "ToolPurchase",
+          "Reservation",
+          "Release",
+          "Consumption",
+          "Return",
+          "Adjustment",
+          "ToolStatusChange"
         ]
       },
       "NotificationDto": {
@@ -23540,6 +23877,24 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/InventoryItemDto"
+            }
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/PaginationMetadata"
+          }
+        }
+      },
+      "PaginatedListOfInventoryMovementDto": {
+        "required": [
+          "items",
+          "metadata"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryMovementDto"
             }
           },
           "metadata": {
@@ -25914,6 +26269,17 @@
           "UnrecordedPriorUsage",
           "DataEntryCorrection",
           "Other",
+          null
+        ]
+      },
+      "ToolStatus": {
+        "enum": [
+          "Available",
+          "Reserved",
+          "InUse",
+          "Damaged",
+          "Lost",
+          "Retired",
           null
         ]
       },
@@ -30985,6 +31351,33 @@
         "description": "Destination tool status is not a supported value.",
         "conditions": "toStatus is not a defined ToolStatusTransitionPool value.",
         "distinctions": "Whether the pair is an allowed transition is checked by the domain (InventoryItem.InvalidTransition)."
+      },
+      "InventoryItem.FromDate.OutOfRange": {
+        "code": "InventoryItem.FromDate.OutOfRange",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Period start date is outside the supported range.",
+        "conditions": "fromDate is earlier than 2000-01-01 or later than 2100-12-31.",
+        "distinctions": "The date is a Vietnam calendar day; a malformed date is reported as Common.InvalidInputType instead."
+      },
+      "InventoryItem.ToDate.OutOfRange": {
+        "code": "InventoryItem.ToDate.OutOfRange",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Period end date is outside the supported range.",
+        "conditions": "toDate is earlier than 2000-01-01 or later than 2100-12-31.",
+        "distinctions": "The date is a Vietnam calendar day; a malformed date is reported as Common.InvalidInputType instead."
+      },
+      "InventoryItem.ToDate.BeforeFromDate": {
+        "code": "InventoryItem.ToDate.BeforeFromDate",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Period end date is before the start date.",
+        "conditions": "Both fromDate and toDate are supplied within the supported range and toDate is earlier than fromDate.",
+        "distinctions": "Equal dates are valid and select a single day."
       },
       "MemberOrchard.Status.InvalidValue": {
         "code": "MemberOrchard.Status.InvalidValue",

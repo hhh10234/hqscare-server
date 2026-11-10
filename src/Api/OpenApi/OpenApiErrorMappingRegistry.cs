@@ -587,6 +587,33 @@ public sealed class OpenApiErrorMappingRegistry
             });
 
         ForAction<InventoryItemsController>(
+            nameof(InventoryItemsController.GetMovementsAsync),
+            expectedOperationId: "InventoryItems_GetMovements",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-query");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    InventoryItemValidationCodes.OrchardIdRequired,
+                    InventoryItemValidationCodes.IdRequired,
+                    CommonValidationCodes.PageNumberOutOfRange,
+                    CommonValidationCodes.PageSizeOutOfRange,
+                    InventoryItemValidationCodes.FromDateOutOfRange,
+                    InventoryItemValidationCodes.ToDateOutOfRange,
+                    InventoryItemValidationCodes.ToDateBeforeFromDate);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound, MemberOrchardErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The member orchard was not found or does not belong to the authenticated owner.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound, InventoryItemErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode, "The inventory item was not found or does not belong to the orchard.");
+            });
+
+        ForAction<InventoryItemsController>(
             nameof(InventoryItemsController.CreateItemAsync),
             expectedOperationId: "InventoryItems_CreateItem",
             configure: mapping =>

@@ -3601,6 +3601,44 @@ public class OpenApiErrorMappingIntegrityTests
                 ]
             }
         },
+        ["InventoryItems_GetMovements"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InventoryItemsController),
+            ActionMethodName = nameof(InventoryItemsController.GetMovementsAsync),
+            OperationId = "InventoryItems_GetMovements",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("InventoryItem.OrchardId.Required", "validationErrorItem"),
+                    ("InventoryItem.Id.Required", "validationErrorItem"),
+                    ("Common.PageNumber.OutOfRange", "validationErrorItem"),
+                    ("Common.PageSize.OutOfRange", "validationErrorItem"),
+                    ("InventoryItem.FromDate.OutOfRange", "validationErrorItem"),
+                    ("InventoryItem.ToDate.OutOfRange", "validationErrorItem"),
+                    ("InventoryItem.ToDate.BeforeFromDate", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode"),
+                    ("InventoryItem.NotFound", "errorCode")
+                ]
+            }
+        },
         ["InventoryItems_CreateItem"] = new ExpectedOperationSpec
         {
             ControllerType = typeof(InventoryItemsController),
@@ -4000,7 +4038,7 @@ public class OpenApiErrorMappingIntegrityTests
     {
         var registry = OpenApiErrorMappingRegistry.Instance;
 
-        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(96), "The reviewed oracle must contain exactly 96 operations.");
+        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(97), "The reviewed oracle must contain exactly 97 operations.");
         Assert.That(registry.Mappings, Has.Count.EqualTo(_authoritativeExpectedErrorMatrix.Count),
             "Registry operation count must match the reviewed oracle.");
 

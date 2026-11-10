@@ -14,6 +14,26 @@
 
 ## [Chưa phát hành]
 
+### 2026-11-10 — UC-073 View Inventory Status and Movement History: xem lịch sử biến động kho
+
+> Endpoint này **chưa có trên `develop`** (cùng nhánh `feat/uc067-shared-input-product-catalog` với UC-067/068/069/070/071/072).
+
+- ➕ **ADDED** 1 endpoint chỉ đọc (FE-05 Inventory & Cost). Chỉ cho `OrchardOwner`, và chỉ trên **vườn của chính mình**: vườn của người khác hoặc không tồn tại → 404 `MemberOrchard.NotFound` (không phân biệt hai trường hợp); mặt hàng không tồn tại hoặc không thuộc vườn → 404 `InventoryItem.NotFound`.
+
+  | Method + route | operationId | Thành công |
+  | --- | --- | --- |
+  | `GET /api/orchards/{orchardId}/inventory-items/{itemId}/movements` | `InventoryItems_GetMovements` | 200 `PaginatedList<InventoryMovementDto>` |
+
+  - Query string: `fromDate`, `toDate` (`yyyy-MM-dd`, tuỳ chọn, **ngày theo giờ Việt Nam, tính cả hai đầu**, trong khoảng `2000-01-01`…`2100-12-31`, `toDate ≥ fromDate`; bỏ cả hai = toàn bộ lịch sử), `pageNumber` (mặc định 1), `pageSize` (1–100, mặc định 20).
+  - Thứ tự: tăng dần theo `movementDate`, rồi `id` làm khoá phụ để phân trang ổn định.
+  - `InventoryMovementDto`: gồm 13 field `{ id, movementType, movementDate, quantity, packageQuantity, unitPrice, amount, sourceType, sourceReferenceId, fromToolStatus, toToolStatus, reason, note }`. `movementDate` là ISO 8601 UTC (FE tự hiển thị theo múi giờ); `quantity` của `Adjustment` là delta **có dấu**, loại khác là số dương (FE suy chiều tăng/giảm từ `movementType`); `unitPrice`, `amount`, `packageQuantity`, `reason`, `note`, `fromToolStatus`, `toToolStatus` có thể null tuỳ loại.
+  - Tình trạng kho (tồn / giữ chỗ / khả dụng / 5 pool, thiếu hụt, tồn âm) dùng lại 2 GET UC-068, **không đổi**: FE tự cảnh báo khi `availableQuantity < 0` (thiếu hụt) hoặc `onHandQuantity < 0` (tồn âm); danh sách rỗng = `metadata.totalCount = 0`.
+  - **Lỗi** (ProblemDetails): 400 `Common.ValidationFailed` với `validationErrors[].code` ∈ `InventoryItem.OrchardId.Required`, `InventoryItem.Id.Required`, `Common.PageNumber.OutOfRange`, `Common.PageSize.OutOfRange`, `InventoryItem.FromDate.OutOfRange`, `InventoryItem.ToDate.OutOfRange`, `InventoryItem.ToDate.BeforeFromDate`, `Common.InvalidInputType` (ngày/số sai định dạng); 401 `Auth.Unauthorized`; 403 `Auth.Forbidden` (role khác `OrchardOwner`); 404 `MemberOrchard.NotFound`, `InventoryItem.NotFound`.
+- ➕ **ADDED — enum công khai mới:** `MovementType` (`Receipt`, `ToolPurchase`, `Reservation`, `Release`, `Consumption`, `Return`, `Adjustment`, `ToolStatusChange`) và `ToolStatus` (`Available`, `Reserved`, `InUse`, `Damaged`, `Lost`, `Retired` — chỉ dùng ở DTO đọc; request UC-072 vẫn dùng `ToolStatusTransitionPool`).
+- ➕ **ADDED — mã lỗi:** 3 mã validation `InventoryItem.FromDate.OutOfRange`, `InventoryItem.ToDate.OutOfRange`, `InventoryItem.ToDate.BeforeFromDate` (tổng catalog 640 mã: Domain 344, Application 286, Api 10).
+- 🔧 **CHANGED — schema sinh tự động:** schema dùng chung `MovementSourceType` trong `openapi.json` không còn phần tử `null` trong `enum` (vì nay có field không-null `InventoryMovementDto.sourceType` dùng nó). `sourceType` của request nhập kho UC-069 vẫn nullable như cũ qua `oneOf [null, MovementSourceType]`; hành vi runtime không đổi.
+- **FE:** chạy `npm run api:sync` sau khi hợp đồng được bàn giao; thêm bản dịch cho 3 mã lỗi mới và nhãn hiển thị cho các giá trị của `MovementType`, `ToolStatus`.
+
 ### 2026-11-10 — UC-072 Record Tool Status Change: chuyển trạng thái số lượng công cụ
 
 > Endpoint này **chưa có trên `develop`** (cùng nhánh `feat/uc067-shared-input-product-catalog` với UC-067/068/069/070/071).

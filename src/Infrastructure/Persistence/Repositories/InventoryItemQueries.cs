@@ -104,4 +104,61 @@ internal sealed class InventoryItemQueries(ApplicationDbContext context) : IInve
     {
         return GetPagedListAsync(orchardId, pageNumber, pageSize, searchTerm, itemType, status, ct);
     }
+
+    public async Task<PaginatedList<InventoryMovementDto>> GetMovementsPagedAsync(
+        Guid orchardId,
+        Guid itemId,
+        DateTimeOffset? fromInclusive,
+        DateTimeOffset? toExclusive,
+        int pageNumber,
+        int pageSize,
+        CancellationToken ct = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(pageNumber, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(pageSize, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(pageSize, 100);
+        var offset = ((long)pageNumber - 1) * pageSize;
+        if (offset > int.MaxValue)
+        {
+            throw new ArgumentOutOfRangeException(nameof(pageNumber), "Page offset exceeds the supported range.");
+        }
+
+        var query = context.InventoryMovements
+            .AsNoTracking()
+            .Where(x => x.InventoryItemId == itemId && x.InventoryItem!.MemberOrchardId == orchardId);
+
+        if (fromInclusive.HasValue)
+        {
+            query = query.Where(x => x.MovementDate >= fromInclusive.Value);
+        }
+
+        if (toExclusive.HasValue)
+        {
+            query = query.Where(x => x.MovementDate < toExclusive.Value);
+        }
+
+        var count = await query.CountAsync(ct);
+        var items = await query
+            .OrderBy(x => x.MovementDate)
+            .ThenBy(x => x.Id)
+            .Skip((int)offset)
+            .Take(pageSize)
+            .Select(x => new InventoryMovementDto(
+                x.Id,
+                x.MovementType,
+                x.MovementDate,
+                x.Quantity,
+                x.PackageQuantity,
+                x.UnitPrice,
+                x.Amount,
+                x.SourceType,
+                x.SourceReferenceId,
+                x.FromToolStatus,
+                x.ToToolStatus,
+                x.Reason,
+                x.Note))
+            .ToListAsync(ct);
+
+        return new PaginatedList<InventoryMovementDto>(items, count, pageNumber, pageSize);
+    }
 }

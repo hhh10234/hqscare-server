@@ -25,4 +25,13 @@ public interface IInventoryItemQueries
         InventoryItemStatus? status,
         string? searchTerm,
         CancellationToken ct = default);
+
+    Task<PaginatedList<InventoryMovementDto>> GetMovementsPagedAsync(
+        Guid orchardId,
+        Guid itemId,
+        DateTimeOffset? fromInclusive,
+        DateTimeOffset? toExclusive,
+        int pageNumber,
+        int pageSize,
+        CancellationToken ct = default);
 }

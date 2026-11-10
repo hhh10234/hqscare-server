@@ -1,6 +1,6 @@
 # SPEC — Kho Vật Tư & Quản Lý Chi Phí Vận Hành (Inventory & Operational Expenses - feat-inventory-costing)
 
-> Version: 1.5.0 (APPROVED) | Owner: Backend Team | Ngày: 2026-11-10 (§14 — API UC-072 Record Tool Status Change)
+> Version: 1.6.0 (APPROVED) | Owner: Backend Team | Ngày: 2026-11-10 (§15 — API UC-073 View Inventory Status and Movement History)
 > Status: APPROVED — Đặc tả kỹ thuật chính thức cho phân hệ Kho vật tư và Chi phí vận hành trực tiếp (Đợt 3 / Batch 3) đã được Navigator và Người dùng phê duyệt nghiệm thu (`BE-domain-batch3-decision-sync-acceptance-2026-10-23.md`).
 
 ## Lịch sử sửa đổi
@@ -13,10 +13,11 @@
 | 1.3.0 | 2026-11-09 | Codex (soạn SPEC/review), Gemini (triển khai/test) | Người dùng duyệt D1–D6 và dự thảo §12 của plan UC-070 bằng phản hồi "duyệt" ngày 2026-11-09. Bổ sung API mua công cụ và giải thích rounding tổng tiền riêng ToolPurchase, giữ Domain/persistence/contract cũ. Cập nhật trước code; chưa nghiệm thu implementation. |
 | 1.4.0 | 2026-11-10 | Claude (soạn SPEC/review), Gemini (triển khai/test) | Người dùng chốt D1–D11 của plan `2026-11-10-uc071-stock-adjustment` bằng phản hồi "bắt đầu" ngày 2026-11-10. Bổ sung **Mục 13**: API kiểm kê điều chỉnh tồn kho vật tư, danh mục lý do theo GBR-95, chặn item `Retired` (phê duyệt tường minh theo ghi chú ranh giới §6.1). Cùng ngày, sau khi test SQL ở G04 phát hiện delta = 0 không đổi `rowVersion`, người dùng chọn từ chối delta = 0 (`InventoryItem.AdjustmentNoChange`) thay cho D3 ban đầu. Không đổi Domain `AdjustStock`, persistence hay contract cũ. Cập nhật trước code; chưa nghiệm thu implementation. |
 | 1.5.0 | 2026-11-10 | Claude (soạn SPEC/review), Gemini (triển khai/test) | Người dùng chốt D1–D12 của plan `2026-11-10-uc072-tool-status-update` bằng phản hồi "chốt" ngày 2026-11-10. Bổ sung **Mục 14**: API chuyển trạng thái số lượng công cụ, chỉ giữa 4 pool `Available`/`Damaged`/`Lost`/`Retired` (pool `Reserved` chỉ do CareTask thay đổi), enum công khai riêng `ToolStatusTransitionPool`, chặn item `Retired` (phê duyệt tường minh theo ghi chú ranh giới §6.1). **Đổi hành vi Domain:** thêm chuyển `Lost → Available` (tìm lại được) vào ma trận `UpdateToolStatus` (§6.2). Không đổi persistence, CareTask hay contract cũ. Cập nhật trước code; chưa nghiệm thu implementation. |
+| 1.6.0 | 2026-11-10 | Claude (soạn SPEC/review), Gemini (triển khai/test) | Người dùng chốt D1–D10 của plan `2026-11-10-uc073-inventory-status-movement-history` bằng phản hồi "làm đi" ngày 2026-11-10. Bổ sung **Mục 15**: API chỉ đọc xem lịch sử biến động kho của một mặt hàng theo khoảng ngày (giờ Việt Nam), phân trang; tình trạng kho dùng lại hai GET của UC-068 (không đổi contract). Hai enum `MovementType`, `ToolStatus` trở thành enum công khai trên DTO đọc. Không đổi Domain, persistence, lệnh ghi hay contract cũ. Cập nhật trước code; chưa nghiệm thu implementation. |
 
 ---
 
-> ℹ️ **Phạm vi tài liệu:** Đây là bản đặc tả kỹ thuật cấp phân hệ (SPEC) chính thức cho phạm vi **Domain & Persistence** của 3 thực thể: `InventoryItem` (Aggregate Root), `InventoryMovement` (Child Entity) và `OperationalExpense` (Aggregate Root). Các phần về API Endpoints, MediatR CQRS, DTOs, Mapping và điều phối quy trình công việc ngoài vườn (Task Orchestration / CareTasks) được hoãn (deferred) cho các feature spec độc lập tiếp theo, ngoại trừ phạm vi API/CQRS đã được duyệt tại §10–14. Các quyết định kỹ thuật Q4 (thuật toán WAC prospective) và Q5 (phân tầng Amount, loại bỏ ExpenseDate <= today) đã được Người dùng và Navigator phê duyệt chính thức ngày 2026-10-23.
+> ℹ️ **Phạm vi tài liệu:** Đây là bản đặc tả kỹ thuật cấp phân hệ (SPEC) chính thức cho phạm vi **Domain & Persistence** của 3 thực thể: `InventoryItem` (Aggregate Root), `InventoryMovement` (Child Entity) và `OperationalExpense` (Aggregate Root). Các phần về API Endpoints, MediatR CQRS, DTOs, Mapping và điều phối quy trình công việc ngoài vườn (Task Orchestration / CareTasks) được hoãn (deferred) cho các feature spec độc lập tiếp theo, ngoại trừ phạm vi API/CQRS đã được duyệt tại §10–15. Các quyết định kỹ thuật Q4 (thuật toán WAC prospective) và Q5 (phân tầng Amount, loại bỏ ExpenseDate <= today) đã được Người dùng và Navigator phê duyệt chính thức ngày 2026-10-23.
 
 ---
 
@@ -335,7 +336,7 @@
 ## 8. Ngoài phạm vi (Out of Scope)
 
 > **Cập nhật 2026-11-09 (v1.2.0):** API/CQRS của **UC-068 Manage Orchard Inventory Items** và **UC-069 Record Material Stock Receipt** đã triển khai — xem **Mục 10–11**. Hai gạch đầu dòng
-> "KHÔNG xây dựng API Endpoints" và "KHÔNG tạo MediatR Commands/Queries, DTOs" dưới đây **vẫn áp dụng cho UC-073…UC-077** (UC-070 mở ở Mục 12 v1.3.0, UC-071 mở ở Mục 13 v1.4.0, UC-072 mở ở Mục 14 v1.5.0). Các mục API là phần mở rộng được duyệt sau phạm vi Domain/Persistence ban đầu.
+> "KHÔNG xây dựng API Endpoints" và "KHÔNG tạo MediatR Commands/Queries, DTOs" dưới đây **vẫn áp dụng cho UC-074…UC-077** (UC-070 mở ở Mục 12 v1.3.0, UC-071 mở ở Mục 13 v1.4.0, UC-072 mở ở Mục 14 v1.5.0, UC-073 mở ở Mục 15 v1.6.0). Các mục API là phần mở rộng được duyệt sau phạm vi Domain/Persistence ban đầu.
 
 - **KHÔNG xây dựng API Endpoints / REST Routes** (`/api/inventory`, `/api/expenses`) trong Đợt 3 — Lý do: Phạm vi Đợt 3 chỉ tập trung vào Domain & Persistence schema; API/CQRS sẽ được mở qua feature SPEC độc lập tiếp theo.
 - **KHÔNG tạo MediatR Commands/Queries, DTOs hay AutoMapper profiles** cho các use case `UC-068` đến `UC-077` — Lý do: Tách biệt ranh giới theo kế hoạch phân kỳ của dự án.
@@ -676,6 +677,53 @@ Enum `ToolStatusTransitionPool` (Domain/Enums) là enum công khai riêng của 
 ### 14.6 Tiêu chí kiểm chứng
 
 Ma trận TC72-01…15 của plan là tiêu chí đi kèm mục này: mỗi cặp hợp lệ với SQL fresh reload và `rowVersion` đổi; chuyển hết pool nguồn; thiếu pool nguồn; cặp không hợp lệ; validation, binding, enum ngoài contract (`Reserved`, `InUse`); note; phân quyền và actor không giả mạo được; vật tư/`Retired`/tham chiếu inactive; stale/replay; race thật bằng barrier hai request; fault SQL trước commit rollback cả item/movement/audit; guard miền giá trị; audit dùng giờ server, cột pool, ClientIp; chi phí và pool Reserved của CareTask không đổi; oracle OpenAPI chỉ thêm operation UC-072. Build 0 warning; Architecture/contract chỉ bổ sung, giữ assertion cũ; Domain test chỉ đổi kỳ vọng `Lost → Available`.
+
+---
+
+## 15. Bổ sung tầng Application/API — UC-073 View Inventory Status and Movement History (v1.6.0, 2026-11-10)
+
+> Người dùng chốt D1–D10 của plan `.sdd/plans/2026-11-10-uc073-inventory-status-movement-history.md` ngày 2026-11-10. Claude soạn mục này trước khi Gemini code; APPROVED là thiết kế đã duyệt, không là nghiệm thu implementation. Nguồn: SRS UC 1.73, màn hình 3.36, GBR-81/87/91/98/102; SDS §10.10 Figure 4.95.
+
+### 15.1 Actor, quyền và phạm vi
+
+- THE API SHALL yêu cầu JWT và role `OrchardOwner`; actor SHALL lấy duy nhất từ `ICurrentUser`. Anonymous → 401, role khác (kể cả `CooperativeRepresentative`, GBR-102) → 403.
+- THE handler SHALL kiểm vườn trước item: vườn không tồn tại hoặc `OwnerId != currentUser.Id` → 404 `MemberOrchard.NotFound` (không phân biệt hai trường hợp); item không tồn tại hoặc khác vườn → 404 `InventoryItem.NotFound`. Không trả biến động nào trước khi kiểm quyền.
+- **Tình trạng kho (SRS bước 1–3)** SHALL dùng lại `GET /api/orchards/{orchardId}/inventory-items` và `GET …/{itemId}` của §10.3, không đổi contract: vật tư có `onHandQuantity`, `reservedQuantity`, `availableQuantity` (= tồn − giữ chỗ, được phép âm); công cụ có 5 pool. Client tự chỉ ra thiếu hụt (`availableQuantity < 0`) và tồn âm (`onHandQuantity < 0`, GBR-91); "chưa có mặt hàng" là `metadata.totalCount = 0`. Backend không thêm field cảnh báo hay bộ lọc cảnh báo.
+- **Lịch sử biến động (SRS bước 4–5)** SHALL trả mọi loại biến động đang lưu của đúng một item (`Receipt`, `ToolPurchase`, `Reservation`, `Release`, `Consumption`, `Return`, `Adjustment`, `ToolStatusChange`), không lọc theo loại.
+- WHILE item ở trạng thái `Retired`, THE hệ thống SHALL vẫn cho xem lịch sử (lịch sử được bảo toàn, §3). Vườn `Inactive` SHALL không chặn.
+- THE use case SHALL chỉ đọc: không ghi `InventoryItem`, `InventoryMovement`, `ChangeHistory`; không qua UoW.
+- Ngoài phạm vi: lọc theo loại biến động, số dư luỹ kế từng dòng, xuất file, lịch sử nhiều item một lần, quyền đọc cho HTX, FE.
+
+### 15.2 Hợp đồng API
+
+| Method + route | operationId | Thành công |
+| --- | --- | --- |
+| `GET /api/orchards/{orchardId}/inventory-items/{itemId}/movements` | `InventoryItems_GetMovements` | 200 `PaginatedList<InventoryMovementDto>` (`items` + `metadata`) |
+
+| Query string | Quy tắc |
+| --- | --- |
+| `fromDate` | Tùy chọn, `yyyy-MM-dd` (`DateOnly`), ngày theo giờ Việt Nam, tính cả ngày này. Trong `2000-01-01 … 2100-12-31`. |
+| `toDate` | Tùy chọn, cùng định dạng và khoảng; tính cả ngày này; `toDate ≥ fromDate` khi có cả hai. |
+| `pageNumber` | Mặc định 1; `≥ 1`; offset không vượt `int.MaxValue`. |
+| `pageSize` | Mặc định 20; `1 … 100`. |
+
+`InventoryMovementDto`: `id`, `movementType` (`MovementType`), `movementDate` (ISO 8601 có offset, UTC), `quantity`, `packageQuantity`, `unitPrice`, `amount`, `sourceType` (`MovementSourceType`), `sourceReferenceId`, `fromToolStatus`, `toToolStatus` (`ToolStatus`, nullable), `reason`, `note`. Giá trị trả nguyên như đã lưu: `quantity` của `Adjustment` là delta **có dấu**, các loại khác là số dương — client suy chiều tăng/giảm từ `movementType`. `unitPrice`/`amount` là dữ liệu riêng của chủ vườn và chỉ chủ vườn gọi được endpoint. `MovementType` (8 giá trị) và `ToolStatus` (6 giá trị, gồm `Reserved` và `InUse`) trở thành enum công khai trên DTO **đọc**; enum ghi của UC-072 vẫn là `ToolStatusTransitionPool` (§14.2). Backend không đổi `movementDate` sang giờ Việt Nam. Lệch SDS: SDS dùng `/api/inventoryitems` và trả biến động trong DTO chi tiết item (`?from&to`), không phân trang; repo theo route orchard, giữ nguyên GET item của UC-068 và mở endpoint riêng có phân trang vì lịch sử tăng không giới hạn.
+
+### 15.3 Khoảng ngày, thứ tự và phân trang
+
+- WHEN có `fromDate`, THE hệ thống SHALL lọc `MovementDate >= 00:00 ngày fromDate theo giờ Việt Nam`; WHEN có `toDate`, THE hệ thống SHALL lọc `MovementDate < 00:00 ngày (toDate + 1) theo giờ Việt Nam` (ADR-010). Thiếu một đầu là khoảng mở; thiếu cả hai là toàn bộ lịch sử. Mốc đổi qua hằng số múi giờ dùng chung (`VietnamTime`); so sánh `>=`/`<`, không gọi hàm trên cột.
+- THE hệ thống SHALL sắp xếp tăng dần theo `MovementDate`, rồi `Id` làm khoá phụ để phân trang ổn định. Biến động trùng đúng một mốc thời gian xếp theo `Id` (bảng không có cột thứ tự ghi; thứ tự này ổn định nhưng không phản ánh thứ tự ghi).
+- Truy vấn SHALL lọc đồng thời `InventoryItemId == itemId` và item thuộc `orchardId`; lọc, sắp xếp, phân trang và projection sang DTO thực hiện tại database (ADR-001b).
+- Không migration, không index mới (dùng index `InventoryItemId` hiện có), không package.
+
+### 15.4 Lỗi công khai
+
+- 400 validation `Common.ValidationFailed`: dùng lại `InventoryItem.OrchardId.Required`, `InventoryItem.Id.Required`, `Common.PageNumber.OutOfRange`, `Common.PageSize.OutOfRange`; thêm 3 mã `InventoryItem.FromDate.OutOfRange`, `InventoryItem.ToDate.OutOfRange`, `InventoryItem.ToDate.BeforeFromDate` (field `toDate`; chỉ báo khi cả hai ngày đều trong khoảng hỗ trợ). Giá trị query sai kiểu (ngày sai định dạng, số trang không phải số) theo pipeline binding hiện hữu (`Common.InvalidInputType`).
+- 401 `Auth.Unauthorized`; 403 `Auth.Forbidden`; 404 `MemberOrchard.NotFound`, `InventoryItem.NotFound`; 500 `Common.UnexpectedError` qua handler toàn cục. Không có 409, không có 415 (GET không có body). Không mã Domain mới.
+
+### 15.5 Tiêu chí kiểm chứng
+
+Ma trận IT-UC073-01…23 của plan (mục "Báo cáo integration test") là tiêu chí đi kèm mục này: số lượng theo trạng thái của vật tư và công cụ; tồn âm và khả dụng âm trả nguyên; vườn chưa có mặt hàng; lịch sử vật tư và công cụ đúng field, đúng thứ tự; biên ngày theo giờ Việt Nam tính cả hai đầu; khoảng mở và khoảng một ngày; phân trang ổn định khi trùng mốc thời gian; item chưa có biến động, khoảng không có biến động, item `Retired`; không lẫn biến động của item khác; không đổi dữ liệu; validation khoảng ngày, binding và phân trang; 401/403/404 không lộ tồn tại; oracle OpenAPI chỉ thêm operation UC-073. Unit test: handler (mỗi nhánh lỗi, đổi ngày VN sang mốc UTC, truyền cancellation), validator (mọi rule có mã), `VietnamTime`. Build 0 warning; Architecture/contract chỉ bổ sung, giữ assertion cũ.
 
 ---
 

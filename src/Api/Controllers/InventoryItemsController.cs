@@ -11,6 +11,7 @@ using HQSCare.Application.Features.InventoryItems.Commands.UpdateInventoryItemSt
 using HQSCare.Application.Features.InventoryItems.DTOs;
 using HQSCare.Application.Features.InventoryItems.Queries.GetInventoryItem;
 using HQSCare.Application.Features.InventoryItems.Queries.GetInventoryItems;
+using HQSCare.Application.Features.InventoryItems.Queries.GetInventoryMovements;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Enums;
 using Microsoft.AspNetCore.Authorization;
@@ -55,6 +56,25 @@ public sealed class InventoryItemsController : ApiControllerBase
         CancellationToken ct)
     {
         return HandleResult(await Sender.Send(new GetInventoryItemQuery(orchardId, itemId), ct));
+    }
+
+    [HttpGet("{itemId:guid}/movements", Name = "InventoryItems_GetMovements")]
+    [ProducesResponseType(typeof(PaginatedList<InventoryMovementDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetMovementsAsync(
+        [FromRoute] Guid orchardId,
+        [FromRoute] Guid itemId,
+        [FromQuery] DateOnly? fromDate = null,
+        [FromQuery] DateOnly? toDate = null,
+        [FromQuery] int pageNumber = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken ct = default)
+    {
+        var query = new GetInventoryMovementsQuery(orchardId, itemId, fromDate, toDate, pageNumber, pageSize);
+        return HandleResult(await Sender.Send(query, ct));
     }
 
     [HttpPost(Name = "InventoryItems_CreateItem")]

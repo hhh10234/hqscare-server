@@ -723,5 +723,15 @@ public class InventoryItemCommandTests
             string? searchTerm,
             CancellationToken ct = default) =>
             GetPagedListAsync(orchardId, pageNumber, pageSize, searchTerm, itemType, status, ct);
+
+        public Task<PaginatedList<InventoryMovementDto>> GetMovementsPagedAsync(
+            Guid orchardId,
+            Guid itemId,
+            DateTimeOffset? fromInclusive,
+            DateTimeOffset? toExclusive,
+            int pageNumber,
+            int pageSize,
+            CancellationToken ct = default) =>
+            Task.FromResult(new PaginatedList<InventoryMovementDto>([], 0, pageNumber, pageSize));
     }
 }

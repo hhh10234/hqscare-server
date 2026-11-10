@@ -63,6 +63,7 @@ public class OpenApiContractIntegrationTests
         ["delete /api/input-products/{id}"] = "InputProducts_Delete",
         ["get /api/orchards/{orchardId}/inventory-items"] = "InventoryItems_GetItems",
         ["get /api/orchards/{orchardId}/inventory-items/{itemId}"] = "InventoryItems_GetItem",
+        ["get /api/orchards/{orchardId}/inventory-items/{itemId}/movements"] = "InventoryItems_GetMovements",
         ["post /api/orchards/{orchardId}/inventory-items"] = "InventoryItems_CreateItem",
         ["put /api/orchards/{orchardId}/inventory-items/{itemId}"] = "InventoryItems_UpdateItem",
         ["put /api/orchards/{orchardId}/inventory-items/{itemId}/status"] = "InventoryItems_UpdateItemStatus",

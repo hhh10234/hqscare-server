@@ -92,6 +92,7 @@ Phân loại trạng thái kiểm tra:
 | [020](.sdd/rfcs/ADR-020-nettopologysuite-va-du-lieu-khong-gian-sqlserver.md) | Tích hợp NetTopologySuite (Phương án A) và SQL Server geometry (SRID 4326) cho Dữ liệu Không gian; CPM tương thích EF Core 10.0.12 | `[Quy tắc tài liệu]` |
 | [021](.sdd/rfcs/ADR-021-ghi-nhan-chu-dong-change-history-trong-uow.md) | Ghi nhận chủ động Lịch sử Biến động Dữ liệu (ChangeHistory) trong cùng Database Transaction của Unit of Work; phân định ActorType | `[Quy tắc tài liệu]` |
 | [022](.sdd/rfcs/ADR-022-persisted-audit-ip-retention.md) | Persisted audit IP nullable, restricted access, null sau30ngày, restore purge-before-use; không thay policy backup | `[Đã tích hợp]` migration/retention coordinator/startup/worker và tests UC038; Navigator review source + sandbox execution 2026-11-07, không claim tự chạy lại mọi suite. Production monitoring/grants/fencing/backup expiry chưa xác minh; [runbook](docs/audit-ip-retention-runbook.md). |
+| [023](.sdd/rfcs/ADR-023-durable-security-operation-audit.md) | G6: committed SQL intent, CAS dispatch, Redis receipt và correlated outcome; ngoại lệ adapter nhiều transaction cho ADR-014 §3, giữ business history atomic theo ADR-021; phạm vi UC008/009 | `[Quy tắc tài liệu]` phương án người dùng duyệt 2026-11-09; implementation/fault/concurrency/reconciliation tests chưa nghiệm thu |
 
 > Quyết định mới: copy [`.sdd/rfcs/_template.md`](.sdd/rfcs/_template.md), đánh số tiếp theo,
 > thêm một dòng vào bảng trên. **Số ADR là định danh bất biến** — nhiều file `.rules/`

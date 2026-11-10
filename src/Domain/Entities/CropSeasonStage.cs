@@ -62,10 +62,11 @@ public sealed class CropSeasonStage : BaseEntity
         Guid seasonalStageId,
         int stageOrder,
         string stageName,
-        DateOnly expectedReviewDate)
+        DateOnly expectedReviewDate,
+        Guid? id = null)
     {
         return new CropSeasonStage(
-            Guid.NewGuid(),
+            id ?? Guid.NewGuid(),
             cropSeasonId,
             seasonalStageId,
             stageOrder,

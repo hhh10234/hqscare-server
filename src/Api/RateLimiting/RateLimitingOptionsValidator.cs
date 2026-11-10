@@ -19,6 +19,8 @@ public sealed class RateLimitingOptionsValidator : IValidateOptions<RateLimiting
         ValidatePolicy(failures, "RateLimiting:Policies:RefreshToken", options.Policies.RefreshToken);
         ValidatePolicy(failures, "RateLimiting:Policies:PasswordResetRequest", options.Policies.PasswordResetRequest);
         ValidatePolicy(failures, "RateLimiting:Policies:PasswordResetConfirm", options.Policies.PasswordResetConfirm);
+        ValidatePolicy(failures, "RateLimiting:Policies:RecoveryEmailRequest", options.Policies.RecoveryEmailRequest);
+        ValidatePolicy(failures, "RateLimiting:Policies:RecoveryEmailConfirm", options.Policies.RecoveryEmailConfirm);
 
         if (failures.Count > 0)
         {

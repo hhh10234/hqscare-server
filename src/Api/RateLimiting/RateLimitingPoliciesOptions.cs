@@ -9,4 +9,8 @@ public sealed class RateLimitingPoliciesOptions
     public RateLimitPolicyOptions PasswordResetRequest { get; set; } = new() { PermitLimit = 5, WindowSeconds = 60 };
 
     public RateLimitPolicyOptions PasswordResetConfirm { get; set; } = new() { PermitLimit = 10, WindowSeconds = 60 };
+
+    public RateLimitPolicyOptions RecoveryEmailRequest { get; set; } = new() { PermitLimit = 5, WindowSeconds = 60 };
+
+    public RateLimitPolicyOptions RecoveryEmailConfirm { get; set; } = new() { PermitLimit = 10, WindowSeconds = 60 };
 }

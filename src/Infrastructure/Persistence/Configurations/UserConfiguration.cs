@@ -43,6 +43,14 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
             .HasMaxLength(User.MaxRoleLength)
             .IsRequired();
 
+        builder.Property(u => u.HasTemporaryPassword).IsRequired().HasDefaultValue(false);
+        builder.Property(u => u.TemporaryPasswordConsumed).IsRequired().HasDefaultValue(false);
+        builder.Property(u => u.LastAuthenticatedSessionId);
+
+        builder.Property(u => u.MustChangePassword)
+            .IsRequired()
+            .HasDefaultValue(false);
+
         builder.Property(u => u.IsActive)
             .IsRequired()
             .HasDefaultValue(true);

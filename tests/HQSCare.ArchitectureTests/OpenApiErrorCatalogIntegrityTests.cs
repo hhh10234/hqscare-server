@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using HQSCare.Api.OpenApi;
 using HQSCare.Application.Common.Validation;
+using HQSCare.Domain.Common;
 using HQSCare.Domain.Errors;
 using NUnit.Framework;
 
@@ -20,20 +21,69 @@ public class OpenApiErrorCatalogIntegrityTests
     [Test]
     public void ErrorCatalog_ShouldHave_ExactCodes()
     {
-        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
+        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes().Values
+            .Where(entry => !IsReviewedG6Code(entry.Code, entry.Layer)).ToList();
 
-        var domainCount = catalog.Values.Count(c => c.Layer == "Domain");
-        var appCount = catalog.Values.Count(c => c.Layer == "Application");
-        var apiCount = catalog.Values.Count(c => c.Layer == "Api");
+        var domainCount = catalog.Count(c => c.Layer == "Domain");
+        var appCount = catalog.Count(c => c.Layer == "Application");
+        var apiCount = catalog.Count(c => c.Layer == "Api");
 
         Assert.Multiple(() =>
         {
-            Assert.That(catalog, Has.Count.EqualTo(613), "Error catalog must contain exactly 613 unique codes.");
-            Assert.That(domainCount, Is.EqualTo(335), "Domain layer must declare exactly 335 error codes.");
-            Assert.That(appCount, Is.EqualTo(268), "Application layer must declare exactly 268 validation codes.");
+            // Pinned baseline: 582 codes on develop; UC005-009 adds 7 domain and 11 validation codes; Issue 36 adds 2 domain and 29 validation codes.
+            // Only the four explicitly reviewed Domain G6 identities are outside this historical baseline.
+            // Independent exact-set checks below keep additional or misplaced G6 codes visible.
+            Assert.That(catalog, Has.Count.EqualTo(631), "Historical error catalog must contain exactly 631 unique codes.");
+            Assert.That(domainCount, Is.EqualTo(342), "Domain layer must declare exactly 342 error codes.");
+            Assert.That(appCount, Is.EqualTo(279), "Application layer must declare exactly 279 validation codes.");
             Assert.That(apiCount, Is.EqualTo(10), "Api layer must declare exactly 10 error codes.");
         });
     }
+
+    private static bool IsReviewedG6Code(string code, string layer)
+        => layer == "Domain" && code is "SecurityOperation.BindingConflict" or "SecurityOperation.Pending"
+            or "SecurityOperation.CredentialAlreadyIssued" or "SecurityOperation.NotAuthorized";
+
+    [Test]
+    public void ErrorCatalog_G6Codes_MustMatchExactReviewedIdentitiesAndMetadata()
+    {
+        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
+        (string Code, Error Error, ErrorType Type, int Status)[] expected =
+        [
+            ("SecurityOperation.BindingConflict", SecurityOperationErrors.BindingConflict, ErrorType.Conflict, 409),
+            ("SecurityOperation.Pending", SecurityOperationErrors.Pending, ErrorType.Conflict, 409),
+            ("SecurityOperation.CredentialAlreadyIssued", SecurityOperationErrors.CredentialAlreadyIssued, ErrorType.Conflict, 409),
+            ("SecurityOperation.NotAuthorized", SecurityOperationErrors.NotAuthorized, ErrorType.Forbidden, 403)
+        ];
+        var actual = catalog.Values.Where(entry => entry.Code.StartsWith("SecurityOperation.", StringComparison.Ordinal)).ToList();
+        Assert.That(actual.Select(entry => entry.Code), Is.EquivalentTo(expected.Select(entry => entry.Code)));
+        foreach (var item in expected)
+        {
+            var entry = catalog[item.Code];
+            Assert.Multiple(() =>
+            {
+                Assert.That(item.Error.Code, Is.EqualTo(item.Code));
+                Assert.That(item.Error.Type, Is.EqualTo(item.Type));
+                Assert.That(entry.Layer, Is.EqualTo("Domain"));
+                Assert.That(entry.DefaultHttpStatus, Is.EqualTo(item.Status));
+                Assert.That(entry.DefaultLocation, Is.EqualTo("errorCode"));
+                Assert.That(entry.Description, Is.EqualTo(item.Error.Description).And.Not.Empty);
+                Assert.That(entry.Conditions, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Distinctions, Is.Not.Null.And.Not.Empty);
+            });
+        }
+    }
+
+    [TestCase("SecurityOperation.BindingConflict", "Domain", true)]
+    [TestCase("SecurityOperation.Pending", "Domain", true)]
+    [TestCase("SecurityOperation.CredentialAlreadyIssued", "Domain", true)]
+    [TestCase("SecurityOperation.NotAuthorized", "Domain", true)]
+    [TestCase("SecurityOperation.Unreviewed", "Domain", false)]
+    [TestCase("SecurityOperation.Pending", "Application", false)]
+    [TestCase("SecurityOperation.Pending", "Api", false)]
+    [TestCase("User.AccountInactive", "Domain", false)]
+    public void HistoricalCatalogPartition_OnlyExcludesExactReviewedDomainCodes(string code, string layer, bool excluded)
+        => Assert.That(IsReviewedG6Code(code, layer), Is.EqualTo(excluded));
 
     [Test]
     public void ErrorCatalog_MasterDataAndOrchardCodes_MustMatchReviewedBaseline()
@@ -160,6 +210,45 @@ public class OpenApiErrorCatalogIntegrityTests
                 Assert.That(actualCodes, Is.EquivalentTo(expectedCodes),
                     $"The {layer} {aggregate} catalog must match the reviewed code set.");
             }
+        });
+    }
+
+    [Test]
+    public void ErrorCatalog_UserCodes_MustMatchReviewedAccountScope()
+    {
+        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
+        string[] domainCodes =
+        [
+            "User.AccountInactive", "User.AccountLocked", "User.AccountLockedTemporarily",
+            "User.AccountNotLocked", "User.CannotDeactivateSelf", "User.CannotDeleteSelf",
+            "User.CannotModifyNonOrchardOwner", "User.EmailAlreadyExists", "User.InvalidCredentials",
+            "User.InvalidCurrentPassword", "User.NotFound", "User.PhoneNumberAlreadyExists",
+            "User.StatusAlreadySet", "User.UsernameAlreadyExists",
+            "User.InvalidEmailChangeCode", "User.EmailChangeCooldown"
+        ];
+        string[] validationCodes =
+        [
+            "User.CurrentPassword.Required", "User.Email.InvalidFormat", "User.Email.Required",
+            "User.Email.TooLong", "User.FullName.Required", "User.FullName.TooLong", "User.Id.Required",
+            "User.Identifier.InvalidFormat", "User.Identifier.Required", "User.Identifier.TooLong",
+            "User.Identifier.TooShort", "User.IdentityVerified.Required", "User.IsActive.Required", "User.NewPassword.MissingDigit",
+            "User.NewPassword.MissingLowercase", "User.NewPassword.MissingSpecialChar",
+            "User.NewPassword.MissingUppercase", "User.NewPassword.Required", "User.NewPassword.SameAsCurrent",
+            "User.NewPassword.TooShort", "User.OrchardId.Required", "User.Password.MissingDigit",
+            "User.Password.MissingLowercase", "User.Password.MissingSpecialChar", "User.Password.MissingUppercase",
+            "User.Password.Required", "User.Password.TooShort", "User.PhoneNumber.InvalidFormat",
+            "User.PhoneNumber.Required", "User.PhoneNumber.TooLong", "User.Reason.Required",
+            "User.Reason.TooLong", "User.RowVersion.Required", "User.Username.InvalidFormat",
+            "User.Username.Required", "User.Username.TooLong", "User.Username.TooShort",
+            "User.Code.Required", "User.Code.InvalidFormat"
+        ];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(catalog.Values.Where(c => c.Layer == "Domain" && c.Code.StartsWith("User.", StringComparison.Ordinal))
+                .Select(c => c.Code), Is.EquivalentTo(domainCodes));
+            Assert.That(catalog.Values.Where(c => c.Layer == "Application" && c.Code.StartsWith("User.", StringComparison.Ordinal))
+                .Select(c => c.Code), Is.EquivalentTo(validationCodes));
         });
     }
 

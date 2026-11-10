@@ -166,9 +166,17 @@ Khác: `sealed` mặc định cho class không dự định kế thừa · `reco
 - Xoá file không thuộc nhóm chính sách cấm xoá
 - Đổi public contract/shape response của endpoint đã có
 - Sửa `AGENTS.md`, `CLAUDE.md`, `CONSTITUTION.md`, `.rules/*`
-- Sửa SPEC (`.sdd/specs/*`) hoặc ADR (`.sdd/rfcs/*`). **Agent triển khai không sửa** — thấy SPEC/ADR sai, mơ hồ
-  hoặc mâu thuẫn với code thì ghi vào Issues của plan và DỪNG. SPEC chỉ có hiệu lực khi người dùng đã duyệt
-  (`Status: APPROVED`)
+- Sửa SPEC (`.sdd/specs/*`) hoặc ADR (`.sdd/rfcs/*`). **Agent triển khai không sửa**, trừ ngoại lệ bổ sung ADR
+  còn thiếu bên dưới — thấy SPEC/ADR sai, mơ hồ hoặc mâu thuẫn với code thì ghi vào Issues của plan và DỪNG.
+  SPEC chỉ có hiệu lực khi người dùng đã duyệt (`Status: APPROVED`).
+  - **Ngoại lệ backend được người dùng cho phép ngày 2026-11-09, task UC005–009/G6:** agent được tạo ADR mới
+    còn thiếu để ghi lại đúng phương án G6 người dùng đã duyệt và thêm dòng chỉ mục tương ứng trong `CLAUDE.md`.
+    Nguồn quyền là “đồng ý đề xuất”, lựa chọn “Mở thay đổi chính sách”, rồi “oke được sửa ADR nếu ADR bị thiếu”;
+    lưu chi tiết trong plan task. Phân biệt phê duyệt thiết kế của người dùng với nghiệm thu implementation:
+    agent không tự phê duyệt thiết kế mới, code hoặc PR; không nâng trạng thái kiểm chứng ADR.
+    Không sửa nội dung ADR đã chốt, SPEC, CONSTITUTION hoặc quy định frontend theo ngoại lệ này.
+    Phương án mới chưa được duyệt phải để DRAFT; ADR ghi lại phương án đã duyệt phải dẫn nguồn phê duyệt.
+    Đây không phải quyền sửa chính sách chung hai repo hoặc quyền bỏ các gate build/test/review.
 - Push chỉ khi được yêu cầu rõ và đích không vi phạm chính sách bảo vệ nhánh
 
 ## HÀNH ĐỘNG BỊ CHÍNH SÁCH HIỆN HÀNH CẤM

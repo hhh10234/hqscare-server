@@ -18,12 +18,16 @@ if (-not $solution) { exit 0 }
 $configFile = Join-Path $root '.claude\.state\isolated-output.json'
 $artifactsPath = $null
 $openapiDir = $null
+$dotNetExecutable = 'dotnet'
 
 if (Test-Path -LiteralPath $configFile -PathType Leaf) {
     try {
         $cfg = Get-Content -LiteralPath $configFile -Raw -Encoding UTF8 | ConvertFrom-Json
         $artifactsPath = $cfg.ArtifactsPath
         $openapiDir = $cfg.OpenApiDocumentsDirectory
+        if ($cfg.DotNetExecutable) {
+            $dotNetExecutable = [string]$cfg.DotNetExecutable
+        }
     }
     catch { }
 }
@@ -39,6 +43,17 @@ if (-not $openapiDir -and $env:HQSCARE_ISOLATED_OPENAPI_DIR) {
 if (-not $artifactsPath -or -not $openapiDir -or -not (Test-Path -LiteralPath $artifactsPath -PathType Container)) {
     [Console]::Error.WriteLine('Stop hook blocked: build-dirty exists but isolated output configuration is missing or invalid. Default build aborted to protect running API FE')
     exit 2
+}
+
+if ($dotNetExecutable -ne 'dotnet') {
+    if (-not [System.IO.Path]::IsPathRooted($dotNetExecutable) -or
+        -not (Test-Path -LiteralPath $dotNetExecutable -PathType Leaf)) {
+        [Console]::Error.WriteLine('Stop hook blocked: configured DotNetExecutable must be an existing absolute executable path.')
+        exit 2
+    }
+    # Child build tools must resolve the same SDK and runtime as the configured host.
+    $env:DOTNET_ROOT = Split-Path -Parent $dotNetExecutable
+    $env:PATH = $env:DOTNET_ROOT + [System.IO.Path]::PathSeparator + $env:PATH
 }
 
 # 3. Route build through run-evidence.ps1 in child PowerShell process with array expression binding
@@ -59,7 +74,8 @@ $logPath = Join-Path $evidenceDir "hook-build-$timestamp.txt"
 
 $runnerScript = Join-Path $root '.claude\tools\run-evidence.ps1'
 $cmdArgsExpr = "@('build', '$($solution.FullName)', '-nologo', '-v', 'q', '-clp:NoSummary', '-p:ArtifactsPath=$artifactsPath', '-p:OpenApiDocumentsDirectory=$openapiDir')"
-$runnerCmd = "& '$runnerScript' -WorkingDirectory '$root' -LogPath '$logPath' -FilePath 'dotnet' -CommandArgs $cmdArgsExpr; exit `$LASTEXITCODE"
+$escapedDotNetExecutable = $dotNetExecutable.Replace("'", "''")
+$runnerCmd = "& '$runnerScript' -WorkingDirectory '$root' -LogPath '$logPath' -FilePath '$escapedDotNetExecutable' -CommandArgs $cmdArgsExpr; exit `$LASTEXITCODE"
 
 $runnerOutput = $null
 $runnerExit = 1

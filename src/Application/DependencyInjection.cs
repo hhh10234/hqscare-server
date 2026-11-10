@@ -5,6 +5,7 @@ using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Logging;
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Common.Validation;
+using HQSCare.Application.Features.Users.Services;
 using HQSCare.Domain.Common;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
@@ -33,6 +34,7 @@ public static class DependencyInjection
         services.AddOptions<TokenOptions>().ValidateOnStart();
 
         services.AddScoped<ISecurityLogCollector, SecurityLogCollector>();
+        services.AddScoped<ISecurityOperationCoordinator, SecurityOperationCoordinator>();
 
         services.AddMediatR(cfg =>
         {

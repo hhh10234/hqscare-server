@@ -17,6 +17,7 @@ internal sealed class RefreshTokenCommandHandler(
     IJwtTokenGenerator jwtTokenGenerator,
     TimeProvider timeProvider,
     ITokenRevocationService tokenRevocationService,
+    IPasswordChangeGateService passwordChangeGateService,
     IClientIpProvider clientIpProvider,
     IOptions<TokenOptions> tokenOptions,
     ILogger<RefreshTokenCommandHandler> logger)
@@ -87,11 +88,13 @@ internal sealed class RefreshTokenCommandHandler(
         user.AddRefreshToken(newRefreshToken);
 
         var (accessToken, expiresAt) = jwtTokenGenerator.GenerateAccessToken(user, sessionId);
+        var mustChange = await passwordChangeGateService.MustChangePasswordAsync(user.Id, cancellationToken);
 
         return Result.Success(new AuthResponseDto(
             accessToken,
             newRawRefreshToken,
             expiresAt,
-            user.Role));
+            user.Role,
+            MustChangePassword: mustChange));
     }
 }

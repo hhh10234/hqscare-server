@@ -624,7 +624,7 @@ public sealed class CareTasksControllerTests
         // Exact boundary transition around UTC 17:00:00 (+07:00 Vietnam midnight)
         // Advance clock to transition window (16:59:50 UTC) and acquire fresh bearer token
         _timeProvider.SetUtcNow(new DateTimeOffset(today.Year, today.Month, today.Day, 16, 59, 50, TimeSpan.Zero));
-        var boundaryLoginResp = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = password });
+        var boundaryLoginResp = await _client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = password });
         Assert.That(boundaryLoginResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var boundaryAuth = await boundaryLoginResp.Content.ReadFromJsonAsync<AuthResponseDto>(TestJsonOptions.CaseInsensitive);
         Assert.That(boundaryAuth, Is.Not.Null);

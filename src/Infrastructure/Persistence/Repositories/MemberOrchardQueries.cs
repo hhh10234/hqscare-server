@@ -11,6 +11,28 @@ namespace HQSCare.Infrastructure.Persistence.Repositories;
 internal sealed class MemberOrchardQueries(ApplicationDbContext context, IMapper mapper)
     : IMemberOrchardQueries
 {
+    public async Task<PaginatedList<MemberOrchardDto>> GetAvailableOrchardsPagedAsync(
+        int pageNumber, int pageSize, CancellationToken ct = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(pageNumber, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(pageSize, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(pageSize, 100);
+        var offset = ((long)pageNumber - 1) * pageSize;
+        if (offset > int.MaxValue)
+        {
+            throw new ArgumentOutOfRangeException(nameof(pageNumber), "Page offset exceeds the supported range.");
+        }
+
+        var query = context.MemberOrchards.AsNoTracking()
+            .Where(o => o.Status == OrchardStatus.Active && o.OwnerId == null);
+        var count = await query.CountAsync(ct);
+        var items = await query.OrderBy(o => o.OrchardName).ThenBy(o => o.Id)
+            .Skip((int)offset).Take(pageSize)
+            .ProjectTo<MemberOrchardDto>(mapper.ConfigurationProvider).ToListAsync(ct);
+
+        return new PaginatedList<MemberOrchardDto>(items, count, pageNumber, pageSize);
+    }
+
     public async Task<MemberOrchardDetailDto?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
         return await context.MemberOrchards.AsNoTracking()

@@ -15,7 +15,7 @@ internal static class TestAuthHelpers
 {
     public static async Task<string> GetAdminTokenAsync(this HttpClient client, CustomWebApplicationFactory factory)
     {
-        var loginRequest = new { Username = factory.SeedAdminUsername!, Password = factory.SeedAdminPassword! };
+        var loginRequest = new { Identifier = factory.SeedAdminUsername!, Password = factory.SeedAdminPassword! };
         var loginResponse = await client.PostAsJsonAsync("/api/auth/login", loginRequest);
         Assert.That(loginResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
@@ -36,7 +36,7 @@ internal static class TestAuthHelpers
 
         var userId = await SeedUserAsync(factory, username, email, password, role: role);
 
-        var loginResponse = await client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = password });
+        var loginResponse = await client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = password });
         Assert.That(loginResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
         var authData = await loginResponse.Content.ReadFromJsonAsync<AuthResponseDto>(TestJsonOptions.CaseInsensitive);
@@ -84,7 +84,7 @@ internal static class TestAuthHelpers
 
         var userId = await SeedUserAsync(factory, username, email, password, role: assignedRole);
 
-        var loginResponse = await client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = password });
+        var loginResponse = await client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = password });
         Assert.That(loginResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
         var authData = await loginResponse.Content.ReadFromJsonAsync<AuthResponseDto>(TestJsonOptions.CaseInsensitive);

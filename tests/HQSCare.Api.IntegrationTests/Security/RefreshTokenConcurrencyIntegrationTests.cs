@@ -130,7 +130,7 @@ public class RefreshTokenConcurrencyIntegrationTests
         // 2. Login to get initial refresh token
         var loginRes = await client1.PostAsJsonAsync("/api/auth/login", new
         {
-            Username = username,
+            Identifier = username,
             Password = password
         });
         Assert.That(loginRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));

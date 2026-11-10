@@ -97,6 +97,7 @@ internal static class OpenApiContractValidator
             ["post /api/orchards/{orchardId}/inventory-items/{itemId}/receipts"] = new("post", "/api/orchards/{orchardId}/inventory-items/{itemId}/receipts", true, 200, false),
             ["post /api/orchards/{orchardId}/inventory-items/{itemId}/tool-purchases"] = new("post", "/api/orchards/{orchardId}/inventory-items/{itemId}/tool-purchases", true, 200, false),
             ["post /api/orchards/{orchardId}/inventory-items/{itemId}/adjustments"] = new("post", "/api/orchards/{orchardId}/inventory-items/{itemId}/adjustments", true, 200, false),
+            ["post /api/orchards/{orchardId}/inventory-items/{itemId}/tool-status-changes"] = new("post", "/api/orchards/{orchardId}/inventory-items/{itemId}/tool-status-changes", true, 200, false),
             ["get /api/zones/{zoneId}/crop-seasons/compare"] = new("get", "/api/zones/{zoneId}/crop-seasons/compare", false, 200, true),
             ["get /api/crop-seasons/{cropSeasonId}/production-summary/preview"] = new("get", "/api/crop-seasons/{cropSeasonId}/production-summary/preview", false, 200, true),
             ["post /api/crop-seasons/{cropSeasonId}/production-summary/publish"] = new("post", "/api/crop-seasons/{cropSeasonId}/production-summary/publish", false, 201, true),

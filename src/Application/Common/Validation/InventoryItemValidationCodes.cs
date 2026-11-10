@@ -247,4 +247,28 @@ public static class InventoryItemValidationCodes
         Conditions = "reason is Other and note is missing, empty, or whitespace.",
         Distinctions = "Other reasons must be explained; other reasons accept an optional note.")]
     public const string NoteRequiredForOtherReason = "InventoryItem.Note.RequiredForOtherReason";
+
+    [ValidationCodeMetadata(
+        Description = "Source tool status is required.",
+        Conditions = "fromStatus is missing or null.",
+        Distinctions = "Allowed: Available, Damaged, Lost, Retired.")]
+    public const string FromStatusRequired = "InventoryItem.FromStatus.Required";
+
+    [ValidationCodeMetadata(
+        Description = "Source tool status is not a supported value.",
+        Conditions = "fromStatus is not a defined ToolStatusTransitionPool value.",
+        Distinctions = "Reserved is changed only by care task reservations and is not accepted.")]
+    public const string FromStatusInvalidValue = "InventoryItem.FromStatus.InvalidValue";
+
+    [ValidationCodeMetadata(
+        Description = "Destination tool status is required.",
+        Conditions = "toStatus is missing or null.",
+        Distinctions = "Allowed: Available, Damaged, Lost, Retired.")]
+    public const string ToStatusRequired = "InventoryItem.ToStatus.Required";
+
+    [ValidationCodeMetadata(
+        Description = "Destination tool status is not a supported value.",
+        Conditions = "toStatus is not a defined ToolStatusTransitionPool value.",
+        Distinctions = "Whether the pair is an allowed transition is checked by the domain (InventoryItem.InvalidTransition).")]
+    public const string ToStatusInvalidValue = "InventoryItem.ToStatus.InvalidValue";
 }

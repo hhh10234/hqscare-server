@@ -28,9 +28,9 @@ public class OpenApiErrorCatalogIntegrityTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(catalog, Has.Count.EqualTo(632), "Error catalog must contain exactly 632 unique codes.");
-            Assert.That(domainCount, Is.EqualTo(343), "Domain layer must declare exactly 343 error codes.");
-            Assert.That(appCount, Is.EqualTo(279), "Application layer must declare exactly 279 validation codes.");
+            Assert.That(catalog, Has.Count.EqualTo(637), "Error catalog must contain exactly 637 unique codes.");
+            Assert.That(domainCount, Is.EqualTo(344), "Domain layer must declare exactly 344 error codes.");
+            Assert.That(appCount, Is.EqualTo(283), "Application layer must declare exactly 283 validation codes.");
             Assert.That(apiCount, Is.EqualTo(10), "Api layer must declare exactly 10 error codes.");
         });
     }
@@ -269,6 +269,7 @@ public class OpenApiErrorCatalogIntegrityTests
             "InventoryItem.ToolPurchaseValueOutOfRange",
             "InventoryItem.AdjustmentValueOutOfRange",
             "InventoryItem.AdjustmentNoChange",
+            "InventoryItem.ToolStatusValueOutOfRange",
             OperationalExpenseErrors.NotFoundCode,
             "OperationalExpense.InvalidAmount",
             "OperationalExpense.CategoryRequired",
@@ -333,6 +334,35 @@ public class OpenApiErrorCatalogIntegrityTests
             InventoryItemValidationCodes.ReasonRequired,
             InventoryItemValidationCodes.ReasonInvalidValue,
             InventoryItemValidationCodes.NoteRequiredForOtherReason
+        ];
+
+        Assert.Multiple(() =>
+        {
+            foreach (var code in expectedCodes)
+            {
+                Assert.That(catalog.ContainsKey(code), Is.True, $"Error catalog must contain validation code '{code}'.");
+                var entry = catalog[code];
+                Assert.That(entry.Layer, Is.EqualTo("Application"));
+                Assert.That(entry.DefaultHttpStatus, Is.EqualTo(400));
+                Assert.That(entry.DefaultLocation, Is.EqualTo("validationErrorItem"));
+                Assert.That(entry.Description, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Conditions, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Distinctions, Is.Not.Null.And.Not.Empty);
+            }
+        });
+    }
+
+    [Test]
+    public void ErrorCatalog_ToolStatusChangeValidationCodes_MustBeRegisteredWithExpectedMetadata()
+    {
+        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
+
+        string[] expectedCodes =
+        [
+            InventoryItemValidationCodes.FromStatusRequired,
+            InventoryItemValidationCodes.FromStatusInvalidValue,
+            InventoryItemValidationCodes.ToStatusRequired,
+            InventoryItemValidationCodes.ToStatusInvalidValue
         ];
 
         Assert.Multiple(() =>

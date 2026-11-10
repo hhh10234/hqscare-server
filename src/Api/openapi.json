@@ -8360,6 +8360,305 @@
         ]
       }
     },
+    "/api/orchards/{orchardId}/inventory-items/{itemId}/tool-status-changes": {
+      "post": {
+        "tags": [
+          "InventoryItems"
+        ],
+        "operationId": "InventoryItems_RecordToolStatusChange",
+        "parameters": [
+          {
+            "name": "orchardId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordToolStatusChangeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `InventoryItem.FromStatus.InvalidValue` (location: `validationErrorItem`): Source tool status is not a supported value. Conditions: fromStatus is not a defined ToolStatusTransitionPool value.\n- `InventoryItem.FromStatus.Required` (location: `validationErrorItem`): Source tool status is required. Conditions: fromStatus is missing or null.\n- `InventoryItem.Id.Required` (location: `validationErrorItem`): Inventory item identifier is required. Conditions: The route item identifier is an empty GUID.\n- `InventoryItem.InsufficientSourcePool` (location: `errorCode`): Insufficient source pool quantity. Conditions: The source status pool does not have enough quantity for the requested transition.\n- `InventoryItem.InvalidItemType` (location: `errorCode`): Operation is not supported for this inventory item type. Conditions: Only reusable tools can record tool status changes.\n- `InventoryItem.InvalidTransition` (location: `errorCode`): Invalid tool status transition. Conditions: The requested tool status transition is not supported.\n- `InventoryItem.Note.TooLong` (location: `validationErrorItem`): Note exceeds maximum length. Conditions: Trimmed note exceeds 500 characters.\n- `InventoryItem.OrchardId.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The route orchard identifier is an empty GUID.\n- `InventoryItem.Quantity.OutOfRange` (location: `validationErrorItem`): Quantity is out of range. Conditions: quantity is not greater than zero or exceeds Int32.MaxValue.\n- `InventoryItem.Quantity.Required` (location: `validationErrorItem`): Quantity is required. Conditions: quantity is missing or null.\n- `InventoryItem.RowVersion.InvalidFormat` (location: `validationErrorItem`): Row version has an invalid length. Conditions: The decoded version does not contain exactly eight bytes.\n- `InventoryItem.RowVersion.Required` (location: `validationErrorItem`): Row version is required. Conditions: The original version is missing, null, or empty.\n- `InventoryItem.ToStatus.InvalidValue` (location: `validationErrorItem`): Destination tool status is not a supported value. Conditions: toStatus is not a defined ToolStatusTransitionPool value.\n- `InventoryItem.ToStatus.Required` (location: `validationErrorItem`): Destination tool status is required. Conditions: toStatus is missing or null.\n- `InventoryItem.ToolStatusValueOutOfRange` (location: `errorCode`): Tool status pool quantity is out of range. Conditions: Tool status pool quantity exceeds supported range or precision.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.InvalidJsonFormat",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body cannot be parsed as valid JSON."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "InventoryItem.FromStatus.InvalidValue",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "fromStatus is not a defined ToolStatusTransitionPool value."
+              },
+              {
+                "code": "InventoryItem.FromStatus.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "fromStatus is missing or null."
+              },
+              {
+                "code": "InventoryItem.Id.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The route item identifier is an empty GUID."
+              },
+              {
+                "code": "InventoryItem.InsufficientSourcePool",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The source status pool does not have enough quantity for the requested transition."
+              },
+              {
+                "code": "InventoryItem.InvalidItemType",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Only reusable tools can record tool status changes."
+              },
+              {
+                "code": "InventoryItem.InvalidTransition",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested tool status transition is not supported."
+              },
+              {
+                "code": "InventoryItem.Note.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Trimmed note exceeds 500 characters."
+              },
+              {
+                "code": "InventoryItem.OrchardId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The route orchard identifier is an empty GUID."
+              },
+              {
+                "code": "InventoryItem.Quantity.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "quantity is not greater than zero or exceeds Int32.MaxValue."
+              },
+              {
+                "code": "InventoryItem.Quantity.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "quantity is missing or null."
+              },
+              {
+                "code": "InventoryItem.RowVersion.InvalidFormat",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The decoded version does not contain exactly eight bytes."
+              },
+              {
+                "code": "InventoryItem.RowVersion.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The original version is missing, null, or empty."
+              },
+              {
+                "code": "InventoryItem.ToStatus.InvalidValue",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "toStatus is not a defined ToolStatusTransitionPool value."
+              },
+              {
+                "code": "InventoryItem.ToStatus.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "toStatus is missing or null."
+              },
+              {
+                "code": "InventoryItem.ToolStatusValueOutOfRange",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Tool status pool quantity exceeds supported range or precision."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-body",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `InventoryItem.NotFound` (location: `errorCode`): The inventory item was not found. Conditions: The inventory item was not found or does not belong to the orchard.\n- `MemberOrchard.NotFound` (location: `errorCode`): The member orchard was not found. Conditions: The member orchard was not found or does not belong to the authenticated owner.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "InventoryItem.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The inventory item was not found or does not belong to the orchard."
+              },
+              {
+                "code": "MemberOrchard.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The member orchard was not found or does not belong to the authenticated owner."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `InventoryItem.ItemRetired` (location: `errorCode`): Retired inventory item cannot be modified. Conditions: The inventory item is retired; reactivate it before recording tool status changes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.ConcurrencyConflict",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              },
+              {
+                "code": "InventoryItem.ItemRetired",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The inventory item is retired; reactivate it before recording tool status changes."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-uow-concurrency"
+            ]
+          },
+          "415": {
+            "description": "Unsupported Media Type. Request body content type not supported.\n\n**Possible Error Codes:**\n- `Common.UnsupportedMediaType` (location: `errorCode`): Request Content-Type is not supported by the endpoint. Conditions: Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.UnsupportedMediaType",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-content-negotiation"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/member-orchards": {
       "get": {
         "tags": [
@@ -24455,6 +24754,55 @@
           }
         }
       },
+      "RecordToolStatusChangeRequest": {
+        "required": [
+          "quantity",
+          "fromStatus",
+          "toStatus",
+          "note",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "quantity": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "fromStatus": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ToolStatusTransitionPool"
+              }
+            ]
+          },
+          "toStatus": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ToolStatusTransitionPool"
+              }
+            ]
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
       "RefreshTokenCommand": {
         "required": [
           "refreshToken"
@@ -25566,6 +25914,15 @@
           "UnrecordedPriorUsage",
           "DataEntryCorrection",
           "Other",
+          null
+        ]
+      },
+      "ToolStatusTransitionPool": {
+        "enum": [
+          "Available",
+          "Damaged",
+          "Lost",
+          "Retired",
           null
         ]
       },
@@ -27946,6 +28303,15 @@
         "description": "Physical count equals the recorded on-hand quantity.",
         "conditions": "physicalQuantity equals the current OnHandQuantity, so the adjustment would not change stock.",
         "distinctions": "Stock adjustments must change on-hand quantity; matching counts are not recorded."
+      },
+      "InventoryItem.ToolStatusValueOutOfRange": {
+        "code": "InventoryItem.ToolStatusValueOutOfRange",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Tool status pool quantity is out of range.",
+        "conditions": "The current source or destination pool is negative, exceeds 99999999999999.9999, or has more than four decimal places, or the destination pool plus the moved quantity exceeds 99999999999999.9999.",
+        "distinctions": "Guards against decimal overflow before mutating tool status pools; an insufficient source pool is reported as InventoryItem.InsufficientSourcePool instead."
       },
       "InventoryItem.NotFound": {
         "code": "InventoryItem.NotFound",
@@ -30583,6 +30949,42 @@
         "description": "Note is required when the adjustment reason is Other.",
         "conditions": "reason is Other and note is missing, empty, or whitespace.",
         "distinctions": "Other reasons must be explained; other reasons accept an optional note."
+      },
+      "InventoryItem.FromStatus.Required": {
+        "code": "InventoryItem.FromStatus.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Source tool status is required.",
+        "conditions": "fromStatus is missing or null.",
+        "distinctions": "Allowed: Available, Damaged, Lost, Retired."
+      },
+      "InventoryItem.FromStatus.InvalidValue": {
+        "code": "InventoryItem.FromStatus.InvalidValue",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Source tool status is not a supported value.",
+        "conditions": "fromStatus is not a defined ToolStatusTransitionPool value.",
+        "distinctions": "Reserved is changed only by care task reservations and is not accepted."
+      },
+      "InventoryItem.ToStatus.Required": {
+        "code": "InventoryItem.ToStatus.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Destination tool status is required.",
+        "conditions": "toStatus is missing or null.",
+        "distinctions": "Allowed: Available, Damaged, Lost, Retired."
+      },
+      "InventoryItem.ToStatus.InvalidValue": {
+        "code": "InventoryItem.ToStatus.InvalidValue",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Destination tool status is not a supported value.",
+        "conditions": "toStatus is not a defined ToolStatusTransitionPool value.",
+        "distinctions": "Whether the pair is an allowed transition is checked by the domain (InventoryItem.InvalidTransition)."
       },
       "MemberOrchard.Status.InvalidValue": {
         "code": "MemberOrchard.Status.InvalidValue",

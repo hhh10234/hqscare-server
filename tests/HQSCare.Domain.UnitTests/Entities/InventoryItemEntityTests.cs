@@ -533,10 +533,10 @@ public class InventoryItemEntityTests
         Assert.That(invalidEnumResult.Error, Is.EqualTo(InventoryItemErrors.InvalidTransition));
         Assert.That(tool.AvailableQuantity, Is.EqualTo(5m), "Pool quantity must not be deducted on invalid transition.");
 
-        // 2. Canh chuyen khong hop le: Lost -> Available (khong co trong ma tran SPEC:261-268)
-        var lostToAvailable = tool.UpdateToolStatus(ToolStatus.Lost, ToolStatus.Available, 1, _now);
-        Assert.That(lostToAvailable.IsFailure, Is.True);
-        Assert.That(lostToAvailable.Error, Is.EqualTo(InventoryItemErrors.InvalidTransition));
+        // 2. Canh chuyen khong hop le: Lost -> Damaged (khong co trong ma tran SPEC §6.2, §14.3)
+        var lostToDamaged = tool.UpdateToolStatus(ToolStatus.Lost, ToolStatus.Damaged, 1, _now);
+        Assert.That(lostToDamaged.IsFailure, Is.True);
+        Assert.That(lostToDamaged.Error, Is.EqualTo(InventoryItemErrors.InvalidTransition));
 
         // 3. Chuyen cung mot pool: Available -> Available hoac Reserved -> InUse
         var samePoolResult = tool.UpdateToolStatus(ToolStatus.Available, ToolStatus.Available, 1, _now);
@@ -620,6 +620,58 @@ public class InventoryItemEntityTests
         // Tong so luong cong cu: 4 (Available) + 1 (Reserved) + 1 (Damaged) + 1 (Lost) + 3 (Retired) = 10
         decimal total = tool.AvailableQuantity + tool.ReservedQuantity + tool.DamagedQuantity + tool.LostQuantity + tool.RetiredQuantity;
         Assert.That(total, Is.EqualTo(10m), "Total tool count across all pools must be exactly preserved.");
+    }
+
+    [Test]
+    public void UpdateToolStatus_LostToAvailable_ShouldMoveQuantityAndRecordMovement()
+    {
+        // 1. Tao tool va ghi nhan mua moi
+        var tool = InventoryItem.CreateReusableTool(
+            Guid.NewGuid(), "Keo Tim Lai", Guid.NewGuid()).Value;
+
+        tool.RecordToolPurchase(5, 500000m, _now);
+
+        // 2. Chuyen Available -> Lost
+        var lostResult = tool.UpdateToolStatus(ToolStatus.Available, ToolStatus.Lost, 3, _now);
+        Assert.That(lostResult.IsSuccess, Is.True);
+
+        // 3. Chuyen Lost -> Available (tim lai duoc)
+        var result = tool.UpdateToolStatus(ToolStatus.Lost, ToolStatus.Available, 2, _now.AddHours(1), "  Found in shed  ");
+
+        // 4. Assert cac pool va movement
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(tool.AvailableQuantity, Is.EqualTo(4m));
+            Assert.That(tool.LostQuantity, Is.EqualTo(1m));
+            Assert.That(tool.ReservedQuantity, Is.EqualTo(0m));
+            Assert.That(tool.DamagedQuantity, Is.EqualTo(0m));
+            Assert.That(tool.RetiredQuantity, Is.EqualTo(0m));
+
+            Assert.That(tool.Movements, Has.Count.EqualTo(3));
+            var movement = tool.Movements.Last();
+            Assert.That(movement.MovementType, Is.EqualTo(MovementType.ToolStatusChange));
+            Assert.That(movement.Quantity, Is.EqualTo(2m));
+            Assert.That(movement.FromToolStatus, Is.EqualTo(ToolStatus.Lost));
+            Assert.That(movement.ToToolStatus, Is.EqualTo(ToolStatus.Available));
+            Assert.That(movement.SourceType, Is.EqualTo(MovementSourceType.StockCorrection));
+            Assert.That(movement.Reason, Is.Null);
+            Assert.That(movement.UnitPrice, Is.Null);
+            Assert.That(movement.Amount, Is.Null);
+            Assert.That(movement.MovementDate, Is.EqualTo(_now.AddHours(1)));
+            Assert.That(movement.Note, Is.EqualTo("Found in shed"));
+        });
+
+        // 5. Chuyen vuot qua so luong pool Lost hien tai (con 1 ma doi chuyen 2)
+        var insufficientResult = tool.UpdateToolStatus(ToolStatus.Lost, ToolStatus.Available, 2, _now);
+        Assert.Multiple(() =>
+        {
+            Assert.That(insufficientResult.IsFailure, Is.True);
+            Assert.That(insufficientResult.Error, Is.EqualTo(InventoryItemErrors.InsufficientSourcePool));
+            Assert.That(tool.LostQuantity, Is.EqualTo(1m));
+            Assert.That(tool.AvailableQuantity, Is.EqualTo(4m));
+            Assert.That(tool.Movements, Has.Count.EqualTo(3));
+        });
     }
 
     [Test]

@@ -14,6 +14,24 @@
 
 ## [Chưa phát hành]
 
+### 2026-11-10 — UC-072 Record Tool Status Change: chuyển trạng thái số lượng công cụ
+
+> Endpoint này **chưa có trên `develop`** (cùng nhánh `feat/uc067-shared-input-product-catalog` với UC-067/068/069/070/071).
+
+- ➕ **ADDED** 1 endpoint mới (FE-05 Inventory & Cost; bảng `InventoryItems`, `InventoryMovements` và `ChangeHistories` đã có, không đổi schema). Chỉ cho `OrchardOwner`, và chỉ trên **vườn của chính mình**: vườn của người khác hoặc không tồn tại → 404 `MemberOrchard.NotFound` (không phân biệt hai trường hợp); mặt hàng không tồn tại hoặc không thuộc vườn → 404 `InventoryItem.NotFound`.
+
+  | Method + route | operationId | Thành công |
+  | --- | --- | --- |
+  | `POST /api/orchards/{orchardId}/inventory-items/{itemId}/tool-status-changes` | `InventoryItems_RecordToolStatusChange` | 200, body rỗng |
+
+  - Thành công trả 200 body rỗng; FE tải lại thông tin mặt hàng qua endpoint GET UC-068 để nhận 5 pool số lượng (`availableQuantity`, `reservedQuantity`, `damagedQuantity`, `lostQuantity`, `retiredQuantity`) và `rowVersion` mới.
+  - Request body `RecordToolStatusChangeRequest`: `{ quantity, fromStatus, toStatus, note?, rowVersion }`. `quantity` (số nguyên dương, bắt buộc trong miền 1..Int32.MaxValue; số thập phân, chuỗi hoặc vượt `int` → 400 `Common.InvalidInputType`), `fromStatus` và `toStatus` (chuỗi enum `ToolStatusTransitionPool` gồm 4 giá trị: `Available`, `Damaged`, `Lost`, `Retired`; chuỗi khác như `Reserved`, `InUse` hoặc giá trị lạ → 400 `Common.InvalidInputType`, giá trị số ngoài enum → 400 `...InvalidValue`), `note` (tuỳ chọn, tối đa 500 ký tự sau trim; khoảng trắng thành null), `rowVersion` (base64 string, bắt buộc đúng 8 byte token). Không nhận thời điểm từ request (server dùng giờ hiện tại `TimeProvider.GetUtcNow()`). Không nhận trường actor, route IDs, các pool tồn kho hay giá từ body.
+  - Ma trận 7 cặp hợp lệ: `Available → Damaged`, `Available → Lost`, `Available → Retired`, `Damaged → Available`, `Damaged → Retired`, `Lost → Available`, `Lost → Retired`. Cặp khác trong 4 trạng thái (`Damaged ↔ Lost`, `Retired → *`, `from = to`) → 400 `InventoryItem.InvalidTransition`. Pool nguồn không đủ số lượng chuyển → 400 `InventoryItem.InsufficientSourcePool`. Pool `Reserved` chỉ do công việc chăm sóc thay đổi, không mở qua endpoint này. **`Lost → Available` là chuyển mới** (tìm lại được công cụ). Chỉ áp dụng cho công cụ (`ReusableTool`); vật tư tiêu hao (`ConsumableMaterial`) trả 400 `InventoryItem.InvalidItemType`. Mặt hàng đã ngưng dùng (`Retired`) trả 409 `InventoryItem.ItemRetired` (phải kích hoạt lại qua UC-068 trước khi chuyển trạng thái); chuyển số lượng vào pool `Retired` không làm thay đổi trạng thái item (`InventoryItem.Status`).
+  - Ghi đúng 1 bản ghi `InventoryMovements` (MovementType `ToolStatusChange`, SourceType `StockCorrection`, Quantity = quantity, FromToolStatus và ToToolStatus theo giá trị tương ứng; Reason, UnitPrice, Amount để null), không tính chi phí/khấu hao (GBR-99). Lưu nguyên tử (atomic): cập nhật 2 cột pool của `InventoryItem`, thêm 1 bản ghi `InventoryMovements` và ghi `ChangeHistory` (kèm IP client trên cột riêng `ClientIp`, ADR-022) trong cùng một transaction. Concurrency conflict hoặc replay cùng `rowVersion` trả 409 `Common.ConcurrencyConflict`.
+  - **Lỗi** (ProblemDetails): 400 `Common.ValidationFailed` với `validationErrors[].code` ∈ `InventoryItem.OrchardId.Required`, `InventoryItem.Id.Required`, `InventoryItem.RowVersion.Required|InvalidFormat`, `InventoryItem.Quantity.Required|OutOfRange`, `InventoryItem.FromStatus.Required|InvalidValue`, `InventoryItem.ToStatus.Required|InvalidValue`, `InventoryItem.Note.TooLong` (`fromStatus`/`toStatus` không thuộc enum dạng chuỗi → 400 `Common.InvalidInputType` (binding) — mã `InvalidValue` áp dụng cho giá trị số ngoài enum); 400 `InventoryItem.InvalidItemType`, `InventoryItem.InvalidTransition`, `InventoryItem.InsufficientSourcePool`, `InventoryItem.ToolStatusValueOutOfRange`; 401 `Auth.Unauthorized`; 403 `Auth.Forbidden` (role khác `OrchardOwner`); 404 `MemberOrchard.NotFound`, `InventoryItem.NotFound`; 409 `Common.ConcurrencyConflict`, `InventoryItem.ItemRetired`; 415 `Common.UnsupportedMediaType`.
+- ➕ **ADDED — mã lỗi:** 1 mã nghiệp vụ `InventoryItem.ToolStatusValueOutOfRange` và 4 mã validation `InventoryItem.FromStatus.Required`, `InventoryItem.FromStatus.InvalidValue`, `InventoryItem.ToStatus.Required`, `InventoryItem.ToStatus.InvalidValue` (tổng catalog 637 mã: Domain 344, Application 283, Api 10); ➕ **ADDED enum schema:** `ToolStatusTransitionPool`.
+- **FE:** chạy `npm run api:sync` sau khi hợp đồng được bàn giao; thêm bản dịch cho các mã lỗi mới và nhãn hiển thị cho 4 giá trị của `ToolStatusTransitionPool`.
+
 ### 2026-11-10 — UC-071 Record Stock Adjustment: kiểm kê điều chỉnh tồn kho vật tư
 
 > Endpoint này **chưa có trên `develop`** (cùng nhánh `feat/uc067-shared-input-product-catalog` với UC-067/068/069/070).

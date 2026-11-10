@@ -5,6 +5,7 @@ using HQSCare.Application.Features.InventoryItems.Commands.CreateLocalTool;
 using HQSCare.Application.Features.InventoryItems.Commands.RecordMaterialStockReceipt;
 using HQSCare.Application.Features.InventoryItems.Commands.RecordStockAdjustment;
 using HQSCare.Application.Features.InventoryItems.Commands.RecordToolPurchase;
+using HQSCare.Application.Features.InventoryItems.Commands.RecordToolStatusChange;
 using HQSCare.Application.Features.InventoryItems.Commands.UpdateInventoryItem;
 using HQSCare.Application.Features.InventoryItems.Commands.UpdateInventoryItemStatus;
 using HQSCare.Application.Features.InventoryItems.DTOs;
@@ -219,6 +220,25 @@ public sealed class InventoryItemsController : ApiControllerBase
     {
         var command = new RecordStockAdjustmentCommand(
             orchardId, itemId, request.PhysicalQuantity, request.Reason, request.Note, request.RowVersion);
+        return HandleResult(await Sender.Send(command, ct));
+    }
+
+    [HttpPost("{itemId:guid}/tool-status-changes", Name = "InventoryItems_RecordToolStatusChange")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status415UnsupportedMediaType)]
+    public async Task<IActionResult> RecordToolStatusChangeAsync(
+        [FromRoute] Guid orchardId,
+        [FromRoute] Guid itemId,
+        [FromBody] RecordToolStatusChangeRequest request,
+        CancellationToken ct)
+    {
+        var command = new RecordToolStatusChangeCommand(
+            orchardId, itemId, request.Quantity, request.FromStatus, request.ToStatus, request.Note, request.RowVersion);
         return HandleResult(await Sender.Send(command, ct));
     }
 }

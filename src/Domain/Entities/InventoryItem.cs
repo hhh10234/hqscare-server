@@ -516,6 +516,9 @@ public sealed class InventoryItem : BaseEntity
             // Sửa chữa xong: Damaged -> Available
             (ToolStatus.Damaged, ToolStatus.Available) => true,
 
+            // Tìm lại được: Lost -> Available (SPEC §14.3, v1.5.0)
+            (ToolStatus.Lost, ToolStatus.Available) => true,
+
             // Báo mất: Available hoặc Reserved -> Lost
             (ToolStatus.Available, ToolStatus.Lost) => true,
             (ToolStatus.Reserved, ToolStatus.Lost) => true,

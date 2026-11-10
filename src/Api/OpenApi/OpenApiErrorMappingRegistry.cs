@@ -877,6 +877,58 @@ public sealed class OpenApiErrorMappingRegistry
                     ErrorPayloadLocation.ErrorCode, "The inventory item is retired; reactivate it before recording stock adjustments.");
             });
 
+        ForAction<InventoryItemsController>(
+            nameof(InventoryItemsController.RecordToolStatusChangeAsync),
+            expectedOperationId: "InventoryItems_RecordToolStatusChange",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    InventoryItemValidationCodes.OrchardIdRequired,
+                    InventoryItemValidationCodes.IdRequired,
+                    InventoryItemValidationCodes.RowVersionRequired,
+                    InventoryItemValidationCodes.RowVersionInvalidFormat,
+                    InventoryItemValidationCodes.QuantityRequired,
+                    InventoryItemValidationCodes.QuantityOutOfRange,
+                    InventoryItemValidationCodes.FromStatusRequired,
+                    InventoryItemValidationCodes.FromStatusInvalidValue,
+                    InventoryItemValidationCodes.ToStatusRequired,
+                    InventoryItemValidationCodes.ToStatusInvalidValue,
+                    InventoryItemValidationCodes.NoteTooLong);
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest, InventoryItemErrors.InvalidItemType.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Only reusable tools can record tool status changes.");
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest, InventoryItemErrors.InvalidTransition.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The requested tool status transition is not supported.");
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest, InventoryItemErrors.InsufficientSourcePool.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The source status pool does not have enough quantity for the requested transition.");
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest, InventoryItemErrors.ToolStatusValueOutOfRange.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Tool status pool quantity exceeds supported range or precision.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound, MemberOrchardErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The member orchard was not found or does not belong to the authenticated owner.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound, InventoryItemErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode, "The inventory item was not found or does not belong to the orchard.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, InventoryItemErrors.ItemRetired.Code,
+                    ErrorPayloadLocation.ErrorCode, "The inventory item is retired; reactivate it before recording tool status changes.");
+            });
+
         ForAction<MemberOrchardsController>(
             nameof(MemberOrchardsController.GetMemberOrchardByIdAsync),
             expectedOperationId: "MemberOrchards_GetMemberOrchardById",

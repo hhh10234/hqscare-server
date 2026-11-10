@@ -205,4 +205,13 @@ public static class InventoryItemErrors
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error AdjustmentNoChange =
         Error.Validation("InventoryItem.AdjustmentNoChange", "Physical count equals the recorded on-hand quantity; no adjustment is needed.");
+
+    [ErrorMetadata(
+        Description = "Tool status pool quantity is out of range.",
+        Conditions = "The current source or destination pool is negative, exceeds 99999999999999.9999, or has more than four decimal places, or the destination pool plus the moved quantity exceeds 99999999999999.9999.",
+        Distinctions = "Guards against decimal overflow before mutating tool status pools; an insufficient source pool is reported as InventoryItem.InsufficientSourcePool instead.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error ToolStatusValueOutOfRange =
+        Error.Validation("InventoryItem.ToolStatusValueOutOfRange", "Tool status pool quantity exceeds supported range or precision.");
 }

@@ -112,6 +112,14 @@ internal static class OpenApiContractValidator
             ["post /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions"] = new("post", "/api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions", true, 201, true, [200, 201]),
             ["patch /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions/{positionId}"] = new("patch", "/api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions/{positionId}", true, 200, true),
             ["get /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions"] = new("get", "/api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}/positions", false, 200, true),
+
+            ["get /api/care-tasks"] = new("get", "/api/care-tasks", false, 200, true),
+            ["get /api/care-tasks/{id}"] = new("get", "/api/care-tasks/{id}", false, 200, true),
+            ["post /api/care-tasks"] = new("post", "/api/care-tasks", true, 201, true),
+            ["put /api/care-tasks/{id}/details"] = new("put", "/api/care-tasks/{id}/details", true, 200, true),
+            ["patch /api/care-tasks/{id}/notes"] = new("patch", "/api/care-tasks/{id}/notes", true, 200, true),
+            ["patch /api/care-tasks/{id}/reschedule"] = new("patch", "/api/care-tasks/{id}/reschedule", true, 200, true),
+            ["post /api/care-tasks/{id}/cancel"] = new("post", "/api/care-tasks/{id}/cancel", true, 200, true),
         };
 
     // --- Detector v1 Implementation ---

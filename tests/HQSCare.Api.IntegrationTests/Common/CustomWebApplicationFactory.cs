@@ -1,11 +1,14 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Infrastructure.Security;
+using HQSCare.Infrastructure.Services;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 
 namespace HQSCare.Api.IntegrationTests.Common;
 
@@ -18,7 +21,9 @@ public class CustomWebApplicationFactory(
     TimeProvider? timeProvider = null,
     string? jwtKey = null,
     string environment = "Development",
-    string? redisConnectionString = null)
+    string? redisConnectionString = null,
+    bool enablePasswordResetWorker = false,
+    bool enableSecurityOperationWorker = false)
     : WebApplicationFactory<Program>
 {
     public const string DefaultIntegrationConnectionString =
@@ -36,6 +41,8 @@ public class CustomWebApplicationFactory(
     public FakeSmtpEmailSender FakeSmtpSender { get; } = new();
     public PublicationTestInterceptor PublicationInterceptor { get; } = new();
     public SafePlanUniqueFailureObserver PlanUniqueObserver { get; } = new();
+    public bool EnablePasswordResetWorker { get; set; } = enablePasswordResetWorker;
+    public bool EnableSecurityOperationWorker { get; set; } = enableSecurityOperationWorker;
 
     public Func<string, Task>? OnVerifyAndConsumeCodeHook { get; set; }
     public Func<string, int, int, Task>? OnBeforeActivateCodeHook { get; set; }
@@ -109,6 +116,30 @@ public class CustomWebApplicationFactory(
             services.AddSingleton<ISmtpEmailSender>(FakeSmtpSender);
             services.AddSingleton<Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor>(PublicationInterceptor);
             services.AddSingleton<Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor>(PlanUniqueObserver);
+
+            if (!EnablePasswordResetWorker)
+            {
+                var workerDescriptor = services.FirstOrDefault(d =>
+                    d.ServiceType == typeof(IHostedService) &&
+                    d.ImplementationType == typeof(PasswordResetDeliveryWorker));
+
+                if (workerDescriptor is not null)
+                {
+                    services.Remove(workerDescriptor);
+                }
+            }
+
+            if (!EnableSecurityOperationWorker)
+            {
+                var workerDescriptor = services.FirstOrDefault(d =>
+                    d.ServiceType == typeof(IHostedService) &&
+                    d.ImplementationType == typeof(SecurityOperationReconciliationWorker));
+
+                if (workerDescriptor is not null)
+                {
+                    services.Remove(workerDescriptor);
+                }
+            }
 
             var codeServiceDescriptor = services.FirstOrDefault(d => d.ServiceType == typeof(IPasswordResetCodeService));
             if (codeServiceDescriptor is not null)

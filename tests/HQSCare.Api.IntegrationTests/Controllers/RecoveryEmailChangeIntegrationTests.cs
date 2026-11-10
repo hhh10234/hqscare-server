@@ -18,7 +18,6 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using NUnit.Framework;
 using Serilog.Core;
@@ -576,9 +575,7 @@ public sealed class RecoveryEmailChangeIntegrationTests
     [Test]
     public async Task PasswordReset_WhenEmailChangesDuringSmtp_DeliveredCodeCannotResetNewOwner()
     {
-        // Stop only this host's polling worker so one manually driven production attempt owns the barrier.
-        var hostedWorker = _host.Services.GetServices<IHostedService>().OfType<PasswordResetDeliveryWorker>().Single();
-        await hostedWorker.StopAsync(CancellationToken.None);
+        // Polling worker is disabled by default in test factory; one manually driven production attempt owns the barrier.
         var emailCode = await RequestCodeAsync();
         _smtp.Reset();
         var emailChanged = false;

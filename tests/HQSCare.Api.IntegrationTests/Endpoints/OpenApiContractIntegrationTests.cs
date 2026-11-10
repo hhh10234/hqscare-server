@@ -104,7 +104,15 @@ public class OpenApiContractIntegrationTests
         ["post /api/orchards/{orchardId}/inventory-items/materials"] = "InventoryItems_CreateLocalMaterial",
         ["post /api/orchards/{orchardId}/inventory-items/tools"] = "InventoryItems_CreateLocalTool",
         ["get /api/orchards/{orchardId}/inventory-items/{id}"] = "InventoryItems_GetById",
-        ["get /api/orchards/{orchardId}/inventory-items"] = "InventoryItems_GetPaged"
+        ["get /api/orchards/{orchardId}/inventory-items"] = "InventoryItems_GetPaged",
+
+        ["get /api/care-tasks"] = "CareTasks_GetPaged",
+        ["get /api/care-tasks/{id}"] = "CareTasks_GetById",
+        ["post /api/care-tasks"] = "CareTasks_CreateRoutine",
+        ["put /api/care-tasks/{id}/details"] = "CareTasks_UpdateDetails",
+        ["patch /api/care-tasks/{id}/notes"] = "CareTasks_UpdateNotes",
+        ["patch /api/care-tasks/{id}/reschedule"] = "CareTasks_Reschedule",
+        ["post /api/care-tasks/{id}/cancel"] = "CareTasks_Cancel"
     };
 
     private CustomWebApplicationFactory _factory = null!;

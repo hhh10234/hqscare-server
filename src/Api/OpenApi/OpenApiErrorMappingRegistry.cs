@@ -2859,6 +2859,248 @@ public sealed class OpenApiErrorMappingRegistry
                     ErrorPayloadLocation.ErrorCode,
                     "The member orchard was not found or does not belong to the authenticated owner.");
             });
+
+        // CareTasks_GetPaged
+        ForAction<CareTasksController>(
+            nameof(CareTasksController.GetPagedAsync),
+            expectedOperationId: "CareTasks_GetPaged",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-query");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    CareTaskValidationCodes.MemberOrchardIdRequired,
+                    CareTaskValidationCodes.PageNumberOutOfRange,
+                    CareTaskValidationCodes.PageSizeOutOfRange,
+                    CareTaskValidationCodes.StatusInvalidValue,
+                    CareTaskValidationCodes.TaskTypeInvalidValue,
+                    CareTaskValidationCodes.FromDateGreaterThanToDate);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    MemberOrchardErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The member orchard was not found or does not belong to the authenticated owner.");
+            });
+
+        // CareTasks_GetById
+        ForAction<CareTasksController>(
+            nameof(CareTasksController.GetByIdAsync),
+            expectedOperationId: "CareTasks_GetById",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    CareTaskValidationCodes.IdRequired);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    CareTaskErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The care task was not found or does not belong to the authenticated owner's orchard.");
+            });
+
+        // CareTasks_CreateRoutine (UC-052)
+        ForAction<CareTasksController>(
+            nameof(CareTasksController.CreateRoutineAsync),
+            expectedOperationId: "CareTasks_CreateRoutine",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    CareTaskValidationCodes.TargetScopeInvalid,
+                    CareTaskValidationCodes.ExecutionDateRequired,
+                    CareTaskValidationCodes.ExecutionMethodInvalid,
+                    CareTaskValidationCodes.CropSeasonIdRequired,
+                    CareTaskValidationCodes.CropSeasonStageIdRequired,
+                    CareTaskValidationCodes.TargetZoneIdRequired,
+                    CareTaskValidationCodes.TargetRowIdRequired,
+                    CareTaskValidationCodes.TargetPlantIdRequired,
+                    CareTaskValidationCodes.SpecificPlantIdsRequired,
+                    CareTaskValidationCodes.SpecificPlantIdsDuplicate,
+                    CareTaskValidationCodes.WorkInstructionsTooLong,
+                    CareTaskValidationCodes.NotesTooLong,
+                    CareTaskValidationCodes.PlannedResourcesElementRequired,
+                    CareTaskValidationCodes.PlannedResourcesItemIdRequired,
+                    CareTaskValidationCodes.PlannedResourcesInvalidQuantity,
+                    CareTaskValidationCodes.PlannedResourcesDuplicateItem);
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ErrorCode,
+                    CareTaskErrors.CrossOrchardTarget.Code,
+                    CareTaskErrors.InvalidStructuralAdjustmentInterval.Code,
+                    CareTaskErrors.AmbiguousCarePlanAdjustment.Code);
+                mapping.AddOperationErrors(
+                    StatusCodes.Status404NotFound,
+                    ErrorPayloadLocation.ErrorCode,
+                    MemberOrchardErrors.NotFoundCode,
+                    CropSeasonErrors.NotFoundCode,
+                    CropSeasonErrors.StageNotFound.Code,
+                    CropSeasonErrors.CareActionNotFound.Code,
+                    ZoneErrors.NotFoundCode,
+                    PlantingRowErrors.NotFoundCode,
+                    PlantErrors.NotFoundCode,
+                    InventoryItemErrors.NotFoundCode);
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    CareTaskErrors.CropSeasonNotActive.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Routine care task can only be created for an active crop season.");
+            });
+
+        // CareTasks_UpdateDetails (UC-053)
+        ForAction<CareTasksController>(
+            nameof(CareTasksController.UpdateDetailsAsync),
+            expectedOperationId: "CareTasks_UpdateDetails",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    CareTaskValidationCodes.IdRequired,
+                    CareTaskValidationCodes.RowVersionRequired,
+                    CareTaskValidationCodes.RowVersionInvalid,
+                    CareTaskValidationCodes.ExecutionMethodInvalid,
+                    CareTaskValidationCodes.WorkInstructionsTooLong,
+                    CareTaskValidationCodes.NotesTooLong,
+                    CareTaskValidationCodes.PlannedResourcesElementRequired,
+                    CareTaskValidationCodes.PlannedResourcesItemIdRequired,
+                    CareTaskValidationCodes.PlannedResourcesInvalidQuantity,
+                    CareTaskValidationCodes.PlannedResourcesDuplicateItem);
+                mapping.AddOperationErrors(
+                    StatusCodes.Status404NotFound,
+                    ErrorPayloadLocation.ErrorCode,
+                    CareTaskErrors.NotFoundCode,
+                    InventoryItemErrors.NotFoundCode);
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    CareTaskErrors.DetailsLockedAfterStart.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Execution details cannot be modified after the care task has started.");
+            });
+
+        // CareTasks_UpdateNotes (UC-053 alt 1)
+        ForAction<CareTasksController>(
+            nameof(CareTasksController.UpdateNotesAsync),
+            expectedOperationId: "CareTasks_UpdateNotes",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    CareTaskValidationCodes.IdRequired,
+                    CareTaskValidationCodes.RowVersionRequired,
+                    CareTaskValidationCodes.RowVersionInvalid,
+                    CareTaskValidationCodes.NotesTooLong);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    CareTaskErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The care task was not found or does not belong to the authenticated owner's orchard.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    CareTaskErrors.InvalidStatusTransition.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The requested care task status transition is not valid from the current status.");
+            });
+
+        // CareTasks_Reschedule (UC-054)
+        ForAction<CareTasksController>(
+            nameof(CareTasksController.RescheduleAsync),
+            expectedOperationId: "CareTasks_Reschedule",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    CareTaskValidationCodes.IdRequired,
+                    CareTaskValidationCodes.RowVersionRequired,
+                    CareTaskValidationCodes.RowVersionInvalid,
+                    CareTaskValidationCodes.NewExecutionDateRequired,
+                    CareTaskValidationCodes.ReasonTooLong);
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest,
+                    CareTaskErrors.PastExecutionDateNotAllowed.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Rescheduled execution date cannot be in the past.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    CareTaskErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The care task was not found or does not belong to the authenticated owner's orchard.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    CareTaskErrors.InvalidStatusTransition.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The requested care task status transition is not valid from the current status.");
+            });
+
+        // CareTasks_Cancel (UC-055)
+        ForAction<CareTasksController>(
+            nameof(CareTasksController.CancelAsync),
+            expectedOperationId: "CareTasks_Cancel",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    CareTaskValidationCodes.IdRequired,
+                    CareTaskValidationCodes.RowVersionRequired,
+                    CareTaskValidationCodes.RowVersionInvalid,
+                    CareTaskValidationCodes.CancellationReasonRequired,
+                    CareTaskValidationCodes.CancellationReasonTooLong);
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest,
+                    CareTaskErrors.CancellationReasonRequired.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "A cancellation reason is required when cancelling a care task.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    CareTaskErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The care task was not found or does not belong to the authenticated owner's orchard.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    CareTaskErrors.InvalidStatusTransition.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The requested care task status transition is not valid from the current status.");
+            });
     }
 
     public void ForAction<TController>(

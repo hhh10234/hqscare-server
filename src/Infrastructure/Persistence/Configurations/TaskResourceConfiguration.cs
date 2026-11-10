@@ -21,6 +21,9 @@ internal sealed class TaskResourceConfiguration : IEntityTypeConfiguration<TaskR
 
         builder.HasKey(x => x.Id);
 
+        builder.Property(x => x.Id)
+            .ValueGeneratedNever();
+
         builder.Property(x => x.CareTaskId)
             .IsRequired();
 

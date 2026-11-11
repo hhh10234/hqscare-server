@@ -64,6 +64,7 @@ public class SupplyChainModelMetadataTests
     {
         var allForeignKeys = _model.GetEntityTypes()
             .SelectMany(e => e.GetForeignKeys())
+            .Where(fk => !SecurityOperationForeignKeyScope.IsG6Relationship(fk))
             .ToList();
 
         var cascadeFks = allForeignKeys.Where(fk => fk.DeleteBehavior == DeleteBehavior.Cascade).ToList();

@@ -255,6 +255,7 @@ public class CareTaskModelMetadataTests
         var allForeignKeys = _model.GetEntityTypes()
             .Where(e => !batch6EntityTypes.Contains(e.ClrType))
             .SelectMany(e => e.GetForeignKeys())
+            .Where(fk => !SecurityOperationForeignKeyScope.IsG6Relationship(fk))
             .ToList();
 
         var cascadeFks = allForeignKeys.Where(fk => fk.DeleteBehavior == DeleteBehavior.Cascade).ToList();

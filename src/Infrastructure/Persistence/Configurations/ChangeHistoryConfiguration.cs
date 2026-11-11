@@ -13,6 +13,10 @@ internal sealed class ChangeHistoryConfiguration : IEntityTypeConfiguration<Chan
         {
             t.HasCheckConstraint("CK_ChangeHistories_Action", "[Action] IN ('Create', 'Update', 'Delete', 'StatusChange')");
             t.HasCheckConstraint("CK_ChangeHistories_ActorType", "[ActorType] IN ('User', 'WorkerToken', 'BackgroundJob')");
+            t.HasCheckConstraint("CK_ChangeHistories_SecurityOperationCorrelation",
+                "([SecurityOperationId] IS NULL AND [SecurityOperationStep] IS NULL) OR "
+                + "([SecurityOperationId] IS NOT NULL AND [SecurityOperationStep] IS NOT NULL "
+                + "AND [SecurityOperationStep] IN ('BusinessCommit', 'Revocation', 'Unlock'))");
         });
 
         builder.HasKey(x => x.Id);
@@ -60,6 +64,20 @@ internal sealed class ChangeHistoryConfiguration : IEntityTypeConfiguration<Chan
 
         builder.HasIndex(x => new { x.EntityType, x.EntityId, x.ChangedAt })
             .IsDescending(false, false, true);
+
+        builder.Property(x => x.SecurityOperationStep)
+            .HasConversion<string>()
+            .HasMaxLength(20)
+            .IsUnicode(false);
+
+        builder.HasIndex(x => new { x.SecurityOperationId, x.SecurityOperationStep })
+            .IsUnique()
+            .HasFilter("[SecurityOperationId] IS NOT NULL AND [SecurityOperationStep] IS NOT NULL");
+
+        builder.HasOne<SecurityOperation>()
+            .WithMany()
+            .HasForeignKey(x => x.SecurityOperationId)
+            .OnDelete(DeleteBehavior.NoAction);
 
         builder.HasOne(x => x.Changer)
             .WithMany()

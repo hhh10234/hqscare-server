@@ -391,6 +391,9 @@ public class MigrationIntegrationTests
             });
         }
 
+        // Current application services require the latest schema, after historical migration assertions.
+        await migrator.MigrateAsync();
+
         // Step 5: Run seeder — must succeed without unique index collision
         var initialiser = scope.ServiceProvider.GetRequiredService<ApplicationDbContextInitialiser>();
         Assert.DoesNotThrowAsync(async () => await initialiser.SeedAsync(),
@@ -491,6 +494,9 @@ public class MigrationIntegrationTests
 
         // Step 3: Run target migration UP
         await migrator.MigrateAsync(_targetMigration);
+
+        // The current API runs against the fully upgraded schema, not a historical model snapshot.
+        await migrator.MigrateAsync();
 
         // Step 4: Act & Assert — Call refresh token endpoint with pre-migration raw refresh token
         using var client = _factory.CreateClient();

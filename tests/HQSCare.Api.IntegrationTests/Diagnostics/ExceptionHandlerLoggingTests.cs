@@ -24,6 +24,8 @@ public class ExceptionHandlerLoggingTests
         public Task<User?> GetByRefreshTokenHashAsync(string tokenHash, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<bool> ExistsByUsernameAsync(string normalizedUsername, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<bool> ExistsByEmailAsync(string normalizedEmail, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<bool> ExistsByEmailAsync(string email, Guid? excludeUserId, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<bool> ExistsByPhoneNumberAsync(string phoneNumber, Guid? excludeUserId = null, CancellationToken ct = default) => throw new NotImplementedException();
         public Task AddAsync(User user, CancellationToken ct = default) => throw new NotImplementedException();
     }
 
@@ -47,7 +49,7 @@ public class ExceptionHandlerLoggingTests
 
         var loginPayload = new
         {
-            Username = "crash_test",
+            Identifier = "crash_test",
             Password = "Password123!"
         };
 

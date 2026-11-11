@@ -1,11 +1,156 @@
+using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.CareTasks;
 using HQSCare.Application.Features.CareTasks.DTOs;
+using HQSCare.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace HQSCare.Infrastructure.Persistence.Repositories;
 
 internal sealed class CareTaskQueries(ApplicationDbContext context) : ICareTaskQueries
 {
+    public async Task<PaginatedList<CareTaskSummaryDto>> GetPagedAsync(
+        Guid memberOrchardId,
+        int pageNumber,
+        int pageSize,
+        CareTaskStatus? status,
+        CareTaskType? taskType,
+        Guid? zoneId,
+        Guid? cropSeasonId,
+        DateOnly? fromDate,
+        DateOnly? toDate,
+        bool isOverdueOnly,
+        DateOnly todayInVietnam,
+        CancellationToken ct = default)
+    {
+        var baseQuery = context.CareTasks
+            .AsNoTracking()
+            .Where(t => t.MemberOrchardId == memberOrchardId);
+
+        if (status.HasValue)
+        {
+            baseQuery = baseQuery.Where(t => t.Status == status.Value);
+        }
+
+        if (taskType.HasValue)
+        {
+            baseQuery = baseQuery.Where(t => t.TaskType == taskType.Value);
+        }
+
+        if (zoneId.HasValue)
+        {
+            baseQuery = baseQuery.Where(t => t.TargetZoneId == zoneId.Value);
+        }
+
+        if (cropSeasonId.HasValue)
+        {
+            baseQuery = baseQuery.Where(t => t.CropSeasonId == cropSeasonId.Value);
+        }
+
+        if (fromDate.HasValue)
+        {
+            baseQuery = baseQuery.Where(t => t.ExecutionDate >= fromDate.Value);
+        }
+
+        if (toDate.HasValue)
+        {
+            baseQuery = baseQuery.Where(t => t.ExecutionDate <= toDate.Value);
+        }
+
+        if (isOverdueOnly)
+        {
+            baseQuery = baseQuery.Where(t => t.ExecutionDate < todayInVietnam &&
+                (t.Status == CareTaskStatus.Scheduled || t.Status == CareTaskStatus.InProgress));
+        }
+
+        var totalCount = await baseQuery.CountAsync(ct);
+
+        var items = await baseQuery
+            .OrderBy(t => t.ExecutionDate)
+            .ThenBy(t => t.Id)
+            .Skip((pageNumber - 1) * pageSize)
+            .Take(pageSize)
+            .Select(t => new CareTaskSummaryDto
+            {
+                Id = t.Id,
+                TaskType = t.TaskType,
+                Status = t.Status,
+                TargetScope = t.TargetScope,
+                TargetDescription = t.TargetScope == CareTaskTargetScope.Zone
+                    ? (t.TargetZone != null ? t.TargetZone.ZoneName : "Zone")
+                    : t.TargetScope == CareTaskTargetScope.Row
+                        ? (t.TargetRow != null ? t.TargetRow.RowName : "Row")
+                        : t.TargetScope == CareTaskTargetScope.Plant
+                            ? (t.TargetPlant != null ? "Plant " + t.TargetPlantId : "Plant")
+                            : "Specific Plants",
+                ExecutionDate = t.ExecutionDate,
+                ExecutionMethod = t.ExecutionMethod,
+                IsOverdue = t.ExecutionDate < todayInVietnam &&
+                    (t.Status == CareTaskStatus.Scheduled || t.Status == CareTaskStatus.InProgress),
+                CropSeasonName = t.CropSeason != null ? t.CropSeason.SeasonName : null,
+                CropSeasonStageName = t.CropSeasonStage != null ? t.CropSeasonStage.StageName : null,
+                PlannedResourceCount = t.Resources.Count,
+                RowVersion = Convert.ToBase64String(t.RowVersion)
+            })
+            .ToListAsync(ct);
+
+        return new PaginatedList<CareTaskSummaryDto>(items, totalCount, pageNumber, pageSize);
+    }
+
+    public async Task<CareTaskDetailDto?> GetByIdAsync(
+        Guid id,
+        Guid ownerId,
+        DateOnly todayInVietnam,
+        CancellationToken ct = default)
+    {
+        return await context.CareTasks
+            .AsNoTracking()
+            .Where(t => t.Id == id && t.MemberOrchard != null && t.MemberOrchard.OwnerId == ownerId)
+            .Select(t => new CareTaskDetailDto
+            {
+                Id = t.Id,
+                MemberOrchardId = t.MemberOrchardId,
+                TaskType = t.TaskType,
+                Status = t.Status,
+                TargetScope = t.TargetScope,
+                TargetZoneId = t.TargetZoneId,
+                TargetRowId = t.TargetRowId,
+                TargetPlantId = t.TargetPlantId,
+                SpecificPlantIds = t.TargetPlants.Select(p => p.PlantId).ToList(),
+                ExecutionDate = t.ExecutionDate,
+                ExecutionMethod = t.ExecutionMethod,
+                WorkInstructions = t.WorkInstructions,
+                Notes = t.Notes,
+                CropSeasonId = t.CropSeasonId,
+                CropSeasonStageId = t.CropSeasonStageId,
+                ExpectedCareId = t.ExpectedCareId,
+                FindingId = t.FindingId,
+                ChosenTreatment = t.ChosenTreatment,
+                CycleIntervalDays = t.CycleIntervalDays,
+                IsOverdue = t.ExecutionDate < todayInVietnam &&
+                    (t.Status == CareTaskStatus.Scheduled || t.Status == CareTaskStatus.InProgress),
+                Resources = t.Resources.Select(r => new ResourceDto
+                {
+                    InventoryItemId = r.InventoryItemId,
+                    InventoryItemName = r.InventoryItem != null ? r.InventoryItem.ItemName : string.Empty,
+                    ItemType = r.InventoryItem != null ? r.InventoryItem.ItemType : InventoryItemType.ConsumableMaterial,
+                    UnitName = r.InventoryItem != null && r.InventoryItem.StockUnit != null ? r.InventoryItem.StockUnit.Name : string.Empty,
+                    PlannedQuantity = r.PlannedQuantity,
+                    ReservedQuantity = r.ReservedQuantity,
+                    IsShortage = r.InventoryItem != null && (
+                        r.InventoryItem.ItemType == InventoryItemType.ReusableTool
+                            ? r.PlannedQuantity > r.ReservedQuantity
+                            : (r.InventoryItem.ReservedQuantity - r.InventoryItem.OnHandQuantity) > 0m),
+                    ShortageQuantity = r.InventoryItem != null
+                        ? (r.InventoryItem.ItemType == InventoryItemType.ReusableTool
+                            ? (r.PlannedQuantity > r.ReservedQuantity ? r.PlannedQuantity - r.ReservedQuantity : 0m)
+                            : ((r.InventoryItem.ReservedQuantity - r.InventoryItem.OnHandQuantity) > 0m ? r.InventoryItem.ReservedQuantity - r.InventoryItem.OnHandQuantity : 0m))
+                        : 0m
+                }).ToList(),
+                RowVersion = Convert.ToBase64String(t.RowVersion)
+            })
+            .FirstOrDefaultAsync(ct);
+    }
+
     public async Task<TaskLaborCostDto?> GetLaborCostAsync(Guid orchardId, Guid taskId, CancellationToken ct = default)
     {
         return await context.CareTasks

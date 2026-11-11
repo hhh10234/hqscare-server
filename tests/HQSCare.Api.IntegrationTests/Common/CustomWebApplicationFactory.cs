@@ -1,11 +1,14 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Infrastructure.Security;
+using HQSCare.Infrastructure.Services;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 
 namespace HQSCare.Api.IntegrationTests.Common;
 
@@ -18,7 +21,9 @@ public class CustomWebApplicationFactory(
     TimeProvider? timeProvider = null,
     string? jwtKey = null,
     string environment = "Development",
-    string redisConnectionString = "localhost:6379")
+    string? redisConnectionString = null,
+    bool enablePasswordResetWorker = false,
+    bool enableSecurityOperationWorker = false)
     : WebApplicationFactory<Program>
 {
     public const string DefaultIntegrationConnectionString =
@@ -36,6 +41,8 @@ public class CustomWebApplicationFactory(
     public FakeSmtpEmailSender FakeSmtpSender { get; } = new();
     public PublicationTestInterceptor PublicationInterceptor { get; } = new();
     public SafePlanUniqueFailureObserver PlanUniqueObserver { get; } = new();
+    public bool EnablePasswordResetWorker { get; set; } = enablePasswordResetWorker;
+    public bool EnableSecurityOperationWorker { get; set; } = enableSecurityOperationWorker;
 
     public Func<string, Task>? OnVerifyAndConsumeCodeHook { get; set; }
     public Func<string, int, int, Task>? OnBeforeActivateCodeHook { get; set; }
@@ -44,7 +51,18 @@ public class CustomWebApplicationFactory(
     private readonly int _permitLimit = permitLimit;
     private readonly TimeProvider? _timeProvider = timeProvider;
     private readonly string _environment = environment;
-    private readonly string _redisConnectionString = redisConnectionString;
+    private readonly string _redisConnectionString = redisConnectionString ?? GetIntegrationRedisEndpoint();
+
+    public static string GetIntegrationRedisEndpoint() =>
+        ResolveIntegrationRedisEndpoint(Environment.GetEnvironmentVariable("HQSCARE_TEST_REDIS_ENDPOINT"));
+
+    internal static string ResolveIntegrationRedisEndpoint(string? endpoint) => endpoint switch
+    {
+        null => "localhost:6379",
+        "localhost:6379" or "127.0.0.1:6380" => endpoint,
+        _ => throw new InvalidOperationException(
+            "HQSCARE_TEST_REDIS_ENDPOINT must select an approved local integration test Redis endpoint.")
+    };
 
     public static string GetIntegrationConnectionString()
     {
@@ -80,6 +98,8 @@ public class CustomWebApplicationFactory(
         builder.UseSetting("RateLimiting:Policies:RefreshToken:PermitLimit", _permitLimit.ToString(CultureInfo.InvariantCulture));
         builder.UseSetting("RateLimiting:Policies:PasswordResetRequest:PermitLimit", _permitLimit.ToString(CultureInfo.InvariantCulture));
         builder.UseSetting("RateLimiting:Policies:PasswordResetConfirm:PermitLimit", _permitLimit.ToString(CultureInfo.InvariantCulture));
+        builder.UseSetting("RateLimiting:Policies:RecoveryEmailRequest:PermitLimit", _permitLimit.ToString(CultureInfo.InvariantCulture));
+        builder.UseSetting("RateLimiting:Policies:RecoveryEmailConfirm:PermitLimit", _permitLimit.ToString(CultureInfo.InvariantCulture));
         builder.UseSetting("SeedAdmin:Username", SeedAdminUsername ?? string.Empty);
         builder.UseSetting("SeedAdmin:Email", SeedAdminEmail ?? string.Empty);
         builder.UseSetting("SeedAdmin:Password", SeedAdminPassword ?? string.Empty);
@@ -96,6 +116,30 @@ public class CustomWebApplicationFactory(
             services.AddSingleton<ISmtpEmailSender>(FakeSmtpSender);
             services.AddSingleton<Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor>(PublicationInterceptor);
             services.AddSingleton<Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor>(PlanUniqueObserver);
+
+            if (!EnablePasswordResetWorker)
+            {
+                var workerDescriptor = services.FirstOrDefault(d =>
+                    d.ServiceType == typeof(IHostedService) &&
+                    d.ImplementationType == typeof(PasswordResetDeliveryWorker));
+
+                if (workerDescriptor is not null)
+                {
+                    services.Remove(workerDescriptor);
+                }
+            }
+
+            if (!EnableSecurityOperationWorker)
+            {
+                var workerDescriptor = services.FirstOrDefault(d =>
+                    d.ServiceType == typeof(IHostedService) &&
+                    d.ImplementationType == typeof(SecurityOperationReconciliationWorker));
+
+                if (workerDescriptor is not null)
+                {
+                    services.Remove(workerDescriptor);
+                }
+            }
 
             var codeServiceDescriptor = services.FirstOrDefault(d => d.ServiceType == typeof(IPasswordResetCodeService));
             if (codeServiceDescriptor is not null)

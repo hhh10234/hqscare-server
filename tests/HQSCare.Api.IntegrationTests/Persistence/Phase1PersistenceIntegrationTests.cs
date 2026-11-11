@@ -7,6 +7,7 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
@@ -538,6 +539,61 @@ public class Phase1PersistenceIntegrationTests
         Assert.That(remainingNotif, Is.Null, "Notification should be deleted via database CASCADE when User is deleted.");
     }
 
+    private static readonly (string Name, string ChildTable, string ChildColumn, string PrincipalTable, string PrincipalColumn, string Action)[] _expectedSecurityOperationForeignKeys =
+    [
+        ("FK_ChangeHistories_SecurityOperations_SecurityOperationId", "ChangeHistories", "SecurityOperationId", "SecurityOperations", "Id", "NO_ACTION"),
+        ("FK_SecurityOperationEvents_SecurityOperations_OperationId", "SecurityOperationEvents", "OperationId", "SecurityOperations", "Id", "NO_ACTION"),
+        ("FK_SecurityOperations_Users_ActorId", "SecurityOperations", "ActorId", "Users", "Id", "NO_ACTION"),
+        ("FK_SecurityOperations_Users_TargetUserId", "SecurityOperations", "TargetUserId", "Users", "Id", "NO_ACTION")
+    ];
+
+    private static bool IsSecurityOperationForeignKey(
+        (string Name, string ChildTable, string ChildColumn, string PrincipalTable, string PrincipalColumn, string Action) definition)
+        => _expectedSecurityOperationForeignKeys.Contains(definition);
+
+    private static (string Name, string ChildTable, string ChildColumn, string PrincipalTable, string PrincipalColumn, string Action)
+        GetForeignKeyDefinition(IForeignKey foreignKey)
+    {
+        var child = StoreObjectIdentifier.Table(foreignKey.DeclaringEntityType.GetTableName()!, foreignKey.DeclaringEntityType.GetSchema());
+        var principal = StoreObjectIdentifier.Table(foreignKey.PrincipalEntityType.GetTableName()!, foreignKey.PrincipalEntityType.GetSchema());
+        return (foreignKey.GetConstraintName()!, child.Name,
+            string.Join(",", foreignKey.Properties.Select(property => property.GetColumnName(child))), principal.Name,
+            string.Join(",", foreignKey.PrincipalKey.Properties.Select(property => property.GetColumnName(principal))),
+            foreignKey.DeleteBehavior switch
+            {
+                DeleteBehavior.Cascade => "CASCADE",
+                DeleteBehavior.SetNull => "SET_NULL",
+                _ => "NO_ACTION"
+            });
+    }
+
+    [TestCase(0)]
+    [TestCase(1)]
+    [TestCase(2)]
+    [TestCase(3)]
+    [TestCase(4)]
+    [TestCase(5)]
+    public void SecurityOperationForeignKeyPartition_ChangedIdentity_IsNotExcluded(int component)
+    {
+        foreach (var definition in _expectedSecurityOperationForeignKeys)
+        {
+            var changed = definition;
+            switch (component)
+            {
+                case 0: changed.Name += "_Unexpected"; break;
+                case 1: changed.ChildTable += "_Unexpected"; break;
+                case 2: changed.ChildColumn += "_Unexpected"; break;
+                case 3: changed.PrincipalTable += "_Unexpected"; break;
+                case 4: changed.PrincipalColumn += "_Unexpected"; break;
+                case 5: changed.Action = "CASCADE"; break;
+            }
+
+            Assert.That(IsSecurityOperationForeignKey(definition), Is.True);
+            Assert.That(IsSecurityOperationForeignKey(changed), Is.False,
+                "Only a complete approved identity may leave the historical partition.");
+        }
+    }
+
     [Test]
     public async Task DatabaseMetadata_VerifyCascadeDeleteRules_NoUnapprovedCascadePaths()
     {
@@ -699,12 +755,29 @@ public class Phase1PersistenceIntegrationTests
         };
 
         // Section 5.3 Step 3: Traverse EF Core Model Metadata foreign keys to ensure no unapproved cascade paths
-        var modelForeignKeys = context.Model.GetEntityTypes().SelectMany(e => e.GetForeignKeys()).ToList();
+        var allModelForeignKeys = context.Model.GetEntityTypes().SelectMany(e => e.GetForeignKeys()).ToList();
+        var modelForeignKeys = allModelForeignKeys.Where(fk => !IsSecurityOperationForeignKey(GetForeignKeyDefinition(fk))).ToList();
+        var securityOperationModelForeignKeys = allModelForeignKeys.Where(fk => IsSecurityOperationForeignKey(GetForeignKeyDefinition(fk))).ToList();
+        var historicalForeignKeys = foreignKeys.Where(fk => !IsSecurityOperationForeignKey(fk)).ToList();
 
         Assert.Multiple(() =>
         {
+            // The historical contract stays fixed; the independently approved delta is checked in full, not ignored.
+            Assert.That(expectedForeignKeys, Has.Count.EqualTo(114));
+            Assert.That(foreignKeys.Where(IsSecurityOperationForeignKey), Is.EquivalentTo(_expectedSecurityOperationForeignKeys));
+            Assert.That(securityOperationModelForeignKeys.Select(GetForeignKeyDefinition), Is.EquivalentTo(_expectedSecurityOperationForeignKeys));
+            foreach (var foreignKey in securityOperationModelForeignKeys)
+            {
+                Assert.That(foreignKey.DeleteBehavior, Is.EqualTo(DeleteBehavior.NoAction));
+                Assert.That(foreignKey.IsRequired,
+                    Is.EqualTo(foreignKey.DeclaringEntityType.ClrType != typeof(ChangeHistory)));
+                Assert.That(foreignKey.DeclaringEntityType.GetIndexes().Any(index =>
+                    index.Properties.Take(foreignKey.Properties.Count).SequenceEqual(foreignKey.Properties)), Is.True,
+                    "Every security-operation foreign key must have a leading index.");
+            }
+
             // Verify exact foreign key definitions (name, child endpoint, principal endpoint, delete action)
-            Assert.That(foreignKeys, Is.EquivalentTo(expectedForeignKeys),
+            Assert.That(historicalForeignKeys, Is.EquivalentTo(expectedForeignKeys),
                 "Database foreign keys must exactly match approved endpoints and delete actions.");
 
             // Verify CASCADE tables list
@@ -906,7 +979,7 @@ public class Phase1PersistenceIntegrationTests
             }
         }
 
-        // 3. Verify Users table schema matches original baseline columns
+        // 3. Verify the current User model retains baseline fields and the UC009 credential state.
         var userEntityType = context.Model.FindEntityType(typeof(User));
         Assert.That(userEntityType, Is.Not.Null);
         var userProperties = userEntityType!.GetProperties().Select(p => p.Name).ToList();
@@ -915,10 +988,11 @@ public class Phase1PersistenceIntegrationTests
         {
             "Id", "Username", "Email", "PasswordHash", "FullName", "PhoneNumber",
             "Role", "IsActive", "IsDeleted", "DeletedAt", "DeletedBy",
-            "CreatedAt", "CreatedBy", "ModifiedAt", "ModifiedBy", "RowVersion"
+            "CreatedAt", "CreatedBy", "ModifiedAt", "ModifiedBy", "RowVersion",
+            "MustChangePassword", "HasTemporaryPassword", "TemporaryPasswordConsumed", "LastAuthenticatedSessionId"
         };
 
-        Assert.That(userProperties, Is.EquivalentTo(expectedUserColumns), "Users table schema must match Phase 1B evolution columns.");
+        Assert.That(userProperties, Is.EquivalentTo(expectedUserColumns), "User properties must match the baseline plus UC009 credential state.");
 
         // 4. Verify RefreshTokens table schema matches original baseline columns
         var refreshTokenEntityType = context.Model.FindEntityType(typeof(RefreshToken));

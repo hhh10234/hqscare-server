@@ -128,6 +128,14 @@ public class StartupConfigurationValidationIntegrationTests
     [TestCase("RateLimiting:Policies:RefreshToken:PermitLimit", "-1")]
     [TestCase("RateLimiting:Policies:RefreshToken:WindowSeconds", "0")]
     [TestCase("RateLimiting:Policies:RefreshToken:WindowSeconds", "-1")]
+    [TestCase("RateLimiting:Policies:RecoveryEmailRequest:PermitLimit", "0")]
+    [TestCase("RateLimiting:Policies:RecoveryEmailRequest:PermitLimit", "-1")]
+    [TestCase("RateLimiting:Policies:RecoveryEmailRequest:WindowSeconds", "0")]
+    [TestCase("RateLimiting:Policies:RecoveryEmailRequest:WindowSeconds", "-1")]
+    [TestCase("RateLimiting:Policies:RecoveryEmailConfirm:PermitLimit", "0")]
+    [TestCase("RateLimiting:Policies:RecoveryEmailConfirm:PermitLimit", "-1")]
+    [TestCase("RateLimiting:Policies:RecoveryEmailConfirm:WindowSeconds", "0")]
+    [TestCase("RateLimiting:Policies:RecoveryEmailConfirm:WindowSeconds", "-1")]
     public void Startup_WhenRateLimitingPolicyConfigurationIsInvalid_StopsStartupAndMessageExplicitlyNamesKey(
         string configKey, string invalidValue)
     {
@@ -152,6 +160,10 @@ public class StartupConfigurationValidationIntegrationTests
     [TestCase("RateLimiting:Policies:Login:WindowSeconds", "0")]
     [TestCase("RateLimiting:Policies:RefreshToken:PermitLimit", "0")]
     [TestCase("RateLimiting:Policies:RefreshToken:WindowSeconds", "0")]
+    [TestCase("RateLimiting:Policies:RecoveryEmailRequest:PermitLimit", "0")]
+    [TestCase("RateLimiting:Policies:RecoveryEmailRequest:WindowSeconds", "0")]
+    [TestCase("RateLimiting:Policies:RecoveryEmailConfirm:PermitLimit", "0")]
+    [TestCase("RateLimiting:Policies:RecoveryEmailConfirm:WindowSeconds", "0")]
     public void Startup_WhenRateLimitingPolicyConfigurationIsInvalidAndDatabaseIsUnreachable_StopsAtConfigurationValidationBeforeMigration(
         string configKey, string invalidValue)
     {

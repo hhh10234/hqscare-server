@@ -68,6 +68,8 @@ public static class DependencyInjection
                 AddIpFixedWindowPolicy(options, RateLimitPolicyNames.AuthRefreshToken, settings.Policies.RefreshToken.PermitLimit, settings.Policies.RefreshToken.WindowSeconds);
                 AddIpFixedWindowPolicy(options, RateLimitPolicyNames.AuthPasswordResetRequest, settings.Policies.PasswordResetRequest.PermitLimit, settings.Policies.PasswordResetRequest.WindowSeconds);
                 AddIpFixedWindowPolicy(options, RateLimitPolicyNames.AuthPasswordResetConfirm, settings.Policies.PasswordResetConfirm.PermitLimit, settings.Policies.PasswordResetConfirm.WindowSeconds);
+                AddIpFixedWindowPolicy(options, RateLimitPolicyNames.RecoveryEmailRequest, settings.Policies.RecoveryEmailRequest.PermitLimit, settings.Policies.RecoveryEmailRequest.WindowSeconds);
+                AddIpFixedWindowPolicy(options, RateLimitPolicyNames.RecoveryEmailConfirm, settings.Policies.RecoveryEmailConfirm.PermitLimit, settings.Policies.RecoveryEmailConfirm.WindowSeconds);
             });
 
         services.AddControllers(options =>
@@ -88,6 +90,7 @@ public static class DependencyInjection
             options.AddDocumentTransformer<OpenApiSecuritySchemeTransformer>();
             options.AddDocumentTransformer<OpenApiContractDocumentTransformer>();
             options.AddDocumentTransformer<OpenApiErrorCatalogDocumentTransformer>();
+            options.AddDocumentTransformer<OpenApiProfileSchemaTransformer>();
             options.AddOperationTransformer<OpenApiOperationSecurityTransformer>();
             options.AddOperationTransformer<OpenApiOperationIdTransformer>();
             options.AddOperationTransformer<OpenApiErrorMappingOperationTransformer>();

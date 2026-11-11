@@ -42,7 +42,7 @@ if lastAct and tonumber(lastAct) >= newGen then
     return 0
 end
 
-redis.call('HSET', KEYS[1], 'generation', ARGV[1], 'attempt', ARGV[2], 'codeHash', ARGV[3])
+redis.call('HMSET', KEYS[1], 'generation', ARGV[1], 'attempt', ARGV[2], 'codeHash', ARGV[3])
 redis.call('EXPIRE', KEYS[1], tonumber(ARGV[4]))
 return 1";
 
@@ -63,7 +63,7 @@ if activeGen and tonumber(activeGen) > tonumber(ARGV[1]) then
     return 0
 end
 
-redis.call('HSET', KEYS[2], 'generation', ARGV[1], 'codeHash', codeHash, 'failedAttempts', 0)
+redis.call('HMSET', KEYS[2], 'generation', ARGV[1], 'codeHash', codeHash, 'failedAttempts', 0)
 redis.call('EXPIRE', KEYS[2], tonumber(ARGV[3]))
 redis.call('DEL', KEYS[1])
 redis.call('SET', KEYS[3], ARGV[1], 'EX', tonumber(ARGV[4]))

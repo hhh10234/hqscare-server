@@ -34,6 +34,13 @@ public sealed class FakePlantRepository : IPlantRepository
         return Task.FromResult(Plants.FirstOrDefault(p => p.Id == id));
     }
 
+    public Task<IReadOnlyList<Plant>> GetByIdsWithHierarchyAsync(IEnumerable<Guid> ids, CancellationToken ct = default)
+    {
+        var idSet = ids.ToHashSet();
+        IReadOnlyList<Plant> result = Plants.Where(p => idSet.Contains(p.Id)).ToList();
+        return Task.FromResult(result);
+    }
+
     public Task<Plant?> GetActiveByPositionIdAsync(Guid plantPositionId, CancellationToken ct = default)
     {
         return Task.FromResult(Plants.FirstOrDefault(p => p.PlantPositionId == plantPositionId && !p.IsTerminal));

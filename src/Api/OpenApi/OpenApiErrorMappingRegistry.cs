@@ -1169,6 +1169,7 @@ public sealed class OpenApiErrorMappingRegistry
                     UserValidationCodes.EmailTooLong,
                     UserValidationCodes.FullNameRequired,
                     UserValidationCodes.FullNameTooLong,
+                    UserValidationCodes.PhoneNumberRequired,
                     UserValidationCodes.PhoneNumberTooLong,
                     UserValidationCodes.PhoneNumberInvalidFormat,
                     UserValidationCodes.PasswordRequired,
@@ -1188,6 +1189,16 @@ public sealed class OpenApiErrorMappingRegistry
                     MemberOrchardErrors.AlreadyHasOwner.Code,
                     ErrorPayloadLocation.ErrorCode,
                     "The orchard already has an assigned owner.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    MemberOrchardErrors.AlreadyInactive.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The member orchard is not in active status.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    UserErrors.PhoneNumberAlreadyExists.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "A user with this phone number already exists.");
                 mapping.AddOperationError(
                     StatusCodes.Status409Conflict,
                     UserErrors.UsernameAlreadyExists.Code,
@@ -1214,10 +1225,10 @@ public sealed class OpenApiErrorMappingRegistry
                 mapping.AddOperationErrors(
                     StatusCodes.Status400BadRequest,
                     ErrorPayloadLocation.ValidationErrorItem,
-                    UserValidationCodes.UsernameRequired,
-                    UserValidationCodes.UsernameTooShort,
-                    UserValidationCodes.UsernameTooLong,
-                    UserValidationCodes.UsernameInvalidFormat,
+                    UserValidationCodes.IdentifierRequired,
+                    UserValidationCodes.IdentifierTooShort,
+                    UserValidationCodes.IdentifierTooLong,
+                    UserValidationCodes.IdentifierInvalidFormat,
                     UserValidationCodes.PasswordRequired);
                 mapping.AddOperationError(
                     StatusCodes.Status401Unauthorized,
@@ -1362,6 +1373,7 @@ public sealed class OpenApiErrorMappingRegistry
                 mapping.ApplyProfile("common-model-binding-body");
                 mapping.ApplyProfile("common-validation-behaviour");
                 mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
                 mapping.ApplyProfile("common-uow-concurrency");
                 mapping.ApplyProfile("common-content-negotiation");
                 mapping.AddOperationErrors(
@@ -1369,13 +1381,66 @@ public sealed class OpenApiErrorMappingRegistry
                     ErrorPayloadLocation.ValidationErrorItem,
                     UserValidationCodes.FullNameRequired,
                     UserValidationCodes.FullNameTooLong,
+                    UserValidationCodes.PhoneNumberRequired,
                     UserValidationCodes.PhoneNumberTooLong,
-                    UserValidationCodes.PhoneNumberInvalidFormat);
+                    UserValidationCodes.PhoneNumberInvalidFormat,
+                    UserValidationCodes.RowVersionRequired);
                 mapping.AddOperationError(
                     StatusCodes.Status404NotFound,
                     UserErrors.NotFoundCode,
                     ErrorPayloadLocation.ErrorCode,
                     "The user profile to update was not found in the database.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    UserErrors.PhoneNumberAlreadyExists.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "A user with this phone number already exists.");
+            });
+
+        ForAction<AccountController>(
+            nameof(AccountController.RequestRecoveryEmailChangeAsync),
+            expectedOperationId: "Account_RequestRecoveryEmailChange",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-rate-limiting");
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    UserValidationCodes.EmailRequired, UserValidationCodes.EmailInvalidFormat,
+                    UserValidationCodes.EmailTooLong, UserValidationCodes.RowVersionRequired);
+                mapping.AddOperationError(StatusCodes.Status404NotFound, UserErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode, "The authenticated user no longer exists.");
+                mapping.AddOperationErrors(StatusCodes.Status409Conflict, ErrorPayloadLocation.ErrorCode,
+                    UserErrors.EmailAlreadyExists.Code, UserErrors.EmailChangeCooldown.Code);
+            });
+
+        ForAction<AccountController>(
+            nameof(AccountController.ConfirmRecoveryEmailChangeAsync),
+            expectedOperationId: "Account_ConfirmRecoveryEmailChange",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-rate-limiting");
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-uow-unique-constraint");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    UserValidationCodes.EmailRequired, UserValidationCodes.EmailInvalidFormat,
+                    UserValidationCodes.EmailTooLong, UserValidationCodes.RowVersionRequired,
+                    UserValidationCodes.CodeRequired, UserValidationCodes.CodeInvalidFormat);
+                mapping.AddOperationError(StatusCodes.Status400BadRequest, UserErrors.InvalidEmailChangeCode.Code,
+                    ErrorPayloadLocation.Both, "The code does not match an active challenge bound to this account, email and version.");
+                mapping.AddOperationError(StatusCodes.Status404NotFound, UserErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode, "The authenticated user no longer exists.");
+                mapping.AddOperationError(StatusCodes.Status409Conflict, UserErrors.EmailAlreadyExists.Code,
+                    ErrorPayloadLocation.ErrorCode, "The requested email belongs to another account.");
             });
 
         // 7. Account_ChangePassword
@@ -1412,10 +1477,9 @@ public sealed class OpenApiErrorMappingRegistry
                     "The user record for password change was not found in the database.");
             });
 
-        // 8. Users_GetUsers
         ForAction<UsersController>(
-            nameof(UsersController.GetUsersAsync),
-            expectedOperationId: "Users_GetUsers",
+            nameof(UsersController.GetOrchardOwnersPagedAsync),
+            expectedOperationId: "Users_GetOrchardOwnersPaged",
             configure: mapping =>
             {
                 mapping.ApplyProfile("common-model-binding-query");
@@ -1426,14 +1490,12 @@ public sealed class OpenApiErrorMappingRegistry
                     StatusCodes.Status400BadRequest,
                     ErrorPayloadLocation.ValidationErrorItem,
                     CommonValidationCodes.PageNumberOutOfRange,
-                    CommonValidationCodes.PageSizeOutOfRange,
-                    CommonValidationCodes.SearchTermTooLong);
+                    CommonValidationCodes.PageSizeOutOfRange);
             });
 
-        // 9. Users_GetUserById
         ForAction<UsersController>(
-            nameof(UsersController.GetUserByIdAsync),
-            expectedOperationId: "Users_GetUserById",
+            nameof(UsersController.GetOrchardOwnerByIdAsync),
+            expectedOperationId: "Users_GetOrchardOwnerById",
             configure: mapping =>
             {
                 mapping.ApplyProfile("common-validation-behaviour");
@@ -1451,10 +1513,9 @@ public sealed class OpenApiErrorMappingRegistry
                     "The requested user ID does not exist in the database or has been soft-deleted.");
             });
 
-        // 10. Users_UpdateStatus
         ForAction<UsersController>(
-            nameof(UsersController.UpdateStatusAsync),
-            expectedOperationId: "Users_UpdateStatus",
+            nameof(UsersController.ToggleOrchardOwnerStatusAsync),
+            expectedOperationId: "Users_ToggleOrchardOwnerStatus",
             configure: mapping =>
             {
                 mapping.ApplyProfile("common-model-binding-body");
@@ -1467,12 +1528,20 @@ public sealed class OpenApiErrorMappingRegistry
                     StatusCodes.Status400BadRequest,
                     ErrorPayloadLocation.ValidationErrorItem,
                     UserValidationCodes.IdRequired,
-                    UserValidationCodes.IsActiveRequired);
+                    UserValidationCodes.IsActiveRequired,
+                    UserValidationCodes.ReasonRequired,
+                    UserValidationCodes.ReasonTooLong,
+                    UserValidationCodes.RowVersionRequired);
                 mapping.AddOperationError(
-                    StatusCodes.Status400BadRequest,
-                    UserErrors.CannotDeactivateSelf.Code,
-                    ErrorPayloadLocation.Both,
-                    "Admin user attempted to deactivate their own account.");
+                    StatusCodes.Status409Conflict,
+                    UserErrors.StatusAlreadySet.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The account already has the requested status.");
+                mapping.AddOperationError(
+                    StatusCodes.Status403Forbidden,
+                    UserErrors.CannotModifyNonOrchardOwner.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Only orchard owner accounts can be managed via this endpoint.");
                 mapping.AddOperationError(
                     StatusCodes.Status404NotFound,
                     UserErrors.NotFoundCode,
@@ -1480,31 +1549,132 @@ public sealed class OpenApiErrorMappingRegistry
                     "The target user ID to update active status was not found.");
             });
 
-        // 11. Users_DeleteUser
         ForAction<UsersController>(
-            nameof(UsersController.DeleteUserAsync),
-            expectedOperationId: "Users_DeleteUser",
+            nameof(UsersController.ResetOrchardOwnerAccessAsync),
+            expectedOperationId: "Users_ResetOrchardOwnerAccess",
             configure: mapping =>
             {
+                mapping.ApplyProfile("common-model-binding-body");
                 mapping.ApplyProfile("common-validation-behaviour");
                 mapping.ApplyProfile("common-auth-challenge");
                 mapping.ApplyProfile("common-authz-forbid");
                 mapping.ApplyProfile("common-uow-concurrency");
-                mapping.AddOperationError(
-                    StatusCodes.Status400BadRequest,
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
                     UserValidationCodes.IdRequired,
-                    ErrorPayloadLocation.ValidationErrorItem,
-                    "User ID route parameter is empty (Guid.Empty).");
+                    UserValidationCodes.IdentityVerifiedRequired,
+                    UserValidationCodes.ReasonRequired,
+                    UserValidationCodes.ReasonTooLong,
+                    UserValidationCodes.RowVersionRequired);
                 mapping.AddOperationError(
+                    StatusCodes.Status403Forbidden, UserErrors.CannotModifyNonOrchardOwner.Code,
+                    ErrorPayloadLocation.ErrorCode, "Only orchard owner accounts can be managed via this endpoint.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound, UserErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode, "The target orchard owner was not found.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, UserErrors.AccountInactive.Code,
+                    ErrorPayloadLocation.ErrorCode, "The account must be activated before access can be reset.");
+            });
+
+        ForAction<UsersController>(
+            nameof(UsersController.UnlockOrchardOwnerAsync),
+            expectedOperationId: "Users_UnlockOrchardOwner",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
                     StatusCodes.Status400BadRequest,
-                    UserErrors.CannotDeleteSelf.Code,
-                    ErrorPayloadLocation.Both,
-                    "Admin user attempted to delete their own account.");
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    UserValidationCodes.IdRequired,
+                    UserValidationCodes.ReasonRequired,
+                    UserValidationCodes.ReasonTooLong);
+                mapping.AddOperationError(
+                    StatusCodes.Status403Forbidden,
+                    UserErrors.CannotModifyNonOrchardOwner.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Only orchard owner accounts can be managed via this endpoint.");
                 mapping.AddOperationError(
                     StatusCodes.Status404NotFound,
                     UserErrors.NotFoundCode,
                     ErrorPayloadLocation.ErrorCode,
-                    "The target user ID to delete was not found in the database.");
+                    "The target user ID to unlock was not found.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    UserErrors.AccountNotLocked.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The account is not currently locked.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    UserErrors.AccountInactive.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The account must be activated before it can be unlocked.");
+            });
+
+        ForAction<UsersController>(
+            nameof(UsersController.UpdateOrchardOwnerAsync),
+            expectedOperationId: "Users_UpdateOrchardOwner",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-uow-unique-constraint");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    UserValidationCodes.IdRequired,
+                    UserValidationCodes.EmailRequired,
+                    UserValidationCodes.EmailInvalidFormat,
+                    UserValidationCodes.EmailTooLong,
+                    UserValidationCodes.FullNameRequired,
+                    UserValidationCodes.FullNameTooLong,
+                    UserValidationCodes.PhoneNumberRequired,
+                    UserValidationCodes.PhoneNumberTooLong,
+                    UserValidationCodes.PhoneNumberInvalidFormat,
+                    UserValidationCodes.RowVersionRequired);
+                mapping.AddOperationError(
+                    StatusCodes.Status403Forbidden,
+                    UserErrors.CannotModifyNonOrchardOwner.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Only orchard owner accounts can be managed via this endpoint.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    UserErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The target user ID to update was not found.");
+                mapping.AddOperationError(StatusCodes.Status409Conflict, UserErrors.EmailAlreadyExists.Code,
+                    ErrorPayloadLocation.ErrorCode, "The requested email belongs to another account.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    UserErrors.PhoneNumberAlreadyExists.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "A user with this phone number already exists.");
+            });
+
+        ForAction<MemberOrchardsController>(
+            nameof(MemberOrchardsController.GetAvailableAsync),
+            expectedOperationId: "MemberOrchards_GetAvailable",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-query");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    CommonValidationCodes.PageNumberOutOfRange,
+                    CommonValidationCodes.PageSizeOutOfRange);
             });
 
         // 12. Orchards_GetBoundary
@@ -3261,6 +3431,248 @@ public sealed class OpenApiErrorMappingRegistry
                     InventoryItemErrors.StockUnitInactiveCode,
                     ErrorPayloadLocation.ErrorCode,
                     "The stock unit is inactive and cannot be selected.");
+            });
+
+        // CareTasks_GetPaged
+        ForAction<CareTasksController>(
+            nameof(CareTasksController.GetPagedAsync),
+            expectedOperationId: "CareTasks_GetPaged",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-query");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    CareTaskValidationCodes.MemberOrchardIdRequired,
+                    CareTaskValidationCodes.PageNumberOutOfRange,
+                    CareTaskValidationCodes.PageSizeOutOfRange,
+                    CareTaskValidationCodes.StatusInvalidValue,
+                    CareTaskValidationCodes.TaskTypeInvalidValue,
+                    CareTaskValidationCodes.FromDateGreaterThanToDate);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    MemberOrchardErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The member orchard was not found or does not belong to the authenticated owner.");
+            });
+
+        // CareTasks_GetById
+        ForAction<CareTasksController>(
+            nameof(CareTasksController.GetByIdAsync),
+            expectedOperationId: "CareTasks_GetById",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    CareTaskValidationCodes.IdRequired);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    CareTaskErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The care task was not found or does not belong to the authenticated owner's orchard.");
+            });
+
+        // CareTasks_CreateRoutine (UC-052)
+        ForAction<CareTasksController>(
+            nameof(CareTasksController.CreateRoutineAsync),
+            expectedOperationId: "CareTasks_CreateRoutine",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    CareTaskValidationCodes.TargetScopeInvalid,
+                    CareTaskValidationCodes.ExecutionDateRequired,
+                    CareTaskValidationCodes.ExecutionMethodInvalid,
+                    CareTaskValidationCodes.CropSeasonIdRequired,
+                    CareTaskValidationCodes.CropSeasonStageIdRequired,
+                    CareTaskValidationCodes.TargetZoneIdRequired,
+                    CareTaskValidationCodes.TargetRowIdRequired,
+                    CareTaskValidationCodes.TargetPlantIdRequired,
+                    CareTaskValidationCodes.SpecificPlantIdsRequired,
+                    CareTaskValidationCodes.SpecificPlantIdsDuplicate,
+                    CareTaskValidationCodes.WorkInstructionsTooLong,
+                    CareTaskValidationCodes.NotesTooLong,
+                    CareTaskValidationCodes.PlannedResourcesElementRequired,
+                    CareTaskValidationCodes.PlannedResourcesItemIdRequired,
+                    CareTaskValidationCodes.PlannedResourcesInvalidQuantity,
+                    CareTaskValidationCodes.PlannedResourcesDuplicateItem);
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ErrorCode,
+                    CareTaskErrors.CrossOrchardTarget.Code,
+                    CareTaskErrors.InvalidStructuralAdjustmentInterval.Code,
+                    CareTaskErrors.AmbiguousCarePlanAdjustment.Code);
+                mapping.AddOperationErrors(
+                    StatusCodes.Status404NotFound,
+                    ErrorPayloadLocation.ErrorCode,
+                    MemberOrchardErrors.NotFoundCode,
+                    CropSeasonErrors.NotFoundCode,
+                    CropSeasonErrors.StageNotFound.Code,
+                    CropSeasonErrors.CareActionNotFound.Code,
+                    ZoneErrors.NotFoundCode,
+                    PlantingRowErrors.NotFoundCode,
+                    PlantErrors.NotFoundCode,
+                    InventoryItemErrors.NotFoundCode);
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    CareTaskErrors.CropSeasonNotActive.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Routine care task can only be created for an active crop season.");
+            });
+
+        // CareTasks_UpdateDetails (UC-053)
+        ForAction<CareTasksController>(
+            nameof(CareTasksController.UpdateDetailsAsync),
+            expectedOperationId: "CareTasks_UpdateDetails",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    CareTaskValidationCodes.IdRequired,
+                    CareTaskValidationCodes.RowVersionRequired,
+                    CareTaskValidationCodes.RowVersionInvalid,
+                    CareTaskValidationCodes.ExecutionMethodInvalid,
+                    CareTaskValidationCodes.WorkInstructionsTooLong,
+                    CareTaskValidationCodes.NotesTooLong,
+                    CareTaskValidationCodes.PlannedResourcesElementRequired,
+                    CareTaskValidationCodes.PlannedResourcesItemIdRequired,
+                    CareTaskValidationCodes.PlannedResourcesInvalidQuantity,
+                    CareTaskValidationCodes.PlannedResourcesDuplicateItem);
+                mapping.AddOperationErrors(
+                    StatusCodes.Status404NotFound,
+                    ErrorPayloadLocation.ErrorCode,
+                    CareTaskErrors.NotFoundCode,
+                    InventoryItemErrors.NotFoundCode);
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    CareTaskErrors.DetailsLockedAfterStart.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Execution details cannot be modified after the care task has started.");
+            });
+
+        // CareTasks_UpdateNotes (UC-053 alt 1)
+        ForAction<CareTasksController>(
+            nameof(CareTasksController.UpdateNotesAsync),
+            expectedOperationId: "CareTasks_UpdateNotes",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    CareTaskValidationCodes.IdRequired,
+                    CareTaskValidationCodes.RowVersionRequired,
+                    CareTaskValidationCodes.RowVersionInvalid,
+                    CareTaskValidationCodes.NotesTooLong);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    CareTaskErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The care task was not found or does not belong to the authenticated owner's orchard.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    CareTaskErrors.InvalidStatusTransition.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The requested care task status transition is not valid from the current status.");
+            });
+
+        // CareTasks_Reschedule (UC-054)
+        ForAction<CareTasksController>(
+            nameof(CareTasksController.RescheduleAsync),
+            expectedOperationId: "CareTasks_Reschedule",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    CareTaskValidationCodes.IdRequired,
+                    CareTaskValidationCodes.RowVersionRequired,
+                    CareTaskValidationCodes.RowVersionInvalid,
+                    CareTaskValidationCodes.NewExecutionDateRequired,
+                    CareTaskValidationCodes.ReasonTooLong);
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest,
+                    CareTaskErrors.PastExecutionDateNotAllowed.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Rescheduled execution date cannot be in the past.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    CareTaskErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The care task was not found or does not belong to the authenticated owner's orchard.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    CareTaskErrors.InvalidStatusTransition.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The requested care task status transition is not valid from the current status.");
+            });
+
+        // CareTasks_Cancel (UC-055)
+        ForAction<CareTasksController>(
+            nameof(CareTasksController.CancelAsync),
+            expectedOperationId: "CareTasks_Cancel",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    CareTaskValidationCodes.IdRequired,
+                    CareTaskValidationCodes.RowVersionRequired,
+                    CareTaskValidationCodes.RowVersionInvalid,
+                    CareTaskValidationCodes.CancellationReasonRequired,
+                    CareTaskValidationCodes.CancellationReasonTooLong);
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest,
+                    CareTaskErrors.CancellationReasonRequired.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "A cancellation reason is required when cancelling a care task.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    CareTaskErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The care task was not found or does not belong to the authenticated owner's orchard.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    CareTaskErrors.InvalidStatusTransition.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The requested care task status transition is not valid from the current status.");
             });
     }
 

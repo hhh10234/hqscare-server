@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
 using System.Data.Common;
+using System.Diagnostics;
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -945,19 +947,31 @@ public sealed class CropSeasonsControllerTests
         }
 
         _factory.PlanUniqueObserver.Reset();
-        _factory.PlanUniqueObserver.OnSaveChangesFailedAsync = async () =>
+        ApplicationDbContext? targetContext = null;
+        var postRollbackInterceptor = new PostRollbackMutationInterceptor(
+            ctx => targetContext is not null && ReferenceEquals(ctx, targetContext),
+            async () =>
+            {
+                using var advanceScope = _factory.Services.CreateScope();
+                var advanceDb = advanceScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                var advanceSeason = await advanceDb.CropSeasons.SingleAsync(s => s.Id == created.Id);
+                advanceDb.Entry(advanceSeason).Property(x => x.SeasonName).CurrentValue = "Mutated Season Name After Rollback";
+                await advanceDb.SaveChangesAsync();
+            });
+
+        using var customFactory = _factory.WithWebHostBuilder(builder =>
         {
-            using var advanceScope = _factory.Services.CreateScope();
-            var advanceDb = advanceScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var advanceSeason = await advanceDb.CropSeasons.SingleAsync(s => s.Id == created.Id);
-            advanceDb.Entry(advanceSeason).Property(x => x.SeasonName).CurrentValue = "Mutated Season Name After Rollback";
-            await advanceDb.SaveChangesAsync();
-        };
+            builder.ConfigureServices(services =>
+            {
+                services.AddSingleton<Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor>(postRollbackInterceptor);
+            });
+        });
 
         try
         {
-            using var scope2 = _factory.Services.CreateScope();
+            using var scope2 = customFactory.Services.CreateScope();
             var db2 = scope2.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            targetContext = db2;
             var uow2 = scope2.ServiceProvider.GetRequiredService<IUnitOfWork>();
 
             var seasonEntry = await db2.CropSeasons.AsNoTracking().SingleAsync(s => s.Id == created.Id);
@@ -993,6 +1007,7 @@ public sealed class CropSeasonsControllerTests
 
             Assert.Multiple(() =>
             {
+                Assert.That(postRollbackInterceptor.HookExecuted, Is.True, "Post-rollback hook must execute.");
                 Assert.That(_factory.PlanUniqueObserver.Failed, Is.True, "Observer must capture save failure.");
                 Assert.That(_factory.PlanUniqueObserver.IsDbUpdateException, Is.True, "Failure must be real DbUpdateException.");
                 Assert.That(_factory.PlanUniqueObserver.SqlNumber, Is.EqualTo(2601).Or.EqualTo(2627), "Failure must be real SQL Server unique error 2601/2627.");
@@ -1927,6 +1942,616 @@ public sealed class CropSeasonsControllerTests
         Assert.That(overflowResult.Metadata.HasNextPage, Is.False);
     }
 
+    [Test]
+    public async Task ApplyCarePlan_WhenExistingDatabaseTransactionPresent_ThrowsInvalidOperationExceptionFailClosed()
+    {
+        var (token, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var env = await SeedEnvironmentAsync(userId);
+
+        var createCmd = new CreateCropSeasonCommand(
+            MemberOrchardId: env.OrchardId,
+            ZoneId: env.ZoneId,
+            VarietyId: env.VarietyId,
+            CurrentLifecycleStageId: env.StageId,
+            BaselineLifecycleId: env.LifecycleId,
+            InitialSeasonalStageId: env.SeasonalStageId,
+            StartDate: new DateOnly(2026, 11, 15),
+            SeasonName: "Vụ Kiểm Tra External Tx Rejection",
+            EndDate: null);
+
+        var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
+        Assert.That(createResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponseDto>(JsonOptions))!;
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var uow = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+
+        var season = await db.CropSeasons.SingleAsync(s => s.Id == created.Id);
+        var originalToken = (byte[])db.Entry(season).Property(x => x.RowVersion).OriginalValue!;
+        db.Entry(season).Property(x => x.SeasonName).IsModified = true;
+
+        var candidatePlan = (SeasonalCarePlan)Activator.CreateInstance(
+            typeof(SeasonalCarePlan),
+            BindingFlags.NonPublic | BindingFlags.Instance,
+            null,
+            [Guid.NewGuid(), created.Id, 1, new DateOnly(2026, 11, 15)],
+            null)!;
+        db.Set<SeasonalCarePlan>().Add(candidatePlan);
+
+        var stage = (CropSeasonStage)Activator.CreateInstance(
+            typeof(CropSeasonStage),
+            BindingFlags.NonPublic | BindingFlags.Instance,
+            null,
+            [Guid.NewGuid(), created.Id, env.SeasonalStageId, 1, "Apply Stage", new DateOnly(2026, 12, 15)],
+            null)!;
+        db.Set<CropSeasonStage>().Add(stage);
+
+        // Begin an external transaction on the db context
+        await using var externalTx = await db.Database.BeginTransactionAsync();
+
+        var ex = Assert.ThrowsAsync<InvalidOperationException>(async () =>
+        {
+            await uow.SaveChangesAsync();
+        });
+
+        Assert.That(ex!.Message, Does.Contain("existing transaction was detected"));
+
+        // Verify caller ownership is preserved: external transaction is still active and can be rolled back without error
+        Assert.That(db.Database.CurrentTransaction, Is.Not.Null);
+        Assert.DoesNotThrowAsync(async () => await externalTx.RollbackAsync());
+
+        // Verify pre-DML rejection: no SQL DML was executed, database invariants unchanged in fresh context
+        using var verifyScope = _factory.Services.CreateScope();
+        var verifyDb = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var persistedSeason = await verifyDb.CropSeasons.AsNoTracking().SingleAsync(s => s.Id == created.Id);
+        Assert.Multiple(() =>
+        {
+            Assert.That(persistedSeason.SeasonName, Is.EqualTo("Vụ Kiểm Tra External Tx Rejection"));
+            Assert.That(persistedSeason.RowVersion, Is.EqualTo(originalToken));
+            Assert.That(verifyDb.SeasonalCarePlans.Any(p => p.CropSeasonId == created.Id), Is.False);
+            Assert.That(verifyDb.CropSeasonStages.Any(s => s.CropSeasonId == created.Id), Is.False);
+        });
+    }
+
+    [Test]
+    public async Task ApplyCarePlan_WhenAmbientTransactionScopePresent_ThrowsInvalidOperationExceptionFailClosed()
+    {
+        var (token, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var env = await SeedEnvironmentAsync(userId);
+
+        var createCmd = new CreateCropSeasonCommand(
+            MemberOrchardId: env.OrchardId,
+            ZoneId: env.ZoneId,
+            VarietyId: env.VarietyId,
+            CurrentLifecycleStageId: env.StageId,
+            BaselineLifecycleId: env.LifecycleId,
+            InitialSeasonalStageId: env.SeasonalStageId,
+            StartDate: new DateOnly(2026, 11, 15),
+            SeasonName: "Vụ Kiểm Tra Ambient Tx Rejection",
+            EndDate: null);
+
+        var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
+        Assert.That(createResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponseDto>(JsonOptions))!;
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var uow = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+
+        var season = await db.CropSeasons.SingleAsync(s => s.Id == created.Id);
+        var originalToken = (byte[])db.Entry(season).Property(x => x.RowVersion).OriginalValue!;
+        db.Entry(season).Property(x => x.SeasonName).IsModified = true;
+
+        var candidatePlan = (SeasonalCarePlan)Activator.CreateInstance(
+            typeof(SeasonalCarePlan),
+            BindingFlags.NonPublic | BindingFlags.Instance,
+            null,
+            [Guid.NewGuid(), created.Id, 1, new DateOnly(2026, 11, 15)],
+            null)!;
+        db.Set<SeasonalCarePlan>().Add(candidatePlan);
+
+        var stage = (CropSeasonStage)Activator.CreateInstance(
+            typeof(CropSeasonStage),
+            BindingFlags.NonPublic | BindingFlags.Instance,
+            null,
+            [Guid.NewGuid(), created.Id, env.SeasonalStageId, 1, "Apply Stage", new DateOnly(2026, 12, 15)],
+            null)!;
+        db.Set<CropSeasonStage>().Add(stage);
+
+        // Create an ambient TransactionScope
+        using (var scopeTx = new System.Transactions.TransactionScope(System.Transactions.TransactionScopeAsyncFlowOption.Enabled))
+        {
+            var ex = Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            {
+                await uow.SaveChangesAsync();
+            });
+
+            Assert.That(ex!.Message, Does.Contain("ambient TransactionScope was detected"));
+            Assert.That(System.Transactions.Transaction.Current, Is.Not.Null);
+        }
+
+        // Verify pre-DML rejection: no SQL DML was executed, database invariants unchanged in fresh context
+        using var verifyScope = _factory.Services.CreateScope();
+        var verifyDb = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var persistedSeason = await verifyDb.CropSeasons.AsNoTracking().SingleAsync(s => s.Id == created.Id);
+        Assert.Multiple(() =>
+        {
+            Assert.That(persistedSeason.SeasonName, Is.EqualTo("Vụ Kiểm Tra Ambient Tx Rejection"));
+            Assert.That(persistedSeason.RowVersion, Is.EqualTo(originalToken));
+            Assert.That(verifyDb.SeasonalCarePlans.Any(p => p.CropSeasonId == created.Id), Is.False);
+            Assert.That(verifyDb.CropSeasonStages.Any(s => s.CropSeasonId == created.Id), Is.False);
+        });
+    }
+
+    [Test]
+    public async Task ApplyCarePlan_WhenUnsupportedRootPropertyModified_ThrowsInvalidOperationExceptionFailClosed()
+    {
+        var (token, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var env = await SeedEnvironmentAsync(userId);
+
+        var createCmd = new CreateCropSeasonCommand(
+            MemberOrchardId: env.OrchardId,
+            ZoneId: env.ZoneId,
+            VarietyId: env.VarietyId,
+            CurrentLifecycleStageId: env.StageId,
+            BaselineLifecycleId: env.LifecycleId,
+            InitialSeasonalStageId: env.SeasonalStageId,
+            StartDate: new DateOnly(2026, 11, 15),
+            SeasonName: "Vụ Kiểm Tra Unsupported Root Mutation Rejection",
+            EndDate: null);
+
+        var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
+        Assert.That(createResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponseDto>(JsonOptions))!;
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var uow = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+
+        var season = await db.CropSeasons.SingleAsync(s => s.Id == created.Id);
+        var originalToken = (byte[])db.Entry(season).Property(x => x.RowVersion).OriginalValue!;
+        // Modify SeasonName AND an unsupported property (e.g. EndDate)
+        db.Entry(season).Property(x => x.SeasonName).IsModified = true;
+        db.Entry(season).Property(x => x.EndDate).CurrentValue = new DateOnly(2027, 6, 30);
+        db.Entry(season).Property(x => x.EndDate).IsModified = true;
+
+        var candidatePlan = (SeasonalCarePlan)Activator.CreateInstance(
+            typeof(SeasonalCarePlan),
+            BindingFlags.NonPublic | BindingFlags.Instance,
+            null,
+            [Guid.NewGuid(), created.Id, 1, new DateOnly(2026, 11, 15)],
+            null)!;
+        db.Set<SeasonalCarePlan>().Add(candidatePlan);
+
+        var stage = (CropSeasonStage)Activator.CreateInstance(
+            typeof(CropSeasonStage),
+            BindingFlags.NonPublic | BindingFlags.Instance,
+            null,
+            [Guid.NewGuid(), created.Id, env.SeasonalStageId, 1, "Apply Stage", new DateOnly(2026, 12, 15)],
+            null)!;
+        db.Set<CropSeasonStage>().Add(stage);
+
+        var ex = Assert.ThrowsAsync<InvalidOperationException>(async () =>
+        {
+            await uow.SaveChangesAsync();
+        });
+
+        Assert.That(ex!.Message, Does.Contain("unsupported modified properties").And.Contain(nameof(CropSeason.EndDate)));
+
+        // Verify pre-DML rejection: no SQL DML was executed, database invariants unchanged in fresh context
+        using var verifyScope = _factory.Services.CreateScope();
+        var verifyDb = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var persistedSeason = await verifyDb.CropSeasons.AsNoTracking().SingleAsync(s => s.Id == created.Id);
+        Assert.Multiple(() =>
+        {
+            Assert.That(persistedSeason.SeasonName, Is.EqualTo("Vụ Kiểm Tra Unsupported Root Mutation Rejection"));
+            Assert.That(persistedSeason.EndDate, Is.Null);
+            Assert.That(persistedSeason.RowVersion, Is.EqualTo(originalToken));
+            Assert.That(verifyDb.SeasonalCarePlans.Any(p => p.CropSeasonId == created.Id), Is.False);
+            Assert.That(verifyDb.CropSeasonStages.Any(s => s.CropSeasonId == created.Id), Is.False);
+        });
+    }
+
+    [Test]
+    public async Task ApplyCarePlan_WhenCancelledAtSeamAfterRootTouch_RollsBackTransactionAndRestoresTracker()
+    {
+        var (token, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var env = await SeedEnvironmentAsync(userId);
+
+        var createCmd = new CreateCropSeasonCommand(
+            MemberOrchardId: env.OrchardId,
+            ZoneId: env.ZoneId,
+            VarietyId: env.VarietyId,
+            CurrentLifecycleStageId: env.StageId,
+            BaselineLifecycleId: env.LifecycleId,
+            InitialSeasonalStageId: env.SeasonalStageId,
+            StartDate: new DateOnly(2026, 11, 15),
+            SeasonName: "Vụ Kiểm Tra Cancellation Rollback Tracker Restoration",
+            EndDate: null);
+
+        var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
+        Assert.That(createResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponseDto>(JsonOptions))!;
+
+        var coordinator = new SeamCoordinatorInterceptor();
+        using var customFactory = _factory.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureServices(services =>
+            {
+                services.AddSingleton<Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor>(coordinator);
+            });
+        });
+
+        using var scope = customFactory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var uow = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+
+        var baselineAudits = await db.ChangeHistories.AsNoTracking()
+            .Where(h => h.EntityId == created.Id)
+            .ToListAsync();
+        Assert.That(baselineAudits, Has.Count.EqualTo(1), "Baseline Create audit record must exist.");
+        Assert.That(baselineAudits[0].Action, Is.EqualTo("Create"));
+        var baselineAuditId = baselineAudits[0].Id;
+
+        var season = await db.CropSeasons.SingleAsync(s => s.Id == created.Id);
+        var seasonEntry = db.Entry(season);
+        var originalToken = (byte[])seasonEntry.Property(x => x.RowVersion).OriginalValue!;
+
+        seasonEntry.Property(x => x.SeasonName).CurrentValue = "Tên Vụ Canceled After Root Touch";
+        seasonEntry.Property(x => x.SeasonName).IsModified = true;
+
+        var candidatePlan = (SeasonalCarePlan)Activator.CreateInstance(
+            typeof(SeasonalCarePlan),
+            BindingFlags.NonPublic | BindingFlags.Instance,
+            null,
+            [Guid.NewGuid(), created.Id, 1, new DateOnly(2026, 11, 15)],
+            null)!;
+        db.Set<SeasonalCarePlan>().Add(candidatePlan);
+
+        var stage = (CropSeasonStage)Activator.CreateInstance(
+            typeof(CropSeasonStage),
+            BindingFlags.NonPublic | BindingFlags.Instance,
+            null,
+            [Guid.NewGuid(), created.Id, env.SeasonalStageId, 1, "Apply Stage", new DateOnly(2026, 12, 15)],
+            null)!;
+        db.Set<CropSeasonStage>().Add(stage);
+
+        var candidateAudit = ChangeHistory.Create(
+            entityType: nameof(CropSeason),
+            entityId: created.Id,
+            action: "Update",
+            changedFields: "{\"SeasonName\":true}",
+            oldValues: "{\"SeasonName\":\"Vụ Kiểm Tra Cancellation Rollback Tracker Restoration\"}",
+            newValues: "{\"SeasonName\":\"Tên Vụ Canceled After Root Touch\"}",
+            reason: "ApplyCarePlan",
+            changedBy: userId,
+            actorType: ActorType.User,
+            changedAt: DateTimeOffset.UtcNow);
+        db.Set<ChangeHistory>().Add(candidateAudit);
+
+        using var cts = new CancellationTokenSource();
+        coordinator.OnSavingChanges = () =>
+        {
+            // Root UPDATE has executed via connection.CreateCommand().
+            // Trigger cancellation at the exact seam before child entities are saved in context.SaveChangesAsync(ct).
+            cts.Cancel();
+        };
+
+        Assert.That(async () =>
+        {
+            await uow.SaveChangesAsync(cts.Token);
+        }, Throws.InstanceOf<OperationCanceledException>());
+
+        Assert.That(coordinator.SeamReached, Is.True, "Seam must be reached after root touch DML.");
+
+        // Verify tracker restoration:
+        Assert.Multiple(() =>
+        {
+            Assert.That(seasonEntry.State, Is.EqualTo(EntityState.Modified));
+            Assert.That((byte[])seasonEntry.Property(x => x.RowVersion).CurrentValue!, Is.EqualTo(originalToken));
+            Assert.That((byte[])seasonEntry.Property(x => x.RowVersion).OriginalValue!, Is.EqualTo(originalToken));
+            Assert.That(seasonEntry.Property(x => x.SeasonName).IsModified, Is.True);
+        });
+
+        // Fresh context verification: root touch was rolled back, no child entities or audit records persisted
+        using var verifyScope = _factory.Services.CreateScope();
+        var verifyDb = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var persistedSeason = await verifyDb.CropSeasons.AsNoTracking().SingleAsync(s => s.Id == created.Id);
+        Assert.Multiple(() =>
+        {
+            Assert.That(persistedSeason.SeasonName, Is.EqualTo("Vụ Kiểm Tra Cancellation Rollback Tracker Restoration"), "Root touch must be rolled back to baseline name.");
+            Assert.That(persistedSeason.RowVersion, Is.EqualTo(originalToken), "Root token must be rolled back to baseline token.");
+            Assert.That(verifyDb.SeasonalCarePlans.Any(p => p.CropSeasonId == created.Id), Is.False);
+            Assert.That(verifyDb.CropSeasonStages.Any(s => s.CropSeasonId == created.Id), Is.False);
+            Assert.That(verifyDb.ChangeHistories.Any(h => h.Id == candidateAudit.Id), Is.False, "Audit candidate must not be committed on seam cancellation.");
+            var freshAudits = verifyDb.ChangeHistories.AsNoTracking().Where(h => h.EntityId == created.Id).ToList();
+            Assert.That(freshAudits, Has.Count.EqualTo(1), "Baseline Create audit must be preserved.");
+            Assert.That(freshAudits[0].Id, Is.EqualTo(baselineAuditId));
+            Assert.That(freshAudits[0].Action, Is.EqualTo("Create"));
+        });
+    }
+
+    [Test]
+    public async Task ApplyCarePlan_WhenChildCollisionOccursAfterRootTouch_RollsBackTransactionAndRestoresTracker()
+    {
+        var (token, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var env = await SeedEnvironmentAsync(userId);
+
+        var createCmd = new CreateCropSeasonCommand(
+            MemberOrchardId: env.OrchardId,
+            ZoneId: env.ZoneId,
+            VarietyId: env.VarietyId,
+            CurrentLifecycleStageId: env.StageId,
+            BaselineLifecycleId: env.LifecycleId,
+            InitialSeasonalStageId: env.SeasonalStageId,
+            StartDate: new DateOnly(2026, 11, 15),
+            SeasonName: "Vụ Kiểm Tra Child Collision Rollback",
+            EndDate: null);
+
+        var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
+        Assert.That(createResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponseDto>(JsonOptions))!;
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var uow = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+
+        var baselineAudits = await db.ChangeHistories.AsNoTracking()
+            .Where(h => h.EntityId == created.Id)
+            .ToListAsync();
+        Assert.That(baselineAudits, Has.Count.EqualTo(1), "Baseline Create audit record must exist.");
+        Assert.That(baselineAudits[0].Action, Is.EqualTo("Create"));
+        var baselineAuditId = baselineAudits[0].Id;
+
+        var season = await db.CropSeasons.SingleAsync(s => s.Id == created.Id);
+        var seasonEntry = db.Entry(season);
+        var originalToken = (byte[])seasonEntry.Property(x => x.RowVersion).OriginalValue!;
+
+        seasonEntry.Property(x => x.SeasonName).CurrentValue = "Mutated Season Name Candidate";
+        seasonEntry.Property(x => x.SeasonName).IsModified = true;
+
+        var candidatePlan = (SeasonalCarePlan)Activator.CreateInstance(
+            typeof(SeasonalCarePlan),
+            BindingFlags.NonPublic | BindingFlags.Instance,
+            null,
+            [Guid.NewGuid(), created.Id, 1, new DateOnly(2026, 11, 15)],
+            null)!;
+        db.Set<SeasonalCarePlan>().Add(candidatePlan);
+
+        // Add two stages with duplicate StageOrder = 1 for the same season to cause unique constraint violation
+        // IX_CropSeasonStages_CropSeasonId_StageOrder during SaveChangesAsync
+        var stage1 = (CropSeasonStage)Activator.CreateInstance(
+            typeof(CropSeasonStage),
+            BindingFlags.NonPublic | BindingFlags.Instance,
+            null,
+            [Guid.NewGuid(), created.Id, env.SeasonalStageId, 1, "Duplicate Stage 1", new DateOnly(2026, 12, 15)],
+            null)!;
+        var stage2 = (CropSeasonStage)Activator.CreateInstance(
+            typeof(CropSeasonStage),
+            BindingFlags.NonPublic | BindingFlags.Instance,
+            null,
+            [Guid.NewGuid(), created.Id, env.SeasonalStageId, 1, "Duplicate Stage 2", new DateOnly(2026, 12, 15)],
+            null)!;
+        db.Set<CropSeasonStage>().Add(stage1);
+        db.Set<CropSeasonStage>().Add(stage2);
+
+        var candidateAudit = ChangeHistory.Create(
+            entityType: nameof(CropSeason),
+            entityId: created.Id,
+            action: "Update",
+            changedFields: "{\"SeasonName\":true}",
+            oldValues: "{\"SeasonName\":\"Vụ Kiểm Tra Child Collision Rollback\"}",
+            newValues: "{\"SeasonName\":\"Mutated Season Name Candidate\"}",
+            reason: "ApplyCarePlan",
+            changedBy: userId,
+            actorType: ActorType.User,
+            changedAt: DateTimeOffset.UtcNow);
+        db.Set<ChangeHistory>().Add(candidateAudit);
+
+        var saveResult = await uow.SaveChangesAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(saveResult.IsFailure, Is.True);
+            Assert.That(saveResult.Error.Code, Is.EqualTo("Common.UniqueConstraintViolation"));
+
+            // Tracker restored on failure
+            Assert.That(seasonEntry.State, Is.EqualTo(EntityState.Modified));
+            Assert.That((byte[])seasonEntry.Property(x => x.RowVersion).CurrentValue!, Is.EqualTo(originalToken));
+            Assert.That((byte[])seasonEntry.Property(x => x.RowVersion).OriginalValue!, Is.EqualTo(originalToken));
+            Assert.That(seasonEntry.Property(x => x.SeasonName).IsModified, Is.True);
+        });
+
+        // Fresh context invariants: root touch rolled back, child entities and audit history not persisted
+        using var verifyScope = _factory.Services.CreateScope();
+        var verifyDb = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var freshSeason = await verifyDb.CropSeasons.AsNoTracking().SingleAsync(s => s.Id == created.Id);
+        Assert.Multiple(() =>
+        {
+            Assert.That(freshSeason.SeasonName, Is.EqualTo("Vụ Kiểm Tra Child Collision Rollback"), "Root touch must be rolled back to original name.");
+            Assert.That(freshSeason.RowVersion, Is.EqualTo(originalToken), "Root token must be rolled back to baseline token.");
+            Assert.That(verifyDb.SeasonalCarePlans.Any(p => p.CropSeasonId == created.Id), Is.False);
+            Assert.That(verifyDb.CropSeasonStages.Any(s => s.CropSeasonId == created.Id), Is.False);
+            Assert.That(verifyDb.ChangeHistories.Any(h => h.Id == candidateAudit.Id), Is.False, "Candidate audit must be rolled back on child collision.");
+            var freshAudits = verifyDb.ChangeHistories.AsNoTracking().Where(h => h.EntityId == created.Id).ToList();
+            Assert.That(freshAudits, Has.Count.EqualTo(1), "Baseline Create audit must be preserved.");
+            Assert.That(freshAudits[0].Id, Is.EqualTo(baselineAuditId));
+            Assert.That(freshAudits[0].Action, Is.EqualTo("Create"));
+        });
+    }
+
+    [Test]
+    public async Task ApplyCarePlan_WhenCommitOrAuditFailsAfterRootTouch_RollsBackTransactionAndRestoresTracker()
+    {
+        var (token, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var env = await SeedEnvironmentAsync(userId);
+
+        var createCmd = new CreateCropSeasonCommand(
+            MemberOrchardId: env.OrchardId,
+            ZoneId: env.ZoneId,
+            VarietyId: env.VarietyId,
+            CurrentLifecycleStageId: env.StageId,
+            BaselineLifecycleId: env.LifecycleId,
+            InitialSeasonalStageId: env.SeasonalStageId,
+            StartDate: new DateOnly(2026, 11, 15),
+            SeasonName: "Vụ Kiểm Tra Commit Fault Rollback",
+            EndDate: null);
+
+        var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
+        Assert.That(createResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponseDto>(JsonOptions))!;
+
+        var faultInterceptor = new PrecommitFaultInterceptor(ctx =>
+            ctx?.ChangeTracker.Entries<CropSeason>().Any(s => s.Entity.Id == created.Id) == true);
+
+        using var faultFactory = _factory.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureServices(services =>
+            {
+                services.AddSingleton<Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor>(faultInterceptor);
+            });
+        });
+
+        using var scope = faultFactory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var uow = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+
+        var baselineAudits = await db.ChangeHistories.AsNoTracking()
+            .Where(h => h.EntityId == created.Id)
+            .ToListAsync();
+        Assert.That(baselineAudits, Has.Count.EqualTo(1), "Baseline Create audit record must exist.");
+        Assert.That(baselineAudits[0].Action, Is.EqualTo("Create"));
+        var baselineAuditId = baselineAudits[0].Id;
+
+        var season = await db.CropSeasons.SingleAsync(s => s.Id == created.Id);
+        var seasonEntry = db.Entry(season);
+        var originalToken = (byte[])seasonEntry.Property(x => x.RowVersion).OriginalValue!;
+
+        seasonEntry.Property(x => x.SeasonName).CurrentValue = "Mutated Season Name Before Commit Fault";
+        seasonEntry.Property(x => x.SeasonName).IsModified = true;
+
+        var candidatePlan = (SeasonalCarePlan)Activator.CreateInstance(
+            typeof(SeasonalCarePlan),
+            BindingFlags.NonPublic | BindingFlags.Instance,
+            null,
+            [Guid.NewGuid(), created.Id, 1, new DateOnly(2026, 11, 15)],
+            null)!;
+        db.Set<SeasonalCarePlan>().Add(candidatePlan);
+
+        var stage = (CropSeasonStage)Activator.CreateInstance(
+            typeof(CropSeasonStage),
+            BindingFlags.NonPublic | BindingFlags.Instance,
+            null,
+            [Guid.NewGuid(), created.Id, env.SeasonalStageId, 1, "Valid Stage", new DateOnly(2026, 12, 15)],
+            null)!;
+        db.Set<CropSeasonStage>().Add(stage);
+
+        var candidateAudit = ChangeHistory.Create(
+            entityType: nameof(CropSeason),
+            entityId: created.Id,
+            action: "Update",
+            changedFields: "{\"SeasonName\":true}",
+            oldValues: "{\"SeasonName\":\"Vụ Kiểm Tra Commit Fault Rollback\"}",
+            newValues: "{\"SeasonName\":\"Mutated Season Name Before Commit Fault\"}",
+            reason: "ApplyCarePlan",
+            changedBy: userId,
+            actorType: ActorType.User,
+            changedAt: DateTimeOffset.UtcNow);
+        db.Set<ChangeHistory>().Add(candidateAudit);
+
+        var ex = Assert.ThrowsAsync<InvalidOperationException>(async () =>
+        {
+            await uow.SaveChangesAsync();
+        });
+
+        Assert.That(ex!.Message, Does.Contain("Simulated deterministic persistence fault"));
+        Assert.That(faultInterceptor.HookReached, Is.True);
+        Assert.That(faultInterceptor.ExecutedWritesCount, Is.GreaterThan(0), "Child save and audit candidate must participate in SQL writes before commit fault.");
+
+        // Verify tracker restored
+        Assert.Multiple(() =>
+        {
+            Assert.That(seasonEntry.State, Is.EqualTo(EntityState.Modified));
+            Assert.That((byte[])seasonEntry.Property(x => x.RowVersion).CurrentValue!, Is.EqualTo(originalToken));
+            Assert.That((byte[])seasonEntry.Property(x => x.RowVersion).OriginalValue!, Is.EqualTo(originalToken));
+            Assert.That(seasonEntry.Property(x => x.SeasonName).IsModified, Is.True);
+        });
+
+        // Fresh context: root touch rolled back, child entities and audit history not persisted
+        using var verifyScope = _factory.Services.CreateScope();
+        var verifyDb = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var freshSeason = await verifyDb.CropSeasons.AsNoTracking().SingleAsync(s => s.Id == created.Id);
+        Assert.Multiple(() =>
+        {
+            Assert.That(freshSeason.SeasonName, Is.EqualTo("Vụ Kiểm Tra Commit Fault Rollback"), "Root touch must be rolled back.");
+            Assert.That(freshSeason.RowVersion, Is.EqualTo(originalToken), "Root token must be unchanged.");
+            Assert.That(verifyDb.SeasonalCarePlans.Any(p => p.CropSeasonId == created.Id), Is.False);
+            Assert.That(verifyDb.CropSeasonStages.Any(s => s.CropSeasonId == created.Id), Is.False);
+            Assert.That(verifyDb.ChangeHistories.Any(h => h.Id == candidateAudit.Id), Is.False, "Audit candidate must be rolled back when commit fault occurs.");
+            var freshAudits = verifyDb.ChangeHistories.AsNoTracking().Where(h => h.EntityId == created.Id).ToList();
+            Assert.That(freshAudits, Has.Count.EqualTo(1), "Baseline Create audit must be preserved.");
+            Assert.That(freshAudits[0].Id, Is.EqualTo(baselineAuditId));
+            Assert.That(freshAudits[0].Action, Is.EqualTo("Create"));
+        });
+    }
+
+    [Test]
+    public async Task UnitOfWork_StandardSaveOutsideApplyCarePlan_SucceedsWithoutRootTouchInterference()
+    {
+        var (token, _, _, _, userId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var env = await SeedEnvironmentAsync(userId);
+
+        var createCmd = new CreateCropSeasonCommand(
+            MemberOrchardId: env.OrchardId,
+            ZoneId: env.ZoneId,
+            VarietyId: env.VarietyId,
+            CurrentLifecycleStageId: env.StageId,
+            BaselineLifecycleId: env.LifecycleId,
+            InitialSeasonalStageId: env.SeasonalStageId,
+            StartDate: new DateOnly(2026, 11, 15),
+            SeasonName: "Vụ Kiểm Tra Standard Save Outside ApplyCarePlan",
+            EndDate: null);
+
+        var createResp = await _client.PostAsJsonAsync("/api/crop-seasons", createCmd);
+        Assert.That(createResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        var created = (await createResp.Content.ReadFromJsonAsync<CreateCropSeasonResponseDto>(JsonOptions))!;
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var uow = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+
+        var season = await db.CropSeasons.SingleAsync(s => s.Id == created.Id);
+        var originalToken = (byte[])db.Entry(season).Property(x => x.RowVersion).OriginalValue!;
+
+        // Modify season name standard update WITHOUT added SeasonalCarePlan or CropSeasonStage
+        db.Entry(season).Property(x => x.SeasonName).CurrentValue = "Tên Vụ Sau Chuẩn Update";
+        db.Entry(season).Property(x => x.SeasonName).IsModified = true;
+
+        var saveResult = await uow.SaveChangesAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(saveResult.IsSuccess, Is.True, "Standard save outside ApplyCarePlan must succeed.");
+        });
+
+        // Fresh context verification: season was updated normally through standard path
+        using var verifyScope = _factory.Services.CreateScope();
+        var verifyDb = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var freshSeason = await verifyDb.CropSeasons.AsNoTracking().SingleAsync(s => s.Id == created.Id);
+        Assert.Multiple(() =>
+        {
+            Assert.That(freshSeason.SeasonName, Is.EqualTo("Tên Vụ Sau Chuẩn Update"));
+            Assert.That(freshSeason.RowVersion, Is.Not.EqualTo(originalToken), "RowVersion must be incremented by SQL Server.");
+        });
+    }
+
     private sealed record TestCropSeasonEnvironment(
         Guid OrchardId,
         Guid ZoneId,
@@ -2101,6 +2726,10 @@ public sealed class CropSeasonsControllerTests
                     var ctxId = dbContext.ContextId.InstanceId.ToString();
                     diagnosticInterceptor.Messages.Enqueue(
                         $"[DIAG_SAVE_FAILED] ExType={args.Exception.GetType().Name} SqlNum={sqlEx?.Number} Constraint={matchedConstraint} CtxId={ctxId}");
+
+                    var safeTree = FormatExceptionTreeSafe(args.Exception);
+                    diagnosticInterceptor.Messages.Enqueue(
+                        $"[DIAG_SAVE_FAILED_TREE] CtxId={ctxId} Tree=[{safeTree}]");
                 };
             }
 
@@ -2205,6 +2834,105 @@ public sealed class CropSeasonsControllerTests
         }
 
         return tokens.Count > 0 ? string.Join(";", tokens) : "NON_DML";
+    }
+
+    private static string FormatExceptionTreeSafe(Exception? root)
+    {
+        if (root == null)
+        {
+            return "NULL_EXCEPTION";
+        }
+
+        var sb = new StringBuilder();
+        var visited = new HashSet<Exception>(ReferenceEqualityComparer.Instance);
+        var queue = new Queue<(Exception Ex, int Depth, int ParentIndex)>();
+        queue.Enqueue((root, 0, -1));
+
+        int nodeCount = 0;
+        const int maxNodes = 8;
+        const int maxFrames = 32;
+
+        while (queue.Count > 0)
+        {
+            if (nodeCount >= maxNodes)
+            {
+                if (sb.Length > 0)
+                {
+                    sb.Append(" | ");
+                }
+
+                sb.Append("TRUNCATED_MAX_NODES");
+                break;
+            }
+
+            var (current, depth, parentIndex) = queue.Dequeue();
+            int currentIndex = nodeCount++;
+
+            if (!visited.Add(current))
+            {
+                if (sb.Length > 0)
+                {
+                    sb.Append(" | ");
+                }
+
+                sb.Append(CultureInfo.InvariantCulture, $"Node={currentIndex} Depth={depth} Parent={parentIndex} CYCLE_DETECTED");
+                continue;
+            }
+
+            var sqlNum = current is Microsoft.Data.SqlClient.SqlException sqlEx
+                ? sqlEx.Number.ToString(CultureInfo.InvariantCulture)
+                : "NONE";
+
+            var st = new StackTrace(current, false);
+            var frames = st.GetFrames();
+            string framesStr;
+            if (frames == null || frames.Length == 0)
+            {
+                framesStr = "absent";
+            }
+            else
+            {
+                var frameList = new List<string>(Math.Min(frames.Length, maxFrames));
+                int frameLimit = Math.Min(frames.Length, maxFrames);
+                for (int i = 0; i < frameLimit; i++)
+                {
+                    var m = frames[i].GetMethod();
+                    var dt = m?.DeclaringType?.FullName ?? "UNKNOWN_TYPE";
+                    var mn = m?.Name ?? "UNKNOWN_METHOD";
+                    frameList.Add($"{dt}.{mn}");
+                }
+
+                framesStr = string.Join(";", frameList);
+                if (frames.Length > maxFrames)
+                {
+                    framesStr += ";TRUNCATED_FRAMES";
+                }
+            }
+
+            if (sb.Length > 0)
+            {
+                sb.Append(" | ");
+            }
+
+            sb.Append(CultureInfo.InvariantCulture, $"Node={currentIndex} Depth={depth} Parent={parentIndex} Type={current.GetType().FullName} SqlNum={sqlNum} Frames=[{framesStr}]");
+
+            if (current is AggregateException agg)
+            {
+                foreach (var inner in agg.InnerExceptions)
+                {
+                    if (inner != null)
+                    {
+                        queue.Enqueue((inner, depth + 1, currentIndex));
+                    }
+                }
+            }
+            else if (current.InnerException != null)
+            {
+                queue.Enqueue((current.InnerException, depth + 1, currentIndex));
+            }
+        }
+
+        return sb.ToString();
     }
 
     private sealed class DiagnosticDmlInterceptor : DbCommandInterceptor
@@ -2468,6 +3196,47 @@ public sealed class CropSeasonsControllerTests
 
                 throw new InvalidOperationException("Simulated deterministic persistence fault in TransactionCommittingAsync after SQL writes and before transaction commit.");
             }
+        }
+    }
+
+    private sealed class SeamCoordinatorInterceptor : SaveChangesInterceptor
+    {
+        public bool SeamReached { get; private set; }
+        public Action? OnSavingChanges { get; set; }
+
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            SeamReached = true;
+            OnSavingChanges?.Invoke();
+            return base.SavingChangesAsync(eventData, result, cancellationToken);
+        }
+    }
+
+    private sealed class PostRollbackMutationInterceptor(
+        Func<DbContext?, bool> targetFilter,
+        Func<Task> onTransactionRolledBackAsync) : DbTransactionInterceptor
+    {
+        private int _executed;
+
+        public bool HookExecuted => _executed > 0;
+
+        public override async Task TransactionRolledBackAsync(
+            DbTransaction transaction,
+            TransactionEndEventData eventData,
+            CancellationToken cancellationToken = default)
+        {
+            if (eventData.Context is not null && targetFilter(eventData.Context))
+            {
+                if (Interlocked.CompareExchange(ref _executed, 1, 0) == 0)
+                {
+                    await onTransactionRolledBackAsync();
+                }
+            }
+
+            await base.TransactionRolledBackAsync(transaction, eventData, cancellationToken);
         }
     }
 }

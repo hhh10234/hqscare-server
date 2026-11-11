@@ -25,6 +25,13 @@ public class OpenApiDiskArtifactTests
         "User.CannotDeactivateSelf",
         "User.CannotDeleteSelf",
         "User.InvalidCurrentPassword",
+
+        // UC005-009 domain additions
+        "User.PhoneNumberAlreadyExists",
+        "User.AccountNotLocked",
+        "User.AccountInactive",
+        "User.StatusAlreadySet",
+        "User.CannotModifyNonOrchardOwner",
         "Auth.InvalidRefreshToken",
         "Auth.RefreshTokenReused",
         "Common.ConcurrencyConflict",
@@ -88,6 +95,16 @@ public class OpenApiDiskArtifactTests
         "User.Id.Required",
         "User.IsActive.Required",
 
+        // UC005-009 validation additions
+        "User.Identifier.Required",
+        "User.Identifier.TooShort",
+        "User.Identifier.TooLong",
+        "User.Identifier.InvalidFormat",
+        "User.PhoneNumber.Required",
+        "User.Reason.Required",
+        "User.Reason.TooLong",
+        "User.RowVersion.Required",
+
         // Api (10)
         "Common.InvalidJsonFormat",
         "Common.InvalidInputType",
@@ -137,9 +154,9 @@ public class OpenApiDiskArtifactTests
         "PlantingRow.RowVersion.InvalidFormat"
     ];
 
-    private static readonly Dictionary<string, (string Method, string Path, bool HasBody)> _expected11Operations = new(StringComparer.Ordinal)
+    private static readonly Dictionary<string, (string Method, string Path, bool HasBody)> _expectedScopedOperations = new(StringComparer.Ordinal)
     {
-        ["Users_CreateOrchardOwner"] = ("post", "/api/users/orchard-owners", true),
+        ["Users_CreateOrchardOwner"] = ("post", "/api/orchard-owners", true),
         ["Auth_Login"] = ("post", "/api/auth/login", true),
         ["Auth_RefreshToken"] = ("post", "/api/auth/refresh-token", true),
         ["Auth_Logout"] = ("post", "/api/auth/logout", true),
@@ -148,10 +165,12 @@ public class OpenApiDiskArtifactTests
         ["Account_GetMyProfile"] = ("get", "/api/account/me", false),
         ["Account_UpdateProfile"] = ("put", "/api/account/me", true),
         ["Account_ChangePassword"] = ("post", "/api/account/change-password", true),
-        ["Users_GetUsers"] = ("get", "/api/users", false),
-        ["Users_GetUserById"] = ("get", "/api/users/{id}", false),
-        ["Users_UpdateStatus"] = ("put", "/api/users/{id}/status", true),
-        ["Users_DeleteUser"] = ("delete", "/api/users/{id}", false),
+        ["Users_GetOrchardOwnersPaged"] = ("get", "/api/orchard-owners", false),
+        ["Users_GetOrchardOwnerById"] = ("get", "/api/orchard-owners/{id}", false),
+        ["Users_ToggleOrchardOwnerStatus"] = ("put", "/api/orchard-owners/{id}/status", true),
+        ["Users_UnlockOrchardOwner"] = ("post", "/api/orchard-owners/{id}/unlock", true),
+        ["Users_UpdateOrchardOwner"] = ("put", "/api/orchard-owners/{id}", true),
+        ["MemberOrchards_GetAvailable"] = ("get", "/api/member-orchards/available", false),
         ["Plants_ChangeStatus"] = ("post", "/api/plants/{id}/status-changes", true),
         ["Plants_Replace"] = ("post", "/api/plants/positions/{positionId}/replacements", true),
         ["OrchardMap_GetMap"] = ("get", "/api/orchardmap", false),
@@ -220,6 +239,7 @@ public class OpenApiDiskArtifactTests
         {
             [400] = ["common-model-binding-body", "common-validation-behaviour"],
             [401] = ["common-auth-challenge"],
+            [403] = ["common-authz-forbid"],
             [404] = [],
             [409] = ["common-uow-concurrency"],
             [415] = ["common-content-negotiation"]
@@ -232,20 +252,20 @@ public class OpenApiDiskArtifactTests
             [409] = ["common-uow-concurrency"],
             [415] = ["common-content-negotiation"]
         },
-        ["Users_GetUsers"] = new()
+        ["Users_GetOrchardOwnersPaged"] = new()
         {
             [400] = ["common-model-binding-query", "common-validation-behaviour"],
             [401] = ["common-auth-challenge"],
             [403] = ["common-authz-forbid"]
         },
-        ["Users_GetUserById"] = new()
+        ["Users_GetOrchardOwnerById"] = new()
         {
             [400] = ["common-validation-behaviour"],
             [401] = ["common-auth-challenge"],
             [403] = ["common-authz-forbid"],
             [404] = []
         },
-        ["Users_UpdateStatus"] = new()
+        ["Users_ToggleOrchardOwnerStatus"] = new()
         {
             [400] = ["common-model-binding-body", "common-validation-behaviour"],
             [401] = ["common-auth-challenge"],
@@ -254,13 +274,29 @@ public class OpenApiDiskArtifactTests
             [409] = ["common-uow-concurrency"],
             [415] = ["common-content-negotiation"]
         },
-        ["Users_DeleteUser"] = new()
+        ["Users_UnlockOrchardOwner"] = new()
         {
-            [400] = ["common-validation-behaviour"],
+            [400] = ["common-model-binding-body", "common-validation-behaviour"],
             [401] = ["common-auth-challenge"],
             [403] = ["common-authz-forbid"],
             [404] = [],
-            [409] = ["common-uow-concurrency"]
+            [409] = ["common-uow-concurrency"],
+            [415] = ["common-content-negotiation"]
+        },
+        ["Users_UpdateOrchardOwner"] = new()
+        {
+            [400] = ["common-model-binding-body", "common-validation-behaviour"],
+            [401] = ["common-auth-challenge"],
+            [403] = ["common-authz-forbid"],
+            [404] = [],
+            [409] = ["common-uow-concurrency", "common-uow-unique-constraint"],
+            [415] = ["common-content-negotiation"]
+        },
+        ["MemberOrchards_GetAvailable"] = new()
+        {
+            [400] = ["common-model-binding-query", "common-validation-behaviour"],
+            [401] = ["common-auth-challenge"],
+            [403] = ["common-authz-forbid"]
         },
         ["Plants_ChangeStatus"] = new()
         {
@@ -336,6 +372,7 @@ public class OpenApiDiskArtifactTests
                 ("User.Password.MissingSpecialChar", "validationErrorItem", "operation", null),
                 ("User.FullName.Required", "validationErrorItem", "operation", null),
                 ("User.FullName.TooLong", "validationErrorItem", "operation", null),
+                ("User.PhoneNumber.Required", "validationErrorItem", "operation", null),
                 ("User.PhoneNumber.TooLong", "validationErrorItem", "operation", null),
                 ("User.PhoneNumber.InvalidFormat", "validationErrorItem", "operation", null),
                 ("User.OrchardId.Required", "validationErrorItem", "operation", null)
@@ -357,6 +394,8 @@ public class OpenApiDiskArtifactTests
                 ("Common.ConcurrencyConflict", "errorCode", "profile", null),
                 ("Common.UniqueConstraintViolation", "errorCode", "profile", null),
                 ("MemberOrchard.AlreadyHasOwner", "errorCode", "operation", "The orchard already has an assigned owner."),
+                ("MemberOrchard.AlreadyInactive", "errorCode", "operation", "The member orchard is not in active status."),
+                ("User.PhoneNumberAlreadyExists", "errorCode", "operation", "A user with this phone number already exists."),
                 ("User.UsernameAlreadyExists", "errorCode", "operation", "A user with this username already exists."),
                 ("User.EmailAlreadyExists", "errorCode", "operation", "A user with this email address already exists.")
             ],
@@ -374,10 +413,10 @@ public class OpenApiDiskArtifactTests
                 ("Common.InvalidInputType", "validationErrorItem", "profile", null),
                 ("Common.InvalidInput", "validationErrorItem", "profile", null),
                 ("Common.Validation", "validationErrorItem", "profile", null),
-                ("User.Username.Required", "validationErrorItem", "operation", null),
-                ("User.Username.TooShort", "validationErrorItem", "operation", null),
-                ("User.Username.TooLong", "validationErrorItem", "operation", null),
-                ("User.Username.InvalidFormat", "validationErrorItem", "operation", null),
+                ("User.Identifier.Required", "validationErrorItem", "operation", null),
+                ("User.Identifier.TooShort", "validationErrorItem", "operation", null),
+                ("User.Identifier.TooLong", "validationErrorItem", "operation", null),
+                ("User.Identifier.InvalidFormat", "validationErrorItem", "operation", null),
                 ("User.Password.Required", "validationErrorItem", "operation", null)
             ],
             [401] =
@@ -546,12 +585,18 @@ public class OpenApiDiskArtifactTests
                 ("Common.Validation", "validationErrorItem", "profile", null),
                 ("User.FullName.Required", "validationErrorItem", "operation", null),
                 ("User.FullName.TooLong", "validationErrorItem", "operation", null),
+                ("User.PhoneNumber.Required", "validationErrorItem", "operation", null),
                 ("User.PhoneNumber.TooLong", "validationErrorItem", "operation", null),
-                ("User.PhoneNumber.InvalidFormat", "validationErrorItem", "operation", null)
+                ("User.PhoneNumber.InvalidFormat", "validationErrorItem", "operation", null),
+                ("User.RowVersion.Required", "validationErrorItem", "operation", null)
             ],
             [401] =
             [
                 ("Auth.Unauthorized", "errorCode", "profile", null)
+            ],
+            [403] =
+            [
+                ("Auth.Forbidden", "errorCode", "profile", null)
             ],
             [404] =
             [
@@ -559,7 +604,8 @@ public class OpenApiDiskArtifactTests
             ],
             [409] =
             [
-                ("Common.ConcurrencyConflict", "errorCode", "profile", null)
+                ("Common.ConcurrencyConflict", "errorCode", "profile", null),
+                ("User.PhoneNumberAlreadyExists", "errorCode", "operation", "A user with this phone number already exists.")
             ],
             [415] =
             [
@@ -602,7 +648,7 @@ public class OpenApiDiskArtifactTests
                 ("Common.UnsupportedMediaType", "errorCode", "profile", null)
             ]
         },
-        ["Users_GetUsers"] = new()
+        ["Users_GetOrchardOwnersPaged"] = new()
         {
             [400] =
             [
@@ -611,8 +657,7 @@ public class OpenApiDiskArtifactTests
                 ("Common.InvalidInput", "validationErrorItem", "profile", null),
                 ("Common.Validation", "validationErrorItem", "profile", null),
                 ("Common.PageNumber.OutOfRange", "validationErrorItem", "operation", null),
-                ("Common.PageSize.OutOfRange", "validationErrorItem", "operation", null),
-                ("Common.SearchTerm.TooLong", "validationErrorItem", "operation", null)
+                ("Common.PageSize.OutOfRange", "validationErrorItem", "operation", null)
             ],
             [401] =
             [
@@ -623,7 +668,7 @@ public class OpenApiDiskArtifactTests
                 ("Auth.Forbidden", "errorCode", "profile", null)
             ]
         },
-        ["Users_GetUserById"] = new()
+        ["Users_GetOrchardOwnerById"] = new()
         {
             [400] =
             [
@@ -644,7 +689,7 @@ public class OpenApiDiskArtifactTests
                 ("User.NotFound", "errorCode", "operation", "The requested user ID does not exist in the database or has been soft-deleted.")
             ]
         },
-        ["Users_UpdateStatus"] = new()
+        ["Users_ToggleOrchardOwnerStatus"] = new()
         {
             [400] =
             [
@@ -655,7 +700,9 @@ public class OpenApiDiskArtifactTests
                 ("Common.Validation", "validationErrorItem", "profile", null),
                 ("User.Id.Required", "validationErrorItem", "operation", null),
                 ("User.IsActive.Required", "validationErrorItem", "operation", null),
-                ("User.CannotDeactivateSelf", "both", "operation", "Admin user attempted to deactivate their own account.")
+                ("User.Reason.Required", "validationErrorItem", "operation", null),
+                ("User.Reason.TooLong", "validationErrorItem", "operation", null),
+                ("User.RowVersion.Required", "validationErrorItem", "operation", null)
             ],
             [401] =
             [
@@ -663,7 +710,8 @@ public class OpenApiDiskArtifactTests
             ],
             [403] =
             [
-                ("Auth.Forbidden", "errorCode", "profile", null)
+                ("Auth.Forbidden", "errorCode", "profile", null),
+                ("User.CannotModifyNonOrchardOwner", "errorCode", "operation", "Only orchard owner accounts can be managed via this endpoint.")
             ],
             [404] =
             [
@@ -671,21 +719,106 @@ public class OpenApiDiskArtifactTests
             ],
             [409] =
             [
-                ("Common.ConcurrencyConflict", "errorCode", "profile", null)
+                ("Common.ConcurrencyConflict", "errorCode", "profile", null),
+                ("User.StatusAlreadySet", "errorCode", "operation", "The account already has the requested status.")
             ],
             [415] =
             [
                 ("Common.UnsupportedMediaType", "errorCode", "profile", null)
             ]
         },
-        ["Users_DeleteUser"] = new()
+        ["Users_UnlockOrchardOwner"] = new()
         {
             [400] =
             [
                 ("Common.ValidationFailed", "errorCode", "profile", null),
+                ("Common.InvalidJsonFormat", "validationErrorItem", "profile", null),
+                ("Common.InvalidInputType", "validationErrorItem", "profile", null),
+                ("Common.InvalidInput", "validationErrorItem", "profile", null),
                 ("Common.Validation", "validationErrorItem", "profile", null),
-                ("User.Id.Required", "validationErrorItem", "operation", "User ID route parameter is empty (Guid.Empty)."),
-                ("User.CannotDeleteSelf", "both", "operation", "Admin user attempted to delete their own account.")
+                ("User.Id.Required", "validationErrorItem", "operation", null),
+                ("User.Reason.Required", "validationErrorItem", "operation", null),
+                ("User.Reason.TooLong", "validationErrorItem", "operation", null)
+            ],
+            [401] =
+            [
+                ("Auth.Unauthorized", "errorCode", "profile", null)
+            ],
+            [403] =
+            [
+                ("Auth.Forbidden", "errorCode", "profile", null),
+                ("User.CannotModifyNonOrchardOwner", "errorCode", "operation", "Only orchard owner accounts can be managed via this endpoint.")
+            ],
+            [404] =
+            [
+                ("User.NotFound", "errorCode", "operation", "The target user ID to unlock was not found.")
+            ],
+            [409] =
+            [
+                ("Common.ConcurrencyConflict", "errorCode", "profile", null),
+                ("User.AccountNotLocked", "errorCode", "operation", "The account is not currently locked."),
+                ("User.AccountInactive", "errorCode", "operation", "The account must be activated before it can be unlocked.")
+            ],
+            [415] =
+            [
+                ("Common.UnsupportedMediaType", "errorCode", "profile", null)
+            ]
+        },
+        ["Users_UpdateOrchardOwner"] = new()
+        {
+            [400] =
+            [
+                ("Common.ValidationFailed", "errorCode", "profile", null),
+                ("Common.InvalidJsonFormat", "validationErrorItem", "profile", null),
+                ("Common.InvalidInputType", "validationErrorItem", "profile", null),
+                ("Common.InvalidInput", "validationErrorItem", "profile", null),
+                ("Common.Validation", "validationErrorItem", "profile", null),
+                ("User.Id.Required", "validationErrorItem", "operation", null),
+                ("User.Email.Required", "validationErrorItem", "operation", null),
+                ("User.Email.InvalidFormat", "validationErrorItem", "operation", null),
+                ("User.Email.TooLong", "validationErrorItem", "operation", null),
+                ("User.FullName.Required", "validationErrorItem", "operation", null),
+                ("User.FullName.TooLong", "validationErrorItem", "operation", null),
+                ("User.PhoneNumber.Required", "validationErrorItem", "operation", null),
+                ("User.PhoneNumber.TooLong", "validationErrorItem", "operation", null),
+                ("User.PhoneNumber.InvalidFormat", "validationErrorItem", "operation", null),
+                ("User.RowVersion.Required", "validationErrorItem", "operation", null)
+            ],
+            [401] =
+            [
+                ("Auth.Unauthorized", "errorCode", "profile", null)
+            ],
+            [403] =
+            [
+                ("Auth.Forbidden", "errorCode", "profile", null),
+                ("User.CannotModifyNonOrchardOwner", "errorCode", "operation", "Only orchard owner accounts can be managed via this endpoint.")
+            ],
+            [404] =
+            [
+                ("User.NotFound", "errorCode", "operation", "The target user ID to update was not found.")
+            ],
+            [409] =
+            [
+                ("Common.ConcurrencyConflict", "errorCode", "profile", null),
+                ("Common.UniqueConstraintViolation", "errorCode", "profile", null),
+                ("User.EmailAlreadyExists", "errorCode", "operation", "The requested email belongs to another account."),
+                ("User.PhoneNumberAlreadyExists", "errorCode", "operation", "A user with this phone number already exists.")
+            ],
+            [415] =
+            [
+                ("Common.UnsupportedMediaType", "errorCode", "profile", null)
+            ]
+        },
+        ["MemberOrchards_GetAvailable"] = new()
+        {
+            [400] =
+            [
+                ("Common.ValidationFailed", "errorCode", "profile", null),
+                ("Common.InvalidInputType", "validationErrorItem", "profile", null),
+                ("Common.InvalidInput", "validationErrorItem", "profile", null),
+                ("Common.Validation", "validationErrorItem", "profile", null),
+                ("Common.PageNumber.OutOfRange", "validationErrorItem", "operation", null),
+                ("Common.PageSize.OutOfRange", "validationErrorItem", "operation", null)
             ],
             [401] =
             [
@@ -694,14 +827,6 @@ public class OpenApiDiskArtifactTests
             [403] =
             [
                 ("Auth.Forbidden", "errorCode", "profile", null)
-            ],
-            [404] =
-            [
-                ("User.NotFound", "errorCode", "operation", "The target user ID to delete was not found in the database.")
-            ],
-            [409] =
-            [
-                ("Common.ConcurrencyConflict", "errorCode", "profile", null)
             ]
         },
         ["Plants_ChangeStatus"] = new()
@@ -900,10 +1025,11 @@ public class OpenApiDiskArtifactTests
         }
     };
 
-    private static string ResolveArtifactPath()
+    private static string ResolveArtifactPath([System.Runtime.CompilerServices.CallerFilePath] string sourcePath = "")
     {
-        var current = new DirectoryInfo(AppContext.BaseDirectory);
-        while (current != null)
+        // The test host and isolated build output can both be outside the source tree.
+        var current = new DirectoryInfo(Path.GetDirectoryName(sourcePath)!);
+        while (current is not null)
         {
             var candidate = Path.Combine(current.FullName, "src", "Api", "openapi.json");
             if (File.Exists(candidate))
@@ -914,7 +1040,7 @@ public class OpenApiDiskArtifactTests
             current = current.Parent;
         }
 
-        return Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "Api", "openapi.json"));
+        throw new FileNotFoundException("The contract artifact could not be located from the test source tree.");
     }
 
     private static JsonDocument LoadDiskArtifact()
@@ -1115,14 +1241,14 @@ public class OpenApiDiskArtifactTests
     }
 
     [Test]
-    public void All11Operations_MustDeclareCorrectStatusResponses_And_7BodyEndpointsMustHave415()
+    public void ScopedOperations_MustDeclareCorrectStatusResponses_AndBodyEndpointsMustHave415()
     {
         using var doc = LoadDiskArtifact();
         var paths = doc.RootElement.GetProperty("paths");
 
         var body415Count = 0;
 
-        foreach (var (opId, spec) in _expected11Operations)
+        foreach (var (opId, spec) in _expectedScopedOperations)
         {
             Assert.That(paths.TryGetProperty(spec.Path, out var pathItem), Is.True,
                 $"Path '{spec.Path}' must exist in openapi.json.");
@@ -1157,7 +1283,8 @@ public class OpenApiDiskArtifactTests
             }
         }
 
-        Assert.That(body415Count, Is.EqualTo(11), "Exactly 11 body endpoints must declare HTTP 415 response.");
+        // Baseline 11 body operations plus owner update and body-based unlock.
+        Assert.That(body415Count, Is.EqualTo(13), "The 13 reviewed body endpoints must declare HTTP 415 response.");
     }
 
     [Test]
@@ -1169,7 +1296,7 @@ public class OpenApiDiskArtifactTests
 
         foreach (var (opId, expectedStatuses) in _independentExpectedOracle)
         {
-            var spec = _expected11Operations[opId];
+            var spec = _expectedScopedOperations[opId];
             var operation = paths.GetProperty(spec.Path).GetProperty(spec.Method);
             var responses = operation.GetProperty("responses");
 
@@ -1241,7 +1368,7 @@ public class OpenApiDiskArtifactTests
 
         foreach (var (opId, expectedStatuses) in _independentExpectedOracle)
         {
-            var spec = _expected11Operations[opId];
+            var spec = _expectedScopedOperations[opId];
             var operation = paths.GetProperty(spec.Path).GetProperty(spec.Method);
             var responses = operation.GetProperty("responses");
 
@@ -1562,7 +1689,7 @@ public class OpenApiDiskArtifactTests
         var inMemPaths = inMemoryRoot.GetProperty("paths");
         var onDiskPaths = onDiskRoot.GetProperty("paths");
 
-        foreach (var (opId, spec) in _expected11Operations)
+        foreach (var (opId, spec) in _expectedScopedOperations)
         {
             var inMemOp = inMemPaths.GetProperty(spec.Path).GetProperty(spec.Method);
             var onDiskOp = onDiskPaths.GetProperty(spec.Path).GetProperty(spec.Method);

@@ -14,6 +14,20 @@ internal sealed class InventoryItemRepository(ApplicationDbContext context)
             .FirstOrDefaultAsync(x => x.Id == id, ct);
     }
 
+    public async Task<IReadOnlyList<InventoryItem>> GetByIdsAsync(IEnumerable<Guid> ids, CancellationToken ct = default)
+    {
+        var idList = ids.Distinct().ToList();
+        if (idList.Count == 0)
+        {
+            return [];
+        }
+
+        return await context.InventoryItems
+            .Include(x => x.StockUnit)
+            .Where(x => idList.Contains(x.Id))
+            .ToListAsync(ct);
+    }
+
     public async Task<InventoryItem?> GetWithMovementsByIdAsync(Guid id, CancellationToken ct = default)
     {
         return await context.InventoryItems

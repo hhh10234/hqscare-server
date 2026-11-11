@@ -627,6 +627,13 @@ public class InventoryItemCommandTests
 
         public Task<InventoryItem?> GetWithMovementsByIdAsync(Guid id, CancellationToken ct = default) => GetByIdAsync(id, ct);
 
+        public Task<IReadOnlyList<InventoryItem>> GetByIdsAsync(IEnumerable<Guid> ids, CancellationToken ct = default)
+        {
+            var idSet = ids.ToHashSet();
+            IReadOnlyList<InventoryItem> result = Items.Where(i => idSet.Contains(i.Id)).ToList();
+            return Task.FromResult(result);
+        }
+
         public Task<InventoryItem?> GetForUpdateAsync(Guid id, byte[] originalRowVersion, CancellationToken ct = default)
         {
             LastVersion = originalRowVersion;

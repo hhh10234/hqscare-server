@@ -457,6 +457,9 @@ public partial class MaterialStockReceiptsIntegrationTests
         public Task<InventoryItem?> GetWithMovementsByIdAsync(Guid id, CancellationToken ct = default)
             => inner.GetWithMovementsByIdAsync(id, ct);
 
+        public Task<IReadOnlyList<InventoryItem>> GetByIdsAsync(IEnumerable<Guid> ids, CancellationToken ct = default)
+            => inner.GetByIdsAsync(ids, ct);
+
         public async Task<InventoryItem?> GetForUpdateAsync(Guid id, byte[] originalRowVersion, CancellationToken ct = default)
         {
             var item = await inner.GetForUpdateAsync(id, originalRowVersion, ct);

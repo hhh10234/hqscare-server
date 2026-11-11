@@ -498,6 +498,13 @@ public class ToolPurchaseCommandTests
         public byte[]? LastOriginalRowVersion { get; private set; }
         public CancellationToken LastCt { get; private set; }
 
+        public Task<IReadOnlyList<InventoryItem>> GetByIdsAsync(IEnumerable<Guid> ids, CancellationToken ct = default)
+        {
+            var idSet = ids.ToHashSet();
+            IReadOnlyList<InventoryItem> result = Items.Where(i => idSet.Contains(i.Id)).ToList();
+            return Task.FromResult(result);
+        }
+
         public Task<InventoryItem?> GetForUpdateAsync(Guid id, byte[] originalRowVersion, CancellationToken ct = default)
         {
             GetForUpdateCallCount++;

@@ -231,6 +231,113 @@
   (catalog trong `openapi.json` sau khi hợp nhất với Zone map #28: 494 mã).
 - **FE:** chạy `npm run api:sync` sau khi nhánh được merge; thêm bản dịch cho các mã mới.
 
+### 2026-11-09 — Issue #36: CareTask Management API (Routine Care Tasks — Slice 1 Read & Slice 2 Mutations)
+
+> **PRE-PUBLICATION CANDIDATE (SLICE 1 READ & SLICE 2 MUTATIONS):** Contract and implementation staged locally in worktree `D:\HQSCare_CareTask_Integration`. Publication takes effect only when the full feature PR containing Slice 1 & Slice 2 is merged into `develop`; this entry does not certify publication, production deployment, or FE synchronization.
+> **Source Commit:** `1e272df07c45da819aedea6fe5b7c94ba5e3e44f` (Merge commit feat/issue-36-care-task-management-api containing exact schema artifact).
+> **Candidate Schema (`src/Api/openapi.json` & `src/Api/HQSCare.Api.json`):** 1,471,576 raw bytes, SHA-256 `732D69F835914DEA2B72045DC1AB49FFACB83F12EED1A2B4A507C7D4B7D30149` (tổng hợp 95 operations, 72 paths gồm 7 operations / 6 paths CareTasks và 88 operations / 66 paths từ remote develop pin 8e464c0; 0 operation bị xóa/sửa đổi ngoài hợp đồng). Baseline checkpoint cũ (pre-merge 1209fe4): 1,386,287 raw bytes, SHA-256 `33CF4D57FA7387ED15ADF53BA9FDAB15B758D67CBFBDDC2C6D44EDE74C14F3F9`.
+> **Verification Baseline (Slice 1 Read & Slice 2 Mutations):** Hoàn tất 49/49 pass x 2 lượt tuần tự trên live SQL Server fixture `CareTasksControllerTests` (logs 204 & 205), đo độ phủ 5 mutation handlers đạt 369/429 lines (86.01%) và query `CareTaskQueries.cs` đạt 98/98 lines (100.0%) (log 206). Hoàn tất 122/122 pass trên targeted CareTask Application unit tests (log 162), 237/237 pass trên Architecture tests (log 185b), 4/4 pass trên tracking offline tests (log 197). Khẳng định tính tất định qua 2 lượt generation thật riêng biệt với cache output độc lập (logs 229, 230, 231, 232, 233 và logs 587b, 588, 589, 590, 594).
+> **Merged Verification:** Đạt 0 warning 0 error trên isolated build Release (log 627); đạt 1,334 Passed / 0 Failed / 1 Skipped (`Create_OwnedCrossOrchardMismatch_Returns400CrossOrchardExpense`) trên full integration suite `NUnit.NumberOfTestWorkers=0` (log 629); đạt 269/269 Passed trên Architecture tests (log 574); schema generator đạt tính tất định byte-identical qua 2 lượt độc lập logs 587b và 589 (không đo hai clean build toàn solution).
+
+- ➕ **ADDED** Bổ sung 2 endpoints đọc và 5 endpoints ghi quản lý công việc chăm sóc định kỳ dành cho Chủ vườn (`OrchardOwner`):
+  - **`GET /api/care-tasks`** (`CareTasks_GetPaged` — 200 OK): Truy vấn danh sách công việc phân trang kèm bộ lọc và chỉ báo quá hạn (`isOverdue`).
+    * Yêu cầu xác thực vai trò `OrchardOwner`.
+    * Query parameters:
+      - `memberOrchardId` (GUID, **bắt buộc**): Vườn cần tra cứu công việc. Nếu thiếu hoặc rỗng trả về 400 Bad Request; nếu vườn không tồn tại hoặc thuộc chủ sở hữu khác trả về 404 Not Found (`MemberOrchard.NotFound`) nhằm che giấu quyền sở hữu per ADR-014.
+      - `pageNumber` (int, mặc định 1; < 1 trả về 400 ValidationFailed).
+      - `pageSize` (int, mặc định 10; < 1 hoặc > 100 trả về 400 ValidationFailed).
+      - `status` (string enum, tùy chọn: `Scheduled`, `InProgress`, `Completed`, `Verified`, `Cancelled`).
+      - `taskType` (string enum, tùy chọn: `RoutineCare`, `Corrective`).
+      - `zoneId` (GUID, tùy chọn).
+      - `cropSeasonId` (GUID, tùy chọn).
+      - `fromDate` (date `yyyy-MM-dd`, tùy chọn).
+      - `toDate` (date `yyyy-MM-dd`, tùy chọn; nếu `fromDate > toDate` trả về 400 ValidationFailed).
+      - `isOverdueOnly` (bool, mặc định `false`): Lọc chỉ lấy các công việc quá hạn tại ngày hiện tại theo giờ Việt Nam.
+    * Sắp xếp ổn định (stable tie-breaking) theo `ExecutionDate ASC, Id ASC` (`uniqueidentifier`).
+    * Trả về `PaginatedListOfCareTaskSummaryDto` gồm `items` và `metadata` (`pageNumber`, `pageSize`, `totalCount`, `totalPages`, `hasPreviousPage`, `hasNextPage`).
+  - **`GET /api/care-tasks/{id}`** (`CareTasks_GetById` — 200 OK): Truy vấn thông tin chi tiết toàn diện của công việc chăm sóc theo `id` (GUID trong route).
+    * Yêu cầu xác thực vai trò `OrchardOwner`.
+    * Nếu task không tồn tại hoặc thuộc về vườn của chủ sở hữu khác, trả về **`404 Not Found`** (`CareTask.NotFound`) che giấu sự tồn tại per ADR-014.
+    * Trả về `CareTaskDetailDto` bao gồm: thông tin cơ bản, phạm vi mục tiêu (`targetScope`, `targetZoneId`, `targetRowId`, `targetPlantId`, `specificPlantIds`), hướng dẫn công việc (`workInstructions`), ghi chú (`notes`), thông tin mùa vụ (`cropSeasonId`, `cropSeasonStageId`, `expectedCareId`), chỉ báo quá hạn `isOverdue`, danh sách định mức tài nguyên (`resources` thuộc kiểu `ResourceDto` phản ánh chính xác số lượng kế hoạch `plannedQuantity`, số lượng giữ chỗ `reservedQuantity`, cờ thiếu hụt `isShortage` và lượng thiếu hụt `shortageQuantity` theo công thức SPEC §3.2), và `rowVersion` (base64 token).
+  - **`POST /api/care-tasks`** (`CareTasks_CreateRoutine` — 201 Created): Khởi tạo công việc chăm sóc định kỳ.
+    * Yêu cầu xác thực vai trò `OrchardOwner`.
+    * Request body (`CreateRoutineCareTaskRequestDto`):
+      - Các trường bắt buộc (`required`): `targetScope`, `executionDate`, `executionMethod`, `cropSeasonId`, `cropSeasonStageId`.
+      - Ràng buộc target IDs theo ngữ cảnh (`conditional`): khi `targetScope` là Zone yêu cầu `targetZoneId`; khi `targetScope` là Row yêu cầu `targetRowId` (tự động suy zone); khi `targetScope` là Plant yêu cầu `targetPlantId` (tự động suy row và zone, không bắt buộc gửi `targetZoneId` hay `targetRowId`); khi `targetScope` là SpecificPlants yêu cầu `targetZoneId` và `specificPlantIds` không rỗng (không trùng phần tử), theo đúng `CreateRoutineCareTaskCommandValidator.cs:15–49` và `CreateRoutineCareTaskCommandHandler.cs:84–151`.
+      - Các trường tùy chọn: `expectedCareId`, `workInstructions`, `notes`.
+      - Ma trận tài nguyên `plannedResources` (mỗi phần tử `PlannedResourceInputDto` bắt buộc có `inventoryItemId` và `plannedQuantity` decimal 18,4 > 0):
+        * Khi không liên kết (`expectedCareId` null/omitted): `plannedResources` null hoặc omitted sẽ mặc định là mảng rỗng `[]` (không dùng tài nguyên kho).
+        * Khi có liên kết (`expectedCareId` có giá trị): `plannedResources` omitted hoặc `null` sẽ kế thừa toàn bộ định mức mặc định từ ExpectedCare; nếu truyền mảng rỗng `[]` tường minh sẽ ghi đè không dùng tài nguyên; nếu truyền danh sách `[ ... ]` sẽ ghi đè định mức chỉ định.
+    * Trả về Header `Location: /api/care-tasks/{id}` và body `CreateCareTaskResponseDto`: `id`, `status` (`Scheduled`), `shortageWarnings`, `rowVersion`.
+  - **`PUT /api/care-tasks/{id}/details`** (`CareTasks_UpdateDetails` — 200 OK): Cập nhật chi tiết hướng dẫn công việc, ghi chú, phương thức thực hiện và danh sách tài nguyên định mức.
+    * Request body (`UpdateCareTaskDetailsRequestDto`):
+      - Các trường bắt buộc (`required`): `executionMethod`, `rowVersion` (bắt buộc để kiểm soát optimistic concurrency).
+      - Các trường tùy chọn: `workInstructions`, `notes`.
+      - Ma trận tài nguyên `plannedResources`:
+        * omitted hoặc `null`: giữ nguyên danh sách tài nguyên hiện tại của task (không thay đổi tài nguyên).
+        * `[]` (mảng rỗng): xóa toàn bộ tài nguyên đã kế hoạch và giải phóng giữ chỗ kho.
+        * `[ ... ]` (danh sách không rỗng): thay thế toàn bộ danh sách tài nguyên cũ bằng danh sách mới.
+    * Trả về `UpdateCareTaskDetailsResponseDto`: `id`, `shortageWarnings`, `rowVersion`.
+  - **`PATCH /api/care-tasks/{id}/notes`** (`CareTasks_UpdateNotes` — 200 OK): Cập nhật nhanh ghi chú công việc.
+    * Request body (`UpdateCareTaskNotesRequestDto`): `notes` (tùy chọn), `rowVersion` (bắt buộc `required`).
+    * Trả về `UpdateCareTaskNotesResponseDto`: `id`, `notes`, `rowVersion`.
+  - **`PATCH /api/care-tasks/{id}/reschedule`** (`CareTasks_Reschedule` — 200 OK): Dời ngày thực hiện công việc.
+    * Request body (`RescheduleCareTaskRequestDto`): `newExecutionDate` (bắt buộc `required`, không ở quá khứ theo giờ VN), `reason` (tùy chọn), `rowVersion` (bắt buộc `required`).
+    * Trả về `RescheduleCareTaskResponseDto`: `id`, `executionDate`, `rowVersion` (đúng 3 trường per SPEC §4.2; lưu ý: trường ngày trả về là `executionDate`, trong khi request body là `newExecutionDate`).
+  - **`POST /api/care-tasks/{id}/cancel`** (`CareTasks_Cancel` — 200 OK): Hủy bỏ công việc chăm sóc chưa hoàn thành và tự động giải phóng toàn bộ tài nguyên giữ chỗ.
+    * Request body (`CancelCareTaskRequestDto`): `cancellationReason` (bắt buộc `required`, tối đa 500 ký tự), `rowVersion` (bắt buộc `required`).
+    * Trả về `CancelCareTaskResponseDto`: `id`, `status` (`Cancelled`), `cancellationReason`, `rowVersion`.
+
+- **Bảo mật, Quyền hạn & Multi-tenancy**:
+  - Toàn bộ 7 endpoints xác thực qua JWT (`ICurrentUser.Id`).
+  - Phân định rõ ràng: Danh tính người gọi chỉ lấy từ JWT token, không dùng param định danh người dùng.
+  - Phản hồi bảo mật: Tuyệt đối không để lộ token lời mời nhân công (`invitationToken`), địa chỉ IP client, hay các trường audit nội bộ.
+  - Xử lý lỗi toàn diện: Mọi nhánh lỗi 400, 401, 403, 404, 409, 415 trả về RFC 9457 `application/problem+json` theo `ProblemDetails`. Khắc phục xung đột đồng thời qua HTTP 409 Conflict (`Common.ConcurrencyConflict`).
+
+### 2026-11-09 — G6 operation errors (candidate, chưa nối HTTP)
+
+> **CANDIDATE ARTIFACT:** Regenerate từ isolated build sau khi hợp nhất `origin/develop` (`5ea9597`); chỉ thêm đúng bốn catalog entries dưới đây cùng phạm vi UC005–009. Snapshot `src/Api/openapi.json`: 1.354.753 bytes, SHA-256 `3d926e0124f87dc31c338598a9e678354bedc3177e743a1649713b5d12ef5c16`. Chưa phát hành cho FE, chưa xác nhận header/idempotency HTTP đã triển khai; không dùng snapshot này làm contract accepted.
+
+- ➕ **ADDED — catalog điều phối:** `SecurityOperation.BindingConflict` (409, key khác binding, không tiết lộ operation), `SecurityOperation.Pending` (409, đang chạy/Unknown/không claim được), `SecurityOperation.CredentialAlreadyIssued` (409, không phát lại mật khẩu tạm), `SecurityOperation.NotAuthorized` (403, caller thiếu vai trò representative). Adapter vẫn đang triển khai; entry không xác nhận endpoint hiện đã yêu cầu header, contract đã công bố, FE đã sync hoặc G6 đã đạt gate.
+
+### 2026-11-08 — UC005–009: canonical owner APIs và hồ sơ cơ bản (candidate, chưa phát hành)
+
+> **PUBLICATION STATUS:** Candidate trên baseline `3290bf8110b78d13ba24d58939261e0d1b81d5f7`; chưa phải contract đã công bố cho FE. `src/Api/openapi.json` đã được sinh lại bằng generator với cache riêng. Hai lượt full regression liên tiếp đạt 3.078 test/lượt, gồm 244 ArchitectureTests, không fail/skip (evidence 194/195 trong plan `2026-11-03-uc005-uc007-review-fixes`); lượt root check-constraints 199 cũng đạt cùng số test. Các kết quả này không thay cho review hoàn chỉnh, G6 durable audit hoặc FE acceptance; không chứng nhận release/deployment. Mọi entry official bên dưới được giữ nguyên.
+
+- 💥 **BREAKING — route/operationId:** quản lý tài khoản chủ vườn chỉ dùng các operation sau, yêu cầu vai trò `CooperativeRepresentative`:
+
+  | Method | Route | operationId | Thành công |
+  | --- | --- | --- | --- |
+  | POST | `/api/orchard-owners` | `Users_CreateOrchardOwner` | 201, `CreateOrchardOwnerResponseDto` + `Location` |
+  | GET | `/api/orchard-owners` | `Users_GetOrchardOwnersPaged` | 200, `PaginatedListOfOrchardOwnerDto` |
+  | GET | `/api/orchard-owners/{id}` | `Users_GetOrchardOwnerById` | 200, `OrchardOwnerDto` |
+  | PUT | `/api/orchard-owners/{id}` | `Users_UpdateOrchardOwner` | 200, body rỗng |
+  | PUT | `/api/orchard-owners/{id}/status` | `Users_ToggleOrchardOwnerStatus` | 200, body rỗng |
+  | POST | `/api/orchard-owners/{id}/unlock` | `Users_UnlockOrchardOwner` | 200, body rỗng |
+  | POST | `/api/orchard-owners/{id}/reset-access` | `Users_ResetOrchardOwnerAccess` | 200, `ResetOrchardOwnerAccessResponseDto` |
+
+  Gỡ generic `GET /api/users`, `GET /api/users/{id}`, `PUT /api/users/{id}/status`, `DELETE /api/users/{id}` và đường tạo cũ `POST /api/users/orchard-owners`; không giữ alias. DELETE không có operation thay thế. Phạm vi candidate hiện theo bảng nghiệp vụ UC005–009 người dùng chốt lại: đã bổ sung reset-access trả mật khẩu tạm và email-change/verification; các luồng có kiểm chứng integration nhưng chưa được nghiệm thu toàn bộ do các gate còn mở.
+
+- 💥 **BREAKING — login:** `POST /api/auth/login` nhận `identifier` (username hoặc email) thay cho `username`. Mã validation của field là `User.Identifier.Required`, `.TooShort`, `.TooLong`, `.InvalidFormat`; `User.Username.*` vẫn áp dụng khi tạo tài khoản. `AuthResponseDto` trả `role` và `mustChangePassword` cùng access/refresh token và expiry; login/refresh phản ánh gate hiện hành. Candidate bổ sung `Users.MustChangePassword`, set khi tạo owner và clear cùng transaction đổi mật khẩu; gate đọc OR giữa SQL và key Redis tương thích trạng thái cũ. Không backfill bắt đổi cho mọi user cũ. Migration đã được fixture áp dụng trên DB integration disposable, targeted reset/gate runtime đạt; full regression đã đạt như mốc trên; chưa áp dụng DB dev/production hoặc chứng nhận deployment.
+
+- 💥 **BREAKING — UC005:** `PUT /api/account/me` chỉ sửa `fullName`, `phoneNumber`, bắt buộc `rowVersion` base64; thiếu/null/rỗng trả 400 `User.RowVersion.Required`, stale trả 409 `Common.ConcurrencyConflict` trước khi xét no-op. Chủ vườn phải có phone (`User.PhoneNumber.Required`); representative có thể để trống/null. Phone trùng người khác trả 409 `User.PhoneNumberAlreadyExists`. No-op hợp lệ không ghi audit hoặc tăng rowVersion. Response thành công là 200 body rỗng; đọc lại `GET /api/account/me` để lấy token mới. `UserProfileDto` bổ sung `rowVersion`, `mustChangePassword`, `orchardId`, `orchardName`, `orchardAddress` (các trường vườn nullable và chỉ đọc); không sửa email/liên kết vườn qua PUT. Gate đổi mật khẩu chặn profile PUT bằng 403 `Auth.Forbidden`.
+
+- ➕ **ADDED — UC005 recovery email verification:** `POST /api/account/recovery-email/request` (`Account_RequestRecoveryEmailChange`) nhận `email`, `rowVersion`; gửi mã tới địa chỉ mới, chưa đổi email trong SQL. `POST /api/account/recovery-email/confirm` (`Account_ConfirmRecoveryEmailChange`) nhận thêm `code` gồm 6 chữ số; chỉ mã hợp lệ mới thay email và ghi audit. Cả hai yêu cầu JWT, chịu gate đổi mật khẩu và trả 200 body rỗng khi thành công; đọc lại profile sau confirm để lấy version mới. Email trim/lowercase, kiểm required/format/độ dài/duplicate. Mã bind actor + email mới + rowVersion, hết hạn sau 10 phút, tối đa 5 lần sai; cooldown gửi 60 giây trả 409 `User.EmailChangeCooldown`. Mã sai/hết hạn/đã dùng/sai binding trả 400 `User.InvalidEmailChangeCode`; version cũ trả 409 trước consume. Bất kỳ cập nhật User (kể cả login hoặc UC007) làm thay version thì cần mã mới. SMTP lỗi không activate mã; SQL lưu lỗi sau consume không đổi email/audit nhưng mã không phục hồi, phải yêu cầu mã mới sau cooldown. Không cam kết SQL–Redis–SMTP atomic, không thêm current-password, old-mailbox approval hoặc cờ EmailVerified chặn recovery legacy/UC006/UC007. Mã validation mới: `User.Code.Required`, `User.Code.InvalidFormat`. Hai action có policy IP riêng: `RecoveryEmailRequest` mặc định 5 request/60 giây, `RecoveryEmailConfirm` mặc định 10 request/60 giây; cấu hình qua `RateLimiting:Policies:<tên policy>:PermitLimit` và `WindowSeconds`, mỗi giá trị phải >=1, cấu hình sai dừng startup. Vượt quota trả 429 ProblemDetails `Common.TooManyRequests` kèm `Retry-After`, không gửi SMTP hoặc lưu thay đổi. Fixed-window limiter theo IP và theo instance, không phải quota phân tán; cooldown theo actor và cap5 của challenge vẫn độc lập.
+
+- 🔧 **CHANGED — recovery compatibility:** mã password-reset mới được bind nội bộ với User.Id + SQL rowVersion lúc worker gửi, không chỉ với địa chỉ email. Email chuyển sang tài khoản khác hoặc thay đổi rồi quay lại không làm mã cũ có hiệu lực; mọi cập nhật User (kể cả login) vô hiệu mã đang chờ, cần request lại sau cooldown. API request/confirm không đổi shape/status. Mã đã phát bởi phiên bản cũ cũng bị từ chối sau rollout; cần triển khai đồng bộ worker/API (không rolling mixed-version), chờ/drain worker cũ trước khi công bố. Không backfill EmailVerified hoặc chặn recovery contact do representative nhập. Không cam kết hủy thư đã gửi khi contact đổi đồng thời; binding ngăn mã stale đặt lại mật khẩu, SQL rowVersion chặn lưu cạnh tranh.
+
+- 💥 **BREAKING — UC006/007:** tạo chủ vườn yêu cầu `username`, `email`, `fullName`, `phoneNumber`, `initialPassword`, `orchardId`. Vườn phải Active và chưa có chủ; trả 409 `MemberOrchard.AlreadyInactive` hoặc `MemberOrchard.AlreadyHasOwner` khi không hợp lệ. `Location` là `/api/orchard-owners/{id}`. Response tạo chỉ có `id`, `username`, `email`, `fullName`, `phoneNumber`, `role`, `orchardId`; đọc detail để lấy rowVersion. Cập nhật chủ vườn nhận `fullName`, `phoneNumber`, `email`, `rowVersion` đều bắt buộc; representative thay recovery email trực tiếp, không OTP và không yêu cầu tài khoản Active. Email trim/lowercase, kiểm định dạng/độ dài bằng `User.Email.*`; email trùng trả 409 `User.EmailAlreadyExists`. Ghi audit các field thực sự đổi, không chuyển vườn. Thiếu version trả 400; stale trả 409 trước no-op; phone trùng trả 409 `User.PhoneNumberAlreadyExists`. List/detail chỉ quản lý role OrchardOwner; list phân trang bằng `pageNumber`/`pageSize`, không có `searchTerm`. DTO đọc có thông tin vườn, rowVersion và `effectiveStatus` (`Active`/`Inactive`/`Locked`).
+
+- 💥 **BREAKING — UC008:** status body gồm `isActive` bắt buộc hiện diện và khác null (`User.IsActive.Required`), `reason` chỉ bắt buộc khi `isActive=false` (`User.Reason.Required`); kích hoạt lại có thể thiếu/null/rỗng. Nếu có, lý do tối đa 500 ký tự (`User.Reason.TooLong`). `rowVersion` bắt buộc. Stale trả 409 trước khi xét trạng thái; đúng version nhưng cùng trạng thái trả **409 `User.StatusAlreadySet`**, không audit/version bump. Target không phải chủ vườn trả 403 `User.CannotModifyNonOrchardOwner`. Vô hiệu hóa thu hồi phiên; kích hoạt không tự xóa khóa Redis. Thành công không trả rowVersion mới trong body: client đọc lại detail.
+
+- ➕ **ADDED — UC009 unlock-only:** body chỉ có `reason` bắt buộc, tối đa 500 ký tự. Target inactive trả 409 `User.AccountInactive`; không có lock tạm thời trả 409 `User.AccountNotLocked` và không xóa failure counter. Unlock có điều kiện xóa lock/counter trong một Redis operation; không đổi hash mật khẩu, SQL IsActive hoặc password-change gate. **G6 còn mở:** durable intent/idempotency/SQL outcome chưa hoàn tất; không có cam kết SQL–Redis atomic hoặc exactly-once.
+
+- ➕ **ADDED — UC009 reset-access (đã kiểm chứng integration, G6 còn mở):** body gồm `identityVerified=true`, `reason` bắt buộc tối đa 500 ký tự và `rowVersion` base64. Thiếu/false xác nhận danh tính trả 400 `User.IdentityVerified.Required`; target không phải chủ vườn trả 403, không tồn tại trả 404, inactive hoặc stale trả 409. Response 200 không cache (`Cache-Control: no-store`) chỉ chứa `temporaryPassword`, chỉ được trả sau SQL commit; không có endpoint lấy lại mật khẩu đã cấp. Reset thay hash, thu hồi phiên, lưu yêu cầu đổi mật khẩu và audit không chứa credential. Mật khẩu tạm chỉ đăng nhập thành công một lần; phiên đó phải đổi mật khẩu trước khi dùng nghiệp vụ. Mỗi login thành công cập nhật User row để kiểm concurrency với reset/deactivate, nên login cạnh tranh có thể nhận 409. Unlock/counter Redis được xử lý sau commit; lỗi sau commit không rollback SQL và không trả credential thành công. Nếu mất response hoặc lỗi unlock, representative đọc version mới và thực hiện reset mới; không tuyên bố exactly-once hoặc SQL–Redis atomic. Migration temporary-state đã áp dụng trên DB integration disposable; targeted tests có race/persistence đạt. Hai lượt full regression đã đạt; chưa áp dụng dev/production và chưa hoàn tất G6 durable outcome.
+
+- ➕ **ADDED — read support:** `GET /api/member-orchards/available` (`MemberOrchards_GetAvailable`), chỉ representative, trả 200 danh sách phân trang vườn Active chưa có chủ để chọn khi tạo tài khoản. Không đổi Register/by-id/list/status hoặc schema nghiệp vụ UC010 official (`address`, nullable `approximateArea` theo m², `contactInformation`).
+
+- **Security/release gates:** G2 hiện là xác minh email mới của UC005 và kiểm tương thích recovery khi contact thay đổi, không phải blanket verified-contact policy; UC007 thay email trực tiếp theo spec. G2/G3 đã có targeted integration và nằm trong các lượt full regression đạt nêu trên; điều này không tự đóng gate hay thay thế review. G6 durable unlock outcome còn mở. Đây là mô tả candidate đang làm, không phải nghiệm thu toàn bộ các gate. FE chỉ sync từ snapshot OpenAPI cùng source pin được công bố sau nghiệm thu; không dùng schema isolated hoặc entry này làm bản phát hành.
+
 ### 2026-11-08 — Issue #38: Local Inventory Item API (Material & Tool)
 
 > **PUBLICATION STATUS:** Contract and implementation accepted by Backend Navigator. Publication takes effect only when the feature PR containing this source commit and immutable metadata is merged into `develop`; this does not certify deployment, production operations, FE synchronization or E2E behavior.

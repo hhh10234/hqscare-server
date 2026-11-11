@@ -1,3 +1,4 @@
+using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.CareTasks;
 using HQSCare.Application.Features.CareTasks.DTOs;
 using HQSCare.Application.Features.CareTasks.Queries.GetTaskLaborCost;
@@ -143,5 +144,24 @@ public class GetTaskLaborCostQueryHandlerTests
             LastRequest = (orchardId, taskId, ct);
             return Task.FromResult(Response);
         }
+
+        // The labor-cost handler never lists or loads management views; calling these would be a defect.
+        public Task<PaginatedList<CareTaskSummaryDto>> GetPagedAsync(
+            Guid memberOrchardId,
+            int pageNumber,
+            int pageSize,
+            CareTaskStatus? status,
+            CareTaskType? taskType,
+            Guid? zoneId,
+            Guid? cropSeasonId,
+            DateOnly? fromDate,
+            DateOnly? toDate,
+            bool isOverdueOnly,
+            DateOnly todayInVietnam,
+            CancellationToken ct = default)
+            => throw new NotSupportedException();
+
+        public Task<CareTaskDetailDto?> GetByIdAsync(Guid id, Guid ownerId, DateOnly todayInVietnam, CancellationToken ct = default)
+            => throw new NotSupportedException();
     }
 }

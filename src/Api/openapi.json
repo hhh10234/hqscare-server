@@ -1377,6 +1377,430 @@
         }
       }
     },
+    "/api/orchards/{orchardId}/care-tasks/{taskId}/labor-cost": {
+      "get": {
+        "tags": [
+          "CareTasks"
+        ],
+        "operationId": "CareTasks_GetLaborCost",
+        "parameters": [
+          {
+            "name": "orchardId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "taskId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskLaborCostDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `CareTask.Id.Required` (location: `validationErrorItem`): Care task identifier is required. Conditions: The route care task identifier is an empty GUID.\n- `CareTask.OrchardId.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The route orchard identifier is an empty GUID.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "CareTask.Id.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The route care task identifier is an empty GUID."
+              },
+              {
+                "code": "CareTask.OrchardId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The route orchard identifier is an empty GUID."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `CareTask.NotFound` (location: `errorCode`): The care task was not found. Conditions: The care task was not found or does not belong to the orchard.\n- `MemberOrchard.NotFound` (location: `errorCode`): The member orchard was not found. Conditions: The member orchard was not found or does not belong to the authenticated owner.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "CareTask.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The care task was not found or does not belong to the orchard."
+              },
+              {
+                "code": "MemberOrchard.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The member orchard was not found or does not belong to the authenticated owner."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "CareTasks"
+        ],
+        "operationId": "CareTasks_RecordLaborCost",
+        "parameters": [
+          {
+            "name": "orchardId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "taskId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordTaskLaborCostRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `CareTask.CorrectionReason.TooLong` (location: `validationErrorItem`): Correction reason exceeds maximum length. Conditions: correctionReason exceeds 500 characters after trimming.\n- `CareTask.Id.Required` (location: `validationErrorItem`): Care task identifier is required. Conditions: The route care task identifier is an empty GUID.\n- `CareTask.InvalidLaborCost` (location: `errorCode`): Labor cost amount, note, or correction reason is outside the supported range. Conditions: The labor cost, note, or correction reason is outside the supported range.\n- `CareTask.LaborCostCorrectionReasonRequired` (location: `errorCode`): A reason is required when correcting a recorded labor cost. Conditions: A reason is required when correcting a recorded labor cost.\n- `CareTask.LaborCostNote.TooLong` (location: `validationErrorItem`): Labor cost note exceeds maximum length. Conditions: laborCostNote exceeds 500 characters after trimming.\n- `CareTask.LaborCostUnchanged` (location: `errorCode`): The corrected labor cost and note equal the recorded values. Conditions: The corrected labor cost and note equal the recorded values.\n- `CareTask.OrchardId.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The route orchard identifier is an empty GUID.\n- `CareTask.RowVersion.InvalidFormat` (location: `validationErrorItem`): Row version has an invalid format. Conditions: rowVersion is not exactly eight bytes.\n- `CareTask.RowVersion.Required` (location: `validationErrorItem`): Row version is required. Conditions: rowVersion is missing or empty.\n- `CareTask.TotalLaborCost.OutOfRange` (location: `validationErrorItem`): Total labor cost is out of range. Conditions: totalLaborCost is negative, above 9999999999999999.99, or has more than two decimal places.\n- `CareTask.TotalLaborCost.Required` (location: `validationErrorItem`): Total labor cost is required. Conditions: totalLaborCost is missing or null.\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "CareTask.CorrectionReason.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "correctionReason exceeds 500 characters after trimming."
+              },
+              {
+                "code": "CareTask.Id.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The route care task identifier is an empty GUID."
+              },
+              {
+                "code": "CareTask.InvalidLaborCost",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The labor cost, note, or correction reason is outside the supported range."
+              },
+              {
+                "code": "CareTask.LaborCostCorrectionReasonRequired",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "A reason is required when correcting a recorded labor cost."
+              },
+              {
+                "code": "CareTask.LaborCostNote.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "laborCostNote exceeds 500 characters after trimming."
+              },
+              {
+                "code": "CareTask.LaborCostUnchanged",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The corrected labor cost and note equal the recorded values."
+              },
+              {
+                "code": "CareTask.OrchardId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The route orchard identifier is an empty GUID."
+              },
+              {
+                "code": "CareTask.RowVersion.InvalidFormat",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "rowVersion is not exactly eight bytes."
+              },
+              {
+                "code": "CareTask.RowVersion.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "rowVersion is missing or empty."
+              },
+              {
+                "code": "CareTask.TotalLaborCost.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "totalLaborCost is negative, above 9999999999999999.99, or has more than two decimal places."
+              },
+              {
+                "code": "CareTask.TotalLaborCost.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "totalLaborCost is missing or null."
+              },
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.InvalidJsonFormat",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body cannot be parsed as valid JSON."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-body",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `CareTask.NotFound` (location: `errorCode`): The care task was not found. Conditions: The care task was not found or does not belong to the orchard.\n- `MemberOrchard.NotFound` (location: `errorCode`): The member orchard was not found. Conditions: The member orchard was not found or does not belong to the authenticated owner.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "CareTask.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The care task was not found or does not belong to the orchard."
+              },
+              {
+                "code": "MemberOrchard.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The member orchard was not found or does not belong to the authenticated owner."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `CareTask.LaborCostNotAllowed` (location: `errorCode`): Labor cost can only be recorded for an executed care task. Conditions: Labor cost can only be recorded for a completed or verified care task.\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "CareTask.LaborCostNotAllowed",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Labor cost can only be recorded for a completed or verified care task."
+              },
+              {
+                "code": "Common.ConcurrencyConflict",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-uow-concurrency"
+            ]
+          },
+          "415": {
+            "description": "Unsupported Media Type. Request body content type not supported.\n\n**Possible Error Codes:**\n- `Common.UnsupportedMediaType` (location: `errorCode`): Request Content-Type is not supported by the endpoint. Conditions: Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.UnsupportedMediaType",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-content-negotiation"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/crop-seasons": {
       "post": {
         "tags": [
@@ -20625,6 +21049,12 @@
           "OneTime"
         ]
       },
+      "CareTaskExecutionMethod": {
+        "enum": [
+          "Personal",
+          "Worker"
+        ]
+      },
       "CareTaskStatus": {
         "enum": [
           "Scheduled",
@@ -25066,6 +25496,40 @@
           }
         }
       },
+      "RecordTaskLaborCostRequest": {
+        "required": [
+          "totalLaborCost",
+          "laborCostNote",
+          "correctionReason",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "totalLaborCost": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "laborCostNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "correctionReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
       "RecordToolPurchaseRequest": {
         "required": [
           "purchasedAt",
@@ -26272,6 +26736,115 @@
           null
         ]
       },
+      "TaskLaborCostDto": {
+        "required": [
+          "taskId",
+          "taskType",
+          "status",
+          "executionMethod",
+          "executionDate",
+          "startedAt",
+          "completedAt",
+          "verifiedAt",
+          "workers",
+          "totalLaborCost",
+          "laborCostNote",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "taskId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "taskType": {
+            "$ref": "#/components/schemas/CareTaskType"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CareTaskStatus"
+          },
+          "executionMethod": {
+            "$ref": "#/components/schemas/CareTaskExecutionMethod"
+          },
+          "executionDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "startedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "completedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "verifiedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "workers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskLaborCostWorkerDto"
+            }
+          },
+          "totalLaborCost": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "laborCostNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
+      "TaskLaborCostWorkerDto": {
+        "required": [
+          "workerId",
+          "name",
+          "joinedAt",
+          "completedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "workerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "joinedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "completedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "ToolStatus": {
         "enum": [
           "Available",
@@ -27125,6 +27698,9 @@
       "name": "Auth"
     },
     {
+      "name": "CareTasks"
+    },
+    {
       "name": "CropSeasons"
     },
     {
@@ -27400,6 +27976,42 @@
         "description": "Only the orchard owner can verify or request rework on a care task.",
         "conditions": "A user who is not the owner of the member orchard attempts to verify or request rework on a care task.",
         "distinctions": "Enforces GBR-58 and UC-058 exclusive orchard owner verification authority."
+      },
+      "CareTask.LaborCostNotAllowed": {
+        "code": "CareTask.LaborCostNotAllowed",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "Labor cost can only be recorded for an executed care task.",
+        "conditions": "Attempting to record or correct the labor cost while CareTaskStatus is Scheduled, InProgress, or Cancelled.",
+        "distinctions": "Enforces UC-074 precondition: the task must be Completed or Verified."
+      },
+      "CareTask.LaborCostCorrectionReasonRequired": {
+        "code": "CareTask.LaborCostCorrectionReasonRequired",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "A reason is required when correcting a recorded labor cost.",
+        "conditions": "The care task already has a recorded labor cost and the correction reason is empty or whitespace.",
+        "distinctions": "Enforces UC-074 alternative flow 1.1; a first-time record does not need a reason."
+      },
+      "CareTask.LaborCostUnchanged": {
+        "code": "CareTask.LaborCostUnchanged",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "The corrected labor cost and note equal the recorded values.",
+        "conditions": "The care task already has a recorded labor cost and both the amount and the normalized note are unchanged.",
+        "distinctions": "A correction must change the amount or the note; unchanged corrections are not recorded."
+      },
+      "CareTask.InvalidLaborCost": {
+        "code": "CareTask.InvalidLaborCost",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Labor cost amount, note, or correction reason is outside the supported range.",
+        "conditions": "The amount is negative, above 9999999999999999.99, or has more than two decimal places; or the note or correction reason exceeds 500 characters after trimming.",
+        "distinctions": "Domain guard behind the request validator; enforces ADR-019 VND precision for TotalLaborCost."
       },
       "CareTask.NotFound": {
         "code": "CareTask.NotFound",
@@ -30523,6 +31135,78 @@
         "description": "Password reset code format is invalid.",
         "conditions": "Password reset code does not match exactly 6 numeric digits.",
         "distinctions": "Field-level validation error for confirm password reset request format."
+      },
+      "CareTask.OrchardId.Required": {
+        "code": "CareTask.OrchardId.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Orchard identifier is required.",
+        "conditions": "The route orchard identifier is an empty GUID.",
+        "distinctions": "The route orchard identifier is an empty GUID."
+      },
+      "CareTask.Id.Required": {
+        "code": "CareTask.Id.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Care task identifier is required.",
+        "conditions": "The route care task identifier is an empty GUID.",
+        "distinctions": "Target record identifier, not the actor."
+      },
+      "CareTask.TotalLaborCost.Required": {
+        "code": "CareTask.TotalLaborCost.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Total labor cost is required.",
+        "conditions": "totalLaborCost is missing or null.",
+        "distinctions": "Total labor cost is mandatory; zero is permitted."
+      },
+      "CareTask.TotalLaborCost.OutOfRange": {
+        "code": "CareTask.TotalLaborCost.OutOfRange",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Total labor cost is out of range.",
+        "conditions": "totalLaborCost is negative, above 9999999999999999.99, or has more than two decimal places.",
+        "distinctions": "Zero is valid; the value is never rounded."
+      },
+      "CareTask.LaborCostNote.TooLong": {
+        "code": "CareTask.LaborCostNote.TooLong",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Labor cost note exceeds maximum length.",
+        "conditions": "laborCostNote exceeds 500 characters after trimming.",
+        "distinctions": "Labor cost note is optional; whitespace is permitted."
+      },
+      "CareTask.CorrectionReason.TooLong": {
+        "code": "CareTask.CorrectionReason.TooLong",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Correction reason exceeds maximum length.",
+        "conditions": "correctionReason exceeds 500 characters after trimming.",
+        "distinctions": "A missing reason on a correction is the business error CareTask.LaborCostCorrectionReasonRequired, not this code."
+      },
+      "CareTask.RowVersion.Required": {
+        "code": "CareTask.RowVersion.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Row version is required.",
+        "conditions": "rowVersion is missing or empty.",
+        "distinctions": "Stale versions return a concurrency conflict instead."
+      },
+      "CareTask.RowVersion.InvalidFormat": {
+        "code": "CareTask.RowVersion.InvalidFormat",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Row version has an invalid format.",
+        "conditions": "rowVersion is not exactly eight bytes.",
+        "distinctions": "The row version must contain exactly eight bytes."
       },
       "Common.PageNumber.OutOfRange": {
         "code": "Common.PageNumber.OutOfRange",

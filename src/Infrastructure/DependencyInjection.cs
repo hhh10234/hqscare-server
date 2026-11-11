@@ -1,4 +1,5 @@
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Features.CareTasks;
 using HQSCare.Application.Features.CropSeasons;
 using HQSCare.Application.Features.Dashboards.Common;
 using HQSCare.Application.Features.Dashboards.CooperativeCoordination;
@@ -121,6 +122,7 @@ public static class DependencyInjection
         services.AddScoped<IPasswordResetRepository, PasswordResetRepository>();
         services.AddScoped<IWorkerRepository, WorkerRepository>();
         services.AddScoped<ICareTaskRepository, CareTaskRepository>();
+        services.AddScoped<ICareTaskQueries, CareTaskQueries>();
         services.AddScoped<IInspectionResultRepository, InspectionResultRepository>();
         services.AddScoped<IFindingRepository, FindingRepository>();
         services.AddScoped<IHarvestGradeRepository, HarvestGradeRepository>();

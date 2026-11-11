@@ -176,4 +176,40 @@ public static class CareTaskErrors
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error OnlyOwnerCanVerify =
         Error.Forbidden("CareTask.OnlyOwnerCanVerify", "Only the owner of the member orchard can verify or request rework on a care task.");
+
+    [ErrorMetadata(
+        Description = "Labor cost can only be recorded for an executed care task.",
+        Conditions = "Attempting to record or correct the labor cost while CareTaskStatus is Scheduled, InProgress, or Cancelled.",
+        Distinctions = "Enforces UC-074 precondition: the task must be Completed or Verified.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error LaborCostNotAllowed =
+        Error.Conflict("CareTask.LaborCostNotAllowed", "Labor cost can only be recorded for a completed or verified care task.");
+
+    [ErrorMetadata(
+        Description = "A reason is required when correcting a recorded labor cost.",
+        Conditions = "The care task already has a recorded labor cost and the correction reason is empty or whitespace.",
+        Distinctions = "Enforces UC-074 alternative flow 1.1; a first-time record does not need a reason.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error LaborCostCorrectionReasonRequired =
+        Error.Validation("CareTask.LaborCostCorrectionReasonRequired", "A reason is required when correcting a recorded labor cost.");
+
+    [ErrorMetadata(
+        Description = "The corrected labor cost and note equal the recorded values.",
+        Conditions = "The care task already has a recorded labor cost and both the amount and the normalized note are unchanged.",
+        Distinctions = "A correction must change the amount or the note; unchanged corrections are not recorded.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error LaborCostUnchanged =
+        Error.Validation("CareTask.LaborCostUnchanged", "The labor cost and note are the same as the recorded values; nothing to correct.");
+
+    [ErrorMetadata(
+        Description = "Labor cost amount, note, or correction reason is outside the supported range.",
+        Conditions = "The amount is negative, above 9999999999999999.99, or has more than two decimal places; or the note or correction reason exceeds 500 characters after trimming.",
+        Distinctions = "Domain guard behind the request validator; enforces ADR-019 VND precision for TotalLaborCost.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error InvalidLaborCost =
+        Error.Validation("CareTask.InvalidLaborCost", "Labor cost must be between 0 and 9999999999999999.99 with at most two decimal places, and the note or correction reason must not exceed 500 characters.");
 }

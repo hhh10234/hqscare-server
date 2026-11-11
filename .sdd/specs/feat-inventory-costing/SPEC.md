@@ -1,6 +1,6 @@
 # SPEC — Kho Vật Tư & Quản Lý Chi Phí Vận Hành (Inventory & Operational Expenses - feat-inventory-costing)
 
-> Version: 1.6.0 (APPROVED) | Owner: Backend Team | Ngày: 2026-11-10 (§15 — API UC-073 View Inventory Status and Movement History)
+> Version: 1.7.0 (APPROVED) | Owner: Backend Team | Ngày: 2026-11-11 (§16 — API UC-074 Record Task Labor Cost)
 > Status: APPROVED — Đặc tả kỹ thuật chính thức cho phân hệ Kho vật tư và Chi phí vận hành trực tiếp (Đợt 3 / Batch 3) đã được Navigator và Người dùng phê duyệt nghiệm thu (`BE-domain-batch3-decision-sync-acceptance-2026-10-23.md`).
 
 ## Lịch sử sửa đổi
@@ -14,10 +14,11 @@
 | 1.4.0 | 2026-11-10 | Claude (soạn SPEC/review), Gemini (triển khai/test) | Người dùng chốt D1–D11 của plan `2026-11-10-uc071-stock-adjustment` bằng phản hồi "bắt đầu" ngày 2026-11-10. Bổ sung **Mục 13**: API kiểm kê điều chỉnh tồn kho vật tư, danh mục lý do theo GBR-95, chặn item `Retired` (phê duyệt tường minh theo ghi chú ranh giới §6.1). Cùng ngày, sau khi test SQL ở G04 phát hiện delta = 0 không đổi `rowVersion`, người dùng chọn từ chối delta = 0 (`InventoryItem.AdjustmentNoChange`) thay cho D3 ban đầu. Không đổi Domain `AdjustStock`, persistence hay contract cũ. Cập nhật trước code; chưa nghiệm thu implementation. |
 | 1.5.0 | 2026-11-10 | Claude (soạn SPEC/review), Gemini (triển khai/test) | Người dùng chốt D1–D12 của plan `2026-11-10-uc072-tool-status-update` bằng phản hồi "chốt" ngày 2026-11-10. Bổ sung **Mục 14**: API chuyển trạng thái số lượng công cụ, chỉ giữa 4 pool `Available`/`Damaged`/`Lost`/`Retired` (pool `Reserved` chỉ do CareTask thay đổi), enum công khai riêng `ToolStatusTransitionPool`, chặn item `Retired` (phê duyệt tường minh theo ghi chú ranh giới §6.1). **Đổi hành vi Domain:** thêm chuyển `Lost → Available` (tìm lại được) vào ma trận `UpdateToolStatus` (§6.2). Không đổi persistence, CareTask hay contract cũ. Cập nhật trước code; chưa nghiệm thu implementation. |
 | 1.6.0 | 2026-11-10 | Claude (soạn SPEC/review), Gemini (triển khai/test) | Người dùng chốt D1–D10 của plan `2026-11-10-uc073-inventory-status-movement-history` bằng phản hồi "làm đi" ngày 2026-11-10. Bổ sung **Mục 15**: API chỉ đọc xem lịch sử biến động kho của một mặt hàng theo khoảng ngày (giờ Việt Nam), phân trang; tình trạng kho dùng lại hai GET của UC-068 (không đổi contract). Hai enum `MovementType`, `ToolStatus` trở thành enum công khai trên DTO đọc. Không đổi Domain, persistence, lệnh ghi hay contract cũ. Cập nhật trước code; chưa nghiệm thu implementation. |
+| 1.7.0 | 2026-11-11 | Claude (soạn SPEC/review), Gemini (triển khai/test) | Người dùng chốt D1–D11 của plan `2026-11-10-uc074-task-labor-cost` bằng phản hồi "chot" ngày 2026-11-11. Bổ sung **Mục 16**: API xem và ghi/sửa tổng chi phí nhân công của một CareTask đã thực hiện (endpoint CareTask đầu tiên). **Đổi Domain/Persistence:** thêm method `CareTask.RecordLaborCost`, cột `CareTasks.LaborCostNote nvarchar(500) NULL` (migration mới, chỉ thêm cột) và `ICareTaskRepository.GetForUpdateAsync`; ngoại lệ tường minh cho quy tắc "Verified là bất biến" của `feat-care-task` §3. Không đổi `Verify`, các truy vấn tổng hợp hay contract cũ. Cập nhật trước code; chưa nghiệm thu implementation. |
 
 ---
 
-> ℹ️ **Phạm vi tài liệu:** Đây là bản đặc tả kỹ thuật cấp phân hệ (SPEC) chính thức cho phạm vi **Domain & Persistence** của 3 thực thể: `InventoryItem` (Aggregate Root), `InventoryMovement` (Child Entity) và `OperationalExpense` (Aggregate Root). Các phần về API Endpoints, MediatR CQRS, DTOs, Mapping và điều phối quy trình công việc ngoài vườn (Task Orchestration / CareTasks) được hoãn (deferred) cho các feature spec độc lập tiếp theo, ngoại trừ phạm vi API/CQRS đã được duyệt tại §10–15. Các quyết định kỹ thuật Q4 (thuật toán WAC prospective) và Q5 (phân tầng Amount, loại bỏ ExpenseDate <= today) đã được Người dùng và Navigator phê duyệt chính thức ngày 2026-10-23.
+> ℹ️ **Phạm vi tài liệu:** Đây là bản đặc tả kỹ thuật cấp phân hệ (SPEC) chính thức cho phạm vi **Domain & Persistence** của 3 thực thể: `InventoryItem` (Aggregate Root), `InventoryMovement` (Child Entity) và `OperationalExpense` (Aggregate Root). Các phần về API Endpoints, MediatR CQRS, DTOs, Mapping và điều phối quy trình công việc ngoài vườn (Task Orchestration / CareTasks) được hoãn (deferred) cho các feature spec độc lập tiếp theo, ngoại trừ phạm vi API/CQRS đã được duyệt tại §10–16. Các quyết định kỹ thuật Q4 (thuật toán WAC prospective) và Q5 (phân tầng Amount, loại bỏ ExpenseDate <= today) đã được Người dùng và Navigator phê duyệt chính thức ngày 2026-10-23.
 
 ---
 
@@ -336,7 +337,7 @@
 ## 8. Ngoài phạm vi (Out of Scope)
 
 > **Cập nhật 2026-11-09 (v1.2.0):** API/CQRS của **UC-068 Manage Orchard Inventory Items** và **UC-069 Record Material Stock Receipt** đã triển khai — xem **Mục 10–11**. Hai gạch đầu dòng
-> "KHÔNG xây dựng API Endpoints" và "KHÔNG tạo MediatR Commands/Queries, DTOs" dưới đây **vẫn áp dụng cho UC-074…UC-077** (UC-070 mở ở Mục 12 v1.3.0, UC-071 mở ở Mục 13 v1.4.0, UC-072 mở ở Mục 14 v1.5.0, UC-073 mở ở Mục 15 v1.6.0). Các mục API là phần mở rộng được duyệt sau phạm vi Domain/Persistence ban đầu.
+> "KHÔNG xây dựng API Endpoints" và "KHÔNG tạo MediatR Commands/Queries, DTOs" dưới đây **vẫn áp dụng cho UC-075…UC-077** (UC-070 mở ở Mục 12 v1.3.0, UC-071 mở ở Mục 13 v1.4.0, UC-072 mở ở Mục 14 v1.5.0, UC-073 mở ở Mục 15 v1.6.0, UC-074 mở ở Mục 16 v1.7.0). Các mục API là phần mở rộng được duyệt sau phạm vi Domain/Persistence ban đầu.
 
 - **KHÔNG xây dựng API Endpoints / REST Routes** (`/api/inventory`, `/api/expenses`) trong Đợt 3 — Lý do: Phạm vi Đợt 3 chỉ tập trung vào Domain & Persistence schema; API/CQRS sẽ được mở qua feature SPEC độc lập tiếp theo.
 - **KHÔNG tạo MediatR Commands/Queries, DTOs hay AutoMapper profiles** cho các use case `UC-068` đến `UC-077` — Lý do: Tách biệt ranh giới theo kế hoạch phân kỳ của dự án.
@@ -724,6 +725,69 @@ Ma trận TC72-01…15 của plan là tiêu chí đi kèm mục này: mỗi cặ
 ### 15.5 Tiêu chí kiểm chứng
 
 Ma trận IT-UC073-01…23 của plan (mục "Báo cáo integration test") là tiêu chí đi kèm mục này: số lượng theo trạng thái của vật tư và công cụ; tồn âm và khả dụng âm trả nguyên; vườn chưa có mặt hàng; lịch sử vật tư và công cụ đúng field, đúng thứ tự; biên ngày theo giờ Việt Nam tính cả hai đầu; khoảng mở và khoảng một ngày; phân trang ổn định khi trùng mốc thời gian; item chưa có biến động, khoảng không có biến động, item `Retired`; không lẫn biến động của item khác; không đổi dữ liệu; validation khoảng ngày, binding và phân trang; 401/403/404 không lộ tồn tại; oracle OpenAPI chỉ thêm operation UC-073. Unit test: handler (mỗi nhánh lỗi, đổi ngày VN sang mốc UTC, truyền cancellation), validator (mọi rule có mã), `VietnamTime`. Build 0 warning; Architecture/contract chỉ bổ sung, giữ assertion cũ.
+
+---
+
+## 16. Bổ sung tầng Application/API — UC-074 Record Task Labor Cost (v1.7.0, 2026-11-11)
+
+> Người dùng chốt D1–D11 của plan `.sdd/plans/2026-11-10-uc074-task-labor-cost.md` ngày 2026-11-11. Claude soạn mục này trước khi Gemini code; APPROVED là thiết kế đã duyệt, không là nghiệm thu implementation. Nguồn: SRS UC 1.74, màn hình Care Task Detail, GBR-13/63/100/102; SDS §10.11 Figure 4.96. Đây là API đầu tiên của aggregate `CareTask`; mọi API CareTask khác vẫn hoãn theo `feat-care-task` §8.
+
+### 16.1 Actor, quyền và phạm vi
+
+- THE API SHALL yêu cầu JWT và role `OrchardOwner`; actor SHALL lấy duy nhất từ `ICurrentUser`. Anonymous → 401, role khác (kể cả `CooperativeRepresentative`, GBR-102) → 403. Nhân công thời vụ không có tài khoản hay role nào gọi được hai endpoint này; không endpoint nào dành cho nhân công trả chi phí (GBR-63).
+- THE handler SHALL kiểm vườn trước task: vườn không tồn tại hoặc `OwnerId != currentUser.Id` → 404 `MemberOrchard.NotFound` (không phân biệt hai trường hợp); task không tồn tại hoặc khác vườn → 404 `CareTask.NotFound`. Không trả hay ghi dữ liệu nào trước khi kiểm quyền.
+- THE hệ thống SHALL cho ghi/sửa chi phí khi task ở `Completed` hoặc `Verified`, cho cả `RoutineCare` và `Corrective`. WHILE task ở `Scheduled`, `InProgress` hoặc `Cancelled`, THE hệ thống SHALL từ chối với 409 `CareTask.LaborCostNotAllowed` (SRS Alt 4.2). Vườn `Inactive` SHALL không chặn.
+- **Ngoại lệ được duyệt đối với `feat-care-task` §3:** quy tắc "WHILE `Completed` chỉ cho Verify/Rework" và "WHILE `Verified` khoá bất biến toàn bộ thông tin công việc" SHALL không áp dụng cho `TotalLaborCost` và `LaborCostNote`: đây là dữ liệu chi phí của chủ vườn, không phải thông tin thi công, và SRS UC 1.74 lấy `Completed`/`Verified` làm tiền điều kiện. Mọi field khác của task giữ nguyên quy tắc khoá.
+- Task bị yêu cầu làm lại (`Completed → InProgress`) sau khi đã ghi chi phí: giá trị đã ghi giữ nguyên trong DB; lệnh ghi bị chặn cho tới khi task `Completed` lại. `CareTask.Verify(…, totalLaborCost)` không đổi hành vi.
+- GET SHALL trả 200 cho task ở mọi trạng thái (client dựa vào `status`); GET không ghi dữ liệu và không qua UoW.
+- Ngoài phạm vi: danh sách task, lịch sử các lần sửa qua API, xoá chi phí về "chưa ghi", ghi nhiều task một lần, tính lương/đơn giá theo nhân công (GBR-100), API tổng hợp chi phí (UC-076), FE.
+
+### 16.2 Hợp đồng API
+
+| Method + route | operationId | Thành công |
+| --- | --- | --- |
+| `GET /api/orchards/{orchardId}/care-tasks/{taskId}/labor-cost` | `CareTasks_GetLaborCost` | 200 `TaskLaborCostDto` |
+| `PUT /api/orchards/{orchardId}/care-tasks/{taskId}/labor-cost` | `CareTasks_RecordLaborCost` | 200, body rỗng, không `Location` |
+
+`TaskLaborCostDto`: `taskId`, `taskType` (`CareTaskType`), `status` (`CareTaskStatus`), `executionMethod` (`CareTaskExecutionMethod`: `Personal`, `Worker` — enum công khai mới), `executionDate` (`yyyy-MM-dd`), `startedAt`, `completedAt`, `verifiedAt` (ISO 8601 có offset, nullable; "work period" là `startedAt` → `completedAt`; backend không đổi sang giờ Việt Nam), `workers` (`TaskLaborCostWorkerDto[]`: `workerId`, `name`, `joinedAt`, `completedAt`; xếp theo `joinedAt` rồi `workerId`; task `Personal` trả mảng rỗng; không trả số điện thoại), `totalLaborCost` (number, `null` = chưa ghi), `laborCostNote` (nullable), `rowVersion` (base64).
+
+| Field body PUT | Quy tắc |
+| --- | --- |
+| `totalLaborCost` | Bắt buộc, JSON number, `0 … 9999999999999999.99`, tối đa 2 chữ số thập phân. Số dạng chuỗi → lỗi binding hiện hữu (`Common.InvalidInputType`). |
+| `laborCostNote` | Tùy chọn; trim, tối đa 500 ký tự sau trim, khoảng trắng → null. |
+| `correctionReason` | Bắt buộc (không rỗng sau trim) **khi task đã có chi phí**; trim, tối đa 500 ký tự. Khi ghi lần đầu: không cần, gửi kèm thì bỏ qua và không lưu. |
+| `rowVersion` | Bắt buộc, base64 đúng 8 byte (`CareTasks.RowVersion`). |
+
+Route IDs là đối tượng đích. Body không có thời điểm hay actor; trường gửi thêm không được dùng làm actor/state. Sau PUT client gọi lại GET để lấy `rowVersion` mới. Lệch SDS: SDS dùng `/api/costs/labor/{careTaskId}` trên `CostsController`, không có `rowVersion`; repo theo route orchard và concurrency như UC-068…072.
+
+### 16.3 Quy tắc tiền, ghi lần đầu, sửa và ghi chú
+
+- Tiền là VND `decimal(18,2)` (ADR-019). THE hệ thống SHALL không làm tròn: giá trị quá 2 chữ số thập phân, âm hoặc vượt trần bị từ chối. `0` hợp lệ và là "đã ghi 0 đồng", khác `null` = "chưa ghi" (các truy vấn tổng hợp hiện hữu đã phân biệt hai trạng thái này).
+- THE hệ thống SHALL ghi **một tổng cho mỗi task**; không tính lương, không chia theo nhân công, không đơn giá × ngày công (GBR-100).
+- WHEN `TotalLaborCost` của task là `null`, THE lệnh SHALL là ghi lần đầu: gán `TotalLaborCost`, `LaborCostNote`.
+- WHEN `TotalLaborCost` đã có giá trị (kể cả giá trị gán lúc `Verify`), THE lệnh SHALL là **sửa** (SRS Alt 1.1): thiếu `correctionReason` → 400 `CareTask.LaborCostCorrectionReasonRequired`; số tiền **và** ghi chú (sau chuẩn hoá) đều bằng giá trị hiện tại → 400 `CareTask.LaborCostUnchanged` và không ghi gì; ngược lại ghi đè giá trị mới và giữ giá trị cũ trong lịch sử (§16.4). Sửa chỉ ghi chú cũng là sửa và cần lý do.
+- Toàn bộ quy tắc trên nằm trong `CareTask.RecordLaborCost(totalLaborCost, laborCostNote, correctionReason)` theo thứ tự: chuẩn hoá chuỗi → miền giá trị (`CareTask.InvalidLaborCost`, lớp phòng thủ sau validator) → trạng thái (`LaborCostNotAllowed`) → lý do sửa → không đổi → gán. Method không đổi `Status` hay field nào khác; validator không lặp lại quy tắc phụ thuộc trạng thái.
+- Postcondition (UC-076): không mở API tổng hợp mới. Các truy vấn hiện hữu đọc `TotalLaborCost` của task `Completed`/`Verified` nên giá trị vừa ghi tự vào tổng; kiểm bằng `GET /api/dashboards/orchard-operational`.
+
+### 16.4 Persistence, concurrency và audit nguyên tử
+
+- **Thay đổi persistence (v1.7.0):** thêm cột `CareTasks.LaborCostNote nvarchar(500) NULL` bằng migration mới chỉ `AddColumn` (không sửa migration cũ, không đổi dữ liệu hiện có). `TotalLaborCost decimal(18,2) NULL` và CHECK `>= 0` giữ nguyên. Thêm `ICareTaskRepository.GetForUpdateAsync(id, originalRowVersion)` (gán `OriginalValue` của `RowVersion` tại Infrastructure) và đường đọc `ICareTaskQueries.GetLaborCostAsync(orchardId, taskId)` (lọc đồng thời `Id` và `MemberOrchardId`, projection sang DTO tại database).
+- Trình tự PUT: validation → vườn/`OwnerId` → task cùng vườn (`GetForUpdateAsync` với token client) → so `rowVersion` → chụp giá trị cũ → `RecordLaborCost` → `ChangeHistory` → UoW. Trình tự GET: validation → vườn thuộc chủ → đọc DTO.
+- Mọi lần ghi thành công đổi ít nhất một cột của `CareTasks` (§16.3 từ chối "không đổi"), nên SQL luôn có UPDATE kèm kiểm `rowVersion` và `rowVersion` luôn đổi. Version cũ, replay cùng body sau thành công, hoặc race khi lưu → 409 `Common.ConcurrencyConflict`. Không tự retry, không idempotency key.
+- "Giữ số cũ" (GBR-13) bằng `ChangeHistory` ghi chủ động (ADR-021), mỗi lần ghi/sửa một dòng: `EntityType = CareTask`, `Action = Update`, `ChangedFields = "TotalLaborCost,LaborCostNote"`; OldValues `{TotalLaborCost, LaborCostNote}` trước khi đổi (lần đầu `null`); NewValues cùng hai khoá với giá trị đã lưu; cột `Reason` = lý do sửa đã trim (lần đầu `null`); `ChangedBy = ICurrentUser.Id`, `ActorType = User`, `ChangedAt = TimeProvider.GetUtcNow()` của server (ADR-010); IP chỉ qua `clientIp` từ `IClientIpProvider` (ADR-022), không chép vào JSON/ghi chú/log. Không thêm giá trị `Action` mới.
+- Handler không gọi `SaveChanges`; UoW lưu task và history trong một transaction; lỗi concurrency hoặc lỗi ghi audit không để lại thay đổi một phần.
+- Không package; không sửa `Verify`, `ChangeHistory`, truy vấn dashboard hay endpoint cũ.
+
+### 16.5 Lỗi công khai
+
+- 400 validation `Common.ValidationFailed`, 8 mã mới: `CareTask.OrchardId.Required`, `CareTask.Id.Required` (field `taskId`), `CareTask.TotalLaborCost.Required`, `CareTask.TotalLaborCost.OutOfRange`, `CareTask.LaborCostNote.TooLong`, `CareTask.CorrectionReason.TooLong`, `CareTask.RowVersion.Required`, `CareTask.RowVersion.InvalidFormat` (GET chỉ dùng hai mã đầu). Binding sai kiểu/JSON theo pipeline hiện hữu (`Common.InvalidJsonFormat`, `Common.InvalidInputType`).
+- 400 nghiệp vụ (mới): `CareTask.LaborCostCorrectionReasonRequired`, `CareTask.LaborCostUnchanged`, `CareTask.InvalidLaborCost`.
+- 401 `Auth.Unauthorized`; 403 `Auth.Forbidden`; 404 `MemberOrchard.NotFound`, `CareTask.NotFound`; 409 `CareTask.LaborCostNotAllowed` (mới), `Common.ConcurrencyConflict` (chỉ PUT); 415 `Common.UnsupportedMediaType` (chỉ PUT); 500 `Common.UnexpectedError` qua handler toàn cục.
+- Lệch SDS: SDS trả 409 `LaborCostNotAllowed` cho cả "sửa thiếu lý do"; repo dùng 400 riêng vì đó là dữ liệu người dùng nhập thiếu và client cần mã riêng để chỉ đúng ô nhập.
+
+### 16.6 Tiêu chí kiểm chứng
+
+Ma trận IT-UC074-01…32 của plan (mục "Báo cáo integration test") là tiêu chí đi kèm mục này: xem task với nhân công và khoảng thời gian làm (task có nhân công, task tự làm, sau khi ghi); ghi cho task chăm sóc `Completed` và task khắc phục `Verified`; số 0; ghi chú tuỳ chọn/trim; postcondition qua dashboard; sửa có lý do giữ số cũ, sửa nhiều lần, thiếu lý do, không đổi, chỉ đổi ghi chú, số gán lúc nghiệm thu; validation số tiền/độ dài/`rowVersion`/binding; task chưa thực hiện và `Cancelled`; 401/403/404 không lộ tồn tại; oracle OpenAPI chỉ thêm 2 operation UC-074; stale/replay; race thật bằng barrier hai request; fault SQL trước commit rollback cả task lẫn audit; audit dùng giờ server, actor từ JWT, ClientIp ở cột riêng. Unit test: Domain (mỗi nhánh của `RecordLaborCost`), handler ghi và đọc (mỗi nhánh lỗi, nội dung history, truyền `rowVersion`/cancellation), validator (mọi rule có mã). Build 0 warning; Architecture/contract/metadata chỉ bổ sung, giữ assertion cũ.
 
 ---
 

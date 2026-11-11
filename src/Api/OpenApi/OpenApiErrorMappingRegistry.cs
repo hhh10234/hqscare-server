@@ -956,6 +956,69 @@ public sealed class OpenApiErrorMappingRegistry
                     ErrorPayloadLocation.ErrorCode, "The inventory item is retired; reactivate it before recording tool status changes.");
             });
 
+        ForAction<CareTasksController>(
+            nameof(CareTasksController.GetLaborCostAsync),
+            expectedOperationId: "CareTasks_GetLaborCost",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    CareTaskValidationCodes.OrchardIdRequired,
+                    CareTaskValidationCodes.IdRequired);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound, MemberOrchardErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The member orchard was not found or does not belong to the authenticated owner.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound, CareTaskErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode, "The care task was not found or does not belong to the orchard.");
+            });
+
+        ForAction<CareTasksController>(
+            nameof(CareTasksController.RecordLaborCostAsync),
+            expectedOperationId: "CareTasks_RecordLaborCost",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    CareTaskValidationCodes.OrchardIdRequired,
+                    CareTaskValidationCodes.IdRequired,
+                    CareTaskValidationCodes.RowVersionRequired,
+                    CareTaskValidationCodes.RowVersionInvalidFormat,
+                    CareTaskValidationCodes.TotalLaborCostRequired,
+                    CareTaskValidationCodes.TotalLaborCostOutOfRange,
+                    CareTaskValidationCodes.LaborCostNoteTooLong,
+                    CareTaskValidationCodes.CorrectionReasonTooLong);
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest, CareTaskErrors.LaborCostCorrectionReasonRequired.Code,
+                    ErrorPayloadLocation.ErrorCode, "A reason is required when correcting a recorded labor cost.");
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest, CareTaskErrors.LaborCostUnchanged.Code,
+                    ErrorPayloadLocation.ErrorCode, "The corrected labor cost and note equal the recorded values.");
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest, CareTaskErrors.InvalidLaborCost.Code,
+                    ErrorPayloadLocation.ErrorCode, "The labor cost, note, or correction reason is outside the supported range.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound, MemberOrchardErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The member orchard was not found or does not belong to the authenticated owner.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound, CareTaskErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode, "The care task was not found or does not belong to the orchard.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, CareTaskErrors.LaborCostNotAllowed.Code,
+                    ErrorPayloadLocation.ErrorCode, "Labor cost can only be recorded for a completed or verified care task.");
+            });
+
         ForAction<MemberOrchardsController>(
             nameof(MemberOrchardsController.GetMemberOrchardByIdAsync),
             expectedOperationId: "MemberOrchards_GetMemberOrchardById",

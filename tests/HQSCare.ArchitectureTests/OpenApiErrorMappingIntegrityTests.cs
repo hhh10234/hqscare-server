@@ -4021,6 +4021,89 @@ public class OpenApiErrorMappingIntegrityTests
                 ]
             }
         },
+        ["CareTasks_GetLaborCost"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(CareTasksController),
+            ActionMethodName = nameof(CareTasksController.GetLaborCostAsync),
+            OperationId = "CareTasks_GetLaborCost",
+            HasRequestBody = false,
+            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("CareTask.OrchardId.Required", "validationErrorItem"),
+                    ("CareTask.Id.Required", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode"),
+                    ("CareTask.NotFound", "errorCode")
+                ]
+            }
+        },
+        ["CareTasks_RecordLaborCost"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(CareTasksController),
+            ActionMethodName = nameof(CareTasksController.RecordLaborCostAsync),
+            OperationId = "CareTasks_RecordLaborCost",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("CareTask.OrchardId.Required", "validationErrorItem"),
+                    ("CareTask.Id.Required", "validationErrorItem"),
+                    ("CareTask.RowVersion.Required", "validationErrorItem"),
+                    ("CareTask.RowVersion.InvalidFormat", "validationErrorItem"),
+                    ("CareTask.TotalLaborCost.Required", "validationErrorItem"),
+                    ("CareTask.TotalLaborCost.OutOfRange", "validationErrorItem"),
+                    ("CareTask.LaborCostNote.TooLong", "validationErrorItem"),
+                    ("CareTask.CorrectionReason.TooLong", "validationErrorItem"),
+                    ("CareTask.LaborCostCorrectionReasonRequired", "errorCode"),
+                    ("CareTask.LaborCostUnchanged", "errorCode"),
+                    ("CareTask.InvalidLaborCost", "errorCode")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode"),
+                    ("CareTask.NotFound", "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    ("CareTask.LaborCostNotAllowed", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ]
+            }
+        },
     };
 
     [Test]
@@ -4038,7 +4121,7 @@ public class OpenApiErrorMappingIntegrityTests
     {
         var registry = OpenApiErrorMappingRegistry.Instance;
 
-        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(97), "The reviewed oracle must contain exactly 97 operations.");
+        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(99), "The reviewed oracle must contain exactly 99 operations.");
         Assert.That(registry.Mappings, Has.Count.EqualTo(_authoritativeExpectedErrorMatrix.Count),
             "Registry operation count must match the reviewed oracle.");
 
@@ -4102,7 +4185,7 @@ public class OpenApiErrorMappingIntegrityTests
             .Where(x => x.Value.HasRequestBody)
             .ToList();
 
-        Assert.That(bodyOps, Has.Count.EqualTo(49), "Exactly 49 operations must have a request body.");
+        Assert.That(bodyOps, Has.Count.EqualTo(50), "Exactly 50 operations must have a request body.");
 
         foreach (var (opId, spec) in bodyOps)
         {

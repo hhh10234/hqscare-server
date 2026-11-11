@@ -28,9 +28,9 @@ public class OpenApiErrorCatalogIntegrityTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(catalog, Has.Count.EqualTo(640), "Error catalog must contain exactly 640 unique codes.");
-            Assert.That(domainCount, Is.EqualTo(344), "Domain layer must declare exactly 344 error codes.");
-            Assert.That(appCount, Is.EqualTo(286), "Application layer must declare exactly 286 validation codes.");
+            Assert.That(catalog, Has.Count.EqualTo(652), "Error catalog must contain exactly 652 unique codes.");
+            Assert.That(domainCount, Is.EqualTo(348), "Domain layer must declare exactly 348 error codes.");
+            Assert.That(appCount, Is.EqualTo(294), "Application layer must declare exactly 294 validation codes.");
             Assert.That(apiCount, Is.EqualTo(10), "Api layer must declare exactly 10 error codes.");
         });
     }
@@ -410,6 +410,48 @@ public class OpenApiErrorCatalogIntegrityTests
     }
 
     [Test]
+    public void ErrorCatalog_TaskLaborCostValidationCodes_MustBeRegisteredWithExpectedMetadata()
+    {
+        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
+
+        string[] expectedCodes =
+        [
+            CareTaskValidationCodes.OrchardIdRequired,
+            CareTaskValidationCodes.IdRequired,
+            CareTaskValidationCodes.TotalLaborCostRequired,
+            CareTaskValidationCodes.TotalLaborCostOutOfRange,
+            CareTaskValidationCodes.LaborCostNoteTooLong,
+            CareTaskValidationCodes.CorrectionReasonTooLong,
+            CareTaskValidationCodes.RowVersionRequired,
+            CareTaskValidationCodes.RowVersionInvalidFormat
+        ];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(CareTaskValidationCodes.OrchardIdRequired, Is.EqualTo("CareTask.OrchardId.Required"));
+            Assert.That(CareTaskValidationCodes.IdRequired, Is.EqualTo("CareTask.Id.Required"));
+            Assert.That(CareTaskValidationCodes.TotalLaborCostRequired, Is.EqualTo("CareTask.TotalLaborCost.Required"));
+            Assert.That(CareTaskValidationCodes.TotalLaborCostOutOfRange, Is.EqualTo("CareTask.TotalLaborCost.OutOfRange"));
+            Assert.That(CareTaskValidationCodes.LaborCostNoteTooLong, Is.EqualTo("CareTask.LaborCostNote.TooLong"));
+            Assert.That(CareTaskValidationCodes.CorrectionReasonTooLong, Is.EqualTo("CareTask.CorrectionReason.TooLong"));
+            Assert.That(CareTaskValidationCodes.RowVersionRequired, Is.EqualTo("CareTask.RowVersion.Required"));
+            Assert.That(CareTaskValidationCodes.RowVersionInvalidFormat, Is.EqualTo("CareTask.RowVersion.InvalidFormat"));
+
+            foreach (var code in expectedCodes)
+            {
+                Assert.That(catalog.ContainsKey(code), Is.True, $"Error catalog must contain validation code '{code}'.");
+                var entry = catalog[code];
+                Assert.That(entry.Layer, Is.EqualTo("Application"));
+                Assert.That(entry.DefaultHttpStatus, Is.EqualTo(400));
+                Assert.That(entry.DefaultLocation, Is.EqualTo("validationErrorItem"));
+                Assert.That(entry.Description, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Conditions, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Distinctions, Is.Not.Null.And.Not.Empty);
+            }
+        });
+    }
+
+    [Test]
     public void ErrorCatalog_Batch4VarietyLifecycleAndCropSeasonCodes_MustBeRegisteredWithExpectedMetadata()
     {
         var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
@@ -517,6 +559,39 @@ public class OpenApiErrorCatalogIntegrityTests
                 var entry = catalog[code];
                 Assert.That(entry.Layer, Is.EqualTo("Domain"));
                 Assert.That(entry.DefaultHttpStatus, Is.AnyOf(400, 403, 404, 409));
+                Assert.That(entry.Description, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Conditions, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Distinctions, Is.Not.Null.And.Not.Empty);
+            }
+        });
+    }
+
+    [Test]
+    public void ErrorCatalog_TaskLaborCostDomainCodes_MustBeRegisteredWithExpectedMetadata()
+    {
+        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
+
+        (string Code, int ExpectedStatus)[] expectedCodes =
+        [
+            ("CareTask.LaborCostNotAllowed", 409),
+            ("CareTask.LaborCostCorrectionReasonRequired", 400),
+            ("CareTask.LaborCostUnchanged", 400),
+            ("CareTask.InvalidLaborCost", 400)
+        ];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(CareTaskErrors.LaborCostNotAllowed.Code, Is.EqualTo("CareTask.LaborCostNotAllowed"));
+            Assert.That(CareTaskErrors.LaborCostCorrectionReasonRequired.Code, Is.EqualTo("CareTask.LaborCostCorrectionReasonRequired"));
+            Assert.That(CareTaskErrors.LaborCostUnchanged.Code, Is.EqualTo("CareTask.LaborCostUnchanged"));
+            Assert.That(CareTaskErrors.InvalidLaborCost.Code, Is.EqualTo("CareTask.InvalidLaborCost"));
+
+            foreach (var (code, expectedStatus) in expectedCodes)
+            {
+                Assert.That(catalog.ContainsKey(code), Is.True, $"Error catalog must contain UC-074 code '{code}'.");
+                var entry = catalog[code];
+                Assert.That(entry.Layer, Is.EqualTo("Domain"));
+                Assert.That(entry.DefaultHttpStatus, Is.EqualTo(expectedStatus));
                 Assert.That(entry.Description, Is.Not.Null.And.Not.Empty);
                 Assert.That(entry.Conditions, Is.Not.Null.And.Not.Empty);
                 Assert.That(entry.Distinctions, Is.Not.Null.And.Not.Empty);

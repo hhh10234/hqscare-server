@@ -14,6 +14,25 @@
 
 ## [Chưa phát hành]
 
+### 2026-11-11 — UC-074 Record Task Labor Cost: ghi và sửa tổng chi phí nhân công của công việc
+
+> Endpoint này **chưa có trên `develop`** (cùng nhánh `feat/uc067-shared-input-product-catalog` với UC-067…073); đây là 2 endpoint đầu tiên của CareTask.
+
+- ➕ **ADDED** 2 endpoint (FE-05 Inventory & Cost; bảng `CareTasks` thêm cột `LaborCostNote`):
+
+  | Method + route | operationId | Thành công |
+  | --- | --- | --- |
+  | `GET /api/orchards/{orchardId}/care-tasks/{taskId}/labor-cost` | `CareTasks_GetLaborCost` | 200 `TaskLaborCostDto` |
+  | `PUT /api/orchards/{orchardId}/care-tasks/{taskId}/labor-cost` | `CareTasks_RecordLaborCost` | 200, body rỗng |
+
+  Chỉ `OrchardOwner`, chỉ vườn của chính mình: vườn người khác hoặc không tồn tại → 404 `MemberOrchard.NotFound` (không phân biệt); task không tồn tại hoặc khác vườn → 404 `CareTask.NotFound`. HTX → 403. Nhân công không có cách nào xem chi phí.
+  - `TaskLaborCostDto` 12 field `{ taskId, taskType, status, executionMethod, executionDate, startedAt, completedAt, verifiedAt, workers, totalLaborCost, laborCostNote, rowVersion }`; `workers[]` = `{ workerId, name, joinedAt, completedAt }` xếp theo `joinedAt` (không có số điện thoại); "khoảng thời gian làm" = `startedAt` → `completedAt` (ISO 8601 UTC); `totalLaborCost = null` nghĩa là **chưa ghi**, `0` là đã ghi 0 đồng; GET trả 200 cho mọi trạng thái task (FE bật/tắt nút theo `status`).
+  - Body PUT `{ totalLaborCost, laborCostNote, correctionReason, rowVersion }`: `totalLaborCost` bắt buộc, `0 … 9999999999999999.99`, tối đa 2 chữ số thập phân, **không làm tròn**; `laborCostNote` tuỳ chọn ≤ 500 ký tự sau trim; `correctionReason` bắt buộc **khi task đã có chi phí** (kể cả số nhập lúc nghiệm thu), bỏ qua khi ghi lần đầu, ≤ 500 ký tự; `rowVersion` 8 byte base64. Chỉ task `Completed`/`Verified`. Sửa mà số tiền và ghi chú đều không đổi → 400. Sau PUT, FE gọi lại GET để lấy `rowVersion` mới. Số cũ được lưu trong lịch sử thay đổi (chưa có API xem lịch sử).
+  - **Lỗi** (ProblemDetails): 400 `Common.ValidationFailed` với `validationErrors[].code` ∈ 8 mã `CareTask.OrchardId.Required`, `CareTask.Id.Required`, `CareTask.TotalLaborCost.Required`, `CareTask.TotalLaborCost.OutOfRange`, `CareTask.LaborCostNote.TooLong`, `CareTask.CorrectionReason.TooLong`, `CareTask.RowVersion.Required`, `CareTask.RowVersion.InvalidFormat` (GET chỉ 2 mã đầu); 400 `CareTask.LaborCostCorrectionReasonRequired`, `CareTask.LaborCostUnchanged`, `CareTask.InvalidLaborCost`; binding `Common.InvalidJsonFormat`/`Common.InvalidInputType`; 401 `Auth.Unauthorized`; 403 `Auth.Forbidden`; 404 như trên; 409 `CareTask.LaborCostNotAllowed` (task chưa thực hiện hoặc đã huỷ), `Common.ConcurrencyConflict`; 415 `Common.UnsupportedMediaType` (chỉ PUT).
+- ➕ **ADDED — enum công khai mới:** `CareTaskExecutionMethod` (`Personal`, `Worker`).
+- ➕ **ADDED — mã lỗi:** 4 mã Domain + 8 mã validation (tổng catalog 652 mã: Domain 348, Application 294, Api 10).
+- **FE:** chạy `npm run api:sync` sau khi hợp đồng được bàn giao; thêm bản dịch 12 mã lỗi mới và nhãn cho `CareTaskExecutionMethod`.
+
 ### 2026-11-10 — UC-073 View Inventory Status and Movement History: xem lịch sử biến động kho
 
 > Endpoint này **chưa có trên `develop`** (cùng nhánh `feat/uc067-shared-input-product-catalog` với UC-067/068/069/070/071/072).

@@ -478,6 +478,8 @@ FOREIGN KEY ([RelatedCareTaskId]) REFERENCES [CareTasks] ([Id]) ON DELETE SET NU
 
 ## 8. Ngoài phạm vi (Out of Scope) ★
 
+- *Ghi chú 2026-11-11 (người dùng duyệt qua plan `2026-11-11-ycfe01-executed-care-tasks`):* API quản lý CareTask nay đặc tả ở `feat-care-task-management-api/SPEC.md` (PR #45); hai endpoint chi phí nhân công UC-074 ở `feat-inventory-costing/SPEC.md` §16 và endpoint chỉ đọc danh sách task đã thực hiện (lối vào UC-074) ở §17 (v1.8.0). Các mục dưới đây giữ nguyên làm lịch sử phạm vi Domain & Persistence.
+
 - **KHÔNG triển khai API Endpoints & CQRS Handlers:** Phân hệ hiện tại chỉ giới hạn trong phạm vi Domain & Persistence layer. Toàn bộ Controllers, MediatR Commands/Queries, Validators, DTOs, AutoMapper Profiles được hoãn cho feature spec độc lập tiếp theo.
 - **KHÔNG xây dựng giao diện Worker Portal:** Giao diện Web/PWA để nhân công quét QR, xem hướng dẫn và tải ảnh thuộc về frontend repository (Angular 21), giao tiếp thuần túy qua REST API.
 - **KHÔNG tích hợp dịch vụ lưu trữ đám mây Azure Blob Storage:** Việc tiếp nhận file upload ảnh hoàn thành thực địa của nhân công, nén ảnh, sinh thumbnail và lưu trữ Blob Storage được xử lý ở tầng Application Service / Infrastructure Service trong feature spec tiếp theo.  

@@ -161,6 +161,17 @@ public class GetTaskLaborCostQueryHandlerTests
             CancellationToken ct = default)
             => throw new NotSupportedException();
 
+        public Task<PaginatedList<ExecutedCareTaskDto>> GetExecutedPagedAsync(
+            Guid orchardId,
+            CareTaskStatus? status,
+            bool? laborCostRecorded,
+            DateOnly? fromDate,
+            DateOnly? toDate,
+            int pageNumber,
+            int pageSize,
+            CancellationToken ct = default)
+            => throw new NotSupportedException();
+
         public Task<CareTaskDetailDto?> GetByIdAsync(Guid id, Guid ownerId, DateOnly todayInVietnam, CancellationToken ct = default)
             => throw new NotSupportedException();
     }

@@ -4501,6 +4501,43 @@ public class OpenApiErrorMappingIntegrityTests
                 ]
             }
         },
+        ["CareTasks_GetExecutedTasks"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(CareTasksController),
+            ActionMethodName = nameof(CareTasksController.GetExecutedTasksAsync),
+            OperationId = "CareTasks_GetExecutedTasks",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("CareTask.OrchardId.Required", "validationErrorItem"),
+                    ("CareTask.Status.InvalidValue", "validationErrorItem"),
+                    ("Common.PageNumber.OutOfRange", "validationErrorItem"),
+                    ("Common.PageSize.OutOfRange", "validationErrorItem"),
+                    ("CareTask.FromDate.OutOfRange", "validationErrorItem"),
+                    ("CareTask.ToDate.OutOfRange", "validationErrorItem"),
+                    ("CareTask.FromDate.GreaterThanToDate", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode")
+                ]
+            }
+        },
         ["CareTasks_GetLaborCost"] = new ExpectedOperationSpec
         {
             ControllerType = typeof(CareTasksController),
@@ -4601,7 +4638,7 @@ public class OpenApiErrorMappingIntegrityTests
     {
         var registry = OpenApiErrorMappingRegistry.Instance;
 
-        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(111), "The reviewed oracle must contain exactly 111 operations.");
+        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(112), "The reviewed oracle must contain exactly 112 operations.");
         Assert.That(registry.Mappings, Has.Count.EqualTo(_authoritativeExpectedErrorMatrix.Count),
             "Registry operation count must match the reviewed oracle.");
 

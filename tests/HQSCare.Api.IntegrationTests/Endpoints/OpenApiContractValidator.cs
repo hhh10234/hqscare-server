@@ -104,6 +104,7 @@ internal static class OpenApiContractValidator
             ["post /api/orchards/{orchardId}/inventory-items/{itemId}/tool-purchases"] = new("post", "/api/orchards/{orchardId}/inventory-items/{itemId}/tool-purchases", true, 200, false),
             ["post /api/orchards/{orchardId}/inventory-items/{itemId}/adjustments"] = new("post", "/api/orchards/{orchardId}/inventory-items/{itemId}/adjustments", true, 200, false),
             ["post /api/orchards/{orchardId}/inventory-items/{itemId}/tool-status-changes"] = new("post", "/api/orchards/{orchardId}/inventory-items/{itemId}/tool-status-changes", true, 200, false),
+            ["get /api/orchards/{orchardId}/care-tasks/executed"] = new("get", "/api/orchards/{orchardId}/care-tasks/executed", false, 200, true),
             ["get /api/orchards/{orchardId}/care-tasks/{taskId}/labor-cost"] = new("get", "/api/orchards/{orchardId}/care-tasks/{taskId}/labor-cost", false, 200, true),
             ["put /api/orchards/{orchardId}/care-tasks/{taskId}/labor-cost"] = new("put", "/api/orchards/{orchardId}/care-tasks/{taskId}/labor-cost", true, 200, false),
             ["get /api/zones/{zoneId}/crop-seasons/compare"] = new("get", "/api/zones/{zoneId}/crop-seasons/compare", false, 200, true),

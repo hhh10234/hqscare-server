@@ -14,6 +14,27 @@
 
 ## [Chưa phát hành]
 
+### 2026-11-11 — YC-FE-01 (UC-074): danh sách công việc đã thực hiện của vườn + hợp nhất `develop` (CareTask management #45)
+
+> Endpoint này **chưa có trên `develop`** (cùng nhánh `feat/uc067-shared-input-product-catalog` với UC-067…074, nhánh đã merge `develop` `749c049`).
+> **`openapi.json` SHA-256:** `F5D895402BC1FA6EF4CF65543126B0796EFFBE61F77DF3B0481945C991A89958` (1,747,580 byte, 112 operation) — FE chỉ `api:sync` khi hash file nguồn trùng giá trị này. Mục này bao toàn bộ hợp đồng tới thời điểm bàn giao (UC-067…074, YC-FE-01 và các API đã có trên `develop`).
+
+- ➕ **ADDED** 1 endpoint chỉ đọc (FE-05 Inventory & Cost):
+
+  | Method + route | operationId | Thành công |
+  | --- | --- | --- |
+  | `GET /api/orchards/{orchardId}/care-tasks/executed` | `CareTasks_GetExecutedTasks` | 200 `PaginatedList<ExecutedCareTaskDto>` |
+
+  Quyền: chỉ `OrchardOwner`, chỉ vườn của mình (vườn người khác/không tồn tại → 404 `MemberOrchard.NotFound`, không phân biệt), HTX → 403.
+  - Query: `status` (`Completed` | `Verified`; bỏ trống = cả hai), `laborCostRecorded` (`true` = đã ghi kể cả 0 đồng, `false` = chưa ghi; bỏ trống = tất cả), `fromDate`/`toDate` (`yyyy-MM-dd`, so trên `executionDate`, tính cả hai đầu, `2000-01-01…2100-12-31`), `pageNumber` (mặc định 1), `pageSize` (1–100, mặc định 20).
+  - Thứ tự: `completedAt` giảm dần, rồi `taskId` giảm dần.
+  - `ExecutedCareTaskDto` 21 field `{ taskId, taskType, status, executionMethod, targetScope, executionDate, completedAt, verifiedAt, cropSeasonId, cropSeasonName, zoneId, zoneCode, zoneName, rowId, rowCode, rowName, plantId, plantPositionCode, targetPlantCount, workerCount, totalLaborCost }`; `totalLaborCost = null` là **chưa ghi**, `0` là đã ghi 0 đồng; FE tự ghép nhãn đối tượng từ vùng/hàng/vị trí cây/số cây (backend không trả chuỗi nhãn); không có tên/điện thoại nhân công, không `rowVersion` — trước khi PUT chi phí FE gọi `CareTasks_GetLaborCost` để lấy `rowVersion` mới nhất.
+  - **Lỗi** (ProblemDetails): 400 `Common.ValidationFailed` với `validationErrors[].code` ∈ `CareTask.OrchardId.Required`, `CareTask.Status.InvalidValue`, `Common.PageNumber.OutOfRange`, `Common.PageSize.OutOfRange`, `CareTask.FromDate.OutOfRange`, `CareTask.ToDate.OutOfRange`, `CareTask.FromDate.GreaterThanToDate`, `Common.InvalidInputType` (giá trị sai kiểu); 401 `Auth.Unauthorized`; 403 `Auth.Forbidden`; 404 `MemberOrchard.NotFound`.
+- ➕ **ADDED — mã lỗi:** 2 mã validation `CareTask.FromDate.OutOfRange`, `CareTask.ToDate.OutOfRange` (tổng catalog sau khi hợp nhất `develop`: 701 mã không tính 4 mã G6). `CareTask.Status.InvalidValue` (có sẵn từ #45) nay cũng báo khi `status` không phải `Completed`/`Verified` trên endpoint này.
+- 🔧 **CHANGED — hợp nhất `develop`:** UC-074 giữ nguyên path và operationId (`CareTasks_GetLaborCost`, `CareTasks_RecordLaborCost`); controller dùng chung class `CareTasksController` với API #45 (`/api/care-tasks…`). Hai cặp mã cùng nghĩa cùng tồn tại (không đổi mã nào): `CareTask.OrchardId.Required` (UC-074, YC-FE-01) / `CareTask.MemberOrchardId.Required` (#45); `CareTask.RowVersion.InvalidFormat` (UC-074) / `CareTask.RowVersion.Invalid` (#45) — FE dịch cả bốn.
+- **Schema dùng chung:** không schema có sẵn nào đổi (so `openapi.json` với commit merge `0606f8d`: chỉ thêm path `/api/orchards/{orchardId}/care-tasks/executed`, schema `ExecutedCareTaskDto`, `PaginatedListOfExecutedCareTaskDto` và 2 mã). Thay đổi duy nhất trên phần đã có: mô tả điều kiện của mã `CareTask.Status.InvalidValue` trong `x-error-catalog` (hiện cả trong mô tả lỗi 400 của `GET /api/care-tasks`) — chỉ là văn bản tài liệu, request cũ không bị ảnh hưởng. Không có thay đổi schema dùng chung kiểu `MovementSourceType` (UC-073).
+- **FE:** chạy `npm run api:sync` khi hash khớp; thêm bản dịch 2 mã mới.
+
 ### 2026-11-11 — UC-074 Record Task Labor Cost: ghi và sửa tổng chi phí nhân công của công việc
 
 > Endpoint này **chưa có trên `develop`** (cùng nhánh `feat/uc067-shared-input-product-catalog` với UC-067…073); đây là 2 endpoint đầu tiên của CareTask.

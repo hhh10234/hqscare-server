@@ -31,12 +31,12 @@ public class OpenApiErrorCatalogIntegrityTests
         Assert.Multiple(() =>
         {
             // Pinned baseline: 582 codes on develop; UC005-009 adds 7 domain and 11 validation codes; Issue 36 adds 2 domain and 29 validation codes;
-            // UC-067..074 add 15 domain and 55 validation codes (CareTask.Id.Required and CareTask.RowVersion.Required are shared with Issue 36).
+            // UC-067..074 add 15 domain and 55 validation codes (CareTask.Id.Required and CareTask.RowVersion.Required are shared with Issue 36). YC-FE-01 adds 2 validation codes.
             // Only the four explicitly reviewed Domain G6 identities are outside this historical baseline.
             // Independent exact-set checks below keep additional or misplaced G6 codes visible.
-            Assert.That(catalog, Has.Count.EqualTo(699), "Historical error catalog must contain exactly 699 unique codes.");
+            Assert.That(catalog, Has.Count.EqualTo(701), "Historical error catalog must contain exactly 701 unique codes.");
             Assert.That(domainCount, Is.EqualTo(357), "Domain layer must declare exactly 357 error codes.");
-            Assert.That(appCount, Is.EqualTo(332), "Application layer must declare exactly 332 validation codes.");
+            Assert.That(appCount, Is.EqualTo(334), "Application layer must declare exactly 334 validation codes.");
             Assert.That(apiCount, Is.EqualTo(10), "Api layer must declare exactly 10 error codes.");
         });
     }

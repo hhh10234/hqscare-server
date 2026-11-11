@@ -1,6 +1,6 @@
 # SPEC — Kho Vật Tư & Quản Lý Chi Phí Vận Hành (Inventory & Operational Expenses - feat-inventory-costing)
 
-> Version: 1.7.0 (APPROVED) | Owner: Backend Team | Ngày: 2026-11-11 (§16 — API UC-074 Record Task Labor Cost)
+> Version: 1.8.0 (APPROVED) | Owner: Backend Team | Ngày: 2026-11-11 (§17 — API danh sách công việc đã thực hiện, YC-FE-01 cho UC-074)
 > Status: APPROVED — Đặc tả kỹ thuật chính thức cho phân hệ Kho vật tư và Chi phí vận hành trực tiếp (Đợt 3 / Batch 3) đã được Navigator và Người dùng phê duyệt nghiệm thu (`BE-domain-batch3-decision-sync-acceptance-2026-10-23.md`).
 
 ## Lịch sử sửa đổi
@@ -15,10 +15,11 @@
 | 1.5.0 | 2026-11-10 | Claude (soạn SPEC/review), Gemini (triển khai/test) | Người dùng chốt D1–D12 của plan `2026-11-10-uc072-tool-status-update` bằng phản hồi "chốt" ngày 2026-11-10. Bổ sung **Mục 14**: API chuyển trạng thái số lượng công cụ, chỉ giữa 4 pool `Available`/`Damaged`/`Lost`/`Retired` (pool `Reserved` chỉ do CareTask thay đổi), enum công khai riêng `ToolStatusTransitionPool`, chặn item `Retired` (phê duyệt tường minh theo ghi chú ranh giới §6.1). **Đổi hành vi Domain:** thêm chuyển `Lost → Available` (tìm lại được) vào ma trận `UpdateToolStatus` (§6.2). Không đổi persistence, CareTask hay contract cũ. Cập nhật trước code; chưa nghiệm thu implementation. |
 | 1.6.0 | 2026-11-10 | Claude (soạn SPEC/review), Gemini (triển khai/test) | Người dùng chốt D1–D10 của plan `2026-11-10-uc073-inventory-status-movement-history` bằng phản hồi "làm đi" ngày 2026-11-10. Bổ sung **Mục 15**: API chỉ đọc xem lịch sử biến động kho của một mặt hàng theo khoảng ngày (giờ Việt Nam), phân trang; tình trạng kho dùng lại hai GET của UC-068 (không đổi contract). Hai enum `MovementType`, `ToolStatus` trở thành enum công khai trên DTO đọc. Không đổi Domain, persistence, lệnh ghi hay contract cũ. Cập nhật trước code; chưa nghiệm thu implementation. |
 | 1.7.0 | 2026-11-11 | Claude (soạn SPEC/review), Gemini (triển khai/test) | Người dùng chốt D1–D11 của plan `2026-11-10-uc074-task-labor-cost` bằng phản hồi "chot" ngày 2026-11-11. Bổ sung **Mục 16**: API xem và ghi/sửa tổng chi phí nhân công của một CareTask đã thực hiện (endpoint CareTask đầu tiên). **Đổi Domain/Persistence:** thêm method `CareTask.RecordLaborCost`, cột `CareTasks.LaborCostNote nvarchar(500) NULL` (migration mới, chỉ thêm cột) và `ICareTaskRepository.GetForUpdateAsync`; ngoại lệ tường minh cho quy tắc "Verified là bất biến" của `feat-care-task` §3. Không đổi `Verify`, các truy vấn tổng hợp hay contract cũ. Cập nhật trước code; chưa nghiệm thu implementation. |
+| 1.8.0 | 2026-11-11 | Claude (soạn SPEC/review), Gemini (triển khai/test) | Người dùng chốt D0–D10 của plan `2026-11-11-ycfe01-executed-care-tasks` ngày 2026-11-11 ("tôi chốt các đề xuất bên trên của bạn"), cùng 3 lựa chọn khi merge `develop` (PR #45 CareTask Management API): giữ nguyên path UC-074, giữ endpoint riêng, giữ cả hai cặp mã validation trùng nghĩa. Bổ sung **Mục 17**: endpoint chỉ đọc liệt kê CareTask đã thực hiện (`Completed`/`Verified`) của một vườn kèm trạng thái chi phí nhân công — lối vào màn ghi chi phí của UC-074 (yêu cầu FE YC-FE-01). §16.1 bỏ "danh sách task" khỏi ngoài phạm vi. Không đổi Domain, persistence, lệnh ghi hay contract cũ. Cập nhật trước code; chưa nghiệm thu implementation. |
 
 ---
 
-> ℹ️ **Phạm vi tài liệu:** Đây là bản đặc tả kỹ thuật cấp phân hệ (SPEC) chính thức cho phạm vi **Domain & Persistence** của 3 thực thể: `InventoryItem` (Aggregate Root), `InventoryMovement` (Child Entity) và `OperationalExpense` (Aggregate Root). Các phần về API Endpoints, MediatR CQRS, DTOs, Mapping và điều phối quy trình công việc ngoài vườn (Task Orchestration / CareTasks) được hoãn (deferred) cho các feature spec độc lập tiếp theo, ngoại trừ phạm vi API/CQRS đã được duyệt tại §10–16. Các quyết định kỹ thuật Q4 (thuật toán WAC prospective) và Q5 (phân tầng Amount, loại bỏ ExpenseDate <= today) đã được Người dùng và Navigator phê duyệt chính thức ngày 2026-10-23.
+> ℹ️ **Phạm vi tài liệu:** Đây là bản đặc tả kỹ thuật cấp phân hệ (SPEC) chính thức cho phạm vi **Domain & Persistence** của 3 thực thể: `InventoryItem` (Aggregate Root), `InventoryMovement` (Child Entity) và `OperationalExpense` (Aggregate Root). Các phần về API Endpoints, MediatR CQRS, DTOs, Mapping và điều phối quy trình công việc ngoài vườn (Task Orchestration / CareTasks) được hoãn (deferred) cho các feature spec độc lập tiếp theo, ngoại trừ phạm vi API/CQRS đã được duyệt tại §10–17. Các quyết định kỹ thuật Q4 (thuật toán WAC prospective) và Q5 (phân tầng Amount, loại bỏ ExpenseDate <= today) đã được Người dùng và Navigator phê duyệt chính thức ngày 2026-10-23.
 
 ---
 
@@ -740,7 +741,7 @@ Ma trận IT-UC073-01…23 của plan (mục "Báo cáo integration test") là t
 - **Ngoại lệ được duyệt đối với `feat-care-task` §3:** quy tắc "WHILE `Completed` chỉ cho Verify/Rework" và "WHILE `Verified` khoá bất biến toàn bộ thông tin công việc" SHALL không áp dụng cho `TotalLaborCost` và `LaborCostNote`: đây là dữ liệu chi phí của chủ vườn, không phải thông tin thi công, và SRS UC 1.74 lấy `Completed`/`Verified` làm tiền điều kiện. Mọi field khác của task giữ nguyên quy tắc khoá.
 - Task bị yêu cầu làm lại (`Completed → InProgress`) sau khi đã ghi chi phí: giá trị đã ghi giữ nguyên trong DB; lệnh ghi bị chặn cho tới khi task `Completed` lại. `CareTask.Verify(…, totalLaborCost)` không đổi hành vi.
 - GET SHALL trả 200 cho task ở mọi trạng thái (client dựa vào `status`); GET không ghi dữ liệu và không qua UoW.
-- Ngoài phạm vi: danh sách task, lịch sử các lần sửa qua API, xoá chi phí về "chưa ghi", ghi nhiều task một lần, tính lương/đơn giá theo nhân công (GBR-100), API tổng hợp chi phí (UC-076), FE.
+- Ngoài phạm vi: lịch sử các lần sửa qua API, xoá chi phí về "chưa ghi", ghi nhiều task một lần, tính lương/đơn giá theo nhân công (GBR-100), API tổng hợp chi phí (UC-076), FE. Danh sách task đã thực hiện (lối vào UC-074): mở ở §17 (v1.8.0).
 
 ### 16.2 Hợp đồng API
 
@@ -788,6 +789,55 @@ Route IDs là đối tượng đích. Body không có thời điểm hay actor; 
 ### 16.6 Tiêu chí kiểm chứng
 
 Ma trận IT-UC074-01…32 của plan (mục "Báo cáo integration test") là tiêu chí đi kèm mục này: xem task với nhân công và khoảng thời gian làm (task có nhân công, task tự làm, sau khi ghi); ghi cho task chăm sóc `Completed` và task khắc phục `Verified`; số 0; ghi chú tuỳ chọn/trim; postcondition qua dashboard; sửa có lý do giữ số cũ, sửa nhiều lần, thiếu lý do, không đổi, chỉ đổi ghi chú, số gán lúc nghiệm thu; validation số tiền/độ dài/`rowVersion`/binding; task chưa thực hiện và `Cancelled`; 401/403/404 không lộ tồn tại; oracle OpenAPI chỉ thêm 2 operation UC-074; stale/replay; race thật bằng barrier hai request; fault SQL trước commit rollback cả task lẫn audit; audit dùng giờ server, actor từ JWT, ClientIp ở cột riêng. Unit test: Domain (mỗi nhánh của `RecordLaborCost`), handler ghi và đọc (mỗi nhánh lỗi, nội dung history, truyền `rowVersion`/cancellation), validator (mọi rule có mã). Build 0 warning; Architecture/contract/metadata chỉ bổ sung, giữ assertion cũ.
+
+---
+
+## 17. Bổ sung tầng Application/API — Danh sách công việc đã thực hiện cho UC-074 (YC-FE-01, v1.8.0, 2026-11-11)
+
+> Người dùng chốt D0–D10 của plan `.sdd/plans/2026-11-11-ycfe01-executed-care-tasks.md` ngày 2026-11-11 và 3 lựa chọn khi merge `develop` (PR #45). Claude soạn mục này trước khi Gemini code; APPROVED là thiết kế đã duyệt, không là nghiệm thu implementation. Nguồn: SRS UC 1.74 (bước 1–2, tiền điều kiện "task đã thực hiện", Alt 1.1 sửa sau nghiệm thu), GBR-63/102; yêu cầu FE YC-FE-01. Đây không phải UC mới: endpoint là lối vào để chủ vườn chọn task trước khi gọi hai endpoint §16. **Lệch SDS:** SDS §10.11 (Figure 4.96) chỉ có GET/PUT theo `careTaskId`, không có danh sách — bổ sung ngoài SDS.
+
+### 17.1 Actor, quyền và phạm vi
+
+- THE API SHALL yêu cầu JWT và role `OrchardOwner`; actor SHALL lấy duy nhất từ `ICurrentUser`. Anonymous → 401, role khác (kể cả `CooperativeRepresentative`, GBR-102) → 403.
+- THE handler SHALL kiểm vườn trước mọi truy vấn task: vườn không tồn tại hoặc `OwnerId != currentUser.Id` → 404 `MemberOrchard.NotFound` (không phân biệt hai trường hợp). Vườn `Inactive` SHALL không chặn.
+- THE danh sách SHALL chỉ gồm task của đúng vườn đó ở trạng thái `Completed` hoặc `Verified` ("đã thực hiện", tiền điều kiện SRS UC 1.74), cả `RoutineCare` và `Corrective`.
+- THE use case SHALL chỉ đọc: không ghi dữ liệu, không qua UoW. Lọc, đếm, sắp xếp, phân trang và projection sang DTO thực hiện tại database (ADR-001b).
+- Quan hệ với `feat-care-task-management-api` (PR #45, `GET /api/care-tasks`): danh sách tổng quát đó giữ nguyên, không có chi phí. Endpoint §17 tách riêng để dữ liệu chi phí riêng của chủ vườn không nằm trong DTO danh sách chung.
+- Ngoài phạm vi: trạng thái khác `Completed`/`Verified`, lọc theo vùng/mùa vụ/loại task, tên hay số điện thoại nhân công trong danh sách (xem GET §16), `rowVersion`/`laborCostNote` trong danh sách, xuất file, FE.
+
+### 17.2 Hợp đồng API
+
+| Method + route | operationId | Thành công |
+| --- | --- | --- |
+| `GET /api/orchards/{orchardId}/care-tasks/executed` | `CareTasks_GetExecutedTasks` | 200 `PaginatedList<ExecutedCareTaskDto>` (`items` + `metadata`) |
+
+| Query string | Quy tắc |
+| --- | --- |
+| `status` | Tùy chọn, `CareTaskStatus`; bỏ trống = cả `Completed` và `Verified`. Giá trị khác hai giá trị này → `CareTask.Status.InvalidValue`; chuỗi không phải tên enum → `Common.InvalidInputType` (binding). |
+| `laborCostRecorded` | Tùy chọn, boolean; bỏ trống = tất cả; `true` = đã ghi chi phí (kể cả `0`); `false` = chưa ghi (`null`). |
+| `fromDate`, `toDate` | Tùy chọn, `yyyy-MM-dd` (`DateOnly`), so trên `executionDate`, tính cả hai đầu; trong `2000-01-01 … 2100-12-31`; `fromDate ≤ toDate` khi có cả hai. |
+| `pageNumber` | Mặc định 1; `≥ 1`; offset không vượt `int.MaxValue`. |
+| `pageSize` | Mặc định 20; `1 … 100`. |
+
+`ExecutedCareTaskDto` (21 field): `taskId`, `taskType` (`CareTaskType`), `status` (`CareTaskStatus`), `executionMethod` (`CareTaskExecutionMethod`), `targetScope` (`CareTaskTargetScope`), `executionDate` (`yyyy-MM-dd`), `completedAt`, `verifiedAt` (ISO 8601 UTC, nullable), `cropSeasonId`, `cropSeasonName` (nullable), `zoneId`, `zoneCode`, `zoneName` (luôn có), `rowId`, `rowCode`, `rowName` (nullable; có khi target là `Row` hoặc `Plant`), `plantId`, `plantPositionCode` (nullable; có khi `Plant`), `targetPlantCount` (nullable; số cây khi `SpecificPlants`), `workerCount` (số nhân công tham gia; `Personal` = 0), `totalLaborCost` (number nullable: `null` = chưa ghi, `0` = đã ghi 0 đồng). Backend không ghép nhãn hiển thị (ADR-015); FE tự dựng nhãn đối tượng từ các field có cấu trúc. Vùng suy theo `targetScope`: `Zone`/`SpecificPlants` qua `TargetZone`; `Row` qua `TargetRow.Zone`; `Plant` qua `TargetPlant.PlantPosition.PlantingRow.Zone`. Không trả tên, số điện thoại nhân công, `rowVersion` hay `laborCostNote`: client gọi GET §16.2 trước khi PUT để có `rowVersion` mới nhất.
+
+Route `executed` cùng tiền tố với hai endpoint §16 (`/api/orchards/{orchardId}/care-tasks/…`) và không trùng `{taskId:guid}`. Trong code, cả ba action nằm trong `CareTasksController` của PR #45 (route gốc `api/care-tasks`) với route tuyệt đối; operationId theo tên route.
+
+### 17.3 Lọc, thứ tự và phân trang
+
+- `executionDate` đã là ngày lịch Việt Nam (`DateOnly`) nên THE hệ thống SHALL so trực tiếp `executionDate >= fromDate` và `executionDate <= toDate`, không đổi mốc UTC (khác §15.3 vì §15 lọc `DateTimeOffset`).
+- THE hệ thống SHALL sắp xếp `completedAt` giảm dần, rồi `taskId` giảm dần làm khoá phụ để phân trang ổn định; nghiệm thu không đổi `completedAt` nên thứ tự không nhảy khi task được nghiệm thu.
+- Không migration, không index mới (dùng index `MemberOrchardId`, `ExecutionDate` hiện có), không package.
+
+### 17.4 Lỗi công khai
+
+- 400 validation `Common.ValidationFailed`: dùng lại `CareTask.OrchardId.Required` (§16.5), `Common.PageNumber.OutOfRange`, `Common.PageSize.OutOfRange`, `CareTask.Status.InvalidValue` và `CareTask.FromDate.GreaterThanToDate` (có sẵn từ PR #45); thêm 2 mã `CareTask.FromDate.OutOfRange`, `CareTask.ToDate.OutOfRange`. Lỗi khoảng ngày đảo ngược chỉ báo khi cả hai ngày trong khoảng hỗ trợ. Giá trị query sai kiểu theo pipeline binding (`Common.InvalidInputType`).
+- 401 `Auth.Unauthorized`; 403 `Auth.Forbidden`; 404 `MemberOrchard.NotFound`; 500 `Common.UnexpectedError` qua handler toàn cục. Không 409, không 415. Không mã Domain mới.
+- Nợ kỹ thuật ghi nhận khi merge (người dùng chọn giữ): hai cặp mã cùng nghĩa giữa §16 và PR #45 — `CareTask.OrchardId.Required`/`CareTask.MemberOrchardId.Required`, `CareTask.RowVersion.InvalidFormat`/`CareTask.RowVersion.Invalid`; không đổi mã nào.
+
+### 17.5 Tiêu chí kiểm chứng
+
+Ma trận IT-YCFE01-01…18 của plan là tiêu chí đi kèm: mặc định chỉ `Completed`+`Verified`; lọc từng trạng thái; lọc chi phí phân biệt `null` và `0`; khoảng ngày tính cả hai đầu và khoảng mở; thứ tự và khoá phụ; phân trang 21 task ổn định, `metadata` đúng; field đối tượng đúng cho 4 kiểu target; số nhân công, mùa vụ, không có dữ liệu cá nhân nhân công; vườn chưa có task; không lẫn task vườn khác; không đổi dữ liệu; validation trạng thái/khoảng ngày/phân trang/binding; 401/403/404 không lộ tồn tại; oracle OpenAPI chỉ thêm 1 operation. Unit test: handler (404 trước khi truy vấn, actor từ `ICurrentUser`, truyền nguyên tham số và cancellation), validator (mọi rule có mã). Build 0 warning; Architecture/contract chỉ bổ sung, giữ assertion cũ.
 
 ---
 

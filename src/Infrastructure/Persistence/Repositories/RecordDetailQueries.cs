@@ -241,7 +241,10 @@ internal sealed class RecordDetailQueries(ApplicationDbContext context) : IRecor
                 item.ItemType.ToString(),
                 item.OnHandQuantity,
                 item.ReservedQuantity,
-                item.AvailableQuantity,
+                // Consumable material availability is on-hand minus reserved; tools keep the AvailableQuantity pool.
+                item.ItemType == InventoryItemType.ConsumableMaterial
+                    ? item.OnHandQuantity - item.ReservedQuantity
+                    : item.AvailableQuantity,
                 item.StockUnit?.Name));
     }
 

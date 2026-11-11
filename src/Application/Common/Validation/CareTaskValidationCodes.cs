@@ -38,7 +38,7 @@ public static class CareTaskValidationCodes
 
     [ValidationCodeMetadata(
         Description = "Care task status filter is invalid.",
-        Conditions = "Status value is not a valid CareTaskStatus enum member.",
+        Conditions = "Status value is not a valid CareTaskStatus enum member, or, on the executed care task list, is neither Completed nor Verified.",
         Distinctions = "Field-level validation error for status filter in care task queries.",
         DefaultHttpStatus = 400,
         Location = ErrorPayloadLocation.ValidationErrorItem)]
@@ -283,4 +283,20 @@ public static class CareTaskValidationCodes
         DefaultHttpStatus = 400,
         Location = ErrorPayloadLocation.ValidationErrorItem)]
     public const string RowVersionInvalidFormat = "CareTask.RowVersion.InvalidFormat";
+
+    [ValidationCodeMetadata(
+        Description = "Execution period start date is outside the supported range.",
+        Conditions = "fromDate is earlier than 2000-01-01 or later than 2100-12-31 on the executed care task list.",
+        Distinctions = "The date is a Vietnam calendar day compared with executionDate; a malformed date is reported as Common.InvalidInputType instead.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string FromDateOutOfRange = "CareTask.FromDate.OutOfRange";
+
+    [ValidationCodeMetadata(
+        Description = "Execution period end date is outside the supported range.",
+        Conditions = "toDate is earlier than 2000-01-01 or later than 2100-12-31 on the executed care task list.",
+        Distinctions = "The date is a Vietnam calendar day compared with executionDate; a malformed date is reported as Common.InvalidInputType instead.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string ToDateOutOfRange = "CareTask.ToDate.OutOfRange";
 }

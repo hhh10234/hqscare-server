@@ -81,6 +81,11 @@ public sealed class FakeCareTaskQueries : ICareTaskQueries
     // Labor-cost reads are covered by GetTaskLaborCostQueryHandlerTests; the care-task management tests never call this.
     public Task<TaskLaborCostDto?> GetLaborCostAsync(Guid orchardId, Guid taskId, CancellationToken ct = default)
         => throw new NotSupportedException();
+
+    public Task<PaginatedList<ExecutedCareTaskDto>> GetExecutedPagedAsync(
+        Guid orchardId, CareTaskStatus? status, bool? laborCostRecorded, DateOnly? fromDate, DateOnly? toDate,
+        int pageNumber, int pageSize, CancellationToken ct = default)
+        => throw new NotSupportedException();
 }
 
 public sealed class CountingTimeProvider(DateTimeOffset initialUtcNow) : TimeProvider

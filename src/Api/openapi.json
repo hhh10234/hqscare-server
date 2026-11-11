@@ -2004,7 +2004,7 @@
             }
           },
           "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `CareTask.FromDate.GreaterThanToDate` (location: `validationErrorItem`): From date cannot be greater than to date. Conditions: From date filter is later than to date filter in date range criteria.\n- `CareTask.MemberOrchardId.Required` (location: `validationErrorItem`): Member orchard identifier is required. Conditions: Member orchard identifier is missing, null, or empty GUID.\n- `CareTask.PageNumber.OutOfRange` (location: `validationErrorItem`): Page number is out of range. Conditions: Page number is less than 1 or causes integer overflow when calculating offset.\n- `CareTask.PageSize.OutOfRange` (location: `validationErrorItem`): Page size is out of range. Conditions: Page size is less than 1 or greater than 100.\n- `CareTask.Status.InvalidValue` (location: `validationErrorItem`): Care task status filter is invalid. Conditions: Status value is not a valid CareTaskStatus enum member.\n- `CareTask.TaskType.InvalidValue` (location: `validationErrorItem`): Care task type filter is invalid. Conditions: Task type value is not a valid CareTaskType enum member.\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.",
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `CareTask.FromDate.GreaterThanToDate` (location: `validationErrorItem`): From date cannot be greater than to date. Conditions: From date filter is later than to date filter in date range criteria.\n- `CareTask.MemberOrchardId.Required` (location: `validationErrorItem`): Member orchard identifier is required. Conditions: Member orchard identifier is missing, null, or empty GUID.\n- `CareTask.PageNumber.OutOfRange` (location: `validationErrorItem`): Page number is out of range. Conditions: Page number is less than 1 or causes integer overflow when calculating offset.\n- `CareTask.PageSize.OutOfRange` (location: `validationErrorItem`): Page size is out of range. Conditions: Page size is less than 1 or greater than 100.\n- `CareTask.Status.InvalidValue` (location: `validationErrorItem`): Care task status filter is invalid. Conditions: Status value is not a valid CareTaskStatus enum member, or, on the executed care task list, is neither Completed nor Verified.\n- `CareTask.TaskType.InvalidValue` (location: `validationErrorItem`): Care task type filter is invalid. Conditions: Task type value is not a valid CareTaskType enum member.\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2041,7 +2041,7 @@
                 "code": "CareTask.Status.InvalidValue",
                 "location": "validationErrorItem",
                 "source": "operation",
-                "conditions": "Status value is not a valid CareTaskStatus enum member."
+                "conditions": "Status value is not a valid CareTaskStatus enum member, or, on the executed care task list, is neither Completed nor Verified."
               },
               {
                 "code": "CareTask.TaskType.InvalidValue",
@@ -3571,6 +3571,233 @@
             "x-applied-profiles": [
               "common-content-negotiation"
             ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/orchards/{orchardId}/care-tasks/executed": {
+      "get": {
+        "tags": [
+          "CareTasks"
+        ],
+        "operationId": "CareTasks_GetExecutedTasks",
+        "parameters": [
+          {
+            "name": "orchardId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/CareTaskStatus"
+            }
+          },
+          {
+            "name": "laborCostRecorded",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "fromDate",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "toDate",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "pageNumber",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedListOfExecutedCareTaskDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `CareTask.FromDate.GreaterThanToDate` (location: `validationErrorItem`): From date cannot be greater than to date. Conditions: From date filter is later than to date filter in date range criteria.\n- `CareTask.FromDate.OutOfRange` (location: `validationErrorItem`): Execution period start date is outside the supported range. Conditions: fromDate is earlier than 2000-01-01 or later than 2100-12-31 on the executed care task list.\n- `CareTask.OrchardId.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The route orchard identifier is an empty GUID.\n- `CareTask.Status.InvalidValue` (location: `validationErrorItem`): Care task status filter is invalid. Conditions: Status value is not a valid CareTaskStatus enum member, or, on the executed care task list, is neither Completed nor Verified.\n- `CareTask.ToDate.OutOfRange` (location: `validationErrorItem`): Execution period end date is outside the supported range. Conditions: toDate is earlier than 2000-01-01 or later than 2100-12-31 on the executed care task list.\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.PageNumber.OutOfRange` (location: `validationErrorItem`): Page number must be greater than or equal to 1 and offset must not overflow. Conditions: Query parameter pageNumber is less than 1 or causes integer overflow when calculating offset.\n- `Common.PageSize.OutOfRange` (location: `validationErrorItem`): Page size must be between 1 and 100. Conditions: Query parameter pageSize is less than 1 or greater than 100.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "CareTask.FromDate.GreaterThanToDate",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "From date filter is later than to date filter in date range criteria."
+              },
+              {
+                "code": "CareTask.FromDate.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "fromDate is earlier than 2000-01-01 or later than 2100-12-31 on the executed care task list."
+              },
+              {
+                "code": "CareTask.OrchardId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The route orchard identifier is an empty GUID."
+              },
+              {
+                "code": "CareTask.Status.InvalidValue",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Status value is not a valid CareTaskStatus enum member, or, on the executed care task list, is neither Completed nor Verified."
+              },
+              {
+                "code": "CareTask.ToDate.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "toDate is earlier than 2000-01-01 or later than 2100-12-31 on the executed care task list."
+              },
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.PageNumber.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Query parameter pageNumber is less than 1 or causes integer overflow when calculating offset."
+              },
+              {
+                "code": "Common.PageSize.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Query parameter pageSize is less than 1 or greater than 100."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-query",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `MemberOrchard.NotFound` (location: `errorCode`): The member orchard was not found. Conditions: The member orchard was not found or does not belong to the authenticated owner.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "MemberOrchard.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The member orchard was not found or does not belong to the authenticated owner."
+              }
+            ],
+            "x-applied-profiles": [ ]
           }
         },
         "security": [
@@ -26004,6 +26231,142 @@
           }
         }
       },
+      "ExecutedCareTaskDto": {
+        "required": [
+          "taskId",
+          "taskType",
+          "status",
+          "executionMethod",
+          "targetScope",
+          "executionDate",
+          "completedAt",
+          "verifiedAt",
+          "cropSeasonId",
+          "cropSeasonName",
+          "zoneId",
+          "zoneCode",
+          "zoneName",
+          "rowId",
+          "rowCode",
+          "rowName",
+          "plantId",
+          "plantPositionCode",
+          "targetPlantCount",
+          "workerCount",
+          "totalLaborCost"
+        ],
+        "type": "object",
+        "properties": {
+          "taskId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "taskType": {
+            "$ref": "#/components/schemas/CareTaskType"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CareTaskStatus"
+          },
+          "executionMethod": {
+            "$ref": "#/components/schemas/CareTaskExecutionMethod"
+          },
+          "targetScope": {
+            "$ref": "#/components/schemas/CareTaskTargetScope"
+          },
+          "executionDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "completedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "verifiedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "cropSeasonId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "cropSeasonName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "zoneId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "zoneCode": {
+            "type": "string"
+          },
+          "zoneName": {
+            "type": "string"
+          },
+          "rowId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "rowCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rowName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "plantId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "plantPositionCode": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "targetPlantCount": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "workerCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalLaborCost": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
       "ExpectedCareDto": {
         "type": "object",
         "properties": {
@@ -27719,6 +28082,24 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/CropSeasonSummaryDto"
+            }
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/PaginationMetadata"
+          }
+        }
+      },
+      "PaginatedListOfExecutedCareTaskDto": {
+        "required": [
+          "items",
+          "metadata"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExecutedCareTaskDto"
             }
           },
           "metadata": {
@@ -35077,7 +35458,7 @@
         "defaultHttpStatus": 400,
         "defaultLocation": "validationErrorItem",
         "description": "Care task status filter is invalid.",
-        "conditions": "Status value is not a valid CareTaskStatus enum member.",
+        "conditions": "Status value is not a valid CareTaskStatus enum member, or, on the executed care task list, is neither Completed nor Verified.",
         "distinctions": "Field-level validation error for status filter in care task queries."
       },
       "CareTask.TaskType.InvalidValue": {
@@ -35349,6 +35730,24 @@
         "description": "Row version has an invalid format.",
         "conditions": "rowVersion is not exactly eight bytes.",
         "distinctions": "The row version must contain exactly eight bytes."
+      },
+      "CareTask.FromDate.OutOfRange": {
+        "code": "CareTask.FromDate.OutOfRange",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Execution period start date is outside the supported range.",
+        "conditions": "fromDate is earlier than 2000-01-01 or later than 2100-12-31 on the executed care task list.",
+        "distinctions": "The date is a Vietnam calendar day compared with executionDate; a malformed date is reported as Common.InvalidInputType instead."
+      },
+      "CareTask.ToDate.OutOfRange": {
+        "code": "CareTask.ToDate.OutOfRange",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Execution period end date is outside the supported range.",
+        "conditions": "toDate is earlier than 2000-01-01 or later than 2100-12-31 on the executed care task list.",
+        "distinctions": "The date is a Vietnam calendar day compared with executionDate; a malformed date is reported as Common.InvalidInputType instead."
       },
       "Common.PageNumber.OutOfRange": {
         "code": "Common.PageNumber.OutOfRange",

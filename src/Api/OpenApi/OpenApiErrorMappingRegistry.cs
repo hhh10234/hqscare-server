@@ -957,6 +957,30 @@ public sealed class OpenApiErrorMappingRegistry
             });
 
         ForAction<CareTasksController>(
+            nameof(CareTasksController.GetExecutedTasksAsync),
+            expectedOperationId: "CareTasks_GetExecutedTasks",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-query");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    CareTaskValidationCodes.OrchardIdRequired,
+                    CareTaskValidationCodes.StatusInvalidValue,
+                    CommonValidationCodes.PageNumberOutOfRange,
+                    CommonValidationCodes.PageSizeOutOfRange,
+                    CareTaskValidationCodes.FromDateOutOfRange,
+                    CareTaskValidationCodes.ToDateOutOfRange,
+                    CareTaskValidationCodes.FromDateGreaterThanToDate);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound, MemberOrchardErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The member orchard was not found or does not belong to the authenticated owner.");
+            });
+
+        ForAction<CareTasksController>(
             nameof(CareTasksController.GetLaborCostAsync),
             expectedOperationId: "CareTasks_GetLaborCost",
             configure: mapping =>

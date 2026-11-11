@@ -175,4 +175,95 @@ internal sealed class CareTaskQueries(ApplicationDbContext context) : ICareTaskQ
                 t.RowVersion))
             .FirstOrDefaultAsync(ct);
     }
+
+    public async Task<PaginatedList<ExecutedCareTaskDto>> GetExecutedPagedAsync(
+        Guid orchardId,
+        CareTaskStatus? status,
+        bool? laborCostRecorded,
+        DateOnly? fromDate,
+        DateOnly? toDate,
+        int pageNumber,
+        int pageSize,
+        CancellationToken ct = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(pageNumber, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(pageSize, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(pageSize, 100);
+        var offset = ((long)pageNumber - 1) * pageSize;
+        if (offset > int.MaxValue)
+        {
+            throw new ArgumentOutOfRangeException(nameof(pageNumber), "Page offset exceeds the supported range.");
+        }
+
+        var query = context.CareTasks
+            .AsNoTracking()
+            .Where(t => t.MemberOrchardId == orchardId
+                        && (t.Status == CareTaskStatus.Completed || t.Status == CareTaskStatus.Verified));
+
+        if (status.HasValue)
+        {
+            query = query.Where(t => t.Status == status.Value);
+        }
+
+        if (laborCostRecorded == true)
+        {
+            query = query.Where(t => t.TotalLaborCost != null);
+        }
+        else if (laborCostRecorded == false)
+        {
+            query = query.Where(t => t.TotalLaborCost == null);
+        }
+
+        if (fromDate.HasValue)
+        {
+            query = query.Where(t => t.ExecutionDate >= fromDate.Value);
+        }
+
+        if (toDate.HasValue)
+        {
+            query = query.Where(t => t.ExecutionDate <= toDate.Value);
+        }
+
+        var count = await query.CountAsync(ct);
+
+        var items = await query
+            .OrderByDescending(t => t.CompletedAt)
+            .ThenByDescending(t => t.Id)
+            .Skip((int)offset)
+            .Take(pageSize)
+            .Select(t => new ExecutedCareTaskDto(
+                t.Id,
+                t.TaskType,
+                t.Status,
+                t.ExecutionMethod,
+                t.TargetScope,
+                t.ExecutionDate,
+                t.CompletedAt,
+                t.VerifiedAt,
+                t.CropSeasonId,
+                t.CropSeason != null ? t.CropSeason.SeasonName : null,
+                t.TargetZone != null ? t.TargetZone.Id
+                    : t.TargetRow != null ? t.TargetRow.ZoneId
+                    : t.TargetPlant!.PlantPosition!.PlantingRow!.ZoneId,
+                t.TargetZone != null ? t.TargetZone.ZoneCode
+                    : t.TargetRow != null ? t.TargetRow.Zone!.ZoneCode
+                    : t.TargetPlant!.PlantPosition!.PlantingRow!.Zone!.ZoneCode,
+                t.TargetZone != null ? t.TargetZone.ZoneName
+                    : t.TargetRow != null ? t.TargetRow.Zone!.ZoneName
+                    : t.TargetPlant!.PlantPosition!.PlantingRow!.Zone!.ZoneName,
+                t.TargetRow != null ? t.TargetRow.Id
+                    : t.TargetPlant != null ? t.TargetPlant.PlantPosition!.PlantingRowId : (Guid?)null,
+                t.TargetRow != null ? t.TargetRow.RowCode
+                    : t.TargetPlant != null ? t.TargetPlant.PlantPosition!.PlantingRow!.RowCode : null,
+                t.TargetRow != null ? t.TargetRow.RowName
+                    : t.TargetPlant != null ? t.TargetPlant.PlantPosition!.PlantingRow!.RowName : null,
+                t.TargetPlantId,
+                t.TargetPlant != null ? t.TargetPlant.PlantPosition!.PositionCode : (int?)null,
+                t.TargetScope == CareTaskTargetScope.SpecificPlants ? t.TargetPlants.Count() : (int?)null,
+                t.AssignedWorkers.Count(),
+                t.TotalLaborCost))
+            .ToListAsync(ct);
+
+        return new PaginatedList<ExecutedCareTaskDto>(items, count, pageNumber, pageSize);
+    }
 }

@@ -1,6 +1,6 @@
 # SPEC — Kho Vật Tư & Quản Lý Chi Phí Vận Hành (Inventory & Operational Expenses - feat-inventory-costing)
 
-> Version: 1.8.0 (APPROVED) | Owner: Backend Team | Ngày: 2026-11-11 (§17 — API danh sách công việc đã thực hiện, YC-FE-01 cho UC-074)
+> Version: 1.9.0 (APPROVED) | Owner: Backend Team | Ngày: 2026-11-11 (§18 — API ghi và xem chi phí vận hành trực tiếp, UC-075)
 > Status: APPROVED — Đặc tả kỹ thuật chính thức cho phân hệ Kho vật tư và Chi phí vận hành trực tiếp (Đợt 3 / Batch 3) đã được Navigator và Người dùng phê duyệt nghiệm thu (`BE-domain-batch3-decision-sync-acceptance-2026-10-23.md`).
 
 ## Lịch sử sửa đổi
@@ -16,10 +16,11 @@
 | 1.6.0 | 2026-11-10 | Claude (soạn SPEC/review), Gemini (triển khai/test) | Người dùng chốt D1–D10 của plan `2026-11-10-uc073-inventory-status-movement-history` bằng phản hồi "làm đi" ngày 2026-11-10. Bổ sung **Mục 15**: API chỉ đọc xem lịch sử biến động kho của một mặt hàng theo khoảng ngày (giờ Việt Nam), phân trang; tình trạng kho dùng lại hai GET của UC-068 (không đổi contract). Hai enum `MovementType`, `ToolStatus` trở thành enum công khai trên DTO đọc. Không đổi Domain, persistence, lệnh ghi hay contract cũ. Cập nhật trước code; chưa nghiệm thu implementation. |
 | 1.7.0 | 2026-11-11 | Claude (soạn SPEC/review), Gemini (triển khai/test) | Người dùng chốt D1–D11 của plan `2026-11-10-uc074-task-labor-cost` bằng phản hồi "chot" ngày 2026-11-11. Bổ sung **Mục 16**: API xem và ghi/sửa tổng chi phí nhân công của một CareTask đã thực hiện (endpoint CareTask đầu tiên). **Đổi Domain/Persistence:** thêm method `CareTask.RecordLaborCost`, cột `CareTasks.LaborCostNote nvarchar(500) NULL` (migration mới, chỉ thêm cột) và `ICareTaskRepository.GetForUpdateAsync`; ngoại lệ tường minh cho quy tắc "Verified là bất biến" của `feat-care-task` §3. Không đổi `Verify`, các truy vấn tổng hợp hay contract cũ. Cập nhật trước code; chưa nghiệm thu implementation. |
 | 1.8.0 | 2026-11-11 | Claude (soạn SPEC/review), Gemini (triển khai/test) | Người dùng chốt D0–D10 của plan `2026-11-11-ycfe01-executed-care-tasks` ngày 2026-11-11 ("tôi chốt các đề xuất bên trên của bạn"), cùng 3 lựa chọn khi merge `develop` (PR #45 CareTask Management API): giữ nguyên path UC-074, giữ endpoint riêng, giữ cả hai cặp mã validation trùng nghĩa. Bổ sung **Mục 17**: endpoint chỉ đọc liệt kê CareTask đã thực hiện (`Completed`/`Verified`) của một vườn kèm trạng thái chi phí nhân công — lối vào màn ghi chi phí của UC-074 (yêu cầu FE YC-FE-01). §16.1 bỏ "danh sách task" khỏi ngoài phạm vi. Không đổi Domain, persistence, lệnh ghi hay contract cũ. Cập nhật trước code; chưa nghiệm thu implementation. |
+| 1.9.0 | 2026-11-11 | Claude (soạn SPEC/review), Gemini (triển khai/test) | Người dùng chốt D0–D14 của plan `2026-11-11-uc075-operational-expense` bằng phản hồi "chốt" ngày 2026-11-11. Bổ sung **Mục 18**: API ghi chi phí vận hành trực tiếp (UC-075) và hai GET chỉ đọc (danh sách, chi tiết); tối đa một liên kết Task/Zone/Crop Season; liên kết sai vườn hoặc không tồn tại → 404 theo từng đích; task `Cancelled` → 409. **Đổi Domain:** 6 lỗi tạo tại chỗ trong `OperationalExpense.Create()` chuyển vào catalog `OperationalExpenseErrors` (giữ nguyên chuỗi mã), thêm `OperationalExpense.RelatedCareTaskCancelled`. Ghi chú ⛔ tại các điều khoản "Đợt 3 chỉ cho liên kết mùa vụ/công việc = null" đã lỗi thời (§2, §3, §5, §7). `ExpenseCategory` thành enum công khai. Không migration, không package, không đổi contract cũ. Cập nhật trước code; chưa nghiệm thu implementation. |
 
 ---
 
-> ℹ️ **Phạm vi tài liệu:** Đây là bản đặc tả kỹ thuật cấp phân hệ (SPEC) chính thức cho phạm vi **Domain & Persistence** của 3 thực thể: `InventoryItem` (Aggregate Root), `InventoryMovement` (Child Entity) và `OperationalExpense` (Aggregate Root). Các phần về API Endpoints, MediatR CQRS, DTOs, Mapping và điều phối quy trình công việc ngoài vườn (Task Orchestration / CareTasks) được hoãn (deferred) cho các feature spec độc lập tiếp theo, ngoại trừ phạm vi API/CQRS đã được duyệt tại §10–17. Các quyết định kỹ thuật Q4 (thuật toán WAC prospective) và Q5 (phân tầng Amount, loại bỏ ExpenseDate <= today) đã được Người dùng và Navigator phê duyệt chính thức ngày 2026-10-23.
+> ℹ️ **Phạm vi tài liệu:** Đây là bản đặc tả kỹ thuật cấp phân hệ (SPEC) chính thức cho phạm vi **Domain & Persistence** của 3 thực thể: `InventoryItem` (Aggregate Root), `InventoryMovement` (Child Entity) và `OperationalExpense` (Aggregate Root). Các phần về API Endpoints, MediatR CQRS, DTOs, Mapping và điều phối quy trình công việc ngoài vườn (Task Orchestration / CareTasks) được hoãn (deferred) cho các feature spec độc lập tiếp theo, ngoại trừ phạm vi API/CQRS đã được duyệt tại §10–18. Các quyết định kỹ thuật Q4 (thuật toán WAC prospective) và Q5 (phân tầng Amount, loại bỏ ExpenseDate <= today) đã được Người dùng và Navigator phê duyệt chính thức ngày 2026-10-23.
 
 ---
 
@@ -77,6 +78,7 @@
   - Khóa ngoại `RelatedZoneId` trỏ `Zones(Id)` với `DeleteBehavior.SetNull` (Zones đã nghiệm thu ở Đợt 2).
   - Các cột `RelatedCropSeasonId` và `RelatedCareTaskId` được tạo dưới dạng Guid nullable, có index, nhưng chưa tạo foreign key constraint vật lý trên SQL Server trong Đợt 3 (do bảng đích thuộc Đợt 4 và 5).
   - Áp dụng chính sách chặn ID mồ côi (Orphan Prevention Policy) tại Domain: Chỉ cho phép khởi tạo chi phí trong Đợt 3 với `RelatedCropSeasonId = null` và `RelatedCareTaskId = null`; từ chối fail-closed nếu nhận Guid non-null (`OperationalExpenseErrors.DeferredTargetNotSupported`).
+    > ⛔ **Đã được thay thế bởi §18 (v1.9.0, UC-075)** — FK `RelatedCropSeasonId`/`RelatedCareTaskId` đã kích hoạt (`ON DELETE SET NULL`; feat-care-task R4 và Đợt 4); `Create()` nhận cả hai liên kết kèm kiểm cùng vườn. Mã `DeferredTargetNotSupported` giữ trong catalog nhưng không còn được trả về.
 - THE hệ thống SHALL giao trách nhiệm xác thực tính cùng vườn (`zone.MemberOrchardId == expense.MemberOrchardId`) cho tầng Application / Domain Service trước khi lưu (`GBR-04`, `UC-075 step 4.3`).
 
 ### Theo sự kiện (Event-driven)
@@ -114,6 +116,7 @@
   - Bắt buộc số tiền chi phí `Amount > 0` ở tầng Domain validation (`UC-075:950 alt 4.2`; Q5 đã chốt, không áp dụng ràng buộc `ExpenseDate <= today`).
   - Yêu cầu phân loại chi phí `Category` không rỗng và thuộc danh mục hợp lệ (`'Transport'`, `'ExternalService'`, `'EquipmentRental'`, `'Other'`).
   - Yêu cầu `RelatedCropSeasonId = null` và `RelatedCareTaskId = null` trong phạm vi Đợt 3 theo chính sách chặn ID mồ côi (Q1).
+    > ⛔ **Đã được thay thế bởi §18 (v1.9.0, UC-075)** — liên kết hợp lệ và kiểm cùng vườn theo §18.4.
 
 ### Theo trạng thái (State-driven)
 
@@ -132,6 +135,7 @@
 - WHERE ghi nhận chi phí có số tiền không dương (`Amount <= 0`), THE hệ thống SHALL từ chối ở tầng Domain validation với mã lỗi nghiệp vụ tương ứng (`UC-075:950 alt 4.2`; Q5 đã chốt theo quyết định người dùng 2026-10-23).
 - WHERE ghi nhận chi phí có phân loại `Category` rỗng, THE hệ thống SHALL từ chối thao tác.
 - WHERE ghi nhận chi phí truyền `RelatedCropSeasonId` hoặc `RelatedCareTaskId` mang giá trị Guid non-null trong Đợt 3, THE hệ thống SHALL từ chối fail-closed với mã lỗi nghiệp vụ `OperationalExpenseErrors.DeferredTargetNotSupported`.
+  > ⛔ **Đã được thay thế bởi §18 (v1.9.0, UC-075)** — xem §18.4.
 - WHERE ghi nhận chi phí có `RelatedZoneId` không thuộc cùng `MemberOrchardId` của chi phí, THE hệ thống SHALL bị từ chối ở tầng Application / Domain Service (`GBR-04`, `UC-075 step 4.3`).
 - WHERE có thao tác xóa Vườn thành viên (`MemberOrchard`) hoặc Đơn vị tính (`Unit`) mà đang có vật tư hoặc chi phí tham chiếu, THE hệ thống SHALL từ chối thao tác xóa do ràng buộc `DeleteBehavior.Restrict` trên SQL Server.
 
@@ -174,6 +178,8 @@
 [CropSeason] (0..1) ──────────< SET NULL (Hoãn Batch 4) >── [OperationalExpense]
 [CareTask] (0..1) ────────────< SET NULL (Hoãn Batch 5) >── [OperationalExpense]
 ```
+
+> ⛔ **Đã được thay thế bởi §18 (v1.9.0, UC-075)** — hai quan hệ CropSeason/CareTask → OperationalExpense đã có FK vật lý `ON DELETE SET NULL`, không còn "hoãn".
 
 ### 5.1. Bảng `InventoryItems` (Vật tư và Dụng cụ tồn kho)
 - `Id`: `uniqueidentifier`, PK, NOT NULL
@@ -314,6 +320,7 @@
 - [ ] `OperationalExpense_Create_RejectNonPositiveAmount`: Báo lỗi nghiệp vụ khi khởi tạo chi phí với `Amount <= 0` (tầng Domain validation bắt buộc `Amount > 0` per UC-075:950 alt 4.2; Q5 đã duyệt).
 - [ ] `OperationalExpense_Create_RejectEmptyCategory`: Báo lỗi khi `Category` rỗng hoặc khoảng trắng.
 - [ ] `OperationalExpense_Create_RejectNonNullableDeferredFksInPhase3`: Báo lỗi `OperationalExpenseErrors.DeferredTargetNotSupported` khi truyền `RelatedCropSeasonId` hoặc `RelatedCareTaskId` khác null trong Đợt 3.
+  > ⛔ **Đã được thay thế bởi §18 (v1.9.0, UC-075)** — tiêu chí này không còn áp dụng; kiểm chứng liên kết theo §18.8.
 
 ### 7.2. Kiểm thử Kiểm trúc & Metadata Ngoại tuyến (`HQSCare.ArchitectureTests`)
 
@@ -338,7 +345,7 @@
 ## 8. Ngoài phạm vi (Out of Scope)
 
 > **Cập nhật 2026-11-09 (v1.2.0):** API/CQRS của **UC-068 Manage Orchard Inventory Items** và **UC-069 Record Material Stock Receipt** đã triển khai — xem **Mục 10–11**. Hai gạch đầu dòng
-> "KHÔNG xây dựng API Endpoints" và "KHÔNG tạo MediatR Commands/Queries, DTOs" dưới đây **vẫn áp dụng cho UC-075…UC-077** (UC-070 mở ở Mục 12 v1.3.0, UC-071 mở ở Mục 13 v1.4.0, UC-072 mở ở Mục 14 v1.5.0, UC-073 mở ở Mục 15 v1.6.0, UC-074 mở ở Mục 16 v1.7.0). Các mục API là phần mở rộng được duyệt sau phạm vi Domain/Persistence ban đầu.
+> "KHÔNG xây dựng API Endpoints" và "KHÔNG tạo MediatR Commands/Queries, DTOs" dưới đây **vẫn áp dụng cho UC-076…UC-077** (UC-070 mở ở Mục 12 v1.3.0, UC-071 mở ở Mục 13 v1.4.0, UC-072 mở ở Mục 14 v1.5.0, UC-073 mở ở Mục 15 v1.6.0, UC-074 mở ở Mục 16 v1.7.0, UC-075 mở ở Mục 18 v1.9.0 — sửa/xoá chi phí vẫn ngoài phạm vi). Các mục API là phần mở rộng được duyệt sau phạm vi Domain/Persistence ban đầu.
 
 - **KHÔNG xây dựng API Endpoints / REST Routes** (`/api/inventory`, `/api/expenses`) trong Đợt 3 — Lý do: Phạm vi Đợt 3 chỉ tập trung vào Domain & Persistence schema; API/CQRS sẽ được mở qua feature SPEC độc lập tiếp theo.
 - **KHÔNG tạo MediatR Commands/Queries, DTOs hay AutoMapper profiles** cho các use case `UC-068` đến `UC-077` — Lý do: Tách biệt ranh giới theo kế hoạch phân kỳ của dự án.
@@ -838,6 +845,71 @@ Route `executed` cùng tiền tố với hai endpoint §16 (`/api/orchards/{orch
 ### 17.5 Tiêu chí kiểm chứng
 
 Ma trận IT-YCFE01-01…18 của plan là tiêu chí đi kèm: mặc định chỉ `Completed`+`Verified`; lọc từng trạng thái; lọc chi phí phân biệt `null` và `0`; khoảng ngày tính cả hai đầu và khoảng mở; thứ tự và khoá phụ; phân trang 21 task ổn định, `metadata` đúng; field đối tượng đúng cho 4 kiểu target; số nhân công, mùa vụ, không có dữ liệu cá nhân nhân công; vườn chưa có task; không lẫn task vườn khác; không đổi dữ liệu; validation trạng thái/khoảng ngày/phân trang/binding; 401/403/404 không lộ tồn tại; oracle OpenAPI chỉ thêm 1 operation. Unit test: handler (404 trước khi truy vấn, actor từ `ICurrentUser`, truyền nguyên tham số và cancellation), validator (mọi rule có mã). Build 0 warning; Architecture/contract chỉ bổ sung, giữ assertion cũ.
+
+---
+
+## 18. Bổ sung tầng Application/API — UC-075 Record Direct Operational Expense (v1.9.0, 2026-11-11)
+
+> Người dùng chốt D0–D14 của plan `.sdd/plans/2026-11-11-uc075-operational-expense.md` bằng phản hồi "chốt" ngày 2026-11-11. Claude soạn mục này trước khi Gemini code; APPROVED là thiết kế đã duyệt, không là nghiệm thu implementation. Nguồn: SRS UC 1.75 (luồng chính, Alt bước 4.1–4.3, postcondition), màn hình 3.37, GBR-04/101/102; SDS §10.12 Figure 4.97. Mục này **thay thế** các điều khoản §2 (dòng "chính sách chặn ID mồ côi"), §3 (Event + Unwanted về `DeferredTargetNotSupported`), sơ đồ §5 ("Hoãn Batch 4/5") và tiêu chí §7 `…RejectNonNullableDeferredFksInPhase3` — các dòng cũ giữ nguyên kèm ghi chú ⛔.
+
+### 18.1 Actor, quyền và phạm vi
+
+- THE API SHALL yêu cầu JWT và role `OrchardOwner`; actor SHALL lấy duy nhất từ `ICurrentUser`; request SHALL không chứa định danh người dùng. Anonymous → 401, role khác (kể cả `CooperativeRepresentative`, GBR-102) → 403.
+- THE handler SHALL kiểm vườn trước mọi thao tác khác: vườn không tồn tại hoặc `OwnerId != currentUser.Id` → 404 `MemberOrchard.NotFound` (không phân biệt hai trường hợp, không ghi gì).
+- Trong phạm vi: ghi một khoản chi phí (POST), xem danh sách và chi tiết chi phí của vườn (2 GET chỉ đọc). Ngoài phạm vi: sửa/xoá chi phí, đính kèm hoá đơn, lọc theo đích liên kết, tổng hợp chi phí (UC-076), sổ kế toán (GBR-101), FE.
+
+### 18.2 Hợp đồng API
+
+| Method + route | operationId | Thành công |
+| --- | --- | --- |
+| `POST /api/orchards/{orchardId}/operational-expenses` | `OperationalExpenses_Create` | 201 + `Location: /api/orchards/{orchardId}/operational-expenses/{id}` + `CreateOperationalExpenseResponseDto { id }` |
+| `GET /api/orchards/{orchardId}/operational-expenses` | `OperationalExpenses_GetList` | 200 `PaginatedList<OperationalExpenseDto>` (`items` + `metadata`) |
+| `GET /api/orchards/{orchardId}/operational-expenses/{expenseId}` | `OperationalExpenses_GetById` | 200 `OperationalExpenseDto` |
+
+Body POST `CreateOperationalExpenseRequest`: `expenseDate` (`yyyy-MM-dd`), `amount` (number), `category` (`ExpenseCategory`), `note` (string, tuỳ chọn), `relatedCareTaskId`, `relatedZoneId`, `relatedCropSeasonId` (uuid, tuỳ chọn). Không có `rowVersion` (tạo mới).
+
+Query GET danh sách: `fromDate`, `toDate` (tuỳ chọn, `yyyy-MM-dd`, so trực tiếp trên `expenseDate`, tính cả hai đầu, trong `2000-01-01 … 2100-12-31`, `toDate ≥ fromDate` khi có cả hai); `category` (tuỳ chọn, `ExpenseCategory`); `pageNumber` (mặc định 1, `≥ 1`, offset không vượt `int.MaxValue`); `pageSize` (mặc định 20, `1 … 100`). Thứ tự: `expenseDate` giảm dần, rồi `id` giảm dần làm khoá phụ. Lọc, sắp xếp, phân trang và projection tại database (ADR-001b).
+
+`OperationalExpenseDto` (13 field): `id`, `expenseDate`, `amount`, `category`, `note` (nullable), `relatedCareTaskId`, `relatedCareTaskType` (`CareTaskType`, nullable), `relatedCareTaskExecutionDate` (nullable), `relatedZoneId`, `relatedZoneName` (nullable), `relatedCropSeasonId`, `relatedCropSeasonName` (nullable), `rowVersion` (base64). Chi phí của vườn khác hoặc không tồn tại → 404 `OperationalExpense.NotFound`.
+
+`ExpenseCategory` (enum công khai mới, chuỗi): `Transport`, `ExternalService`, `EquipmentRental`, `Other`. **Lệch SRS:** màn hình 3.37 ghi Expense Category là "Text box"; giữ enum 4 giá trị đã duyệt ở §5.3 (UC-076 cần tập phân loại cố định), chi tiết tự do để ở `note`.
+
+### 18.3 Quy tắc trường (POST)
+
+- `expenseDate` bắt buộc; **không** chặn ngày tương lai (Q5), không đặt cận dưới.
+- `amount` bắt buộc; `> 0`, `≤ 9999999999999999.99` (trần `decimal(18,2)`), tối đa 2 chữ số thập phân; THE hệ thống SHALL không làm tròn (ADR-019, như §12/§16). Domain giữ `OperationalExpense.InvalidAmount` làm hàng rào.
+- `category` bắt buộc; số không thuộc enum → `OperationalExpense.Category.InvalidValue`; chuỗi không phải tên enum → model binding `Common.InvalidInputType`.
+- `note` tuỳ chọn, tối đa 500 ký tự sau khi trim; rỗng hoặc toàn khoảng trắng lưu `null`.
+- Id liên kết gửi `00000000-0000-0000-0000-000000000000` → `…RelatedCareTaskId.InvalidValue` / `…RelatedZoneId.InvalidValue` / `…RelatedCropSeasonId.InvalidValue`.
+
+### 18.4 Liên kết Task / Zone / Crop Season
+
+- THE request SHALL có **tối đa một** liên kết (Task **hoặc** Zone **hoặc** Crop Season, hoặc không liên kết) — SRS "Task, Zone or Crop Season". Hai liên kết trở lên → 400 `OperationalExpense.RelatedTarget.MultipleNotAllowed`. Lý do: một chi phí gắn cả Task và Crop Season khác mùa vụ của task bị các truy vấn tổng hợp đánh dấu `InconsistentAttribution` và làm tổng chi phí mùa vụ thành `null`.
+- WHERE liên kết không tồn tại hoặc thuộc vườn khác, THE hệ thống SHALL trả 404 với mã NotFound của đích — `CareTask.NotFound`, `Zone.NotFound`, `CropSeason.NotFound` — giống nhau cho hai trường hợp, không ghi gì. Thuộc vườn: Task theo `MemberOrchardId`; Zone theo `MemberOrchardId`; Crop Season theo `MemberOrchardId` của Zone chứa mùa vụ (handler nạp Zone của mùa vụ).
+- WHERE task liên kết ở trạng thái `Cancelled`, THE hệ thống SHALL trả 409 `OperationalExpense.RelatedCareTaskCancelled` (kiểm trong `OperationalExpense.Create()`). Các trạng thái khác (`Scheduled`, `InProgress`, `Completed`, `Verified`) đều được — chi phí có thể phát sinh trước khi làm.
+- Crop Season `Active` và `Closed` đều được liên kết (chứng từ về sau khi đóng mùa). Zone không có trạng thái chặn.
+- Các lỗi kiểm cùng vườn còn lại trong `Create()` (`CrossOrchardCareTask`, `CrossOrchardZone`, `CropSeason.CrossOrchardExpense`, `…Required`, `…Mismatch`, `CropSeasonOrchardUnverifiable`) là hàng rào phòng thủ của Domain; qua API không tới được vì handler đã trả 404 trước.
+
+### 18.5 Ghi và audit
+
+- WHEN hợp lệ, THE handler SHALL gọi `OperationalExpense.Create(...)` (truyền entity liên kết đã nạp), thêm vào repository và một `ChangeHistory` (`EntityType = "OperationalExpense"`, `Action = "Create"`, `ChangedFields` = 7 trường, `OldValues = null`, `NewValues` = JSON 7 trường, `ChangedBy = currentUser.Id`, `ActorType = User`, `ChangedAt` từ `TimeProvider`, `ClientIp` qua `IClientIpProvider` ở cột riêng — ADR-021/022). Handler không gọi `SaveChanges`; UoW lưu cả hai trong một transaction. Lỗi trước commit SHALL không để lại chi phí lẫn audit.
+- Không migration, không index mới, không package.
+
+### 18.6 Lỗi công khai
+
+- 400 `Common.ValidationFailed` — mã validation mới (`src/Application/Common/Validation/OperationalExpenseValidationCodes.cs`): `OperationalExpense.OrchardId.Required`, `.Id.Required`, `.ExpenseDate.Required`, `.Amount.Required`, `.Amount.OutOfRange`, `.Category.Required`, `.Category.InvalidValue`, `.Note.TooLong`, `.RelatedCareTaskId.InvalidValue`, `.RelatedZoneId.InvalidValue`, `.RelatedCropSeasonId.InvalidValue`, `.RelatedTarget.MultipleNotAllowed`, `.FromDate.OutOfRange`, `.ToDate.OutOfRange`, `.ToDate.BeforeFromDate`; dùng lại `Common.PageNumber.OutOfRange`, `Common.PageSize.OutOfRange`; binding `Common.InvalidInputType`, `Common.InvalidJsonFormat`.
+- 404: `MemberOrchard.NotFound`, `CareTask.NotFound`, `Zone.NotFound`, `CropSeason.NotFound`, `OperationalExpense.NotFound`. 409: `OperationalExpense.RelatedCareTaskCancelled` (mới). 401 `Auth.Unauthorized`; 403 `Auth.Forbidden`; 415 cho POST sai media type; 500 qua handler toàn cục.
+- Domain (ADR-017): 6 mã đang tạo tại chỗ trong `Create()` chuyển vào `OperationalExpenseErrors` giữ nguyên chuỗi mã và loại `Validation` — `OperationalExpense.RelatedZoneRequired`, `.ZoneMismatch`, `.CrossOrchardZone`, `.RelatedCropSeasonRequired`, `.CropSeasonMismatch`, `.CropSeasonOrchardUnverifiable`. Thứ tự kiểm trong `Create()` không đổi. `OperationalExpense.DeferredTargetNotSupported` giữ trong catalog, không còn được trả về.
+
+### 18.7 Postcondition "được tính vào tổng hợp chi phí (UC-076)"
+
+- Chưa có API tổng hợp UC-076; không mở API mới. Các truy vấn hiện có chỉ cộng chi phí quy được về một mùa vụ (`RelatedCropSeasonId`, hoặc `RelatedCareTask.CropSeasonId`): chi phí gắn Crop Season `Active` phản ánh ở `GET /api/dashboards/orchard-operational`; chi phí gắn Crop Season hoặc gắn Task có mùa vụ phản ánh ở `GET /api/dashboards/records/CropSeason/{seasonId}`.
+- Chi phí chỉ gắn Zone hoặc không gắn liên kết **chưa** phản ánh ở tổng hợp nào; chỉ xem được qua GET §18.2. Phản ánh theo Zone/Task/khoảng thời gian là việc của UC-076. Không sửa các truy vấn tổng hợp hiện có.
+
+### 18.8 Lệch SDS §10.12 (Figure 4.97) và tiêu chí kiểm chứng
+
+- Lệch SDS: route theo vườn thay `POST /api/costs/expenses` (`CostsController`); mã 404 tách theo từng đích thay một `OperationalExpenseErrors.LinkNotFound`; kiểm liên kết từng đích qua repository có sẵn thay `AreLinksInOrchardAsync`; **không** đính kèm hoá đơn (`AzureBlobFileStorage`/`Attachment "Bill"`) vì repo chưa có dịch vụ lưu file và SRS UC 1.75 không yêu cầu; thêm 2 GET không có trong SDS.
+- Ma trận IT-UC075-01…32 của plan là tiêu chí đi kèm: ghi không liên kết / từng loại liên kết (mùa vụ `Active` và `Closed`, task `Scheduled` và `Completed`) kiểm bằng DbContext mới; ghi chú trim/null; ngày tương lai và số 2 chữ số thập phân lưu đúng; postcondition qua hai truy vấn §18.7; GET chi tiết/danh sách (lọc, thứ tự, phân trang); validation từng mã và binding; liên kết thiếu/khác vườn → 404 cùng shape; task `Cancelled` → 409; 401/403/404 không lộ tồn tại; oracle OpenAPI chỉ thêm 3 operation; rollback khi lỗi trước commit; audit giờ server, actor JWT, IP cột riêng. Unit test: Domain (mã catalog, task Cancelled), validator (mọi rule có mã), handler (mỗi nhánh `Result.Failure`). Mutation RED cho kiểm chủ vườn, kiểm liên kết cùng vườn, kiểm số tiền.
 
 ---
 

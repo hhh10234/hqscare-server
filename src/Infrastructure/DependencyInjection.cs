@@ -9,6 +9,7 @@ using HQSCare.Application.Features.InputProducts;
 using HQSCare.Application.Features.InventoryItems;
 using HQSCare.Application.Features.MemberOrchards;
 using HQSCare.Application.Features.Notifications;
+using HQSCare.Application.Features.OperationalExpenses;
 using HQSCare.Application.Features.OrchardMap;
 using HQSCare.Application.Features.Orchards;
 using HQSCare.Application.Features.Orchards.Common;
@@ -122,6 +123,7 @@ public static class DependencyInjection
         services.AddScoped<ISpatialTransactionManager, SpatialTransactionManager>();
         services.AddScoped<IPublicationTransactionManager, PublicationTransactionManager>();
         services.AddScoped<IOperationalExpenseRepository, OperationalExpenseRepository>();
+        services.AddScoped<IOperationalExpenseQueries, OperationalExpenseQueries>();
         services.AddScoped<IVarietyLifecycleRepository, VarietyLifecycleRepository>();
         services.AddScoped<IVarietyLifecycleQueries, VarietyLifecycleQueries>();
         services.AddScoped<ICropSeasonRepository, CropSeasonRepository>();

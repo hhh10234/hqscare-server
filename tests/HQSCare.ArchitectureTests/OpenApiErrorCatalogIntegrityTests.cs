@@ -31,12 +31,12 @@ public class OpenApiErrorCatalogIntegrityTests
         Assert.Multiple(() =>
         {
             // Pinned baseline: 582 codes on develop; UC005-009 adds 7 domain and 11 validation codes; Issue 36 adds 2 domain and 29 validation codes;
-            // UC-067..074 add 15 domain and 55 validation codes (CareTask.Id.Required and CareTask.RowVersion.Required are shared with Issue 36). YC-FE-01 adds 2 validation codes.
+            // UC-067..074 add 15 domain and 55 validation codes (CareTask.Id.Required and CareTask.RowVersion.Required are shared with Issue 36). YC-FE-01 adds 2 validation codes. UC-075 adds 7 domain and 15 validation codes.
             // Only the four explicitly reviewed Domain G6 identities are outside this historical baseline.
             // Independent exact-set checks below keep additional or misplaced G6 codes visible.
-            Assert.That(catalog, Has.Count.EqualTo(701), "Historical error catalog must contain exactly 701 unique codes.");
-            Assert.That(domainCount, Is.EqualTo(357), "Domain layer must declare exactly 357 error codes.");
-            Assert.That(appCount, Is.EqualTo(334), "Application layer must declare exactly 334 validation codes.");
+            Assert.That(catalog, Has.Count.EqualTo(723), "Historical error catalog must contain exactly 723 unique codes.");
+            Assert.That(domainCount, Is.EqualTo(364), "Domain layer must declare exactly 364 error codes.");
+            Assert.That(appCount, Is.EqualTo(349), "Application layer must declare exactly 349 validation codes.");
             Assert.That(apiCount, Is.EqualTo(10), "Api layer must declare exactly 10 error codes.");
         });
     }
@@ -542,6 +542,62 @@ public class OpenApiErrorCatalogIntegrityTests
     }
 
     [Test]
+    public void ErrorCatalog_OperationalExpenseValidationCodes_MustBeRegisteredWithExpectedMetadata()
+    {
+        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
+
+        string[] expectedCodes =
+        [
+            OperationalExpenseValidationCodes.OrchardIdRequired,
+            OperationalExpenseValidationCodes.IdRequired,
+            OperationalExpenseValidationCodes.ExpenseDateRequired,
+            OperationalExpenseValidationCodes.AmountRequired,
+            OperationalExpenseValidationCodes.AmountOutOfRange,
+            OperationalExpenseValidationCodes.CategoryRequired,
+            OperationalExpenseValidationCodes.CategoryInvalidValue,
+            OperationalExpenseValidationCodes.NoteTooLong,
+            OperationalExpenseValidationCodes.RelatedCareTaskIdInvalidValue,
+            OperationalExpenseValidationCodes.RelatedZoneIdInvalidValue,
+            OperationalExpenseValidationCodes.RelatedCropSeasonIdInvalidValue,
+            OperationalExpenseValidationCodes.RelatedTargetMultipleNotAllowed,
+            OperationalExpenseValidationCodes.FromDateOutOfRange,
+            OperationalExpenseValidationCodes.ToDateOutOfRange,
+            OperationalExpenseValidationCodes.ToDateBeforeFromDate
+        ];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(OperationalExpenseValidationCodes.OrchardIdRequired, Is.EqualTo("OperationalExpense.OrchardId.Required"));
+            Assert.That(OperationalExpenseValidationCodes.IdRequired, Is.EqualTo("OperationalExpense.Id.Required"));
+            Assert.That(OperationalExpenseValidationCodes.ExpenseDateRequired, Is.EqualTo("OperationalExpense.ExpenseDate.Required"));
+            Assert.That(OperationalExpenseValidationCodes.AmountRequired, Is.EqualTo("OperationalExpense.Amount.Required"));
+            Assert.That(OperationalExpenseValidationCodes.AmountOutOfRange, Is.EqualTo("OperationalExpense.Amount.OutOfRange"));
+            Assert.That(OperationalExpenseValidationCodes.CategoryRequired, Is.EqualTo("OperationalExpense.Category.Required"));
+            Assert.That(OperationalExpenseValidationCodes.CategoryInvalidValue, Is.EqualTo("OperationalExpense.Category.InvalidValue"));
+            Assert.That(OperationalExpenseValidationCodes.NoteTooLong, Is.EqualTo("OperationalExpense.Note.TooLong"));
+            Assert.That(OperationalExpenseValidationCodes.RelatedCareTaskIdInvalidValue, Is.EqualTo("OperationalExpense.RelatedCareTaskId.InvalidValue"));
+            Assert.That(OperationalExpenseValidationCodes.RelatedZoneIdInvalidValue, Is.EqualTo("OperationalExpense.RelatedZoneId.InvalidValue"));
+            Assert.That(OperationalExpenseValidationCodes.RelatedCropSeasonIdInvalidValue, Is.EqualTo("OperationalExpense.RelatedCropSeasonId.InvalidValue"));
+            Assert.That(OperationalExpenseValidationCodes.RelatedTargetMultipleNotAllowed, Is.EqualTo("OperationalExpense.RelatedTarget.MultipleNotAllowed"));
+            Assert.That(OperationalExpenseValidationCodes.FromDateOutOfRange, Is.EqualTo("OperationalExpense.FromDate.OutOfRange"));
+            Assert.That(OperationalExpenseValidationCodes.ToDateOutOfRange, Is.EqualTo("OperationalExpense.ToDate.OutOfRange"));
+            Assert.That(OperationalExpenseValidationCodes.ToDateBeforeFromDate, Is.EqualTo("OperationalExpense.ToDate.BeforeFromDate"));
+
+            foreach (var code in expectedCodes)
+            {
+                Assert.That(catalog.ContainsKey(code), Is.True, $"Error catalog must contain validation code '{code}'.");
+                var entry = catalog[code];
+                Assert.That(entry.Layer, Is.EqualTo("Application"));
+                Assert.That(entry.DefaultHttpStatus, Is.EqualTo(400));
+                Assert.That(entry.DefaultLocation, Is.EqualTo("validationErrorItem"));
+                Assert.That(entry.Description, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Conditions, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Distinctions, Is.Not.Null.And.Not.Empty);
+            }
+        });
+    }
+
+    [Test]
     public void ErrorCatalog_Batch4VarietyLifecycleAndCropSeasonCodes_MustBeRegisteredWithExpectedMetadata()
     {
         var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
@@ -681,6 +737,45 @@ public class OpenApiErrorCatalogIntegrityTests
             foreach (var (code, expectedStatus) in expectedCodes)
             {
                 Assert.That(catalog.ContainsKey(code), Is.True, $"Error catalog must contain UC-074 code '{code}'.");
+                var entry = catalog[code];
+                Assert.That(entry.Layer, Is.EqualTo("Domain"));
+                Assert.That(entry.DefaultHttpStatus, Is.EqualTo(expectedStatus));
+                Assert.That(entry.Description, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Conditions, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Distinctions, Is.Not.Null.And.Not.Empty);
+            }
+        });
+    }
+
+    [Test]
+    public void ErrorCatalog_OperationalExpenseDomainCodes_MustBeRegisteredWithExpectedMetadata()
+    {
+        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
+
+        (string Code, int ExpectedStatus)[] expectedCodes =
+        [
+            ("OperationalExpense.RelatedZoneRequired", 400),
+            ("OperationalExpense.ZoneMismatch", 400),
+            ("OperationalExpense.CrossOrchardZone", 400),
+            ("OperationalExpense.RelatedCropSeasonRequired", 400),
+            ("OperationalExpense.CropSeasonMismatch", 400),
+            ("OperationalExpense.CropSeasonOrchardUnverifiable", 400),
+            ("OperationalExpense.RelatedCareTaskCancelled", 409)
+        ];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(OperationalExpenseErrors.RelatedZoneRequired.Code, Is.EqualTo("OperationalExpense.RelatedZoneRequired"));
+            Assert.That(OperationalExpenseErrors.ZoneMismatch.Code, Is.EqualTo("OperationalExpense.ZoneMismatch"));
+            Assert.That(OperationalExpenseErrors.CrossOrchardZone.Code, Is.EqualTo("OperationalExpense.CrossOrchardZone"));
+            Assert.That(OperationalExpenseErrors.RelatedCropSeasonRequired.Code, Is.EqualTo("OperationalExpense.RelatedCropSeasonRequired"));
+            Assert.That(OperationalExpenseErrors.CropSeasonMismatch.Code, Is.EqualTo("OperationalExpense.CropSeasonMismatch"));
+            Assert.That(OperationalExpenseErrors.CropSeasonOrchardUnverifiable.Code, Is.EqualTo("OperationalExpense.CropSeasonOrchardUnverifiable"));
+            Assert.That(OperationalExpenseErrors.RelatedCareTaskCancelled.Code, Is.EqualTo("OperationalExpense.RelatedCareTaskCancelled"));
+
+            foreach (var (code, expectedStatus) in expectedCodes)
+            {
+                Assert.That(catalog.ContainsKey(code), Is.True, $"Error catalog must contain UC-075 code '{code}'.");
                 var entry = catalog[code];
                 Assert.That(entry.Layer, Is.EqualTo("Domain"));
                 Assert.That(entry.DefaultHttpStatus, Is.EqualTo(expectedStatus));

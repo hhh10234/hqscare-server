@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Text.Json;
 using HQSCare.Api.Controllers;
 using HQSCare.Api.Errors;
@@ -4621,6 +4621,127 @@ public class OpenApiErrorMappingIntegrityTests
                 ]
             }
         },
+        ["OperationalExpenses_GetList"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(OperationalExpensesController),
+            ActionMethodName = nameof(OperationalExpensesController.GetListAsync),
+            OperationId = "OperationalExpenses_GetList",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("OperationalExpense.OrchardId.Required", "validationErrorItem"),
+                    ("Common.PageNumber.OutOfRange", "validationErrorItem"),
+                    ("Common.PageSize.OutOfRange", "validationErrorItem"),
+                    ("OperationalExpense.FromDate.OutOfRange", "validationErrorItem"),
+                    ("OperationalExpense.ToDate.OutOfRange", "validationErrorItem"),
+                    ("OperationalExpense.ToDate.BeforeFromDate", "validationErrorItem"),
+                    ("OperationalExpense.Category.InvalidValue", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode")
+                ]
+            }
+        },
+        ["OperationalExpenses_GetById"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(OperationalExpensesController),
+            ActionMethodName = nameof(OperationalExpensesController.GetByIdAsync),
+            OperationId = "OperationalExpenses_GetById",
+            HasRequestBody = false,
+            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("OperationalExpense.OrchardId.Required", "validationErrorItem"),
+                    ("OperationalExpense.Id.Required", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode"),
+                    ("OperationalExpense.NotFound", "errorCode")
+                ]
+            }
+        },
+        ["OperationalExpenses_Create"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(OperationalExpensesController),
+            ActionMethodName = nameof(OperationalExpensesController.CreateAsync),
+            OperationId = "OperationalExpenses_Create",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("OperationalExpense.OrchardId.Required", "validationErrorItem"),
+                    ("OperationalExpense.ExpenseDate.Required", "validationErrorItem"),
+                    ("OperationalExpense.Amount.Required", "validationErrorItem"),
+                    ("OperationalExpense.Amount.OutOfRange", "validationErrorItem"),
+                    ("OperationalExpense.Category.Required", "validationErrorItem"),
+                    ("OperationalExpense.Category.InvalidValue", "validationErrorItem"),
+                    ("OperationalExpense.Note.TooLong", "validationErrorItem"),
+                    ("OperationalExpense.RelatedCareTaskId.InvalidValue", "validationErrorItem"),
+                    ("OperationalExpense.RelatedZoneId.InvalidValue", "validationErrorItem"),
+                    ("OperationalExpense.RelatedCropSeasonId.InvalidValue", "validationErrorItem"),
+                    ("OperationalExpense.RelatedTarget.MultipleNotAllowed", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode"),
+                    ("CareTask.NotFound", "errorCode"),
+                    ("Zone.NotFound", "errorCode"),
+                    ("CropSeason.NotFound", "errorCode")
+                ],
+                [409] =
+                [
+                    ("OperationalExpense.RelatedCareTaskCancelled", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ]
+            }
+        },
     };
 
     [Test]
@@ -4638,7 +4759,7 @@ public class OpenApiErrorMappingIntegrityTests
     {
         var registry = OpenApiErrorMappingRegistry.Instance;
 
-        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(112), "The reviewed oracle must contain exactly 112 operations.");
+        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(115), "The reviewed oracle must contain exactly 115 operations.");
         Assert.That(registry.Mappings, Has.Count.EqualTo(_authoritativeExpectedErrorMatrix.Count),
             "Registry operation count must match the reviewed oracle.");
 
@@ -4702,7 +4823,7 @@ public class OpenApiErrorMappingIntegrityTests
             .Where(x => x.Value.HasRequestBody)
             .ToList();
 
-        Assert.That(bodyOps, Has.Count.EqualTo(60), "Exactly 60 operations must have a request body.");
+        Assert.That(bodyOps, Has.Count.EqualTo(61), "Exactly 61 operations must have a request body.");
 
         foreach (var (opId, spec) in bodyOps)
         {

@@ -99,23 +99,28 @@ public sealed class OperationalExpense : BaseEntity
             {
                 return Result.Failure<OperationalExpense>(OperationalExpenseErrors.CrossOrchardCareTask);
             }
+
+            if (relatedCareTask.Status == CareTaskStatus.Cancelled)
+            {
+                return Result.Failure<OperationalExpense>(OperationalExpenseErrors.RelatedCareTaskCancelled);
+            }
         }
 
         if (relatedZoneId.HasValue)
         {
             if (relatedZone == null)
             {
-                return Result.Failure<OperationalExpense>(Error.Validation("OperationalExpense.RelatedZoneRequired", "Related zone entity is required to validate orchard ownership."));
+                return Result.Failure<OperationalExpense>(OperationalExpenseErrors.RelatedZoneRequired);
             }
 
             if (relatedZone.Id != relatedZoneId.Value)
             {
-                return Result.Failure<OperationalExpense>(Error.Validation("OperationalExpense.ZoneMismatch", "Related zone identifier does not match."));
+                return Result.Failure<OperationalExpense>(OperationalExpenseErrors.ZoneMismatch);
             }
 
             if (relatedZone.MemberOrchardId != memberOrchardId)
             {
-                return Result.Failure<OperationalExpense>(Error.Validation("OperationalExpense.CrossOrchardZone", "Related zone must belong to the same member orchard as the operational expense."));
+                return Result.Failure<OperationalExpense>(OperationalExpenseErrors.CrossOrchardZone);
             }
         }
 
@@ -123,18 +128,18 @@ public sealed class OperationalExpense : BaseEntity
         {
             if (relatedCropSeason == null)
             {
-                return Result.Failure<OperationalExpense>(Error.Validation("OperationalExpense.RelatedCropSeasonRequired", "Related crop season entity is required to validate orchard ownership."));
+                return Result.Failure<OperationalExpense>(OperationalExpenseErrors.RelatedCropSeasonRequired);
             }
 
             if (relatedCropSeason.Id != relatedCropSeasonId.Value)
             {
-                return Result.Failure<OperationalExpense>(Error.Validation("OperationalExpense.CropSeasonMismatch", "Related crop season identifier does not match."));
+                return Result.Failure<OperationalExpense>(OperationalExpenseErrors.CropSeasonMismatch);
             }
 
             var seasonOrchardId = relatedCropSeason.Zone?.MemberOrchardId ?? relatedCropSeason.BaselineLifecycle?.MemberOrchardId;
             if (!seasonOrchardId.HasValue)
             {
-                return Result.Failure<OperationalExpense>(Error.Validation("OperationalExpense.CropSeasonOrchardUnverifiable", "Related crop season must have its Zone or BaselineLifecycle loaded to verify orchard ownership."));
+                return Result.Failure<OperationalExpense>(OperationalExpenseErrors.CropSeasonOrchardUnverifiable);
             }
 
             if (seasonOrchardId.Value != memberOrchardId)

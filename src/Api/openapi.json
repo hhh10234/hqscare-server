@@ -13112,6 +13112,652 @@
         ]
       }
     },
+    "/api/orchards/{orchardId}/operational-expenses": {
+      "get": {
+        "tags": [
+          "OperationalExpenses"
+        ],
+        "operationId": "OperationalExpenses_GetList",
+        "parameters": [
+          {
+            "name": "orchardId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "fromDate",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "toDate",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/ExpenseCategory"
+            }
+          },
+          {
+            "name": "pageNumber",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedListOfOperationalExpenseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.PageNumber.OutOfRange` (location: `validationErrorItem`): Page number must be greater than or equal to 1 and offset must not overflow. Conditions: Query parameter pageNumber is less than 1 or causes integer overflow when calculating offset.\n- `Common.PageSize.OutOfRange` (location: `validationErrorItem`): Page size must be between 1 and 100. Conditions: Query parameter pageSize is less than 1 or greater than 100.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `OperationalExpense.Category.InvalidValue` (location: `validationErrorItem`): Expense category is invalid. Conditions: Expense category value is not a defined ExpenseCategory enum member.\n- `OperationalExpense.FromDate.OutOfRange` (location: `validationErrorItem`): From date filter is outside the supported range. Conditions: From date filter is earlier than 2000-01-01 or later than 2100-12-31.\n- `OperationalExpense.OrchardId.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The route orchard identifier is missing, null, or an empty GUID.\n- `OperationalExpense.ToDate.BeforeFromDate` (location: `validationErrorItem`): To date cannot be earlier than from date. Conditions: To date filter is earlier than from date filter when both dates are within the supported range.\n- `OperationalExpense.ToDate.OutOfRange` (location: `validationErrorItem`): To date filter is outside the supported range. Conditions: To date filter is earlier than 2000-01-01 or later than 2100-12-31.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.PageNumber.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Query parameter pageNumber is less than 1 or causes integer overflow when calculating offset."
+              },
+              {
+                "code": "Common.PageSize.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Query parameter pageSize is less than 1 or greater than 100."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "OperationalExpense.Category.InvalidValue",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Expense category value is not a defined ExpenseCategory enum member."
+              },
+              {
+                "code": "OperationalExpense.FromDate.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "From date filter is earlier than 2000-01-01 or later than 2100-12-31."
+              },
+              {
+                "code": "OperationalExpense.OrchardId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The route orchard identifier is missing, null, or an empty GUID."
+              },
+              {
+                "code": "OperationalExpense.ToDate.BeforeFromDate",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "To date filter is earlier than from date filter when both dates are within the supported range."
+              },
+              {
+                "code": "OperationalExpense.ToDate.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "To date filter is earlier than 2000-01-01 or later than 2100-12-31."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-query",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `MemberOrchard.NotFound` (location: `errorCode`): The member orchard was not found. Conditions: The member orchard was not found or does not belong to the authenticated owner.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "MemberOrchard.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The member orchard was not found or does not belong to the authenticated owner."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "OperationalExpenses"
+        ],
+        "operationId": "OperationalExpenses_Create",
+        "parameters": [
+          {
+            "name": "orchardId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateOperationalExpenseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateOperationalExpenseResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `OperationalExpense.Amount.OutOfRange` (location: `validationErrorItem`): Expense amount is out of range. Conditions: Expense amount is less than or equal to 0, exceeds 9999999999999999.99, or has more than two decimal places.\n- `OperationalExpense.Amount.Required` (location: `validationErrorItem`): Expense amount is required. Conditions: Expense amount is missing or null.\n- `OperationalExpense.Category.InvalidValue` (location: `validationErrorItem`): Expense category is invalid. Conditions: Expense category value is not a defined ExpenseCategory enum member.\n- `OperationalExpense.Category.Required` (location: `validationErrorItem`): Expense category is required. Conditions: Expense category is missing or null.\n- `OperationalExpense.ExpenseDate.Required` (location: `validationErrorItem`): Expense date is required. Conditions: Expense date is missing or null.\n- `OperationalExpense.Note.TooLong` (location: `validationErrorItem`): Expense note exceeds maximum length. Conditions: Expense note exceeds 500 characters after trimming.\n- `OperationalExpense.OrchardId.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The route orchard identifier is missing, null, or an empty GUID.\n- `OperationalExpense.RelatedCareTaskId.InvalidValue` (location: `validationErrorItem`): Related care task identifier is invalid. Conditions: Related care task identifier is provided as an empty GUID.\n- `OperationalExpense.RelatedCropSeasonId.InvalidValue` (location: `validationErrorItem`): Related crop season identifier is invalid. Conditions: Related crop season identifier is provided as an empty GUID.\n- `OperationalExpense.RelatedTarget.MultipleNotAllowed` (location: `validationErrorItem`): Multiple related targets are not allowed. Conditions: More than one related link (care task, zone, or crop season) is provided for the operational expense.\n- `OperationalExpense.RelatedZoneId.InvalidValue` (location: `validationErrorItem`): Related zone identifier is invalid. Conditions: Related zone identifier is provided as an empty GUID.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.InvalidJsonFormat",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body cannot be parsed as valid JSON."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "OperationalExpense.Amount.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Expense amount is less than or equal to 0, exceeds 9999999999999999.99, or has more than two decimal places."
+              },
+              {
+                "code": "OperationalExpense.Amount.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Expense amount is missing or null."
+              },
+              {
+                "code": "OperationalExpense.Category.InvalidValue",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Expense category value is not a defined ExpenseCategory enum member."
+              },
+              {
+                "code": "OperationalExpense.Category.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Expense category is missing or null."
+              },
+              {
+                "code": "OperationalExpense.ExpenseDate.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Expense date is missing or null."
+              },
+              {
+                "code": "OperationalExpense.Note.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Expense note exceeds 500 characters after trimming."
+              },
+              {
+                "code": "OperationalExpense.OrchardId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The route orchard identifier is missing, null, or an empty GUID."
+              },
+              {
+                "code": "OperationalExpense.RelatedCareTaskId.InvalidValue",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Related care task identifier is provided as an empty GUID."
+              },
+              {
+                "code": "OperationalExpense.RelatedCropSeasonId.InvalidValue",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Related crop season identifier is provided as an empty GUID."
+              },
+              {
+                "code": "OperationalExpense.RelatedTarget.MultipleNotAllowed",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "More than one related link (care task, zone, or crop season) is provided for the operational expense."
+              },
+              {
+                "code": "OperationalExpense.RelatedZoneId.InvalidValue",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Related zone identifier is provided as an empty GUID."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-body",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `CareTask.NotFound` (location: `errorCode`): The care task was not found. Conditions: The related care task was not found or does not belong to the orchard.\n- `CropSeason.NotFound` (location: `errorCode`): The crop season was not found. Conditions: The related crop season was not found or does not belong to the orchard.\n- `MemberOrchard.NotFound` (location: `errorCode`): The member orchard was not found. Conditions: The member orchard was not found or does not belong to the authenticated owner.\n- `Zone.NotFound` (location: `errorCode`): The zone was not found. Conditions: The related zone was not found or does not belong to the orchard.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "CareTask.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The related care task was not found or does not belong to the orchard."
+              },
+              {
+                "code": "CropSeason.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The related crop season was not found or does not belong to the orchard."
+              },
+              {
+                "code": "MemberOrchard.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The member orchard was not found or does not belong to the authenticated owner."
+              },
+              {
+                "code": "Zone.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The related zone was not found or does not belong to the orchard."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `OperationalExpense.RelatedCareTaskCancelled` (location: `errorCode`): Operational expense cannot be linked to a cancelled care task. Conditions: The related care task is cancelled.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "OperationalExpense.RelatedCareTaskCancelled",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The related care task is cancelled."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "415": {
+            "description": "Unsupported Media Type. Request body content type not supported.\n\n**Possible Error Codes:**\n- `Common.UnsupportedMediaType` (location: `errorCode`): Request Content-Type is not supported by the endpoint. Conditions: Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.UnsupportedMediaType",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-content-negotiation"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/orchards/{orchardId}/operational-expenses/{expenseId}": {
+      "get": {
+        "tags": [
+          "OperationalExpenses"
+        ],
+        "operationId": "OperationalExpenses_GetById",
+        "parameters": [
+          {
+            "name": "orchardId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "expenseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationalExpenseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `OperationalExpense.Id.Required` (location: `validationErrorItem`): Operational expense identifier is required. Conditions: The operational expense identifier is missing, null, or an empty GUID.\n- `OperationalExpense.OrchardId.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The route orchard identifier is missing, null, or an empty GUID.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "OperationalExpense.Id.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The operational expense identifier is missing, null, or an empty GUID."
+              },
+              {
+                "code": "OperationalExpense.OrchardId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The route orchard identifier is missing, null, or an empty GUID."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `MemberOrchard.NotFound` (location: `errorCode`): The member orchard was not found. Conditions: The member orchard was not found or does not belong to the authenticated owner.\n- `OperationalExpense.NotFound` (location: `errorCode`): The operational expense was not found. Conditions: The operational expense was not found or does not belong to the orchard.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "MemberOrchard.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The member orchard was not found or does not belong to the authenticated owner."
+              },
+              {
+                "code": "OperationalExpense.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The operational expense was not found or does not belong to the orchard."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/orchardmap": {
       "get": {
         "tags": [
@@ -25387,6 +26033,83 @@
           }
         }
       },
+      "CreateOperationalExpenseRequest": {
+        "required": [
+          "expenseDate",
+          "amount",
+          "category",
+          "note",
+          "relatedCareTaskId",
+          "relatedZoneId",
+          "relatedCropSeasonId"
+        ],
+        "type": "object",
+        "properties": {
+          "expenseDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "amount": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "category": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ExpenseCategory"
+              }
+            ]
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "relatedCareTaskId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "relatedZoneId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "relatedCropSeasonId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "CreateOperationalExpenseResponseDto": {
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
       "CreateOrchardOwnerCommand": {
         "required": [
           "orchardId",
@@ -26389,6 +27112,14 @@
             "format": "date"
           }
         }
+      },
+      "ExpenseCategory": {
+        "enum": [
+          "Transport",
+          "ExternalService",
+          "EquipmentRental",
+          "Other"
+        ]
       },
       "FarPlantPositionDto": {
         "required": [
@@ -27499,6 +28230,101 @@
           }
         }
       },
+      "OperationalExpenseDto": {
+        "required": [
+          "id",
+          "expenseDate",
+          "amount",
+          "category",
+          "note",
+          "relatedCareTaskId",
+          "relatedCareTaskType",
+          "relatedCareTaskExecutionDate",
+          "relatedZoneId",
+          "relatedZoneName",
+          "relatedCropSeasonId",
+          "relatedCropSeasonName",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expenseDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          },
+          "category": {
+            "$ref": "#/components/schemas/ExpenseCategory"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "relatedCareTaskId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "relatedCareTaskType": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CareTaskType"
+              }
+            ]
+          },
+          "relatedCareTaskExecutionDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "relatedZoneId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "relatedZoneName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "relatedCropSeasonId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "relatedCropSeasonName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
       "OrchardExpectedCareSummaryDto": {
         "required": [
           "id",
@@ -28226,6 +29052,24 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/NotificationDto"
+            }
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/PaginationMetadata"
+          }
+        }
+      },
+      "PaginatedListOfOperationalExpenseDto": {
+        "required": [
+          "items",
+          "metadata"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperationalExpenseDto"
             }
           },
           "metadata": {
@@ -31885,6 +32729,9 @@
       "name": "Notifications"
     },
     {
+      "name": "OperationalExpenses"
+    },
+    {
       "name": "OrchardMap"
     },
     {
@@ -33660,6 +34507,69 @@
         "description": "Operational expense cannot be linked to a care task belonging to a different orchard.",
         "conditions": "The linked CareTask belongs to a MemberOrchardId different from the operational expense's MemberOrchardId.",
         "distinctions": "Enforces GBR-73 and GBR-100 same-orchard invariant between operational expenses and care tasks."
+      },
+      "OperationalExpense.RelatedZoneRequired": {
+        "code": "OperationalExpense.RelatedZoneRequired",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Related zone entity is required when RelatedZoneId is specified.",
+        "conditions": "Attempting to create an operational expense with a non-null RelatedZoneId without providing the Zone entity.",
+        "distinctions": "Domain guard: the API handler loads the zone first and returns Zone.NotFound when it is missing."
+      },
+      "OperationalExpense.ZoneMismatch": {
+        "code": "OperationalExpense.ZoneMismatch",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "RelatedZone entity ID does not match RelatedZoneId.",
+        "conditions": "The provided Zone entity has an Id that differs from RelatedZoneId.",
+        "distinctions": "Prevents entity-identifier mismatch when verifying zone ownership."
+      },
+      "OperationalExpense.CrossOrchardZone": {
+        "code": "OperationalExpense.CrossOrchardZone",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Operational expense cannot be linked to a zone belonging to a different orchard.",
+        "conditions": "The linked Zone belongs to a MemberOrchardId different from the operational expense's MemberOrchardId.",
+        "distinctions": "Domain guard for GBR-04; the API handler returns Zone.NotFound for a zone of another orchard."
+      },
+      "OperationalExpense.RelatedCropSeasonRequired": {
+        "code": "OperationalExpense.RelatedCropSeasonRequired",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Related crop season entity is required when RelatedCropSeasonId is specified.",
+        "conditions": "Attempting to create an operational expense with a non-null RelatedCropSeasonId without providing the CropSeason entity.",
+        "distinctions": "Domain guard: the API handler loads the crop season first and returns CropSeason.NotFound when it is missing."
+      },
+      "OperationalExpense.CropSeasonMismatch": {
+        "code": "OperationalExpense.CropSeasonMismatch",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "RelatedCropSeason entity ID does not match RelatedCropSeasonId.",
+        "conditions": "The provided CropSeason entity has an Id that differs from RelatedCropSeasonId.",
+        "distinctions": "Prevents entity-identifier mismatch when verifying crop season ownership."
+      },
+      "OperationalExpense.CropSeasonOrchardUnverifiable": {
+        "code": "OperationalExpense.CropSeasonOrchardUnverifiable",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "The orchard of the related crop season cannot be verified.",
+        "conditions": "The provided CropSeason entity has neither its Zone nor its BaselineLifecycle loaded.",
+        "distinctions": "Fail-closed guard: ownership of a crop season is resolved through its zone or baseline lifecycle."
+      },
+      "OperationalExpense.RelatedCareTaskCancelled": {
+        "code": "OperationalExpense.RelatedCareTaskCancelled",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "Operational expense cannot be linked to a cancelled care task.",
+        "conditions": "The linked CareTask has status Cancelled.",
+        "distinctions": "Enforces UC-075 SPEC §18.4; Scheduled, InProgress, Completed and Verified tasks can be linked."
       },
       "OperationalExpense.NotFound": {
         "code": "OperationalExpense.NotFound",
@@ -36774,6 +37684,141 @@
         "description": "Notification identifier cannot be empty.",
         "conditions": "NotificationId route parameter is empty Guid.",
         "distinctions": "Applied to notification commands."
+      },
+      "OperationalExpense.OrchardId.Required": {
+        "code": "OperationalExpense.OrchardId.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Orchard identifier is required.",
+        "conditions": "The route orchard identifier is missing, null, or an empty GUID.",
+        "distinctions": "Field-level validation error for route orchard identifier in operational expense commands and queries."
+      },
+      "OperationalExpense.Id.Required": {
+        "code": "OperationalExpense.Id.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Operational expense identifier is required.",
+        "conditions": "The operational expense identifier is missing, null, or an empty GUID.",
+        "distinctions": "Field-level validation error for route operational expense identifier in by-id queries."
+      },
+      "OperationalExpense.ExpenseDate.Required": {
+        "code": "OperationalExpense.ExpenseDate.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Expense date is required.",
+        "conditions": "Expense date is missing or null.",
+        "distinctions": "Field-level validation error for operational expense date."
+      },
+      "OperationalExpense.Amount.Required": {
+        "code": "OperationalExpense.Amount.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Expense amount is required.",
+        "conditions": "Expense amount is missing or null.",
+        "distinctions": "Field-level validation error for missing operational expense amount."
+      },
+      "OperationalExpense.Amount.OutOfRange": {
+        "code": "OperationalExpense.Amount.OutOfRange",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Expense amount is out of range.",
+        "conditions": "Expense amount is less than or equal to 0, exceeds 9999999999999999.99, or has more than two decimal places.",
+        "distinctions": "Amount must be strictly positive, within decimal(18,2) limits, and not exceed two decimal places without rounding."
+      },
+      "OperationalExpense.Category.Required": {
+        "code": "OperationalExpense.Category.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Expense category is required.",
+        "conditions": "Expense category is missing or null.",
+        "distinctions": "Field-level validation error for missing operational expense category."
+      },
+      "OperationalExpense.Category.InvalidValue": {
+        "code": "OperationalExpense.Category.InvalidValue",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Expense category is invalid.",
+        "conditions": "Expense category value is not a defined ExpenseCategory enum member.",
+        "distinctions": "Field-level validation error for undefined operational expense category in creation commands or filter queries."
+      },
+      "OperationalExpense.Note.TooLong": {
+        "code": "OperationalExpense.Note.TooLong",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Expense note exceeds maximum length.",
+        "conditions": "Expense note exceeds 500 characters after trimming.",
+        "distinctions": "Expense note is optional; whitespace is permitted but must not exceed 500 characters after trimming."
+      },
+      "OperationalExpense.RelatedCareTaskId.InvalidValue": {
+        "code": "OperationalExpense.RelatedCareTaskId.InvalidValue",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Related care task identifier is invalid.",
+        "conditions": "Related care task identifier is provided as an empty GUID.",
+        "distinctions": "Field-level validation error for empty GUID provided as related care task link."
+      },
+      "OperationalExpense.RelatedZoneId.InvalidValue": {
+        "code": "OperationalExpense.RelatedZoneId.InvalidValue",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Related zone identifier is invalid.",
+        "conditions": "Related zone identifier is provided as an empty GUID.",
+        "distinctions": "Field-level validation error for empty GUID provided as related zone link."
+      },
+      "OperationalExpense.RelatedCropSeasonId.InvalidValue": {
+        "code": "OperationalExpense.RelatedCropSeasonId.InvalidValue",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Related crop season identifier is invalid.",
+        "conditions": "Related crop season identifier is provided as an empty GUID.",
+        "distinctions": "Field-level validation error for empty GUID provided as related crop season link."
+      },
+      "OperationalExpense.RelatedTarget.MultipleNotAllowed": {
+        "code": "OperationalExpense.RelatedTarget.MultipleNotAllowed",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Multiple related targets are not allowed.",
+        "conditions": "More than one related link (care task, zone, or crop season) is provided for the operational expense.",
+        "distinctions": "An operational expense can be linked to at most one entity among care task, zone, or crop season."
+      },
+      "OperationalExpense.FromDate.OutOfRange": {
+        "code": "OperationalExpense.FromDate.OutOfRange",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "From date filter is outside the supported range.",
+        "conditions": "From date filter is earlier than 2000-01-01 or later than 2100-12-31.",
+        "distinctions": "Field-level validation error for filter start date in operational expense list queries."
+      },
+      "OperationalExpense.ToDate.OutOfRange": {
+        "code": "OperationalExpense.ToDate.OutOfRange",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "To date filter is outside the supported range.",
+        "conditions": "To date filter is earlier than 2000-01-01 or later than 2100-12-31.",
+        "distinctions": "Field-level validation error for filter end date in operational expense list queries."
+      },
+      "OperationalExpense.ToDate.BeforeFromDate": {
+        "code": "OperationalExpense.ToDate.BeforeFromDate",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "To date cannot be earlier than from date.",
+        "conditions": "To date filter is earlier than from date filter when both dates are within the supported range.",
+        "distinctions": "Field-level validation error for date range coherence in operational expense list queries."
       },
       "OrchardMap.Layers.InvalidValue": {
         "code": "OrchardMap.Layers.InvalidValue",

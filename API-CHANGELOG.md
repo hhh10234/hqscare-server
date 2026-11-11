@@ -14,6 +14,30 @@
 
 ## [Chưa phát hành]
 
+### 2026-11-11 — UC-075 Record Direct Operational Expense: ghi và xem chi phí vận hành trực tiếp
+
+> Endpoint này **chưa có trên `develop`** (cùng nhánh `feat/uc067-shared-input-product-catalog` với UC-067…074, YC-FE-01).
+> **`openapi.json` SHA-256:** `9E34F3BC0F701E43DD753406B1FB3EE2695A0DACDABD01D2A6951FEB27BF28C6` (1,796,620 byte, 115 operation) — FE chỉ `api:sync` khi hash file nguồn trùng giá trị này. Mục này bao toàn bộ hợp đồng tới thời điểm bàn giao.
+
+- ➕ **ADDED** 3 endpoint (FE-05 Inventory & Cost):
+
+  | Method + route | operationId | Thành công |
+  | --- | --- | --- |
+  | `POST /api/orchards/{orchardId}/operational-expenses` | `OperationalExpenses_Create` | 201 + `Location` + `CreateOperationalExpenseResponseDto { id }` |
+  | `GET /api/orchards/{orchardId}/operational-expenses` | `OperationalExpenses_GetList` | 200 `PaginatedList<OperationalExpenseDto>` |
+  | `GET /api/orchards/{orchardId}/operational-expenses/{expenseId}` | `OperationalExpenses_GetById` | 200 `OperationalExpenseDto` |
+
+  Chỉ `OrchardOwner`, chỉ vườn của chính mình: vườn người khác hoặc không tồn tại → 404 `MemberOrchard.NotFound` (không phân biệt hai trường hợp); HTX → 403.
+  - Body POST `CreateOperationalExpenseRequest`: `{ expenseDate, amount, category, note, relatedCareTaskId, relatedZoneId, relatedCropSeasonId }`. `expenseDate` (`yyyy-MM-dd`, bắt buộc, không chặn ngày tương lai, không đặt cận dưới); `amount` (bắt buộc, `> 0`, `≤ 9999999999999999.99`, tối đa 2 chữ số thập phân, **không làm tròn**); `category` (`ExpenseCategory`, bắt buộc); `note` (tuỳ chọn, tối đa 500 ký tự sau trim, rỗng/khoảng trắng thành null); các trường liên kết tuỳ chọn, gửi `Guid.Empty` bị từ chối. **Tối đa một** liên kết Task/Zone/Crop Season (§18.4, gửi ≥ 2 → 400 `OperationalExpense.RelatedTarget.MultipleNotAllowed`). Liên kết không tồn tại hoặc thuộc vườn khác → 404 với mã của đích (`CareTask.NotFound`, `Zone.NotFound`, `CropSeason.NotFound`). Task liên kết ở trạng thái `Cancelled` → 409 `OperationalExpense.RelatedCareTaskCancelled` (các trạng thái khác `Scheduled`, `InProgress`, `Completed`, `Verified` đều được). Mùa vụ `Active` và `Closed` đều được liên kết. Không có `rowVersion` trong request (tạo mới). Thành công trả 201 Created + header `Location: /api/orchards/{orchardId}/operational-expenses/{id}` + `CreateOperationalExpenseResponseDto { id }`.
+  - Query GET danh sách: `fromDate`, `toDate` (`yyyy-MM-dd`, tuỳ chọn, so trực tiếp trên `expenseDate`, tính cả hai đầu, trong khoảng `2000-01-01 … 2100-12-31`, `toDate ≥ fromDate`), `category` (tuỳ chọn, `ExpenseCategory`), `pageNumber` (mặc định 1), `pageSize` (1–100, mặc định 20). Thứ tự: `expenseDate` giảm dần, rồi `id` giảm dần làm khoá phụ.
+  - `OperationalExpenseDto` 13 field: `{ id, expenseDate, amount, category, note, relatedCareTaskId, relatedCareTaskType, relatedCareTaskExecutionDate, relatedZoneId, relatedZoneName, relatedCropSeasonId, relatedCropSeasonName, rowVersion }`. `rowVersion` có sẵn cho sửa/xoá sau này (chưa có endpoint sửa/xoá). GET chi tiết chi phí không tồn tại hoặc thuộc vườn khác → 404 `OperationalExpense.NotFound`.
+  - **Lỗi** (ProblemDetails): 400 `Common.ValidationFailed` với `validationErrors[].code` ∈ 15 mã validation mới (`OperationalExpense.OrchardId.Required`, `OperationalExpense.Id.Required`, `OperationalExpense.ExpenseDate.Required`, `OperationalExpense.Amount.Required`, `OperationalExpense.Amount.OutOfRange`, `OperationalExpense.Category.Required`, `OperationalExpense.Category.InvalidValue`, `OperationalExpense.Note.TooLong`, `OperationalExpense.RelatedCareTaskId.InvalidValue`, `OperationalExpense.RelatedZoneId.InvalidValue`, `OperationalExpense.RelatedCropSeasonId.InvalidValue`, `OperationalExpense.RelatedTarget.MultipleNotAllowed`, `OperationalExpense.FromDate.OutOfRange`, `OperationalExpense.ToDate.OutOfRange`, `OperationalExpense.ToDate.BeforeFromDate`), `Common.PageNumber.OutOfRange`, `Common.PageSize.OutOfRange`; binding `Common.InvalidJsonFormat`/`Common.InvalidInputType`; 401 `Auth.Unauthorized`; 403 `Auth.Forbidden`; 404 `MemberOrchard.NotFound`, `CareTask.NotFound`, `Zone.NotFound`, `CropSeason.NotFound`, `OperationalExpense.NotFound`; 409 `OperationalExpense.RelatedCareTaskCancelled`; 415 `Common.UnsupportedMediaType` (chỉ POST).
+  - Postcondition (§18.7): chi phí gắn mùa vụ Active hiện trong `GET /api/dashboards/orchard-operational`; gắn mùa vụ hoặc task có mùa vụ hiện trong `GET /api/dashboards/records/CropSeason/{seasonId}`; chi phí chỉ gắn Zone hoặc không gắn **chưa** vào tổng hợp nào (chờ UC-076).
+- ➕ **ADDED — enum công khai mới:** `ExpenseCategory` (`Transport`, `ExternalService`, `EquipmentRental`, `Other`).
+- ➕ **ADDED — mã lỗi:** 15 mã validation + 7 mã Domain (6 mã `OperationalExpense.RelatedZoneRequired`, `ZoneMismatch`, `CrossOrchardZone`, `RelatedCropSeasonRequired`, `CropSeasonMismatch`, `CropSeasonOrchardUnverifiable` trước đây đã được Domain trả về nhưng chưa có trong catalog; qua API không tới được vì handler trả 404 trước) + `OperationalExpense.RelatedCareTaskCancelled`. Tổng catalog 723 mã không tính 4 mã G6 (Domain 364, Application 349, Api 10).
+- **Schema dùng chung:** không schema, enum hay operation có sẵn nào đổi (so `openapi.json` với commit `0fc00e4`: chỉ thêm 3 operation, 5 schema `CreateOperationalExpenseRequest`, `CreateOperationalExpenseResponseDto`, `ExpenseCategory`, `OperationalExpenseDto`, `PaginatedListOfOperationalExpenseDto`, 22 mã trong `x-error-catalog` và tag `OperationalExpenses`). `OperationalExpenseDto.relatedCareTaskType` dùng lại enum công khai `CareTaskType` có sẵn, không thêm giá trị. Request cũ không bị ảnh hưởng.
+- **FE:** chạy `npm run api:sync` khi hash khớp; thêm bản dịch các mã mới và nhãn `ExpenseCategory`.
+
 ### 2026-11-11 — YC-FE-01 (UC-074): danh sách công việc đã thực hiện của vườn + hợp nhất `develop` (CareTask management #45)
 
 > Endpoint này **chưa có trên `develop`** (cùng nhánh `feat/uc067-shared-input-product-catalog` với UC-067…074, nhánh đã merge `develop` `749c049`).

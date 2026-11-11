@@ -1,3 +1,4 @@
+using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
@@ -338,7 +339,7 @@ public class OperationalExpenseEntityTests
             relatedCropSeason: null);
 
         Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error.Code, Is.EqualTo("OperationalExpense.RelatedCropSeasonRequired"));
+        Assert.That(result.Error, Is.EqualTo(OperationalExpenseErrors.RelatedCropSeasonRequired));
     }
 
     [Test]
@@ -356,7 +357,7 @@ public class OperationalExpenseEntityTests
             relatedZone: null);
 
         Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error.Code, Is.EqualTo("OperationalExpense.RelatedZoneRequired"));
+        Assert.That(result.Error, Is.EqualTo(OperationalExpenseErrors.RelatedZoneRequired));
     }
 
     [Test]
@@ -389,7 +390,7 @@ public class OperationalExpenseEntityTests
             relatedCropSeason: season);
 
         Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error.Code, Is.EqualTo("OperationalExpense.CropSeasonMismatch"));
+        Assert.That(result.Error, Is.EqualTo(OperationalExpenseErrors.CropSeasonMismatch));
     }
 
     [Test]
@@ -409,7 +410,7 @@ public class OperationalExpenseEntityTests
             relatedZone: zone);
 
         Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error.Code, Is.EqualTo("OperationalExpense.ZoneMismatch"));
+        Assert.That(result.Error, Is.EqualTo(OperationalExpenseErrors.ZoneMismatch));
     }
 
     [Test]
@@ -431,6 +432,73 @@ public class OperationalExpenseEntityTests
             relatedZone: zoneB);
 
         Assert.That(expenseResult.IsFailure, Is.True);
-        Assert.That(expenseResult.Error.Code, Is.EqualTo("OperationalExpense.CrossOrchardZone"));
+        Assert.That(expenseResult.Error, Is.EqualTo(OperationalExpenseErrors.CrossOrchardZone));
+    }
+
+    [Test]
+    public void Create_WithCancelledCareTask_ShouldReturnRelatedCareTaskCancelled()
+    {
+        var orchardId = Guid.NewGuid();
+        var careTask = CreateValidCareTask(orchardId);
+        var cancelResult = careTask.Cancel("No longer needed", new DateTimeOffset(2026, 10, 23, 1, 0, 0, TimeSpan.Zero));
+        Assert.That(cancelResult.IsSuccess, Is.True);
+
+        var result = OperationalExpense.Create(
+            orchardId,
+            _today,
+            100000m,
+            ExpenseCategory.ExternalService,
+            relatedCareTaskId: careTask.Id,
+            relatedCareTask: careTask);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error, Is.EqualTo(OperationalExpenseErrors.RelatedCareTaskCancelled));
+            Assert.That(result.Error.Type, Is.EqualTo(ErrorType.Conflict));
+        });
+    }
+
+    [Test]
+    public void Create_WithScheduledCareTask_ShouldSucceed()
+    {
+        var orchardId = Guid.NewGuid();
+        var careTask = CreateValidCareTask(orchardId);
+        Assert.That(careTask.Status, Is.EqualTo(CareTaskStatus.Scheduled));
+
+        var result = OperationalExpense.Create(
+            orchardId,
+            _today,
+            100000m,
+            ExpenseCategory.ExternalService,
+            relatedCareTaskId: careTask.Id,
+            relatedCareTask: careTask);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(result.Value.RelatedCareTaskId, Is.EqualTo(careTask.Id));
+        });
+    }
+
+    [Test]
+    public void Create_WithCrossOrchardCancelledCareTask_ShouldReturnCrossOrchardCareTaskFirst()
+    {
+        var orchardA = Guid.NewGuid();
+        var orchardB = Guid.NewGuid();
+        var careTaskB = CreateValidCareTask(orchardB);
+        var cancelResult = careTaskB.Cancel("No longer needed", new DateTimeOffset(2026, 10, 23, 1, 0, 0, TimeSpan.Zero));
+        Assert.That(cancelResult.IsSuccess, Is.True);
+
+        var result = OperationalExpense.Create(
+            orchardA,
+            _today,
+            100000m,
+            ExpenseCategory.ExternalService,
+            relatedCareTaskId: careTaskB.Id,
+            relatedCareTask: careTaskB);
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo(OperationalExpenseErrors.CrossOrchardCareTask));
     }
 }

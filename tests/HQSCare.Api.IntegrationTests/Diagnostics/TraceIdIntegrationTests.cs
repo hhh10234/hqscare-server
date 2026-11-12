@@ -43,7 +43,7 @@ public class TraceIdIntegrationTests
         var expectedTraceId = "4bf92f3577b34da6a3ce929d0e0e4736";
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/login")
         {
-            Content = JsonContent.Create(new { Username = "nonexistent", Password = "WrongPassword123!" })
+            Content = JsonContent.Create(new { Identifier = "nonexistent", Password = "WrongPassword123!" })
         };
         request.Headers.Add("traceparent", $"00-{expectedTraceId}-00f067aa0ba902b7-01");
 
@@ -98,7 +98,7 @@ public class TraceIdIntegrationTests
         using var limitedFactory = new CustomWebApplicationFactory(permitLimit: 1);
         using var client = limitedFactory.CreateClient();
 
-        var payload = new { Email = "ratelimit_trace@hqscare.com", Password = "SomePassword123!" };
+        var payload = new { Identifier = "ratelimit_trace@hqscare.com", Password = "SomePassword123!" };
 
         // 1st request uses the 1 available permit
         var res1 = await client.PostAsJsonAsync("/api/auth/login", payload);

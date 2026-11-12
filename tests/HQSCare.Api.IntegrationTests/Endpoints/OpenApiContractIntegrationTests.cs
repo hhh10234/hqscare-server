@@ -19,16 +19,21 @@ public class OpenApiContractIntegrationTests
         ["get /api/account/me"] = "Account_GetMyProfile",
         ["put /api/account/me"] = "Account_UpdateProfile",
         ["post /api/account/change-password"] = "Account_ChangePassword",
-        ["post /api/users/orchard-owners"] = "Users_CreateOrchardOwner",
+        ["post /api/account/recovery-email/request"] = "Account_RequestRecoveryEmailChange",
+        ["post /api/account/recovery-email/confirm"] = "Account_ConfirmRecoveryEmailChange",
+        ["post /api/orchard-owners/{id}/reset-access"] = "Users_ResetOrchardOwnerAccess",
+        ["post /api/orchard-owners"] = "Users_CreateOrchardOwner",
         ["post /api/auth/login"] = "Auth_Login",
         ["post /api/auth/refresh-token"] = "Auth_RefreshToken",
         ["post /api/auth/logout"] = "Auth_Logout",
         ["post /api/auth/password-reset/request"] = "Auth_RequestPasswordReset",
         ["post /api/auth/password-reset/confirm"] = "Auth_ConfirmPasswordReset",
-        ["get /api/users"] = "Users_GetUsers",
-        ["get /api/users/{id}"] = "Users_GetUserById",
-        ["delete /api/users/{id}"] = "Users_DeleteUser",
-        ["put /api/users/{id}/status"] = "Users_UpdateStatus",
+        ["get /api/orchard-owners"] = "Users_GetOrchardOwnersPaged",
+        ["get /api/orchard-owners/{id}"] = "Users_GetOrchardOwnerById",
+        ["put /api/orchard-owners/{id}"] = "Users_UpdateOrchardOwner",
+        ["put /api/orchard-owners/{id}/status"] = "Users_ToggleOrchardOwnerStatus",
+        ["post /api/orchard-owners/{id}/unlock"] = "Users_UnlockOrchardOwner",
+        ["get /api/member-orchards/available"] = "MemberOrchards_GetAvailable",
         ["post /api/plants/{id}/status-changes"] = "Plants_ChangeStatus",
         ["post /api/plants/positions/{positionId}/replacements"] = "Plants_Replace",
         ["get /api/plants/{id}"] = "Plants_GetById",
@@ -101,7 +106,15 @@ public class OpenApiContractIntegrationTests
         ["post /api/orchards/{orchardId}/inventory-items/materials"] = "InventoryItems_CreateLocalMaterial",
         ["post /api/orchards/{orchardId}/inventory-items/tools"] = "InventoryItems_CreateLocalTool",
         ["get /api/orchards/{orchardId}/inventory-items/{id}"] = "InventoryItems_GetById",
-        ["get /api/orchards/{orchardId}/inventory-items"] = "InventoryItems_GetPaged"
+        ["get /api/orchards/{orchardId}/inventory-items"] = "InventoryItems_GetPaged",
+
+        ["get /api/care-tasks"] = "CareTasks_GetPaged",
+        ["get /api/care-tasks/{id}"] = "CareTasks_GetById",
+        ["post /api/care-tasks"] = "CareTasks_CreateRoutine",
+        ["put /api/care-tasks/{id}/details"] = "CareTasks_UpdateDetails",
+        ["patch /api/care-tasks/{id}/notes"] = "CareTasks_UpdateNotes",
+        ["patch /api/care-tasks/{id}/reschedule"] = "CareTasks_Reschedule",
+        ["post /api/care-tasks/{id}/cancel"] = "CareTasks_Cancel"
     };
 
     private CustomWebApplicationFactory _factory = null!;

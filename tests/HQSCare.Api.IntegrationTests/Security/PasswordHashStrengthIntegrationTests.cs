@@ -113,7 +113,7 @@ public class PasswordHashStrengthIntegrationTests
         }
 
         // Establish an existing active session (Session 1) BEFORE the login that triggers rehash
-        var firstLoginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = password });
+        var firstLoginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = password });
         Assert.That(firstLoginResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var session1Auth = await firstLoginResponse.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
         Assert.That(session1Auth, Is.Not.Null);
@@ -128,7 +128,7 @@ public class PasswordHashStrengthIntegrationTests
         }
 
         // Act: Login with correct password -> triggers rehashing
-        var loginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = password });
+        var loginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = password });
         Assert.That(loginResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var session2Auth = await loginResponse.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
         Assert.That(session2Auth, Is.Not.Null);
@@ -150,7 +150,7 @@ public class PasswordHashStrengthIntegrationTests
         }
 
         // Assert 2: Subsequent login with the same password succeeds
-        var subsequentLoginRes = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = password });
+        var subsequentLoginRes = await _client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = password });
         Assert.That(subsequentLoginRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
         // Assert 3: Session 1 created BEFORE the rehash login is STILL VALID (access 200, refresh 200)
@@ -192,7 +192,7 @@ public class PasswordHashStrengthIntegrationTests
         }
 
         // Act: Login with wrong password
-        var loginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = "WrongPassword!" });
+        var loginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = "WrongPassword!" });
         Assert.That(loginResponse.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
 
         // Assert: Database hash is identical to legacyHash

@@ -108,6 +108,10 @@ public class GetMemberOrchardsPagedQueryTests
         public GetMemberOrchardsPagedQuery? Request { get; private set; }
         public CancellationToken Cancellation { get; private set; }
 
+        public Task<PaginatedList<MemberOrchardDto>> GetAvailableOrchardsPagedAsync(
+            int pageNumber, int pageSize, CancellationToken ct = default)
+            => throw new NotSupportedException();
+
         public Task<MemberOrchardDetailDto?> GetByIdAsync(Guid id, CancellationToken ct = default)
             => throw new NotSupportedException();
 

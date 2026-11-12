@@ -5,8 +5,8 @@ using HQSCare.Domain.Common;
 namespace HQSCare.Application.Features.Auth.Commands.Login;
 
 public sealed record LoginCommand(
-    string Username,
+    string Identifier,
     string Password) : ICommand<Result<AuthResponseDto>>
 {
-    public string Username { get; init; } = Username?.Trim() ?? string.Empty;
+    public string Identifier { get; init; } = Identifier?.Trim() ?? string.Empty;
 }

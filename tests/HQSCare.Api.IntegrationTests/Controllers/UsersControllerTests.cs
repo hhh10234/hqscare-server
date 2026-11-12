@@ -8,6 +8,7 @@ using HQSCare.Application.Common.Models;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.Users;
 using HQSCare.Application.Features.Users.DTOs;
+using HQSCare.Domain.Constants;
 using HQSCare.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -47,29 +48,52 @@ public class UsersControllerTests
         _factory.Dispose();
     }
 
-    [Test]
-    public async Task GetUsers_WhenAdmin_ReturnsPaginatedList()
+    private async Task<OrchardOwnerDto> GetOwnerAsync(Guid targetUserId)
     {
-        // Arrange
+        var response = await _client.GetAsync($"/api/orchard-owners/{targetUserId}");
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var owner = await response.Content.ReadFromJsonAsync<OrchardOwnerDto>(_jsonOptions);
+        Assert.That(owner, Is.Not.Null);
+        return owner!;
+    }
+
+    private async Task<List<Guid>> GetExpectedOwnerIdsAsync()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        return await db.Users.AsNoTracking()
+            .Where(user => user.Role == Roles.OrchardOwner)
+            .OrderByDescending(user => user.CreatedAt)
+            .ThenBy(user => user.Id)
+            .Select(user => user.Id)
+            .ToListAsync();
+    }
+
+    [Test]
+    public async Task GetOrchardOwners_WhenRepresentative_ReturnsOwnerOnlyPaginatedList()
+    {
+        var (_, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory);
         var token = await _client.GetAdminTokenAsync(_factory);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var expectedIds = await GetExpectedOwnerIdsAsync();
 
-        // Act
-        var response = await _client.GetAsync("/api/users?pageNumber=1&pageSize=10");
-        var result = await response.Content.ReadFromJsonAsync<PaginatedList<UserDto>>(_jsonOptions);
+        var response = await _client.GetAsync("/api/orchard-owners?pageNumber=1&pageSize=10");
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var result = await response.Content.ReadFromJsonAsync<PaginatedList<OrchardOwnerDto>>(_jsonOptions);
 
-        // Assert
+        Assert.That(result, Is.Not.Null);
         Assert.Multiple(() =>
         {
-            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-            Assert.That(result, Is.Not.Null);
-            Assert.That(result!.Items, Is.Not.Empty);
-            Assert.That(result.Metadata.TotalCount, Is.GreaterThanOrEqualTo(1));
+            Assert.That(expectedIds, Does.Contain(ownerId));
+            Assert.That(result!.Items.Select(owner => owner.Id), Is.EqualTo(expectedIds.Take(10)));
+            Assert.That(result.Items.All(owner => owner.Role == Roles.OrchardOwner), Is.True);
+            Assert.That(result.Items.All(owner => !string.IsNullOrEmpty(owner.RowVersion)), Is.True);
+            Assert.That(result.Metadata.TotalCount, Is.EqualTo(expectedIds.Count));
         });
     }
 
     [Test]
-    public async Task GetUsers_WhenAdminRequestsWithPagination_ReturnsCorrectPagesAndMetadata()
+    public async Task GetOrchardOwners_WhenRepresentativeRequestsPages_ReturnsStableOrderAndCorrectMetadata()
     {
         // Arrange: Generate a unique prefix for this test run
         var prefix = $"paged_{Guid.NewGuid():N}";
@@ -97,13 +121,16 @@ public class UsersControllerTests
         var adminToken = await _client.GetAdminTokenAsync(_factory);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
 
-        // Act 1: Request page 1 with pageSize = 2
-        var responsePage1 = await _client.GetAsync($"/api/users?searchTerm={prefix}&pageNumber=1&pageSize=2");
-        var resultPage1 = await responsePage1.Content.ReadFromJsonAsync<PaginatedList<UserDto>>(_jsonOptions);
+        var expectedIds = await GetExpectedOwnerIdsAsync();
+        var expectedPageCount = (expectedIds.Count + 1) / 2;
 
-        // Act 2: Request page 2 with pageSize = 2
-        var responsePage2 = await _client.GetAsync($"/api/users?searchTerm={prefix}&pageNumber=2&pageSize=2");
-        var resultPage2 = await responsePage2.Content.ReadFromJsonAsync<PaginatedList<UserDto>>(_jsonOptions);
+        var responsePage1 = await _client.GetAsync("/api/orchard-owners?pageNumber=1&pageSize=2");
+        Assert.That(responsePage1.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var resultPage1 = await responsePage1.Content.ReadFromJsonAsync<PaginatedList<OrchardOwnerDto>>(_jsonOptions);
+
+        var responsePage2 = await _client.GetAsync("/api/orchard-owners?pageNumber=2&pageSize=2");
+        Assert.That(responsePage2.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var resultPage2 = await responsePage2.Content.ReadFromJsonAsync<PaginatedList<OrchardOwnerDto>>(_jsonOptions);
 
         // Assert
         Assert.Multiple(() =>
@@ -115,47 +142,44 @@ public class UsersControllerTests
             Assert.That(resultPage1, Is.Not.Null);
             Assert.That(resultPage2, Is.Not.Null);
 
-            // Item counts: page 1 has 2 items, page 2 has 1 item
-            Assert.That(resultPage1!.Items.Count, Is.EqualTo(2));
-            Assert.That(resultPage2!.Items.Count, Is.EqualTo(1));
+            Assert.That(resultPage1!.Items.Select(owner => owner.Id), Is.EqualTo(expectedIds.Take(2)));
+            Assert.That(resultPage2!.Items.Select(owner => owner.Id), Is.EqualTo(expectedIds.Skip(2).Take(2)));
 
-            // Metadata page 1
-            Assert.That(resultPage1.Metadata.TotalCount, Is.EqualTo(3));
-            Assert.That(resultPage1.Metadata.TotalPages, Is.EqualTo(2));
+            Assert.That(resultPage1.Metadata.TotalCount, Is.EqualTo(expectedIds.Count));
+            Assert.That(resultPage1.Metadata.TotalPages, Is.EqualTo(expectedPageCount));
             Assert.That(resultPage1.Metadata.PageNumber, Is.EqualTo(1));
             Assert.That(resultPage1.Metadata.PageSize, Is.EqualTo(2));
             Assert.That(resultPage1.Metadata.HasPreviousPage, Is.False);
             Assert.That(resultPage1.Metadata.HasNextPage, Is.True);
 
             // Metadata page 2
-            Assert.That(resultPage2.Metadata.TotalCount, Is.EqualTo(3));
-            Assert.That(resultPage2.Metadata.TotalPages, Is.EqualTo(2));
+            Assert.That(resultPage2.Metadata.TotalCount, Is.EqualTo(expectedIds.Count));
+            Assert.That(resultPage2.Metadata.TotalPages, Is.EqualTo(expectedPageCount));
             Assert.That(resultPage2.Metadata.PageNumber, Is.EqualTo(2));
             Assert.That(resultPage2.Metadata.PageSize, Is.EqualTo(2));
             Assert.That(resultPage2.Metadata.HasPreviousPage, Is.True);
-            Assert.That(resultPage2.Metadata.HasNextPage, Is.False);
+            Assert.That(resultPage2.Metadata.HasNextPage, Is.EqualTo(expectedPageCount > 2));
 
             // Two pages do not overlap
             var page1Ids = resultPage1.Items.Select(u => u.Id).ToHashSet();
             var page2Ids = resultPage2.Items.Select(u => u.Id).ToHashSet();
             Assert.That(page1Ids.Overlaps(page2Ids), Is.False, "Page 1 and Page 2 items must not overlap.");
 
-            // Total set of items across both pages matches the 3 created users
-            var allFetchedEmails = resultPage1.Items.Select(u => u.Email)
-                .Concat(resultPage2.Items.Select(u => u.Email));
-            Assert.That(allFetchedEmails, Is.EquivalentTo(emails));
+            var allFetchedIds = resultPage1.Items.Select(owner => owner.Id)
+                .Concat(resultPage2.Items.Select(owner => owner.Id));
+            Assert.That(allFetchedIds, Is.EqualTo(expectedIds.Take(4)));
         });
     }
 
     [Test]
-    public async Task GetUsers_WhenCustomer_ReturnsForbidden()
+    public async Task GetOrchardOwners_WhenCustomer_ReturnsForbidden()
     {
         // Arrange
         var (token, _, _, _) = await _client.CreateAndLoginCustomerAsync(_factory);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         // Act
-        var response = await _client.GetAsync("/api/users");
+        var response = await _client.GetAsync("/api/orchard-owners");
         var jsonDoc = await response.Content.ReadFromJsonAsync<JsonDocument>();
 
         // Assert
@@ -175,22 +199,20 @@ public class UsersControllerTests
     public async Task UpdateStatus_WhenAdminDeactivatesUser_UserCannotLogin()
     {
         // Arrange: Create a new customer and verify login
-        var (_, username, email, password) = await _client.CreateAndLoginCustomerAsync(_factory);
+        var (_, username, _, password, targetUserId) = await _client.CreateAndLoginUserAsync(_factory);
         var adminToken = await _client.GetAdminTokenAsync(_factory);
 
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
-        var usersResponse = await _client.GetAsync($"/api/users?searchTerm={email}");
-        var userList = await usersResponse.Content.ReadFromJsonAsync<PaginatedList<UserDto>>(_jsonOptions);
-        var targetUser = userList!.Items.First(u => u.Email == email);
+        var targetUser = await GetOwnerAsync(targetUserId);
 
         // Act: Admin deactivates user
-        var statusRequest = new { IsActive = false };
-        var updateResponse = await _client.PutAsJsonAsync($"/api/users/{targetUser.Id}/status", statusRequest);
+        var statusRequest = new { IsActive = false, Reason = "Account suspended for review", targetUser.RowVersion };
+        var updateResponse = await _client.PutAsJsonAsync($"/api/orchard-owners/{targetUser.Id}/status", statusRequest);
         Assert.That(updateResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
         // Assert: Login attempt fails with 403 AccountLocked
         _client.DefaultRequestHeaders.Authorization = null;
-        var loginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = password });
+        var loginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = password });
         var jsonDoc = await loginResponse.Content.ReadFromJsonAsync<JsonDocument>();
 
         Assert.Multiple(() =>
@@ -204,17 +226,15 @@ public class UsersControllerTests
     public async Task UpdateStatus_WhenBodyIsEmptyObject_ReturnsBadRequestWithIsActiveRequiredAndUserRemainsActive()
     {
         // Arrange: Create a new customer and verify active
-        var (_, username, email, password) = await _client.CreateAndLoginCustomerAsync(_factory);
+        var (_, username, _, password, targetUserId) = await _client.CreateAndLoginUserAsync(_factory);
         var adminToken = await _client.GetAdminTokenAsync(_factory);
 
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
-        var usersResponse = await _client.GetAsync($"/api/users?searchTerm={email}");
-        var userList = await usersResponse.Content.ReadFromJsonAsync<PaginatedList<UserDto>>(_jsonOptions);
-        var targetUser = userList!.Items.First(u => u.Email == email);
+        var targetUser = await GetOwnerAsync(targetUserId);
 
         // Act: Admin sends empty object {}
         using var content = new StringContent("{}", Encoding.UTF8, "application/json");
-        var updateResponse = await _client.PutAsync($"/api/users/{targetUser.Id}/status", content);
+        var updateResponse = await _client.PutAsync($"/api/orchard-owners/{targetUser.Id}/status", content);
 
         // Assert 1: HTTP 400 Bad Request with User.IsActive.Required
         Assert.That(updateResponse.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
@@ -232,7 +252,7 @@ public class UsersControllerTests
 
         // Assert 2: User remains active and can still login
         _client.DefaultRequestHeaders.Authorization = null;
-        var loginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = password });
+        var loginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = password });
         Assert.That(loginResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK), "User must remain active after invalid status update attempt");
     }
 
@@ -240,17 +260,15 @@ public class UsersControllerTests
     public async Task UpdateStatus_WhenIsActiveIsNull_ReturnsBadRequestWithIsActiveRequired()
     {
         // Arrange
-        var (_, _, email, _) = await _client.CreateAndLoginCustomerAsync(_factory);
+        var (_, _, _, _, targetUserId) = await _client.CreateAndLoginUserAsync(_factory);
         var adminToken = await _client.GetAdminTokenAsync(_factory);
 
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
-        var usersResponse = await _client.GetAsync($"/api/users?searchTerm={email}");
-        var userList = await usersResponse.Content.ReadFromJsonAsync<PaginatedList<UserDto>>(_jsonOptions);
-        var targetUser = userList!.Items.First(u => u.Email == email);
+        var targetUser = await GetOwnerAsync(targetUserId);
 
         // Act: Admin sends {"isActive": null}
         using var content = new StringContent("""{"isActive": null}""", Encoding.UTF8, "application/json");
-        var updateResponse = await _client.PutAsync($"/api/users/{targetUser.Id}/status", content);
+        var updateResponse = await _client.PutAsync($"/api/orchard-owners/{targetUser.Id}/status", content);
 
         // Assert: HTTP 400 with User.IsActive.Required
         Assert.That(updateResponse.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
@@ -271,17 +289,15 @@ public class UsersControllerTests
     public async Task UpdateStatus_WhenIsActiveIsString_ReturnsInvalidInputType()
     {
         // Arrange
-        var (_, _, email, _) = await _client.CreateAndLoginCustomerAsync(_factory);
+        var (_, _, _, _, targetUserId) = await _client.CreateAndLoginUserAsync(_factory);
         var adminToken = await _client.GetAdminTokenAsync(_factory);
 
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
-        var usersResponse = await _client.GetAsync($"/api/users?searchTerm={email}");
-        var userList = await usersResponse.Content.ReadFromJsonAsync<PaginatedList<UserDto>>(_jsonOptions);
-        var targetUser = userList!.Items.First(u => u.Email == email);
+        var targetUser = await GetOwnerAsync(targetUserId);
 
         // Act: Admin sends string for boolean: {"isActive": "true"}
         using var content = new StringContent("""{"isActive": "true"}""", Encoding.UTF8, "application/json");
-        var updateResponse = await _client.PutAsync($"/api/users/{targetUser.Id}/status", content);
+        var updateResponse = await _client.PutAsync($"/api/orchard-owners/{targetUser.Id}/status", content);
 
         // Assert: HTTP 400 with Common.InvalidInputType
         Assert.That(updateResponse.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
@@ -300,64 +316,44 @@ public class UsersControllerTests
     }
 
     [Test]
-    public async Task DeleteUser_WhenAdminDeletesUser_UserIsSoftDeletedAndCannotLogin()
+    public async Task DeleteUser_WhenRetiredRouteIsCalled_DoesNotDeleteOwnerOrRevokeAccess()
     {
-        // Arrange: Create a new customer and retrieve admin profile
-        var (_, username, email, password) = await _client.CreateAndLoginCustomerAsync(_factory);
+        var (ownerToken, username, _, password, targetUserId) = await _client.CreateAndLoginUserAsync(_factory);
         var adminToken = await _client.GetAdminTokenAsync(_factory);
-
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
-        var adminProfileResponse = await _client.GetAsync("/api/account/me");
-        Assert.That(adminProfileResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var adminProfile = await adminProfileResponse.Content.ReadFromJsonAsync<UserProfileDto>(_jsonOptions);
-        var adminId = adminProfile!.Id;
+        var before = await GetOwnerAsync(targetUserId);
 
-        var usersResponse = await _client.GetAsync($"/api/users?searchTerm={email}");
-        var userList = await usersResponse.Content.ReadFromJsonAsync<PaginatedList<UserDto>>(_jsonOptions);
-        var targetUser = userList!.Items.First(u => u.Email == email);
+        var response = await _client.DeleteAsync($"/api/users/{targetUserId}");
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That(response.Content.Headers.ContentType?.MediaType, Is.EqualTo("application/problem+json"));
+        using var problem = await response.Content.ReadFromJsonAsync<JsonDocument>();
+        Assert.That(problem!.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo("Common.EndpointNotFound"));
 
-        // Act: Admin deletes user (keeping existing 200 OK status code)
-        var deleteResponse = await _client.DeleteAsync($"/api/users/{targetUser.Id}");
-        Assert.That(deleteResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-
-        // Assert 1: User no longer appears in normal queries (search by email)
-        var usersAfterDeleteResponse = await _client.GetAsync($"/api/users?searchTerm={email}");
-        Assert.That(usersAfterDeleteResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var usersAfterDeleteList = await usersAfterDeleteResponse.Content.ReadFromJsonAsync<PaginatedList<UserDto>>(_jsonOptions);
-        Assert.That(usersAfterDeleteList!.Items.Any(u => u.Id == targetUser.Id), Is.False);
-
-        // Assert 2: GET /api/users/{id} returns 404 User.NotFound
-        var getByIdResponse = await _client.GetAsync($"/api/users/{targetUser.Id}");
-        Assert.That(getByIdResponse.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
-        var notFoundDoc = await getByIdResponse.Content.ReadFromJsonAsync<JsonDocument>();
-        Assert.That(notFoundDoc!.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo("User.NotFound"));
-
-        // Assert 3: Record still exists in DB when queried with IgnoreQueryFilters
+        var after = await GetOwnerAsync(targetUserId);
+        Assert.That(after.RowVersion, Is.EqualTo(before.RowVersion));
         using (var scope = _factory.Services.CreateScope())
         {
-            var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var deletedUserInDb = await dbContext.Users
-                .IgnoreQueryFilters()
-                .FirstOrDefaultAsync(u => u.Id == targetUser.Id);
-
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var persisted = await db.Users.IgnoreQueryFilters().AsNoTracking().SingleAsync(user => user.Id == targetUserId);
             Assert.Multiple(() =>
             {
-                Assert.That(deletedUserInDb, Is.Not.Null);
-                Assert.That(deletedUserInDb!.IsDeleted, Is.True);
-                Assert.That(deletedUserInDb.DeletedAt, Is.Not.Null);
-                Assert.That(deletedUserInDb.DeletedBy, Is.EqualTo(adminId));
+                Assert.That(persisted.IsDeleted, Is.False);
+                Assert.That(persisted.IsActive, Is.True);
+                Assert.That(persisted.DeletedAt, Is.Null);
+                Assert.That(persisted.DeletedBy, Is.Null);
             });
         }
 
-        // Assert 4: Login fails because user is soft-deleted
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
+        var profileResponse = await _client.GetAsync("/api/account/me");
+        Assert.That(profileResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         _client.DefaultRequestHeaders.Authorization = null;
-        var loginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = password });
-
-        Assert.That(loginResponse.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized)); // User.InvalidCredentials
+        var loginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = password });
+        Assert.That(loginResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
     }
 
     [Test]
-    public async Task UpdateStatus_WhenAdminDeactivatesSelf_ReturnsBadRequestCannotDeactivateSelf()
+    public async Task UpdateStatus_WhenRepresentativeTargetsSelf_ReturnsForbiddenAndPreservesAccess()
     {
         // Arrange: Admin logs in and gets their own profile
         var token = await _client.GetAdminTokenAsync(_factory);
@@ -369,33 +365,32 @@ public class UsersControllerTests
         var adminId = profile!.Id;
 
         // Act: Admin attempts to deactivate themselves
-        var statusRequest = new { IsActive = false };
-        var updateResponse = await _client.PutAsJsonAsync($"/api/users/{adminId}/status", statusRequest);
+        var statusRequest = new { IsActive = false, Reason = "Attempt to suspend representative", profile.RowVersion };
+        var updateResponse = await _client.PutAsJsonAsync($"/api/orchard-owners/{adminId}/status", statusRequest);
 
-        // Assert: Verify status code before reading JSON body
-        Assert.That(updateResponse.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(updateResponse.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
         var jsonDoc = await updateResponse.Content.ReadFromJsonAsync<JsonDocument>();
 
         Assert.Multiple(() =>
         {
             Assert.That(updateResponse.Content.Headers.ContentType?.MediaType, Is.EqualTo("application/problem+json"));
             Assert.That(jsonDoc, Is.Not.Null);
-            Assert.That(jsonDoc!.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo("User.CannotDeactivateSelf"));
-            Assert.That(jsonDoc.RootElement.GetProperty("status").GetInt32(), Is.EqualTo(400));
+            Assert.That(jsonDoc!.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo("User.CannotModifyNonOrchardOwner"));
+            Assert.That(jsonDoc.RootElement.GetProperty("status").GetInt32(), Is.EqualTo(403));
         });
 
         // Admin can still log in afterwards
         _client.DefaultRequestHeaders.Authorization = null;
         var loginResponse = await _client.PostAsJsonAsync("/api/auth/login", new
         {
-            Username = _factory.SeedAdminUsername,
+            Identifier = _factory.SeedAdminUsername,
             Password = _factory.SeedAdminPassword
         });
         Assert.That(loginResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
     }
 
     [Test]
-    public void GetPagedListAsync_WhenOffsetExceedsIntMaxValue_ThrowsArgumentOutOfRangeException()
+    public void GetOrchardOwnersPagedAsync_WhenOffsetExceedsIntMaxValue_ThrowsArgumentOutOfRangeException()
     {
         // Arrange
         using var scope = _factory.Services.CreateScope();
@@ -405,20 +400,20 @@ public class UsersControllerTests
         // On old code without repository guard, unchecked arithmetic wraps offset to 4,
         // so no ArgumentOutOfRangeException is thrown by the guard, causing this assertion to fail.
         var ex = Assert.ThrowsAsync<ArgumentOutOfRangeException>(
-            async () => await userQueries.GetPagedListAsync(42_949_674, 100, ct: default));
+            async () => await userQueries.GetOrchardOwnersPagedAsync(42_949_674, 100, ct: default));
 
         Assert.That(ex!.ParamName, Is.EqualTo("pageNumber"));
     }
 
     [Test]
-    public async Task GetUsers_WhenOffsetOverflows_ReturnsBadRequestProblemDetails()
+    public async Task GetOrchardOwners_WhenOffsetOverflows_ReturnsBadRequestProblemDetails()
     {
         // Arrange
         var token = await _client.GetAdminTokenAsync(_factory);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         // Act: Probe request on old code (offset wraps to 4)
-        var response = await _client.GetAsync("/api/users?pageNumber=42949674&pageSize=100");
+        var response = await _client.GetAsync("/api/orchard-owners?pageNumber=42949674&pageSize=100");
 
         // Assert: Expected behavior according to new defense-in-depth design
         // On old code, validator lets request pass, and repository queries offset 4, returning HTTP 200 OK.
@@ -444,28 +439,28 @@ public class UsersControllerTests
     }
 
     [Test]
-    public async Task GetUsers_WhenNearBoundaryValidOffset_ReturnsOk()
+    public async Task GetOrchardOwners_WhenNearBoundaryValidOffset_ReturnsOk()
     {
         // Arrange: pageNumber=21_474_837, pageSize=100 -> offset = 2_147_483_600 <= int.MaxValue
         var token = await _client.GetAdminTokenAsync(_factory);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         // Act
-        var response = await _client.GetAsync("/api/users?pageNumber=21474837&pageSize=100");
+        var response = await _client.GetAsync("/api/orchard-owners?pageNumber=21474837&pageSize=100");
 
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
     }
 
     [Test]
-    public async Task GetUsers_WhenNearBoundaryOverflowOffset_ReturnsBadRequest()
+    public async Task GetOrchardOwners_WhenNearBoundaryOverflowOffset_ReturnsBadRequest()
     {
         // Arrange: pageNumber=21_474_838, pageSize=100 -> offset = 2_147_483_700 > int.MaxValue
         var token = await _client.GetAdminTokenAsync(_factory);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         // Act
-        var response = await _client.GetAsync("/api/users?pageNumber=21474838&pageSize=100");
+        var response = await _client.GetAsync("/api/orchard-owners?pageNumber=21474838&pageSize=100");
 
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
@@ -485,14 +480,14 @@ public class UsersControllerTests
     }
 
     [Test]
-    public async Task GetUsers_WhenMaxIntPageNumber_ReturnsBadRequest()
+    public async Task GetOrchardOwners_WhenMaxIntPageNumber_ReturnsBadRequest()
     {
         // Arrange: pageNumber=int.MaxValue, pageSize=100 -> offset far exceeds int.MaxValue
         var token = await _client.GetAdminTokenAsync(_factory);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         // Act
-        var response = await _client.GetAsync($"/api/users?pageNumber={int.MaxValue}&pageSize=100");
+        var response = await _client.GetAsync($"/api/orchard-owners?pageNumber={int.MaxValue}&pageSize=100");
 
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
@@ -500,21 +495,21 @@ public class UsersControllerTests
 
     [TestCase(1, 1)]
     [TestCase(1, 100)]
-    public async Task GetUsers_WhenMinBoundaryValid_ReturnsOk(int pageNumber, int pageSize)
+    public async Task GetOrchardOwners_WhenMinBoundaryValid_ReturnsOk(int pageNumber, int pageSize)
     {
         // Arrange
         var token = await _client.GetAdminTokenAsync(_factory);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         // Act
-        var response = await _client.GetAsync($"/api/users?pageNumber={pageNumber}&pageSize={pageSize}");
+        var response = await _client.GetAsync($"/api/orchard-owners?pageNumber={pageNumber}&pageSize={pageSize}");
 
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
     }
 
     [Test]
-    public async Task GetUsers_WhenFarPageWithIsolatedData_ReturnsEmptyItemsAndCorrectMetadata()
+    public async Task GetOrchardOwners_WhenFarPageWithIsolatedData_ReturnsEmptyItemsAndCorrectMetadata()
     {
         // Arrange: Generate unique prefix for this test run
         var prefix = $"paged_{Guid.NewGuid():N}";
@@ -542,19 +537,20 @@ public class UsersControllerTests
         var adminToken = await _client.GetAdminTokenAsync(_factory);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
 
-        // Act: Request far page 1000 with pageSize = 10, filtered by unique prefix
-        var response = await _client.GetAsync($"/api/users?searchTerm={prefix}&pageNumber=1000&pageSize=10");
-        var result = await response.Content.ReadFromJsonAsync<PaginatedList<UserDto>>(_jsonOptions);
+        var expectedIds = await GetExpectedOwnerIdsAsync();
+        var totalPages = (expectedIds.Count + 9) / 10;
+        var farPage = totalPages + 1000;
+        var response = await _client.GetAsync($"/api/orchard-owners?pageNumber={farPage}&pageSize=10");
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var result = await response.Content.ReadFromJsonAsync<PaginatedList<OrchardOwnerDto>>(_jsonOptions);
 
-        // Assert
+        Assert.That(result, Is.Not.Null);
         Assert.Multiple(() =>
         {
-            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-            Assert.That(result, Is.Not.Null);
             Assert.That(result!.Items, Is.Empty);
-            Assert.That(result.Metadata.TotalCount, Is.EqualTo(3));
-            Assert.That(result.Metadata.TotalPages, Is.EqualTo(1));
-            Assert.That(result.Metadata.PageNumber, Is.EqualTo(1000));
+            Assert.That(result.Metadata.TotalCount, Is.EqualTo(expectedIds.Count));
+            Assert.That(result.Metadata.TotalPages, Is.EqualTo(totalPages));
+            Assert.That(result.Metadata.PageNumber, Is.EqualTo(farPage));
             Assert.That(result.Metadata.PageSize, Is.EqualTo(10));
             Assert.That(result.Metadata.HasPreviousPage, Is.True);
             Assert.That(result.Metadata.HasNextPage, Is.False);

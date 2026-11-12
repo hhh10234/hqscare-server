@@ -1,8 +1,10 @@
 using AutoMapper;
 using AutoMapper.QueryableExtensions;
+using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.Users;
 using HQSCare.Application.Features.Users.DTOs;
+using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Repositories;
 using Microsoft.EntityFrameworkCore;
@@ -11,8 +13,9 @@ namespace HQSCare.Infrastructure.Persistence.Repositories;
 
 internal sealed class UserRepository(
     ApplicationDbContext context,
-    IMapper mapper)
-    : IUserRepository, IUserQueries
+    IMapper mapper,
+    ILoginAttemptService loginAttemptService)
+    : IUserRepository, IUserQueries, IPasswordChangeRequirementQueries
 {
     // Write-side (IUserRepository)
     public async Task<User?> GetByIdAsync(Guid id, CancellationToken ct = default)
@@ -20,6 +23,20 @@ internal sealed class UserRepository(
         return await context.Users
             .Include(u => u.RefreshTokens)
             .FirstOrDefaultAsync(u => u.Id == id, ct);
+    }
+
+    public async Task<User?> GetByIdAsync(Guid id, byte[]? originalRowVersion, CancellationToken ct = default)
+    {
+        var user = await context.Users
+            .Include(u => u.RefreshTokens)
+            .FirstOrDefaultAsync(u => u.Id == id, ct);
+
+        if (user is not null && originalRowVersion is not null && originalRowVersion.Length > 0)
+        {
+            context.Entry(user).Property(x => x.RowVersion).OriginalValue = originalRowVersion;
+        }
+
+        return user;
     }
 
     public async Task<User?> GetByUsernameAsync(string username, CancellationToken ct = default)
@@ -53,18 +70,61 @@ internal sealed class UserRepository(
         return await context.Users.AnyAsync(u => u.Email == email, ct);
     }
 
+    public async Task<bool> ExistsByEmailAsync(string email, Guid? excludeUserId, CancellationToken ct = default)
+    {
+        var normalizedEmail = User.NormalizeEmail(email);
+        var query = context.Users.Where(u => !u.IsDeleted && u.Email == normalizedEmail);
+        if (excludeUserId.HasValue)
+        {
+            query = query.Where(u => u.Id != excludeUserId.Value);
+        }
+
+        return await query.AnyAsync(ct);
+    }
+
+    public async Task<bool> ExistsByPhoneNumberAsync(string phoneNumber, Guid? excludeUserId = null, CancellationToken ct = default)
+    {
+        var trimmedPhone = phoneNumber.Trim();
+        var query = context.Users.Where(u => !u.IsDeleted && u.PhoneNumber != null && u.PhoneNumber == trimmedPhone);
+        if (excludeUserId.HasValue)
+        {
+            query = query.Where(u => u.Id != excludeUserId.Value);
+        }
+
+        return await query.AnyAsync(ct);
+    }
+
     public async Task AddAsync(User user, CancellationToken ct = default)
     {
         await context.Users.AddAsync(user, ct);
     }
 
+    public async Task<bool?> GetRequirementAsync(Guid userId, CancellationToken ct = default)
+    {
+        return await context.Users.AsNoTracking()
+            .Where(u => u.Id == userId)
+            .Select(u => (bool?)u.MustChangePassword)
+            .FirstOrDefaultAsync(ct);
+    }
+
     // Read-side (IUserQueries)
     public async Task<UserProfileDto?> GetProfileAsync(Guid userId, CancellationToken ct = default)
     {
-        return await context.Users
-            .AsNoTracking()
-            .Where(u => u.Id == userId)
-            .ProjectTo<UserProfileDto>(mapper.ConfigurationProvider)
+        return await (from u in context.Users.AsNoTracking()
+                      where u.Id == userId
+                      from o in context.MemberOrchards.AsNoTracking().Where(o => o.OwnerId == u.Id).DefaultIfEmpty()
+                      select new UserProfileDto(
+                          u.Id,
+                          u.Username,
+                          u.Email,
+                          u.FullName,
+                          u.PhoneNumber,
+                          u.Role,
+                          u.RowVersion,
+                          false,
+                          o != null ? (Guid?)o.Id : null,
+                          o != null ? o.OrchardName : null,
+                          o != null ? o.Address : null))
             .FirstOrDefaultAsync(ct);
     }
 
@@ -121,5 +181,143 @@ internal sealed class UserRepository(
             .ToListAsync(ct);
 
         return new PaginatedList<UserDto>(items, totalCount, pageNumber, pageSize);
+    }
+
+    public async Task<OrchardOwnerDto?> GetOrchardOwnerByIdAsync(Guid id, CancellationToken ct = default)
+    {
+        var raw = await (from u in context.Users.AsNoTracking()
+                         where u.Id == id && u.Role == Roles.OrchardOwner && !u.IsDeleted
+                         from o in context.MemberOrchards.AsNoTracking().Where(o => o.OwnerId == u.Id).DefaultIfEmpty()
+                         select new
+                         {
+                             u.Id,
+                             u.Username,
+                             u.Email,
+                             u.FullName,
+                             u.PhoneNumber,
+                             u.Role,
+                             u.IsActive,
+                             u.CreatedAt,
+                             u.RowVersion,
+                             OrchardId = (Guid?)o.Id,
+                             OrchardName = o.OrchardName,
+                             OrchardAddress = o.Address
+                         })
+                         .FirstOrDefaultAsync(ct);
+
+        if (raw is null)
+        {
+            return null;
+        }
+
+        string effectiveStatus;
+        if (!raw.IsActive)
+        {
+            effectiveStatus = "Inactive";
+        }
+        else
+        {
+            var isLocked = await loginAttemptService.IsLockedOutAsync(raw.Username, ct);
+            effectiveStatus = isLocked ? "Locked" : "Active";
+        }
+
+        return new OrchardOwnerDto(
+            raw.Id,
+            raw.Username,
+            raw.Email,
+            raw.FullName,
+            raw.PhoneNumber ?? string.Empty,
+            raw.Role,
+            raw.IsActive,
+            raw.CreatedAt,
+            Convert.ToBase64String(raw.RowVersion),
+            raw.OrchardId,
+            raw.OrchardName,
+            raw.OrchardAddress,
+            effectiveStatus);
+    }
+
+    public async Task<PaginatedList<OrchardOwnerDto>> GetOrchardOwnersPagedAsync(
+        int pageNumber,
+        int pageSize,
+        CancellationToken ct = default)
+    {
+        if (pageNumber < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(pageNumber), "Page number must be at least 1.");
+        }
+
+        if (pageSize < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(pageSize), "Page size must be at least 1.");
+        }
+
+        var offsetLong = checked(((long)pageNumber - 1) * pageSize);
+        if (offsetLong > int.MaxValue)
+        {
+            throw new ArgumentOutOfRangeException(nameof(pageNumber), "Page offset exceeds maximum supported value.");
+        }
+
+        var offset = (int)offsetLong;
+
+        var baseQuery = from u in context.Users.AsNoTracking()
+                        where u.Role == Roles.OrchardOwner && !u.IsDeleted
+                        select u;
+
+        var totalCount = await baseQuery.CountAsync(ct);
+
+        var rawList = await (from u in baseQuery
+                             from o in context.MemberOrchards.AsNoTracking().Where(o => o.OwnerId == u.Id).DefaultIfEmpty()
+                             orderby u.CreatedAt descending, u.Id
+                             select new
+                             {
+                                 u.Id,
+                                 u.Username,
+                                 u.Email,
+                                 u.FullName,
+                                 u.PhoneNumber,
+                                 u.Role,
+                                 u.IsActive,
+                                 u.CreatedAt,
+                                 u.RowVersion,
+                                 OrchardId = (Guid?)o.Id,
+                                 OrchardName = o.OrchardName,
+                                 OrchardAddress = o.Address
+                             })
+                             .Skip(offset)
+                             .Take(pageSize)
+                             .ToListAsync(ct);
+
+        var dtos = new List<OrchardOwnerDto>(rawList.Count);
+        foreach (var raw in rawList)
+        {
+            string effectiveStatus;
+            if (!raw.IsActive)
+            {
+                effectiveStatus = "Inactive";
+            }
+            else
+            {
+                var isLocked = await loginAttemptService.IsLockedOutAsync(raw.Username, ct);
+                effectiveStatus = isLocked ? "Locked" : "Active";
+            }
+
+            dtos.Add(new OrchardOwnerDto(
+                raw.Id,
+                raw.Username,
+                raw.Email,
+                raw.FullName,
+                raw.PhoneNumber ?? string.Empty,
+                raw.Role,
+                raw.IsActive,
+                raw.CreatedAt,
+                Convert.ToBase64String(raw.RowVersion),
+                raw.OrchardId,
+                raw.OrchardName,
+                raw.OrchardAddress,
+                effectiveStatus));
+        }
+
+        return new PaginatedList<OrchardOwnerDto>(dtos, totalCount, pageNumber, pageSize);
     }
 }

@@ -66,6 +66,10 @@ public sealed class ChangeHistory : BaseEntity
 
     public User? Changer { get; private set; }
 
+    public Guid? SecurityOperationId { get; private set; }
+
+    public SecurityOperationHistoryStep? SecurityOperationStep { get; private set; }
+
     public static ChangeHistory Create(
         string entityType,
         Guid entityId,
@@ -77,7 +81,9 @@ public sealed class ChangeHistory : BaseEntity
         Guid? changedBy,
         ActorType actorType,
         DateTimeOffset changedAt,
-        string? clientIp = null)
+        string? clientIp = null,
+        Guid? securityOperationId = null,
+        SecurityOperationHistoryStep? securityOperationStep = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(entityType);
         ArgumentException.ThrowIfNullOrWhiteSpace(action);
@@ -107,7 +113,14 @@ public sealed class ChangeHistory : BaseEntity
             throw new ArgumentException("ChangedBy identifier cannot be empty Guid when provided.", nameof(changedBy));
         }
 
-        return new ChangeHistory(
+        if (securityOperationId.HasValue != securityOperationStep.HasValue
+            || securityOperationId == Guid.Empty
+            || (securityOperationStep.HasValue && !Enum.IsDefined(securityOperationStep.Value)))
+        {
+            throw new ArgumentException("Security operation correlation requires a nonempty identifier and a valid history step.");
+        }
+
+        var history = new ChangeHistory(
             Guid.NewGuid(),
             entityType,
             entityId,
@@ -119,6 +132,11 @@ public sealed class ChangeHistory : BaseEntity
             changedBy,
             actorType,
             changedAt,
-            clientIp);
+            clientIp)
+        {
+            SecurityOperationId = securityOperationId,
+            SecurityOperationStep = securityOperationStep
+        };
+        return history;
     }
 }

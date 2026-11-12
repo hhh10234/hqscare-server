@@ -15,6 +15,7 @@ namespace HQSCare.Application.UnitTests.Features.Auth;
 public class LoginCommandTests
 {
     private FakeUserRepository _userRepository;
+    private FakePasswordChangeGateService _passwordChangeGateService;
     private FakePasswordHasher _passwordHasher;
     private FakeJwtTokenGenerator _jwtTokenGenerator;
     private FakeTimeProvider _timeProvider;
@@ -33,6 +34,7 @@ public class LoginCommandTests
         _now = new DateTimeOffset(2026, 9, 22, 12, 0, 0, TimeSpan.Zero);
         _timeProvider = new FakeTimeProvider(_now);
         _userRepository = new FakeUserRepository();
+        _passwordChangeGateService = new FakePasswordChangeGateService();
         _passwordHasher = new FakePasswordHasher();
         _jwtTokenGenerator = new FakeJwtTokenGenerator();
         _loginAttemptService = new FakeLoginAttemptService();
@@ -43,6 +45,7 @@ public class LoginCommandTests
 
         _serviceProvider = new TestServiceProvider();
         _serviceProvider.Register<IUserRepository>(_userRepository);
+        _serviceProvider.Register<IPasswordChangeGateService>(_passwordChangeGateService);
         _serviceProvider.Register<IPasswordHasher>(_passwordHasher);
         _serviceProvider.Register<IJwtTokenGenerator>(_jwtTokenGenerator);
         _serviceProvider.Register<TimeProvider>(_timeProvider);
@@ -166,6 +169,28 @@ public class LoginCommandTests
             Assert.That(result.Value.AccessToken, Is.Not.Empty);
             Assert.That(result.Value.RefreshToken, Is.Not.Empty);
             Assert.That(_loginAttemptService.FailCounts.ContainsKey("test_user"), Is.False);
+            Assert.That(user.RefreshTokens, Has.Count.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public async Task Login_WithTemporaryPassword_ConsumesOnceAndRequiresPasswordChangeWithoutRedisKey()
+    {
+        var user = User.Create("temp_owner", "temp@hqscare.com", "old_hash", "Owner");
+        user.SetTemporaryPassword(_passwordHasher.HashPassword("Temporary123!"), _now);
+        await _userRepository.AddAsync(user);
+        var command = new LoginCommand(user.Username, "Temporary123!");
+
+        var first = await _handler.Handle(command, CancellationToken.None);
+        var replay = await _handler.Handle(command, CancellationToken.None);
+
+        Assert.That(first.IsSuccess, Is.True);
+        Assert.Multiple(() =>
+        {
+            Assert.That(first.Value.MustChangePassword, Is.True);
+            Assert.That(user.TemporaryPasswordConsumed, Is.True);
+            Assert.That(replay.IsFailure, Is.True);
+            Assert.That(replay.Error, Is.EqualTo(UserErrors.InvalidCredentials));
             Assert.That(user.RefreshTokens, Has.Count.EqualTo(1));
         });
     }

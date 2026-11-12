@@ -9,7 +9,8 @@ namespace HQSCare.Application.Features.Account.Queries.GetMyProfile;
 
 internal sealed class GetMyProfileQueryHandler(
     ICurrentUser currentUser,
-    IUserQueries userQueries)
+    IUserQueries userQueries,
+    IPasswordChangeGateService passwordChangeGateService)
     : IRequestHandler<GetMyProfileQuery, Result<UserProfileDto>>
 {
     public async Task<Result<UserProfileDto>> Handle(GetMyProfileQuery request, CancellationToken cancellationToken)
@@ -21,6 +22,11 @@ internal sealed class GetMyProfileQueryHandler(
             return Result.Failure<UserProfileDto>(UserErrors.NotFound(userId));
         }
 
-        return Result.Success(profile);
+        var mustChange = await passwordChangeGateService.MustChangePasswordAsync(userId, cancellationToken);
+
+        return Result.Success(profile with
+        {
+            MustChangePassword = mustChange
+        });
     }
 }

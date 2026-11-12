@@ -96,7 +96,7 @@ public class ErrorContractGuardTests
     {
         var invalidPayload = new
         {
-            Username = "ab",
+            Identifier = "ab",
             Password = "short"
         };
 
@@ -132,7 +132,7 @@ public class ErrorContractGuardTests
     {
         var wrongCredentials = new
         {
-            Username = $"unauth_{Guid.NewGuid():N}"[..15],
+            Identifier = $"unauth_{Guid.NewGuid():N}"[..15],
             Password = "WrongPassword123!"
         };
 
@@ -191,7 +191,7 @@ public class ErrorContractGuardTests
     {
         var (normalToken, _, _, _) = await _client.CreateAndLoginCustomerAsync(_factory);
 
-        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/users");
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/orchard-owners");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", normalToken);
         if (acceptHeader != null)
         {
@@ -219,7 +219,7 @@ public class ErrorContractGuardTests
     {
         var adminToken = await _client.GetAdminTokenAsync(_factory);
 
-        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/users/{Guid.NewGuid()}");
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/orchard-owners/{Guid.NewGuid()}");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
         if (acceptHeader != null)
         {
@@ -255,10 +255,11 @@ public class ErrorContractGuardTests
             Email = $"unique_{Guid.NewGuid():N}@hqscare.com",
             InitialPassword = "Password123!",
             FullName = "First User",
+            PhoneNumber = "0987654321",
             OrchardId = Guid.NewGuid()
         };
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/users/orchard-owners")
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/orchard-owners")
         {
             Content = JsonContent.Create(payload)
         };
@@ -290,7 +291,7 @@ public class ErrorContractGuardTests
         using var limitedFactory = new CustomWebApplicationFactory(permitLimit: 1);
         using var client = limitedFactory.CreateClient();
 
-        var payload = new { Username = "rl_user", Password = "SomePassword123!" };
+        var payload = new { Identifier = "rl_user", Password = "SomePassword123!" };
 
         var res1 = await client.PostAsJsonAsync("/api/auth/login", payload);
         Assert.That(res1.StatusCode, Is.Not.EqualTo(HttpStatusCode.TooManyRequests));
@@ -325,6 +326,8 @@ public class ErrorContractGuardTests
         public Task<User?> GetByRefreshTokenHashAsync(string tokenHash, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<bool> ExistsByUsernameAsync(string normalizedUsername, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<bool> ExistsByEmailAsync(string normalizedEmail, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<bool> ExistsByEmailAsync(string email, Guid? excludeUserId, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<bool> ExistsByPhoneNumberAsync(string phoneNumber, Guid? excludeUserId = null, CancellationToken ct = default) => throw new NotImplementedException();
         public Task AddAsync(User user, CancellationToken ct = default) => throw new NotImplementedException();
     }
 
@@ -347,7 +350,7 @@ public class ErrorContractGuardTests
 
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/login")
         {
-            Content = JsonContent.Create(new { Username = "crash_user", Password = "Password123!" })
+            Content = JsonContent.Create(new { Identifier = "crash_user", Password = "Password123!" })
         };
         if (acceptHeader != null)
         {
@@ -370,7 +373,7 @@ public class ErrorContractGuardTests
     public async Task RuntimeNegotiation_TextJsonRequest_AcceptedAndReturnsJson()
     {
         using var content = new StringContent(
-            JsonSerializer.Serialize(new { Username = "invalid", Password = "" }),
+            JsonSerializer.Serialize(new { Identifier = "invalid", Password = "" }),
             Encoding.UTF8,
             "text/json");
 
@@ -385,7 +388,7 @@ public class ErrorContractGuardTests
     public async Task RuntimeNegotiation_CustomJsonMediaTypeRequest_AcceptedAndReturnsJson()
     {
         using var content = new StringContent(
-            JsonSerializer.Serialize(new { Username = "invalid", Password = "" }),
+            JsonSerializer.Serialize(new { Identifier = "invalid", Password = "" }),
             Encoding.UTF8,
             "application/vnd.hqscare+json");
 
@@ -401,7 +404,7 @@ public class ErrorContractGuardTests
     {
         var loginPayload = new
         {
-            Username = _factory.SeedAdminUsername,
+            Identifier = _factory.SeedAdminUsername,
             Password = _factory.SeedAdminPassword
         };
 

@@ -14,4 +14,11 @@ public interface IUserQueries
         int pageSize,
         string? searchTerm = null,
         CancellationToken ct = default);
+
+    Task<OrchardOwnerDto?> GetOrchardOwnerByIdAsync(Guid id, CancellationToken ct = default);
+
+    Task<PaginatedList<OrchardOwnerDto>> GetOrchardOwnersPagedAsync(
+        int pageNumber,
+        int pageSize,
+        CancellationToken ct = default);
 }

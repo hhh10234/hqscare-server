@@ -50,7 +50,7 @@ public class TokenLifetimeIntegrationTests
         await TestAuthHelpers.SeedUserAsync(factory, username, email, password, fullName: "Token Lifetime Test User");
 
         // Act 1: Login at T0
-        var loginRes = await client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = password });
+        var loginRes = await client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = password });
         Assert.That(loginRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var loginAuth = await loginRes.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
         Assert.That(loginAuth, Is.Not.Null);
@@ -119,7 +119,7 @@ public class TokenLifetimeIntegrationTests
         fakeClock.Advance(TimeSpan.FromMinutes(10));
         var t1 = fakeClock.GetUtcNow();
 
-        var login2Res = await client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = password });
+        var login2Res = await client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = password });
         Assert.That(login2Res.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var login2Auth = await login2Res.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
         Assert.That(login2Auth, Is.Not.Null);

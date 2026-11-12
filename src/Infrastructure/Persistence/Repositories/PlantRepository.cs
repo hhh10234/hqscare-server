@@ -36,6 +36,22 @@ internal sealed class PlantRepository(ApplicationDbContext context) : IPlantRepo
             .FirstOrDefaultAsync(p => p.Id == id, ct);
     }
 
+    public async Task<IReadOnlyList<Plant>> GetByIdsWithHierarchyAsync(IEnumerable<Guid> ids, CancellationToken ct = default)
+    {
+        var idList = ids.Distinct().ToList();
+        if (idList.Count == 0)
+        {
+            return [];
+        }
+
+        return await context.Plants
+            .Include(p => p.PlantPosition)
+                .ThenInclude(pp => pp!.PlantingRow)
+                    .ThenInclude(pr => pr!.Zone)
+            .Where(p => idList.Contains(p.Id))
+            .ToListAsync(ct);
+    }
+
     public async Task<Plant?> GetActiveByPositionIdAsync(Guid plantPositionId, CancellationToken ct = default)
     {
         return await context.Plants

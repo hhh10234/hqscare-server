@@ -7,6 +7,7 @@ using HQSCare.Domain.Entities;
 using HQSCare.Domain.Errors;
 using HQSCare.Domain.Repositories;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Time.Testing;
 using NUnit.Framework;
 
 namespace HQSCare.Application.UnitTests.Features.Users;
@@ -17,6 +18,10 @@ public class CreateOrchardOwnerCommandTests
     private FakeUserRepository _userRepository;
     private FakeMemberOrchardRepository _orchardRepository;
     private FakePasswordHasher _passwordHasher;
+    private FakeChangeHistoryRepository _changeHistoryRepository;
+    private FakePasswordChangeGateService _passwordChangeGateService;
+    private FakeCurrentUser _currentUser;
+    private FakeTimeProvider _timeProvider;
     private FakeClientIpProvider _clientIpProvider;
     private SecurityLogCollector _securityLogCollector;
     private RecordingLogger<CreateOrchardOwnerCommandHandler> _logger;
@@ -29,6 +34,10 @@ public class CreateOrchardOwnerCommandTests
         _userRepository = new FakeUserRepository();
         _orchardRepository = new FakeMemberOrchardRepository();
         _passwordHasher = new FakePasswordHasher();
+        _changeHistoryRepository = new FakeChangeHistoryRepository();
+        _passwordChangeGateService = new FakePasswordChangeGateService();
+        _currentUser = new FakeCurrentUser(Guid.NewGuid());
+        _timeProvider = new FakeTimeProvider(new DateTimeOffset(2026, 10, 31, 10, 0, 0, TimeSpan.Zero));
         _clientIpProvider = new FakeClientIpProvider("10.0.0.8");
         _securityLogCollector = new SecurityLogCollector();
         _logger = new RecordingLogger<CreateOrchardOwnerCommandHandler>();
@@ -36,7 +45,11 @@ public class CreateOrchardOwnerCommandTests
         _serviceProvider = new TestServiceProvider();
         _serviceProvider.Register<IUserRepository>(_userRepository);
         _serviceProvider.Register<IMemberOrchardRepository>(_orchardRepository);
+        _serviceProvider.Register<IChangeHistoryRepository>(_changeHistoryRepository);
+        _serviceProvider.Register<IPasswordChangeGateService>(_passwordChangeGateService);
         _serviceProvider.Register<IPasswordHasher>(_passwordHasher);
+        _serviceProvider.Register<ICurrentUser>(_currentUser);
+        _serviceProvider.Register<TimeProvider>(_timeProvider);
         _serviceProvider.Register<IClientIpProvider>(_clientIpProvider);
         _serviceProvider.Register<ISecurityLogCollector>(_securityLogCollector);
         _serviceProvider.Register<ILogger<CreateOrchardOwnerCommandHandler>>(_logger);
@@ -58,7 +71,7 @@ public class CreateOrchardOwnerCommandTests
             "existing_user",
             "new@hqscare.com",
             "New Owner",
-            null,
+            "0912345678",
             "Password123!",
             orchard.Id);
 
@@ -87,7 +100,7 @@ public class CreateOrchardOwnerCommandTests
             "new_user",
             "existing@hqscare.com",
             "New Owner",
-            null,
+            "0912345678",
             "Password123!",
             orchard.Id);
 
@@ -111,7 +124,7 @@ public class CreateOrchardOwnerCommandTests
             "new_user",
             "new@hqscare.com",
             "New Owner",
-            null,
+            "0912345678",
             "Password123!",
             nonExistentOrchardId);
 
@@ -140,7 +153,7 @@ public class CreateOrchardOwnerCommandTests
             "new_user",
             "new@hqscare.com",
             "New Owner",
-            null,
+            "0912345678",
             "Password123!",
             orchard.Id);
 
@@ -185,6 +198,7 @@ public class CreateOrchardOwnerCommandTests
             Assert.That(createdUser.Email, Is.EqualTo("new_owner@hqscare.com"));
             Assert.That(createdUser.Role, Is.EqualTo(Roles.OrchardOwner));
             Assert.That(createdUser.PhoneNumber, Is.EqualTo("0912345678"));
+            Assert.That(createdUser.MustChangePassword, Is.True);
 
             Assert.That(orchard.OwnerId, Is.EqualTo(createdUser.Id));
 

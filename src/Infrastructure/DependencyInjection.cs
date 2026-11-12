@@ -1,4 +1,5 @@
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Features.CareTasks;
 using HQSCare.Application.Features.CropSeasons;
 using HQSCare.Application.Features.Dashboards.Common;
 using HQSCare.Application.Features.Dashboards.CooperativeCoordination;
@@ -72,6 +73,12 @@ public static class DependencyInjection
         });
 
         services.AddScoped<IUnitOfWork, UnitOfWork>();
+        services.AddScoped<ISecurityOperationStore, SecurityOperationStore>();
+        services.AddScoped<ISecurityOperationDispatcher, SecurityOperationDispatcher>();
+        services.AddScoped<SecurityOperationReconciliationQueries>();
+        services.AddScoped<RedisSecurityOperationReceipts>();
+        services.AddScoped<SecurityOperationReconciler>();
+        services.AddHostedService<SecurityOperationReconciliationWorker>();
         services.AddScoped<IAuditIpRetentionStore, AuditIpRetentionStore>();
         services.AddScoped<AuditIpRetentionCoordinator>();
         services.AddHostedService<AuditIpRetentionWorker>();
@@ -84,6 +91,7 @@ public static class DependencyInjection
         services.AddScoped<UserRepository>();
         services.AddScoped<IUserRepository>(sp => sp.GetRequiredService<UserRepository>());
         services.AddScoped<IUserQueries>(sp => sp.GetRequiredService<UserRepository>());
+        services.AddScoped<IPasswordChangeRequirementQueries>(sp => sp.GetRequiredService<UserRepository>());
         services.AddScoped<IMemberOrchardRepository, MemberOrchardRepository>();
         services.AddScoped<IFruitTypeRepository, FruitTypeRepository>();
         services.AddScoped<IFruitTypeQueries, FruitTypeQueries>();
@@ -120,6 +128,7 @@ public static class DependencyInjection
         services.AddScoped<IPasswordResetRepository, PasswordResetRepository>();
         services.AddScoped<IWorkerRepository, WorkerRepository>();
         services.AddScoped<ICareTaskRepository, CareTaskRepository>();
+        services.AddScoped<ICareTaskQueries, CareTaskQueries>();
         services.AddScoped<IInspectionResultRepository, InspectionResultRepository>();
         services.AddScoped<IFindingRepository, FindingRepository>();
         services.AddScoped<IHarvestGradeRepository, HarvestGradeRepository>();
@@ -181,6 +190,10 @@ public static class DependencyInjection
             }
         });
 
+        services.Configure<SecurityOperationOptions>(configuration.GetSection(SecurityOperationOptions.SectionName));
+        services.AddSingleton<IValidateOptions<SecurityOperationOptions>, SecurityOperationOptionsValidator>();
+        services.AddOptions<SecurityOperationOptions>().ValidateOnStart();
+
         services.Configure<LockoutOptions>(configuration.GetSection(LockoutOptions.SectionName));
         services.AddSingleton<IValidateOptions<LockoutOptions>, LockoutOptionsValidator>();
         services.AddOptions<LockoutOptions>().ValidateOnStart();
@@ -194,6 +207,8 @@ public static class DependencyInjection
         services.AddScoped<ILoginAttemptService, RedisLoginAttemptService>();
         services.AddScoped<ITokenRevocationService, RedisTokenRevocationService>();
         services.AddScoped<IPasswordResetCodeService, RedisPasswordResetCodeService>();
+        services.AddScoped<IRecoveryEmailChangeService, RedisRecoveryEmailChangeService>();
+        services.AddScoped<IPasswordChangeGateService, RedisPasswordChangeGateService>();
         services.AddScoped<ISmtpEmailSender, SmtpEmailSender>();
         services.AddHostedService<PasswordResetDeliveryWorker>();
 

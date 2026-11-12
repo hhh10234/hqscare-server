@@ -62,7 +62,7 @@ public class AccountControllerTests
             phoneNumber: phoneNumber,
             role: Roles.OrchardOwner);
 
-        var loginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = password });
+        var loginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = password });
         var authData = await loginResponse.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
         Assert.That(authData, Is.Not.Null);
 
@@ -93,10 +93,13 @@ public class AccountControllerTests
         var (token, _, _, _) = await _client.CreateAndLoginCustomerAsync(_factory);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
+        var initialProfile = await _client.GetFromJsonAsync<UserProfileDto>("/api/account/me", _jsonOptions);
+        Assert.That(initialProfile, Is.Not.Null);
         var updateRequest = new
         {
             FullName = "Updated Full Name",
-            PhoneNumber = "0999888777"
+            PhoneNumber = "0999888777",
+            RowVersion = initialProfile!.RowVersion
         };
 
         // Act
@@ -112,6 +115,60 @@ public class AccountControllerTests
             Assert.That(profile, Is.Not.Null);
             Assert.That(profile!.FullName, Is.EqualTo("Updated Full Name"));
             Assert.That(profile.PhoneNumber, Is.EqualTo("0999888777"));
+            Assert.That(profile.RowVersion, Is.Not.Null.And.Not.Empty);
+            Assert.That(profile.RowVersion, Is.Not.EqualTo(initialProfile.RowVersion));
+        });
+    }
+
+    [Test]
+    public async Task UpdateProfile_WhenRowVersionMissing_ReturnsFieldValidationProblem()
+    {
+        var (token, _, _, _) = await _client.CreateAndLoginCustomerAsync(_factory);
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        var response = await _client.PutAsJsonAsync("/api/account/me", new
+        {
+            FullName = "Missing Version",
+            PhoneNumber = "0999888777"
+        });
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.That(problem.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo("Common.ValidationFailed"));
+        Assert.That(problem.RootElement.GetProperty("validationErrors").EnumerateArray().Any(e =>
+            e.GetProperty("field").GetString() == "rowVersion" &&
+            e.GetProperty("code").GetString() == "User.RowVersion.Required"), Is.True);
+    }
+
+    [TestCase(null)]
+    [TestCase("")]
+    [TestCase("   ")]
+    public async Task UpdateProfile_WhenOwnerWithBlankPhoneNumber_ReturnsFieldValidationProblem(string? blankPhone)
+    {
+        var (token, _, _, _) = await _client.CreateAndLoginCustomerAsync(_factory);
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var initialProfile = await _client.GetFromJsonAsync<UserProfileDto>("/api/account/me", _jsonOptions);
+        Assert.That(initialProfile, Is.Not.Null);
+
+        var response = await _client.PutAsJsonAsync("/api/account/me", new
+        {
+            FullName = initialProfile!.FullName,
+            PhoneNumber = blankPhone,
+            RowVersion = initialProfile.RowVersion
+        });
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.That(problem.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo("Common.ValidationFailed"));
+        Assert.That(problem.RootElement.GetProperty("validationErrors").EnumerateArray().Any(e =>
+            e.GetProperty("field").GetString() == "phoneNumber" &&
+            e.GetProperty("code").GetString() == "User.PhoneNumber.Required"), Is.True);
+        var profile = await _client.GetFromJsonAsync<UserProfileDto>("/api/account/me", _jsonOptions);
+        Assert.That(profile, Is.Not.Null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(profile!.PhoneNumber, Is.EqualTo(initialProfile.PhoneNumber));
+            Assert.That(profile.RowVersion, Is.EqualTo(initialProfile.RowVersion));
         });
     }
 
@@ -135,11 +192,11 @@ public class AccountControllerTests
 
         // Assert: Login with old password fails
         _client.DefaultRequestHeaders.Authorization = null;
-        var oldLoginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = oldPassword });
+        var oldLoginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = oldPassword });
         Assert.That(oldLoginResponse.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
 
         // Assert: Login with new password succeeds
-        var newLoginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = newPassword });
+        var newLoginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = newPassword });
         Assert.That(newLoginResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
     }
 
@@ -188,7 +245,7 @@ public class AccountControllerTests
             fullName: "Blank Phone User",
             phoneNumber: blankPhone);
 
-        var loginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = password });
+        var loginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = password });
         var authData = await loginResponse.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
         Assert.That(authData, Is.Not.Null);
 
@@ -208,16 +265,18 @@ public class AccountControllerTests
 
     [TestCase("")]
     [TestCase("   ")]
-    public async Task UpdateProfile_WithBlankPhoneNumber_StoresNullAndReturnsNullInProfile(string blankPhone)
+    public async Task UpdateProfile_WhenRepresentativeWithBlankPhoneNumber_StoresNullAndReturnsNullInProfile(string blankPhone)
     {
-        // Arrange
-        var (token, _, _, _) = await _client.CreateAndLoginCustomerAsync(_factory);
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var initialProfile = await _client.GetFromJsonAsync<UserProfileDto>("/api/account/me", _jsonOptions);
+        Assert.That(initialProfile, Is.Not.Null);
 
         var updateRequest = new
         {
             FullName = "Updated Name",
-            PhoneNumber = blankPhone
+            PhoneNumber = blankPhone,
+            RowVersion = initialProfile!.RowVersion
         };
 
         // Act

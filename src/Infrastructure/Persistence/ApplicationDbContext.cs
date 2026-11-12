@@ -34,6 +34,10 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
 
     public DbSet<ChangeHistory> ChangeHistories => Set<ChangeHistory>();
 
+    public DbSet<SecurityOperation> SecurityOperations => Set<SecurityOperation>();
+
+    public DbSet<SecurityOperationEvent> SecurityOperationEvents => Set<SecurityOperationEvent>();
+
     public DbSet<InventoryItem> InventoryItems => Set<InventoryItem>();
 
     public DbSet<InventoryMovement> InventoryMovements => Set<InventoryMovement>();

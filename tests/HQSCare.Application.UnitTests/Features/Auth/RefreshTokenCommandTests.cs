@@ -17,6 +17,7 @@ public class RefreshTokenCommandTests
     private FakeJwtTokenGenerator _jwtTokenGenerator;
     private FakeTimeProvider _timeProvider;
     private FakeTokenRevocationService _tokenRevocationService;
+    private FakePasswordChangeGateService _passwordChangeGateService;
     private FakeClientIpProvider _clientIpProvider;
     private RecordingLogger<RefreshTokenCommandHandler> _logger;
     private TestServiceProvider _serviceProvider;
@@ -31,6 +32,7 @@ public class RefreshTokenCommandTests
         _userRepository = new FakeUserRepository();
         _jwtTokenGenerator = new FakeJwtTokenGenerator();
         _tokenRevocationService = new FakeTokenRevocationService();
+        _passwordChangeGateService = new FakePasswordChangeGateService();
         _clientIpProvider = new FakeClientIpProvider("10.0.0.5");
         _logger = new RecordingLogger<RefreshTokenCommandHandler>();
 
@@ -39,6 +41,7 @@ public class RefreshTokenCommandTests
         _serviceProvider.Register<IJwtTokenGenerator>(_jwtTokenGenerator);
         _serviceProvider.Register<TimeProvider>(_timeProvider);
         _serviceProvider.Register<ITokenRevocationService>(_tokenRevocationService);
+        _serviceProvider.Register<IPasswordChangeGateService>(_passwordChangeGateService);
         _serviceProvider.Register<IClientIpProvider>(_clientIpProvider);
         _serviceProvider.Register<ILogger<RefreshTokenCommandHandler>>(_logger);
 
@@ -285,6 +288,58 @@ public class RefreshTokenCommandTests
             var newRefreshToken = user.RefreshTokens.First(t => !t.IsRevoked);
             Assert.That(newRefreshToken.SessionId, Is.EqualTo(expectedSessionId));
             Assert.That(_jwtTokenGenerator.LastGeneratedSessionId, Is.EqualTo(expectedSessionId));
+        });
+    }
+
+    [Test]
+    public async Task RefreshToken_WhenGateActive_ReturnsMustChangePasswordTrue()
+    {
+        // Arrange
+        var user = User.Create("gate_user", "gate@hqscare.com", "hash", "OrchardOwner");
+        var rawToken = "active_token";
+        var tokenHash = _jwtTokenGenerator.HashRefreshToken(rawToken);
+
+        var currentToken = RefreshToken.Create(user.Id, tokenHash, _now.AddDays(7), _now, sessionId: Guid.NewGuid());
+        user.AddRefreshToken(currentToken);
+        await _userRepository.AddAsync(user);
+
+        await _passwordChangeGateService.SetMustChangePasswordAsync(user.Id);
+
+        var command = new RefreshTokenCommand(rawToken);
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(result.Value.MustChangePassword, Is.True);
+        });
+    }
+
+    [Test]
+    public async Task RefreshToken_WhenGateInactive_ReturnsMustChangePasswordFalse()
+    {
+        // Arrange
+        var user = User.Create("normal_user", "normal@hqscare.com", "hash", "OrchardOwner");
+        var rawToken = "active_token";
+        var tokenHash = _jwtTokenGenerator.HashRefreshToken(rawToken);
+
+        var currentToken = RefreshToken.Create(user.Id, tokenHash, _now.AddDays(7), _now, sessionId: Guid.NewGuid());
+        user.AddRefreshToken(currentToken);
+        await _userRepository.AddAsync(user);
+
+        var command = new RefreshTokenCommand(rawToken);
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(result.Value.MustChangePassword, Is.False);
         });
     }
 

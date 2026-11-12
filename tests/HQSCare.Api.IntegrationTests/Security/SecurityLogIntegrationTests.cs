@@ -116,7 +116,7 @@ public class SecurityLogIntegrationTests
         // Arrange
         var request = new
         {
-            Username = _factory.SeedAdminUsername,
+            Identifier = _factory.SeedAdminUsername,
             Password = _factory.SeedAdminPassword
         };
 
@@ -173,7 +173,7 @@ public class SecurityLogIntegrationTests
         var rawPassword = "WrongPassword123!";
         var request = new
         {
-            Username = testUsername,
+            Identifier = testUsername,
             Password = rawPassword
         };
 
@@ -223,12 +223,12 @@ public class SecurityLogIntegrationTests
         var password = "CustomerPassword123!";
         var customerId = await TestAuthHelpers.SeedUserAsync(_customFactory, username, email, password, fullName: "Customer User", phoneNumber: "0911223344", role: Roles.OrchardOwner);
 
-        var loginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Username = username, Password = password });
+        var loginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Identifier = username, Password = password });
         Assert.That(loginResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var authData = await loginResponse.Content.ReadFromJsonAsync<AuthResponseDto>();
         Assert.That(authData, Is.Not.Null);
 
-        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/users?pageNumber=1&pageSize=10");
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/orchard-owners?pageNumber=1&pageSize=10");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", authData!.AccessToken);
 
         // Act: Customer tries to access Admin-only endpoint with query string
@@ -262,7 +262,7 @@ public class SecurityLogIntegrationTests
             Assert.That(clientIpProp, Is.EqualTo("198.51.100.25"));
 
             var pathProp = accessDeniedEvent.Properties["Path"].ToString().Trim('"');
-            Assert.That(pathProp, Is.EqualTo("/api/users"));
+            Assert.That(pathProp, Is.EqualTo("/api/orchard-owners"));
             Assert.That(pathProp, Does.Not.Contain("?"), "Path property must not contain query string.");
 
             var renderedMessage = accessDeniedEvent.RenderMessage(CultureInfo.InvariantCulture);
@@ -274,8 +274,8 @@ public class SecurityLogIntegrationTests
     [Test]
     public async Task Challenged_WhenUnauthenticated_DoesNotLogAccessDenied()
     {
-        // Act: Unauthenticated request to /api/users with query string
-        var response = await _client.GetAsync("/api/users?pageNumber=1");
+        // Act: Unauthenticated request to /api/orchard-owners with query string
+        var response = await _client.GetAsync("/api/orchard-owners?pageNumber=1");
 
         // Assert HTTP response
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
@@ -303,7 +303,7 @@ public class SecurityLogIntegrationTests
         });
         using var client = customFactory.CreateClient();
 
-        var dummyPayload = new { Username = "ratelimit_test", Password = "Password123!" };
+        var dummyPayload = new { Identifier = "ratelimit_test", Password = "Password123!" };
 
         // Act 1: 1st request consumes the permit
         var res1 = await client.PostAsJsonAsync("/api/auth/login", dummyPayload);
@@ -367,7 +367,7 @@ public class SecurityLogIntegrationTests
             OrchardId = orchardId
         };
 
-        using var req = new HttpRequestMessage(HttpMethod.Post, "/api/users/orchard-owners")
+        using var req = new HttpRequestMessage(HttpMethod.Post, "/api/orchard-owners")
         {
             Content = JsonContent.Create(payload)
         };
@@ -411,7 +411,7 @@ public class SecurityLogIntegrationTests
             OrchardId = Guid.NewGuid() // Non-existent
         };
 
-        using var req = new HttpRequestMessage(HttpMethod.Post, "/api/users/orchard-owners")
+        using var req = new HttpRequestMessage(HttpMethod.Post, "/api/orchard-owners")
         {
             Content = JsonContent.Create(payload)
         };
@@ -484,6 +484,7 @@ public class SecurityLogIntegrationTests
         {
             Username = sharedUsername,
             Email = $"uow1_{Guid.NewGuid():N}@hqscare.com",
+            PhoneNumber = "09" + Random.Shared.NextInt64(1_000_000_000_000).ToString("D12", CultureInfo.InvariantCulture),
             FullName = "UoW Race User 1",
             InitialPassword = "StrongPassword123!",
             OrchardId = orchard1Id
@@ -493,18 +494,19 @@ public class SecurityLogIntegrationTests
         {
             Username = sharedUsername,
             Email = $"uow2_{Guid.NewGuid():N}@hqscare.com",
+            PhoneNumber = "08" + Random.Shared.NextInt64(1_000_000_000_000).ToString("D12", CultureInfo.InvariantCulture),
             FullName = "UoW Race User 2",
             InitialPassword = "StrongPassword123!",
             OrchardId = orchard2Id
         };
 
-        using var req1 = new HttpRequestMessage(HttpMethod.Post, "/api/users/orchard-owners")
+        using var req1 = new HttpRequestMessage(HttpMethod.Post, "/api/orchard-owners")
         {
             Content = JsonContent.Create(payload1)
         };
         req1.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
 
-        using var req2 = new HttpRequestMessage(HttpMethod.Post, "/api/users/orchard-owners")
+        using var req2 = new HttpRequestMessage(HttpMethod.Post, "/api/orchard-owners")
         {
             Content = JsonContent.Create(payload2)
         };

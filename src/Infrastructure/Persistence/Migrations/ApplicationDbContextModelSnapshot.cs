@@ -548,12 +548,24 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<Guid?>("SecurityOperationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("SecurityOperationStep")
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("ChangedBy");
 
                     b.HasIndex("ChangedAt", "Id")
                         .HasFilter("[ClientIp] IS NOT NULL");
+
+                    b.HasIndex("SecurityOperationId", "SecurityOperationStep")
+                        .IsUnique()
+                        .HasFilter("[SecurityOperationId] IS NOT NULL AND [SecurityOperationStep] IS NOT NULL");
 
                     b.HasIndex("EntityType", "EntityId", "ChangedAt")
                         .IsDescending(false, false, true);
@@ -563,6 +575,8 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_ChangeHistories_Action", "[Action] IN ('Create', 'Update', 'Delete', 'StatusChange')");
 
                             t.HasCheckConstraint("CK_ChangeHistories_ActorType", "[ActorType] IN ('User', 'WorkerToken', 'BackgroundJob')");
+
+                            t.HasCheckConstraint("CK_ChangeHistories_SecurityOperationCorrelation", "([SecurityOperationId] IS NULL AND [SecurityOperationStep] IS NULL) OR ([SecurityOperationId] IS NOT NULL AND [SecurityOperationStep] IS NOT NULL AND [SecurityOperationStep] IN ('BusinessCommit', 'Revocation', 'Unlock'))");
                         });
                 });
 
@@ -2682,6 +2696,129 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("HQSCare.Domain.Entities.SecurityOperation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("BusinessCommittedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTimeOffset?>("RevocationCompletedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("RevocationCutoff")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("RevocationDispatchedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("RevocationState")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<Guid>("TargetUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<DateTimeOffset?>("UnlockCompletedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("UnlockDispatchedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("UnlockState")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorId");
+
+                    b.HasIndex("TargetUserId");
+
+                    b.HasIndex("RevocationState", "CreatedAt", "Id");
+
+                    b.HasIndex("UnlockState", "CreatedAt", "Id");
+
+                    b.ToTable("SecurityOperations", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_SecurityOperations_RevocationState", "[RevocationState] IN ('NotRequired', 'IntentRecorded', 'DispatchStarted', 'Applied', 'NoChange', 'Rejected', 'Unknown')");
+
+                            t.HasCheckConstraint("CK_SecurityOperations_Type", "[Type] IN ('Unlock', 'ResetAccess', 'Deactivate')");
+
+                            t.HasCheckConstraint("CK_SecurityOperations_UnlockState", "[UnlockState] IN ('NotRequired', 'IntentRecorded', 'DispatchStarted', 'Applied', 'NoChange', 'Rejected', 'Unknown')");
+                        });
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.SecurityOperationEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("OperationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("Step")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OperationId", "Step", "State")
+                        .IsUnique();
+
+                    b.ToTable("SecurityOperationEvents", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_SecurityOperationEvents_State", "[State] IN ('IntentRecorded', 'DispatchStarted', 'Applied', 'NoChange', 'Rejected', 'Unknown')");
+
+                            t.HasCheckConstraint("CK_SecurityOperationEvents_Step", "[Step] IN ('Revocation', 'Unlock')");
+                        });
+                });
+
             modelBuilder.Entity("HQSCare.Domain.Entities.StageReview", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3056,6 +3193,11 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<bool>("HasTemporaryPassword")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
@@ -3066,11 +3208,19 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         .HasColumnType("bit")
                         .HasDefaultValue(false);
 
+                    b.Property<Guid?>("LastAuthenticatedSessionId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateTimeOffset?>("ModifiedAt")
                         .HasColumnType("datetimeoffset");
 
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("MustChangePassword")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
 
                     b.Property<string>("PasswordHash")
                         .IsRequired()
@@ -3090,6 +3240,11 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
+
+                    b.Property<bool>("TemporaryPasswordConsumed")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
 
                     b.Property<string>("Username")
                         .IsRequired()
@@ -3484,6 +3639,11 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("ChangedBy")
                         .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("HQSCare.Domain.Entities.SecurityOperation", null)
+                        .WithMany()
+                        .HasForeignKey("SecurityOperationId")
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.Navigation("Changer");
                 });
@@ -4179,6 +4339,30 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("LifecycleStage");
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.SecurityOperation", b =>
+                {
+                    b.HasOne("HQSCare.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("HQSCare.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("TargetUserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.SecurityOperationEvent", b =>
+                {
+                    b.HasOne("HQSCare.Domain.Entities.SecurityOperation", null)
+                        .WithMany()
+                        .HasForeignKey("OperationId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("HQSCare.Domain.Entities.StageReview", b =>

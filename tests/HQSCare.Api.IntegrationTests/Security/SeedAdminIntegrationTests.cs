@@ -350,7 +350,7 @@ public class SeedAdminIntegrationTests
         // Arrange: Login request using test credentials configured on the factory
         var loginRequest = new
         {
-            Username = _factory.SeedAdminUsername,
+            Identifier = _factory.SeedAdminUsername,
             Password = _factory.SeedAdminPassword
         };
 

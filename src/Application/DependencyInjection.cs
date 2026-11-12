@@ -7,6 +7,7 @@ using HQSCare.Application.Common.Models;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.Users.Services;
 using HQSCare.Domain.Common;
+using HQSCare.Application.Features.InputCoordination;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -34,6 +35,8 @@ public static class DependencyInjection
         services.AddOptions<TokenOptions>().ValidateOnStart();
 
         services.AddScoped<ISecurityLogCollector, SecurityLogCollector>();
+        services.AddScoped<InputCoordinationCommandService>();
+        services.AddScoped<InputCoordinationOperationContext>();
         services.AddScoped<ISecurityOperationCoordinator, SecurityOperationCoordinator>();
 
         services.AddMediatR(cfg =>
@@ -45,6 +48,7 @@ public static class DependencyInjection
             cfg.AddBehavior(typeof(IPipelineBehavior<,>), typeof(ValidationBehaviour<,>));
             cfg.AddBehavior(typeof(IPipelineBehavior<,>), typeof(SpatialTransactionBehaviour<,>));
             cfg.AddBehavior(typeof(IPipelineBehavior<,>), typeof(PublicationTransactionBehaviour<,>));
+            cfg.AddBehavior(typeof(IPipelineBehavior<,>), typeof(InputCoordinationTransactionBehaviour<,>));
             cfg.AddBehavior(typeof(IPipelineBehavior<,>), typeof(UnitOfWorkBehaviour<,>));
         });
 

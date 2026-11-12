@@ -1,0 +1,31 @@
+using HQSCare.Domain.Entities;
+using HQSCare.Domain.Repositories;
+using Microsoft.EntityFrameworkCore;
+
+namespace HQSCare.Infrastructure.Persistence.Repositories;
+
+internal sealed class InputCoordinationRepository(ApplicationDbContext context) : IInputCoordinationRepository
+{
+    public Task<int> GetAuditRevisionAsync(string entityType, Guid id, CancellationToken ct) =>
+        context.ChangeHistories.CountAsync(h => h.EntityType == entityType && h.EntityId == id, ct);
+
+    public Task<InputCampaign?> GetCampaignAsync(Guid id, CancellationToken ct) => context.InputCampaigns
+        .AsSplitQuery()
+        .Include(c => c.CampaignItems).Include(c => c.InputDemands)
+        .Include(c => c.SupplierDeliveries).ThenInclude(d => d.SupplierDeliveryLines)
+        .Include(c => c.InputHandovers).ThenInclude(h => h.InputHandoverLines)
+        .FirstOrDefaultAsync(c => c.Id == id, ct);
+
+    public async Task<IReadOnlyList<InputProduct>> GetProductsAsync(IReadOnlyList<Guid> ids, CancellationToken ct) =>
+        await context.InputProducts.Where(x => ids.Contains(x.Id)).ToListAsync(ct);
+    public async Task<IReadOnlyList<Unit>> GetUnitsAsync(IReadOnlyList<Guid> ids, CancellationToken ct) =>
+        await context.Units.Where(x => ids.Contains(x.Id)).ToListAsync(ct);
+    public async Task<IReadOnlyList<InventoryItem>> GetInventoryItemsAsync(IReadOnlyList<Guid> ids, CancellationToken ct) =>
+        await context.InventoryItems.Where(x => ids.Contains(x.Id)).OrderBy(x => x.Id).ToListAsync(ct);
+    public Task<InputHandover?> GetHandoverAsync(Guid id, CancellationToken ct) => context.InputHandovers
+        .Include(x => x.InputHandoverLines).FirstOrDefaultAsync(x => x.Id == id, ct);
+    public async Task AddCampaignAsync(InputCampaign campaign, CancellationToken ct) => await context.InputCampaigns.AddAsync(campaign, ct);
+    public async Task AddDemandAsync(InputDemand demand, CancellationToken ct) => await context.InputDemands.AddAsync(demand, ct);
+    public async Task AddDeliveryAsync(SupplierDelivery delivery, CancellationToken ct) => await context.SupplierDeliveries.AddAsync(delivery, ct);
+    public async Task AddHandoverAsync(InputHandover handover, CancellationToken ct) => await context.InputHandovers.AddAsync(handover, ct);
+}

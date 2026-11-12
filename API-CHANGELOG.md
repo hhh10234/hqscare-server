@@ -14,6 +14,14 @@
 
 ## [Chưa phát hành]
 
+### 2026-11-10 — FE-01: Campaign, demand, allocation and handover API (chưa nghiệm thu runtime)
+
+- ➕ **ADDED** 23 operations: campaign list/detail/items/create/publish; own/all demands, summary, allocations, register/update/withdraw, confirm purchase/set allocations; supplier delivery list/detail/lines/create; handover list/detail/lines/create/confirm. Routes, operationIds, inputs và các DTO nằm trong generated `src/Api/openapi.json`; hướng dẫn tích hợp tại `docs/fe01-api-handoff.md`.
+- ➕ **ADDED** 89 validation codes và 7 domain codes cho reference/state/offer/allocation/mapping/receipt bounds và confirm lặp. Tạo mới trả 201 + Location + id; mutation khác 200 body rỗng; lỗi ProblemDetails theo operation metadata. Catalog trạng thái cũ được giữ nguyên.
+- Campaign/demand/handover `version` là snapshot token base64 tám byte từ audit hiện hữu, không phải cột SQL mới; inventory dùng rowVersion đã có. Viết theo campaign được điều phối qua transaction/parent lock; xác nhận nhận hàng cùng movements/stock/WAC/audit. Đây là mô tả implementation, chưa có bằng chứng test concurrency hoặc SQL runtime.
+- Không tạo/sửa migration, snapshot hoặc schema; không chạy database. Withdrawal dùng RequestedQuantity=0 và lịch sử; mapping dùng InventoryMovements.SourceReferenceId tới handover line. Giá 0/nhận 0 theo hợp đồng mới, không đổi semantics nhập kho package cũ.
+- Người dùng yêu cầu bỏ qua test ở đợt này; chỉ build/sinh contract, chưa công bố CI/test/deploy/FE sync đã đạt. FE sync client từ revision bàn giao khi người dùng chọn, không tự dùng bản đang deploy như bằng chứng có các routes này.
+
 ### 2026-11-09 — FE-01: InputProduct read API (đang triển khai)
 
 - ➕ **ADDED** `GET /api/input-products` (`InputProducts_GetPaged`): danh mục vật tư chuẩn, role `CooperativeRepresentative` hoặc `OrchardOwner`. Filter `searchTerm` tìm tên (trim, tối đa 100), `category` so khớp category sau trim (tối đa 50), `status` Active/Inactive; pageNumber mặc định 1, pageSize mặc định 20, miền 1–100. Sort ProductName ASC, Id ASC. Trả 200, items + metadata.

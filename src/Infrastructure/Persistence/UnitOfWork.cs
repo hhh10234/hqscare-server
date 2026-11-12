@@ -6,10 +6,11 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Storage;
+using HQSCare.Application.Features.InputCoordination;
 
 namespace HQSCare.Infrastructure.Persistence;
 
-internal sealed class UnitOfWork(ApplicationDbContext context) : IUnitOfWork
+internal sealed class UnitOfWork(ApplicationDbContext context, InputCoordinationOperationContext? coordination = null) : IUnitOfWork
 {
     public async Task<Result> SaveChangesAsync(CancellationToken ct = default)
     {
@@ -29,6 +30,11 @@ internal sealed class UnitOfWork(ApplicationDbContext context) : IUnitOfWork
             return Result.Success();
         }
         catch (DbUpdateConcurrencyException)
+        {
+            return Result.Failure(CommonErrors.ConcurrencyConflict);
+        }
+        catch (DbUpdateException ex) when (coordination is { IsActive: true }
+            && ex.InnerException is SqlException { Number: 1205 or 1222 })
         {
             return Result.Failure(CommonErrors.ConcurrencyConflict);
         }

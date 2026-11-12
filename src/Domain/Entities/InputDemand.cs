@@ -3,7 +3,7 @@ using HQSCare.Domain.Errors;
 
 namespace HQSCare.Domain.Entities;
 
-public sealed class InputDemand : BaseAuditableEntity
+public sealed partial class InputDemand : BaseAuditableEntity
 {
     private InputDemand()
     {

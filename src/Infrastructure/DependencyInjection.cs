@@ -33,6 +33,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using StackExchange.Redis;
+using HQSCare.Application.Features.InputCoordination;
 
 namespace HQSCare.Infrastructure;
 
@@ -52,6 +53,7 @@ public static class DependencyInjection
         services.AddScoped<AuditableEntityInterceptor>();
         services.AddScoped<DispatchDomainEventsInterceptor>();
         services.AddScoped<SoftDeleteGuardInterceptor>();
+        services.AddScoped<InputCoordinationAuditInterceptor>();
 
         services.AddDbContext<ApplicationDbContext>((sp, options) =>
         {
@@ -68,7 +70,7 @@ public static class DependencyInjection
                 sqlOptions.MigrationsAssembly(typeof(ApplicationDbContext).Assembly.FullName);
                 sqlOptions.UseNetTopologySuite();
             })
-            .AddInterceptors(auditableInterceptor, domainEventsInterceptor, softDeleteGuardInterceptor)
+            .AddInterceptors(auditableInterceptor, domainEventsInterceptor, softDeleteGuardInterceptor, sp.GetRequiredService<InputCoordinationAuditInterceptor>())
             .AddInterceptors(extraInterceptors);
         });
 
@@ -79,6 +81,9 @@ public static class DependencyInjection
         services.AddScoped<RedisSecurityOperationReceipts>();
         services.AddScoped<SecurityOperationReconciler>();
         services.AddHostedService<SecurityOperationReconciliationWorker>();
+        services.AddScoped<IInputCoordinationRepository, InputCoordinationRepository>();
+        services.AddScoped<IInputCoordinationQueries, InputCoordinationQueries>();
+        services.AddScoped<IInputCoordinationTransactionManager, InputCoordinationTransactionManager>();
         services.AddScoped<IAuditIpRetentionStore, AuditIpRetentionStore>();
         services.AddScoped<AuditIpRetentionCoordinator>();
         services.AddHostedService<AuditIpRetentionWorker>();

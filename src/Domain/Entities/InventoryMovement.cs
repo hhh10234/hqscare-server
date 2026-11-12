@@ -3,7 +3,7 @@ using HQSCare.Domain.Enums;
 
 namespace HQSCare.Domain.Entities;
 
-public sealed class InventoryMovement : BaseEntity
+public sealed partial class InventoryMovement : BaseEntity
 {
     private InventoryMovement()
     {

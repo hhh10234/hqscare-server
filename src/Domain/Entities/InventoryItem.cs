@@ -4,7 +4,7 @@ using HQSCare.Domain.Errors;
 
 namespace HQSCare.Domain.Entities;
 
-public sealed class InventoryItem : BaseEntity
+public sealed partial class InventoryItem : BaseEntity
 {
     private readonly List<InventoryMovement> _movements = [];
 

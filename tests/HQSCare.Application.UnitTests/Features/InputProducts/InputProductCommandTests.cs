@@ -80,7 +80,7 @@ public class InputProductCommandTests
             Assert.That(history.ChangedBy, Is.EqualTo(_actor));
             Assert.That(history.ActorType, Is.EqualTo(ActorType.User));
             Assert.That(history.ChangedAt, Is.EqualTo(_clock.GetUtcNow()));
-            Assert.That(JsonDocument.Parse(history.NewValues!).RootElement.GetProperty("ProductName").GetString(),
+            Assert.That(JsonElement.Parse(history.NewValues!).GetProperty("ProductName").GetString(),
                 Is.EqualTo("Urea"));
         });
     }
@@ -278,7 +278,7 @@ public class InputProductCommandTests
             Assert.That(history.Action, Is.EqualTo("Delete"));
             Assert.That(history.EntityId, Is.EqualTo(_existing.Id));
             Assert.That(history.NewValues, Is.Null);
-            Assert.That(JsonDocument.Parse(history.OldValues!).RootElement.GetProperty("Manufacturer").GetString(),
+            Assert.That(JsonElement.Parse(history.OldValues!).GetProperty("Manufacturer").GetString(),
                 Is.EqualTo("Maker A"));
             Assert.That(history.ChangedBy, Is.EqualTo(_actor));
         });

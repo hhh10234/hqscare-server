@@ -4742,6 +4742,50 @@ public class OpenApiErrorMappingIntegrityTests
                 ]
             }
         },
+        ["OperationalCostSummary_Get"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(OperationalCostSummaryController),
+            ActionMethodName = nameof(OperationalCostSummaryController.GetAsync),
+            OperationId = "OperationalCostSummary_Get",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("OperationalCostSummary.OrchardId.Required", "validationErrorItem"),
+                    ("OperationalCostSummary.Scope.Required", "validationErrorItem"),
+                    ("OperationalCostSummary.Scope.InvalidValue", "validationErrorItem"),
+                    ("OperationalCostSummary.TargetId.InvalidValue", "validationErrorItem"),
+                    ("OperationalCostSummary.FromDate.Required", "validationErrorItem"),
+                    ("OperationalCostSummary.ToDate.Required", "validationErrorItem"),
+                    ("OperationalCostSummary.FromDate.OutOfRange", "validationErrorItem"),
+                    ("OperationalCostSummary.ToDate.OutOfRange", "validationErrorItem"),
+                    ("OperationalCostSummary.ToDate.BeforeFromDate", "validationErrorItem"),
+                    ("Common.PageNumber.OutOfRange", "validationErrorItem"),
+                    ("Common.PageSize.OutOfRange", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode"),
+                    ("CareTask.NotFound", "errorCode"),
+                    ("Zone.NotFound", "errorCode"),
+                    ("CropSeason.NotFound", "errorCode")
+                ]
+            }
+        },
     };
 
     [Test]
@@ -4759,7 +4803,7 @@ public class OpenApiErrorMappingIntegrityTests
     {
         var registry = OpenApiErrorMappingRegistry.Instance;
 
-        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(115), "The reviewed oracle must contain exactly 115 operations.");
+        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(116), "The reviewed oracle must contain exactly 116 operations.");
         Assert.That(registry.Mappings, Has.Count.EqualTo(_authoritativeExpectedErrorMatrix.Count),
             "Registry operation count must match the reviewed oracle.");
 

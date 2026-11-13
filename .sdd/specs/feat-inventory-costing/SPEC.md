@@ -1,6 +1,6 @@
 # SPEC — Kho Vật Tư & Quản Lý Chi Phí Vận Hành (Inventory & Operational Expenses - feat-inventory-costing)
 
-> Version: 1.9.0 (APPROVED) | Owner: Backend Team | Ngày: 2026-11-11 (§18 — API ghi và xem chi phí vận hành trực tiếp, UC-075)
+> Version: 1.10.0 (APPROVED) | Owner: Backend Team | Ngày: 2026-11-12 (§19 — API xem tổng hợp chi phí vận hành, UC-076)
 > Status: APPROVED — Đặc tả kỹ thuật chính thức cho phân hệ Kho vật tư và Chi phí vận hành trực tiếp (Đợt 3 / Batch 3) đã được Navigator và Người dùng phê duyệt nghiệm thu (`BE-domain-batch3-decision-sync-acceptance-2026-10-23.md`).
 
 ## Lịch sử sửa đổi
@@ -17,6 +17,7 @@
 | 1.7.0 | 2026-11-11 | Claude (soạn SPEC/review), Gemini (triển khai/test) | Người dùng chốt D1–D11 của plan `2026-11-10-uc074-task-labor-cost` bằng phản hồi "chot" ngày 2026-11-11. Bổ sung **Mục 16**: API xem và ghi/sửa tổng chi phí nhân công của một CareTask đã thực hiện (endpoint CareTask đầu tiên). **Đổi Domain/Persistence:** thêm method `CareTask.RecordLaborCost`, cột `CareTasks.LaborCostNote nvarchar(500) NULL` (migration mới, chỉ thêm cột) và `ICareTaskRepository.GetForUpdateAsync`; ngoại lệ tường minh cho quy tắc "Verified là bất biến" của `feat-care-task` §3. Không đổi `Verify`, các truy vấn tổng hợp hay contract cũ. Cập nhật trước code; chưa nghiệm thu implementation. |
 | 1.8.0 | 2026-11-11 | Claude (soạn SPEC/review), Gemini (triển khai/test) | Người dùng chốt D0–D10 của plan `2026-11-11-ycfe01-executed-care-tasks` ngày 2026-11-11 ("tôi chốt các đề xuất bên trên của bạn"), cùng 3 lựa chọn khi merge `develop` (PR #45 CareTask Management API): giữ nguyên path UC-074, giữ endpoint riêng, giữ cả hai cặp mã validation trùng nghĩa. Bổ sung **Mục 17**: endpoint chỉ đọc liệt kê CareTask đã thực hiện (`Completed`/`Verified`) của một vườn kèm trạng thái chi phí nhân công — lối vào màn ghi chi phí của UC-074 (yêu cầu FE YC-FE-01). §16.1 bỏ "danh sách task" khỏi ngoài phạm vi. Không đổi Domain, persistence, lệnh ghi hay contract cũ. Cập nhật trước code; chưa nghiệm thu implementation. |
 | 1.9.0 | 2026-11-11 | Claude (soạn SPEC/review), Gemini (triển khai/test) | Người dùng chốt D0–D14 của plan `2026-11-11-uc075-operational-expense` bằng phản hồi "chốt" ngày 2026-11-11. Bổ sung **Mục 18**: API ghi chi phí vận hành trực tiếp (UC-075) và hai GET chỉ đọc (danh sách, chi tiết); tối đa một liên kết Task/Zone/Crop Season; liên kết sai vườn hoặc không tồn tại → 404 theo từng đích; task `Cancelled` → 409. **Đổi Domain:** 6 lỗi tạo tại chỗ trong `OperationalExpense.Create()` chuyển vào catalog `OperationalExpenseErrors` (giữ nguyên chuỗi mã), thêm `OperationalExpense.RelatedCareTaskCancelled`. Ghi chú ⛔ tại các điều khoản "Đợt 3 chỉ cho liên kết mùa vụ/công việc = null" đã lỗi thời (§2, §3, §5, §7). `ExpenseCategory` thành enum công khai. Không migration, không package, không đổi contract cũ. Cập nhật trước code; chưa nghiệm thu implementation. |
+| 1.10.0 | 2026-11-12 | Claude (soạn SPEC/review), Gemini (triển khai/test) | Người dùng chốt D0–D15 của plan `2026-11-12-uc076-operational-cost-summary` bằng phản hồi "chốt" ngày 2026-11-12. Bổ sung **Mục 19**: một GET chỉ đọc tổng hợp chi phí vận hành ước tính theo phạm vi Task / Zone / Crop Season và khoảng ngày (UC-076, GBR-103), quy chi phí theo bảng §19.4, khối `unallocated` cho khoản không thuộc đích nào, tiền mua công cụ hiện riêng (GBR-99), Alt 4 = 200 + `hasCostData = false`. Công thức tiêu hao/nhân công/chi phí trực tiếp dẫn chiếu `feat-monitoring-reporting` §3.5 (không sửa SPEC đó). Enum công khai mới `CostSummaryScope`. §8 thêm ghi chú ⛔ cho UC-076. Không đổi Domain, persistence, dashboard hay contract cũ; không migration, không package. Cập nhật trước code; chưa nghiệm thu implementation. |
 
 ---
 
@@ -346,12 +347,15 @@
 
 > **Cập nhật 2026-11-09 (v1.2.0):** API/CQRS của **UC-068 Manage Orchard Inventory Items** và **UC-069 Record Material Stock Receipt** đã triển khai — xem **Mục 10–11**. Hai gạch đầu dòng
 > "KHÔNG xây dựng API Endpoints" và "KHÔNG tạo MediatR Commands/Queries, DTOs" dưới đây **vẫn áp dụng cho UC-076…UC-077** (UC-070 mở ở Mục 12 v1.3.0, UC-071 mở ở Mục 13 v1.4.0, UC-072 mở ở Mục 14 v1.5.0, UC-073 mở ở Mục 15 v1.6.0, UC-074 mở ở Mục 16 v1.7.0, UC-075 mở ở Mục 18 v1.9.0 — sửa/xoá chi phí vẫn ngoài phạm vi). Các mục API là phần mở rộng được duyệt sau phạm vi Domain/Persistence ban đầu.
+>
+> **Cập nhật 2026-11-12 (v1.10.0):** UC-076 mở ở **Mục 19** (một GET chỉ đọc). Hai gạch đầu dòng nói trên giờ chỉ còn áp dụng cho UC-077.
 
 - **KHÔNG xây dựng API Endpoints / REST Routes** (`/api/inventory`, `/api/expenses`) trong Đợt 3 — Lý do: Phạm vi Đợt 3 chỉ tập trung vào Domain & Persistence schema; API/CQRS sẽ được mở qua feature SPEC độc lập tiếp theo.
 - **KHÔNG tạo MediatR Commands/Queries, DTOs hay AutoMapper profiles** cho các use case `UC-068` đến `UC-077` — Lý do: Tách biệt ranh giới theo kế hoạch phân kỳ của dự án.
 - **KHÔNG triển khai tích hợp tự động đồng bộ kho từ bàn giao vật tư HTX** (`FE-01 InputHandover` / `GBR-85`) — Lý do: Nghiệp vụ bàn giao vật tư cấp HTX thuộc phân hệ quản lý HTX ở các đợt sau.
 - **KHÔNG triển khai logic tự động giữ chỗ (Reservation) và xuất kho tự động khi nghiệm thu công việc** (`FE-04 CareTask` / `GBR-90`) — Lý do: Công việc chăm sóc `CareTasks` thuộc Đợt 5.
 - **KHÔNG xây dựng các báo cáo tổng hợp chi phí** (`GBR-103`) và tiêu hao vật tư (`GBR-104`) — Lý do: Thuộc về phân hệ báo cáo / phân tích sau khi đã có dữ liệu vận hành.
+  > ⛔ **2026-11-12 (v1.10.0):** phần "báo cáo tổng hợp chi phí (GBR-103)" đã được thay bởi **§19** (UC-076). Phần "tiêu hao vật tư (GBR-104)" và UC-077 vẫn ngoài phạm vi.
 - **KHÔNG tạo bảng rỗng (stub tables) hay mở trước schema cho `CropSeasons` và `CareTasks`** — Lý do: Vi phạm nguyên tắc phân kỳ độc lập; khóa ngoại hoãn đã được giải quyết qua Phương án A (Deferred FKs).
 - **KHÔNG đặt CHECK constraint `OnHandQuantity >= 0`** trên cơ sở dữ liệu — Lý do: Vi phạm trực tiếp quy tắc nghiệp vụ cốt lõi GBR-91.
 - **KHÔNG map thuộc tính `MaterialAvailableQuantity` vào cột cơ sở dữ liệu** — Lý do: Tránh xung đột với CHECK constraint `>= 0` của cột vật lý `AvailableQuantity` khi tồn kho âm.
@@ -910,6 +914,93 @@ Query GET danh sách: `fromDate`, `toDate` (tuỳ chọn, `yyyy-MM-dd`, so trự
 
 - Lệch SDS: route theo vườn thay `POST /api/costs/expenses` (`CostsController`); mã 404 tách theo từng đích thay một `OperationalExpenseErrors.LinkNotFound`; kiểm liên kết từng đích qua repository có sẵn thay `AreLinksInOrchardAsync`; **không** đính kèm hoá đơn (`AzureBlobFileStorage`/`Attachment "Bill"`) vì repo chưa có dịch vụ lưu file và SRS UC 1.75 không yêu cầu; thêm 2 GET không có trong SDS.
 - Ma trận IT-UC075-01…32 của plan là tiêu chí đi kèm: ghi không liên kết / từng loại liên kết (mùa vụ `Active` và `Closed`, task `Scheduled` và `Completed`) kiểm bằng DbContext mới; ghi chú trim/null; ngày tương lai và số 2 chữ số thập phân lưu đúng; postcondition qua hai truy vấn §18.7; GET chi tiết/danh sách (lọc, thứ tự, phân trang); validation từng mã và binding; liên kết thiếu/khác vườn → 404 cùng shape; task `Cancelled` → 409; 401/403/404 không lộ tồn tại; oracle OpenAPI chỉ thêm 3 operation; rollback khi lỗi trước commit; audit giờ server, actor JWT, IP cột riêng. Unit test: Domain (mã catalog, task Cancelled), validator (mọi rule có mã), handler (mỗi nhánh `Result.Failure`). Mutation RED cho kiểm chủ vườn, kiểm liên kết cùng vườn, kiểm số tiền.
+
+---
+
+## 19. Bổ sung tầng Application/API — UC-076 View Operational Cost Summary (v1.10.0, 2026-11-12)
+
+> Người dùng chốt D0–D15 của plan `.sdd/plans/2026-11-12-uc076-operational-cost-summary.md` bằng phản hồi "chốt" ngày 2026-11-12. Claude soạn mục này trước khi Gemini code; APPROVED là thiết kế đã duyệt, không là nghiệm thu implementation. Nguồn: SRS UC 1.76 (luồng chính, Alt bước 4, postcondition), màn hình 3.37, GBR-90/96/97/99/102/103; SDS §10.13 Figure 4.98. Công thức từng nguồn chi phí **dẫn chiếu** `feat-monitoring-reporting` §3.5 và các ghi chú nguồn `TaskResource` / `CareTask` / `OperationalExpense` / `ToolPurchase` của SPEC đó; mục này không sửa SPEC đó và không sửa các truy vấn dashboard.
+
+### 19.1 Actor, quyền và phạm vi
+
+- THE API SHALL yêu cầu JWT và role `OrchardOwner`; actor SHALL lấy duy nhất từ `ICurrentUser`; request SHALL không chứa định danh người dùng. Anonymous → 401; role khác (kể cả `CooperativeRepresentative`, GBR-102) → 403.
+- THE handler SHALL kiểm theo thứ tự: (1) vườn không tồn tại hoặc `OwnerId != currentUser.Id` → 404 `MemberOrchard.NotFound`; (2) khi có `targetId`: đích không tồn tại hoặc thuộc vườn khác → 404 mã của đích (`CareTask.NotFound` theo `CareTask.MemberOrchardId`; `Zone.NotFound` theo `Zone.MemberOrchardId`; `CropSeason.NotFound` theo `MemberOrchardId` của Zone chứa mùa vụ), giống nhau cho hai trường hợp; (3) truy vấn.
+- Chỉ đọc (`IQuery`): không qua UoW, không audit, không ghi bất kỳ dữ liệu nào (postcondition SRS).
+- Ngoài phạm vi: UC-077 / GBR-104, xuất Excel/PDF, biểu đồ, sửa dashboard, dev seed, phân bổ chi phí chỉ gắn Zone vào mùa vụ, khấu hao công cụ.
+
+### 19.2 Hợp đồng API
+
+| Method + route | operationId | Thành công |
+| --- | --- | --- |
+| `GET /api/orchards/{orchardId}/operational-cost-summary` | `OperationalCostSummary_Get` | 200 `OperationalCostSummaryDto` |
+
+Query: `scope` (bắt buộc; enum công khai mới `CostSummaryScope`, chuỗi: `Task`, `Zone`, `CropSeason`); `fromDate`, `toDate` (bắt buộc, `yyyy-MM-dd`, tính cả hai đầu, trong `2000-01-01 … 2100-12-31`, `toDate ≥ fromDate`; không giới hạn độ dài kỳ); `targetId` (tuỳ chọn, uuid của task / zone / mùa vụ theo `scope`); `pageNumber` (mặc định 1, `≥ 1`, offset không vượt `int.MaxValue`); `pageSize` (mặc định 20, `1 … 100`).
+
+`OperationalCostSummaryDto`: `scope`, `targetId` (nullable), `fromDate`, `toDate`, `hasCostData`, `allocated` (`CostBreakdownDto`), `unallocated` (`CostBreakdownDto`, nullable — `null` khi có `targetId`), `directExpensesByCategory` (`CategoryAmountDto[]`, luôn đủ 4 phần tử theo thứ tự `Transport`, `ExternalService`, `EquipmentRental`, `Other`, tổng mọi chi phí trực tiếp tính được trong kỳ của vườn — khi có `targetId` chỉ tính chi phí trực tiếp của đích), `toolPurchaseSpending` (nullable), `toolPurchaseCount`, `hasUnknownToolPurchaseAmount`, `rows` (`PaginatedList<CostSummaryRowDto>`: `items` + `metadata`).
+
+`CostBreakdownDto`: `consumableCost`, `laborCost`, `directExpenses`, `estimatedOperationalCost` (nullable), `taskCount`, `unrecordedLaborTaskCount`, `hasUnknownConsumableCost`, `hasUnrecordedLaborCost`, `hasInconsistentAttribution`. `CategoryAmountDto`: `category` (`ExpenseCategory`), `amount`.
+
+`CostSummaryRowDto`: `targetId`; nhãn theo phạm vi (field không thuộc phạm vi = `null`) — Task: `taskType` (`CareTaskType`), `taskStatus` (`CareTaskStatus`), `executionDate`, `zoneId`, `zoneName`, `cropSeasonId`, `cropSeasonName`; Zone: `zoneId`, `zoneCode`, `zoneName`; CropSeason: `cropSeasonId`, `cropSeasonName`, `cropSeasonStatus` (`CropSeasonStatus`), `startDate`, `endDate`, `zoneId`, `zoneName`; cộng các field của `CostBreakdownDto` (phẳng). Thứ tự dòng: Task `executionDate` giảm dần rồi `targetId` giảm dần; Zone `zoneName` tăng dần rồi `targetId` tăng dần; CropSeason `startDate` giảm dần rồi `targetId` giảm dần.
+
+**Lệch SRS/SDS:** màn hình 3.37 không có ô chọn đích và SDS bước 19 hiển thị "cost by Task, Zone and Crop Season" → không có `targetId` là danh sách mọi đích có chi phí; `targetId` tuỳ chọn và phân trang là bổ sung.
+
+### 19.3 Nguồn chi phí và kỳ (ADR-010)
+
+Mọi nguồn chỉ lấy của vườn `orchardId`.
+
+| Nguồn | Điều kiện tính | Ngày lọc kỳ | Tiền |
+| --- | --- | --- | --- |
+| Tiêu hao vật tư thực tế | `TaskResources` của task `Verified`, `ActualQuantityUsed > 0` | `CareTask.ExecutionDate ∈ [fromDate, toDate]` | `ActualQuantityUsed × CostBasisAtPosting` |
+| Nhân công task | task `Completed` hoặc `Verified` | `CareTask.ExecutionDate ∈ [fromDate, toDate]` | `TotalLaborCost` (null = chưa ghi) |
+| Chi phí vận hành trực tiếp | mọi `OperationalExpenses` | `ExpenseDate ∈ [fromDate, toDate]` | `Amount` |
+| Tiền mua công cụ (riêng) | `InventoryMovements` loại `ToolPurchase` | `MovementDate ≥ start(fromDate)` và `< start(toDate + 1 ngày)`, `start` = 00:00 giờ Việt Nam quy UTC (`VietnamTime.GetStartOfVietnamDay`) | `Amount` (null = không biết) |
+
+- THE hệ thống SHALL không tính `PlannedQuantity`/`ReservedQuantity`, tiêu hao của task chưa `Verified`, công cụ trả/hỏng/mất, điều chỉnh kho (GBR-96/97), và SHALL không dùng `InventoryMovements` loại `Consumption` (cùng sự kiện với `TaskResources`; dùng cả hai là cộng trùng).
+- Một task một ngày (`ExecutionDate`) cho cả tiêu hao và nhân công: không tách một task ra hai kỳ.
+- **Ràng buộc FE-04:** tiêu hao chỉ phát sinh trong `CareTask.Verify(...)` (Domain, GBR-90). Khi chưa có API Start / ReportCompletion / Verify (UC-053…058; người phụ trách chưa xác định tại ngày 2026-11-12), trên môi trường thật `consumableCost` luôn = 0. Test dựng task `Verified` bằng method Domain.
+
+### 19.4 Quy chi phí theo phạm vi (GBR-103) và không cộng trùng
+
+Mỗi "dòng chi phí" có đích Task / Zone / Crop Season như sau (Zone của task = `TargetZone ?? TargetRow.Zone ?? TargetPlant.PlantPosition.PlantingRow.Zone`; `SpecificPlants` có `TargetZoneId`):
+
+| Nguồn | Task | Zone | Crop Season |
+| --- | --- | --- | --- |
+| Task `Completed`/`Verified` T (tiêu hao + nhân công) | T | Zone của T | `T.CropSeasonId` (có thể null) |
+| Chi phí gắn Task T | T | Zone của T | `T.CropSeasonId` |
+| Chi phí gắn Zone Z | — | Z | — |
+| Chi phí gắn Crop Season S | — | `S.ZoneId` | S |
+| Chi phí không liên kết | — | — | — |
+
+- WHEN không có `targetId`, THE hệ thống SHALL trả một dòng cho mỗi đích (của `scope`) có ít nhất một dòng chi phí trong kỳ, kể cả dòng 0 đồng chỉ có nhân công chưa ghi. Task scope gồm cả task `Scheduled`/`InProgress`/`Cancelled` khi có chi phí trực tiếp gắn task trong kỳ (chỉ có phần `directExpenses`). Mùa vụ `Active` và `Closed` đều có dòng.
+- WHEN có `targetId`, THE hệ thống SHALL trả tối đa một dòng (0 dòng nếu đích không có chi phí trong kỳ, vẫn 200).
+- `allocated` = tổng của **mọi** dòng (không phụ thuộc trang). `unallocated` = các dòng chi phí không có đích ở `scope` đang xem: Task scope — chi phí gắn Zone / Crop Season / không liên kết; Zone scope — chi phí không liên kết; CropSeason scope — task không có mùa vụ, chi phí gắn Zone, chi phí không liên kết, chi phí gắn task không có mùa vụ.
+- **Bất biến:** với cùng vườn và kỳ, không `targetId`, `allocated + unallocated` (từng thành phần tiền, `taskCount`, `unrecordedLaborTaskCount`) bằng nhau ở cả ba phạm vi — mỗi khoản vào đúng một chỗ.
+- THE hệ thống SHALL không phân bổ chi phí chỉ gắn Zone hoặc không liên kết vào mùa vụ (monitoring-reporting §3.5).
+- **Chi phí cũ có ≥ 2 liên kết** (API từ §18 chặn, nhưng dữ liệu cũ/seed có thể có): ứng viên mùa vụ = {S, `T.CropSeasonId`}, ứng viên zone = {Z, Zone của T, `S.ZoneId`}. Nếu mỗi tập có tối đa một giá trị khác null → tính **một lần**, đích Task = T, Zone = ứng viên zone, Crop Season = ứng viên mùa vụ. Ngược lại → khoản đó **không cộng** ở bất kỳ đâu (kể cả `unallocated`); `allocated` và mọi dòng có đích nằm trong tập ứng viên của `scope` có `hasInconsistentAttribution = true`.
+
+### 19.5 Dữ liệu thiếu, ước tính và Alt 4
+
+- `consumableCost` = tổng phần biết đơn giá; có tiêu hao `> 0` mà `CostBasisAtPosting = null` → `hasUnknownConsumableCost = true`. Không tiêu hao → 0 (biết là rỗng), không phải unknown.
+- `laborCost` = tổng `TotalLaborCost` đã ghi (`0` là đã ghi 0 đồng); `unrecordedLaborTaskCount` = số task `Completed`/`Verified` có `TotalLaborCost = null`; `hasUnrecordedLaborCost = unrecordedLaborTaskCount > 0`. `taskCount` = số task `Completed`/`Verified` trong kỳ của khối đó.
+- `estimatedOperationalCost = consumableCost + laborCost + directExpenses`, trừ khi `hasUnknownConsumableCost || hasInconsistentAttribution` thì `null`. Nhân công chưa ghi không làm ước tính thành `null` (ước tính là tổng đã ghi kèm cờ — "pending costs" của SDS bước 19).
+- THE hệ thống SHALL không làm tròn tiền ở backend (giống dashboard; FE định dạng VND). Tổng tính tại database trên số chưa làm tròn.
+- **Tiền mua công cụ (GBR-99):** theo vườn trong kỳ, giống nhau ở mọi `scope` và `targetId` (movement không có đích task/zone/mùa vụ); SHALL không cộng vào bất kỳ ước tính nào. `toolPurchaseCount` = số movement; có movement `Amount = null` → `toolPurchaseSpending = null`, `hasUnknownToolPurchaseAmount = true`.
+- **Alt 4 "No cost data":** 200, `hasCostData = false` khi không có dòng nào **và** (`unallocated` là `null` hoặc có `taskCount = 0` và không có chi phí trực tiếp). Tiền mua công cụ không tính vào `hasCostData`. Không dùng 404.
+
+### 19.6 Khớp dashboard và hiệu năng
+
+- WHEN `scope = CropSeason`, `targetId` = một mùa vụ `Active`, kỳ phủ toàn bộ dữ liệu của mùa vụ và không có chi phí ≥ 2 liên kết lệch zone, THE `consumableCost`, `laborCost`, `directExpenses`, `estimatedOperationalCost`, `unrecordedLaborTaskCount`, `hasUnknownConsumableCost`, `hasUnrecordedLaborCost` của dòng SHALL bằng mục tương ứng trong `currentSeasonZoneSummaries` của `GET /api/dashboards/orchard-operational`. (Khác biệt duy nhất được chấp nhận: dashboard chỉ xét lệch mùa vụ, §19.4 xét cả lệch zone.)
+- Tổng hợp SHALL thực hiện tại database với số truy vấn cố định (không N+1): dòng phân trang trên bảng đích (`CareTasks` / `Zones` / `CropSeasons` của vườn) lọc "có dòng chi phí trong kỳ", `OrderBy` ổn định + `Skip/Take`; tiền của trang tính bằng truy vấn nhóm theo id của trang; `allocated` / `unallocated` / theo loại / tiền mua công cụ bằng truy vấn `SUM`/`COUNT` riêng. SHALL không kéo toàn bộ chi phí của vườn về bộ nhớ. Không migration, không index mới.
+
+### 19.7 Lỗi công khai
+
+- 400 `Common.ValidationFailed` — mã validation mới (`src/Application/Common/Validation/OperationalCostSummaryValidationCodes.cs`): `OperationalCostSummary.OrchardId.Required`, `.Scope.Required`, `.Scope.InvalidValue`, `.TargetId.InvalidValue` (uuid rỗng), `.FromDate.Required`, `.ToDate.Required`, `.FromDate.OutOfRange`, `.ToDate.OutOfRange`, `.ToDate.BeforeFromDate`; dùng lại `Common.PageNumber.OutOfRange`, `Common.PageSize.OutOfRange`; binding `Common.InvalidInputType` (`scope` không phải tên enum, ngày sai định dạng, uuid sai). *Làm rõ khi kiểm chứng (2026-11-13):* qua HTTP, model binder enum của ASP.NET từ chối cả số không thuộc enum (`scope=99`) ở bước binding → `Common.InvalidInputType`; `OperationalCostSummary.Scope.InvalidValue` chỉ là hàng rào của validator (không tới được qua HTTP).
+- 404: `MemberOrchard.NotFound`, `CareTask.NotFound`, `Zone.NotFound`, `CropSeason.NotFound`. 401 `Auth.Unauthorized`; 403 `Auth.Forbidden`; 500 qua handler toàn cục. Không mã nghiệp vụ mới.
+
+### 19.8 Lệch SDS §10.13 (Figure 4.98) và tiêu chí kiểm chứng
+
+- Lệch SDS: route theo vườn thay `GET /api/costs/summary?scope&from&to` (`CostsController`, không có vườn); đường đọc `IOperationalCostSummaryQueries` (Application, trả DTO) thay `OperationalExpenseRepository.GetCostSummaryAsync` / `GetToolPurchaseSpendingAsync` (repository đường ghi trả DTO trái ADR-001b); thêm `targetId` tuỳ chọn, phân trang dòng, 404 vườn/đích; nhánh alt "no cost recorded" giữ đúng SDS: 200, FE hiển thị theo `hasCostData`.
+- Ma trận IT-UC076-01…31 của plan là tiêu chí đi kèm: từng phạm vi; suy Zone đủ 4 kiểu đích; chi phí gắn Zone/Season vào Zone scope; mùa vụ `Closed`; `unallocated` từng phạm vi; bất biến §19.4; biên kỳ hai đầu và biên ngày Việt Nam của tiền mua công cụ; tiền mua công cụ riêng và không biết số tiền; đơn giá null; nhân công null vs 0; chi phí cũ 2 liên kết lệch/khớp; Alt 4; `targetId`; phân trang và thứ tự; theo loại; khớp dashboard; validation từng mã và binding; 404 đích từng phạm vi; 401/403/404 vườn; oracle OpenAPI chỉ thêm 1 operation; không đổi dữ liệu. Unit test: validator (mọi rule có mã), handler (mỗi nhánh `Result.Failure`). Mutation RED cho kiểm chủ vườn, quy chi phí theo phạm vi, tách tiền mua công cụ.
 
 ---
 

@@ -14,6 +14,42 @@
 
 ## [Chưa phát hành]
 
+### 2026-11-12 — UC-076 View Operational Cost Summary: tổng hợp chi phí vận hành theo Task / Zone / Crop Season
+
+> Endpoint này **chưa có trên `develop`** (cùng nhánh `feat/uc067-shared-input-product-catalog` với UC-067…075, YC-FE-01).
+> **`openapi.json` SHA-256:** `4C6AB5802321F6538FBF018600142AB51DCDC7B4C264BE3F89BB3DFD9B666E5D` (1,822,745 byte, 116 operation) — FE chỉ `api:sync` khi hash file nguồn trùng giá trị này. Mục này bao toàn bộ hợp đồng tới thời điểm bàn giao.
+
+- ➕ **ADDED** 1 endpoint chỉ đọc (FE-05 Inventory & Cost):
+
+  | Method + route | operationId | Thành công |
+  | --- | --- | --- |
+  | `GET /api/orchards/{orchardId}/operational-cost-summary` | `OperationalCostSummary_Get` | 200 `OperationalCostSummaryDto` |
+
+  - Quyền: chỉ `OrchardOwner`, vườn của chính mình: vườn người khác hoặc không tồn tại → 404 `MemberOrchard.NotFound` (không phân biệt hai trường hợp); HTX → 403; chỉ đọc (`IQuery`, không thay đổi dữ liệu).
+  - Query: `scope` (bắt buộc, `Task` | `Zone` | `CropSeason`), `fromDate`/`toDate` (bắt buộc, `yyyy-MM-dd`, tính cả hai đầu, `2000-01-01…2100-12-31`, `toDate ≥ fromDate`, không giới hạn độ dài kỳ), `targetId` (tuỳ chọn; đích không tồn tại hoặc khác vườn → 404 `CareTask.NotFound` / `Zone.NotFound` / `CropSeason.NotFound` theo `scope`), `pageNumber` (mặc định 1), `pageSize` (1–100, mặc định 20).
+  - DTO:
+    - `OperationalCostSummaryDto` (12 field): `{ scope, targetId, fromDate, toDate, hasCostData, allocated, unallocated, directExpensesByCategory, toolPurchaseSpending, toolPurchaseCount, hasUnknownToolPurchaseAmount, rows }`.
+    - `CostBreakdownDto` (9 field): `{ consumableCost, laborCost, directExpenses, estimatedOperationalCost, taskCount, unrecordedLaborTaskCount, hasUnknownConsumableCost, hasUnrecordedLaborCost, hasInconsistentAttribution }`.
+    - `CostSummaryRowDto` (21 field): `{ targetId, taskType, taskStatus, executionDate, zoneId, zoneCode, zoneName, cropSeasonId, cropSeasonName, cropSeasonStatus, startDate, endDate, consumableCost, laborCost, directExpenses, estimatedOperationalCost, taskCount, unrecordedLaborTaskCount, hasUnknownConsumableCost, hasUnrecordedLaborCost, hasInconsistentAttribution }`.
+    - `CategoryAmountDto` (2 field): `{ category, amount }`.
+    - `rows` là `PaginatedList` (`items` + `metadata`), field nhãn không thuộc scope là `null`, thứ tự dòng theo SPEC §19.2 (Task: `executionDate` giảm dần rồi `targetId` giảm dần; Zone: `zoneName` tăng dần rồi `targetId` tăng dần; CropSeason: `startDate` giảm dần rồi `targetId` giảm dần).
+  - Cách tính (tóm tắt SPEC §19.3–19.5):
+    - Nguồn và ngày lọc từng nguồn: tiêu hao vật tư thực tế lấy từ `TaskResources` của task `Verified`, `ActualQuantityUsed > 0`, tiền = `ActualQuantityUsed × CostBasisAtPosting`, lọc `CareTask.ExecutionDate ∈ [fromDate, toDate]`; nhân công task lấy từ task `Completed` hoặc `Verified`, tiền = `TotalLaborCost` (null = chưa ghi), lọc `CareTask.ExecutionDate ∈ [fromDate, toDate]`; chi phí vận hành trực tiếp lấy từ `OperationalExpenses`, tiền = `Amount`, lọc `ExpenseDate ∈ [fromDate, toDate]`; tiền mua công cụ riêng lấy từ `InventoryMovements` loại `ToolPurchase`, tiền = `Amount` (null = không biết số tiền), lọc `MovementDate` theo biên ngày Việt Nam (`[startOfVietnamDay(fromDate), startOfVietnamDay(toDate + 1 ngày))`).
+    - Bảng quy chi phí rút gọn: Task `Completed`/`Verified` T quy về T (Task scope), Zone của T (Zone scope), mùa vụ của T (CropSeason scope); chi phí gắn Task T quy về T, Zone của T, mùa vụ của T; chi phí gắn Zone Z quy về Z ở Zone scope; chi phí gắn Crop Season S quy về `S.ZoneId` ở Zone scope và S ở CropSeason scope; chi phí không liên kết đưa vào `unallocated`.
+    - `unallocated`: là `null` khi có `targetId`. Khi không có `targetId`, bất biến `allocated + unallocated` (từng thành phần tiền, `taskCount`, `unrecordedLaborTaskCount`) bằng nhau ở cả 3 scope.
+    - `estimatedOperationalCost = consumableCost + laborCost + directExpenses`; nhận giá trị `null` khi `hasUnknownConsumableCost` hoặc `hasInconsistentAttribution`. Nhân công chưa ghi chỉ đếm (`unrecordedLaborTaskCount`, cờ `hasUnrecordedLaborCost`), không làm ước tính thành null.
+    - **Không làm tròn** số tiền ở backend (giữ nguyên độ chính xác để khớp dashboard; FE định dạng VND).
+    - Tiền mua công cụ riêng (`toolPurchaseSpending` null khi có khoản không biết số tiền, kèm `hasUnknownToolPurchaseAmount`), không cộng vào ước tính (GBR-99).
+  - Alt 4: không có chi phí → 200, `hasCostData = false` (FE hiện thông báo "chưa có chi phí"); không 404.
+  - **Ràng buộc FE-04:** tiêu hao vật tư chỉ phát sinh khi task được nghiệm thu (`Verified`); chưa có API Start/ReportCompletion/Verify (UC-053…058) nên trên môi trường thật `consumableCost` hiện luôn 0.
+  - **Lỗi:** 400 `Common.ValidationFailed` + 9 mã mới (`OperationalCostSummary.OrchardId.Required`, `OperationalCostSummary.Scope.Required`, `OperationalCostSummary.Scope.InvalidValue`, `OperationalCostSummary.TargetId.InvalidValue`, `OperationalCostSummary.FromDate.Required`, `OperationalCostSummary.ToDate.Required`, `OperationalCostSummary.FromDate.OutOfRange`, `OperationalCostSummary.ToDate.OutOfRange`, `OperationalCostSummary.ToDate.BeforeFromDate`), `Common.PageNumber.OutOfRange`, `Common.PageSize.OutOfRange`, binding `Common.InvalidInputType`; 401 `Auth.Unauthorized`; 403 `Auth.Forbidden`; 404 bốn mã ở trên (`MemberOrchard.NotFound`, `CareTask.NotFound`, `Zone.NotFound`, `CropSeason.NotFound`).
+- ➕ **ADDED — enum công khai mới:**
+  - `CostSummaryScope` (`Task`, `Zone`, `CropSeason`).
+  - `CropSeasonStatus` (`Active`, `Closed`) — lần đầu xuất hiện trên một DTO công khai (`CostSummaryRowDto.cropSeasonStatus`).
+- ➕ **ADDED — mã lỗi:** 9 mã validation. Tổng catalog 732 mã không tính 4 mã G6 (Domain 364, Application 358, Api 10).
+- **Schema dùng chung:** không schema, enum hay operation có sẵn nào đổi (so `openapi.json` với commit `2129c4b`: chỉ thêm 1 operation, 7 schema `CategoryAmountDto`, `CostBreakdownDto`, `CostSummaryRowDto`, `CostSummaryScope`, `CropSeasonStatus`, `OperationalCostSummaryDto`, `PaginatedListOfCostSummaryRowDto`, 9 mã trong `x-error-catalog` và tag `OperationalCostSummary`). `CostSummaryRowDto` dùng lại enum công khai `CareTaskType`, `CareTaskStatus` có sẵn, không thêm giá trị. Schema `CropSeasonStatus` có `null` trong `enum` (`["Active", "Closed", null]`) vì enum xuất hiện lần đầu từ property nullable — cùng quy ước với `ToolStatus` đã bàn giao ở UC-073. Request cũ không bị ảnh hưởng.
+- **FE:** chạy `npm run api:sync` khi hash khớp; thêm bản dịch 9 mã mới, nhãn `CostSummaryScope` và `CropSeasonStatus`.
+
 ### 2026-11-11 — UC-075 Record Direct Operational Expense: ghi và xem chi phí vận hành trực tiếp
 
 > Endpoint này **chưa có trên `develop`** (cùng nhánh `feat/uc067-shared-input-product-catalog` với UC-067…074, YC-FE-01).

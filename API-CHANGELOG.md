@@ -14,6 +14,32 @@
 
 ## [Chưa phát hành]
 
+### 2026-11-13 — UC-077 View Material Consumption Report: báo cáo tiêu hao vật tư theo mùa vụ / zone / vật tư / kỳ
+
+> Endpoint này **chưa có trên `develop`** (cùng nhánh `feat/uc067-shared-input-product-catalog` với UC-067…076, YC-FE-01).
+> **`openapi.json` SHA-256:** `6B908EF87EA747645E0874F4A08B8D573D54EA65E7E738D22A79BAE59A410902` (1,843,808 byte, 117 operation) — FE chỉ `api:sync` khi hash file nguồn trùng giá trị này. Mục này bao toàn bộ hợp đồng tới thời điểm bàn giao.
+
+- ➕ **ADDED** 1 endpoint chỉ đọc (FE-05 Inventory & Cost):
+
+  | Method + route | operationId | Thành công |
+  | --- | --- | --- |
+  | `GET /api/orchards/{orchardId}/material-consumption` | `MaterialConsumption_Get` | 200 `MaterialConsumptionReportDto` |
+
+  - Quyền: chỉ `OrchardOwner`, vườn của chính mình; vườn người khác hoặc không tồn tại → 404 `MemberOrchard.NotFound`; HTX → 403; chỉ đọc.
+  - Query: **mọi bộ lọc tuỳ chọn**, kết hợp AND: `cropSeasonId`, `zoneId`, `inventoryItemId` (đích không tồn tại hoặc khác vườn → 404 `CropSeason.NotFound` / `Zone.NotFound` / `InventoryItem.NotFound`; vật tư là công cụ → 400 `InventoryItem.InvalidItemType`); `fromDate`/`toDate` (`yyyy-MM-dd`, tính cả hai đầu, có thể chỉ một đầu, `2000-01-01…2100-12-31`, `toDate ≥ fromDate` khi có cả hai); `pageNumber` (mặc định 1), `pageSize` (1–100, mặc định 20). Không bộ lọc = toàn bộ tiêu hao của vườn. Mùa vụ + zone không chứa mùa vụ đó → 200 rỗng.
+  - DTO:
+    - `MaterialConsumptionReportDto` (11 field): `{ cropSeasonId, zoneId, inventoryItemId, fromDate, toDate, hasConsumption, itemCount, taskCount, totalEstimatedCost, hasUnknownCostBasis, rows }`.
+    - `MaterialConsumptionRowDto` (12 field): `{ inventoryItemId, itemName, itemStatus, inputProductId, stockUnitId, stockUnitCode, stockUnitName, quantityUsed, taskCount, estimatedCost, hasUnknownCostBasis, unknownCostQuantity }`.
+    - `rows` là `PaginatedList` (`items` + `metadata`), một dòng một vật tư, thứ tự `itemName` rồi `inventoryItemId` tăng dần; `quantityUsed` theo đơn vị tồn kho của vật tư (`stockUnitCode`/`stockUnitName`); không có tổng số lượng giữa các vật tư.
+  - Cách tính (SPEC §20.3–20.5): chỉ tiêu hao thực tế của task `Verified` (`TaskResources.ActualQuantityUsed > 0`), kỳ theo `executionDate` của task; chỉ vật tư `ConsumableMaterial`, kể cả `Retired`; không tính kế hoạch/đặt chỗ, task chưa nghiệm thu, công cụ, điều chỉnh kho hay movement `Consumption`. Tiền = lượng × đơn giá vốn lúc nghiệm thu; phần thiếu đơn giá → `hasUnknownCostBasis = true` và `unknownCostQuantity`, tổng vẫn là số cho phần biết giá. **Không làm tròn**; `totalEstimatedCost` bằng `consumableCost` của `OperationalCostSummary_Get` cùng vườn/kỳ (và cùng mùa vụ/zone).
+  - Alt 3: không có tiêu hao → 200, `hasConsumption = false` (FE hiện thông báo "chưa có tiêu hao cho lựa chọn"); không 404.
+  - **Ràng buộc FE-04:** tiêu hao chỉ phát sinh khi task được nghiệm thu (`Verified`); chưa có API nghiệm thu (UC-053…058) nên trên môi trường thật báo cáo hiện luôn rỗng.
+  - **Lỗi:** 400 `Common.ValidationFailed` + 7 mã mới (`MaterialConsumption.OrchardId.Required`, `MaterialConsumption.CropSeasonId.InvalidValue`, `MaterialConsumption.ZoneId.InvalidValue`, `MaterialConsumption.InventoryItemId.InvalidValue`, `MaterialConsumption.FromDate.OutOfRange`, `MaterialConsumption.ToDate.OutOfRange`, `MaterialConsumption.ToDate.BeforeFromDate`), `Common.PageNumber.OutOfRange`, `Common.PageSize.OutOfRange`, binding `Common.InvalidInputType` (uuid/ngày sai định dạng), `InventoryItem.InvalidItemType`; 401 `Auth.Unauthorized`; 403 `Auth.Forbidden`; 404 `MemberOrchard.NotFound`, `CropSeason.NotFound`, `Zone.NotFound`, `InventoryItem.NotFound`.
+- ➕ **ADDED — mã lỗi:** 7 mã validation. Tổng catalog 739 mã không tính 4 mã G6 (Domain 364, Application 365, Api 10).
+- **Schema dùng chung:** đối chiếu `src/Api/openapi.json` với HEAD `d64b2f7` — chỉ **thêm** 3 schema `MaterialConsumptionReportDto`, `MaterialConsumptionRowDto`, `PaginatedListOfMaterialConsumptionRowDto`, 1 path, tag `MaterialConsumption` và 7 mã trong `x-error-catalog`; 252 schema có sẵn (gồm `InventoryItemStatus`, `PaginationMetadata`, `ProblemDetails`) và mọi path, profile lỗi khác **không đổi**. Không có enum công khai mới (`itemStatus` dùng `InventoryItemStatus` đã công khai từ UC-068).
+- **FE:** chạy `npm run api:sync` khi hash khớp; thêm bản dịch 7 mã mới.
+
+
 ### 2026-11-12 — UC-076 View Operational Cost Summary: tổng hợp chi phí vận hành theo Task / Zone / Crop Season
 
 > Endpoint này **chưa có trên `develop`** (cùng nhánh `feat/uc067-shared-input-product-catalog` với UC-067…075, YC-FE-01).

@@ -111,6 +111,7 @@ internal static class OpenApiContractValidator
             ["get /api/orchards/{orchardId}/operational-expenses/{expenseId}"] = new("get", "/api/orchards/{orchardId}/operational-expenses/{expenseId}", false, 200, true),
             ["post /api/orchards/{orchardId}/operational-expenses"] = new("post", "/api/orchards/{orchardId}/operational-expenses", true, 201, true),
             ["get /api/orchards/{orchardId}/operational-cost-summary"] = new("get", "/api/orchards/{orchardId}/operational-cost-summary", false, 200, true),
+            ["get /api/orchards/{orchardId}/material-consumption"] = new("get", "/api/orchards/{orchardId}/material-consumption", false, 200, true),
             ["get /api/zones/{zoneId}/crop-seasons/compare"] = new("get", "/api/zones/{zoneId}/crop-seasons/compare", false, 200, true),
             ["get /api/crop-seasons/{cropSeasonId}/production-summary/preview"] = new("get", "/api/crop-seasons/{cropSeasonId}/production-summary/preview", false, 200, true),
             ["post /api/crop-seasons/{cropSeasonId}/production-summary/publish"] = new("post", "/api/crop-seasons/{cropSeasonId}/production-summary/publish", false, 201, true),

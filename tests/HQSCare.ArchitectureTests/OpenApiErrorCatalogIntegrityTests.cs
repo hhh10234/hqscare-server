@@ -31,12 +31,12 @@ public class OpenApiErrorCatalogIntegrityTests
         Assert.Multiple(() =>
         {
             // Pinned baseline: 582 codes on develop; UC005-009 adds 7 domain and 11 validation codes; Issue 36 adds 2 domain and 29 validation codes;
-            // UC-067..074 add 15 domain and 55 validation codes (CareTask.Id.Required and CareTask.RowVersion.Required are shared with Issue 36). YC-FE-01 adds 2 validation codes. UC-075 adds 7 domain and 15 validation codes. UC-076 adds 9 validation codes.
+            // UC-067..074 add 15 domain and 55 validation codes (CareTask.Id.Required and CareTask.RowVersion.Required are shared with Issue 36). YC-FE-01 adds 2 validation codes. UC-075 adds 7 domain and 15 validation codes. UC-076 adds 9 validation codes. UC-077 adds 7 validation codes.
             // Only the four explicitly reviewed Domain G6 identities are outside this historical baseline.
             // Independent exact-set checks below keep additional or misplaced G6 codes visible.
-            Assert.That(catalog, Has.Count.EqualTo(732), "Historical error catalog must contain exactly 732 unique codes.");
+            Assert.That(catalog, Has.Count.EqualTo(739), "Historical error catalog must contain exactly 739 unique codes.");
             Assert.That(domainCount, Is.EqualTo(364), "Domain layer must declare exactly 364 error codes.");
-            Assert.That(appCount, Is.EqualTo(358), "Application layer must declare exactly 358 validation codes.");
+            Assert.That(appCount, Is.EqualTo(365), "Application layer must declare exactly 365 validation codes.");
             Assert.That(apiCount, Is.EqualTo(10), "Api layer must declare exactly 10 error codes.");
         });
     }
@@ -626,6 +626,46 @@ public class OpenApiErrorCatalogIntegrityTests
             Assert.That(OperationalCostSummaryValidationCodes.FromDateOutOfRange, Is.EqualTo("OperationalCostSummary.FromDate.OutOfRange"));
             Assert.That(OperationalCostSummaryValidationCodes.ToDateOutOfRange, Is.EqualTo("OperationalCostSummary.ToDate.OutOfRange"));
             Assert.That(OperationalCostSummaryValidationCodes.ToDateBeforeFromDate, Is.EqualTo("OperationalCostSummary.ToDate.BeforeFromDate"));
+
+            foreach (var code in expectedCodes)
+            {
+                Assert.That(catalog.ContainsKey(code), Is.True, $"Error catalog must contain validation code '{code}'.");
+                var entry = catalog[code];
+                Assert.That(entry.Layer, Is.EqualTo("Application"));
+                Assert.That(entry.DefaultHttpStatus, Is.EqualTo(400));
+                Assert.That(entry.DefaultLocation, Is.EqualTo("validationErrorItem"));
+                Assert.That(entry.Description, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Conditions, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Distinctions, Is.Not.Null.And.Not.Empty);
+            }
+        });
+    }
+
+    [Test]
+    public void ErrorCatalog_MaterialConsumptionValidationCodes_MustBeRegisteredWithExpectedMetadata()
+    {
+        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
+
+        string[] expectedCodes =
+        [
+            MaterialConsumptionValidationCodes.OrchardIdRequired,
+            MaterialConsumptionValidationCodes.CropSeasonIdInvalidValue,
+            MaterialConsumptionValidationCodes.ZoneIdInvalidValue,
+            MaterialConsumptionValidationCodes.InventoryItemIdInvalidValue,
+            MaterialConsumptionValidationCodes.FromDateOutOfRange,
+            MaterialConsumptionValidationCodes.ToDateOutOfRange,
+            MaterialConsumptionValidationCodes.ToDateBeforeFromDate
+        ];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(MaterialConsumptionValidationCodes.OrchardIdRequired, Is.EqualTo("MaterialConsumption.OrchardId.Required"));
+            Assert.That(MaterialConsumptionValidationCodes.CropSeasonIdInvalidValue, Is.EqualTo("MaterialConsumption.CropSeasonId.InvalidValue"));
+            Assert.That(MaterialConsumptionValidationCodes.ZoneIdInvalidValue, Is.EqualTo("MaterialConsumption.ZoneId.InvalidValue"));
+            Assert.That(MaterialConsumptionValidationCodes.InventoryItemIdInvalidValue, Is.EqualTo("MaterialConsumption.InventoryItemId.InvalidValue"));
+            Assert.That(MaterialConsumptionValidationCodes.FromDateOutOfRange, Is.EqualTo("MaterialConsumption.FromDate.OutOfRange"));
+            Assert.That(MaterialConsumptionValidationCodes.ToDateOutOfRange, Is.EqualTo("MaterialConsumption.ToDate.OutOfRange"));
+            Assert.That(MaterialConsumptionValidationCodes.ToDateBeforeFromDate, Is.EqualTo("MaterialConsumption.ToDate.BeforeFromDate"));
 
             foreach (var code in expectedCodes)
             {

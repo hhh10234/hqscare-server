@@ -7,6 +7,7 @@ using HQSCare.Application.Features.Dashboards.OrchardOperational;
 using HQSCare.Application.Features.FruitTypes;
 using HQSCare.Application.Features.InputProducts;
 using HQSCare.Application.Features.InventoryItems;
+using HQSCare.Application.Features.MaterialConsumption;
 using HQSCare.Application.Features.MemberOrchards;
 using HQSCare.Application.Features.Notifications;
 using HQSCare.Application.Features.OperationalCostSummaries;
@@ -126,6 +127,7 @@ public static class DependencyInjection
         services.AddScoped<IOperationalExpenseRepository, OperationalExpenseRepository>();
         services.AddScoped<IOperationalExpenseQueries, OperationalExpenseQueries>();
         services.AddScoped<IOperationalCostSummaryQueries, OperationalCostSummaryQueries>();
+        services.AddScoped<IMaterialConsumptionQueries, MaterialConsumptionQueries>();
         services.AddScoped<IVarietyLifecycleRepository, VarietyLifecycleRepository>();
         services.AddScoped<IVarietyLifecycleQueries, VarietyLifecycleQueries>();
         services.AddScoped<ICropSeasonRepository, CropSeasonRepository>();

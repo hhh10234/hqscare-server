@@ -4786,6 +4786,49 @@ public class OpenApiErrorMappingIntegrityTests
                 ]
             }
         },
+        ["MaterialConsumption_Get"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(MaterialConsumptionController),
+            ActionMethodName = nameof(MaterialConsumptionController.GetAsync),
+            OperationId = "MaterialConsumption_Get",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("MaterialConsumption.OrchardId.Required", "validationErrorItem"),
+                    ("MaterialConsumption.CropSeasonId.InvalidValue", "validationErrorItem"),
+                    ("MaterialConsumption.ZoneId.InvalidValue", "validationErrorItem"),
+                    ("MaterialConsumption.InventoryItemId.InvalidValue", "validationErrorItem"),
+                    ("MaterialConsumption.FromDate.OutOfRange", "validationErrorItem"),
+                    ("MaterialConsumption.ToDate.OutOfRange", "validationErrorItem"),
+                    ("MaterialConsumption.ToDate.BeforeFromDate", "validationErrorItem"),
+                    ("Common.PageNumber.OutOfRange", "validationErrorItem"),
+                    ("Common.PageSize.OutOfRange", "validationErrorItem"),
+                    ("InventoryItem.InvalidItemType", "errorCode")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode"),
+                    ("CropSeason.NotFound", "errorCode"),
+                    ("Zone.NotFound", "errorCode"),
+                    ("InventoryItem.NotFound", "errorCode")
+                ]
+            }
+        },
     };
 
     [Test]
@@ -4803,7 +4846,7 @@ public class OpenApiErrorMappingIntegrityTests
     {
         var registry = OpenApiErrorMappingRegistry.Instance;
 
-        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(116), "The reviewed oracle must contain exactly 116 operations.");
+        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(117), "The reviewed oracle must contain exactly 117 operations.");
         Assert.That(registry.Mappings, Has.Count.EqualTo(_authoritativeExpectedErrorMatrix.Count),
             "Registry operation count must match the reviewed oracle.");
 

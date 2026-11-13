@@ -11741,6 +11741,279 @@
         ]
       }
     },
+    "/api/orchards/{orchardId}/material-consumption": {
+      "get": {
+        "tags": [
+          "MaterialConsumption"
+        ],
+        "operationId": "MaterialConsumption_Get",
+        "parameters": [
+          {
+            "name": "orchardId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cropSeasonId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "zoneId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "inventoryItemId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "fromDate",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "toDate",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "pageNumber",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterialConsumptionReportDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.PageNumber.OutOfRange` (location: `validationErrorItem`): Page number must be greater than or equal to 1 and offset must not overflow. Conditions: Query parameter pageNumber is less than 1 or causes integer overflow when calculating offset.\n- `Common.PageSize.OutOfRange` (location: `validationErrorItem`): Page size must be between 1 and 100. Conditions: Query parameter pageSize is less than 1 or greater than 100.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `InventoryItem.InvalidItemType` (location: `errorCode`): Operation is not supported for this inventory item type. Conditions: The inventory item filter is a reusable tool; the report covers consumable materials only.\n- `MaterialConsumption.CropSeasonId.InvalidValue` (location: `validationErrorItem`): Crop season filter is invalid. Conditions: The cropSeasonId query parameter is an empty GUID.\n- `MaterialConsumption.FromDate.OutOfRange` (location: `validationErrorItem`): Start date is out of range. Conditions: The start date is earlier than 2000-01-01 or later than 2100-12-31.\n- `MaterialConsumption.InventoryItemId.InvalidValue` (location: `validationErrorItem`): Inventory item filter is invalid. Conditions: The inventoryItemId query parameter is an empty GUID.\n- `MaterialConsumption.OrchardId.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The route orchard identifier is missing, null, or an empty GUID.\n- `MaterialConsumption.ToDate.BeforeFromDate` (location: `validationErrorItem`): End date must not be before the start date. Conditions: Both dates are present and in range and the end date is earlier than the start date.\n- `MaterialConsumption.ToDate.OutOfRange` (location: `validationErrorItem`): End date is out of range. Conditions: The end date is earlier than 2000-01-01 or later than 2100-12-31.\n- `MaterialConsumption.ZoneId.InvalidValue` (location: `validationErrorItem`): Zone filter is invalid. Conditions: The zoneId query parameter is an empty GUID.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.PageNumber.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Query parameter pageNumber is less than 1 or causes integer overflow when calculating offset."
+              },
+              {
+                "code": "Common.PageSize.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Query parameter pageSize is less than 1 or greater than 100."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "InventoryItem.InvalidItemType",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The inventory item filter is a reusable tool; the report covers consumable materials only."
+              },
+              {
+                "code": "MaterialConsumption.CropSeasonId.InvalidValue",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The cropSeasonId query parameter is an empty GUID."
+              },
+              {
+                "code": "MaterialConsumption.FromDate.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The start date is earlier than 2000-01-01 or later than 2100-12-31."
+              },
+              {
+                "code": "MaterialConsumption.InventoryItemId.InvalidValue",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The inventoryItemId query parameter is an empty GUID."
+              },
+              {
+                "code": "MaterialConsumption.OrchardId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The route orchard identifier is missing, null, or an empty GUID."
+              },
+              {
+                "code": "MaterialConsumption.ToDate.BeforeFromDate",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Both dates are present and in range and the end date is earlier than the start date."
+              },
+              {
+                "code": "MaterialConsumption.ToDate.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The end date is earlier than 2000-01-01 or later than 2100-12-31."
+              },
+              {
+                "code": "MaterialConsumption.ZoneId.InvalidValue",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The zoneId query parameter is an empty GUID."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-query",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `CropSeason.NotFound` (location: `errorCode`): The crop season was not found. Conditions: The crop season filter was not found or does not belong to the orchard.\n- `InventoryItem.NotFound` (location: `errorCode`): The inventory item was not found. Conditions: The inventory item filter was not found or does not belong to the orchard.\n- `MemberOrchard.NotFound` (location: `errorCode`): The member orchard was not found. Conditions: The member orchard was not found or does not belong to the authenticated owner.\n- `Zone.NotFound` (location: `errorCode`): The zone was not found. Conditions: The zone filter was not found or does not belong to the orchard.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "CropSeason.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The crop season filter was not found or does not belong to the orchard."
+              },
+              {
+                "code": "InventoryItem.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The inventory item filter was not found or does not belong to the orchard."
+              },
+              {
+                "code": "MemberOrchard.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The member orchard was not found or does not belong to the authenticated owner."
+              },
+              {
+                "code": "Zone.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The zone filter was not found or does not belong to the orchard."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/member-orchards/available": {
       "get": {
         "tags": [
@@ -28532,6 +28805,145 @@
           "Inactive"
         ]
       },
+      "MaterialConsumptionReportDto": {
+        "required": [
+          "cropSeasonId",
+          "zoneId",
+          "inventoryItemId",
+          "fromDate",
+          "toDate",
+          "hasConsumption",
+          "itemCount",
+          "taskCount",
+          "totalEstimatedCost",
+          "hasUnknownCostBasis",
+          "rows"
+        ],
+        "type": "object",
+        "properties": {
+          "cropSeasonId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "zoneId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "inventoryItemId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "fromDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "toDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "hasConsumption": {
+            "type": "boolean"
+          },
+          "itemCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "taskCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalEstimatedCost": {
+            "type": "number",
+            "format": "double"
+          },
+          "hasUnknownCostBasis": {
+            "type": "boolean"
+          },
+          "rows": {
+            "$ref": "#/components/schemas/PaginatedListOfMaterialConsumptionRowDto"
+          }
+        }
+      },
+      "MaterialConsumptionRowDto": {
+        "required": [
+          "inventoryItemId",
+          "itemName",
+          "itemStatus",
+          "inputProductId",
+          "stockUnitId",
+          "stockUnitCode",
+          "stockUnitName",
+          "quantityUsed",
+          "taskCount",
+          "estimatedCost",
+          "hasUnknownCostBasis",
+          "unknownCostQuantity"
+        ],
+        "type": "object",
+        "properties": {
+          "inventoryItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "itemName": {
+            "type": "string"
+          },
+          "itemStatus": {
+            "$ref": "#/components/schemas/InventoryItemStatus"
+          },
+          "inputProductId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "stockUnitId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "stockUnitCode": {
+            "type": "string"
+          },
+          "stockUnitName": {
+            "type": "string"
+          },
+          "quantityUsed": {
+            "type": "number",
+            "format": "double"
+          },
+          "taskCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "estimatedCost": {
+            "type": "number",
+            "format": "double"
+          },
+          "hasUnknownCostBasis": {
+            "type": "boolean"
+          },
+          "unknownCostQuantity": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "MemberOrchardDetailDto": {
         "required": [
           "id",
@@ -29595,6 +30007,24 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/InventoryMovementDto"
+            }
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/PaginationMetadata"
+          }
+        }
+      },
+      "PaginatedListOfMaterialConsumptionRowDto": {
+        "required": [
+          "items",
+          "metadata"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MaterialConsumptionRowDto"
             }
           },
           "metadata": {
@@ -33318,6 +33748,9 @@
     },
     {
       "name": "InventoryItems"
+    },
+    {
+      "name": "MaterialConsumption"
     },
     {
       "name": "MemberOrchards"
@@ -38113,6 +38546,69 @@
         "description": "Period end date is before the start date.",
         "conditions": "Both fromDate and toDate are supplied within the supported range and toDate is earlier than fromDate.",
         "distinctions": "Equal dates are valid and select a single day."
+      },
+      "MaterialConsumption.OrchardId.Required": {
+        "code": "MaterialConsumption.OrchardId.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Orchard identifier is required.",
+        "conditions": "The route orchard identifier is missing, null, or an empty GUID.",
+        "distinctions": "Field-level validation error for the route orchard identifier parameter."
+      },
+      "MaterialConsumption.CropSeasonId.InvalidValue": {
+        "code": "MaterialConsumption.CropSeasonId.InvalidValue",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Crop season filter is invalid.",
+        "conditions": "The cropSeasonId query parameter is an empty GUID.",
+        "distinctions": "Field-level validation error for the crop season filter query parameter."
+      },
+      "MaterialConsumption.ZoneId.InvalidValue": {
+        "code": "MaterialConsumption.ZoneId.InvalidValue",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Zone filter is invalid.",
+        "conditions": "The zoneId query parameter is an empty GUID.",
+        "distinctions": "Field-level validation error for the zone filter query parameter."
+      },
+      "MaterialConsumption.InventoryItemId.InvalidValue": {
+        "code": "MaterialConsumption.InventoryItemId.InvalidValue",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Inventory item filter is invalid.",
+        "conditions": "The inventoryItemId query parameter is an empty GUID.",
+        "distinctions": "Field-level validation error for the inventory item filter query parameter."
+      },
+      "MaterialConsumption.FromDate.OutOfRange": {
+        "code": "MaterialConsumption.FromDate.OutOfRange",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Start date is out of range.",
+        "conditions": "The start date is earlier than 2000-01-01 or later than 2100-12-31.",
+        "distinctions": "Field-level validation error for the optional start date query parameter."
+      },
+      "MaterialConsumption.ToDate.OutOfRange": {
+        "code": "MaterialConsumption.ToDate.OutOfRange",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "End date is out of range.",
+        "conditions": "The end date is earlier than 2000-01-01 or later than 2100-12-31.",
+        "distinctions": "Field-level validation error for the optional end date query parameter."
+      },
+      "MaterialConsumption.ToDate.BeforeFromDate": {
+        "code": "MaterialConsumption.ToDate.BeforeFromDate",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "End date must not be before the start date.",
+        "conditions": "Both dates are present and in range and the end date is earlier than the start date.",
+        "distinctions": "Field-level validation error comparing the end date with the start date."
       },
       "MemberOrchard.Status.InvalidValue": {
         "code": "MemberOrchard.Status.InvalidValue",

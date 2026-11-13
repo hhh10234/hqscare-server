@@ -83,6 +83,7 @@ public class OpenApiContractIntegrationTests
         ["get /api/orchards/{orchardId}/operational-expenses/{expenseId}"] = "OperationalExpenses_GetById",
         ["post /api/orchards/{orchardId}/operational-expenses"] = "OperationalExpenses_Create",
         ["get /api/orchards/{orchardId}/operational-cost-summary"] = "OperationalCostSummary_Get",
+        ["get /api/orchards/{orchardId}/material-consumption"] = "MaterialConsumption_Get",
         ["get /api/units"] = "Units_GetPaged",
         ["get /api/units/{id}"] = "Units_GetById",
         ["post /api/units"] = "Units_Create",

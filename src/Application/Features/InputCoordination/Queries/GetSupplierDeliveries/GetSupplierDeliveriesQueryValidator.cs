@@ -10,6 +10,8 @@ internal sealed class GetSupplierDeliveriesQueryValidator : AbstractValidator<Ge
     {
         RuleFor(x => x.CampaignId).NotEmpty()
             .WithErrorCode(InputCoordinationValidationCodes.InputCampaignCampaignIdRequired).WithMessage("The target identifier is required.");
+        RuleFor(x => x.Page).NotNull()
+            .WithErrorCode(CommonValidationCodes.PageRequired).WithMessage("Page is required.");
         RuleFor(x => x.Page).SetValidator(new InputCoordinationPageValidator()).WithErrorCode(InputCoordinationValidationCodes.InputCampaignPageInvalidValue).OverridePropertyName(string.Empty);
     }
 }

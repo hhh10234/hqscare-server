@@ -38186,6 +38186,15 @@
         "conditions": "Cancellation reason string length exceeds maximum limit of 500 characters.",
         "distinctions": "Field-level validation error for cancellation reason length per GBR-61."
       },
+      "Common.Page.Required": {
+        "code": "Common.Page.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Page is required.",
+        "conditions": "The pagination object is null.",
+        "distinctions": "Applied to query requests with a required pagination object."
+      },
       "Common.PageNumber.OutOfRange": {
         "code": "Common.PageNumber.OutOfRange",
         "layer": "Application",

@@ -8,6 +8,8 @@ internal sealed class GetInputHandoversQueryValidator : AbstractValidator<GetInp
 {
     public GetInputHandoversQueryValidator()
     {
+        RuleFor(x => x.Page).NotNull()
+            .WithErrorCode(CommonValidationCodes.PageRequired).WithMessage("Page is required.");
         RuleFor(x => x.Page).SetValidator(new InputCoordinationPageValidator()).WithErrorCode(InputCoordinationValidationCodes.InputCampaignPageInvalidValue).OverridePropertyName(string.Empty);
     }
 }

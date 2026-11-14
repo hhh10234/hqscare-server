@@ -14,6 +14,10 @@
 
 ## [Chưa phát hành]
 
+### 2026-11-14 — InputCoordination: required pagination object validation
+
+- ➕ **ADDED** `Common.Page.Required`: các query danh sách InputCoordination từ chối đối tượng `Page` null tại Application validation. HTTP controller vẫn tạo đối tượng phân trang từ query parameters như trước; không thay đổi route hoặc response shape. Validation các field con giữ nguyên mã lỗi và property path.
+
 ### 2026-11-10 — FE-01: Campaign, demand, allocation and handover API (chưa nghiệm thu runtime)
 
 - ➕ **ADDED** 23 operations: campaign list/detail/items/create/publish; own/all demands, summary, allocations, register/update/withdraw, confirm purchase/set allocations; supplier delivery list/detail/lines/create; handover list/detail/lines/create/confirm. Routes, operationIds, inputs và các DTO nằm trong generated `src/Api/openapi.json`; hướng dẫn tích hợp tại `docs/fe01-api-handoff.md`.

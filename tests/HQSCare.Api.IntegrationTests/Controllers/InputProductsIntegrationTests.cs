@@ -94,16 +94,16 @@ public class InputProductsIntegrationTests
             var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             for (var i = 0; i < 25; i++)
             {
-                var product = InputProduct.Create("Matching product", category, "Bag");
+                var product = InputProduct.Create("Matching product", category, "Bag", manufacturer: $"{category}-{i}");
                 activeIds.Add(product.Id);
                 context.InputProducts.Add(product);
             }
 
-            var inactive = InputProduct.Create("Matching product", category, "Bag");
+            var inactive = InputProduct.Create("Matching product", category, "Bag", manufacturer: $"{category}-inactive");
             Assert.That(inactive.Retire().IsSuccess, Is.True);
             context.InputProducts.Add(inactive);
-            context.InputProducts.Add(InputProduct.Create("Unrelated product", category, "Bag"));
-            context.InputProducts.Add(InputProduct.Create("Matching product", "Other", "Bag"));
+            context.InputProducts.Add(InputProduct.Create("Unrelated product", category, "Bag", manufacturer: category));
+            context.InputProducts.Add(InputProduct.Create("Matching product", "Other", "Bag", manufacturer: $"{category}-other-category"));
             await context.SaveChangesAsync();
         }
 

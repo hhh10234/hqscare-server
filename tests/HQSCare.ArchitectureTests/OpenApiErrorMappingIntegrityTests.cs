@@ -4992,9 +4992,8 @@ public class OpenApiErrorMappingIntegrityTests
     {
         var registry = OpenApiErrorMappingRegistry.Instance;
 
-        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(95), "The reviewed oracle must contain exactly 95 operations (88 remote baseline + 7 CareTasks operations).");
-        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(85), "The reviewed oracle must contain exactly 85 operations.");
-        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(108), "The reviewed oracle must contain exactly 108 operations.");
+        // Baseline 1e272df has 95 operations; approved FE-01 adds 2 InputProducts reads and 23 coordination operations.
+        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(120), "The reviewed oracle must contain exactly 120 operations.");
         Assert.That(registry.Mappings, Has.Count.EqualTo(_authoritativeExpectedErrorMatrix.Count),
             "Registry operation count must match the reviewed oracle.");
 
@@ -5058,8 +5057,8 @@ public class OpenApiErrorMappingIntegrityTests
             .Where(x => x.Value.HasRequestBody)
             .ToList();
 
-        Assert.That(bodyOps, Has.Count.EqualTo(49), "Exactly 49 operations must have a request body (44 remote baseline + 5 CareTasks actions).");
-        Assert.That(bodyOps, Has.Count.EqualTo(49), "Exactly 49 operations must have a request body.");
+        // FE-01 SPEC section 3.2 adds 10 command bodies to the 49 in baseline 1e272df.
+        Assert.That(bodyOps, Has.Count.EqualTo(59), "Exactly 59 operations must have a request body.");
 
         foreach (var (opId, spec) in bodyOps)
         {

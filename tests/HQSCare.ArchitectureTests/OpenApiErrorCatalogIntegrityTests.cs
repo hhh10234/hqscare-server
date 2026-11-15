@@ -21,7 +21,8 @@ public class OpenApiErrorCatalogIntegrityTests
     [Test]
     public void ErrorCatalog_ShouldHave_ExactCodes()
     {
-        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes().Values
+        var fullCatalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
+        var catalog = fullCatalog.Values
             .Where(entry => !IsReviewedG6Code(entry.Code, entry.Layer)).ToList();
 
         var domainCount = catalog.Count(c => c.Layer == "Domain");
@@ -30,12 +31,14 @@ public class OpenApiErrorCatalogIntegrityTests
 
         Assert.Multiple(() =>
         {
-            // Pinned baseline: 582 codes on develop; UC005-009 adds 7 domain and 11 validation codes; Issue 36 adds 2 domain and 29 validation codes.
-            // Only the four explicitly reviewed Domain G6 identities are outside this historical baseline.
-            // Independent exact-set checks below keep additional or misplaced G6 codes visible.
-            Assert.That(catalog, Has.Count.EqualTo(631), "Historical error catalog must contain exactly 631 unique codes.");
-            Assert.That(domainCount, Is.EqualTo(342), "Domain layer must declare exactly 342 error codes.");
-            Assert.That(appCount, Is.EqualTo(279), "Application layer must declare exactly 279 validation codes.");
+            // Baseline 1e272df: 631 non-G6 codes (342 Domain, 279 Application, 10 Api).
+            // FE-01 adds 7 Domain + 89 validation codes, InputProducts adds 3 validation codes,
+            // and required pagination adds Common.Page.Required (API-CHANGELOG 2026-11-09/10/14).
+            // The four reviewed Domain G6 identities remain covered by the exact-set test below.
+            Assert.That(fullCatalog, Has.Count.EqualTo(735), "Error catalog must contain exactly 735 unique codes.");
+            Assert.That(catalog, Has.Count.EqualTo(731), "Non-G6 error catalog must contain exactly 731 unique codes.");
+            Assert.That(domainCount, Is.EqualTo(349), "Non-G6 Domain layer must declare exactly 349 error codes.");
+            Assert.That(appCount, Is.EqualTo(372), "Application layer must declare exactly 372 validation codes.");
             Assert.That(apiCount, Is.EqualTo(10), "Api layer must declare exactly 10 error codes.");
         });
     }
@@ -49,17 +52,6 @@ public class OpenApiErrorCatalogIntegrityTests
     {
         var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
 
-        var domainCount = catalog.Values.Count(c => c.Layer == "Domain");
-        var appCount = catalog.Values.Count(c => c.Layer == "Application");
-        var apiCount = catalog.Values.Count(c => c.Layer == "Api");
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(catalog, Has.Count.EqualTo(681), "Error catalog must contain exactly 681 unique codes.");
-            Assert.That(domainCount, Is.EqualTo(340), "Domain layer must declare exactly 340 error codes.");
-            Assert.That(appCount, Is.EqualTo(331), "Application layer must declare exactly 331 validation codes.");
-            Assert.That(apiCount, Is.EqualTo(10), "Api layer must declare exactly 10 error codes.");
-        });
         (string Code, Error Error, ErrorType Type, int Status)[] expected =
         [
             ("SecurityOperation.BindingConflict", SecurityOperationErrors.BindingConflict, ErrorType.Conflict, 409),

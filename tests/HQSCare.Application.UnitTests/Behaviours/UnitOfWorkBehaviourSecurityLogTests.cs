@@ -273,17 +273,13 @@ public class UnitOfWorkBehaviourSecurityLogTests
 
             if (handleTask != null)
             {
-                var cleanupCompleteTask = await Task.WhenAny(handleTask, Task.Delay(TimeSpan.FromSeconds(2)));
-                if (cleanupCompleteTask == handleTask)
+                try
                 {
-                    try
-                    {
-                        await handleTask;
-                    }
-                    catch (Exception ex)
-                    {
-                        await TestContext.Out.WriteLineAsync($"Observed background task exception in cleanup: {ex.Message}");
-                    }
+                    await handleTask.WaitAsync(TimeSpan.FromSeconds(2));
+                }
+                catch (Exception ex)
+                {
+                    await TestContext.Out.WriteLineAsync($"Observed background task exception in cleanup: {ex.Message}");
                 }
             }
 

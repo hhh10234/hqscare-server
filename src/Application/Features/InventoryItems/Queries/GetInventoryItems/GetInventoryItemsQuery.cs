@@ -1,0 +1,15 @@
+using HQSCare.Application.Common.Messaging;
+using HQSCare.Application.Common.Models;
+using HQSCare.Application.Features.InventoryItems.DTOs;
+using HQSCare.Domain.Common;
+using HQSCare.Domain.Enums;
+
+namespace HQSCare.Application.Features.InventoryItems.Queries.GetInventoryItems;
+
+public sealed record GetInventoryItemsQuery(
+    Guid OrchardId,
+    int PageNumber = 1,
+    int PageSize = 20,
+    string? SearchTerm = null,
+    InventoryItemType? ItemType = null,
+    InventoryItemStatus? Status = null) : IQuery<Result<PaginatedList<InventoryItemDto>>>;

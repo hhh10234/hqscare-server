@@ -1,11 +1,22 @@
 # SPEC — Local Inventory Item API (Issue #38, subset UC-068)
 
-> Version: 1.0.0 | Status: APPROVED | Ngày: 2026-11-08
+> Version: 1.1.0 | Status: APPROVED | Ngày: 2026-11-09
 > Writer/Approver: Navigator backend, theo quyền người dùng giao; agent đã review độc lập v0.1 và đồng bộ bản làm rõ v0.2, Navigator trực tiếp bác bỏ rồi kiểm sửa audit IP.
 > Thiết kế được duyệt sau snapshot16 và review delta13. Approval thiết kế không thay nghiệm thu implementation, không tự cấp runtime/SQL/Git delivery. Bản cùng nội dung được Navigator đặt trong worktree Issue38 mới.
 > Issue: https://github.com/hhh10234/hqscare-server/issues/38
 > Đích khi được duyệt: `.sdd/specs/feat-inventory-costing-api/SPEC.md` trên worktree Issue38 mới từ develop đã xác minh. Không thay SPEC Domain/Persistence `feat-inventory-costing`.
 
+## Quyết định hòa giải khi merge develop — 2026-11-09
+
+Người dùng đã duyệt: giữ hợp đồng UC-068 của nhánh feat/uc067-shared-input-product-catalog làm chuẩn, bảo toàn FE đang dùng; tích hợp các bổ sung develop tương thích. Codex ghi nhận quyết định trong vai trò điều phối/đặc tả; Gemini chỉ triển khai. Phần này có ưu tiên khi nội dung lịch sử bên dưới mâu thuẫn với hợp đồng đã tồn tại trên nhánh feature (commit UC-069 2edf502).
+
+- GET danh sách/chi tiết giữ InventoryItems_GetItems và InventoryItems_GetItem, route itemId, InventoryItemDto hiện tại với orchardId, các pool công cụ, weightedAverageCost và rowVersion byte[] (JSON base64); không thay shape hoặc operationId của FE đang dùng. Các thao tác create/update/status và receipt UC-069 đã có được giữ nguyên. Căn cứ đầy đủ: feat-inventory-costing/SPEC.md §10–11.
+- Giữ thêm POST /materials và /tools của develop. Tách DTO create-local thành LocalInventoryItemDto để giữ trường memberOrchardId/stockUnitCode/materialAvailableQuantity và deferred rowVersion của hai endpoint mới mà không đổi InventoryItemDto hiện hữu. Location tiếp tục trỏ về GET chi tiết canonical.
+- InventoryItem.StockUnitInactive giữ Error.Conflict/HTTP409 nhất quán với nhánh hiện tại, kể cả hai create-local mới; bổ sung metadata409/changelog và điều chỉnh đúng kỳ vọng test cho quyết định hợp đồng này. Không nới các kiểm tra quyền, validation, audit hoặc rollback.
+- Các handler/query mới có thể dùng chung query service canonical; hợp nhất interface và tránh đăng ký DI trùng. Không đưa hai GET trùng URL vào controller hoặc registry.
+- Giữ cả test UC-068/069 hiện tại và test create-local/develop; fixture trùng tên được tách. Các test đọc phải theo hợp đồng GET canonical đã được người dùng chọn. Không Ignore/xóa assertion để che lỗi.
+- Không xử lý follow-up availableQuantity của UC-068 trong merge này. Không đổi chính sách, migration hoặc thêm package. Các số liệu nghiệm thu ở §6 dưới đây là lịch sử của develop trước hòa giải; kết quả merge phải được kiểm chứng mới trong plan 2026-11-09-merge-develop-into-uc069.
+Kiểm chứng sau hòa giải ngày 2026-11-09: build 0 warning/error; hai lượt full solution liên tiếp đều 3302 pass, 0 fail, 1 skip đã có sẵn từ develop (CropSeason, giữ nguyên file test). Theo project: Domain543, Application1330, Architecture237, API Integration1192 pass/1 skip. Audit độc lập xác nhận12 operation kho/danh mục vật tư của nhánh hiện tại và79 operation ngoài nhóm kho từ develop không đổi; schema InventoryItemDto và request UC-069 giữ nguyên, schema create-local giữ wire shape dưới tên LocalInventoryItemDto. Bằng chứng và các giới hạn kỹ thuật pipeline lưu trong plan2026-11-09-merge-develop-into-uc069; chưa suy ra CI/deployment/FE sync hoặc nghiệm thu của nhóm.
 ## 1. Bối cảnh và phạm vi
 
 Cung cấp luồng tạo vật tư/công cụ cục bộ thực sự và đọc theo vườn để Issue36 chọn `InventoryItemId`. Dùng nguyên factory và persistence hiện hữu; không tạo shortcut tồn kho. Đây chỉ là prerequisite B/subset UC-068, không hoàn tất full Inventory Management hoặc Issue36.

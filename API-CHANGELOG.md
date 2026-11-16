@@ -14,6 +14,330 @@
 
 ## [Chưa phát hành]
 
+### 2026-11-13 — UC-077 View Material Consumption Report: báo cáo tiêu hao vật tư theo mùa vụ / zone / vật tư / kỳ
+
+> Endpoint này **chưa có trên `develop`** (cùng nhánh `feat/uc067-shared-input-product-catalog` với UC-067…076, YC-FE-01).
+> **`openapi.json` SHA-256:** `6B908EF87EA747645E0874F4A08B8D573D54EA65E7E738D22A79BAE59A410902` (1,843,808 byte, 117 operation) — FE chỉ `api:sync` khi hash file nguồn trùng giá trị này. Mục này bao toàn bộ hợp đồng tới thời điểm bàn giao.
+
+- ➕ **ADDED** 1 endpoint chỉ đọc (FE-05 Inventory & Cost):
+
+  | Method + route | operationId | Thành công |
+  | --- | --- | --- |
+  | `GET /api/orchards/{orchardId}/material-consumption` | `MaterialConsumption_Get` | 200 `MaterialConsumptionReportDto` |
+
+  - Quyền: chỉ `OrchardOwner`, vườn của chính mình; vườn người khác hoặc không tồn tại → 404 `MemberOrchard.NotFound`; HTX → 403; chỉ đọc.
+  - Query: **mọi bộ lọc tuỳ chọn**, kết hợp AND: `cropSeasonId`, `zoneId`, `inventoryItemId` (đích không tồn tại hoặc khác vườn → 404 `CropSeason.NotFound` / `Zone.NotFound` / `InventoryItem.NotFound`; vật tư là công cụ → 400 `InventoryItem.InvalidItemType`); `fromDate`/`toDate` (`yyyy-MM-dd`, tính cả hai đầu, có thể chỉ một đầu, `2000-01-01…2100-12-31`, `toDate ≥ fromDate` khi có cả hai); `pageNumber` (mặc định 1), `pageSize` (1–100, mặc định 20). Không bộ lọc = toàn bộ tiêu hao của vườn. Mùa vụ + zone không chứa mùa vụ đó → 200 rỗng.
+  - DTO:
+    - `MaterialConsumptionReportDto` (11 field): `{ cropSeasonId, zoneId, inventoryItemId, fromDate, toDate, hasConsumption, itemCount, taskCount, totalEstimatedCost, hasUnknownCostBasis, rows }`.
+    - `MaterialConsumptionRowDto` (12 field): `{ inventoryItemId, itemName, itemStatus, inputProductId, stockUnitId, stockUnitCode, stockUnitName, quantityUsed, taskCount, estimatedCost, hasUnknownCostBasis, unknownCostQuantity }`.
+    - `rows` là `PaginatedList` (`items` + `metadata`), một dòng một vật tư, thứ tự `itemName` rồi `inventoryItemId` tăng dần; `quantityUsed` theo đơn vị tồn kho của vật tư (`stockUnitCode`/`stockUnitName`); không có tổng số lượng giữa các vật tư.
+  - Cách tính (SPEC §20.3–20.5): chỉ tiêu hao thực tế của task `Verified` (`TaskResources.ActualQuantityUsed > 0`), kỳ theo `executionDate` của task; chỉ vật tư `ConsumableMaterial`, kể cả `Retired`; không tính kế hoạch/đặt chỗ, task chưa nghiệm thu, công cụ, điều chỉnh kho hay movement `Consumption`. Tiền = lượng × đơn giá vốn lúc nghiệm thu; phần thiếu đơn giá → `hasUnknownCostBasis = true` và `unknownCostQuantity`, tổng vẫn là số cho phần biết giá. **Không làm tròn**; `totalEstimatedCost` bằng `consumableCost` của `OperationalCostSummary_Get` cùng vườn/kỳ (và cùng mùa vụ/zone).
+  - Alt 3: không có tiêu hao → 200, `hasConsumption = false` (FE hiện thông báo "chưa có tiêu hao cho lựa chọn"); không 404.
+  - **Ràng buộc FE-04:** tiêu hao chỉ phát sinh khi task được nghiệm thu (`Verified`); chưa có API nghiệm thu (UC-053…058) nên trên môi trường thật báo cáo hiện luôn rỗng.
+  - **Lỗi:** 400 `Common.ValidationFailed` + 7 mã mới (`MaterialConsumption.OrchardId.Required`, `MaterialConsumption.CropSeasonId.InvalidValue`, `MaterialConsumption.ZoneId.InvalidValue`, `MaterialConsumption.InventoryItemId.InvalidValue`, `MaterialConsumption.FromDate.OutOfRange`, `MaterialConsumption.ToDate.OutOfRange`, `MaterialConsumption.ToDate.BeforeFromDate`), `Common.PageNumber.OutOfRange`, `Common.PageSize.OutOfRange`, binding `Common.InvalidInputType` (uuid/ngày sai định dạng), `InventoryItem.InvalidItemType`; 401 `Auth.Unauthorized`; 403 `Auth.Forbidden`; 404 `MemberOrchard.NotFound`, `CropSeason.NotFound`, `Zone.NotFound`, `InventoryItem.NotFound`.
+- ➕ **ADDED — mã lỗi:** 7 mã validation. Tổng catalog 739 mã không tính 4 mã G6 (Domain 364, Application 365, Api 10).
+- **Schema dùng chung:** đối chiếu `src/Api/openapi.json` với HEAD `d64b2f7` — chỉ **thêm** 3 schema `MaterialConsumptionReportDto`, `MaterialConsumptionRowDto`, `PaginatedListOfMaterialConsumptionRowDto`, 1 path, tag `MaterialConsumption` và 7 mã trong `x-error-catalog`; 252 schema có sẵn (gồm `InventoryItemStatus`, `PaginationMetadata`, `ProblemDetails`) và mọi path, profile lỗi khác **không đổi**. Không có enum công khai mới (`itemStatus` dùng `InventoryItemStatus` đã công khai từ UC-068).
+- **FE:** chạy `npm run api:sync` khi hash khớp; thêm bản dịch 7 mã mới.
+
+
+### 2026-11-12 — UC-076 View Operational Cost Summary: tổng hợp chi phí vận hành theo Task / Zone / Crop Season
+
+> Endpoint này **chưa có trên `develop`** (cùng nhánh `feat/uc067-shared-input-product-catalog` với UC-067…075, YC-FE-01).
+> **`openapi.json` SHA-256:** `4C6AB5802321F6538FBF018600142AB51DCDC7B4C264BE3F89BB3DFD9B666E5D` (1,822,745 byte, 116 operation) — FE chỉ `api:sync` khi hash file nguồn trùng giá trị này. Mục này bao toàn bộ hợp đồng tới thời điểm bàn giao.
+
+- ➕ **ADDED** 1 endpoint chỉ đọc (FE-05 Inventory & Cost):
+
+  | Method + route | operationId | Thành công |
+  | --- | --- | --- |
+  | `GET /api/orchards/{orchardId}/operational-cost-summary` | `OperationalCostSummary_Get` | 200 `OperationalCostSummaryDto` |
+
+  - Quyền: chỉ `OrchardOwner`, vườn của chính mình: vườn người khác hoặc không tồn tại → 404 `MemberOrchard.NotFound` (không phân biệt hai trường hợp); HTX → 403; chỉ đọc (`IQuery`, không thay đổi dữ liệu).
+  - Query: `scope` (bắt buộc, `Task` | `Zone` | `CropSeason`), `fromDate`/`toDate` (bắt buộc, `yyyy-MM-dd`, tính cả hai đầu, `2000-01-01…2100-12-31`, `toDate ≥ fromDate`, không giới hạn độ dài kỳ), `targetId` (tuỳ chọn; đích không tồn tại hoặc khác vườn → 404 `CareTask.NotFound` / `Zone.NotFound` / `CropSeason.NotFound` theo `scope`), `pageNumber` (mặc định 1), `pageSize` (1–100, mặc định 20).
+  - DTO:
+    - `OperationalCostSummaryDto` (12 field): `{ scope, targetId, fromDate, toDate, hasCostData, allocated, unallocated, directExpensesByCategory, toolPurchaseSpending, toolPurchaseCount, hasUnknownToolPurchaseAmount, rows }`.
+    - `CostBreakdownDto` (9 field): `{ consumableCost, laborCost, directExpenses, estimatedOperationalCost, taskCount, unrecordedLaborTaskCount, hasUnknownConsumableCost, hasUnrecordedLaborCost, hasInconsistentAttribution }`.
+    - `CostSummaryRowDto` (21 field): `{ targetId, taskType, taskStatus, executionDate, zoneId, zoneCode, zoneName, cropSeasonId, cropSeasonName, cropSeasonStatus, startDate, endDate, consumableCost, laborCost, directExpenses, estimatedOperationalCost, taskCount, unrecordedLaborTaskCount, hasUnknownConsumableCost, hasUnrecordedLaborCost, hasInconsistentAttribution }`.
+    - `CategoryAmountDto` (2 field): `{ category, amount }`.
+    - `rows` là `PaginatedList` (`items` + `metadata`), field nhãn không thuộc scope là `null`, thứ tự dòng theo SPEC §19.2 (Task: `executionDate` giảm dần rồi `targetId` giảm dần; Zone: `zoneName` tăng dần rồi `targetId` tăng dần; CropSeason: `startDate` giảm dần rồi `targetId` giảm dần).
+  - Cách tính (tóm tắt SPEC §19.3–19.5):
+    - Nguồn và ngày lọc từng nguồn: tiêu hao vật tư thực tế lấy từ `TaskResources` của task `Verified`, `ActualQuantityUsed > 0`, tiền = `ActualQuantityUsed × CostBasisAtPosting`, lọc `CareTask.ExecutionDate ∈ [fromDate, toDate]`; nhân công task lấy từ task `Completed` hoặc `Verified`, tiền = `TotalLaborCost` (null = chưa ghi), lọc `CareTask.ExecutionDate ∈ [fromDate, toDate]`; chi phí vận hành trực tiếp lấy từ `OperationalExpenses`, tiền = `Amount`, lọc `ExpenseDate ∈ [fromDate, toDate]`; tiền mua công cụ riêng lấy từ `InventoryMovements` loại `ToolPurchase`, tiền = `Amount` (null = không biết số tiền), lọc `MovementDate` theo biên ngày Việt Nam (`[startOfVietnamDay(fromDate), startOfVietnamDay(toDate + 1 ngày))`).
+    - Bảng quy chi phí rút gọn: Task `Completed`/`Verified` T quy về T (Task scope), Zone của T (Zone scope), mùa vụ của T (CropSeason scope); chi phí gắn Task T quy về T, Zone của T, mùa vụ của T; chi phí gắn Zone Z quy về Z ở Zone scope; chi phí gắn Crop Season S quy về `S.ZoneId` ở Zone scope và S ở CropSeason scope; chi phí không liên kết đưa vào `unallocated`.
+    - `unallocated`: là `null` khi có `targetId`. Khi không có `targetId`, bất biến `allocated + unallocated` (từng thành phần tiền, `taskCount`, `unrecordedLaborTaskCount`) bằng nhau ở cả 3 scope.
+    - `estimatedOperationalCost = consumableCost + laborCost + directExpenses`; nhận giá trị `null` khi `hasUnknownConsumableCost` hoặc `hasInconsistentAttribution`. Nhân công chưa ghi chỉ đếm (`unrecordedLaborTaskCount`, cờ `hasUnrecordedLaborCost`), không làm ước tính thành null.
+    - **Không làm tròn** số tiền ở backend (giữ nguyên độ chính xác để khớp dashboard; FE định dạng VND).
+    - Tiền mua công cụ riêng (`toolPurchaseSpending` null khi có khoản không biết số tiền, kèm `hasUnknownToolPurchaseAmount`), không cộng vào ước tính (GBR-99).
+  - Alt 4: không có chi phí → 200, `hasCostData = false` (FE hiện thông báo "chưa có chi phí"); không 404.
+  - **Ràng buộc FE-04:** tiêu hao vật tư chỉ phát sinh khi task được nghiệm thu (`Verified`); chưa có API Start/ReportCompletion/Verify (UC-053…058) nên trên môi trường thật `consumableCost` hiện luôn 0.
+  - **Lỗi:** 400 `Common.ValidationFailed` + 9 mã mới (`OperationalCostSummary.OrchardId.Required`, `OperationalCostSummary.Scope.Required`, `OperationalCostSummary.Scope.InvalidValue`, `OperationalCostSummary.TargetId.InvalidValue`, `OperationalCostSummary.FromDate.Required`, `OperationalCostSummary.ToDate.Required`, `OperationalCostSummary.FromDate.OutOfRange`, `OperationalCostSummary.ToDate.OutOfRange`, `OperationalCostSummary.ToDate.BeforeFromDate`), `Common.PageNumber.OutOfRange`, `Common.PageSize.OutOfRange`, binding `Common.InvalidInputType`; 401 `Auth.Unauthorized`; 403 `Auth.Forbidden`; 404 bốn mã ở trên (`MemberOrchard.NotFound`, `CareTask.NotFound`, `Zone.NotFound`, `CropSeason.NotFound`).
+- ➕ **ADDED — enum công khai mới:**
+  - `CostSummaryScope` (`Task`, `Zone`, `CropSeason`).
+  - `CropSeasonStatus` (`Active`, `Closed`) — lần đầu xuất hiện trên một DTO công khai (`CostSummaryRowDto.cropSeasonStatus`).
+- ➕ **ADDED — mã lỗi:** 9 mã validation. Tổng catalog 732 mã không tính 4 mã G6 (Domain 364, Application 358, Api 10).
+- **Schema dùng chung:** không schema, enum hay operation có sẵn nào đổi (so `openapi.json` với commit `2129c4b`: chỉ thêm 1 operation, 7 schema `CategoryAmountDto`, `CostBreakdownDto`, `CostSummaryRowDto`, `CostSummaryScope`, `CropSeasonStatus`, `OperationalCostSummaryDto`, `PaginatedListOfCostSummaryRowDto`, 9 mã trong `x-error-catalog` và tag `OperationalCostSummary`). `CostSummaryRowDto` dùng lại enum công khai `CareTaskType`, `CareTaskStatus` có sẵn, không thêm giá trị. Schema `CropSeasonStatus` có `null` trong `enum` (`["Active", "Closed", null]`) vì enum xuất hiện lần đầu từ property nullable — cùng quy ước với `ToolStatus` đã bàn giao ở UC-073. Request cũ không bị ảnh hưởng.
+- **FE:** chạy `npm run api:sync` khi hash khớp; thêm bản dịch 9 mã mới, nhãn `CostSummaryScope` và `CropSeasonStatus`.
+
+### 2026-11-11 — UC-075 Record Direct Operational Expense: ghi và xem chi phí vận hành trực tiếp
+
+> Endpoint này **chưa có trên `develop`** (cùng nhánh `feat/uc067-shared-input-product-catalog` với UC-067…074, YC-FE-01).
+> **`openapi.json` SHA-256:** `9E34F3BC0F701E43DD753406B1FB3EE2695A0DACDABD01D2A6951FEB27BF28C6` (1,796,620 byte, 115 operation) — FE chỉ `api:sync` khi hash file nguồn trùng giá trị này. Mục này bao toàn bộ hợp đồng tới thời điểm bàn giao.
+
+- ➕ **ADDED** 3 endpoint (FE-05 Inventory & Cost):
+
+  | Method + route | operationId | Thành công |
+  | --- | --- | --- |
+  | `POST /api/orchards/{orchardId}/operational-expenses` | `OperationalExpenses_Create` | 201 + `Location` + `CreateOperationalExpenseResponseDto { id }` |
+  | `GET /api/orchards/{orchardId}/operational-expenses` | `OperationalExpenses_GetList` | 200 `PaginatedList<OperationalExpenseDto>` |
+  | `GET /api/orchards/{orchardId}/operational-expenses/{expenseId}` | `OperationalExpenses_GetById` | 200 `OperationalExpenseDto` |
+
+  Chỉ `OrchardOwner`, chỉ vườn của chính mình: vườn người khác hoặc không tồn tại → 404 `MemberOrchard.NotFound` (không phân biệt hai trường hợp); HTX → 403.
+  - Body POST `CreateOperationalExpenseRequest`: `{ expenseDate, amount, category, note, relatedCareTaskId, relatedZoneId, relatedCropSeasonId }`. `expenseDate` (`yyyy-MM-dd`, bắt buộc, không chặn ngày tương lai, không đặt cận dưới); `amount` (bắt buộc, `> 0`, `≤ 9999999999999999.99`, tối đa 2 chữ số thập phân, **không làm tròn**); `category` (`ExpenseCategory`, bắt buộc); `note` (tuỳ chọn, tối đa 500 ký tự sau trim, rỗng/khoảng trắng thành null); các trường liên kết tuỳ chọn, gửi `Guid.Empty` bị từ chối. **Tối đa một** liên kết Task/Zone/Crop Season (§18.4, gửi ≥ 2 → 400 `OperationalExpense.RelatedTarget.MultipleNotAllowed`). Liên kết không tồn tại hoặc thuộc vườn khác → 404 với mã của đích (`CareTask.NotFound`, `Zone.NotFound`, `CropSeason.NotFound`). Task liên kết ở trạng thái `Cancelled` → 409 `OperationalExpense.RelatedCareTaskCancelled` (các trạng thái khác `Scheduled`, `InProgress`, `Completed`, `Verified` đều được). Mùa vụ `Active` và `Closed` đều được liên kết. Không có `rowVersion` trong request (tạo mới). Thành công trả 201 Created + header `Location: /api/orchards/{orchardId}/operational-expenses/{id}` + `CreateOperationalExpenseResponseDto { id }`.
+  - Query GET danh sách: `fromDate`, `toDate` (`yyyy-MM-dd`, tuỳ chọn, so trực tiếp trên `expenseDate`, tính cả hai đầu, trong khoảng `2000-01-01 … 2100-12-31`, `toDate ≥ fromDate`), `category` (tuỳ chọn, `ExpenseCategory`), `pageNumber` (mặc định 1), `pageSize` (1–100, mặc định 20). Thứ tự: `expenseDate` giảm dần, rồi `id` giảm dần làm khoá phụ.
+  - `OperationalExpenseDto` 13 field: `{ id, expenseDate, amount, category, note, relatedCareTaskId, relatedCareTaskType, relatedCareTaskExecutionDate, relatedZoneId, relatedZoneName, relatedCropSeasonId, relatedCropSeasonName, rowVersion }`. `rowVersion` có sẵn cho sửa/xoá sau này (chưa có endpoint sửa/xoá). GET chi tiết chi phí không tồn tại hoặc thuộc vườn khác → 404 `OperationalExpense.NotFound`.
+  - **Lỗi** (ProblemDetails): 400 `Common.ValidationFailed` với `validationErrors[].code` ∈ 15 mã validation mới (`OperationalExpense.OrchardId.Required`, `OperationalExpense.Id.Required`, `OperationalExpense.ExpenseDate.Required`, `OperationalExpense.Amount.Required`, `OperationalExpense.Amount.OutOfRange`, `OperationalExpense.Category.Required`, `OperationalExpense.Category.InvalidValue`, `OperationalExpense.Note.TooLong`, `OperationalExpense.RelatedCareTaskId.InvalidValue`, `OperationalExpense.RelatedZoneId.InvalidValue`, `OperationalExpense.RelatedCropSeasonId.InvalidValue`, `OperationalExpense.RelatedTarget.MultipleNotAllowed`, `OperationalExpense.FromDate.OutOfRange`, `OperationalExpense.ToDate.OutOfRange`, `OperationalExpense.ToDate.BeforeFromDate`), `Common.PageNumber.OutOfRange`, `Common.PageSize.OutOfRange`; binding `Common.InvalidJsonFormat`/`Common.InvalidInputType`; 401 `Auth.Unauthorized`; 403 `Auth.Forbidden`; 404 `MemberOrchard.NotFound`, `CareTask.NotFound`, `Zone.NotFound`, `CropSeason.NotFound`, `OperationalExpense.NotFound`; 409 `OperationalExpense.RelatedCareTaskCancelled`; 415 `Common.UnsupportedMediaType` (chỉ POST).
+  - Postcondition (§18.7): chi phí gắn mùa vụ Active hiện trong `GET /api/dashboards/orchard-operational`; gắn mùa vụ hoặc task có mùa vụ hiện trong `GET /api/dashboards/records/CropSeason/{seasonId}`; chi phí chỉ gắn Zone hoặc không gắn **chưa** vào tổng hợp nào (chờ UC-076).
+- ➕ **ADDED — enum công khai mới:** `ExpenseCategory` (`Transport`, `ExternalService`, `EquipmentRental`, `Other`).
+- ➕ **ADDED — mã lỗi:** 15 mã validation + 7 mã Domain (6 mã `OperationalExpense.RelatedZoneRequired`, `ZoneMismatch`, `CrossOrchardZone`, `RelatedCropSeasonRequired`, `CropSeasonMismatch`, `CropSeasonOrchardUnverifiable` trước đây đã được Domain trả về nhưng chưa có trong catalog; qua API không tới được vì handler trả 404 trước) + `OperationalExpense.RelatedCareTaskCancelled`. Tổng catalog 723 mã không tính 4 mã G6 (Domain 364, Application 349, Api 10).
+- **Schema dùng chung:** không schema, enum hay operation có sẵn nào đổi (so `openapi.json` với commit `0fc00e4`: chỉ thêm 3 operation, 5 schema `CreateOperationalExpenseRequest`, `CreateOperationalExpenseResponseDto`, `ExpenseCategory`, `OperationalExpenseDto`, `PaginatedListOfOperationalExpenseDto`, 22 mã trong `x-error-catalog` và tag `OperationalExpenses`). `OperationalExpenseDto.relatedCareTaskType` dùng lại enum công khai `CareTaskType` có sẵn, không thêm giá trị. Request cũ không bị ảnh hưởng.
+- **FE:** chạy `npm run api:sync` khi hash khớp; thêm bản dịch các mã mới và nhãn `ExpenseCategory`.
+
+### 2026-11-11 — YC-FE-01 (UC-074): danh sách công việc đã thực hiện của vườn + hợp nhất `develop` (CareTask management #45)
+
+> Endpoint này **chưa có trên `develop`** (cùng nhánh `feat/uc067-shared-input-product-catalog` với UC-067…074, nhánh đã merge `develop` `749c049`).
+> **`openapi.json` SHA-256:** `F5D895402BC1FA6EF4CF65543126B0796EFFBE61F77DF3B0481945C991A89958` (1,747,580 byte, 112 operation) — FE chỉ `api:sync` khi hash file nguồn trùng giá trị này. Mục này bao toàn bộ hợp đồng tới thời điểm bàn giao (UC-067…074, YC-FE-01 và các API đã có trên `develop`).
+
+- ➕ **ADDED** 1 endpoint chỉ đọc (FE-05 Inventory & Cost):
+
+  | Method + route | operationId | Thành công |
+  | --- | --- | --- |
+  | `GET /api/orchards/{orchardId}/care-tasks/executed` | `CareTasks_GetExecutedTasks` | 200 `PaginatedList<ExecutedCareTaskDto>` |
+
+  Quyền: chỉ `OrchardOwner`, chỉ vườn của mình (vườn người khác/không tồn tại → 404 `MemberOrchard.NotFound`, không phân biệt), HTX → 403.
+  - Query: `status` (`Completed` | `Verified`; bỏ trống = cả hai), `laborCostRecorded` (`true` = đã ghi kể cả 0 đồng, `false` = chưa ghi; bỏ trống = tất cả), `fromDate`/`toDate` (`yyyy-MM-dd`, so trên `executionDate`, tính cả hai đầu, `2000-01-01…2100-12-31`), `pageNumber` (mặc định 1), `pageSize` (1–100, mặc định 20).
+  - Thứ tự: `completedAt` giảm dần, rồi `taskId` giảm dần.
+  - `ExecutedCareTaskDto` 21 field `{ taskId, taskType, status, executionMethod, targetScope, executionDate, completedAt, verifiedAt, cropSeasonId, cropSeasonName, zoneId, zoneCode, zoneName, rowId, rowCode, rowName, plantId, plantPositionCode, targetPlantCount, workerCount, totalLaborCost }`; `totalLaborCost = null` là **chưa ghi**, `0` là đã ghi 0 đồng; FE tự ghép nhãn đối tượng từ vùng/hàng/vị trí cây/số cây (backend không trả chuỗi nhãn); không có tên/điện thoại nhân công, không `rowVersion` — trước khi PUT chi phí FE gọi `CareTasks_GetLaborCost` để lấy `rowVersion` mới nhất.
+  - **Lỗi** (ProblemDetails): 400 `Common.ValidationFailed` với `validationErrors[].code` ∈ `CareTask.OrchardId.Required`, `CareTask.Status.InvalidValue`, `Common.PageNumber.OutOfRange`, `Common.PageSize.OutOfRange`, `CareTask.FromDate.OutOfRange`, `CareTask.ToDate.OutOfRange`, `CareTask.FromDate.GreaterThanToDate`, `Common.InvalidInputType` (giá trị sai kiểu); 401 `Auth.Unauthorized`; 403 `Auth.Forbidden`; 404 `MemberOrchard.NotFound`.
+- ➕ **ADDED — mã lỗi:** 2 mã validation `CareTask.FromDate.OutOfRange`, `CareTask.ToDate.OutOfRange` (tổng catalog sau khi hợp nhất `develop`: 701 mã không tính 4 mã G6). `CareTask.Status.InvalidValue` (có sẵn từ #45) nay cũng báo khi `status` không phải `Completed`/`Verified` trên endpoint này.
+- 🔧 **CHANGED — hợp nhất `develop`:** UC-074 giữ nguyên path và operationId (`CareTasks_GetLaborCost`, `CareTasks_RecordLaborCost`); controller dùng chung class `CareTasksController` với API #45 (`/api/care-tasks…`). Hai cặp mã cùng nghĩa cùng tồn tại (không đổi mã nào): `CareTask.OrchardId.Required` (UC-074, YC-FE-01) / `CareTask.MemberOrchardId.Required` (#45); `CareTask.RowVersion.InvalidFormat` (UC-074) / `CareTask.RowVersion.Invalid` (#45) — FE dịch cả bốn.
+- **Schema dùng chung:** không schema có sẵn nào đổi (so `openapi.json` với commit merge `0606f8d`: chỉ thêm path `/api/orchards/{orchardId}/care-tasks/executed`, schema `ExecutedCareTaskDto`, `PaginatedListOfExecutedCareTaskDto` và 2 mã). Thay đổi duy nhất trên phần đã có: mô tả điều kiện của mã `CareTask.Status.InvalidValue` trong `x-error-catalog` (hiện cả trong mô tả lỗi 400 của `GET /api/care-tasks`) — chỉ là văn bản tài liệu, request cũ không bị ảnh hưởng. Không có thay đổi schema dùng chung kiểu `MovementSourceType` (UC-073).
+- **FE:** chạy `npm run api:sync` khi hash khớp; thêm bản dịch 2 mã mới.
+
+### 2026-11-11 — UC-074 Record Task Labor Cost: ghi và sửa tổng chi phí nhân công của công việc
+
+> Endpoint này **chưa có trên `develop`** (cùng nhánh `feat/uc067-shared-input-product-catalog` với UC-067…073); đây là 2 endpoint đầu tiên của CareTask.
+
+- ➕ **ADDED** 2 endpoint (FE-05 Inventory & Cost; bảng `CareTasks` thêm cột `LaborCostNote`):
+
+  | Method + route | operationId | Thành công |
+  | --- | --- | --- |
+  | `GET /api/orchards/{orchardId}/care-tasks/{taskId}/labor-cost` | `CareTasks_GetLaborCost` | 200 `TaskLaborCostDto` |
+  | `PUT /api/orchards/{orchardId}/care-tasks/{taskId}/labor-cost` | `CareTasks_RecordLaborCost` | 200, body rỗng |
+
+  Chỉ `OrchardOwner`, chỉ vườn của chính mình: vườn người khác hoặc không tồn tại → 404 `MemberOrchard.NotFound` (không phân biệt); task không tồn tại hoặc khác vườn → 404 `CareTask.NotFound`. HTX → 403. Nhân công không có cách nào xem chi phí.
+  - `TaskLaborCostDto` 12 field `{ taskId, taskType, status, executionMethod, executionDate, startedAt, completedAt, verifiedAt, workers, totalLaborCost, laborCostNote, rowVersion }`; `workers[]` = `{ workerId, name, joinedAt, completedAt }` xếp theo `joinedAt` (không có số điện thoại); "khoảng thời gian làm" = `startedAt` → `completedAt` (ISO 8601 UTC); `totalLaborCost = null` nghĩa là **chưa ghi**, `0` là đã ghi 0 đồng; GET trả 200 cho mọi trạng thái task (FE bật/tắt nút theo `status`).
+  - Body PUT `{ totalLaborCost, laborCostNote, correctionReason, rowVersion }`: `totalLaborCost` bắt buộc, `0 … 9999999999999999.99`, tối đa 2 chữ số thập phân, **không làm tròn**; `laborCostNote` tuỳ chọn ≤ 500 ký tự sau trim; `correctionReason` bắt buộc **khi task đã có chi phí** (kể cả số nhập lúc nghiệm thu), bỏ qua khi ghi lần đầu, ≤ 500 ký tự; `rowVersion` 8 byte base64. Chỉ task `Completed`/`Verified`. Sửa mà số tiền và ghi chú đều không đổi → 400. Sau PUT, FE gọi lại GET để lấy `rowVersion` mới. Số cũ được lưu trong lịch sử thay đổi (chưa có API xem lịch sử).
+  - **Lỗi** (ProblemDetails): 400 `Common.ValidationFailed` với `validationErrors[].code` ∈ 8 mã `CareTask.OrchardId.Required`, `CareTask.Id.Required`, `CareTask.TotalLaborCost.Required`, `CareTask.TotalLaborCost.OutOfRange`, `CareTask.LaborCostNote.TooLong`, `CareTask.CorrectionReason.TooLong`, `CareTask.RowVersion.Required`, `CareTask.RowVersion.InvalidFormat` (GET chỉ 2 mã đầu); 400 `CareTask.LaborCostCorrectionReasonRequired`, `CareTask.LaborCostUnchanged`, `CareTask.InvalidLaborCost`; binding `Common.InvalidJsonFormat`/`Common.InvalidInputType`; 401 `Auth.Unauthorized`; 403 `Auth.Forbidden`; 404 như trên; 409 `CareTask.LaborCostNotAllowed` (task chưa thực hiện hoặc đã huỷ), `Common.ConcurrencyConflict`; 415 `Common.UnsupportedMediaType` (chỉ PUT).
+- ➕ **ADDED — enum công khai mới:** `CareTaskExecutionMethod` (`Personal`, `Worker`).
+- ➕ **ADDED — mã lỗi:** 4 mã Domain + 8 mã validation (tổng catalog 652 mã: Domain 348, Application 294, Api 10).
+- **FE:** chạy `npm run api:sync` sau khi hợp đồng được bàn giao; thêm bản dịch 12 mã lỗi mới và nhãn cho `CareTaskExecutionMethod`.
+
+### 2026-11-10 — UC-073 View Inventory Status and Movement History: xem lịch sử biến động kho
+
+> Endpoint này **chưa có trên `develop`** (cùng nhánh `feat/uc067-shared-input-product-catalog` với UC-067/068/069/070/071/072).
+
+- ➕ **ADDED** 1 endpoint chỉ đọc (FE-05 Inventory & Cost). Chỉ cho `OrchardOwner`, và chỉ trên **vườn của chính mình**: vườn của người khác hoặc không tồn tại → 404 `MemberOrchard.NotFound` (không phân biệt hai trường hợp); mặt hàng không tồn tại hoặc không thuộc vườn → 404 `InventoryItem.NotFound`.
+
+  | Method + route | operationId | Thành công |
+  | --- | --- | --- |
+  | `GET /api/orchards/{orchardId}/inventory-items/{itemId}/movements` | `InventoryItems_GetMovements` | 200 `PaginatedList<InventoryMovementDto>` |
+
+  - Query string: `fromDate`, `toDate` (`yyyy-MM-dd`, tuỳ chọn, **ngày theo giờ Việt Nam, tính cả hai đầu**, trong khoảng `2000-01-01`…`2100-12-31`, `toDate ≥ fromDate`; bỏ cả hai = toàn bộ lịch sử), `pageNumber` (mặc định 1), `pageSize` (1–100, mặc định 20).
+  - Thứ tự: tăng dần theo `movementDate`, rồi `id` làm khoá phụ để phân trang ổn định.
+  - `InventoryMovementDto`: gồm 13 field `{ id, movementType, movementDate, quantity, packageQuantity, unitPrice, amount, sourceType, sourceReferenceId, fromToolStatus, toToolStatus, reason, note }`. `movementDate` là ISO 8601 UTC (FE tự hiển thị theo múi giờ); `quantity` của `Adjustment` là delta **có dấu**, loại khác là số dương (FE suy chiều tăng/giảm từ `movementType`); `unitPrice`, `amount`, `packageQuantity`, `reason`, `note`, `fromToolStatus`, `toToolStatus` có thể null tuỳ loại.
+  - Tình trạng kho (tồn / giữ chỗ / khả dụng / 5 pool, thiếu hụt, tồn âm) dùng lại 2 GET UC-068, **không đổi**: FE tự cảnh báo khi `availableQuantity < 0` (thiếu hụt) hoặc `onHandQuantity < 0` (tồn âm); danh sách rỗng = `metadata.totalCount = 0`.
+  - **Lỗi** (ProblemDetails): 400 `Common.ValidationFailed` với `validationErrors[].code` ∈ `InventoryItem.OrchardId.Required`, `InventoryItem.Id.Required`, `Common.PageNumber.OutOfRange`, `Common.PageSize.OutOfRange`, `InventoryItem.FromDate.OutOfRange`, `InventoryItem.ToDate.OutOfRange`, `InventoryItem.ToDate.BeforeFromDate`, `Common.InvalidInputType` (ngày/số sai định dạng); 401 `Auth.Unauthorized`; 403 `Auth.Forbidden` (role khác `OrchardOwner`); 404 `MemberOrchard.NotFound`, `InventoryItem.NotFound`.
+- ➕ **ADDED — enum công khai mới:** `MovementType` (`Receipt`, `ToolPurchase`, `Reservation`, `Release`, `Consumption`, `Return`, `Adjustment`, `ToolStatusChange`) và `ToolStatus` (`Available`, `Reserved`, `InUse`, `Damaged`, `Lost`, `Retired` — chỉ dùng ở DTO đọc; request UC-072 vẫn dùng `ToolStatusTransitionPool`).
+- ➕ **ADDED — mã lỗi:** 3 mã validation `InventoryItem.FromDate.OutOfRange`, `InventoryItem.ToDate.OutOfRange`, `InventoryItem.ToDate.BeforeFromDate` (tổng catalog 640 mã: Domain 344, Application 286, Api 10).
+- 🔧 **CHANGED — schema sinh tự động:** schema dùng chung `MovementSourceType` trong `openapi.json` không còn phần tử `null` trong `enum` (vì nay có field không-null `InventoryMovementDto.sourceType` dùng nó). `sourceType` của request nhập kho UC-069 vẫn nullable như cũ qua `oneOf [null, MovementSourceType]`; hành vi runtime không đổi.
+- **FE:** chạy `npm run api:sync` sau khi hợp đồng được bàn giao; thêm bản dịch cho 3 mã lỗi mới và nhãn hiển thị cho các giá trị của `MovementType`, `ToolStatus`.
+
+### 2026-11-10 — UC-072 Record Tool Status Change: chuyển trạng thái số lượng công cụ
+
+> Endpoint này **chưa có trên `develop`** (cùng nhánh `feat/uc067-shared-input-product-catalog` với UC-067/068/069/070/071).
+
+- ➕ **ADDED** 1 endpoint mới (FE-05 Inventory & Cost; bảng `InventoryItems`, `InventoryMovements` và `ChangeHistories` đã có, không đổi schema). Chỉ cho `OrchardOwner`, và chỉ trên **vườn của chính mình**: vườn của người khác hoặc không tồn tại → 404 `MemberOrchard.NotFound` (không phân biệt hai trường hợp); mặt hàng không tồn tại hoặc không thuộc vườn → 404 `InventoryItem.NotFound`.
+
+  | Method + route | operationId | Thành công |
+  | --- | --- | --- |
+  | `POST /api/orchards/{orchardId}/inventory-items/{itemId}/tool-status-changes` | `InventoryItems_RecordToolStatusChange` | 200, body rỗng |
+
+  - Thành công trả 200 body rỗng; FE tải lại thông tin mặt hàng qua endpoint GET UC-068 để nhận 5 pool số lượng (`availableQuantity`, `reservedQuantity`, `damagedQuantity`, `lostQuantity`, `retiredQuantity`) và `rowVersion` mới.
+  - Request body `RecordToolStatusChangeRequest`: `{ quantity, fromStatus, toStatus, note?, rowVersion }`. `quantity` (số nguyên dương, bắt buộc trong miền 1..Int32.MaxValue; số thập phân, chuỗi hoặc vượt `int` → 400 `Common.InvalidInputType`), `fromStatus` và `toStatus` (chuỗi enum `ToolStatusTransitionPool` gồm 4 giá trị: `Available`, `Damaged`, `Lost`, `Retired`; chuỗi khác như `Reserved`, `InUse` hoặc giá trị lạ → 400 `Common.InvalidInputType`, giá trị số ngoài enum → 400 `...InvalidValue`), `note` (tuỳ chọn, tối đa 500 ký tự sau trim; khoảng trắng thành null), `rowVersion` (base64 string, bắt buộc đúng 8 byte token). Không nhận thời điểm từ request (server dùng giờ hiện tại `TimeProvider.GetUtcNow()`). Không nhận trường actor, route IDs, các pool tồn kho hay giá từ body.
+  - Ma trận 7 cặp hợp lệ: `Available → Damaged`, `Available → Lost`, `Available → Retired`, `Damaged → Available`, `Damaged → Retired`, `Lost → Available`, `Lost → Retired`. Cặp khác trong 4 trạng thái (`Damaged ↔ Lost`, `Retired → *`, `from = to`) → 400 `InventoryItem.InvalidTransition`. Pool nguồn không đủ số lượng chuyển → 400 `InventoryItem.InsufficientSourcePool`. Pool `Reserved` chỉ do công việc chăm sóc thay đổi, không mở qua endpoint này. **`Lost → Available` là chuyển mới** (tìm lại được công cụ). Chỉ áp dụng cho công cụ (`ReusableTool`); vật tư tiêu hao (`ConsumableMaterial`) trả 400 `InventoryItem.InvalidItemType`. Mặt hàng đã ngưng dùng (`Retired`) trả 409 `InventoryItem.ItemRetired` (phải kích hoạt lại qua UC-068 trước khi chuyển trạng thái); chuyển số lượng vào pool `Retired` không làm thay đổi trạng thái item (`InventoryItem.Status`).
+  - Ghi đúng 1 bản ghi `InventoryMovements` (MovementType `ToolStatusChange`, SourceType `StockCorrection`, Quantity = quantity, FromToolStatus và ToToolStatus theo giá trị tương ứng; Reason, UnitPrice, Amount để null), không tính chi phí/khấu hao (GBR-99). Lưu nguyên tử (atomic): cập nhật 2 cột pool của `InventoryItem`, thêm 1 bản ghi `InventoryMovements` và ghi `ChangeHistory` (kèm IP client trên cột riêng `ClientIp`, ADR-022) trong cùng một transaction. Concurrency conflict hoặc replay cùng `rowVersion` trả 409 `Common.ConcurrencyConflict`.
+  - **Lỗi** (ProblemDetails): 400 `Common.ValidationFailed` với `validationErrors[].code` ∈ `InventoryItem.OrchardId.Required`, `InventoryItem.Id.Required`, `InventoryItem.RowVersion.Required|InvalidFormat`, `InventoryItem.Quantity.Required|OutOfRange`, `InventoryItem.FromStatus.Required|InvalidValue`, `InventoryItem.ToStatus.Required|InvalidValue`, `InventoryItem.Note.TooLong` (`fromStatus`/`toStatus` không thuộc enum dạng chuỗi → 400 `Common.InvalidInputType` (binding) — mã `InvalidValue` áp dụng cho giá trị số ngoài enum); 400 `InventoryItem.InvalidItemType`, `InventoryItem.InvalidTransition`, `InventoryItem.InsufficientSourcePool`, `InventoryItem.ToolStatusValueOutOfRange`; 401 `Auth.Unauthorized`; 403 `Auth.Forbidden` (role khác `OrchardOwner`); 404 `MemberOrchard.NotFound`, `InventoryItem.NotFound`; 409 `Common.ConcurrencyConflict`, `InventoryItem.ItemRetired`; 415 `Common.UnsupportedMediaType`.
+- ➕ **ADDED — mã lỗi:** 1 mã nghiệp vụ `InventoryItem.ToolStatusValueOutOfRange` và 4 mã validation `InventoryItem.FromStatus.Required`, `InventoryItem.FromStatus.InvalidValue`, `InventoryItem.ToStatus.Required`, `InventoryItem.ToStatus.InvalidValue` (tổng catalog 637 mã: Domain 344, Application 283, Api 10); ➕ **ADDED enum schema:** `ToolStatusTransitionPool`.
+- **FE:** chạy `npm run api:sync` sau khi hợp đồng được bàn giao; thêm bản dịch cho các mã lỗi mới và nhãn hiển thị cho 4 giá trị của `ToolStatusTransitionPool`.
+
+### 2026-11-10 — UC-071 Record Stock Adjustment: kiểm kê điều chỉnh tồn kho vật tư
+
+> Endpoint này **chưa có trên `develop`** (cùng nhánh `feat/uc067-shared-input-product-catalog` với UC-067/068/069/070).
+
+- ➕ **ADDED** 1 endpoint mới (FE-05 Inventory & Cost; bảng `InventoryItems`, `InventoryMovements` và `ChangeHistories` đã có, không đổi schema). Chỉ cho `OrchardOwner`, và chỉ trên **vườn của chính mình**: vườn của người khác hoặc không tồn tại → 404 `MemberOrchard.NotFound` (không phân biệt hai trường hợp); mặt hàng không tồn tại hoặc không thuộc vườn → 404 `InventoryItem.NotFound`.
+
+  | Method + route | operationId | Thành công |
+  | --- | --- | --- |
+  | `POST /api/orchards/{orchardId}/inventory-items/{itemId}/adjustments` | `InventoryItems_RecordStockAdjustment` | 200, body rỗng |
+
+  - Thành công trả 200 body rỗng; FE tải lại thông tin mặt hàng qua endpoint GET UC-068 để nhận `onHandQuantity`, `availableQuantity` và `rowVersion` mới.
+  - Request body `RecordStockAdjustmentRequest`: `{ physicalQuantity, reason, note?, rowVersion }`. `physicalQuantity` (số lượng kiểm kê thực tế, bắt buộc trong miền 0..99999999999999.9999, tối đa 4 chữ số thập phân có nghĩa, cho phép giá trị 0), `reason` (chuỗi enum `StockAdjustmentReason` gồm 7 giá trị: `CountDifference`, `Spoilage`, `Damaged`, `Lost`, `UnrecordedPriorUsage`, `DataEntryCorrection`, `Other`), `note` (tuỳ chọn, tối đa 500 ký tự sau trim; bắt buộc không rỗng khi `reason = Other`), `rowVersion` (base64 string, bắt buộc đúng 8 byte token). Không nhận ngày kiểm kê từ request (server dùng giờ hiện tại `TimeProvider.GetUtcNow()`). Không nhận trường actor, route IDs, tồn kho hay đơn giá từ body.
+  - Chỉ áp dụng cho vật tư tiêu hao (`ConsumableMaterial`); công cụ (`ReusableTool`) trả 400 `InventoryItem.InvalidItemType` (kiểm kê công cụ thuộc UC-072). Mặt hàng đã ngưng dùng (`Retired`) trả 409 `InventoryItem.ItemRetired` (phải kích hoạt lại qua UC-068 trước khi điều chỉnh).
+  - Nghiệp vụ kho và giá trị: gán tồn kho `onHandQuantity = physicalQuantity`, ghi đúng 1 bản ghi `InventoryMovements` (MovementType `Adjustment`, SourceType `StockCorrection`, Quantity = delta = physical − OnHand cũ, khác 0 (âm hoặc dương); Reason lưu mã enum, Note trim). Số kiểm kê bằng tồn hiện tại → 400 `InventoryItem.AdjustmentNoChange`, không ghi gì. Nếu delta > 0 và mặt hàng đã có `weightedAverageCost` (WAC), định giá phần chênh lệch tăng: `UnitPrice = WAC`, `Amount = Round(delta * WAC, 2, ToEven)`; ngược lại nếu delta > 0 nhưng WAC null hoặc delta <= 0 thì `UnitPrice` và `Amount` để null. WAC và `reservedQuantity` không đổi trong mọi trường hợp; cho phép tồn kho hoặc khả dụng (`availableQuantity`) âm theo GBR-91 nếu số kiểm kê nhỏ hơn số đang giữ chỗ. Không tạo `OperationalExpense`, chi phí task hay bút toán chi phí.
+  - Lưu nguyên tử (atomic): cập nhật `InventoryItem`, thêm 1 bản ghi `InventoryMovements` và ghi `ChangeHistory` (kèm IP client trên cột riêng `ClientIp`, ADR-022) trong cùng một transaction. Concurrency conflict hoặc replay cùng `rowVersion` trả 409 `Common.ConcurrencyConflict`.
+  - **Lỗi** (ProblemDetails): 400 `Common.ValidationFailed` với `validationErrors[].code` ∈ `InventoryItem.OrchardId.Required`, `InventoryItem.Id.Required`, `InventoryItem.RowVersion.Required|InvalidFormat`, `InventoryItem.PhysicalQuantity.Required|OutOfRange`, `InventoryItem.Reason.Required|InvalidValue`, `InventoryItem.Note.TooLong`, `InventoryItem.Note.RequiredForOtherReason` (`reason` không thuộc enum → 400 `Common.InvalidInputType` (binding) — `InventoryItem.Reason.InvalidValue` chỉ còn cho giá trị số ngoài enum); 400 `InventoryItem.InvalidItemType`, `InventoryItem.AdjustmentValueOutOfRange`, `InventoryItem.AdjustmentNoChange`; 401 `Auth.Unauthorized`; 403 `Auth.Forbidden` (role khác `OrchardOwner`); 404 `MemberOrchard.NotFound`, `InventoryItem.NotFound`; 409 `Common.ConcurrencyConflict`, `InventoryItem.ItemRetired`; 415 `Common.UnsupportedMediaType`.
+- ➕ **ADDED — mã lỗi:** 2 mã nghiệp vụ `InventoryItem.AdjustmentValueOutOfRange`, `InventoryItem.AdjustmentNoChange` và 5 mã validation `InventoryItem.PhysicalQuantity.Required`, `InventoryItem.PhysicalQuantity.OutOfRange`, `InventoryItem.Reason.Required`, `InventoryItem.Reason.InvalidValue`, `InventoryItem.Note.RequiredForOtherReason` (tổng catalog 632 mã: Domain 343, Application 279, Api 10); ➕ **ADDED enum schema:** `StockAdjustmentReason`.
+- **FE:** chạy `npm run api:sync` sau khi hợp đồng được bàn giao; thêm bản dịch cho các mã lỗi mới và nhãn hiển thị cho 7 giá trị của `StockAdjustmentReason`.
+
+### 2026-11-09 — Sửa `availableQuantity` của vật tư trong GET kho vườn (UC-068) + ClientIp cho audit nhập kho (UC-069)
+
+> Không đổi shape: `openapi.json` giữ nguyên. Cùng nhánh `feat/uc067-shared-input-product-catalog`.
+
+- 🔧 **CHANGED — giá trị trả về:** `GET /api/orchards/{orchardId}/inventory-items` (`InventoryItems_GetItems`) và
+  `GET /api/orchards/{orchardId}/inventory-items/{itemId}` (`InventoryItems_GetItem`): với `itemType = ConsumableMaterial`,
+  `availableQuantity` giờ bằng `onHandQuantity − reservedQuantity` (có thể âm khi giữ chỗ vượt tồn). Trước đây trường này luôn
+  trả `0` cho vật tư vì lấy nhầm pool khả dụng của công cụ. Với `ReusableTool` giá trị không đổi (pool công cụ khả dụng).
+- 🔧 **CHANGED — audit nội bộ:** `POST …/inventory-items/{itemId}/receipts` (`InventoryItems_RecordMaterialReceipt`) ghi IP client
+  vào cột riêng `ChangeHistories.ClientIp` (ADR-022), như UC-070. Không đổi request/response.
+- **FE:** không cần `api:sync` vì shape không đổi; màn hình kho hiển thị đúng khả dụng của vật tư sau khi BE cập nhật.
+
+### 2026-11-09 — UC-070 Record Tool Purchase: ghi nhận mua công cụ thực tế của vườn
+
+> Endpoint này **chưa có trên `develop`** (cùng nhánh `feat/uc067-shared-input-product-catalog` với UC-067/068/069).
+
+- ➕ **ADDED** 1 endpoint mới (FE-05 Inventory & Cost; bảng `InventoryItems`, `InventoryMovements` và `ChangeHistories` đã có, không đổi schema). Chỉ cho `OrchardOwner`, và chỉ trên **vườn của chính mình**: vườn của người khác hoặc không tồn tại → 404 `MemberOrchard.NotFound` (không phân biệt hai trường hợp); mặt hàng không tồn tại hoặc không thuộc vườn → 404 `InventoryItem.NotFound`.
+
+  | Method + route | operationId | Thành công |
+  | --- | --- | --- |
+  | `POST /api/orchards/{orchardId}/inventory-items/{itemId}/tool-purchases` | `InventoryItems_RecordToolPurchase` | 200, body rỗng |
+
+  - Thành công trả 200 body rỗng; FE tải lại thông tin mặt hàng qua endpoint GET UC-068 để nhận `availableQuantity` và `rowVersion` mới.
+  - Request body `RecordToolPurchaseRequest`: `{ purchasedAt, quantity, amount, note?, rowVersion }`. `purchasedAt` (ISO 8601 offset, bắt buộc, không được ở tương lai và không nhận `DateTimeOffset.MinValue`, chuẩn hoá UTC khi lưu `InventoryMovement.MovementDate`; cho phép ghi lùi ngày nhưng không hồi tố), `quantity` (số nguyên dương, bắt buộc trong miền 1..Int32.MaxValue), `amount` (tổng tiền chi tiêu, bắt buộc trong miền 0..9999999999999999.99, tối đa 2 chữ số thập phân có nghĩa, cho phép giá trị 0), `note` (tuỳ chọn, tối đa 500 ký tự), `rowVersion` (base64 string, bắt buộc đúng 8 byte token). Không nhận trường actor, route IDs, đơn giá, hệ số quy đổi, các pool tồn kho hoặc nguồn hàng từ body (nguồn hàng được server cố định là `PrivatePurchase`, `sourceReferenceId: null`).
+  - Chỉ áp dụng cho công cụ (`ReusableTool`); vật tư tiêu hao (`ConsumableMaterial`) trả 400 `InventoryItem.InvalidItemType`. Mặt hàng đã ngưng dùng (`Retired`) trả 409 `InventoryItem.ItemRetired` (phải kích hoạt lại qua UC-068 trước khi ghi nhận mua).
+  - Thuật toán số học và bảo toàn tổng tiền: tổng chi tiêu `amount` là giá trị có thẩm quyền (authoritative canonical total). Hệ thống chia `amount / quantity` với toàn bộ độ chính xác decimal (`rawUnitPrice`) để kiểm tra `decimal.Round(quantity * rawUnitPrice, 2, ToEven) == amount` trước khi ghi nhận. Đơn giá lưu trong `InventoryMovement.UnitPrice` theo thang decimal(18,4) của cơ sở dữ liệu chỉ mang tính chất tham khảo/thông tin; không bao giờ tính lại tổng tiền từ đơn giá đã làm tròn này. Vi phạm miền giá trị lưu trữ hoặc kiểm tra bảo toàn số học trả 400 `InventoryItem.ToolPurchaseValueOutOfRange`.
+  - Nghiệp vụ kho và chi phí: chỉ tăng duy nhất pool `availableQuantity`; không thay đổi `onHandQuantity`, `weightedAverageCost` (WAC), hay 4 pool công cụ còn lại (`reservedQuantity`, `damagedQuantity`, `lostQuantity`, `retiredQuantity`). Không tạo `OperationalExpense`, khấu hao, hay chi phí công việc.
+  - Lưu nguyên tử (atomic): cập nhật `availableQuantity` của `InventoryItem`, thêm 1 bản ghi `InventoryMovements` (MovementType `ToolPurchase`), và ghi `ChangeHistory` (kèm IP client trên cột riêng) trong cùng một transaction. Concurrency conflict hoặc replay cùng `rowVersion` trả 409 `Common.ConcurrencyConflict`.
+  - **Lỗi** (ProblemDetails): 400 `Common.ValidationFailed` với `validationErrors[].code` ∈ `InventoryItem.OrchardId.Required`, `InventoryItem.Id.Required`, `InventoryItem.RowVersion.Required|InvalidFormat`, `InventoryItem.PurchasedAt.Required|OutOfRange`, `InventoryItem.Quantity.Required|OutOfRange`, `InventoryItem.Amount.Required|OutOfRange`, `InventoryItem.Note.TooLong`; 400 `InventoryItem.InvalidItemType`, `InventoryItem.InvalidToolQuantity`, `InventoryItem.InvalidToolPrice`, `InventoryItem.ToolPurchaseValueOutOfRange`; 401 `Auth.Unauthorized`; 403 `Auth.Forbidden` (role khác `OrchardOwner`); 404 `MemberOrchard.NotFound`, `InventoryItem.NotFound`; 409 `Common.ConcurrencyConflict`, `InventoryItem.ItemRetired`; 415 `Common.UnsupportedMediaType`.
+- ➕ **ADDED — mã lỗi:** 1 mã nghiệp vụ `InventoryItem.ToolPurchaseValueOutOfRange` và 6 mã validation `InventoryItem.PurchasedAt.Required`, `InventoryItem.PurchasedAt.OutOfRange`, `InventoryItem.Quantity.Required`, `InventoryItem.Quantity.OutOfRange`, `InventoryItem.Amount.Required`, `InventoryItem.Amount.OutOfRange` (tổng catalog 625 mã: Domain 341, Application 274, Api 10).
+- **FE:** chạy `npm run api:sync` sau khi hợp đồng được bàn giao; thêm bản dịch cho các mã lỗi mới.
+
+### 2026-11-09 — Hòa giải hợp đồng Inventory khi merge develop vào feature branch (UC-068 / UC-069 / Issue #38)
+
+- 🔧 **CHANGED / HARMONIZED — Inventory API Contract:**
+  - **Giữ hợp đồng GET canonical của UC-068:** Duy trì các endpoint đọc danh sách `GET /api/orchards/{orchardId}/inventory-items` (`InventoryItems_GetItems`) và chi tiết `GET /api/orchards/{orchardId}/inventory-items/{itemId}` (`InventoryItems_GetItem`) với `InventoryItemDto` chuẩn (chứa `orchardId`, weightedAverageCost `WAC`, các pool công cụ, và `rowVersion` dạng byte[] / base64 string). Không tạo endpoint GET trùng lặp; các client của Issue #38 sử dụng `InventoryItems_GetItems` và `InventoryItems_GetItem` thay vì các operationId `InventoryItems_GetPaged` và `InventoryItems_GetById`.
+  - **Tách DTO create-local riêng biệt (`LocalInventoryItemDto`):** Giữ hai endpoint tạo vật tư và công cụ cục bộ từ develop: `POST /api/orchards/{orchardId}/inventory-items/materials` (`InventoryItems_CreateLocalMaterial`) và `POST /api/orchards/{orchardId}/inventory-items/tools` (`InventoryItems_CreateLocalTool`), trả về 201 Created với `LocalInventoryItemDto` (chứa các trường `memberOrchardId`, `stockUnitCode`, `materialAvailableQuantity` và deferred `rowVersion` sau commit). Header `Location` trỏ về route GET chi tiết canonical `/api/orchards/{orchardId}/inventory-items/{id}`.
+  - **Thống nhất phân loại lỗi StockUnitInactive (HTTP 409 Conflict):** Mã lỗi nghiệp vụ `InventoryItem.StockUnitInactive` được phân loại nhất quán là `Error.Conflict` (HTTP 409) cho toàn bộ các thao tác inventory (bao gồm cả hai endpoint tạo local mới). Metadata OpenAPI và ProblemDetails tương ứng trả về HTTP 409 Conflict thay vì 400.
+
+### 2026-11-08 — UC-069 Record Material Stock Receipt: ghi nhận nhập kho vật tư thực tế
+
+> Endpoint này **chưa có trên `develop`** (cùng nhánh `feat/uc067-shared-input-product-catalog` với UC-067/068).
+
+- ➕ **ADDED** 1 endpoint mới (FE-05 Inventory & Cost; bảng `InventoryItems`, `InventoryMovements` và `ChangeHistories` đã có, không đổi schema). Chỉ cho `OrchardOwner`, và chỉ trên **vườn của chính mình**: vườn của người khác hoặc không tồn tại → 404 `MemberOrchard.NotFound` (không phân biệt hai trường hợp); mặt hàng không tồn tại hoặc không thuộc vườn → 404 `InventoryItem.NotFound`.
+
+  | Method + route | operationId | Thành công |
+  | --- | --- | --- |
+  | `POST /api/orchards/{orchardId}/inventory-items/{itemId}/receipts` | `InventoryItems_RecordMaterialReceipt` | 200, body rỗng |
+
+  - Thành công trả 200 body rỗng; FE tải lại thông tin mặt hàng qua endpoint GET UC-068 để cập nhật tồn kho, WAC và `rowVersion` mới.
+  - Request body `RecordMaterialStockReceiptRequest`: `{ receivedAt, packageQuantity, packagePrice, sourceType, note?, rowVersion }`. `receivedAt` (ISO 8601 offset, bắt buộc, không được ở tương lai và không nhận `DateTimeOffset.MinValue`, chuẩn hoá UTC khi lưu `InventoryMovement.MovementDate`), `packageQuantity` (số lượng gói, bắt buộc > 0, tối đa 4 chữ số thập phân, trong miền decimal(18,4)), `packagePrice` (đơn giá/gói, bắt buộc > 0, tối đa 4 chữ số thập phân, trong miền decimal(18,4)), `sourceType` (chỉ chấp nhận `PrivatePurchase`, từ chối các nguồn khác hoặc ngoài enum; luồng bàn giao HTX phải qua UC-022), `note` (tuỳ chọn, tối đa 500 ký tự), `rowVersion` (base64 string, bắt buộc đúng 8 byte). Không nhận trường actor, route IDs, hệ số quy đổi, tồn kho, WAC hoặc tổng tiền từ body.
+  - Chỉ áp dụng cho vật tư tiêu hao (`ConsumableMaterial`); công cụ (`ReusableTool`) trả 400 `InventoryItem.InvalidItemType`. Mặt hàng đã ngưng dùng (`Retired`) trả 409 `InventoryItem.ItemRetired` (phải kích hoạt lại qua UC-068 trước khi nhập kho).
+  - Thuật toán WAC tính theo quy tắc bình quân gia quyền tại thời điểm ghi nhận (prospective): ghi nhận muộn không hồi tố hoặc tính lại chi phí các care task đã chốt.
+  - Tiền kiểm số học bảo vệ miền giá trị: lượng quy đổi, tồn kho sau nhập, WAC cuối phải nằm trong miền decimal(18,4) với lượng quy đổi không mất chính xác ở scale 4; tổng tiền sau làm tròn ToEven phải nằm trong miền decimal(18,2). Vi phạm trả 400 `InventoryItem.ReceiptValueOutOfRange`.
+  - Lưu nguyên tử (atomic): cập nhật tồn kho/WAC của `InventoryItem`, thêm `InventoryMovement` (MovementType `Receipt`), và ghi `ChangeHistory` trong cùng một transaction. Concurrency conflict hoặc replay cùng `rowVersion` trả 409 `Common.ConcurrencyConflict`.
+  - **Lỗi** (ProblemDetails): 400 `Common.ValidationFailed` với `validationErrors[].code` ∈ `InventoryItem.OrchardId.Required`, `InventoryItem.Id.Required`, `InventoryItem.RowVersion.Required|InvalidFormat`, `InventoryItem.ReceivedAt.Required|OutOfRange`, `InventoryItem.PackageQuantity.Required|OutOfRange`, `InventoryItem.PackagePrice.Required|OutOfRange`, `InventoryItem.SourceType.Required|InvalidValue`, `InventoryItem.Note.TooLong`; 400 `InventoryItem.InvalidItemType`, `InventoryItem.InvalidConversionFactor`, `InventoryItem.InvalidReceiptPrice`, `InventoryItem.ReceiptValueOutOfRange`; 401 `Auth.Unauthorized`; 403 `Auth.Forbidden` (role khác `OrchardOwner`); 404 `MemberOrchard.NotFound`, `InventoryItem.NotFound`; 409 `Common.ConcurrencyConflict`, `InventoryItem.ItemRetired`; 415 `Common.UnsupportedMediaType`.
+- ➕ **ADDED — mã lỗi:** 1 mã nghiệp vụ `InventoryItem.ReceiptValueOutOfRange` và 9 mã validation `InventoryItem.*` ở trên (tổng catalog 556 mã: Domain 332, Application 214, Api 10).
+- **FE:** chạy `npm run api:sync` sau khi nhánh được merge; thêm bản dịch cho các mã mới.
+
+### 2026-11-06 — UC-068 Manage Orchard Inventory Items: danh mục vật tư và công cụ của vườn
+
+> Các endpoint này **chưa có trên `develop`** (cùng nhánh `feat/uc067-shared-input-product-catalog` với UC-067).
+
+- ➕ **ADDED** 5 endpoint mới (FE-05 Inventory & Cost; bảng `InventoryItems` đã có, không đổi schema). Tất cả chỉ cho `OrchardOwner`,
+  và chỉ trên **vườn của chính mình**: vườn của người khác hoặc không tồn tại → 404 `MemberOrchard.NotFound` (không phân biệt hai trường hợp).
+
+  | Method + route | operationId | Thành công |
+  | --- | --- | --- |
+  | `GET /api/orchards/{orchardId}/inventory-items` | `InventoryItems_GetItems` | 200 `PaginatedList<InventoryItemDto>` |
+  | `GET /api/orchards/{orchardId}/inventory-items/{itemId}` | `InventoryItems_GetItem` | 200 `InventoryItemDto` |
+  | `POST /api/orchards/{orchardId}/inventory-items` | `InventoryItems_CreateItem` | 201 `{ id }` + `Location: /api/orchards/{orchardId}/inventory-items/{id}` |
+  | `PUT /api/orchards/{orchardId}/inventory-items/{itemId}` | `InventoryItems_UpdateItem` | 200, body rỗng |
+  | `PUT /api/orchards/{orchardId}/inventory-items/{itemId}/status` | `InventoryItems_UpdateItemStatus` | 200, body rỗng |
+
+  - `InventoryItemDto`: `{ id, orchardId, itemType, itemName, stockUnitId, stockUnitName, inputProductId, inputProductName, purchasePackage,
+    conversionFactor, onHandQuantity, reservedQuantity, availableQuantity, damagedQuantity, lostQuantity, retiredQuantity, weightedAverageCost,
+    status, rowVersion }`. `itemType` là `ConsumableMaterial` | `ReusableTool`; `status` là `Active` | `Retired`; số lượng/hệ số/WAC là JSON number
+    (decimal 18,4); `inputProductId`, `inputProductName`, `purchasePackage`, `weightedAverageCost` có thể `null`. Số lượng và WAC chỉ đọc (do các UC
+    nhập kho/kiểm kê sau này cập nhật); mặt hàng mới có số lượng 0 và WAC `null`.
+  - Danh sách: query `pageNumber` (≥ 1), `pageSize` (1–100, mặc định 20), `searchTerm` (≤ 100, tìm trong tên), `itemType`, `status`. Sắp xếp theo tên.
+    Mặt hàng `Retired` vẫn trả về khi không lọc.
+  - Tạo: body `{ itemType, itemName, stockUnitId, inputProductId?, purchasePackage?, conversionFactor? }`. Sửa: `{ itemName, stockUnitId,
+    inputProductId?, purchasePackage?, conversionFactor?, rowVersion }` (PUT thay toàn bộ: không gửi `conversionFactor` = 1, không gửi
+    `inputProductId` = bỏ gắn). Đổi trạng thái: `{ isActive, rowVersion }` (`false` = ngưng dùng, `true` = dùng lại). Không có xoá.
+  - **Vật tư** (`ConsumableMaterial`) có thể là hàng tự mua (không gắn) hoặc gắn một sản phẩm dùng chung (`inputProductId`); không gửi
+    `conversionFactor` thì mặc định `1`. **Công cụ** (`ReusableTool`) không được gắn sản phẩm, không có quy cách mua, hệ số chỉ được là `1`
+    → 400 `InventoryItem.InvalidItemType`. Loại (`itemType`) không đổi được sau khi tạo.
+  - Chỉ gắn **mới** sản phẩm `Active` và chọn **mới** đơn vị `Active`; mặt hàng đã gắn sản phẩm / dùng đơn vị trước khi chúng ngưng dùng vẫn giữ
+    và vẫn sửa được các trường khác. Mỗi sản phẩm chỉ gắn cho **một** mặt hàng trong vườn (kể cả mặt hàng đã ngưng dùng — FE nên gợi ý dùng lại
+    mặt hàng cũ). Đơn vị tồn kho không đổi được khi mặt hàng đã có biến động kho. Mặt hàng `Retired` phải dùng lại trước khi sửa.
+  - **Lỗi** (ProblemDetails): 400 `Common.ValidationFailed` với `validationErrors[].code` ∈ `InventoryItem.OrchardId.Required`,
+    `InventoryItem.Id.Required`, `InventoryItem.ItemType.Required|InvalidValue`, `InventoryItem.ItemName.Required|TooLong` (150),
+    `InventoryItem.StockUnitId.Required`, `InventoryItem.InputProductId.InvalidValue` (GUID rỗng), `InventoryItem.PurchasePackage.TooLong` (100),
+    `InventoryItem.ConversionFactor.OutOfRange` (> 0, ≤ 99999999999999.9999, tối đa 4 chữ số thập phân), `InventoryItem.RowVersion.Required|InvalidFormat`,
+    `InventoryItem.IsActive.Required`, `InventoryItem.Status.InvalidValue`, `Common.PageNumber.OutOfRange`, `Common.PageSize.OutOfRange`,
+    `Common.SearchTerm.TooLong`; 400 `InventoryItem.InvalidItemType`; 401 `Auth.Unauthorized`; 403 `Auth.Forbidden` (role khác `OrchardOwner`);
+    404 `MemberOrchard.NotFound`, `InventoryItem.NotFound`, `Unit.NotFound`, `InputProduct.NotFound`; 409 `Common.ConcurrencyConflict`,
+    `InventoryItem.ProductAlreadyMapped`, `InventoryItem.InputProductInactive`, `InventoryItem.StockUnitInactive`, `InventoryItem.UnitCannotBeChanged`,
+    `InventoryItem.ItemRetired`, `InventoryItem.AlreadyRetired`, `InventoryItem.AlreadyActive`; 415.
+- ➕ **ADDED — mã lỗi:** 5 mã nghiệp vụ `InventoryItem.AlreadyActive`, `ItemRetired`, `ProductAlreadyMapped`, `InputProductInactive`,
+  `StockUnitInactive` và 14 mã validation `InventoryItem.*` ở trên (catalog trong `openapi.json` sau khi hợp nhất với UC-037 #31: 546 mã).
+- **FE:** chạy `npm run api:sync` sau khi nhánh được merge; thêm bản dịch cho các mã mới.
+
+### 2026-11-05 — UC-067 Manage Shared Input Product Catalog: danh mục sản phẩm vật tư dùng chung
+
+> Các endpoint này **chưa có trên `develop`** (đang ở nhánh `feat/uc067-shared-input-product-catalog`).
+
+- ➕ **ADDED** 6 endpoint mới (FE-05 Inventory & Cost; bảng `InputProducts` đã có, không đổi schema):
+
+  | Method + route | operationId | Quyền | Thành công |
+  | --- | --- | --- | --- |
+  | `GET /api/input-products` | `InputProducts_GetPaged` | `CooperativeRepresentative`, `OrchardOwner` | 200 `PaginatedList<InputProductDto>` |
+  | `GET /api/input-products/{id}` | `InputProducts_GetById` | `CooperativeRepresentative`, `OrchardOwner` | 200 `InputProductDto` |
+  | `POST /api/input-products` | `InputProducts_Create` | `CooperativeRepresentative` | 201 `{ id }` + `Location: /api/input-products/{id}` |
+  | `PUT /api/input-products/{id}` | `InputProducts_Update` | `CooperativeRepresentative` | 200, body rỗng |
+  | `PUT /api/input-products/{id}/status` | `InputProducts_UpdateStatus` | `CooperativeRepresentative` | 200, body rỗng |
+  | `DELETE /api/input-products/{id}?rowVersion=` | `InputProducts_Delete` | `CooperativeRepresentative` | 200, body rỗng |
+
+  - `InputProductDto`: `{ id, productName, category, purchasePackage, brand, manufacturer, activeIngredient, status, rowVersion }`;
+    `status` là `Active` | `Inactive`, `rowVersion` base64. `brand`, `manufacturer`, `activeIngredient` có thể `null`.
+  - Danh sách: query `pageNumber` (≥ 1), `pageSize` (1–100), `searchTerm` (≤ 100, tìm trong tên, hãng, nhà sản xuất, hoạt chất),
+    `category` (≤ 50, khớp chính xác sau trim), `status`. Sắp xếp theo tên, nhà sản xuất. Sản phẩm `Inactive` vẫn trả về khi không lọc.
+  - Tạo: body `{ productName, category, purchasePackage, brand?, manufacturer?, activeIngredient? }`. Sửa: cùng 6 trường + `rowVersion`.
+    Đổi trạng thái: `{ isActive, rowVersion }` (`false` = ngưng dùng, `true` = áp dụng lại). Xoá: `rowVersion` (base64) ở query.
+    Chữ được trim; trường tuỳ chọn để trống thành `null`.
+  - **Trùng:** cùng `productName` và `manufacturer` (kể cả sản phẩm đã ngưng dùng; hai sản phẩm cùng không có nhà sản xuất cũng là
+    trùng) → 409 `InputProduct.NameAlreadyExists`. Cùng tên khác nhà sản xuất được phép.
+  - **Xoá** chỉ khi sản phẩm chưa được chiến dịch gom mua hay kho vườn nào dùng; đang dùng → 409 `InputProduct.InUse` — FE nên gợi ý
+    **ngưng dùng** thay vì xoá. Ngưng dùng giữ nguyên các tham chiếu cũ.
+  - **Lỗi** (ProblemDetails): 400 `Common.ValidationFailed` với `validationErrors[].code` ∈ `InputProduct.ProductName.Required|TooLong`,
+    `InputProduct.Category.Required|TooLong`, `InputProduct.PurchasePackage.Required|TooLong`, `InputProduct.Brand.TooLong`,
+    `InputProduct.Manufacturer.TooLong`, `InputProduct.ActiveIngredient.TooLong`, `InputProduct.Id.Required`,
+    `InputProduct.RowVersion.Required|InvalidFormat`, `InputProduct.IsActive.Required`, `InputProduct.Status.InvalidValue`,
+    `Common.PageNumber.OutOfRange`, `Common.PageSize.OutOfRange`, `Common.SearchTerm.TooLong`; 401 `Auth.Unauthorized`; 403
+    `Auth.Forbidden` (Chủ vườn gọi endpoint ghi); 404 `InputProduct.NotFound`; 409 `Common.ConcurrencyConflict` (rowVersion cũ), `Common.UniqueConstraintViolation` (hiếm: Create/Update tranh chấp ghi mà
+    không xác định được bản ghi trùng),
+    `InputProduct.NameAlreadyExists`, `InputProduct.InUse`, `InputProduct.AlreadyActive`, `InputProduct.AlreadyInactive`; 415.
+- ➕ **ADDED — mã lỗi:** 2 mã nghiệp vụ `InputProduct.NameAlreadyExists`, `InputProduct.InUse` và 14 mã validation `InputProduct.*` ở trên
+  (catalog trong `openapi.json` sau khi hợp nhất với Zone map #28: 494 mã).
+- **FE:** chạy `npm run api:sync` sau khi nhánh được merge; thêm bản dịch cho các mã mới.
+
 ### 2026-11-09 — Issue #36: CareTask Management API (Routine Care Tasks — Slice 1 Read & Slice 2 Mutations)
 
 > **PRE-PUBLICATION CANDIDATE (SLICE 1 READ & SLICE 2 MUTATIONS):** Contract and implementation staged locally in worktree `D:\HQSCare_CareTask_Integration`. Publication takes effect only when the full feature PR containing Slice 1 & Slice 2 is merged into `develop`; this entry does not certify publication, production deployment, or FE synchronization.

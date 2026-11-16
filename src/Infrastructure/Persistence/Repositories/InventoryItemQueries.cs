@@ -1,7 +1,8 @@
+using System.Linq.Expressions;
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.InventoryItems;
 using HQSCare.Application.Features.InventoryItems.DTOs;
-using HQSCare.Application.Features.Orchards.Common;
+using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
@@ -9,63 +10,46 @@ namespace HQSCare.Infrastructure.Persistence.Repositories;
 
 internal sealed class InventoryItemQueries(ApplicationDbContext context) : IInventoryItemQueries
 {
-    public async Task<InventoryItemDto?> GetByIdAsync(Guid orchardId, Guid id, CancellationToken ct = default)
+    private static readonly Expression<Func<InventoryItem, InventoryItemDto>> ToDto = x => new InventoryItemDto(
+        x.Id,
+        x.MemberOrchardId,
+        x.ItemType,
+        x.ItemName,
+        x.StockUnitId,
+        x.StockUnit!.Name,
+        x.InputProductId,
+        x.InputProduct != null ? x.InputProduct.ProductName : null,
+        x.PurchasePackage,
+        x.ConversionFactor,
+        x.OnHandQuantity,
+        x.ReservedQuantity,
+        // Consumable material availability is on-hand minus reserved; tools keep the AvailableQuantity pool.
+        x.ItemType == InventoryItemType.ConsumableMaterial
+            ? x.OnHandQuantity - x.ReservedQuantity
+            : x.AvailableQuantity,
+        x.DamagedQuantity,
+        x.LostQuantity,
+        x.RetiredQuantity,
+        x.WeightedAverageCost,
+        x.Status,
+        x.RowVersion);
+
+    public async Task<InventoryItemDto?> GetByIdAsync(Guid orchardId, Guid itemId, CancellationToken ct = default)
     {
-        var item = await context.InventoryItems
+        return await context.InventoryItems
             .AsNoTracking()
-            .Where(x => x.MemberOrchardId == orchardId && x.Id == id)
-            .Select(x => new
-            {
-                x.Id,
-                x.MemberOrchardId,
-                x.ItemType,
-                x.ItemName,
-                x.StockUnitId,
-                StockUnitCode = x.StockUnit != null ? x.StockUnit.Code : string.Empty,
-                StockUnitName = x.StockUnit != null ? x.StockUnit.Name : string.Empty,
-                x.ConversionFactor,
-                x.PurchasePackage,
-                x.OnHandQuantity,
-                x.ReservedQuantity,
-                x.AvailableQuantity,
-                MaterialAvailableQuantity = x.OnHandQuantity - x.ReservedQuantity,
-                x.Status,
-                x.RowVersion
-            })
+            .Where(x => x.Id == itemId && x.MemberOrchardId == orchardId)
+            .Select(ToDto)
             .FirstOrDefaultAsync(ct);
-
-        if (item is null)
-        {
-            return null;
-        }
-
-        return new InventoryItemDto
-        {
-            Id = item.Id,
-            MemberOrchardId = item.MemberOrchardId,
-            ItemType = item.ItemType,
-            ItemName = item.ItemName,
-            StockUnitId = item.StockUnitId,
-            StockUnitCode = item.StockUnitCode,
-            StockUnitName = item.StockUnitName,
-            ConversionFactor = item.ConversionFactor,
-            PurchasePackage = item.PurchasePackage,
-            OnHandQuantity = item.OnHandQuantity,
-            ReservedQuantity = item.ReservedQuantity,
-            AvailableQuantity = item.AvailableQuantity,
-            MaterialAvailableQuantity = item.MaterialAvailableQuantity,
-            Status = item.Status,
-            RowVersion = RowVersionHelper.ToBase64(item.RowVersion)
-        };
     }
 
-    public async Task<PaginatedList<InventoryItemDto>> GetPagedAsync(
+    public async Task<PaginatedList<InventoryItemDto>> GetPagedListAsync(
         Guid orchardId,
         int pageNumber,
         int pageSize,
+        string? searchTerm,
         InventoryItemType? itemType,
         InventoryItemStatus? status,
-        string? searchTerm,
         CancellationToken ct = default)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(pageNumber, 1);
@@ -97,52 +81,84 @@ internal sealed class InventoryItemQueries(ApplicationDbContext context) : IInve
             query = query.Where(x => x.ItemName.Contains(term));
         }
 
-        var totalCount = await query.CountAsync(ct);
-
+        var count = await query.CountAsync(ct);
         var items = await query
             .OrderBy(x => x.ItemName)
             .ThenBy(x => x.Id)
             .Skip((int)offset)
             .Take(pageSize)
-            .Select(x => new
-            {
-                x.Id,
-                x.MemberOrchardId,
-                x.ItemType,
-                x.ItemName,
-                x.StockUnitId,
-                StockUnitCode = x.StockUnit != null ? x.StockUnit.Code : string.Empty,
-                StockUnitName = x.StockUnit != null ? x.StockUnit.Name : string.Empty,
-                x.ConversionFactor,
-                x.PurchasePackage,
-                x.OnHandQuantity,
-                x.ReservedQuantity,
-                x.AvailableQuantity,
-                MaterialAvailableQuantity = x.OnHandQuantity - x.ReservedQuantity,
-                x.Status,
-                x.RowVersion
-            })
+            .Select(ToDto)
             .ToListAsync(ct);
 
-        var dtos = items.Select(x => new InventoryItemDto
-        {
-            Id = x.Id,
-            MemberOrchardId = x.MemberOrchardId,
-            ItemType = x.ItemType,
-            ItemName = x.ItemName,
-            StockUnitId = x.StockUnitId,
-            StockUnitCode = x.StockUnitCode,
-            StockUnitName = x.StockUnitName,
-            ConversionFactor = x.ConversionFactor,
-            PurchasePackage = x.PurchasePackage,
-            OnHandQuantity = x.OnHandQuantity,
-            ReservedQuantity = x.ReservedQuantity,
-            AvailableQuantity = x.AvailableQuantity,
-            MaterialAvailableQuantity = x.MaterialAvailableQuantity,
-            Status = x.Status,
-            RowVersion = RowVersionHelper.ToBase64(x.RowVersion)
-        }).ToList();
+        return new PaginatedList<InventoryItemDto>(items, count, pageNumber, pageSize);
+    }
 
-        return new PaginatedList<InventoryItemDto>(dtos, totalCount, pageNumber, pageSize);
+    public Task<PaginatedList<InventoryItemDto>> GetPagedAsync(
+        Guid orchardId,
+        int pageNumber,
+        int pageSize,
+        InventoryItemType? itemType,
+        InventoryItemStatus? status,
+        string? searchTerm,
+        CancellationToken ct = default)
+    {
+        return GetPagedListAsync(orchardId, pageNumber, pageSize, searchTerm, itemType, status, ct);
+    }
+
+    public async Task<PaginatedList<InventoryMovementDto>> GetMovementsPagedAsync(
+        Guid orchardId,
+        Guid itemId,
+        DateTimeOffset? fromInclusive,
+        DateTimeOffset? toExclusive,
+        int pageNumber,
+        int pageSize,
+        CancellationToken ct = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(pageNumber, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(pageSize, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(pageSize, 100);
+        var offset = ((long)pageNumber - 1) * pageSize;
+        if (offset > int.MaxValue)
+        {
+            throw new ArgumentOutOfRangeException(nameof(pageNumber), "Page offset exceeds the supported range.");
+        }
+
+        var query = context.InventoryMovements
+            .AsNoTracking()
+            .Where(x => x.InventoryItemId == itemId && x.InventoryItem!.MemberOrchardId == orchardId);
+
+        if (fromInclusive.HasValue)
+        {
+            query = query.Where(x => x.MovementDate >= fromInclusive.Value);
+        }
+
+        if (toExclusive.HasValue)
+        {
+            query = query.Where(x => x.MovementDate < toExclusive.Value);
+        }
+
+        var count = await query.CountAsync(ct);
+        var items = await query
+            .OrderBy(x => x.MovementDate)
+            .ThenBy(x => x.Id)
+            .Skip((int)offset)
+            .Take(pageSize)
+            .Select(x => new InventoryMovementDto(
+                x.Id,
+                x.MovementType,
+                x.MovementDate,
+                x.Quantity,
+                x.PackageQuantity,
+                x.UnitPrice,
+                x.Amount,
+                x.SourceType,
+                x.SourceReferenceId,
+                x.FromToolStatus,
+                x.ToToolStatus,
+                x.Reason,
+                x.Note))
+            .ToListAsync(ct);
+
+        return new PaginatedList<InventoryMovementDto>(items, count, pageNumber, pageSize);
     }
 }

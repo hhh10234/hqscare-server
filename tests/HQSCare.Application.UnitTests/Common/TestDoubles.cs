@@ -218,6 +218,10 @@ public sealed class FakeOrchardQueries : IOrchardQueries
     public Guid LastRequestedOrchardId { get; private set; }
     public Guid LastRequestedOwnerId { get; private set; }
     public bool OrchardBelongsToOwnerResult { get; set; } = true;
+    public Guid? LastOwnershipCheckOwnerId { get; private set; }
+    public int OwnershipCheckCount { get; private set; }
+    public int ZoneCheckCount { get; private set; }
+    public Guid? LastZoneCheckZoneId { get; private set; }
     public PlantingRowDto? PlantingRowResponse { get; set; }
     public PaginatedList<PlantingRowDto>? PlantingRowsPagedResponse { get; set; }
     public bool ZoneBelongsToOrchardResult { get; set; } = true;
@@ -254,6 +258,8 @@ public sealed class FakeOrchardQueries : IOrchardQueries
 
     public Task<bool> OrchardBelongsToOwnerAsync(Guid orchardId, Guid ownerId, CancellationToken ct = default)
     {
+        OwnershipCheckCount++;
+        LastOwnershipCheckOwnerId = ownerId;
         return Task.FromResult(OrchardBelongsToOwnerResult);
     }
 
@@ -269,6 +275,8 @@ public sealed class FakeOrchardQueries : IOrchardQueries
 
     public Task<bool> ZoneBelongsToOrchardAsync(Guid orchardId, Guid zoneId, CancellationToken ct = default)
     {
+        ZoneCheckCount++;
+        LastZoneCheckZoneId = zoneId;
         return Task.FromResult(ZoneBelongsToOrchardResult);
     }
 }

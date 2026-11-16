@@ -327,6 +327,10 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         .HasColumnType("bit")
                         .HasDefaultValue(false);
 
+                    b.Property<string>("LaborCostNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<Guid>("MemberOrchardId")
                         .HasColumnType("uniqueidentifier");
 

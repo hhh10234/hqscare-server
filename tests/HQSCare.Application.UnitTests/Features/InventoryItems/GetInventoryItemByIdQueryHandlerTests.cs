@@ -91,23 +91,26 @@ public class GetInventoryItemByIdQueryHandlerTests
     public async Task WhenItemExists_ShouldReturnItemDto()
     {
         var itemId = Guid.NewGuid();
-        var expectedDto = new InventoryItemDto
-        {
-            Id = itemId,
-            MemberOrchardId = _orchard.Id,
-            ItemType = InventoryItemType.ConsumableMaterial,
-            ItemName = "Phân NPK",
-            StockUnitId = Guid.NewGuid(),
-            StockUnitCode = "BAO",
-            StockUnitName = "Bao",
-            ConversionFactor = 1.0m,
-            OnHandQuantity = 10m,
-            ReservedQuantity = 2m,
-            AvailableQuantity = 8m,
-            MaterialAvailableQuantity = 8m,
-            Status = InventoryItemStatus.Active,
-            RowVersion = "AAAAAAAAB9M="
-        };
+        var expectedDto = new InventoryItemDto(
+            itemId,
+            _orchard.Id,
+            InventoryItemType.ConsumableMaterial,
+            "Phân NPK",
+            Guid.NewGuid(),
+            "Bao",
+            null,
+            null,
+            null,
+            1.0m,
+            10m,
+            2m,
+            8m,
+            0m,
+            0m,
+            0m,
+            null,
+            InventoryItemStatus.Active,
+            [1, 2, 3, 4, 5, 6, 7, 8]);
         _inventoryItemQueries.ItemResponse = expectedDto;
 
         var handler = CreateHandler();

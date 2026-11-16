@@ -19,27 +19,27 @@ internal sealed class CreateLocalToolCommandHandler(
     ICurrentUser currentUser,
     IClientIpProvider clientIpProvider,
     TimeProvider timeProvider)
-    : IRequestHandler<CreateLocalToolCommand, Result<InventoryItemDto>>
+    : IRequestHandler<CreateLocalToolCommand, Result<LocalInventoryItemDto>>
 {
-    public async Task<Result<InventoryItemDto>> Handle(
+    public async Task<Result<LocalInventoryItemDto>> Handle(
         CreateLocalToolCommand request,
         CancellationToken ct)
     {
         var orchard = await memberOrchardRepository.GetByIdAsync(request.OrchardId, ct);
         if (orchard is null || orchard.OwnerId != currentUser.Id)
         {
-            return Result.Failure<InventoryItemDto>(MemberOrchardErrors.NotFound(request.OrchardId));
+            return Result.Failure<LocalInventoryItemDto>(MemberOrchardErrors.NotFound(request.OrchardId));
         }
 
         var unit = await unitRepository.GetByIdAsync(request.StockUnitId, ct);
         if (unit is null)
         {
-            return Result.Failure<InventoryItemDto>(UnitErrors.NotFound(request.StockUnitId));
+            return Result.Failure<LocalInventoryItemDto>(UnitErrors.NotFound(request.StockUnitId));
         }
 
         if (unit.Status != MasterDataStatus.Active)
         {
-            return Result.Failure<InventoryItemDto>(InventoryItemErrors.StockUnitInactive);
+            return Result.Failure<LocalInventoryItemDto>(InventoryItemErrors.StockUnitInactive);
         }
 
         var createResult = InventoryItem.CreateReusableTool(
@@ -50,7 +50,7 @@ internal sealed class CreateLocalToolCommandHandler(
 
         if (createResult.IsFailure)
         {
-            return Result.Failure<InventoryItemDto>(createResult.Error);
+            return Result.Failure<LocalInventoryItemDto>(createResult.Error);
         }
 
         var item = createResult.Value;
@@ -81,7 +81,7 @@ internal sealed class CreateLocalToolCommandHandler(
 
         await changeHistoryRepository.AddAsync(history, ct);
 
-        return Result.Success(new InventoryItemDto(
+        return Result.Success(new LocalInventoryItemDto(
             id: item.Id,
             memberOrchardId: item.MemberOrchardId,
             itemType: item.ItemType,

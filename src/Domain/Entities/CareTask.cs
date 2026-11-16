@@ -92,6 +92,9 @@ public sealed class CareTask : BaseAuditableEntity
     public const int MaxCancellationReasonLength = 500;
     public const int MaxChosenTreatmentLength = 500;
     public const int MaxInvitationTokenHashLength = 128;
+    public const int MaxLaborCostNoteLength = 500;
+    public const int MaxLaborCostCorrectionReasonLength = 500;
+    public const decimal MaxTotalLaborCost = 9999999999999999.99m;
 
     public Guid MemberOrchardId { get; private set; }
 
@@ -151,6 +154,8 @@ public sealed class CareTask : BaseAuditableEntity
         CompletionPayload?.History ?? _emptyCompletionHistory;
 
     public decimal? TotalLaborCost { get; private set; }
+
+    public string? LaborCostNote { get; private set; }
 
     public int? CycleIntervalDays { get; private set; }
 
@@ -1041,6 +1046,45 @@ public sealed class CareTask : BaseAuditableEntity
         VerifiedByUserId = actorUserId;
         TotalLaborCost = totalLaborCost;
         IsInvitationActive = false;
+
+        return Result.Success();
+    }
+
+    public Result RecordLaborCost(decimal totalLaborCost, string? laborCostNote, string? correctionReason)
+    {
+        var note = string.IsNullOrWhiteSpace(laborCostNote) ? null : laborCostNote.Trim();
+        var reason = string.IsNullOrWhiteSpace(correctionReason) ? null : correctionReason.Trim();
+
+        if (totalLaborCost < 0m
+            || totalLaborCost > MaxTotalLaborCost
+            || decimal.Round(totalLaborCost, 2, MidpointRounding.ToEven) != totalLaborCost
+            || (note is not null && note.Length > MaxLaborCostNoteLength)
+            || (reason is not null && reason.Length > MaxLaborCostCorrectionReasonLength))
+        {
+            return Result.Failure(CareTaskErrors.InvalidLaborCost);
+        }
+
+        if (Status is not (CareTaskStatus.Completed or CareTaskStatus.Verified))
+        {
+            return Result.Failure(CareTaskErrors.LaborCostNotAllowed);
+        }
+
+        if (TotalLaborCost.HasValue)
+        {
+            if (reason is null)
+            {
+                return Result.Failure(CareTaskErrors.LaborCostCorrectionReasonRequired);
+            }
+
+            if (TotalLaborCost.Value == totalLaborCost && string.Equals(LaborCostNote, note, StringComparison.Ordinal))
+            {
+                return Result.Failure(CareTaskErrors.LaborCostUnchanged);
+            }
+        }
+
+        // Zero is a valid recorded labor cost; null means not recorded yet. Costs set during verification also count as recorded.
+        TotalLaborCost = totalLaborCost;
+        LaborCostNote = note;
 
         return Result.Success();
     }

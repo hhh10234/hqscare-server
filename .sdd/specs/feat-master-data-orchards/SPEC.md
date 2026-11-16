@@ -1,6 +1,6 @@
 # SPEC — Danh mục Dùng chung & Quản lý Vườn Thành viên (Master Data & Member Orchards)
 
-> Version: 1.1 | Owner: Hoàng Huy Hoàng | Ngày: 2026-10-21
+> Version: 1.2 | Owner: Hoàng Huy Hoàng | Ngày: 2026-11-05 (§9 — API UC-067 Manage Shared Input Product Catalog)
 > Status: **APPROVED** — Bản v1.0 được người dùng phê duyệt 2026-10-20 (theo Phụ lục 15.2 kế hoạch T-20261020-domain-model-persistence); Delta v1.1 được Navigator phê duyệt ngày 2026-10-21 theo Mục 15.8 kế hoạch T-20261020-domain-model-persistence.
 
 ## Lịch sử sửa đổi
@@ -9,6 +9,7 @@
 | --- | --- | --- | --- |
 | 1.0 | 2026-10-20 | Hoàng Huy Hoàng | Phê duyệt ban đầu: Người dùng duyệt theo Phụ lục 15.2 kế hoạch T-20261020-domain-model-persistence. |
 | 1.1 | 2026-10-21 | Writer hồ sơ được chỉ định | Navigator duyệt ngày 2026-10-21 theo Mục 15.8 kế hoạch T-20261020-domain-model-persistence: Áp dụng 4 delta M2 (chuẩn hoá schema InputProducts theo 4.2 và trạng thái Active/Inactive, chuẩn hoá Notifications, tách biệt ranh giới khi đăng ký vườn UC-010 và mã lỗi geometry/SRID per UC-033, cập nhật ApproximateArea decimal(18,4) NULL đơn vị m² giữ nguyên). |
+| 1.2 | 2026-11-05 | Người phụ trách UC-067 (duong0701) | Người phụ trách duyệt plan `2026-11-05-uc067-shared-input-product-catalog` và quyết định thiết kế ngày 2026-11-05: triển khai UC-067 Manage Shared Input Product Catalog ở tầng Application/API. Bổ sung **Mục 9** (EARS, hợp đồng 6 endpoint `/api/input-products`, quy tắc trùng, xoá khi chưa dùng, tiêu chí nghiệm thu và test, độ lệch so với thiết kế); cập nhật ghi chú đầu Mục 8. Không sửa Domain/Persistence đã duyệt, không migration, không thêm NuGet. |
 
 ---
 
@@ -199,7 +200,76 @@ Cung cấp nền tảng quản lý danh mục nông nghiệp chuẩn hóa cấp 
 
 ## 8. Ngoài phạm vi (Out of Scope)
 
+> **Cập nhật 2026-11-05 (v1.2):** API của **UC-067 Manage Shared Input Product Catalog** đã triển khai — xem **Mục 9**; gạch đầu dòng
+> "KHÔNG xây dựng API endpoint hay Controller" dưới đây không còn áp dụng cho `InputProducts`. Các danh mục và vườn khác giữ nguyên ranh giới.
+
 - KHÔNG triển khai use case `UC-014` (Tạo chiến dịch gom mua vật tư) trong phân hệ này (thuộc Đợt 8 FE-01).
 - KHÔNG quản lý Dụng cụ làm vườn (Tool) trong `InputProducts` (dụng cụ thuộc quản lý kho vườn `InventoryItems` theo UC-068).
 - KHÔNG xây dựng API endpoint hay Controller trong đợt này (lượt này chỉ tập trung Domain entities và Persistence SQL Server).
 - KHÔNG sửa đổi thực thể `User` hay `RefreshToken` ở lượt này.
+
+---
+
+## 9. Bổ sung tầng Application/API — UC-067 Manage Shared Input Product Catalog (v1.2, 2026-11-05)
+
+> Trạng thái mục này: **đã triển khai và kiểm chứng** trên branch `feat/uc067-shared-input-product-catalog` (plan
+> `.sdd/plans/2026-11-05-uc067-shared-input-product-catalog.md`). Chờ reviewer của nhóm xác nhận khi review PR.
+
+### 9.1 Actor & quyền
+
+- **Đại diện HTX (`CooperativeRepresentative`)**: xem, tạo, sửa, ngưng dùng / áp dụng lại, xoá (theo Mục 2).
+- **Chủ vườn (`OrchardOwner`)**: chỉ xem (để gắn mặt hàng kho vườn với sản phẩm dùng chung — UC-068). Gọi endpoint ghi → 403 `Auth.Forbidden`.
+- Không có token → 401. Danh mục dùng chung không thuộc sở hữu riêng nên dùng 403 cho role sai (không phải 404).
+
+### 9.2 Yêu cầu chức năng (EARS)
+
+- WHEN Đại diện HTX tạo sản phẩm, THE hệ thống SHALL yêu cầu `productName` (≤ 150), `category` (≤ 50), `purchasePackage` (≤ 100); `brand`
+  (≤ 100), `manufacturer` (≤ 150), `activeIngredient` (≤ 250) tuỳ chọn; trim mọi chữ, trường tuỳ chọn để trống thành `null`; trạng thái `Active`.
+- WHERE đã có sản phẩm (kể cả `Inactive`) cùng `productName` và cùng `manufacturer` sau chuẩn hoá — hai sản phẩm cùng không có nhà sản
+  xuất cũng là trùng (khớp unique index unfiltered `UQ_InputProducts_Name_Manufacturer`) — THE hệ thống SHALL từ chối với 409
+  `InputProduct.NameAlreadyExists`, kể cả khi tranh chấp ghi đồng thời (adapter UoW nhận diện index).
+- WHEN sửa hoặc đổi trạng thái, THE hệ thống SHALL yêu cầu `rowVersion` đã đọc; `rowVersion` cũ → 409 `Common.ConcurrencyConflict`.
+- WHEN ngưng dùng (`isActive = false`), THE hệ thống SHALL giữ nguyên mọi `CampaignItems`/`InventoryItems` đang tham chiếu (GBR-13);
+  ngưng dùng lại hoặc áp dụng lại khi đã `Active` → 409 `InputProduct.AlreadyInactive` / `AlreadyActive`.
+- WHERE sản phẩm đang được `CampaignItems` hoặc `InventoryItems` tham chiếu, THE hệ thống SHALL từ chối xoá với 409 `InputProduct.InUse`
+  (UC-067 alt 4.3 — FE gợi ý ngưng dùng), kể cả khi tham chiếu được thêm giữa lúc kiểm và lúc lưu (FK 547 của đúng hai FK đó → `InUse`).
+- THE hệ thống SHALL ghi `ChangeHistory` (`Create`/`Update`/`StatusChange`/`Delete`, actor từ JWT) trong cùng transaction (ADR-021);
+  ghi lịch sử lỗi → toàn bộ thao tác rollback.
+- Danh sách: phân trang (`pageSize` 1–100), lọc `searchTerm` (tên, hãng, nhà sản xuất, hoạt chất), `category` (khớp chính xác), `status`;
+  sắp xếp tên → nhà sản xuất → id.
+
+### 9.3 Hợp đồng API
+
+| Method + route | operationId | Thành công |
+| --- | --- | --- |
+| `GET /api/input-products` | `InputProducts_GetPaged` | 200 `PaginatedList<InputProductDto>` |
+| `GET /api/input-products/{id}` | `InputProducts_GetById` | 200 `InputProductDto` |
+| `POST /api/input-products` | `InputProducts_Create` | 201 `{ id }` + `Location` |
+| `PUT /api/input-products/{id}` | `InputProducts_Update` | 200 |
+| `PUT /api/input-products/{id}/status` | `InputProducts_UpdateStatus` | 200 |
+| `DELETE /api/input-products/{id}?rowVersion=` | `InputProducts_Delete` | 200 |
+
+Mã lỗi đầy đủ: `API-CHANGELOG.md` entry 2026-11-05 UC-067 và `x-error-catalog` trong `openapi.json`. Mã mới: `InputProduct.NameAlreadyExists`,
+`InputProduct.InUse` (Domain) và 14 mã validation `InputProduct.*` (Application).
+
+### 9.4 Tiêu chí nghiệm thu và test
+
+| # | Tiêu chí | Test |
+| --- | --- | --- |
+| TC-67-01 | Tạo hợp lệ: 201, chuẩn hoá, lịch sử | `Create_WhenValid_Returns201WithLocationAndPersistsNormalizedValuesAndHistory`; `Create_WhenValid_NormalizesValuesAndRecordsActorHistory` |
+| TC-67-02 | Trùng tên + nhà sản xuất (kể cả Inactive, kể cả cùng null) → 409; khác nhà sản xuất được | `Create_WhenNameAndManufacturerExistEvenIfInactive_Returns409`, `Create_WhenSameNameHasDifferentManufacturer_Returns201`, `SaveChanges_WhenConcurrentCreateHasSameNameAndManufacturer_ReturnsNameAlreadyExists` |
+| TC-67-03 | Sửa, `rowVersion` cũ → 409 | `Update_WhenValid_ChangesFieldsAndRejectsStaleVersion`, `Update_WhenNameAndManufacturerBelongToAnother_Returns409AndKeepsData` |
+| TC-67-04 | Ngưng dùng / áp dụng lại, giữ tham chiếu | `Status_WhenRetiredAndReactivated_TransitionsAndRejectsRepeat`, `Status_WhenRetired_KeepsExistingInventoryReference` |
+| TC-67-05 | Xoá chỉ khi chưa dùng; tranh chấp → `InUse` | `Delete_WhenNotUsed_Returns200RemovesProductAndRecordsHistory`, `Delete_WhenUsedByInventoryItem_…`, `Delete_WhenUsedByCampaignItem_…`, `SaveChanges_WhenReferenceIsAddedBeforeDeleteIsSaved_ReturnsInUse` |
+| TC-67-06 | Quyền: Chủ vườn chỉ đọc, anonymous 401 | `OrchardOwner_CanReadButCannotWrite`, `Anonymous_CannotReadOrWrite` |
+| TC-67-07 | Danh sách lọc + phân trang | `List_FiltersBySearchCategoryAndStatusWithPagination` |
+| TC-67-08 | Input sai → 400 mã 3 đoạn; không tồn tại → 404 | `InvalidInput_ReturnsStableFieldCodes`, `MissingProduct_Returns404ForDetailUpdateStatusAndDelete`, `InputProductValidatorTests` |
+| TC-67-09 | Lịch sử lỗi → rollback | `Writes_WhenHistoryFails_RollBackEntity` (create/update/status/delete) |
+
+### 9.5 Độ lệch so với thiết kế (Report-3/Report-4) — chốt 2026-11-05 ("làm theo code")
+
+1. **Khoá trùng** là (`ProductName`, `Manufacturer`) theo unique index đã duyệt ở Mục 5.4, không phải (name, brand, package) như
+   `IInputProductRepository.ExistsDuplicateAsync` trong class diagram Report-4.
+2. **Ngưng dùng có chiều ngược lại** (áp dụng lại) qua `PUT …/status { isActive }` theo Mục 6.2 và entity; Report-4 chỉ có Retire.
+3. **Xoá** dùng `rowVersion` trong query (như `Orchards_DeleteZone`) vì DELETE không có body.
+4. **Tên method** theo code (`InputProduct.Update`/`Retire`/`Activate`), không theo sequence diagram (chỉ tham khảo, chưa bản cuối).

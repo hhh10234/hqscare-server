@@ -14,7 +14,7 @@ public class InventoryItemDtoTests
         var orchardId = Guid.NewGuid();
         var unitId = Guid.NewGuid();
 
-        var dto = new InventoryItemDto
+        var dto = new LocalInventoryItemDto
         {
             Id = id,
             MemberOrchardId = orchardId,
@@ -62,7 +62,7 @@ public class InventoryItemDtoTests
         var evaluatedCount = 0;
         var token = "AAAAAAAAB9M=";
 
-        var dto = new InventoryItemDto(
+        var dto = new LocalInventoryItemDto(
             id,
             orchardId,
             InventoryItemType.ReusableTool,
@@ -113,7 +113,7 @@ public class InventoryItemDtoTests
         var unitId = Guid.NewGuid();
         var token = "AAAAAAAAB9M=";
 
-        var dto = new InventoryItemDto(
+        var dto = new LocalInventoryItemDto(
             id,
             orchardId,
             InventoryItemType.ConsumableMaterial,

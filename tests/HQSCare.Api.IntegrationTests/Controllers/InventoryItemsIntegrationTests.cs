@@ -1,4 +1,3 @@
-using System.Data.SqlTypes;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -6,15 +5,20 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using HQSCare.Api.Controllers;
 using HQSCare.Api.IntegrationTests.Common;
+using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Models;
-using HQSCare.Application.Common.Validation;
+using HQSCare.Application.Features.InputProducts.Commands.CreateInputProduct;
+using HQSCare.Application.Features.InputProducts.DTOs;
 using HQSCare.Application.Features.InventoryItems.DTOs;
+using HQSCare.Domain.Common;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
+using HQSCare.Domain.Repositories;
 using HQSCare.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using NUnit.Framework;
 
 namespace HQSCare.Api.IntegrationTests.Controllers;
@@ -22,793 +26,1027 @@ namespace HQSCare.Api.IntegrationTests.Controllers;
 [TestFixture]
 public class InventoryItemsIntegrationTests
 {
-    private static readonly JsonSerializerOptions JsonOptions = new(TestJsonOptions.CaseInsensitive)
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
         Converters = { new JsonStringEnumConverter() }
     };
 
-    private static bool _hasUndrainedServerRequest;
+    private readonly List<HttpClient> _disposables = [];
     private CustomWebApplicationFactory _factory = null!;
     private HttpClient _client = null!;
 
     [OneTimeSetUp]
-    public void OneTimeSetUp()
-    {
-        _hasUndrainedServerRequest = false;
-        _factory = new CustomWebApplicationFactory();
-    }
+    public void OneTimeSetUp() => _factory = new CustomWebApplicationFactory();
 
     [SetUp]
     public void SetUp()
     {
-        if (_hasUndrainedServerRequest)
-        {
-            Assert.Fail("Previous test failed to drain server-side request pipeline within deadline. Cannot continue tests on undrained server state.");
-        }
-
+        _disposables.Clear();
         _client = _factory.CreateClient();
     }
 
     [TearDown]
     public void TearDown()
     {
-        _client?.Dispose();
+        _client.Dispose();
+        foreach (var client in _disposables)
+        {
+            client.Dispose();
+        }
+        _disposables.Clear();
     }
 
     [OneTimeTearDown]
-    public async Task OneTimeTearDown()
-    {
-        if (!_hasUndrainedServerRequest)
-        {
-            await _factory.DisposeAsync();
-        }
-    }
+    public void OneTimeTearDown() => _factory.Dispose();
 
-    private void SetAuthorizationHeader(string token)
+    private async Task<(HttpClient Client, Guid OrchardId, Guid OwnerId, string Token)> SetupOwnerAsync()
     {
-        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-    }
-
-    private async Task<(MemberOrchard Orchard, Unit Unit, string Token, Guid UserId)> SeedOrchardAndUnitAsync(
-        string orchardCode = "VO-INV-01",
-        string unitCode = "BAG",
-        bool unitInactive = false)
-    {
-        var auth = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (token, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var client = _factory.CreateClient();
+        _disposables.Add(client);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         using var scope = _factory.Services.CreateScope();
-        var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var orchard = MemberOrchard.Create(
+            $"INV_{suffix}",
+            $"Inventory orchard {suffix}",
+            "Test Address",
+            ownerId: ownerId);
+        db.MemberOrchards.Add(orchard);
+        await db.SaveChangesAsync();
 
-        var orchard = MemberOrchard.Create(orchardCode, "Test Orchard", "Ben Tre");
-        orchard.AssignOwner(auth.UserId);
-        context.MemberOrchards.Add(orchard);
+        return (client, orchard.Id, ownerId, token);
+    }
 
-        var unit = Unit.Create(unitCode, "Bag 50kg");
-        if (unitInactive)
+    private async Task<Guid> SeedUnitAsync(bool active = true)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var unit = Unit.Create($"U{Guid.NewGuid():N}"[..10], $"Unit {Guid.NewGuid():N}"[..20]);
+        if (!active)
         {
-            unit.Retire();
+            Assert.That(unit.Retire().IsSuccess, Is.True, "Test unit must retire.");
         }
-        context.Units.Add(unit);
-
-        await context.SaveChangesAsync();
-
-        return (orchard, unit, auth.Token, auth.UserId);
+        db.Units.Add(unit);
+        await db.SaveChangesAsync();
+        return unit.Id;
     }
 
-    private static async Task AssertProblemDetailsAsync(
-        HttpResponseMessage response,
-        HttpStatusCode expectedStatus,
-        string expectedErrorCode)
+    private async Task<Guid> CreateProductAsync(bool active = true)
     {
-        Assert.That(response.StatusCode, Is.EqualTo(expectedStatus));
-        Assert.That(response.Content.Headers.ContentType?.MediaType, Is.EqualTo("application/problem+json"));
-        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        Assert.That(doc.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo(expectedErrorCode));
+        var token = await _client.GetAdminTokenAsync(_factory);
+        using var adminClient = _factory.CreateClient();
+        adminClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        var name = $"Prod_{Guid.NewGuid():N}";
+        var command = new CreateInputProductCommand(name, "Category", "Package", null, null, null);
+        using var postResponse = await adminClient.PostAsJsonAsync("/api/input-products", command);
+        Assert.That(postResponse.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        var created = await postResponse.Content.ReadFromJsonAsync<CreateInputProductResponseDto>();
+        Assert.That(created, Is.Not.Null);
+        var id = created!.Id;
+
+        if (!active)
+        {
+            using var getResponse = await adminClient.GetAsync($"/api/input-products/{id}");
+            Assert.That(getResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            var detail = await getResponse.Content.ReadFromJsonAsync<InputProductDto>(JsonOptions);
+            Assert.That(detail, Is.Not.Null);
+
+            var updateReq = new UpdateInputProductStatusRequest(false, detail!.RowVersion);
+            using var putResponse = await adminClient.PutAsJsonAsync($"/api/input-products/{id}/status", updateReq);
+            Assert.That(putResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        }
+
+        return id;
     }
 
-    private static async Task AssertValidationErrorAsync(
-        HttpResponseMessage response,
-        string expectedField,
-        string expectedValidationCode)
+    private static async Task<InventoryItemDto> CreateItemAsync(
+        HttpClient client, Guid orchardId, CreateInventoryItemRequest request)
     {
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
-        Assert.That(response.Content.Headers.ContentType?.MediaType, Is.EqualTo("application/problem+json"));
-        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        var root = doc.RootElement;
-        Assert.That(root.GetProperty("errorCode").GetString(), Is.EqualTo(ValidationErrorCodes.ValidationFailed));
-
-        var validationErrors = root.GetProperty("validationErrors").EnumerateArray().ToList();
-        var matchingError = validationErrors.FirstOrDefault(e =>
-            string.Equals(e.GetProperty("field").GetString(), expectedField, StringComparison.OrdinalIgnoreCase));
-
-        Assert.That(matchingError.ValueKind, Is.Not.EqualTo(JsonValueKind.Undefined),
-            $"Must have validation error for field '{expectedField}'.");
-        Assert.That(matchingError.GetProperty("code").GetString(), Is.EqualTo(expectedValidationCode));
-    }
-
-    [Test]
-    public async Task CreateLocalMaterial_Success_ShouldReturn201WithLocationAndDeferredRowVersionAndAudit()
-    {
-        var (orchard, unit, token, userId) = await SeedOrchardAndUnitAsync("VO-MAT-01", "KG-01");
-        SetAuthorizationHeader(token);
-
-        var request = new CreateLocalMaterialRequest(
-            "Organic NPK Fertilizer",
-            unit.Id,
-            1.5000m,
-            "Bag 50kg");
-
-        var response = await _client.PostAsJsonAsync(
-            $"/api/orchards/{orchard.Id}/inventory-items/materials",
-            request);
-
+        using var response = await client.PostAsJsonAsync($"/api/orchards/{orchardId}/inventory-items", request);
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        Assert.That(response.Headers.Location, Is.Not.Null);
+        var created = await response.Content.ReadFromJsonAsync<CreateInventoryItemResponseDto>();
+        Assert.That(created, Is.Not.Null);
+        Assert.That(response.Headers.Location?.ToString(), Is.EqualTo($"/api/orchards/{orchardId}/inventory-items/{created!.Id}"));
 
-        var dto = await response.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
+        using var getResponse = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{created.Id}");
+        Assert.That(getResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var detail = await getResponse.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
+        Assert.That(detail, Is.Not.Null);
+        Assert.That(detail!.RowVersion, Has.Length.EqualTo(8));
+        return detail;
+    }
+
+    private async Task SeedMovementAsync(Guid itemId)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var item = await db.InventoryItems.Include(i => i.Movements).SingleAsync(i => i.Id == itemId);
+        var receipt = item.RecordStockReceipt(10m, 50000m, new DateTimeOffset(2026, 11, 6, 1, 0, 0, TimeSpan.Zero));
+        Assert.That(receipt.IsSuccess, Is.True, "Test stock receipt must be valid.");
+        await db.SaveChangesAsync();
+    }
+
+    private async Task SeedStockAsync(Guid itemId, Func<InventoryItem, Result> mutate)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var item = await db.InventoryItems.Include(i => i.Movements).SingleAsync(i => i.Id == itemId);
+        var result = mutate(item);
+        Assert.That(result.IsSuccess, Is.True, "Test stock mutation must succeed.");
+        await db.SaveChangesAsync();
+    }
+
+    private static async Task<string> AssertProblemAsync(
+        HttpResponseMessage response, HttpStatusCode status, string code)
+    {
+        Assert.That(response.StatusCode, Is.EqualTo(status));
+        Assert.That(response.Content.Headers.ContentType?.MediaType, Is.EqualTo("application/problem+json"));
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.That(body.RootElement.GetProperty("status").GetInt32(), Is.EqualTo((int)status));
+        Assert.That(body.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo(code));
+        Assert.That(body.RootElement.GetProperty("traceId").GetString(), Is.Not.Empty);
+        var detail = body.RootElement.GetProperty("detail").GetString();
+        Assert.That(detail, Is.Not.Empty);
+        return detail!;
+    }
+
+    [Test]
+    public async Task Create_LocalMaterial_Returns201AndDefaultsAndHistory()
+    {
+        var (client, orchardId, ownerId, _) = await SetupOwnerAsync();
+        var unitId = await SeedUnitAsync();
+
+        var request = new CreateInventoryItemRequest(
+            InventoryItemType.ConsumableMaterial,
+            "Local Material",
+            unitId,
+            null,
+            null,
+            null);
+
+        var item = await CreateItemAsync(client, orchardId, request);
+
         Assert.Multiple(() =>
         {
-            Assert.That(dto, Is.Not.Null);
-            Assert.That(dto!.MemberOrchardId, Is.EqualTo(orchard.Id));
-            Assert.That(dto.ItemType, Is.EqualTo(InventoryItemType.ConsumableMaterial));
-            Assert.That(dto.ItemName, Is.EqualTo("Organic NPK Fertilizer"));
-            Assert.That(dto.StockUnitId, Is.EqualTo(unit.Id));
-            Assert.That(dto.StockUnitCode, Is.EqualTo(unit.Code));
-            Assert.That(dto.ConversionFactor, Is.EqualTo(1.5000m));
-            Assert.That(dto.PurchasePackage, Is.EqualTo("Bag 50kg"));
-            Assert.That(dto.OnHandQuantity, Is.EqualTo(0m));
-            Assert.That(dto.ReservedQuantity, Is.EqualTo(0m));
-            Assert.That(dto.AvailableQuantity, Is.EqualTo(0m));
-            Assert.That(dto.MaterialAvailableQuantity, Is.EqualTo(0m));
-            Assert.That(dto.Status, Is.EqualTo(InventoryItemStatus.Active));
-            Assert.That(dto.RowVersion, Is.Not.Null.And.Not.Empty);
-            Assert.That(response.Headers.Location!.ToString(), Is.EqualTo($"/api/orchards/{orchard.Id}/inventory-items/{dto.Id}"));
+            Assert.That(item.ConversionFactor, Is.EqualTo(1.0m));
+            Assert.That(item.OnHandQuantity, Is.EqualTo(0m));
+            Assert.That(item.WeightedAverageCost, Is.Null);
+            Assert.That(item.Status, Is.EqualTo(InventoryItemStatus.Active));
+            Assert.That(item.StockUnitName, Does.StartWith("Unit "));
+            Assert.That(item.InputProductId, Is.Null);
+            Assert.That(item.InputProductName, Is.Null);
         });
 
         using var scope = _factory.Services.CreateScope();
-        var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var dbItem = await context.InventoryItems.FirstOrDefaultAsync(x => x.Id == dto!.Id);
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var history = await db.ChangeHistories.AsNoTracking().SingleAsync(h => h.EntityId == item.Id);
         Assert.Multiple(() =>
         {
-            Assert.That(dbItem, Is.Not.Null);
-            Assert.That(Convert.ToBase64String(dbItem!.RowVersion), Is.EqualTo(dto!.RowVersion));
-            Assert.That(dbItem.OnHandQuantity, Is.EqualTo(0m));
-            Assert.That(dbItem.ReservedQuantity, Is.EqualTo(0m));
-            Assert.That(dbItem.AvailableQuantity, Is.EqualTo(0m));
-            Assert.That(dbItem.MaterialAvailableQuantity, Is.EqualTo(0m));
-            Assert.That(dbItem.Status, Is.EqualTo(InventoryItemStatus.Active));
-            Assert.That(dbItem.InputProductId, Is.Null);
-            Assert.That(dbItem.WeightedAverageCost, Is.Null);
-        });
-
-        var hasMovements = await context.InventoryMovements.AnyAsync(m => m.InventoryItemId == dto!.Id);
-        Assert.That(hasMovements, Is.False, "New inventory item must have no inventory movements.");
-
-        var timeProvider = _factory.Services.GetRequiredService<TimeProvider>();
-        var utcNow = timeProvider.GetUtcNow();
-
-        var audit = await context.ChangeHistories.FirstOrDefaultAsync(x => x.EntityId == dto!.Id && x.Action == "Create");
-        Assert.Multiple(() =>
-        {
-            Assert.That(audit, Is.Not.Null);
-            Assert.That(audit!.EntityType, Is.EqualTo("InventoryItem"));
-            Assert.That(audit.ChangedBy, Is.EqualTo(userId));
-            Assert.That(audit.ActorType, Is.EqualTo(ActorType.User));
-            Assert.That(audit.ChangedAt, Is.EqualTo(utcNow).Within(TimeSpan.FromMinutes(2)));
-            Assert.That(audit.ClientIp, Is.Not.Null);
-            Assert.That(audit.NewValues, Does.Not.Contain(audit.ClientIp), "IP must not be copied into JSON metadata.");
-            Assert.That(audit.OldValues, Is.Null);
+            Assert.That(history.Action, Is.EqualTo("Create"));
+            Assert.That(history.EntityType, Is.EqualTo(nameof(InventoryItem)));
+            Assert.That(history.ChangedBy, Is.EqualTo(ownerId));
         });
     }
 
     [Test]
-    public async Task CreateLocalTool_Success_ShouldReturn201WithLocationAndFreshDbStateAndAudit()
+    public async Task Create_MaterialMappedToActiveProduct_ReturnsMappingAndProductName()
     {
-        var (orchard, unit, token, userId) = await SeedOrchardAndUnitAsync("VO-TOOL-01", "PCS-01");
-        SetAuthorizationHeader(token);
+        var (client, orchardId, _, _) = await SetupOwnerAsync();
+        var unitId = await SeedUnitAsync();
+        var productId = await CreateProductAsync(active: true);
 
-        var request = new CreateLocalToolRequest(
-            "Multi-function Pruning Shears",
-            unit.Id);
+        var request = new CreateInventoryItemRequest(
+            InventoryItemType.ConsumableMaterial,
+            "Mapped Material",
+            unitId,
+            productId,
+            "Bao 50kg",
+            50m);
 
-        var response = await _client.PostAsJsonAsync(
-            $"/api/orchards/{orchard.Id}/inventory-items/tools",
-            request);
+        var item = await CreateItemAsync(client, orchardId, request);
 
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        Assert.That(response.Headers.Location, Is.Not.Null);
-
-        var dto = await response.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
         Assert.Multiple(() =>
         {
-            Assert.That(dto, Is.Not.Null);
-            Assert.That(dto!.MemberOrchardId, Is.EqualTo(orchard.Id));
-            Assert.That(dto.ItemType, Is.EqualTo(InventoryItemType.ReusableTool));
-            Assert.That(dto.ItemName, Is.EqualTo("Multi-function Pruning Shears"));
-            Assert.That(dto.StockUnitId, Is.EqualTo(unit.Id));
-            Assert.That(dto.StockUnitCode, Is.EqualTo(unit.Code));
-            Assert.That(dto.ConversionFactor, Is.EqualTo(1.0m));
-            Assert.That(dto.PurchasePackage, Is.Null);
-            Assert.That(dto.OnHandQuantity, Is.EqualTo(0m));
-            Assert.That(dto.ReservedQuantity, Is.EqualTo(0m));
-            Assert.That(dto.AvailableQuantity, Is.EqualTo(0m));
-            Assert.That(dto.Status, Is.EqualTo(InventoryItemStatus.Active));
-            Assert.That(dto.RowVersion, Is.Not.Null.And.Not.Empty);
-            Assert.That(response.Headers.Location!.ToString(), Is.EqualTo($"/api/orchards/{orchard.Id}/inventory-items/{dto.Id}"));
-        });
-
-        using var scope = _factory.Services.CreateScope();
-        var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var dbItem = await context.InventoryItems.FirstOrDefaultAsync(x => x.Id == dto!.Id);
-        Assert.Multiple(() =>
-        {
-            Assert.That(dbItem, Is.Not.Null);
-            Assert.That(Convert.ToBase64String(dbItem!.RowVersion), Is.EqualTo(dto!.RowVersion));
-            Assert.That(dbItem.ConversionFactor, Is.EqualTo(1.0m));
-            Assert.That(dbItem.PurchasePackage, Is.Null);
-            Assert.That(dbItem.OnHandQuantity, Is.EqualTo(0m));
-            Assert.That(dbItem.ReservedQuantity, Is.EqualTo(0m));
-            Assert.That(dbItem.AvailableQuantity, Is.EqualTo(0m));
-            Assert.That(dbItem.DamagedQuantity, Is.EqualTo(0m));
-            Assert.That(dbItem.LostQuantity, Is.EqualTo(0m));
-            Assert.That(dbItem.RetiredQuantity, Is.EqualTo(0m));
-            Assert.That(dbItem.Status, Is.EqualTo(InventoryItemStatus.Active));
-            Assert.That(dbItem.InputProductId, Is.Null);
-            Assert.That(dbItem.WeightedAverageCost, Is.Null);
-        });
-
-        var hasMovements = await context.InventoryMovements.AnyAsync(m => m.InventoryItemId == dto!.Id);
-        Assert.That(hasMovements, Is.False, "New tool item must have no inventory movements.");
-
-        var timeProvider = _factory.Services.GetRequiredService<TimeProvider>();
-        var utcNow = timeProvider.GetUtcNow();
-
-        var audit = await context.ChangeHistories.FirstOrDefaultAsync(x => x.EntityId == dto!.Id && x.Action == "Create");
-        Assert.Multiple(() =>
-        {
-            Assert.That(audit, Is.Not.Null);
-            Assert.That(audit!.EntityType, Is.EqualTo("InventoryItem"));
-            Assert.That(audit.ChangedBy, Is.EqualTo(userId));
-            Assert.That(audit.ActorType, Is.EqualTo(ActorType.User));
-            Assert.That(audit.ChangedAt, Is.EqualTo(utcNow).Within(TimeSpan.FromMinutes(2)));
-            Assert.That(audit.ClientIp, Is.Not.Null);
-            Assert.That(audit.NewValues, Does.Not.Contain(audit.ClientIp), "IP must not be copied into JSON metadata.");
-            Assert.That(audit.OldValues, Is.Null);
+            Assert.That(item.InputProductId, Is.EqualTo(productId));
+            Assert.That(item.InputProductName, Does.StartWith("Prod_"));
+            Assert.That(item.PurchasePackage, Is.EqualTo("Bao 50kg"));
+            Assert.That(item.ConversionFactor, Is.EqualTo(50m));
         });
     }
 
     [Test]
-    public async Task CreateLocalMaterial_WhenPreCommitFaultOccurs_ShouldRollbackBothItemAndAudit()
+    public async Task Create_Tool_Returns201()
     {
-        var (orchard, unit, token, _) = await SeedOrchardAndUnitAsync("VO-ROLLBACK-01", "UNIT-RB-01");
-        SetAuthorizationHeader(token);
+        var (client, orchardId, _, _) = await SetupOwnerAsync();
+        var unitId = await SeedUnitAsync();
 
-        _factory.PublicationInterceptor.Reset();
+        var request = new CreateInventoryItemRequest(
+            InventoryItemType.ReusableTool,
+            "Pruning Shears",
+            unitId,
+            null,
+            null,
+            null);
 
-        var itemSqlWriteObserved = false;
-        var auditSqlWriteObserved = false;
-        var faultTriggered = false;
+        var item = await CreateItemAsync(client, orchardId, request);
 
-        _factory.PublicationInterceptor.OnTransactionCommittingAsync = _ =>
+        Assert.Multiple(() =>
         {
-            lock (_factory.PublicationInterceptor.ExecutedCommands)
-            {
-                itemSqlWriteObserved = _factory.PublicationInterceptor.ExecutedCommands
-                    .Any(cmd => cmd.Contains("InventoryItems", StringComparison.OrdinalIgnoreCase) &&
-                                cmd.Contains("INSERT", StringComparison.OrdinalIgnoreCase));
-
-                auditSqlWriteObserved = _factory.PublicationInterceptor.ExecutedCommands
-                    .Any(cmd => cmd.Contains("ChangeHistories", StringComparison.OrdinalIgnoreCase) &&
-                                cmd.Contains("INSERT", StringComparison.OrdinalIgnoreCase));
-            }
-
-            if (itemSqlWriteObserved && auditSqlWriteObserved)
-            {
-                faultTriggered = true;
-                throw new InvalidOperationException("Simulated pre-commit database transaction fault after SQL write.");
-            }
-
-            return Task.CompletedTask;
-        };
-
-        try
-        {
-            var request = new CreateLocalMaterialRequest(
-                "Rollback Test Material",
-                unit.Id,
-                2.0m,
-                "Bag 25kg");
-
-            var response = await _client.PostAsJsonAsync(
-                $"/api/orchards/{orchard.Id}/inventory-items/materials",
-                request);
-
-            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.InternalServerError));
-            Assert.Multiple(() =>
-            {
-                Assert.That(itemSqlWriteObserved, Is.True, "Item SQL INSERT command must have executed in transaction before fault.");
-                Assert.That(auditSqlWriteObserved, Is.True, "Audit SQL INSERT command must have executed in transaction before fault.");
-                Assert.That(faultTriggered, Is.True, "Fault must have been triggered prior to transaction commit.");
-            });
-
-            using var verifyScope = _factory.Services.CreateScope();
-            var verifyContext = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-
-            var itemExists = await verifyContext.InventoryItems
-                .AnyAsync(x => x.MemberOrchardId == orchard.Id && x.ItemName == "Rollback Test Material");
-            var auditExists = await verifyContext.ChangeHistories
-                .AnyAsync(x => x.EntityType == "InventoryItem" && x.NewValues != null && x.NewValues.Contains("Rollback Test Material"));
-
-            Assert.Multiple(() =>
-            {
-                Assert.That(itemExists, Is.False, "Item must be rolled back and absent from database after pre-commit failure.");
-                Assert.That(auditExists, Is.False, "Audit must be rolled back and absent from database after pre-commit failure.");
-            });
-        }
-        finally
-        {
-            _factory.PublicationInterceptor.Reset();
-        }
+            Assert.That(item.ItemType, Is.EqualTo(InventoryItemType.ReusableTool));
+            Assert.That(item.ConversionFactor, Is.EqualTo(1.0m));
+            Assert.That(item.InputProductId, Is.Null);
+        });
     }
 
     [Test]
-    public async Task CreateLocalItem_WhenUnauthenticated_ShouldReturn401()
+    public async Task Create_ToolWithProduct_Returns400InvalidItemType()
     {
-        var orchardId = Guid.NewGuid();
-        var request = new CreateLocalToolRequest("Shears", Guid.NewGuid());
+        var (client, orchardId, _, _) = await SetupOwnerAsync();
+        var unitId = await SeedUnitAsync();
+        var productId = await CreateProductAsync(active: true);
 
-        var response = await _client.PostAsJsonAsync(
-            $"/api/orchards/{orchardId}/inventory-items/tools",
-            request);
+        var request = new CreateInventoryItemRequest(
+            InventoryItemType.ReusableTool,
+            "Pruning Shears",
+            unitId,
+            productId,
+            null,
+            null);
 
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+        using var response = await client.PostAsJsonAsync($"/api/orchards/{orchardId}/inventory-items", request);
+        await AssertProblemAsync(response, HttpStatusCode.BadRequest, "InventoryItem.InvalidItemType");
     }
 
     [Test]
-    public async Task CreateLocalItem_WhenForbiddenRole_ShouldReturn403()
+    public async Task Create_WithInactiveProduct_Returns409InputProductInactive()
     {
-        var (orchard, unit, _, _) = await SeedOrchardAndUnitAsync("VO-FORBID-01", "UNIT-FB-01");
-        var forbiddenAuth = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
-        SetAuthorizationHeader(forbiddenAuth.Token);
+        var (client, orchardId, _, _) = await SetupOwnerAsync();
+        var unitId = await SeedUnitAsync();
+        var inactiveProductId = await CreateProductAsync(active: false);
 
-        var request = new CreateLocalToolRequest("Shears", unit.Id);
-        var response = await _client.PostAsJsonAsync(
-            $"/api/orchards/{orchard.Id}/inventory-items/tools",
-            request);
+        var request = new CreateInventoryItemRequest(
+            InventoryItemType.ConsumableMaterial,
+            "Material Inactive Product",
+            unitId,
+            inactiveProductId,
+            null,
+            null);
 
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+        using var response = await client.PostAsJsonAsync($"/api/orchards/{orchardId}/inventory-items", request);
+        await AssertProblemAsync(response, HttpStatusCode.Conflict, "InventoryItem.InputProductInactive");
     }
 
     [Test]
-    public async Task CreateLocalItem_WhenOrchardOwnedByAnotherUser_ShouldReturn404()
+    public async Task Create_WithMissingProduct_Returns404()
     {
-        var (orchardA, unitA, tokenA, _) = await SeedOrchardAndUnitAsync("VO-OWN-A", "UNIT-A");
-        var (orchardB, _, _, _) = await SeedOrchardAndUnitAsync("VO-OWN-B", "UNIT-B");
+        var (client, orchardId, _, _) = await SetupOwnerAsync();
+        var unitId = await SeedUnitAsync();
+        var missingProductId = Guid.NewGuid();
 
-        SetAuthorizationHeader(tokenA);
+        var request = new CreateInventoryItemRequest(
+            InventoryItemType.ConsumableMaterial,
+            "Material Missing Product",
+            unitId,
+            missingProductId,
+            null,
+            null);
 
-        var request = new CreateLocalToolRequest("Foreign Shears", unitA.Id);
-        var response = await _client.PostAsJsonAsync(
-            $"/api/orchards/{orchardB.Id}/inventory-items/tools",
-            request);
-
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        using var response = await client.PostAsJsonAsync($"/api/orchards/{orchardId}/inventory-items", request);
+        await AssertProblemAsync(response, HttpStatusCode.NotFound, "InputProduct.NotFound");
     }
 
     [Test]
-    public async Task CreateLocalItem_WhenStockUnitNotFound_ShouldReturn404()
+    public async Task Create_WithInactiveUnit_Returns409StockUnitInactive()
     {
-        var (orchard, _, token, _) = await SeedOrchardAndUnitAsync("VO-UNITMISS-01", "UNIT-EX-01");
-        SetAuthorizationHeader(token);
+        var (client, orchardId, _, _) = await SetupOwnerAsync();
+        var inactiveUnitId = await SeedUnitAsync(active: false);
 
+        var request = new CreateInventoryItemRequest(
+            InventoryItemType.ConsumableMaterial,
+            "Material Inactive Unit",
+            inactiveUnitId,
+            null,
+            null,
+            null);
+
+        using var response = await client.PostAsJsonAsync($"/api/orchards/{orchardId}/inventory-items", request);
+        await AssertProblemAsync(response, HttpStatusCode.Conflict, "InventoryItem.StockUnitInactive");
+    }
+
+    [Test]
+    public async Task Create_WithMissingUnit_Returns404()
+    {
+        var (client, orchardId, _, _) = await SetupOwnerAsync();
         var missingUnitId = Guid.NewGuid();
-        var request = new CreateLocalToolRequest("Shears", missingUnitId);
-        var response = await _client.PostAsJsonAsync(
-            $"/api/orchards/{orchard.Id}/inventory-items/tools",
-            request);
 
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        var request = new CreateInventoryItemRequest(
+            InventoryItemType.ConsumableMaterial,
+            "Material Missing Unit",
+            missingUnitId,
+            null,
+            null,
+            null);
+
+        using var response = await client.PostAsJsonAsync($"/api/orchards/{orchardId}/inventory-items", request);
+        await AssertProblemAsync(response, HttpStatusCode.NotFound, "Unit.NotFound");
     }
 
     [Test]
-    public async Task CreateLocalItem_WhenStockUnitInactive_ShouldReturn400()
+    public async Task Create_WhenProductAlreadyMappedEvenIfRetired_Returns409ProductAlreadyMapped()
     {
-        var (orchard, unit, token, _) = await SeedOrchardAndUnitAsync("VO-INACTIVE-01", "UNIT-INACT-01", unitInactive: true);
-        SetAuthorizationHeader(token);
+        var (client, orchardId, _, _) = await SetupOwnerAsync();
+        var unitId = await SeedUnitAsync();
+        var productId = await CreateProductAsync(active: true);
 
-        var request = new CreateLocalToolRequest("Shears", unit.Id);
-        var response = await _client.PostAsJsonAsync(
-            $"/api/orchards/{orchard.Id}/inventory-items/tools",
-            request);
+        var request1 = new CreateInventoryItemRequest(
+            InventoryItemType.ConsumableMaterial,
+            "Material 1",
+            unitId,
+            productId,
+            null,
+            null);
+        var item1 = await CreateItemAsync(client, orchardId, request1);
 
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
-    }
+        var statusReq = new UpdateInventoryItemStatusRequest(false, item1.RowVersion);
+        using var statusResponse = await client.PutAsJsonAsync(
+            $"/api/orchards/{orchardId}/inventory-items/{item1.Id}/status", statusReq);
+        Assert.That(statusResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
-    [TestCase("0.00001")]
-    [TestCase("100000000000000")]
-    [TestCase("0")]
-    [TestCase("-1")]
-    public async Task CreateLocalMaterial_WhenFactorPrecisionInvalidOrOutOfRange_ShouldReturn400(string invalidFactorString)
-    {
-        var (orchard, unit, token, _) = await SeedOrchardAndUnitAsync($"VO-FCTR-{Guid.NewGuid():N}"[..15], $"UN-{Guid.NewGuid():N}"[..10]);
-        SetAuthorizationHeader(token);
-
-        var json = $"{{\"itemName\": \"Bio-fertilizer\", \"stockUnitId\": \"{unit.Id}\", \"conversionFactor\": {invalidFactorString}}}";
-        var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
-
-        var response = await _client.PostAsync(
-            $"/api/orchards/{orchard.Id}/inventory-items/materials",
-            content);
-
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
-    }
-
-    [Test]
-    public async Task CreateLocalMaterial_WhenConversionFactorOmitted_ShouldDefaultToOneAndReturn201WithFreshPersistence()
-    {
-        var (orchard, unit, token, _) = await SeedOrchardAndUnitAsync("VO-MAT-OMIT-01", "UNIT-OM-01");
-        SetAuthorizationHeader(token);
-
-        var jsonOmitted = $"{{\"itemName\": \"Omitted Factor Material\", \"stockUnitId\": \"{unit.Id}\"}}";
-        var contentOmitted = new StringContent(jsonOmitted, System.Text.Encoding.UTF8, "application/json");
-
-        var responseOmitted = await _client.PostAsync(
-            $"/api/orchards/{orchard.Id}/inventory-items/materials",
-            contentOmitted);
-
-        Assert.That(responseOmitted.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var dto = await responseOmitted.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
-        Assert.Multiple(() =>
-        {
-            Assert.That(dto, Is.Not.Null);
-            Assert.That(dto!.ConversionFactor, Is.EqualTo(1.0m));
-        });
-
-        using var scope = _factory.Services.CreateScope();
-        var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var dbItem = await context.InventoryItems.FirstOrDefaultAsync(x => x.Id == dto!.Id);
-        Assert.Multiple(() =>
-        {
-            Assert.That(dbItem, Is.Not.Null);
-            Assert.That(dbItem!.ConversionFactor, Is.EqualTo(1.0m));
-        });
+        var request2 = new CreateInventoryItemRequest(
+            InventoryItemType.ConsumableMaterial,
+            "Material 2",
+            unitId,
+            productId,
+            null,
+            null);
+        using var response2 = await client.PostAsJsonAsync($"/api/orchards/{orchardId}/inventory-items", request2);
+        await AssertProblemAsync(response2, HttpStatusCode.Conflict, "InventoryItem.ProductAlreadyMapped");
     }
 
     [Test]
-    public async Task CreateLocalMaterial_WhenConversionFactorExplicitNull_ShouldReturn400WithRequiredCode()
+    public async Task Create_SameProductInAnotherOrchard_Returns201()
     {
-        var (orchard, unit, token, _) = await SeedOrchardAndUnitAsync("VO-MAT-NULL-01", "UNIT-NL-01");
-        SetAuthorizationHeader(token);
+        var (client1, orchard1Id, _, _) = await SetupOwnerAsync();
+        var (client2, orchard2Id, _, _) = await SetupOwnerAsync();
+        var unitId = await SeedUnitAsync();
+        var productId = await CreateProductAsync(active: true);
 
-        var jsonNull = $"{{\"itemName\": \"Null Factor Material\", \"stockUnitId\": \"{unit.Id}\", \"conversionFactor\": null}}";
-        var contentNull = new StringContent(jsonNull, System.Text.Encoding.UTF8, "application/json");
+        var request1 = new CreateInventoryItemRequest(
+            InventoryItemType.ConsumableMaterial,
+            "Orchard 1 Item",
+            unitId,
+            productId,
+            null,
+            null);
+        var item1 = await CreateItemAsync(client1, orchard1Id, request1);
+        Assert.That(item1, Is.Not.Null);
 
-        var responseNull = await _client.PostAsync(
-            $"/api/orchards/{orchard.Id}/inventory-items/materials",
-            contentNull);
-
-        await AssertValidationErrorAsync(
-            responseNull,
-            "conversionFactor",
-            InventoryItemValidationCodes.ConversionFactorRequired);
+        var request2 = new CreateInventoryItemRequest(
+            InventoryItemType.ConsumableMaterial,
+            "Orchard 2 Item",
+            unitId,
+            productId,
+            null,
+            null);
+        var item2 = await CreateItemAsync(client2, orchard2Id, request2);
+        Assert.That(item2, Is.Not.Null);
     }
 
     [Test]
-    public async Task CreateLocalMaterial_WhenConversionFactorPassedAsString_ShouldRejectWith400()
+    public async Task SaveChanges_WhenUniqueMappingIsViolated_ReturnsProductAlreadyMapped()
     {
-        var (orchard, unit, token, _) = await SeedOrchardAndUnitAsync("VO-STRNUM-01", "UNIT-SN-01");
-        SetAuthorizationHeader(token);
-
-        var json = $"{{\"itemName\": \"String Number Material\", \"stockUnitId\": \"{unit.Id}\", \"conversionFactor\": \"1.5000\"}}";
-        var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
-
-        var response = await _client.PostAsync(
-            $"/api/orchards/{orchard.Id}/inventory-items/materials",
-            content);
-
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
-    }
-
-    [Test]
-    public async Task CreateLocalTool_WhenFactorOmitted_ShouldDefaultToOneAndSucceed()
-    {
-        var (orchard, unit, token, _) = await SeedOrchardAndUnitAsync("VO-TOOL-OMIT-01", "UNIT-TOM-01");
-        SetAuthorizationHeader(token);
-
-        var jsonToolOmitted = $"{{\"itemName\": \"Gardening Shovel\", \"stockUnitId\": \"{unit.Id}\"}}";
-        var contentToolOmitted = new StringContent(jsonToolOmitted, System.Text.Encoding.UTF8, "application/json");
-
-        var response = await _client.PostAsync(
-            $"/api/orchards/{orchard.Id}/inventory-items/tools",
-            contentToolOmitted);
-
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var dto = await response.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
-        Assert.Multiple(() =>
-        {
-            Assert.That(dto, Is.Not.Null);
-            Assert.That(dto!.ConversionFactor, Is.EqualTo(1.0m));
-        });
-    }
-
-    [Test]
-    public async Task CreateLocalMaterial_WhenTrailingZeros_ShouldPassValidation()
-    {
-        var (orchard, unit, token, _) = await SeedOrchardAndUnitAsync("VO-TRAIL-01", "UNIT-TR-01");
-        SetAuthorizationHeader(token);
-
-        var json = $"{{\"itemName\": \"Trailing Zero Material\", \"stockUnitId\": \"{unit.Id}\", \"conversionFactor\": 1.50000}}";
-        var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
-
-        var response = await _client.PostAsync(
-            $"/api/orchards/{orchard.Id}/inventory-items/materials",
-            content);
-
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var dto = await response.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
-        Assert.Multiple(() =>
-        {
-            Assert.That(dto, Is.Not.Null);
-            Assert.That(dto!.ConversionFactor, Is.EqualTo(1.5000m));
-        });
-    }
-
-    [Test]
-    public async Task GetById_WhenItemBelongsToDifferentOrchardOwnedBySameActor_ShouldReturn404WithItemNotFound()
-    {
-        var (orchardA, _, tokenA, _) = await SeedOrchardAndUnitAsync("VO-MIS-A", "UNIT-MA");
-        var (orchardB, unitB, tokenB, _) = await SeedOrchardAndUnitAsync("VO-MIS-B", "UNIT-MB");
-
-        SetAuthorizationHeader(tokenB);
-        var matRequest = new CreateLocalMaterialRequest("Material Orchard B", unitB.Id, 1.0m, null);
-        var createMatResponse = await _client.PostAsJsonAsync($"/api/orchards/{orchardB.Id}/inventory-items/materials", matRequest);
-        var createdMat = await createMatResponse.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
-
-        SetAuthorizationHeader(tokenA);
-        var mismatchResponse = await _client.GetAsync($"/api/orchards/{orchardA.Id}/inventory-items/{createdMat!.Id}");
-        await AssertProblemDetailsAsync(mismatchResponse, HttpStatusCode.NotFound, "InventoryItem.NotFound");
-    }
-
-    [Test]
-    public async Task GetById_WhenOrchardOwnedByAnotherUser_ShouldReturn404WithOrchardNotFound()
-    {
-        var (orchardA, unitA, tokenA, _) = await SeedOrchardAndUnitAsync("VO-DET-A", "UNIT-DA");
-        var (orchardB, _, _, _) = await SeedOrchardAndUnitAsync("VO-DET-B", "UNIT-DB");
-
-        SetAuthorizationHeader(tokenA);
-
-        var matRequest = new CreateLocalMaterialRequest("Material Orchard A", unitA.Id, 1.0m, null);
-        var createMatResponse = await _client.PostAsJsonAsync($"/api/orchards/{orchardA.Id}/inventory-items/materials", matRequest);
-        var createdMat = await createMatResponse.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
-
-        var foreignResponse = await _client.GetAsync($"/api/orchards/{orchardB.Id}/inventory-items/{createdMat!.Id}");
-        await AssertProblemDetailsAsync(foreignResponse, HttpStatusCode.NotFound, "MemberOrchard.NotFound");
-    }
-
-    [Test]
-    public async Task GetPaged_WhenOrchardOwnedByAnotherUser_ShouldReturn404WithOrchardNotFound()
-    {
-        var (_, _, tokenA, _) = await SeedOrchardAndUnitAsync("VO-LST-A", "UNIT-LA");
-        var (orchardB, _, _, _) = await SeedOrchardAndUnitAsync("VO-LST-B", "UNIT-LB");
-
-        SetAuthorizationHeader(tokenA);
-
-        var response = await _client.GetAsync($"/api/orchards/{orchardB.Id}/inventory-items");
-        await AssertProblemDetailsAsync(response, HttpStatusCode.NotFound, "MemberOrchard.NotFound");
-    }
-
-    [Test]
-    public async Task GetById_Success_ShouldReturnExpectedDto()
-    {
-        var (orchard, unit, token, _) = await SeedOrchardAndUnitAsync("VO-GETBYID-01", "UNIT-GBI-01");
-        SetAuthorizationHeader(token);
-
-        var matRequest = new CreateLocalMaterialRequest("Detail Test Material", unit.Id, 1.25m, "Pack 10kg");
-        var createResponse = await _client.PostAsJsonAsync($"/api/orchards/{orchard.Id}/inventory-items/materials", matRequest);
-        var createdItem = await createResponse.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
-
-        var response = await _client.GetAsync($"/api/orchards/{orchard.Id}/inventory-items/{createdItem!.Id}");
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-
-        var dto = await response.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
-        Assert.Multiple(() =>
-        {
-            Assert.That(dto, Is.Not.Null);
-            Assert.That(dto!.Id, Is.EqualTo(createdItem.Id));
-            Assert.That(dto.MemberOrchardId, Is.EqualTo(orchard.Id));
-            Assert.That(dto.ItemName, Is.EqualTo("Detail Test Material"));
-            Assert.That(dto.StockUnitCode, Is.EqualTo(unit.Code));
-            Assert.That(dto.ConversionFactor, Is.EqualTo(1.25m));
-            Assert.That(dto.PurchasePackage, Is.EqualTo("Pack 10kg"));
-            Assert.That(dto.RowVersion, Is.Not.Null.And.Not.Empty);
-        });
-    }
-
-    [Test]
-    public async Task GetPaged_ShouldFilterByStatusAndSearchTerm_AndEnforceStableOrderingWithPagination()
-    {
-        var (orchard, unit, token, _) = await SeedOrchardAndUnitAsync("VO-PAGED-01", "UNIT-PG-01");
-        SetAuthorizationHeader(token);
-
-        // Seed 4 items:
-        // Item 1: Name "Alpha Item", Material, Active
-        var item1Response = await _client.PostAsJsonAsync(
-            $"/api/orchards/{orchard.Id}/inventory-items/materials",
-            new CreateLocalMaterialRequest("Alpha Item", unit.Id, 1.0m, null));
-        var item1 = await item1Response.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
-
-        // Item 2: Name "Beta Tool", Tool, Active
-        var item2Response = await _client.PostAsJsonAsync(
-            $"/api/orchards/{orchard.Id}/inventory-items/tools",
-            new CreateLocalToolRequest("Beta Tool", unit.Id));
-        var item2 = await item2Response.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
-
-        // Item 3: Name "Beta Tool", Material, Active (same name to test secondary sort by Id ASC!)
-        var item3Response = await _client.PostAsJsonAsync(
-            $"/api/orchards/{orchard.Id}/inventory-items/materials",
-            new CreateLocalMaterialRequest("Beta Tool", unit.Id, 2.0m, null));
-        var item3 = await item3Response.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
-
-        // Item 4: Name "Gamma Retired", Tool, then retired in DB
-        var item4Response = await _client.PostAsJsonAsync(
-            $"/api/orchards/{orchard.Id}/inventory-items/tools",
-            new CreateLocalToolRequest("Gamma Retired", unit.Id));
-        var item4 = await item4Response.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
+        var (_, orchardId, _, _) = await SetupOwnerAsync();
+        var unitId = await SeedUnitAsync();
+        var productId = await CreateProductAsync(active: true);
 
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var dbItem4 = await db.InventoryItems.FirstAsync(x => x.Id == item4!.Id);
-            dbItem4.Retire();
-            await db.SaveChangesAsync();
+            var uow = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+
+            var created1 = InventoryItem.CreateConsumableMaterial(
+                orchardId, "Concurrent Item 1", unitId, conversionFactor: 1.0m, inputProductId: productId, purchasePackage: null);
+            var created2 = InventoryItem.CreateConsumableMaterial(
+                orchardId, "Concurrent Item 2", unitId, conversionFactor: 1.0m, inputProductId: productId, purchasePackage: null);
+
+            Assert.That(created1.IsSuccess, Is.True, "Test inventory item must be valid.");
+            Assert.That(created2.IsSuccess, Is.True, "Test inventory item must be valid.");
+
+            await db.InventoryItems.AddAsync(created1.Value);
+            await db.InventoryItems.AddAsync(created2.Value);
+
+            var result = await uow.SaveChangesAsync();
+            Assert.Multiple(() =>
+            {
+                Assert.That(result.IsFailure, Is.True);
+                Assert.That(result.Error.Code, Is.EqualTo("InventoryItem.ProductAlreadyMapped"));
+            });
         }
 
-        // Test status omitted -> returns all 4 items
-        var omittedStatusResponse = await _client.GetAsync($"/api/orchards/{orchard.Id}/inventory-items?pageNumber=1&pageSize=10");
-        Assert.That(omittedStatusResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var omittedList = await omittedStatusResponse.Content.ReadFromJsonAsync<PaginatedList<InventoryItemDto>>(JsonOptions);
-        Assert.Multiple(() =>
+        using (var verifyScope = _factory.Services.CreateScope())
         {
-            Assert.That(omittedList, Is.Not.Null);
-            Assert.That(omittedList!.Metadata.TotalCount, Is.EqualTo(4));
-        });
-
-        // Test status=Active -> returns 3 active items
-        var activeStatusResponse = await _client.GetAsync($"/api/orchards/{orchard.Id}/inventory-items?status=Active");
-        Assert.That(activeStatusResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var activeList = await activeStatusResponse.Content.ReadFromJsonAsync<PaginatedList<InventoryItemDto>>(JsonOptions);
-        Assert.Multiple(() =>
-        {
-            Assert.That(activeList, Is.Not.Null);
-            Assert.That(activeList!.Metadata.TotalCount, Is.EqualTo(3));
-            Assert.That(activeList.Items.All(x => x.Status == InventoryItemStatus.Active), Is.True);
-        });
-
-        // Test status=Retired -> returns 1 retired item
-        var retiredStatusResponse = await _client.GetAsync($"/api/orchards/{orchard.Id}/inventory-items?status=Retired");
-        Assert.That(retiredStatusResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var retiredList = await retiredStatusResponse.Content.ReadFromJsonAsync<PaginatedList<InventoryItemDto>>(JsonOptions);
-        Assert.Multiple(() =>
-        {
-            Assert.That(retiredList, Is.Not.Null);
-            Assert.That(retiredList!.Metadata.TotalCount, Is.EqualTo(1));
-            Assert.That(retiredList.Items[0].Id, Is.EqualTo(item4!.Id));
-        });
-
-        // Test searchTerm="Beta" -> returns the 2 Beta Tool items
-        var searchResponse = await _client.GetAsync($"/api/orchards/{orchard.Id}/inventory-items?searchTerm=Beta");
-        Assert.That(searchResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var searchList = await searchResponse.Content.ReadFromJsonAsync<PaginatedList<InventoryItemDto>>(JsonOptions);
-        Assert.Multiple(() =>
-        {
-            Assert.That(searchList, Is.Not.Null);
-            Assert.That(searchList!.Metadata.TotalCount, Is.EqualTo(2));
-            Assert.That(searchList.Items.All(x => x.ItemName == "Beta Tool"), Is.True);
-        });
-
-        // Test itemType=ConsumableMaterial -> returns 2 material items (item1 and item3)
-        var materialFilterResponse = await _client.GetAsync($"/api/orchards/{orchard.Id}/inventory-items?itemType=ConsumableMaterial");
-        Assert.That(materialFilterResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var materialList = await materialFilterResponse.Content.ReadFromJsonAsync<PaginatedList<InventoryItemDto>>(JsonOptions);
-        Assert.Multiple(() =>
-        {
-            Assert.That(materialList, Is.Not.Null);
-            Assert.That(materialList!.Metadata.TotalCount, Is.EqualTo(2));
-            Assert.That(materialList.Items.All(x => x.ItemType == InventoryItemType.ConsumableMaterial), Is.True);
-            Assert.That(materialList.Items.Select(x => x.Id), Does.Contain(item1!.Id));
-            Assert.That(materialList.Items.Select(x => x.Id), Does.Contain(item3!.Id));
-            Assert.That(materialList.Items.Select(x => x.Id), Does.Not.Contain(item2!.Id));
-            Assert.That(materialList.Items.Select(x => x.Id), Does.Not.Contain(item4!.Id));
-        });
-
-        // Test itemType=ReusableTool -> returns 2 tool items (item2 and item4)
-        var toolFilterResponse = await _client.GetAsync($"/api/orchards/{orchard.Id}/inventory-items?itemType=ReusableTool");
-        Assert.That(toolFilterResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var toolList = await toolFilterResponse.Content.ReadFromJsonAsync<PaginatedList<InventoryItemDto>>(JsonOptions);
-        Assert.Multiple(() =>
-        {
-            Assert.That(toolList, Is.Not.Null);
-            Assert.That(toolList!.Metadata.TotalCount, Is.EqualTo(2));
-            Assert.That(toolList.Items.All(x => x.ItemType == InventoryItemType.ReusableTool), Is.True);
-            Assert.That(toolList.Items.Select(x => x.Id), Does.Contain(item2!.Id));
-            Assert.That(toolList.Items.Select(x => x.Id), Does.Contain(item4!.Id));
-            Assert.That(toolList.Items.Select(x => x.Id), Does.Not.Contain(item1!.Id));
-            Assert.That(toolList.Items.Select(x => x.Id), Does.Not.Contain(item3!.Id));
-        });
-
-        // Test pagination traversal and stable ordering:
-        // Expected order:
-        // 1. "Alpha Item" (item1)
-        // 2. "Beta Tool" with smaller SqlGuid (SQL Server uniqueidentifier byte order)
-        // 3. "Beta Tool" with larger SqlGuid
-        // 4. "Gamma Retired" (item4)
-        var sqlGuidCompare = new SqlGuid(item2!.Id).CompareTo(new SqlGuid(item3!.Id));
-        var betaFirst = sqlGuidCompare < 0 ? item2 : item3;
-        var betaSecond = sqlGuidCompare < 0 ? item3 : item2;
-
-        // Page 1 of size 2
-        var page1Response = await _client.GetAsync($"/api/orchards/{orchard.Id}/inventory-items?pageNumber=1&pageSize=2");
-        Assert.That(page1Response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var page1 = await page1Response.Content.ReadFromJsonAsync<PaginatedList<InventoryItemDto>>(JsonOptions);
-        Assert.Multiple(() =>
-        {
-            Assert.That(page1, Is.Not.Null);
-            Assert.That(page1!.Metadata.PageNumber, Is.EqualTo(1));
-            Assert.That(page1.Metadata.PageSize, Is.EqualTo(2));
-            Assert.That(page1.Metadata.TotalCount, Is.EqualTo(4));
-            Assert.That(page1.Metadata.TotalPages, Is.EqualTo(2));
-            Assert.That(page1.Metadata.HasNextPage, Is.True);
-            Assert.That(page1.Metadata.HasPreviousPage, Is.False);
-            Assert.That(page1.Items, Has.Count.EqualTo(2));
-            Assert.That(page1.Items[0].Id, Is.EqualTo(item1!.Id));
-            Assert.That(page1.Items[1].Id, Is.EqualTo(betaFirst.Id));
-        });
-
-        // Page 2 of size 2
-        var page2Response = await _client.GetAsync($"/api/orchards/{orchard.Id}/inventory-items?pageNumber=2&pageSize=2");
-        Assert.That(page2Response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var page2 = await page2Response.Content.ReadFromJsonAsync<PaginatedList<InventoryItemDto>>(JsonOptions);
-        Assert.Multiple(() =>
-        {
-            Assert.That(page2, Is.Not.Null);
-            Assert.That(page2!.Metadata.PageNumber, Is.EqualTo(2));
-            Assert.That(page2.Metadata.PageSize, Is.EqualTo(2));
-            Assert.That(page2.Metadata.TotalCount, Is.EqualTo(4));
-            Assert.That(page2.Metadata.TotalPages, Is.EqualTo(2));
-            Assert.That(page2.Metadata.HasNextPage, Is.False);
-            Assert.That(page2.Metadata.HasPreviousPage, Is.True);
-            Assert.That(page2.Items, Has.Count.EqualTo(2));
-            Assert.That(page2.Items[0].Id, Is.EqualTo(betaSecond.Id));
-            Assert.That(page2.Items[1].Id, Is.EqualTo(item4!.Id));
-        });
-    }
-
-    [TestCase("pageNumber=0&pageSize=10")]
-    [TestCase("pageNumber=1&pageSize=0")]
-    [TestCase("pageNumber=1&pageSize=101")]
-    [TestCase("itemType=InvalidType")]
-    [TestCase("status=InvalidStatus")]
-    [TestCase("pageNumber=99999999999999999999")]
-    [TestCase("pageNumber=2147483647&pageSize=100")]
-    public async Task GetPaged_WhenParametersInvalid_ShouldReturn400ProblemDetails(string query)
-    {
-        var (orchard, _, token, _) = await SeedOrchardAndUnitAsync($"VO-ERR-{Guid.NewGuid():N}"[..12], $"UN-{Guid.NewGuid():N}"[..8]);
-        SetAuthorizationHeader(token);
-
-        var response = await _client.GetAsync($"/api/orchards/{orchard.Id}/inventory-items?{query}");
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            var verifyDb = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var exists = await verifyDb.InventoryItems.AnyAsync(i => i.MemberOrchardId == orchardId);
+            Assert.That(exists, Is.False);
+        }
     }
 
     [Test]
-    public async Task GetPaged_WhenPageOffsetOverflowsValid32BitInt_ShouldReturn400WithPageNumberOutOfRange()
+    public async Task Update_WhenValid_ChangesFieldsAndRejectsStaleVersion()
     {
-        var (orchard, _, token, _) = await SeedOrchardAndUnitAsync("VO-OFST-01", "UNIT-OF-01");
-        SetAuthorizationHeader(token);
+        var (client, orchardId, _, _) = await SetupOwnerAsync();
+        var unit1Id = await SeedUnitAsync();
+        var unit2Id = await SeedUnitAsync();
 
-        var response = await _client.GetAsync($"/api/orchards/{orchard.Id}/inventory-items?pageNumber={int.MaxValue}&pageSize=100");
-        await AssertValidationErrorAsync(
-            response,
-            "pageNumber",
-            InventoryItemValidationCodes.PageNumberOutOfRange);
+        var created = await CreateItemAsync(client, orchardId, new CreateInventoryItemRequest(
+            InventoryItemType.ConsumableMaterial,
+            "Initial Name",
+            unit1Id,
+            null,
+            "Pkg 1",
+            10m));
+
+        var updateReq = new UpdateInventoryItemRequest(
+            "Updated Name",
+            unit2Id,
+            null,
+            "Pkg 2",
+            20m,
+            created.RowVersion);
+
+        using var updateResponse = await client.PutAsJsonAsync(
+            $"/api/orchards/{orchardId}/inventory-items/{created.Id}", updateReq);
+        Assert.That(updateResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+
+        using var getResponse = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{created.Id}");
+        var updated = await getResponse.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
+        Assert.That(updated, Is.Not.Null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(updated!.ItemName, Is.EqualTo("Updated Name"));
+            Assert.That(updated.StockUnitId, Is.EqualTo(unit2Id));
+            Assert.That(updated.PurchasePackage, Is.EqualTo("Pkg 2"));
+            Assert.That(updated.ConversionFactor, Is.EqualTo(20m));
+            Assert.That(updated.RowVersion, Is.Not.EqualTo(created.RowVersion));
+        });
+
+        var staleReq = updateReq with { ItemName = "Stale Update" };
+        using var staleResponse = await client.PutAsJsonAsync(
+            $"/api/orchards/{orchardId}/inventory-items/{created.Id}", staleReq);
+        await AssertProblemAsync(staleResponse, HttpStatusCode.Conflict, "Common.ConcurrencyConflict");
+    }
+
+    [Test]
+    public async Task Update_ChangeUnitAfterMovement_Returns409UnitCannotBeChanged()
+    {
+        var (client, orchardId, _, _) = await SetupOwnerAsync();
+        var unit1Id = await SeedUnitAsync();
+        var unit2Id = await SeedUnitAsync();
+
+        var item = await CreateItemAsync(client, orchardId, new CreateInventoryItemRequest(
+            InventoryItemType.ConsumableMaterial,
+            "Material With Movement",
+            unit1Id,
+            null,
+            null,
+            null));
+
+        await SeedMovementAsync(item.Id);
+
+        using var get1 = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{item.Id}");
+        var latest1 = await get1.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
+        Assert.That(latest1, Is.Not.Null);
+
+        var changeUnitReq = new UpdateInventoryItemRequest(
+            latest1!.ItemName,
+            unit2Id,
+            null,
+            latest1.PurchasePackage,
+            latest1.ConversionFactor,
+            latest1.RowVersion);
+
+        using var changeUnitResponse = await client.PutAsJsonAsync(
+            $"/api/orchards/{orchardId}/inventory-items/{item.Id}", changeUnitReq);
+        await AssertProblemAsync(changeUnitResponse, HttpStatusCode.Conflict, "InventoryItem.UnitCannotBeChanged");
+
+        using var get2 = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{item.Id}");
+        var latest2 = await get2.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
+        Assert.That(latest2, Is.Not.Null);
+
+        var changeNameReq = new UpdateInventoryItemRequest(
+            "New Name Same Unit",
+            unit1Id,
+            null,
+            latest2!.PurchasePackage,
+            latest2.ConversionFactor,
+            latest2.RowVersion);
+
+        using var changeNameResponse = await client.PutAsJsonAsync(
+            $"/api/orchards/{orchardId}/inventory-items/{item.Id}", changeNameReq);
+        Assert.That(changeNameResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+    }
+
+    [Test]
+    public async Task Update_KeepMappingToProductThatBecameInactive_Returns200()
+    {
+        var (client, orchardId, _, _) = await SetupOwnerAsync();
+        var unitId = await SeedUnitAsync();
+        var productId = await CreateProductAsync(active: true);
+
+        var item = await CreateItemAsync(client, orchardId, new CreateInventoryItemRequest(
+            InventoryItemType.ConsumableMaterial,
+            "Item Mapped",
+            unitId,
+            productId,
+            null,
+            null));
+
+        var adminToken = await _client.GetAdminTokenAsync(_factory);
+        using var adminClient = _factory.CreateClient();
+        adminClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
+
+        using var getProd = await adminClient.GetAsync($"/api/input-products/{productId}");
+        var prodDetail = await getProd.Content.ReadFromJsonAsync<InputProductDto>(JsonOptions);
+        using var statusResp = await adminClient.PutAsJsonAsync(
+            $"/api/input-products/{productId}/status",
+            new UpdateInputProductStatusRequest(false, prodDetail!.RowVersion));
+        Assert.That(statusResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+
+        using var getItem = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{item.Id}");
+        var freshItem = await getItem.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
+
+        var updateReq = new UpdateInventoryItemRequest(
+            "Renamed Item Kept Inactive Product",
+            unitId,
+            productId,
+            null,
+            1m,
+            freshItem!.RowVersion);
+
+        using var updateResp = await client.PutAsJsonAsync(
+            $"/api/orchards/{orchardId}/inventory-items/{item.Id}", updateReq);
+        Assert.That(updateResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+    }
+
+    [Test]
+    public async Task Update_ChangeMappingToInactiveProduct_Returns409InputProductInactive()
+    {
+        var (client, orchardId, _, _) = await SetupOwnerAsync();
+        var unitId = await SeedUnitAsync();
+        var inactiveProductId = await CreateProductAsync(active: false);
+
+        var item = await CreateItemAsync(client, orchardId, new CreateInventoryItemRequest(
+            InventoryItemType.ConsumableMaterial,
+            "Item Local",
+            unitId,
+            null,
+            null,
+            null));
+
+        var updateReq = new UpdateInventoryItemRequest(
+            "Try Map Inactive Product",
+            unitId,
+            inactiveProductId,
+            null,
+            1m,
+            item.RowVersion);
+
+        using var updateResp = await client.PutAsJsonAsync(
+            $"/api/orchards/{orchardId}/inventory-items/{item.Id}", updateReq);
+        await AssertProblemAsync(updateResp, HttpStatusCode.Conflict, "InventoryItem.InputProductInactive");
+    }
+
+    [Test]
+    public async Task Status_RetireThenUpdateThenReactivate()
+    {
+        var (client, orchardId, _, _) = await SetupOwnerAsync();
+        var unitId = await SeedUnitAsync();
+
+        var item = await CreateItemAsync(client, orchardId, new CreateInventoryItemRequest(
+            InventoryItemType.ConsumableMaterial,
+            "Lifecycle Item",
+            unitId,
+            null,
+            null,
+            null));
+
+        // 1. Retire -> 200
+        using var retireResp = await client.PutAsJsonAsync(
+            $"/api/orchards/{orchardId}/inventory-items/{item.Id}/status",
+            new UpdateInventoryItemStatusRequest(false, item.RowVersion));
+        Assert.That(retireResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+
+        using var get1 = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{item.Id}");
+        var detail1 = await get1.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
+        Assert.That(detail1!.Status, Is.EqualTo(InventoryItemStatus.Retired));
+
+        // 2. PUT update on retired item -> 409 ItemRetired
+        var updateReq = new UpdateInventoryItemRequest(
+            "Try Update Retired", unitId, null, null, 1m, detail1.RowVersion);
+        using var updateResp = await client.PutAsJsonAsync(
+            $"/api/orchards/{orchardId}/inventory-items/{item.Id}", updateReq);
+        await AssertProblemAsync(updateResp, HttpStatusCode.Conflict, "InventoryItem.ItemRetired");
+
+        // 3. Retire again -> 409 AlreadyRetired
+        using var retireAgainResp = await client.PutAsJsonAsync(
+            $"/api/orchards/{orchardId}/inventory-items/{item.Id}/status",
+            new UpdateInventoryItemStatusRequest(false, detail1.RowVersion));
+        await AssertProblemAsync(retireAgainResp, HttpStatusCode.Conflict, "InventoryItem.AlreadyRetired");
+
+        // 4. Reactivate -> 200
+        using var reactivateResp = await client.PutAsJsonAsync(
+            $"/api/orchards/{orchardId}/inventory-items/{item.Id}/status",
+            new UpdateInventoryItemStatusRequest(true, detail1.RowVersion));
+        Assert.That(reactivateResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+
+        using var get2 = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{item.Id}");
+        var detail2 = await get2.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
+        Assert.That(detail2!.Status, Is.EqualTo(InventoryItemStatus.Active));
+
+        // 5. Reactivate again -> 409 AlreadyActive
+        using var reactivateAgainResp = await client.PutAsJsonAsync(
+            $"/api/orchards/{orchardId}/inventory-items/{item.Id}/status",
+            new UpdateInventoryItemStatusRequest(true, detail2.RowVersion));
+        await AssertProblemAsync(reactivateAgainResp, HttpStatusCode.Conflict, "InventoryItem.AlreadyActive");
+    }
+
+    [Test]
+    public async Task List_FiltersByTypeStatusAndSearchWithPagination()
+    {
+        var (client, orchardId, _, _) = await SetupOwnerAsync();
+        var unitId = await SeedUnitAsync();
+        var tag = $"Tag_{Guid.NewGuid():N}"[..8];
+
+        var name1 = $"A_{tag}_mat1";
+        var name2 = $"B_{tag}_mat2";
+        var name3 = $"C_{tag}_tool";
+        var name4 = $"D_other_{Guid.NewGuid():N}"[..20];
+
+        var item1 = await CreateItemAsync(client, orchardId, new CreateInventoryItemRequest(
+            InventoryItemType.ConsumableMaterial, name1, unitId, null, null, null));
+        var item2 = await CreateItemAsync(client, orchardId, new CreateInventoryItemRequest(
+            InventoryItemType.ConsumableMaterial, name2, unitId, null, null, null));
+        var item3 = await CreateItemAsync(client, orchardId, new CreateInventoryItemRequest(
+            InventoryItemType.ReusableTool, name3, unitId, null, null, null));
+        var item4 = await CreateItemAsync(client, orchardId, new CreateInventoryItemRequest(
+            InventoryItemType.ConsumableMaterial, name4, unitId, null, null, null));
+
+        using var retireResp = await client.PutAsJsonAsync(
+            $"/api/orchards/{orchardId}/inventory-items/{item2.Id}/status",
+            new UpdateInventoryItemStatusRequest(false, item2.RowVersion));
+        Assert.That(retireResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+
+        var route = $"/api/orchards/{orchardId}/inventory-items";
+
+        // Without searchTerm -> 4 items
+        using var allResp = await client.GetAsync(route);
+        Assert.That(allResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var allList = await allResp.Content.ReadFromJsonAsync<PaginatedList<InventoryItemDto>>(JsonOptions);
+        Assert.That(allList, Is.Not.Null);
+        Assert.That(allList!.Metadata.TotalCount, Is.EqualTo(4));
+
+        // Filter itemType=ReusableTool
+        using var toolResp = await client.GetAsync($"{route}?itemType=ReusableTool&searchTerm={tag}");
+        Assert.That(toolResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var toolList = await toolResp.Content.ReadFromJsonAsync<PaginatedList<InventoryItemDto>>(JsonOptions);
+        Assert.That(toolList, Is.Not.Null);
+        Assert.That(toolList!.Items, Has.Count.EqualTo(1));
+        Assert.That(toolList.Items[0].Id, Is.EqualTo(item3.Id));
+
+        // Filter status=Retired
+        using var retiredResp = await client.GetAsync($"{route}?status=Retired&searchTerm={tag}");
+        Assert.That(retiredResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var retiredList = await retiredResp.Content.ReadFromJsonAsync<PaginatedList<InventoryItemDto>>(JsonOptions);
+        Assert.That(retiredList, Is.Not.Null);
+        Assert.That(retiredList!.Items, Has.Count.EqualTo(1));
+        Assert.That(retiredList.Items[0].Id, Is.EqualTo(item2.Id));
+
+        // SearchTerm -> 3 items, ordered by ItemName
+        using var searchResp = await client.GetAsync($"{route}?searchTerm={tag}");
+        Assert.That(searchResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var searchList = await searchResp.Content.ReadFromJsonAsync<PaginatedList<InventoryItemDto>>(JsonOptions);
+        Assert.That(searchList, Is.Not.Null);
+        Assert.That(searchList!.Items, Has.Count.EqualTo(3));
+        Assert.That(searchList.Metadata.TotalCount, Is.EqualTo(3));
+        Assert.That(searchList.Items.Select(x => x.Id), Does.Not.Contain(item4.Id));
+        var names = searchList.Items.Select(x => x.ItemName).ToArray();
+        Assert.That(names, Is.EqualTo(names.OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToArray()));
+
+        // Pagination: pageSize=2
+        using var pageResp = await client.GetAsync($"{route}?searchTerm={tag}&pageSize=2&pageNumber=1");
+        Assert.That(pageResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var pagedList = await pageResp.Content.ReadFromJsonAsync<PaginatedList<InventoryItemDto>>(JsonOptions);
+        Assert.That(pagedList, Is.Not.Null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(pagedList!.Items, Has.Count.EqualTo(2));
+            Assert.That(pagedList.Metadata.TotalCount, Is.EqualTo(3));
+            Assert.That(pagedList.Metadata.HasNextPage, Is.True);
+        });
+    }
+
+    [Test]
+    public async Task OtherOwner_Gets404OnEveryEndpoint()
+    {
+        var (clientA, orchardAId, _, _) = await SetupOwnerAsync();
+        var (clientB, orchardBId, _, _) = await SetupOwnerAsync();
+        var unitId = await SeedUnitAsync();
+
+        var itemA = await CreateItemAsync(clientA, orchardAId, new CreateInventoryItemRequest(
+            InventoryItemType.ConsumableMaterial, "Owner A Item", unitId, null, null, null));
+
+        // 1. GET list on Orchard A via Client B
+        using var getList = await clientB.GetAsync($"/api/orchards/{orchardAId}/inventory-items");
+        await AssertProblemAsync(getList, HttpStatusCode.NotFound, "MemberOrchard.NotFound");
+
+        // 2. GET detail on Orchard A via Client B
+        using var getDetail = await clientB.GetAsync($"/api/orchards/{orchardAId}/inventory-items/{itemA.Id}");
+        await AssertProblemAsync(getDetail, HttpStatusCode.NotFound, "MemberOrchard.NotFound");
+
+        // 3. POST on Orchard A via Client B
+        using var postResp = await clientB.PostAsJsonAsync($"/api/orchards/{orchardAId}/inventory-items",
+            new CreateInventoryItemRequest(InventoryItemType.ConsumableMaterial, "B Item", unitId, null, null, null));
+        await AssertProblemAsync(postResp, HttpStatusCode.NotFound, "MemberOrchard.NotFound");
+
+        // 4. PUT on Orchard A via Client B
+        using var putResp = await clientB.PutAsJsonAsync($"/api/orchards/{orchardAId}/inventory-items/{itemA.Id}",
+            new UpdateInventoryItemRequest("Hacked", unitId, null, null, 1m, itemA.RowVersion));
+        await AssertProblemAsync(putResp, HttpStatusCode.NotFound, "MemberOrchard.NotFound");
+
+        // 5. PUT status on Orchard A via Client B
+        using var statusResp = await clientB.PutAsJsonAsync($"/api/orchards/{orchardAId}/inventory-items/{itemA.Id}/status",
+            new UpdateInventoryItemStatusRequest(false, itemA.RowVersion));
+        await AssertProblemAsync(statusResp, HttpStatusCode.NotFound, "MemberOrchard.NotFound");
+
+        // 6. GET item of A through Orchard of B -> 404 InventoryItem.NotFound
+        using var getCross = await clientB.GetAsync($"/api/orchards/{orchardBId}/inventory-items/{itemA.Id}");
+        await AssertProblemAsync(getCross, HttpStatusCode.NotFound, "InventoryItem.NotFound");
+
+        // Verify A's item is unchanged
+        using var getA = await clientA.GetAsync($"/api/orchards/{orchardAId}/inventory-items/{itemA.Id}");
+        var freshA = await getA.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
+        Assert.That(freshA!.ItemName, Is.EqualTo("Owner A Item"));
+        Assert.That(freshA.Status, Is.EqualTo(InventoryItemStatus.Active));
+    }
+
+    [Test]
+    public async Task CooperativeRepresentative_Gets403()
+    {
+        var (_, orchardId, _, _) = await SetupOwnerAsync();
+        var adminToken = await _client.GetAdminTokenAsync(_factory);
+        using var adminClient = _factory.CreateClient();
+        adminClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
+
+        using var response = await adminClient.GetAsync($"/api/orchards/{orchardId}/inventory-items");
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+    }
+
+    [Test]
+    public async Task Anonymous_Gets401()
+    {
+        var (_, orchardId, _, _) = await SetupOwnerAsync();
+        using var anonClient = _factory.CreateClient();
+
+        using var getResp = await anonClient.GetAsync($"/api/orchards/{orchardId}/inventory-items");
+        Assert.That(getResp.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+
+        using var postResp = await anonClient.PostAsJsonAsync(
+            $"/api/orchards/{orchardId}/inventory-items",
+            new CreateInventoryItemRequest(InventoryItemType.ConsumableMaterial, "Anon Item", Guid.NewGuid(), null, null, null));
+        Assert.That(postResp.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+    }
+
+    [Test]
+    public async Task InvalidInput_ReturnsStableFieldCodes()
+    {
+        var (client, orchardId, _, _) = await SetupOwnerAsync();
+        var unitId = await SeedUnitAsync();
+
+        // Missing itemType and empty name
+        using var resp1 = await client.PostAsJsonAsync(
+            $"/api/orchards/{orchardId}/inventory-items",
+            new { itemName = "", stockUnitId = unitId });
+        await AssertProblemAsync(resp1, HttpStatusCode.BadRequest, "Common.ValidationFailed");
+
+        using var doc1 = JsonDocument.Parse(await resp1.Content.ReadAsStringAsync());
+        var codes = doc1.RootElement.GetProperty("validationErrors").EnumerateArray()
+            .Select(e => e.GetProperty("code").GetString()).ToArray();
+        Assert.That(codes, Does.Contain("InventoryItem.ItemType.Required"));
+        Assert.That(codes, Does.Contain("InventoryItem.ItemName.Required"));
+
+        // Invalid itemType string
+        using var resp2 = await client.PostAsJsonAsync(
+            $"/api/orchards/{orchardId}/inventory-items",
+            new { itemType = "Machine", itemName = "Valid Name", stockUnitId = unitId });
+        await AssertProblemAsync(resp2, HttpStatusCode.BadRequest, "Common.ValidationFailed");
+    }
+
+    [TestCase("create")]
+    [TestCase("update")]
+    [TestCase("status")]
+    public async Task Writes_WhenHistoryFails_RollBackEntity(string action)
+    {
+        var (client, orchardId, _, token) = await SetupOwnerAsync();
+        var unitId = await SeedUnitAsync();
+        var original = await CreateItemAsync(client, orchardId, new CreateInventoryItemRequest(
+            InventoryItemType.ConsumableMaterial, "Rollback Item", unitId, null, null, null));
+
+        using var factory = _factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+            services.Replace(ServiceDescriptor.Scoped<IChangeHistoryRepository, InvalidHistoryRepository>())));
+        using var testClient = factory.CreateClient();
+        testClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        var newName = $"New_Item_{Guid.NewGuid():N}";
+        using var response = action switch
+        {
+            "create" => await testClient.PostAsJsonAsync(
+                $"/api/orchards/{orchardId}/inventory-items",
+                new CreateInventoryItemRequest(InventoryItemType.ConsumableMaterial, newName, unitId, null, null, null)),
+            "update" => await testClient.PutAsJsonAsync(
+                $"/api/orchards/{orchardId}/inventory-items/{original.Id}",
+                new UpdateInventoryItemRequest("Updated But Failed", unitId, null, null, 1m, original.RowVersion)),
+            "status" => await testClient.PutAsJsonAsync(
+                $"/api/orchards/{orchardId}/inventory-items/{original.Id}/status",
+                new UpdateInventoryItemStatusRequest(false, original.RowVersion)),
+            _ => throw new ArgumentOutOfRangeException(nameof(action))
+        };
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.InternalServerError));
+
+        // Verify original item unchanged
+        using var getResponse = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{original.Id}");
+        var unchanged = await getResponse.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
+        Assert.That(unchanged, Is.Not.Null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(unchanged!.ItemName, Is.EqualTo("Rollback Item"));
+            Assert.That(unchanged.Status, Is.EqualTo(InventoryItemStatus.Active));
+            Assert.That(unchanged.RowVersion, Is.EqualTo(original.RowVersion));
+        });
+
+        // Verify no newly created item in DB
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.That(await db.InventoryItems.AnyAsync(i => i.MemberOrchardId == orchardId && i.ItemName == newName), Is.False);
+    }
+
+    [Test]
+    public async Task Get_MaterialWithStockAndReservation_ReturnsOnHandMinusReservedAsAvailable()
+    {
+        var (client, orchardId, _, _) = await SetupOwnerAsync();
+        var unitId = await SeedUnitAsync();
+        var itemName = $"Avail_{Guid.NewGuid():N}"[..20];
+        var request = new CreateInventoryItemRequest(
+            InventoryItemType.ConsumableMaterial,
+            itemName,
+            unitId,
+            null,
+            null,
+            null);
+        var item = await CreateItemAsync(client, orchardId, request);
+
+        await SeedStockAsync(item.Id, i =>
+        {
+            var r = i.RecordStockReceipt(10m, 50000m, new DateTimeOffset(2026, 11, 6, 1, 0, 0, TimeSpan.Zero));
+            return r.IsFailure ? r : i.ReserveMaterial(3m);
+        });
+
+        using var getResponse = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{item.Id}");
+        Assert.That(getResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var detail = await getResponse.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
+        Assert.That(detail, Is.Not.Null);
+
+        using var listResponse = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items?searchTerm={Uri.EscapeDataString(itemName)}");
+        Assert.That(listResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var list = await listResponse.Content.ReadFromJsonAsync<PaginatedList<InventoryItemDto>>(JsonOptions);
+        Assert.That(list, Is.Not.Null);
+        Assert.That(list!.Items, Has.Count.EqualTo(1));
+        var listItem = list.Items[0];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(detail!.OnHandQuantity, Is.EqualTo(10m));
+            Assert.That(detail.ReservedQuantity, Is.EqualTo(3m));
+            Assert.That(detail.AvailableQuantity, Is.EqualTo(7m));
+
+            Assert.That(listItem.OnHandQuantity, Is.EqualTo(10m));
+            Assert.That(listItem.ReservedQuantity, Is.EqualTo(3m));
+            Assert.That(listItem.AvailableQuantity, Is.EqualTo(7m));
+        });
+    }
+
+    [Test]
+    public async Task Get_MaterialReservedAboveOnHand_ReturnsNegativeAvailable()
+    {
+        var (client, orchardId, _, _) = await SetupOwnerAsync();
+        var unitId = await SeedUnitAsync();
+        var itemName = $"Avail_{Guid.NewGuid():N}"[..20];
+        var request = new CreateInventoryItemRequest(
+            InventoryItemType.ConsumableMaterial,
+            itemName,
+            unitId,
+            null,
+            null,
+            null);
+        var item = await CreateItemAsync(client, orchardId, request);
+
+        await SeedStockAsync(item.Id, i =>
+        {
+            var r = i.RecordStockReceipt(2m, 50000m, new DateTimeOffset(2026, 11, 6, 1, 0, 0, TimeSpan.Zero));
+            return r.IsFailure ? r : i.ReserveMaterial(5m);
+        });
+
+        using var getResponse = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{item.Id}");
+        Assert.That(getResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var detail = await getResponse.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
+        Assert.That(detail, Is.Not.Null);
+
+        using var listResponse = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items?searchTerm={Uri.EscapeDataString(itemName)}");
+        Assert.That(listResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var list = await listResponse.Content.ReadFromJsonAsync<PaginatedList<InventoryItemDto>>(JsonOptions);
+        Assert.That(list, Is.Not.Null);
+        Assert.That(list!.Items, Has.Count.EqualTo(1));
+        var listItem = list.Items[0];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(detail!.OnHandQuantity, Is.EqualTo(2m));
+            Assert.That(detail.ReservedQuantity, Is.EqualTo(5m));
+            Assert.That(detail.AvailableQuantity, Is.EqualTo(-3m));
+
+            Assert.That(listItem.OnHandQuantity, Is.EqualTo(2m));
+            Assert.That(listItem.ReservedQuantity, Is.EqualTo(5m));
+            Assert.That(listItem.AvailableQuantity, Is.EqualTo(-3m));
+        });
+    }
+
+    [Test]
+    public async Task Get_Tool_KeepsToolAvailablePool()
+    {
+        var (client, orchardId, _, _) = await SetupOwnerAsync();
+        var unitId = await SeedUnitAsync();
+        var itemName = $"Avail_{Guid.NewGuid():N}"[..20];
+        var request = new CreateInventoryItemRequest(
+            InventoryItemType.ReusableTool,
+            itemName,
+            unitId,
+            null,
+            null,
+            null);
+        var item = await CreateItemAsync(client, orchardId, request);
+
+        await SeedStockAsync(item.Id, i => i.RecordToolPurchase(4, 1000m, new DateTimeOffset(2026, 11, 6, 1, 0, 0, TimeSpan.Zero)));
+
+        using var getResponse = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items/{item.Id}");
+        Assert.That(getResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var detail = await getResponse.Content.ReadFromJsonAsync<InventoryItemDto>(JsonOptions);
+        Assert.That(detail, Is.Not.Null);
+
+        using var listResponse = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items?searchTerm={Uri.EscapeDataString(itemName)}");
+        Assert.That(listResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var list = await listResponse.Content.ReadFromJsonAsync<PaginatedList<InventoryItemDto>>(JsonOptions);
+        Assert.That(list, Is.Not.Null);
+        Assert.That(list!.Items, Has.Count.EqualTo(1));
+        var listItem = list.Items[0];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(detail!.OnHandQuantity, Is.EqualTo(0m));
+            Assert.That(detail.AvailableQuantity, Is.EqualTo(4m));
+
+            Assert.That(listItem.OnHandQuantity, Is.EqualTo(0m));
+            Assert.That(listItem.AvailableQuantity, Is.EqualTo(4m));
+        });
+    }
+
+    private sealed class InvalidHistoryRepository(ApplicationDbContext context) : IChangeHistoryRepository
+    {
+        public async Task AddAsync(ChangeHistory history, CancellationToken ct = default)
+        {
+            var invalid = ChangeHistory.Create(
+                history.EntityType,
+                history.EntityId,
+                history.Action,
+                history.ChangedFields,
+                history.OldValues,
+                history.NewValues,
+                history.Reason,
+                Guid.NewGuid(),
+                history.ActorType,
+                history.ChangedAt);
+            await context.ChangeHistories.AddAsync(invalid, ct);
+        }
+
+        public async Task AddRangeAsync(IEnumerable<ChangeHistory> histories, CancellationToken ct = default)
+        {
+            foreach (var history in histories)
+            {
+                await AddAsync(history, ct);
+            }
+        }
     }
 }

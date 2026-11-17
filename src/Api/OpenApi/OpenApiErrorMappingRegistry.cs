@@ -25,40 +25,6 @@ public sealed partial class OpenApiErrorMappingRegistry
     private void RegisterAll()
     {
         RegisterInputCoordination();
-        ForAction<InputProductsController>(
-            nameof(InputProductsController.GetPagedAsync),
-            expectedOperationId: "InputProducts_GetPaged",
-            configure: mapping =>
-            {
-                mapping.ApplyProfile("common-model-binding-query");
-                mapping.ApplyProfile("common-validation-behaviour");
-                mapping.ApplyProfile("common-auth-challenge");
-                mapping.ApplyProfile("common-authz-forbid");
-                mapping.AddOperationErrors(
-                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
-                    CommonValidationCodes.PageNumberOutOfRange,
-                    CommonValidationCodes.PageSizeOutOfRange,
-                    CommonValidationCodes.SearchTermTooLong,
-                    InputProductValidationCodes.CategoryTooLong,
-                    InputProductValidationCodes.StatusInvalidValue);
-            });
-
-        ForAction<InputProductsController>(
-            nameof(InputProductsController.GetByIdAsync),
-            expectedOperationId: "InputProducts_GetById",
-            configure: mapping =>
-            {
-                mapping.ApplyProfile("common-validation-behaviour");
-                mapping.ApplyProfile("common-auth-challenge");
-                mapping.ApplyProfile("common-authz-forbid");
-                mapping.AddOperationErrors(
-                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
-                    InputProductValidationCodes.IdRequired);
-                mapping.AddOperationError(
-                    StatusCodes.Status404NotFound, InputProductErrors.NotFoundCode,
-                    ErrorPayloadLocation.ErrorCode, "The requested input product does not exist.");
-            });
-
         ForAction<MemberOrchardsController>(
             nameof(MemberOrchardsController.GetPagedAsync),
             expectedOperationId: "MemberOrchards_GetPaged",

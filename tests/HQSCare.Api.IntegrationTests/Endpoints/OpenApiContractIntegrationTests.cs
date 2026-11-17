@@ -107,8 +107,6 @@ public class OpenApiContractIntegrationTests
         ["post /api/input-campaigns/{campaignId}/supplier-deliveries"] = "SupplierDeliveries_Create",
         ["post /api/input-campaigns/{campaignId}/handovers"] = "InputHandovers_Create",
         ["post /api/input-handovers/{id}/confirm"] = "InputHandovers_Confirm",
-        ["get /api/input-products"] = "InputProducts_GetPaged",
-        ["get /api/input-products/{id}"] = "InputProducts_GetById",
         ["get /api/units"] = "Units_GetPaged",
         ["get /api/units/{id}"] = "Units_GetById",
         ["post /api/units"] = "Units_Create",

@@ -14,6 +14,19 @@
 
 ## [Chưa phát hành]
 
+### 2026-11-17 — QuocAnh sau merge develop: hợp nhất InputProducts UC-067 và FE-01
+
+- 🔧 **CHANGED** Khôi phục đầy đủ 6 API InputProducts từ develop `85f8e45` sau merge `65e160c`; kết thúc trạng thái tạm gỡ hai GET của entry chuẩn bị merge bên dưới. Giữ URL/operationId của develop, DTO có `rowVersion` base64 và tìm kiếm mở rộng theo brand/manufacturer/activeIngredient.
+- Loại bỏ mapping, DI và registry đọc trùng; bỏ Compile Remove liên quan InputProducts. Hợp nhất catalog/matrices của API danh mục, kho/chi phí và 23 operation điều phối FE-01; regenerate OpenAPI từ code tích hợp thay vì chọn riêng snapshot một nhánh.
+- FE sync client từ đúng revision hợp nhất được bàn giao; hướng dẫn: [FE-01 InputProducts migration](docs/fe01-input-products-develop-migration.md). Không suy ra trạng thái deploy hoặc nghiệm thu runtime từ việc có contract local.
+
+### 2026-11-17 — QuocAnh: gỡ InputProducts trùng để nhận implementation UC-067 từ develop
+
+- 💥 **BREAKING — snapshot chuẩn bị merge:** gỡ `GET /api/input-products` (`InputProducts_GetPaged`) và `GET /api/input-products/{id}` (`InputProducts_GetById`) cùng implementation đọc riêng của QuocAnh. Người phụ trách sẽ merge develop để nhận lại hai API cùng URL/operationId và bộ quản trị UC-067; task này không tự merge.
+- 💥 **BREAKING — snapshot trung gian:** gỡ validation codes `InputProduct.Id.Required`, `InputProduct.Category.TooLong`, `InputProduct.Status.InvalidValue` do implementation trùng khai báo. Develop cung cấp lại catalog InputProducts sau merge; giữ các lỗi Domain đang được campaign/kho dùng.
+- Contract đích đối chiếu develop `85f8e45`: DTO thêm `rowVersion` base64; tìm kiếm mở rộng sang brand/manufacturer/activeIngredient; sort productName → manufacturer → id. API điều phối campaign/demand/allocation/delivery/handover giữ nguyên.
+- FE **không sync hoặc deploy snapshot trung gian**. Sau merge, backend sinh và kiểm chứng OpenAPI hợp nhất rồi FE sync client. Không chọn riêng OpenAPI của develop làm hợp đồng cuối vì thiếu API điều phối QuocAnh. Hướng dẫn: [FE-01 InputProducts migration](docs/fe01-input-products-develop-migration.md).
+
 ### 2026-11-14 — InputCoordination: required pagination object validation
 
 - ➕ **ADDED** `Common.Page.Required`: các query danh sách InputCoordination từ chối đối tượng `Page` null tại Application validation. HTTP controller vẫn tạo đối tượng phân trang từ query parameters như trước; không thay đổi route hoặc response shape. Validation các field con giữ nguyên mã lỗi và property path.

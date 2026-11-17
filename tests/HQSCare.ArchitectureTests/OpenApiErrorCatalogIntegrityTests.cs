@@ -31,21 +31,13 @@ public class OpenApiErrorCatalogIntegrityTests
 
         Assert.Multiple(() =>
         {
-            // Baseline 1e272df: 631 non-G6 codes (342 Domain, 279 Application, 10 Api).
-            // FE-01 adds 7 Domain + 89 validation codes, InputProducts adds 3 validation codes,
-            // and required pagination adds Common.Page.Required (API-CHANGELOG 2026-11-09/10/14).
-            // The four reviewed Domain G6 identities remain covered by the exact-set test below.
-            Assert.That(fullCatalog, Has.Count.EqualTo(735), "Error catalog must contain exactly 735 unique codes.");
-            Assert.That(catalog, Has.Count.EqualTo(731), "Non-G6 error catalog must contain exactly 731 unique codes.");
-            Assert.That(domainCount, Is.EqualTo(349), "Non-G6 Domain layer must declare exactly 349 error codes.");
-            Assert.That(appCount, Is.EqualTo(372), "Application layer must declare exactly 372 validation codes.");
-            // Pinned baseline: 582 codes on develop; UC005-009 adds 7 domain and 11 validation codes; Issue 36 adds 2 domain and 29 validation codes;
-            // UC-067..074 add 15 domain and 55 validation codes (CareTask.Id.Required and CareTask.RowVersion.Required are shared with Issue 36). YC-FE-01 adds 2 validation codes. UC-075 adds 7 domain and 15 validation codes. UC-076 adds 9 validation codes. UC-077 adds 7 validation codes.
-            // Only the four explicitly reviewed Domain G6 identities are outside this historical baseline.
-            // Independent exact-set checks below keep additional or misplaced G6 codes visible.
-            Assert.That(catalog, Has.Count.EqualTo(739), "Historical error catalog must contain exactly 739 unique codes.");
-            Assert.That(domainCount, Is.EqualTo(364), "Domain layer must declare exactly 364 error codes.");
-            Assert.That(appCount, Is.EqualTo(365), "Application layer must declare exactly 365 validation codes.");
+            // The merged contract is the union of develop UC-067..077 and QuocAnh FE-01.
+            // FE-01 adds 7 Domain and 90 Application identities to develop; shared catalog codes count once.
+            // Only the four explicitly reviewed Domain G6 identities are excluded from historical counts.
+            Assert.That(fullCatalog, Has.Count.EqualTo(840), "Error catalog must contain exactly 840 unique codes.");
+            Assert.That(catalog, Has.Count.EqualTo(836), "Non-G6 error catalog must contain exactly 836 unique codes.");
+            Assert.That(domainCount, Is.EqualTo(371), "Non-G6 Domain layer must declare exactly 371 error codes.");
+            Assert.That(appCount, Is.EqualTo(455), "Application layer must declare exactly 455 validation codes.");
             Assert.That(apiCount, Is.EqualTo(10), "Api layer must declare exactly 10 error codes.");
         });
     }

@@ -1519,66 +1519,6 @@ public class OpenApiErrorMappingIntegrityTests
                 ],
             }
         },
-        ["InputProducts_GetPaged"] = new ExpectedOperationSpec
-        {
-            ControllerType = typeof(InputProductsController),
-            ActionMethodName = nameof(InputProductsController.GetPagedAsync),
-            OperationId = "InputProducts_GetPaged",
-            HasRequestBody = false,
-            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
-            StatusErrors = new()
-            {
-                [400] =
-                [
-                    ("Common.ValidationFailed", "errorCode"),
-                    ("Common.InvalidInputType", "validationErrorItem"),
-                    ("Common.InvalidInput", "validationErrorItem"),
-                    ("Common.Validation", "validationErrorItem"),
-                    ("Common.PageNumber.OutOfRange", "validationErrorItem"),
-                    ("Common.PageSize.OutOfRange", "validationErrorItem"),
-                    ("Common.SearchTerm.TooLong", "validationErrorItem"),
-                    ("InputProduct.Status.InvalidValue", "validationErrorItem"),
-                    ("InputProduct.Category.TooLong", "validationErrorItem")
-                ],
-                [401] =
-                [
-                    ("Auth.Unauthorized", "errorCode")
-                ],
-                [403] =
-                [
-                    ("Auth.Forbidden", "errorCode")
-                ]
-            }
-        },
-        ["InputProducts_GetById"] = new ExpectedOperationSpec
-        {
-            ControllerType = typeof(InputProductsController),
-            ActionMethodName = nameof(InputProductsController.GetByIdAsync),
-            OperationId = "InputProducts_GetById",
-            HasRequestBody = false,
-            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
-            StatusErrors = new()
-            {
-                [400] =
-                [
-                    ("Common.ValidationFailed", "errorCode"),
-                    ("Common.Validation", "validationErrorItem"),
-                    ("InputProduct.Id.Required", "validationErrorItem")
-                ],
-                [401] =
-                [
-                    ("Auth.Unauthorized", "errorCode")
-                ],
-                [403] =
-                [
-                    ("Auth.Forbidden", "errorCode")
-                ],
-                [404] =
-                [
-                    ("InputProduct.NotFound", "errorCode")
-                ]
-            }
-        },
         ["Units_GetPaged"] = new ExpectedOperationSpec
         {
             ControllerType = typeof(UnitsController),
@@ -5987,7 +5927,7 @@ public class OpenApiErrorMappingIntegrityTests
     {
         var registry = OpenApiErrorMappingRegistry.Instance;
 
-        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(117), "The reviewed oracle must contain exactly 117 operations.");
+        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(140), "The reviewed oracle must contain exactly 140 operations.");
         Assert.That(registry.Mappings, Has.Count.EqualTo(_authoritativeExpectedErrorMatrix.Count),
             "Registry operation count must match the reviewed oracle.");
 
@@ -6051,7 +5991,7 @@ public class OpenApiErrorMappingIntegrityTests
             .Where(x => x.Value.HasRequestBody)
             .ToList();
 
-        Assert.That(bodyOps, Has.Count.EqualTo(61), "Exactly 61 operations must have a request body.");
+        Assert.That(bodyOps, Has.Count.EqualTo(71), "Exactly 71 operations must have a request body.");
 
         foreach (var (opId, spec) in bodyOps)
         {

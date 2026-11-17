@@ -287,13 +287,6 @@ public class UnitOfWorkBehaviourSecurityLogTests
                     {
                         await TestContext.Out.WriteLineAsync($"Observed background task exception in cleanup: {ex.Message}");
                     }
-                try
-                {
-                    await handleTask.WaitAsync(TimeSpan.FromSeconds(2));
-                }
-                catch (Exception ex)
-                {
-                    await TestContext.Out.WriteLineAsync($"Observed background task exception in cleanup: {ex.Message}");
                 }
             }
 

@@ -90,8 +90,6 @@ internal static class OpenApiContractValidator
             ["post /api/input-campaigns/{campaignId}/supplier-deliveries"] = new("post", "/api/input-campaigns/{campaignId}/supplier-deliveries", true, 201, true),
             ["post /api/input-campaigns/{campaignId}/handovers"] = new("post", "/api/input-campaigns/{campaignId}/handovers", true, 201, true),
             ["post /api/input-handovers/{id}/confirm"] = new("post", "/api/input-handovers/{id}/confirm", true, 200, false),
-            ["get /api/input-products"] = new("get", "/api/input-products", false, 200, true),
-            ["get /api/input-products/{id}"] = new("get", "/api/input-products/{id}", false, 200, true),
             ["get /api/units"] = new("get", "/api/units", false, 200, true),
             ["get /api/units/{id}"] = new("get", "/api/units/{id}", false, 200, true),
             ["post /api/units"] = new("post", "/api/units", true, 201, true),

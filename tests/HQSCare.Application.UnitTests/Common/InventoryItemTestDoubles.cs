@@ -59,9 +59,23 @@ public sealed class FakeInventoryItemRepository : IInventoryItemRepository
         return GetByIdAsync(id, ct);
     }
 
-    public Task<bool> ExistsForInputProductAsync(Guid memberOrchardId, Guid inputProductId, CancellationToken ct = default)
+    public Task<InventoryItem?> GetForUpdateAsync(Guid id, byte[] originalRowVersion, CancellationToken ct = default)
     {
-        return Task.FromResult(Items.Any(i => i.MemberOrchardId == memberOrchardId && i.InputProductId == inputProductId));
+        return GetByIdAsync(id, ct);
+    }
+
+    public Task<bool> HasMovementsAsync(Guid id, CancellationToken ct = default)
+    {
+        return Task.FromResult(Items.FirstOrDefault(i => i.Id == id)?.Movements.Count > 0);
+    }
+
+    public Task<bool> ExistsForInputProductAsync(
+        Guid memberOrchardId, Guid inputProductId, Guid? excludedItemId = null, CancellationToken ct = default)
+    {
+        return Task.FromResult(Items.Any(i =>
+            i.MemberOrchardId == memberOrchardId &&
+            i.InputProductId == inputProductId &&
+            (!excludedItemId.HasValue || i.Id != excludedItemId.Value)));
     }
 
     public Task AddAsync(InventoryItem item, CancellationToken ct = default)
@@ -75,10 +89,25 @@ public sealed class FakeInventoryItemQueries : IInventoryItemQueries
 {
     public InventoryItemDto? ItemResponse { get; set; }
     public PaginatedList<InventoryItemDto>? ItemsPagedResponse { get; set; }
+    public PaginatedList<InventoryMovementDto>? MovementsPagedResponse { get; set; }
+    public int GetMovementsCallCount { get; private set; }
+    public (Guid OrchardId, Guid ItemId, DateTimeOffset? FromInclusive, DateTimeOffset? ToExclusive, int PageNumber, int PageSize, CancellationToken Ct)? LastMovementsRequest { get; private set; }
 
-    public Task<InventoryItemDto?> GetByIdAsync(Guid orchardId, Guid id, CancellationToken ct = default)
+    public Task<InventoryItemDto?> GetByIdAsync(Guid orchardId, Guid itemId, CancellationToken ct = default)
     {
         return Task.FromResult(ItemResponse);
+    }
+
+    public Task<PaginatedList<InventoryItemDto>> GetPagedListAsync(
+        Guid orchardId,
+        int pageNumber,
+        int pageSize,
+        string? searchTerm,
+        InventoryItemType? itemType,
+        InventoryItemStatus? status,
+        CancellationToken ct = default)
+    {
+        return Task.FromResult(ItemsPagedResponse ?? new PaginatedList<InventoryItemDto>([], 0, pageNumber, pageSize));
     }
 
     public Task<PaginatedList<InventoryItemDto>> GetPagedAsync(
@@ -90,6 +119,20 @@ public sealed class FakeInventoryItemQueries : IInventoryItemQueries
         string? searchTerm,
         CancellationToken ct = default)
     {
-        return Task.FromResult(ItemsPagedResponse ?? new PaginatedList<InventoryItemDto>([], 0, pageNumber, pageSize));
+        return GetPagedListAsync(orchardId, pageNumber, pageSize, searchTerm, itemType, status, ct);
+    }
+
+    public Task<PaginatedList<InventoryMovementDto>> GetMovementsPagedAsync(
+        Guid orchardId,
+        Guid itemId,
+        DateTimeOffset? fromInclusive,
+        DateTimeOffset? toExclusive,
+        int pageNumber,
+        int pageSize,
+        CancellationToken ct = default)
+    {
+        GetMovementsCallCount++;
+        LastMovementsRequest = (orchardId, itemId, fromInclusive, toExclusive, pageNumber, pageSize, ct);
+        return Task.FromResult(MovementsPagedResponse ?? new PaginatedList<InventoryMovementDto>([], 0, pageNumber, pageSize));
     }
 }

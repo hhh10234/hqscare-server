@@ -35,10 +35,29 @@ internal sealed class InventoryItemRepository(ApplicationDbContext context)
             .FirstOrDefaultAsync(x => x.Id == id, ct);
     }
 
-    public async Task<bool> ExistsForInputProductAsync(Guid memberOrchardId, Guid inputProductId, CancellationToken ct = default)
+    public async Task<InventoryItem?> GetForUpdateAsync(
+        Guid id, byte[] originalRowVersion, CancellationToken ct = default)
+    {
+        var item = await context.InventoryItems.FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (item is not null)
+        {
+            context.Entry(item).Property(x => x.RowVersion).OriginalValue = originalRowVersion;
+        }
+
+        return item;
+    }
+
+    public async Task<bool> HasMovementsAsync(Guid id, CancellationToken ct = default)
+    {
+        return await context.InventoryMovements.AnyAsync(m => m.InventoryItemId == id, ct);
+    }
+
+    public async Task<bool> ExistsForInputProductAsync(
+        Guid memberOrchardId, Guid inputProductId, Guid? excludedItemId = null, CancellationToken ct = default)
     {
         return await context.InventoryItems
-            .AnyAsync(x => x.MemberOrchardId == memberOrchardId && x.InputProductId == inputProductId, ct);
+            .AnyAsync(x => x.MemberOrchardId == memberOrchardId && x.InputProductId == inputProductId
+                && (!excludedItemId.HasValue || x.Id != excludedItemId.Value), ct);
     }
 
     public async Task AddAsync(InventoryItem item, CancellationToken ct = default)

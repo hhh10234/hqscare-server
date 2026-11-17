@@ -17,8 +17,8 @@ internal sealed class InputProductQueries(ApplicationDbContext context, IMapper 
     }
 
     public async Task<PaginatedList<InputProductDto>> GetPagedListAsync(
-        int pageNumber, int pageSize, string? searchTerm, MasterDataStatus? status,
-        string? category, CancellationToken ct = default)
+        int pageNumber, int pageSize, string? searchTerm, string? category, MasterDataStatus? status,
+        CancellationToken ct = default)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(pageNumber, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(pageSize, 1);
@@ -37,18 +37,21 @@ internal sealed class InputProductQueries(ApplicationDbContext context, IMapper 
 
         if (!string.IsNullOrWhiteSpace(category))
         {
-            var categoryFilter = category.Trim();
-            query = query.Where(p => p.Category == categoryFilter);
+            var cat = category.Trim();
+            query = query.Where(p => p.Category == cat);
         }
 
         if (!string.IsNullOrWhiteSpace(searchTerm))
         {
             var term = searchTerm.Trim();
-            query = query.Where(p => p.ProductName.Contains(term));
+            query = query.Where(p => p.ProductName.Contains(term)
+                || (p.Brand != null && p.Brand.Contains(term))
+                || (p.Manufacturer != null && p.Manufacturer.Contains(term))
+                || (p.ActiveIngredient != null && p.ActiveIngredient.Contains(term)));
         }
 
         var count = await query.CountAsync(ct);
-        var items = await query.OrderBy(p => p.ProductName).ThenBy(p => p.Id)
+        var items = await query.OrderBy(p => p.ProductName).ThenBy(p => p.Manufacturer).ThenBy(p => p.Id)
             .Skip((int)offset).Take(pageSize)
             .ProjectTo<InputProductDto>(mapper.ConfigurationProvider).ToListAsync(ct);
         return new PaginatedList<InputProductDto>(items, count, pageNumber, pageSize);

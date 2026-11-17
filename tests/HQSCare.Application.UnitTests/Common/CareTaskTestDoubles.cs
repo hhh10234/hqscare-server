@@ -77,6 +77,15 @@ public sealed class FakeCareTaskQueries : ICareTaskQueries
 
         return Task.FromResult(DetailResponse);
     }
+
+    // Labor-cost reads are covered by GetTaskLaborCostQueryHandlerTests; the care-task management tests never call this.
+    public Task<TaskLaborCostDto?> GetLaborCostAsync(Guid orchardId, Guid taskId, CancellationToken ct = default)
+        => throw new NotSupportedException();
+
+    public Task<PaginatedList<ExecutedCareTaskDto>> GetExecutedPagedAsync(
+        Guid orchardId, CareTaskStatus? status, bool? laborCostRecorded, DateOnly? fromDate, DateOnly? toDate,
+        int pageNumber, int pageSize, CancellationToken ct = default)
+        => throw new NotSupportedException();
 }
 
 public sealed class CountingTimeProvider(DateTimeOffset initialUtcNow) : TimeProvider
@@ -115,6 +124,11 @@ public sealed class FakeCareTaskRepository : ICareTaskRepository
     public Task<bool> HasActiveTasksByFindingIdAsync(Guid findingId, CancellationToken ct = default)
     {
         return Task.FromResult(Tasks.Any(t => t.FindingId == findingId && t.Status != CareTaskStatus.Completed && t.Status != CareTaskStatus.Verified && t.Status != CareTaskStatus.Cancelled));
+    }
+
+    public Task<CareTask?> GetForUpdateAsync(Guid id, byte[] originalRowVersion, CancellationToken ct = default)
+    {
+        return Task.FromResult(Tasks.FirstOrDefault(t => t.Id == id));
     }
 
     public Task AddAsync(CareTask careTask, CancellationToken ct = default)

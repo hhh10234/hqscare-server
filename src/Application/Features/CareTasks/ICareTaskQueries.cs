@@ -25,4 +25,21 @@ public interface ICareTaskQueries
         Guid ownerId,
         DateOnly todayInVietnam,
         CancellationToken ct = default);
+
+    /// <summary>Returns the labor-cost view of a care task, or null when the task does not exist in the given orchard.</summary>
+    Task<TaskLaborCostDto?> GetLaborCostAsync(Guid orchardId, Guid taskId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Returns one page of executed (Completed or Verified) care tasks of the orchard with their labor-cost state,
+    /// newest completion first. Filtering, counting, ordering, paging and projection run in the database.
+    /// </summary>
+    Task<PaginatedList<ExecutedCareTaskDto>> GetExecutedPagedAsync(
+        Guid orchardId,
+        CareTaskStatus? status,
+        bool? laborCostRecorded,
+        DateOnly? fromDate,
+        DateOnly? toDate,
+        int pageNumber,
+        int pageSize,
+        CancellationToken ct = default);
 }

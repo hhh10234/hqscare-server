@@ -14,6 +14,17 @@ internal sealed class CareTaskRepository(ApplicationDbContext context)
             .FirstOrDefaultAsync(x => x.Id == id, ct);
     }
 
+    public async Task<CareTask?> GetForUpdateAsync(Guid id, byte[] originalRowVersion, CancellationToken ct = default)
+    {
+        var careTask = await context.CareTasks.FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (careTask is not null)
+        {
+            context.Entry(careTask).Property(x => x.RowVersion).OriginalValue = originalRowVersion;
+        }
+
+        return careTask;
+    }
+
     public async Task<CareTask?> GetWithDetailsByIdAsync(Guid id, CancellationToken ct = default)
     {
         return await context.CareTasks

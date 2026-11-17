@@ -36,5 +36,33 @@ public class VietnamTimeTests
 
         Assert.That(today, Is.EqualTo(new DateOnly(2026, 10, 29)));
     }
+
+    [Test]
+    public void GetStartOfVietnamDay_ReturnsUtcInstantOfVietnamMidnight()
+    {
+        var date = new DateOnly(2026, 11, 5);
+
+        var startUtc = VietnamTime.GetStartOfVietnamDay(date);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(startUtc, Is.EqualTo(new DateTimeOffset(2026, 11, 4, 17, 0, 0, TimeSpan.Zero)));
+            Assert.That(startUtc.Offset, Is.EqualTo(TimeSpan.Zero));
+        });
+    }
+
+    [Test]
+    public void GetStartOfVietnamDay_DayAfterMaxSupportedDate_DoesNotThrow()
+    {
+        var date = new DateOnly(2100, 12, 31).AddDays(1);
+
+        var startUtc = VietnamTime.GetStartOfVietnamDay(date);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(startUtc, Is.EqualTo(new DateTimeOffset(2100, 12, 31, 17, 0, 0, TimeSpan.Zero)));
+            Assert.That(startUtc.Offset, Is.EqualTo(TimeSpan.Zero));
+        });
+    }
 }
 

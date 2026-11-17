@@ -123,14 +123,95 @@ public static class InventoryItemErrors
     public static readonly Error InvalidToolPrice =
         Error.Validation("InventoryItem.InvalidToolPrice", "Tool purchase unit price is mandatory and must be non-negative.");
 
+    [ErrorMetadata(
+        Description = "Inventory item is already active.",
+        Conditions = "Attempting to reactivate an inventory item that is already in Active status.",
+        Distinctions = "Lifecycle state transition conflict; the counterpart of InventoryItem.AlreadyRetired.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error AlreadyActive =
+        Error.Conflict("InventoryItem.AlreadyActive", "The inventory item is already active.");
+
+    [ErrorMetadata(
+        Description = "Retired inventory item cannot be modified.",
+        Conditions = "Attempting to change the definition of an inventory item in Retired status.",
+        Distinctions = "Reactivate the item first; retiring keeps its movements and history (GBR-13).",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error ItemRetired =
+        Error.Conflict("InventoryItem.ItemRetired", "The inventory item is retired and cannot be modified.");
+
+    [ErrorMetadata(
+        Description = "Shared product is already mapped to another item of the orchard.",
+        Conditions = "Creating or updating an item with a shared input product that another item of the same orchard (active or retired) already maps, including a concurrent write rejected by UQ_InventoryItem_Orchard_Product.",
+        Distinctions = "Enforces one inventory item per shared product per orchard (GBR-83); reactivate the retired item instead of mapping again.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error ProductAlreadyMapped =
+        Error.Conflict("InventoryItem.ProductAlreadyMapped", "The shared input product is already mapped to another inventory item of this orchard.");
+
+    [ErrorMetadata(
+        Description = "Shared product is inactive and cannot be newly mapped.",
+        Conditions = "Creating an item mapped to an inactive shared input product, or changing an item's mapping to one.",
+        Distinctions = "Items mapped before the product was retired keep their mapping (GBR-13).",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error InputProductInactive =
+        Error.Conflict("InventoryItem.InputProductInactive", "The shared input product is inactive and cannot be mapped.");
+
     public const string StockUnitInactiveCode = "InventoryItem.StockUnitInactive";
 
     [ErrorMetadata(StockUnitInactiveCode,
-        Description = "The referenced stock unit is inactive.",
-        Conditions = "Attempting to create an inventory item with an inactive stock unit.",
-        Distinctions = "Business validation failure when the referenced master unit is retired or inactive.",
-        DefaultHttpStatus = 400,
+        Description = "Stock unit is inactive and cannot be newly selected.",
+        Conditions = "Creating an item with an inactive stock unit, or changing an item's stock unit to one.",
+        Distinctions = "Items that already use the unit keep it.",
+        DefaultHttpStatus = 409,
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error StockUnitInactive =
-        Error.Validation(StockUnitInactiveCode, "The referenced stock unit is inactive.");
+        Error.Conflict(StockUnitInactiveCode, "The stock unit is inactive and cannot be selected.");
+
+    [ErrorMetadata(
+        Description = "Derived stock receipt quantity, price, or cost is out of range.",
+        Conditions = "Derived stock quantity, unit price, total amount, or weighted average cost exceeds storage bounds or precision limits.",
+        Distinctions = "Guards against decimal overflow and precision loss before mutating domain state.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error ReceiptValueOutOfRange =
+        Error.Validation("InventoryItem.ReceiptValueOutOfRange", "Derived stock receipt quantity, price, or cost exceeds supported range or precision.");
+
+    [ErrorMetadata(
+        Description = "Derived tool purchase quantity, price, or amount is out of range.",
+        Conditions = "Derived available quantity, unit price, or storage precision exceeds bounds, or amount preservation fails before mutation.",
+        Distinctions = "Guards against decimal overflow and precision loss before mutating domain state for tool purchases.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error ToolPurchaseValueOutOfRange =
+        Error.Validation("InventoryItem.ToolPurchaseValueOutOfRange", "Derived tool purchase quantity, price, or amount exceeds supported range or precision.");
+
+    [ErrorMetadata(
+        Description = "Derived stock adjustment quantity or amount is out of range.",
+        Conditions = "Current on-hand quantity, adjustment delta, weighted average cost, or valued amount exceeds storage bounds or precision limits.",
+        Distinctions = "Guards against decimal overflow and precision loss before mutating domain state for stock adjustments.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error AdjustmentValueOutOfRange =
+        Error.Validation("InventoryItem.AdjustmentValueOutOfRange", "Derived stock adjustment quantity or amount exceeds supported range or precision.");
+
+    [ErrorMetadata(
+        Description = "Physical count equals the recorded on-hand quantity.",
+        Conditions = "physicalQuantity equals the current OnHandQuantity, so the adjustment would not change stock.",
+        Distinctions = "Stock adjustments must change on-hand quantity; matching counts are not recorded.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error AdjustmentNoChange =
+        Error.Validation("InventoryItem.AdjustmentNoChange", "Physical count equals the recorded on-hand quantity; no adjustment is needed.");
+
+    [ErrorMetadata(
+        Description = "Tool status pool quantity is out of range.",
+        Conditions = "The current source or destination pool is negative, exceeds 99999999999999.9999, or has more than four decimal places, or the destination pool plus the moved quantity exceeds 99999999999999.9999.",
+        Distinctions = "Guards against decimal overflow before mutating tool status pools; an insufficient source pool is reported as InventoryItem.InsufficientSourcePool instead.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error ToolStatusValueOutOfRange =
+        Error.Validation("InventoryItem.ToolStatusValueOutOfRange", "Tool status pool quantity exceeds supported range or precision.");
 }

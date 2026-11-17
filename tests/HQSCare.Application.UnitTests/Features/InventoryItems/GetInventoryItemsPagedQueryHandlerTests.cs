@@ -40,7 +40,7 @@ public class GetInventoryItemsPagedQueryHandlerTests
     {
         var handler = CreateHandler();
         var missingOrchardId = Guid.NewGuid();
-        var query = new GetInventoryItemsPagedQuery(missingOrchardId);
+        var query = new GetInventoryItemsPagedQuery(missingOrchardId, 1, 20);
 
         var result = await handler.Handle(query, CancellationToken.None);
 
@@ -60,7 +60,7 @@ public class GetInventoryItemsPagedQueryHandlerTests
         _orchardRepository.Orchards.Add(anotherOrchard);
 
         var handler = CreateHandler();
-        var query = new GetInventoryItemsPagedQuery(anotherOrchard.Id);
+        var query = new GetInventoryItemsPagedQuery(anotherOrchard.Id, 1, 20);
 
         var result = await handler.Handle(query, CancellationToken.None);
 
@@ -72,21 +72,30 @@ public class GetInventoryItemsPagedQueryHandlerTests
     }
 
     [Test]
-    public async Task WhenValid_ShouldReturnPaginatedListFromQueries()
+    public async Task WhenValid_ShouldReturnPagedList()
     {
         var items = new List<InventoryItemDto>
         {
-            new()
-            {
-                Id = Guid.NewGuid(),
-                MemberOrchardId = _orchard.Id,
-                ItemType = InventoryItemType.ConsumableMaterial,
-                ItemName = "Phân NPK",
-                StockUnitId = Guid.NewGuid(),
-                ConversionFactor = 1.0m,
-                Status = InventoryItemStatus.Active,
-                RowVersion = "AAAAAAAAB9M="
-            }
+            new(
+                Guid.NewGuid(),
+                _orchard.Id,
+                InventoryItemType.ConsumableMaterial,
+                "Phân NPK",
+                Guid.NewGuid(),
+                "Bao",
+                null,
+                null,
+                null,
+                1.0m,
+                0m,
+                0m,
+                0m,
+                0m,
+                0m,
+                0m,
+                null,
+                InventoryItemStatus.Active,
+                [1, 2, 3, 4, 5, 6, 7, 8])
         };
         _inventoryItemQueries.ItemsPagedResponse = new PaginatedList<InventoryItemDto>(items, 1, 1, 20);
 

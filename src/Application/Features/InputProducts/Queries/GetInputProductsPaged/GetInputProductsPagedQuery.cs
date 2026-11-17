@@ -10,5 +10,5 @@ public sealed record GetInputProductsPagedQuery(
     int PageNumber = 1,
     int PageSize = 20,
     string? SearchTerm = null,
-    MasterDataStatus? Status = null,
-    string? Category = null) : IQuery<Result<PaginatedList<InputProductDto>>>;
+    string? Category = null,
+    MasterDataStatus? Status = null) : IQuery<Result<PaginatedList<InputProductDto>>>;

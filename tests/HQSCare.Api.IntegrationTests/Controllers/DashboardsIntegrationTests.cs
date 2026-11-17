@@ -595,6 +595,116 @@ public class DashboardsIntegrationTests
     }
 
     [Test]
+    public async Task GetRecordDetail_MaterialWithStockAndReservation_ReturnsOnHandMinusReservedAsAvailable()
+    {
+        var (token, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        Guid itemId;
+        var itemName = $"Mat_{Guid.NewGuid():N}"[..20];
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var (orchard, _, _, _, _, unit) = await MonitoringReportingTestHelpers.SeedOrchardHierarchyAsync(db, ownerId, "REC_MAT1");
+            var item = InventoryItem.CreateConsumableMaterial(orchard.Id, itemName, unit.Id).Value;
+            var r1 = item.RecordStockReceipt(10m, 50000m, new DateTimeOffset(2026, 11, 6, 1, 0, 0, TimeSpan.Zero));
+            Assert.That(r1.IsSuccess, Is.True);
+            var r2 = item.ReserveMaterial(3m);
+            Assert.That(r2.IsSuccess, Is.True);
+            db.InventoryItems.Add(item);
+            await db.SaveChangesAsync();
+            itemId = item.Id;
+        }
+
+        var response = await _client.GetAsync($"/api/dashboards/records/InventoryItem/{itemId}");
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var detail = await response.Content.ReadFromJsonAsync<SafeRecordDetailDto>(TestJsonOptions.CaseInsensitive);
+        Assert.That(detail, Is.Not.Null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(detail!.InventoryItem, Is.Not.Null);
+            Assert.That(detail.InventoryItem!.OnHandQuantity, Is.EqualTo(10m));
+            Assert.That(detail.InventoryItem.ReservedQuantity, Is.EqualTo(3m));
+            Assert.That(detail.InventoryItem.AvailableQuantity, Is.EqualTo(7m));
+        });
+    }
+
+    [Test]
+    public async Task GetRecordDetail_MaterialReservedAboveOnHand_ReturnsNegativeAvailable()
+    {
+        var (token, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        Guid itemId;
+        var itemName = $"Mat_{Guid.NewGuid():N}"[..20];
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var (orchard, _, _, _, _, unit) = await MonitoringReportingTestHelpers.SeedOrchardHierarchyAsync(db, ownerId, "REC_MAT2");
+            var item = InventoryItem.CreateConsumableMaterial(orchard.Id, itemName, unit.Id).Value;
+            var r1 = item.RecordStockReceipt(2m, 50000m, new DateTimeOffset(2026, 11, 6, 1, 0, 0, TimeSpan.Zero));
+            Assert.That(r1.IsSuccess, Is.True);
+            var r2 = item.ReserveMaterial(5m);
+            Assert.That(r2.IsSuccess, Is.True);
+            db.InventoryItems.Add(item);
+            await db.SaveChangesAsync();
+            itemId = item.Id;
+        }
+
+        var response = await _client.GetAsync($"/api/dashboards/records/InventoryItem/{itemId}");
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var detail = await response.Content.ReadFromJsonAsync<SafeRecordDetailDto>(TestJsonOptions.CaseInsensitive);
+        Assert.That(detail, Is.Not.Null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(detail!.InventoryItem, Is.Not.Null);
+            Assert.That(detail.InventoryItem!.OnHandQuantity, Is.EqualTo(2m));
+            Assert.That(detail.InventoryItem.ReservedQuantity, Is.EqualTo(5m));
+            Assert.That(detail.InventoryItem.AvailableQuantity, Is.EqualTo(-3m));
+        });
+    }
+
+    [Test]
+    public async Task GetRecordDetail_Tool_KeepsToolAvailablePool()
+    {
+        var (token, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        Guid itemId;
+        var itemName = $"Mat_{Guid.NewGuid():N}"[..20];
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var (orchard, _, _, _, _, unit) = await MonitoringReportingTestHelpers.SeedOrchardHierarchyAsync(db, ownerId, "REC_TOOL");
+            var item = InventoryItem.CreateReusableTool(orchard.Id, itemName, unit.Id).Value;
+            var r = item.RecordToolPurchase(4, 120000m, new DateTimeOffset(2026, 11, 6, 1, 0, 0, TimeSpan.Zero));
+            Assert.That(r.IsSuccess, Is.True);
+            db.InventoryItems.Add(item);
+            await db.SaveChangesAsync();
+            itemId = item.Id;
+        }
+
+        decimal dbAvailable;
+        using (var verifyScope = _factory.Services.CreateScope())
+        {
+            var verifyDb = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var dbItem = await verifyDb.InventoryItems.AsNoTracking().FirstAsync(i => i.Id == itemId);
+            dbAvailable = dbItem.AvailableQuantity;
+        }
+
+        var response = await _client.GetAsync($"/api/dashboards/records/InventoryItem/{itemId}");
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var detail = await response.Content.ReadFromJsonAsync<SafeRecordDetailDto>(TestJsonOptions.CaseInsensitive);
+        Assert.That(detail, Is.Not.Null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(detail!.InventoryItem, Is.Not.Null);
+            Assert.That(detail.InventoryItem!.AvailableQuantity, Is.EqualTo(dbAvailable));
+            Assert.That(detail.InventoryItem.AvailableQuantity, Is.EqualTo(4m));
+        });
+    }
+
+    [Test]
     public async Task GetRecordDetail_ExpectedCare_ShouldReturn200SafeDetail()
     {
         var (token, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);

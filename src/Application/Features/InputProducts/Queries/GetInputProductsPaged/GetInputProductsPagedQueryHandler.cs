@@ -12,8 +12,12 @@ internal sealed class GetInputProductsPagedQueryHandler(IInputProductQueries que
         GetInputProductsPagedQuery request, CancellationToken cancellationToken)
     {
         var page = await queries.GetPagedListAsync(
-            request.PageNumber, request.PageSize, request.SearchTerm, request.Status,
-            request.Category, cancellationToken);
+            request.PageNumber,
+            request.PageSize,
+            request.SearchTerm,
+            request.Category,
+            request.Status,
+            cancellationToken);
         return Result.Success(page);
     }
 }

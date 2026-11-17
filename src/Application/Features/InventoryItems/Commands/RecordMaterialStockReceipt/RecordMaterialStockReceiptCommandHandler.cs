@@ -1,0 +1,111 @@
+using System.Text.Json;
+using HQSCare.Application.Common.Interfaces;
+using HQSCare.Domain.Common;
+using HQSCare.Domain.Entities;
+using HQSCare.Domain.Enums;
+using HQSCare.Domain.Errors;
+using HQSCare.Domain.Repositories;
+using MediatR;
+
+namespace HQSCare.Application.Features.InventoryItems.Commands.RecordMaterialStockReceipt;
+
+internal sealed class RecordMaterialStockReceiptCommandHandler(
+    IMemberOrchardRepository orchardRepository,
+    IInventoryItemRepository itemRepository,
+    IChangeHistoryRepository historyRepository,
+    ICurrentUser currentUser,
+    IClientIpProvider clientIpProvider,
+    TimeProvider clock) : IRequestHandler<RecordMaterialStockReceiptCommand, Result>
+{
+    public async Task<Result> Handle(RecordMaterialStockReceiptCommand request, CancellationToken cancellationToken)
+    {
+        var orchard = await orchardRepository.GetByIdAsync(request.OrchardId, cancellationToken);
+        if (orchard is null || orchard.OwnerId != currentUser.Id)
+        {
+            return Result.Failure(MemberOrchardErrors.NotFound(request.OrchardId));
+        }
+
+        var item = await itemRepository.GetForUpdateAsync(request.ItemId, request.RowVersion, cancellationToken);
+        if (item is null || item.MemberOrchardId != orchard.Id)
+        {
+            return Result.Failure(InventoryItemErrors.NotFound(request.ItemId));
+        }
+
+        if (!item.RowVersion.AsSpan().SequenceEqual(request.RowVersion))
+        {
+            return Result.Failure(CommonErrors.ConcurrencyConflict);
+        }
+
+        if (item.ItemType != InventoryItemType.ConsumableMaterial)
+        {
+            return Result.Failure(InventoryItemErrors.InvalidItemType);
+        }
+
+        if (item.Status == InventoryItemStatus.Retired)
+        {
+            return Result.Failure(InventoryItemErrors.ItemRetired);
+        }
+
+        var packageQuantity = request.PackageQuantity ?? throw new InvalidOperationException("Package quantity is required.");
+        var packagePrice = request.PackagePrice ?? throw new InvalidOperationException("Package price is required.");
+        var receivedAt = request.ReceivedAt ?? throw new InvalidOperationException("Receipt timestamp is required.");
+
+        var preflight = MaterialStockReceiptRules.ValidateAmounts(item, packageQuantity, packagePrice);
+        if (preflight.IsFailure)
+        {
+            return preflight;
+        }
+
+        var previousOnHand = item.OnHandQuantity;
+        var previousWac = item.WeightedAverageCost;
+
+        var receiptResult = item.RecordStockReceipt(
+            packageQuantity,
+            packagePrice,
+            receivedAt.ToUniversalTime(),
+            MovementSourceType.PrivatePurchase,
+            sourceReferenceId: null,
+            note: request.Note);
+
+        if (receiptResult.IsFailure)
+        {
+            return receiptResult;
+        }
+
+        var movementId = item.Movements.Last().Id;
+
+        var changedFields = previousWac != item.WeightedAverageCost
+            ? $"{nameof(InventoryItem.OnHandQuantity)},{nameof(InventoryItem.WeightedAverageCost)}"
+            : nameof(InventoryItem.OnHandQuantity);
+
+        var beforeSnapshot = new
+        {
+            OnHandQuantity = previousOnHand,
+            WeightedAverageCost = previousWac
+        };
+
+        var afterSnapshot = new
+        {
+            OnHandQuantity = item.OnHandQuantity,
+            WeightedAverageCost = item.WeightedAverageCost,
+            ReceiptMovementId = movementId
+        };
+
+        var history = ChangeHistory.Create(
+            entityType: nameof(InventoryItem),
+            entityId: item.Id,
+            action: "Update",
+            changedFields: changedFields,
+            oldValues: JsonSerializer.Serialize(beforeSnapshot),
+            newValues: JsonSerializer.Serialize(afterSnapshot),
+            reason: null,
+            changedBy: currentUser.Id,
+            actorType: ActorType.User,
+            changedAt: clock.GetUtcNow(),
+            clientIp: clientIpProvider.ClientIp);
+
+        await historyRepository.AddAsync(history, cancellationToken);
+
+        return Result.Success();
+    }
+}

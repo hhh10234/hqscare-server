@@ -4529,7 +4529,6 @@ public class OpenApiErrorMappingIntegrityTests
                     ("InventoryItem.ConversionFactor.OutOfRange", "validationErrorItem"),
                     ("InventoryItem.ConversionFactor.PrecisionInvalid", "validationErrorItem"),
                     ("InventoryItem.PurchasePackage.TooLong", "validationErrorItem"),
-                    ("InventoryItem.StockUnitInactive", "errorCode")
                 ],
                 [401] =
                 [
@@ -4543,6 +4542,10 @@ public class OpenApiErrorMappingIntegrityTests
                 [
                     ("MemberOrchard.NotFound", "errorCode"),
                     ("Unit.NotFound", "errorCode")
+                ],
+                [409] =
+                [
+                    ("InventoryItem.StockUnitInactive", "errorCode")
                 ],
                 [415] =
                 [
@@ -4570,7 +4573,6 @@ public class OpenApiErrorMappingIntegrityTests
                     ("InventoryItem.ItemName.Required", "validationErrorItem"),
                     ("InventoryItem.ItemName.TooLong", "validationErrorItem"),
                     ("InventoryItem.StockUnitId.Required", "validationErrorItem"),
-                    ("InventoryItem.StockUnitInactive", "errorCode")
                 ],
                 [401] =
                 [
@@ -4585,17 +4587,298 @@ public class OpenApiErrorMappingIntegrityTests
                     ("MemberOrchard.NotFound", "errorCode"),
                     ("Unit.NotFound", "errorCode")
                 ],
+                [409] =
+                [
+                    ("InventoryItem.StockUnitInactive", "errorCode")
+                ],
                 [415] =
                 [
                     ("Common.UnsupportedMediaType", "errorCode")
                 ]
             }
         },
-        ["InventoryItems_GetById"] = new ExpectedOperationSpec
+        ["InputProducts_GetPaged"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InputProductsController),
+            ActionMethodName = nameof(InputProductsController.GetPagedAsync),
+            OperationId = "InputProducts_GetPaged",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Common.PageNumber.OutOfRange", "validationErrorItem"),
+                    ("Common.PageSize.OutOfRange", "validationErrorItem"),
+                    ("Common.SearchTerm.TooLong", "validationErrorItem"),
+                    ("InputProduct.Category.TooLong", "validationErrorItem"),
+                    ("InputProduct.Status.InvalidValue", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ]
+            }
+        },
+        ["InputProducts_GetById"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InputProductsController),
+            ActionMethodName = nameof(InputProductsController.GetByIdAsync),
+            OperationId = "InputProducts_GetById",
+            HasRequestBody = false,
+            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("InputProduct.Id.Required", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("InputProduct.NotFound", "errorCode")
+                ]
+            }
+        },
+        ["InputProducts_Create"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InputProductsController),
+            ActionMethodName = nameof(InputProductsController.CreateAsync),
+            OperationId = "InputProducts_Create",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-unique-constraint", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("InputProduct.ProductName.Required", "validationErrorItem"),
+                    ("InputProduct.ProductName.TooLong", "validationErrorItem"),
+                    ("InputProduct.Category.Required", "validationErrorItem"),
+                    ("InputProduct.Category.TooLong", "validationErrorItem"),
+                    ("InputProduct.PurchasePackage.Required", "validationErrorItem"),
+                    ("InputProduct.PurchasePackage.TooLong", "validationErrorItem"),
+                    ("InputProduct.Brand.TooLong", "validationErrorItem"),
+                    ("InputProduct.Manufacturer.TooLong", "validationErrorItem"),
+                    ("InputProduct.ActiveIngredient.TooLong", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.UniqueConstraintViolation", "errorCode"),
+                    ("InputProduct.NameAlreadyExists", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ]
+            }
+        },
+        ["InputProducts_Update"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InputProductsController),
+            ActionMethodName = nameof(InputProductsController.UpdateAsync),
+            OperationId = "InputProducts_Update",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-uow-unique-constraint", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("InputProduct.Id.Required", "validationErrorItem"),
+                    ("InputProduct.RowVersion.Required", "validationErrorItem"),
+                    ("InputProduct.RowVersion.InvalidFormat", "validationErrorItem"),
+                    ("InputProduct.ProductName.Required", "validationErrorItem"),
+                    ("InputProduct.ProductName.TooLong", "validationErrorItem"),
+                    ("InputProduct.Category.Required", "validationErrorItem"),
+                    ("InputProduct.Category.TooLong", "validationErrorItem"),
+                    ("InputProduct.PurchasePackage.Required", "validationErrorItem"),
+                    ("InputProduct.PurchasePackage.TooLong", "validationErrorItem"),
+                    ("InputProduct.Brand.TooLong", "validationErrorItem"),
+                    ("InputProduct.Manufacturer.TooLong", "validationErrorItem"),
+                    ("InputProduct.ActiveIngredient.TooLong", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("InputProduct.NotFound", "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    ("Common.UniqueConstraintViolation", "errorCode"),
+                    ("InputProduct.NameAlreadyExists", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ]
+            }
+        },
+        ["InputProducts_UpdateStatus"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InputProductsController),
+            ActionMethodName = nameof(InputProductsController.UpdateStatusAsync),
+            OperationId = "InputProducts_UpdateStatus",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("InputProduct.Id.Required", "validationErrorItem"),
+                    ("InputProduct.IsActive.Required", "validationErrorItem"),
+                    ("InputProduct.RowVersion.Required", "validationErrorItem"),
+                    ("InputProduct.RowVersion.InvalidFormat", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("InputProduct.NotFound", "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    ("InputProduct.AlreadyActive", "errorCode"),
+                    ("InputProduct.AlreadyInactive", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ]
+            }
+        },
+        ["InputProducts_Delete"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InputProductsController),
+            ActionMethodName = nameof(InputProductsController.DeleteAsync),
+            OperationId = "InputProducts_Delete",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("InputProduct.Id.Required", "validationErrorItem"),
+                    ("InputProduct.RowVersion.Required", "validationErrorItem"),
+                    ("InputProduct.RowVersion.InvalidFormat", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("InputProduct.NotFound", "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    ("InputProduct.InUse", "errorCode")
+                ]
+            }
+        },
+        ["InventoryItems_GetItems"] = new ExpectedOperationSpec
         {
             ControllerType = typeof(InventoryItemsController),
-            ActionMethodName = nameof(InventoryItemsController.GetByIdAsync),
-            OperationId = "InventoryItems_GetById",
+            ActionMethodName = nameof(InventoryItemsController.GetItemsAsync),
+            OperationId = "InventoryItems_GetItems",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("InventoryItem.OrchardId.Required", "validationErrorItem"),
+                    ("Common.PageNumber.OutOfRange", "validationErrorItem"),
+                    ("Common.PageSize.OutOfRange", "validationErrorItem"),
+                    ("Common.SearchTerm.TooLong", "validationErrorItem"),
+                    ("InventoryItem.ItemType.InvalidValue", "validationErrorItem"),
+                    ("InventoryItem.Status.InvalidValue", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode")
+                ]
+            }
+        },
+        ["InventoryItems_GetItem"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InventoryItemsController),
+            ActionMethodName = nameof(InventoryItemsController.GetItemAsync),
+            OperationId = "InventoryItems_GetItem",
             HasRequestBody = false,
             Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
             StatusErrors = new()
@@ -4605,7 +4888,7 @@ public class OpenApiErrorMappingIntegrityTests
                     ("Common.ValidationFailed", "errorCode"),
                     ("Common.Validation", "validationErrorItem"),
                     ("InventoryItem.OrchardId.Required", "validationErrorItem"),
-                    ("InventoryItem.ItemId.Required", "validationErrorItem")
+                    ("InventoryItem.Id.Required", "validationErrorItem")
                 ],
                 [401] =
                 [
@@ -4622,11 +4905,11 @@ public class OpenApiErrorMappingIntegrityTests
                 ]
             }
         },
-        ["InventoryItems_GetPaged"] = new ExpectedOperationSpec
+        ["InventoryItems_GetMovements"] = new ExpectedOperationSpec
         {
             ControllerType = typeof(InventoryItemsController),
-            ActionMethodName = nameof(InventoryItemsController.GetPagedAsync),
-            OperationId = "InventoryItems_GetPaged",
+            ActionMethodName = nameof(InventoryItemsController.GetMovementsAsync),
+            OperationId = "InventoryItems_GetMovements",
             HasRequestBody = false,
             Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
             StatusErrors = new()
@@ -4638,11 +4921,12 @@ public class OpenApiErrorMappingIntegrityTests
                     ("Common.InvalidInput", "validationErrorItem"),
                     ("Common.Validation", "validationErrorItem"),
                     ("InventoryItem.OrchardId.Required", "validationErrorItem"),
-                    ("InventoryItem.PageNumber.OutOfRange", "validationErrorItem"),
-                    ("InventoryItem.PageSize.OutOfRange", "validationErrorItem"),
-                    ("InventoryItem.SearchTerm.TooLong", "validationErrorItem"),
-                    ("InventoryItem.ItemType.InvalidValue", "validationErrorItem"),
-                    ("InventoryItem.Status.InvalidValue", "validationErrorItem")
+                    ("InventoryItem.Id.Required", "validationErrorItem"),
+                    ("Common.PageNumber.OutOfRange", "validationErrorItem"),
+                    ("Common.PageSize.OutOfRange", "validationErrorItem"),
+                    ("InventoryItem.FromDate.OutOfRange", "validationErrorItem"),
+                    ("InventoryItem.ToDate.OutOfRange", "validationErrorItem"),
+                    ("InventoryItem.ToDate.BeforeFromDate", "validationErrorItem")
                 ],
                 [401] =
                 [
@@ -4654,7 +4938,390 @@ public class OpenApiErrorMappingIntegrityTests
                 ],
                 [404] =
                 [
-                    ("MemberOrchard.NotFound", "errorCode")
+                    ("MemberOrchard.NotFound", "errorCode"),
+                    ("InventoryItem.NotFound", "errorCode")
+                ]
+            }
+        },
+        ["InventoryItems_CreateItem"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InventoryItemsController),
+            ActionMethodName = nameof(InventoryItemsController.CreateItemAsync),
+            OperationId = "InventoryItems_CreateItem",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("InventoryItem.OrchardId.Required", "validationErrorItem"),
+                    ("InventoryItem.ItemType.Required", "validationErrorItem"),
+                    ("InventoryItem.ItemType.InvalidValue", "validationErrorItem"),
+                    ("InventoryItem.ItemName.Required", "validationErrorItem"),
+                    ("InventoryItem.ItemName.TooLong", "validationErrorItem"),
+                    ("InventoryItem.StockUnitId.Required", "validationErrorItem"),
+                    ("InventoryItem.InputProductId.InvalidValue", "validationErrorItem"),
+                    ("InventoryItem.PurchasePackage.TooLong", "validationErrorItem"),
+                    ("InventoryItem.ConversionFactor.OutOfRange", "validationErrorItem"),
+                    ("InventoryItem.InvalidItemType", "errorCode")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode"),
+                    ("Unit.NotFound", "errorCode"),
+                    ("InputProduct.NotFound", "errorCode")
+                ],
+                [409] =
+                [
+                    ("InventoryItem.StockUnitInactive", "errorCode"),
+                    ("InventoryItem.InputProductInactive", "errorCode"),
+                    ("InventoryItem.ProductAlreadyMapped", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ]
+            }
+        },
+        ["InventoryItems_UpdateItem"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InventoryItemsController),
+            ActionMethodName = nameof(InventoryItemsController.UpdateItemAsync),
+            OperationId = "InventoryItems_UpdateItem",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("InventoryItem.OrchardId.Required", "validationErrorItem"),
+                    ("InventoryItem.Id.Required", "validationErrorItem"),
+                    ("InventoryItem.RowVersion.Required", "validationErrorItem"),
+                    ("InventoryItem.RowVersion.InvalidFormat", "validationErrorItem"),
+                    ("InventoryItem.ItemName.Required", "validationErrorItem"),
+                    ("InventoryItem.ItemName.TooLong", "validationErrorItem"),
+                    ("InventoryItem.StockUnitId.Required", "validationErrorItem"),
+                    ("InventoryItem.InputProductId.InvalidValue", "validationErrorItem"),
+                    ("InventoryItem.PurchasePackage.TooLong", "validationErrorItem"),
+                    ("InventoryItem.ConversionFactor.OutOfRange", "validationErrorItem"),
+                    ("InventoryItem.InvalidItemType", "errorCode")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode"),
+                    ("InventoryItem.NotFound", "errorCode"),
+                    ("Unit.NotFound", "errorCode"),
+                    ("InputProduct.NotFound", "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    ("InventoryItem.ItemRetired", "errorCode"),
+                    ("InventoryItem.UnitCannotBeChanged", "errorCode"),
+                    ("InventoryItem.StockUnitInactive", "errorCode"),
+                    ("InventoryItem.InputProductInactive", "errorCode"),
+                    ("InventoryItem.ProductAlreadyMapped", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ]
+            }
+        },
+        ["InventoryItems_UpdateItemStatus"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InventoryItemsController),
+            ActionMethodName = nameof(InventoryItemsController.UpdateItemStatusAsync),
+            OperationId = "InventoryItems_UpdateItemStatus",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("InventoryItem.OrchardId.Required", "validationErrorItem"),
+                    ("InventoryItem.Id.Required", "validationErrorItem"),
+                    ("InventoryItem.IsActive.Required", "validationErrorItem"),
+                    ("InventoryItem.RowVersion.Required", "validationErrorItem"),
+                    ("InventoryItem.RowVersion.InvalidFormat", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode"),
+                    ("InventoryItem.NotFound", "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    ("InventoryItem.AlreadyActive", "errorCode"),
+                    ("InventoryItem.AlreadyRetired", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ]
+            }
+        },
+        ["InventoryItems_RecordMaterialReceipt"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InventoryItemsController),
+            ActionMethodName = nameof(InventoryItemsController.RecordMaterialReceiptAsync),
+            OperationId = "InventoryItems_RecordMaterialReceipt",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("InventoryItem.OrchardId.Required", "validationErrorItem"),
+                    ("InventoryItem.Id.Required", "validationErrorItem"),
+                    ("InventoryItem.RowVersion.Required", "validationErrorItem"),
+                    ("InventoryItem.RowVersion.InvalidFormat", "validationErrorItem"),
+                    ("InventoryItem.ReceivedAt.Required", "validationErrorItem"),
+                    ("InventoryItem.ReceivedAt.OutOfRange", "validationErrorItem"),
+                    ("InventoryItem.PackageQuantity.Required", "validationErrorItem"),
+                    ("InventoryItem.PackageQuantity.OutOfRange", "validationErrorItem"),
+                    ("InventoryItem.PackagePrice.Required", "validationErrorItem"),
+                    ("InventoryItem.PackagePrice.OutOfRange", "validationErrorItem"),
+                    ("InventoryItem.SourceType.Required", "validationErrorItem"),
+                    ("InventoryItem.SourceType.InvalidValue", "validationErrorItem"),
+                    ("InventoryItem.Note.TooLong", "validationErrorItem"),
+                    ("InventoryItem.InvalidItemType", "errorCode"),
+                    ("InventoryItem.InvalidConversionFactor", "errorCode"),
+                    ("InventoryItem.InvalidReceiptPrice", "errorCode"),
+                    ("InventoryItem.ReceiptValueOutOfRange", "errorCode")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode"),
+                    ("InventoryItem.NotFound", "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    ("InventoryItem.ItemRetired", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ]
+            }
+        },
+        ["InventoryItems_RecordToolPurchase"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InventoryItemsController),
+            ActionMethodName = nameof(InventoryItemsController.RecordToolPurchaseAsync),
+            OperationId = "InventoryItems_RecordToolPurchase",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("InventoryItem.OrchardId.Required", "validationErrorItem"),
+                    ("InventoryItem.Id.Required", "validationErrorItem"),
+                    ("InventoryItem.RowVersion.Required", "validationErrorItem"),
+                    ("InventoryItem.RowVersion.InvalidFormat", "validationErrorItem"),
+                    ("InventoryItem.PurchasedAt.Required", "validationErrorItem"),
+                    ("InventoryItem.PurchasedAt.OutOfRange", "validationErrorItem"),
+                    ("InventoryItem.Quantity.Required", "validationErrorItem"),
+                    ("InventoryItem.Quantity.OutOfRange", "validationErrorItem"),
+                    ("InventoryItem.Amount.Required", "validationErrorItem"),
+                    ("InventoryItem.Amount.OutOfRange", "validationErrorItem"),
+                    ("InventoryItem.Note.TooLong", "validationErrorItem"),
+                    ("InventoryItem.InvalidItemType", "errorCode"),
+                    ("InventoryItem.InvalidToolQuantity", "errorCode"),
+                    ("InventoryItem.InvalidToolPrice", "errorCode"),
+                    ("InventoryItem.ToolPurchaseValueOutOfRange", "errorCode")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode"),
+                    ("InventoryItem.NotFound", "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    ("InventoryItem.ItemRetired", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ]
+            }
+        },
+        ["InventoryItems_RecordStockAdjustment"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InventoryItemsController),
+            ActionMethodName = nameof(InventoryItemsController.RecordStockAdjustmentAsync),
+            OperationId = "InventoryItems_RecordStockAdjustment",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("InventoryItem.OrchardId.Required", "validationErrorItem"),
+                    ("InventoryItem.Id.Required", "validationErrorItem"),
+                    ("InventoryItem.RowVersion.Required", "validationErrorItem"),
+                    ("InventoryItem.RowVersion.InvalidFormat", "validationErrorItem"),
+                    ("InventoryItem.PhysicalQuantity.Required", "validationErrorItem"),
+                    ("InventoryItem.PhysicalQuantity.OutOfRange", "validationErrorItem"),
+                    ("InventoryItem.Reason.Required", "validationErrorItem"),
+                    ("InventoryItem.Reason.InvalidValue", "validationErrorItem"),
+                    ("InventoryItem.Note.TooLong", "validationErrorItem"),
+                    ("InventoryItem.Note.RequiredForOtherReason", "validationErrorItem"),
+                    ("InventoryItem.InvalidItemType", "errorCode"),
+                    ("InventoryItem.AdjustmentValueOutOfRange", "errorCode"),
+                    ("InventoryItem.AdjustmentNoChange", "errorCode")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode"),
+                    ("InventoryItem.NotFound", "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    ("InventoryItem.ItemRetired", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ]
+            }
+        },
+        ["InventoryItems_RecordToolStatusChange"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InventoryItemsController),
+            ActionMethodName = nameof(InventoryItemsController.RecordToolStatusChangeAsync),
+            OperationId = "InventoryItems_RecordToolStatusChange",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("InventoryItem.OrchardId.Required", "validationErrorItem"),
+                    ("InventoryItem.Id.Required", "validationErrorItem"),
+                    ("InventoryItem.RowVersion.Required", "validationErrorItem"),
+                    ("InventoryItem.RowVersion.InvalidFormat", "validationErrorItem"),
+                    ("InventoryItem.Quantity.Required", "validationErrorItem"),
+                    ("InventoryItem.Quantity.OutOfRange", "validationErrorItem"),
+                    ("InventoryItem.FromStatus.Required", "validationErrorItem"),
+                    ("InventoryItem.FromStatus.InvalidValue", "validationErrorItem"),
+                    ("InventoryItem.ToStatus.Required", "validationErrorItem"),
+                    ("InventoryItem.ToStatus.InvalidValue", "validationErrorItem"),
+                    ("InventoryItem.Note.TooLong", "validationErrorItem"),
+                    ("InventoryItem.InvalidItemType", "errorCode"),
+                    ("InventoryItem.InvalidTransition", "errorCode"),
+                    ("InventoryItem.InsufficientSourcePool", "errorCode"),
+                    ("InventoryItem.ToolStatusValueOutOfRange", "errorCode")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode"),
+                    ("InventoryItem.NotFound", "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    ("InventoryItem.ItemRetired", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
                 ]
             }
         },
@@ -4974,7 +5641,335 @@ public class OpenApiErrorMappingIntegrityTests
                     ("Common.UnsupportedMediaType", "errorCode")
                 ]
             }
-        }
+        },
+        ["CareTasks_GetExecutedTasks"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(CareTasksController),
+            ActionMethodName = nameof(CareTasksController.GetExecutedTasksAsync),
+            OperationId = "CareTasks_GetExecutedTasks",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("CareTask.OrchardId.Required", "validationErrorItem"),
+                    ("CareTask.Status.InvalidValue", "validationErrorItem"),
+                    ("Common.PageNumber.OutOfRange", "validationErrorItem"),
+                    ("Common.PageSize.OutOfRange", "validationErrorItem"),
+                    ("CareTask.FromDate.OutOfRange", "validationErrorItem"),
+                    ("CareTask.ToDate.OutOfRange", "validationErrorItem"),
+                    ("CareTask.FromDate.GreaterThanToDate", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode")
+                ]
+            }
+        },
+        ["CareTasks_GetLaborCost"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(CareTasksController),
+            ActionMethodName = nameof(CareTasksController.GetLaborCostAsync),
+            OperationId = "CareTasks_GetLaborCost",
+            HasRequestBody = false,
+            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("CareTask.OrchardId.Required", "validationErrorItem"),
+                    ("CareTask.Id.Required", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode"),
+                    ("CareTask.NotFound", "errorCode")
+                ]
+            }
+        },
+        ["CareTasks_RecordLaborCost"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(CareTasksController),
+            ActionMethodName = nameof(CareTasksController.RecordLaborCostAsync),
+            OperationId = "CareTasks_RecordLaborCost",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("CareTask.OrchardId.Required", "validationErrorItem"),
+                    ("CareTask.Id.Required", "validationErrorItem"),
+                    ("CareTask.RowVersion.Required", "validationErrorItem"),
+                    ("CareTask.RowVersion.InvalidFormat", "validationErrorItem"),
+                    ("CareTask.TotalLaborCost.Required", "validationErrorItem"),
+                    ("CareTask.TotalLaborCost.OutOfRange", "validationErrorItem"),
+                    ("CareTask.LaborCostNote.TooLong", "validationErrorItem"),
+                    ("CareTask.CorrectionReason.TooLong", "validationErrorItem"),
+                    ("CareTask.LaborCostCorrectionReasonRequired", "errorCode"),
+                    ("CareTask.LaborCostUnchanged", "errorCode"),
+                    ("CareTask.InvalidLaborCost", "errorCode")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode"),
+                    ("CareTask.NotFound", "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    ("CareTask.LaborCostNotAllowed", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ]
+            }
+        },
+        ["OperationalExpenses_GetList"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(OperationalExpensesController),
+            ActionMethodName = nameof(OperationalExpensesController.GetListAsync),
+            OperationId = "OperationalExpenses_GetList",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("OperationalExpense.OrchardId.Required", "validationErrorItem"),
+                    ("Common.PageNumber.OutOfRange", "validationErrorItem"),
+                    ("Common.PageSize.OutOfRange", "validationErrorItem"),
+                    ("OperationalExpense.FromDate.OutOfRange", "validationErrorItem"),
+                    ("OperationalExpense.ToDate.OutOfRange", "validationErrorItem"),
+                    ("OperationalExpense.ToDate.BeforeFromDate", "validationErrorItem"),
+                    ("OperationalExpense.Category.InvalidValue", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode")
+                ]
+            }
+        },
+        ["OperationalExpenses_GetById"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(OperationalExpensesController),
+            ActionMethodName = nameof(OperationalExpensesController.GetByIdAsync),
+            OperationId = "OperationalExpenses_GetById",
+            HasRequestBody = false,
+            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("OperationalExpense.OrchardId.Required", "validationErrorItem"),
+                    ("OperationalExpense.Id.Required", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode"),
+                    ("OperationalExpense.NotFound", "errorCode")
+                ]
+            }
+        },
+        ["OperationalExpenses_Create"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(OperationalExpensesController),
+            ActionMethodName = nameof(OperationalExpensesController.CreateAsync),
+            OperationId = "OperationalExpenses_Create",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("OperationalExpense.OrchardId.Required", "validationErrorItem"),
+                    ("OperationalExpense.ExpenseDate.Required", "validationErrorItem"),
+                    ("OperationalExpense.Amount.Required", "validationErrorItem"),
+                    ("OperationalExpense.Amount.OutOfRange", "validationErrorItem"),
+                    ("OperationalExpense.Category.Required", "validationErrorItem"),
+                    ("OperationalExpense.Category.InvalidValue", "validationErrorItem"),
+                    ("OperationalExpense.Note.TooLong", "validationErrorItem"),
+                    ("OperationalExpense.RelatedCareTaskId.InvalidValue", "validationErrorItem"),
+                    ("OperationalExpense.RelatedZoneId.InvalidValue", "validationErrorItem"),
+                    ("OperationalExpense.RelatedCropSeasonId.InvalidValue", "validationErrorItem"),
+                    ("OperationalExpense.RelatedTarget.MultipleNotAllowed", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode"),
+                    ("CareTask.NotFound", "errorCode"),
+                    ("Zone.NotFound", "errorCode"),
+                    ("CropSeason.NotFound", "errorCode")
+                ],
+                [409] =
+                [
+                    ("OperationalExpense.RelatedCareTaskCancelled", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ]
+            }
+        },
+        ["OperationalCostSummary_Get"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(OperationalCostSummaryController),
+            ActionMethodName = nameof(OperationalCostSummaryController.GetAsync),
+            OperationId = "OperationalCostSummary_Get",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("OperationalCostSummary.OrchardId.Required", "validationErrorItem"),
+                    ("OperationalCostSummary.Scope.Required", "validationErrorItem"),
+                    ("OperationalCostSummary.Scope.InvalidValue", "validationErrorItem"),
+                    ("OperationalCostSummary.TargetId.InvalidValue", "validationErrorItem"),
+                    ("OperationalCostSummary.FromDate.Required", "validationErrorItem"),
+                    ("OperationalCostSummary.ToDate.Required", "validationErrorItem"),
+                    ("OperationalCostSummary.FromDate.OutOfRange", "validationErrorItem"),
+                    ("OperationalCostSummary.ToDate.OutOfRange", "validationErrorItem"),
+                    ("OperationalCostSummary.ToDate.BeforeFromDate", "validationErrorItem"),
+                    ("Common.PageNumber.OutOfRange", "validationErrorItem"),
+                    ("Common.PageSize.OutOfRange", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode"),
+                    ("CareTask.NotFound", "errorCode"),
+                    ("Zone.NotFound", "errorCode"),
+                    ("CropSeason.NotFound", "errorCode")
+                ]
+            }
+        },
+        ["MaterialConsumption_Get"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(MaterialConsumptionController),
+            ActionMethodName = nameof(MaterialConsumptionController.GetAsync),
+            OperationId = "MaterialConsumption_Get",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("MaterialConsumption.OrchardId.Required", "validationErrorItem"),
+                    ("MaterialConsumption.CropSeasonId.InvalidValue", "validationErrorItem"),
+                    ("MaterialConsumption.ZoneId.InvalidValue", "validationErrorItem"),
+                    ("MaterialConsumption.InventoryItemId.InvalidValue", "validationErrorItem"),
+                    ("MaterialConsumption.FromDate.OutOfRange", "validationErrorItem"),
+                    ("MaterialConsumption.ToDate.OutOfRange", "validationErrorItem"),
+                    ("MaterialConsumption.ToDate.BeforeFromDate", "validationErrorItem"),
+                    ("Common.PageNumber.OutOfRange", "validationErrorItem"),
+                    ("Common.PageSize.OutOfRange", "validationErrorItem"),
+                    ("InventoryItem.InvalidItemType", "errorCode")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode"),
+                    ("CropSeason.NotFound", "errorCode"),
+                    ("Zone.NotFound", "errorCode"),
+                    ("InventoryItem.NotFound", "errorCode")
+                ]
+            }
+        },
     };
 
     [Test]
@@ -4992,8 +5987,7 @@ public class OpenApiErrorMappingIntegrityTests
     {
         var registry = OpenApiErrorMappingRegistry.Instance;
 
-        // Baseline 1e272df has 95 operations; approved FE-01 adds 2 InputProducts reads and 23 coordination operations.
-        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(120), "The reviewed oracle must contain exactly 120 operations.");
+        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(117), "The reviewed oracle must contain exactly 117 operations.");
         Assert.That(registry.Mappings, Has.Count.EqualTo(_authoritativeExpectedErrorMatrix.Count),
             "Registry operation count must match the reviewed oracle.");
 
@@ -5057,8 +6051,7 @@ public class OpenApiErrorMappingIntegrityTests
             .Where(x => x.Value.HasRequestBody)
             .ToList();
 
-        // FE-01 SPEC section 3.2 adds 10 command bodies to the 49 in baseline 1e272df.
-        Assert.That(bodyOps, Has.Count.EqualTo(59), "Exactly 59 operations must have a request body.");
+        Assert.That(bodyOps, Has.Count.EqualTo(61), "Exactly 61 operations must have a request body.");
 
         foreach (var (opId, spec) in bodyOps)
         {

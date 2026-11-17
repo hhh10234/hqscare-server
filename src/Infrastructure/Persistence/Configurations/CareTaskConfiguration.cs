@@ -124,6 +124,9 @@ internal sealed class CareTaskConfiguration : IEntityTypeConfiguration<CareTask>
         builder.Property(x => x.TotalLaborCost)
             .HasPrecision(18, 2);
 
+        builder.Property(x => x.LaborCostNote)
+            .HasMaxLength(CareTask.MaxLaborCostNoteLength);
+
         builder.Property(x => x.CycleIntervalDays);
 
         builder.Property(x => x.NextExpectedDate)

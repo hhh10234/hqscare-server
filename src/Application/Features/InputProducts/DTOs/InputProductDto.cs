@@ -10,4 +10,5 @@ public sealed record InputProductDto(
     string? Brand,
     string? Manufacturer,
     string? ActiveIngredient,
-    MasterDataStatus Status);
+    MasterDataStatus Status,
+    byte[] RowVersion);

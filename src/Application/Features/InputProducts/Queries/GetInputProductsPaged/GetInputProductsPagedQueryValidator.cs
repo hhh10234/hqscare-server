@@ -22,9 +22,10 @@ internal sealed class GetInputProductsPagedQueryValidator : AbstractValidator<Ge
         RuleFor(x => x.SearchTerm).MaximumLength(100)
             .WithErrorCode(CommonValidationCodes.SearchTermTooLong)
             .WithMessage("Search term must not exceed 100 characters.");
-        RuleFor(x => x.Category).MaximumLength(InputProduct.MaxCategoryLength)
+        RuleFor(x => x.Category)
+            .Must(value => value is null || value.Trim().Length <= InputProduct.MaxCategoryLength)
             .WithErrorCode(InputProductValidationCodes.CategoryTooLong)
-            .WithMessage("Category must not exceed 50 characters.");
+            .WithMessage($"Category must not exceed {InputProduct.MaxCategoryLength} characters.");
         RuleFor(x => x.Status).IsInEnum()
             .WithErrorCode(InputProductValidationCodes.StatusInvalidValue)
             .WithMessage("Status must be Active or Inactive.")

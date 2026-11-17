@@ -273,6 +273,20 @@ public class UnitOfWorkBehaviourSecurityLogTests
 
             if (handleTask != null)
             {
+                // The timer is cancelled once WhenAny returns so a finished handler does not leave a pending delay behind (CA2027).
+                using var cleanupTimeout = new CancellationTokenSource();
+                var cleanupCompleteTask = await Task.WhenAny(handleTask, Task.Delay(TimeSpan.FromSeconds(2), cleanupTimeout.Token));
+                await cleanupTimeout.CancelAsync();
+                if (cleanupCompleteTask == handleTask)
+                {
+                    try
+                    {
+                        await handleTask;
+                    }
+                    catch (Exception ex)
+                    {
+                        await TestContext.Out.WriteLineAsync($"Observed background task exception in cleanup: {ex.Message}");
+                    }
                 try
                 {
                     await handleTask.WaitAsync(TimeSpan.FromSeconds(2));

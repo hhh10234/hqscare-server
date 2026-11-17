@@ -8,6 +8,6 @@ public interface IInputProductQueries
 {
     Task<InputProductDto?> GetByIdAsync(Guid id, CancellationToken ct = default);
     Task<PaginatedList<InputProductDto>> GetPagedListAsync(
-        int pageNumber, int pageSize, string? searchTerm, MasterDataStatus? status,
-        string? category, CancellationToken ct = default);
+        int pageNumber, int pageSize, string? searchTerm, string? category, MasterDataStatus? status,
+        CancellationToken ct = default);
 }

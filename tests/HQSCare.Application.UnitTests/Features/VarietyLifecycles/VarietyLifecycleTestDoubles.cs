@@ -91,9 +91,23 @@ public sealed class FakeInventoryItemRepository : IInventoryItemRepository
         return Task.FromResult(Items.FirstOrDefault(i => i.Id == id));
     }
 
-    public Task<bool> ExistsForInputProductAsync(Guid memberOrchardId, Guid inputProductId, CancellationToken ct = default)
+    public Task<InventoryItem?> GetForUpdateAsync(Guid id, byte[] originalRowVersion, CancellationToken ct = default)
     {
-        return Task.FromResult(Items.Any(i => i.MemberOrchardId == memberOrchardId && i.InputProductId == inputProductId));
+        return GetByIdAsync(id, ct);
+    }
+
+    public Task<bool> HasMovementsAsync(Guid id, CancellationToken ct = default)
+    {
+        return Task.FromResult(Items.FirstOrDefault(i => i.Id == id)?.Movements.Count > 0);
+    }
+
+    public Task<bool> ExistsForInputProductAsync(
+        Guid memberOrchardId, Guid inputProductId, Guid? excludedItemId = null, CancellationToken ct = default)
+    {
+        return Task.FromResult(Items.Any(i =>
+            i.MemberOrchardId == memberOrchardId &&
+            i.InputProductId == inputProductId &&
+            (!excludedItemId.HasValue || i.Id != excludedItemId.Value)));
     }
 
     public Task AddAsync(InventoryItem item, CancellationToken ct = default)

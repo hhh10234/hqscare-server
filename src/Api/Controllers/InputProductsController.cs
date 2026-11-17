@@ -1,4 +1,8 @@
 using HQSCare.Application.Common.Models;
+using HQSCare.Application.Features.InputProducts.Commands.CreateInputProduct;
+using HQSCare.Application.Features.InputProducts.Commands.DeleteInputProduct;
+using HQSCare.Application.Features.InputProducts.Commands.UpdateInputProduct;
+using HQSCare.Application.Features.InputProducts.Commands.UpdateInputProductStatus;
 using HQSCare.Application.Features.InputProducts.DTOs;
 using HQSCare.Application.Features.InputProducts.Queries.GetInputProductById;
 using HQSCare.Application.Features.InputProducts.Queries.GetInputProductsPaged;
@@ -8,11 +12,12 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace HQSCare.Api.Controllers;
 
+// Orchard Owners read the shared catalog to map their inventory items (UC-068); only the Cooperative Representative
+// maintains it (UC-067, SPEC feat-master-data-orchards §2).
 [Authorize(Roles = Roles.CooperativeRepresentative + "," + Roles.OrchardOwner)]
-[Route("api/input-products")]
 public sealed class InputProductsController : ApiControllerBase
 {
-    [HttpGet(Name = "InputProducts_GetPaged")]
+    [HttpGet("~/api/input-products")]
     [ProducesResponseType(typeof(PaginatedList<InputProductDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
@@ -23,7 +28,7 @@ public sealed class InputProductsController : ApiControllerBase
         return HandleResult(await Sender.Send(query, cancellationToken));
     }
 
-    [HttpGet("{id:guid}", Name = "InputProducts_GetById")]
+    [HttpGet("~/api/input-products/{id:guid}")]
     [ProducesResponseType(typeof(InputProductDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
@@ -32,5 +37,69 @@ public sealed class InputProductsController : ApiControllerBase
     public async Task<IActionResult> GetByIdAsync([FromRoute] Guid id, CancellationToken cancellationToken)
     {
         return HandleResult(await Sender.Send(new GetInputProductByIdQuery(id), cancellationToken));
+    }
+
+    [HttpPost("~/api/input-products")]
+    [Authorize(Roles = Roles.CooperativeRepresentative)]
+    [ProducesResponseType(typeof(CreateInputProductResponseDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status415UnsupportedMediaType)]
+    public async Task<IActionResult> CreateAsync(
+        [FromBody] CreateInputProductCommand command, CancellationToken cancellationToken)
+    {
+        var result = await Sender.Send(command, cancellationToken);
+        var location = result.IsSuccess ? $"/api/input-products/{result.Value.Id}" : null;
+        return HandleCreatedResult(result, location);
+    }
+
+    [HttpPut("~/api/input-products/{id:guid}")]
+    [Authorize(Roles = Roles.CooperativeRepresentative)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status415UnsupportedMediaType)]
+    public async Task<IActionResult> UpdateAsync(
+        [FromRoute] Guid id, [FromBody] UpdateInputProductRequest request, CancellationToken cancellationToken)
+    {
+        return HandleResult(await Sender.Send(
+            new UpdateInputProductCommand(id, request.ProductName, request.Category, request.PurchasePackage,
+                request.Brand, request.Manufacturer, request.ActiveIngredient, request.RowVersion),
+            cancellationToken));
+    }
+
+    [HttpPut("~/api/input-products/{id:guid}/status")]
+    [Authorize(Roles = Roles.CooperativeRepresentative)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status415UnsupportedMediaType)]
+    public async Task<IActionResult> UpdateStatusAsync(
+        [FromRoute] Guid id, [FromBody] UpdateInputProductStatusRequest request, CancellationToken cancellationToken)
+    {
+        return HandleResult(await Sender.Send(
+            new UpdateInputProductStatusCommand(id, request.IsActive, request.RowVersion), cancellationToken));
+    }
+
+    [HttpDelete("~/api/input-products/{id:guid}")]
+    [Authorize(Roles = Roles.CooperativeRepresentative)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> DeleteAsync(
+        [FromRoute] Guid id, [FromQuery] string rowVersion, CancellationToken cancellationToken)
+    {
+        return HandleResult(await Sender.Send(new DeleteInputProductCommand(id, rowVersion), cancellationToken));
     }
 }

@@ -1,12 +1,15 @@
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.CareTasks.Commands.CancelCareTask;
 using HQSCare.Application.Features.CareTasks.Commands.CreateRoutineCareTask;
+using HQSCare.Application.Features.CareTasks.Commands.RecordTaskLaborCost;
 using HQSCare.Application.Features.CareTasks.Commands.RescheduleCareTask;
 using HQSCare.Application.Features.CareTasks.Commands.UpdateCareTaskDetails;
 using HQSCare.Application.Features.CareTasks.Commands.UpdateCareTaskNotes;
 using HQSCare.Application.Features.CareTasks.DTOs;
 using HQSCare.Application.Features.CareTasks.Queries.GetCareTaskById;
 using HQSCare.Application.Features.CareTasks.Queries.GetCareTasksPaged;
+using HQSCare.Application.Features.CareTasks.Queries.GetExecutedCareTasks;
+using HQSCare.Application.Features.CareTasks.Queries.GetTaskLaborCost;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Enums;
 using Microsoft.AspNetCore.Authorization;
@@ -192,5 +195,68 @@ public sealed class CareTasksController : ApiControllerBase
 
         var result = await Sender.Send(command, ct);
         return HandleResult(result);
+    }
+
+    // The executed-task list is the entry point of the labor-cost screen (UC-074) and carries the owner's private cost state, so it shares the orchard-scoped absolute route with the labor-cost actions.
+    [HttpGet("/api/orchards/{orchardId:guid}/care-tasks/executed", Name = "CareTasks_GetExecutedTasks")]
+    [ProducesResponseType(typeof(PaginatedList<ExecutedCareTaskDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetExecutedTasksAsync(
+        [FromRoute] Guid orchardId,
+        [FromQuery] CareTaskStatus? status = null,
+        [FromQuery] bool? laborCostRecorded = null,
+        [FromQuery] DateOnly? fromDate = null,
+        [FromQuery] DateOnly? toDate = null,
+        [FromQuery] int pageNumber = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken ct = default)
+    {
+        var query = new GetExecutedCareTasksQuery(orchardId, status, laborCostRecorded, fromDate, toDate, pageNumber, pageSize);
+        return HandleResult(await Sender.Send(query, ct));
+    }
+
+    // Labor cost is the orchard owner's private cost data (UC-074, GBR-63, GBR-102): the class role gate admits only Orchard Owners and the
+    // handlers also check that the orchard belongs to the caller, answering 404 otherwise. These actions keep their orchard-scoped absolute
+    // routes, published before the care-task management API, so existing clients keep working.
+    [HttpGet("/api/orchards/{orchardId:guid}/care-tasks/{taskId:guid}/labor-cost", Name = "CareTasks_GetLaborCost")]
+    [ProducesResponseType(typeof(TaskLaborCostDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetLaborCostAsync(
+        [FromRoute] Guid orchardId,
+        [FromRoute] Guid taskId,
+        CancellationToken ct)
+    {
+        return HandleResult(await Sender.Send(new GetTaskLaborCostQuery(orchardId, taskId), ct));
+    }
+
+    [HttpPut("/api/orchards/{orchardId:guid}/care-tasks/{taskId:guid}/labor-cost", Name = "CareTasks_RecordLaborCost")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status415UnsupportedMediaType)]
+    public async Task<IActionResult> RecordLaborCostAsync(
+        [FromRoute] Guid orchardId,
+        [FromRoute] Guid taskId,
+        [FromBody] RecordTaskLaborCostRequest request,
+        CancellationToken ct)
+    {
+        var command = new RecordTaskLaborCostCommand(
+            orchardId,
+            taskId,
+            request.TotalLaborCost,
+            request.LaborCostNote,
+            request.CorrectionReason,
+            request.RowVersion);
+
+        return HandleResult(await Sender.Send(command, ct));
     }
 }

@@ -11,9 +11,9 @@ internal sealed class GetInputProductByIdQueryHandler(IInputProductQueries queri
     public async Task<Result<InputProductDto>> Handle(
         GetInputProductByIdQuery request, CancellationToken cancellationToken)
     {
-        var product = await queries.GetByIdAsync(request.Id, cancellationToken);
-        return product is null
+        var inputProduct = await queries.GetByIdAsync(request.Id, cancellationToken);
+        return inputProduct is null
             ? Result.Failure<InputProductDto>(InputProductErrors.NotFound(request.Id))
-            : Result.Success(product);
+            : Result.Success(inputProduct);
     }
 }

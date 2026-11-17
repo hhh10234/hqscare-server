@@ -1,0 +1,52 @@
+using System.Text.Json;
+using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Features.InputProducts.DTOs;
+using HQSCare.Domain.Common;
+using HQSCare.Domain.Entities;
+using HQSCare.Domain.Enums;
+using HQSCare.Domain.Errors;
+using HQSCare.Domain.Repositories;
+using MediatR;
+
+namespace HQSCare.Application.Features.InputProducts.Commands.CreateInputProduct;
+
+internal sealed class CreateInputProductCommandHandler(
+    IInputProductRepository repository,
+    IChangeHistoryRepository historyRepository,
+    ICurrentUser currentUser,
+    TimeProvider clock)
+    : IRequestHandler<CreateInputProductCommand, Result<CreateInputProductResponseDto>>
+{
+    public async Task<Result<CreateInputProductResponseDto>> Handle(
+        CreateInputProductCommand request, CancellationToken cancellationToken)
+    {
+        // The entity normalizes the text (trim, blank optional value -> null), so the duplicate check compares the
+        // values that will actually be stored and hit the unique index.
+        var product = InputProduct.Create(
+            request.ProductName, request.Category, request.PurchasePackage,
+            request.Brand, request.Manufacturer, request.ActiveIngredient);
+
+        var match = await repository.GetByNameAndManufacturerAsync(
+            product.ProductName, product.Manufacturer, ct: cancellationToken);
+        if (match is not null)
+        {
+            return Result.Failure<CreateInputProductResponseDto>(
+                InputProductErrors.NameAlreadyExists(match.ProductName, match.Manufacturer));
+        }
+
+        var history = ChangeHistory.Create(
+            entityType: nameof(InputProduct),
+            entityId: product.Id,
+            action: "Create",
+            changedFields: null,
+            oldValues: null,
+            newValues: JsonSerializer.Serialize(InputProductSnapshot.Of(product)),
+            reason: null,
+            changedBy: currentUser.Id,
+            actorType: ActorType.User,
+            changedAt: clock.GetUtcNow());
+        await repository.AddAsync(product, cancellationToken);
+        await historyRepository.AddAsync(history, cancellationToken);
+        return Result.Success(new CreateInputProductResponseDto(product.Id));
+    }
+}

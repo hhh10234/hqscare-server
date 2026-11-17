@@ -156,6 +156,7 @@
 - WHILE `CareTask.Status == 'Completed'`, THE hệ thống SHALL khóa không cho phép nhân công gửi thêm `ProgressUpdate` hoặc báo cáo hoàn thành lặp lại; chỉ cho phép Chủ vườn thực hiện Nghiệm thu (`Verify`) hoặc Yêu cầu làm lại (`Rework`).
 - WHILE `CareTask.Status == 'Verified'`, THE hệ thống SHALL khóa bất biến (read-only) toàn bộ thông tin công việc, vật tư tiêu hao, và nhân công tham gia; không cho phép sửa đổi hay hủy task.
 - WHILE `CareTask.Status == 'Cancelled'`, THE hệ thống SHALL khóa bất biến task, không tính task này là đã hoàn thành và không làm reset chu kỳ chăm sóc lặp lại (`GBR-61`).
+- *Ghi chú 2026-11-11 (người dùng duyệt qua plan `2026-11-10-uc074-task-labor-cost`):* quy tắc khoá khi `Completed`/`Verified` ở trên không áp dụng cho chi phí nhân công `TotalLaborCost` và ghi chú `LaborCostNote` — Chủ vườn được ghi/sửa hai giá trị này khi task `Completed` hoặc `Verified` (`UC-074`). Đặc tả đầy đủ ở `feat-inventory-costing/SPEC.md` §16 (v1.7.0).
 - WHILE `Finding.Status == 'OpenMonitoring'`, THE hệ thống SHALL duy trì bản ghi trong filtered index `IX_Findings_Unresolved` và cho phép chủ vườn theo dõi thêm hoặc lập `Corrective CareTask`.
 - WHILE `Finding.Status == 'UnderTreatment'`, THE hệ thống SHALL duy trì bản ghi trong filtered index `IX_Findings_Unresolved` và liên kết với các `CareTask` khắc phục đang thực hiện.
 - WHILE `Finding.Status == 'Resolved'`, THE hệ thống SHALL đưa bản ghi ra khỏi filtered index `IX_Findings_Unresolved`, giữ nguyên toàn bộ lịch sử theo dõi và các task điều trị liên quan.
@@ -247,6 +248,7 @@ InvitationProtectedToken: nvarchar(max) — NULL
 IsInvitationActive: bit — NOT NULL, DEFAULT 0
 CompletionPayload: nvarchar(max) — NULL
 TotalLaborCost: decimal(18,2) — NULL, CHK TotalLaborCost >= 0
+LaborCostNote: nvarchar(500) — NULL (thêm 2026-11-11, feat-inventory-costing §16 v1.7.0, UC-074)
 RowVersion: rowversion — NOT NULL
 ```
 - **Ràng buộc:**
@@ -475,6 +477,8 @@ FOREIGN KEY ([RelatedCareTaskId]) REFERENCES [CareTasks] ([Id]) ON DELETE SET NU
 ---
 
 ## 8. Ngoài phạm vi (Out of Scope) ★
+
+- *Ghi chú 2026-11-11 (người dùng duyệt qua plan `2026-11-11-ycfe01-executed-care-tasks`):* API quản lý CareTask nay đặc tả ở `feat-care-task-management-api/SPEC.md` (PR #45); hai endpoint chi phí nhân công UC-074 ở `feat-inventory-costing/SPEC.md` §16 và endpoint chỉ đọc danh sách task đã thực hiện (lối vào UC-074) ở §17 (v1.8.0). Các mục dưới đây giữ nguyên làm lịch sử phạm vi Domain & Persistence.
 
 - **KHÔNG triển khai API Endpoints & CQRS Handlers:** Phân hệ hiện tại chỉ giới hạn trong phạm vi Domain & Persistence layer. Toàn bộ Controllers, MediatR Commands/Queries, Validators, DTOs, AutoMapper Profiles được hoãn cho feature spec độc lập tiếp theo.
 - **KHÔNG xây dựng giao diện Worker Portal:** Giao diện Web/PWA để nhân công quét QR, xem hướng dẫn và tải ảnh thuộc về frontend repository (Angular 21), giao tiếp thuần túy qua REST API.

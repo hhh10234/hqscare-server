@@ -156,6 +156,21 @@ public class CareTaskModelMetadataTests
     }
 
     [Test]
+    public void CareTask_LaborCostNote_MustBeOptionalUnicodeWithMaxLength500()
+    {
+        var careTaskType = _model.FindEntityType(typeof(CareTask))!;
+        var prop = careTaskType.FindProperty(nameof(CareTask.LaborCostNote));
+
+        Assert.That(prop, Is.Not.Null, "LaborCostNote property must exist on CareTask.");
+        Assert.Multiple(() =>
+        {
+            Assert.That(prop!.IsNullable, Is.True, "LaborCostNote must be nullable.");
+            Assert.That(prop.GetMaxLength(), Is.EqualTo(500), "LaborCostNote max length must be 500.");
+            Assert.That(prop.IsUnicode(), Is.Not.False, "LaborCostNote holds user text and must stay nvarchar.");
+        });
+    }
+
+    [Test]
     public void Batch5Entities_MustDeclareFilteredAndCompositeUniqueIndexes()
     {
         // 1. Worker UQ_Worker_Orchard_Phone

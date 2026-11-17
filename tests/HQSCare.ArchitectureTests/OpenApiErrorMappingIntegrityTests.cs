@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.Json;
 using HQSCare.Api.Controllers;
 using HQSCare.Api.Errors;
@@ -436,6 +436,1087 @@ public class OpenApiErrorMappingIntegrityTests
                 [
                     ("Common.UnsupportedMediaType", "errorCode")
                 ]
+            }
+        },
+        ["InputCampaigns_GetPaged"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InputCampaignsController),
+            ActionMethodName = nameof(InputCampaignsController.GetPagedAsync),
+            OperationId = "InputCampaigns_GetPaged",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("InputCampaign.CampaignId.Required", "validationErrorItem"),
+                    ("InputCampaign.CampaignItemId.Required", "validationErrorItem"),
+                    ("InputCampaign.HandoverStatus.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.Mode.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.Page.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.PageNumber.OutOfRange", "validationErrorItem"),
+                    ("InputCampaign.PageSize.OutOfRange", "validationErrorItem"),
+                    ("InputCampaign.SearchTerm.TooLong", "validationErrorItem"),
+                    ("InputCampaign.Status.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.TargetOrchardId.Required", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("InputCampaign.NotFound", "errorCode")
+                ],
+            }
+        },
+        ["InputCampaigns_GetById"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InputCampaignsController),
+            ActionMethodName = nameof(InputCampaignsController.GetByIdAsync),
+            OperationId = "InputCampaigns_GetById",
+            HasRequestBody = false,
+            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("InputCampaign.Id.Required", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("InputCampaign.NotFound", "errorCode")
+                ],
+            }
+        },
+        ["InputCampaigns_GetItemsPaged"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InputCampaignsController),
+            ActionMethodName = nameof(InputCampaignsController.GetItemsPagedAsync),
+            OperationId = "InputCampaigns_GetItemsPaged",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("InputCampaign.CampaignId.Required", "validationErrorItem"),
+                    ("InputCampaign.CampaignItemId.Required", "validationErrorItem"),
+                    ("InputCampaign.HandoverStatus.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.Mode.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.Page.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.PageNumber.OutOfRange", "validationErrorItem"),
+                    ("InputCampaign.PageSize.OutOfRange", "validationErrorItem"),
+                    ("InputCampaign.SearchTerm.TooLong", "validationErrorItem"),
+                    ("InputCampaign.Status.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.TargetOrchardId.Required", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("InputCampaign.NotFound", "errorCode")
+                ],
+            }
+        },
+        ["InputDemands_GetMinePaged"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InputDemandsController),
+            ActionMethodName = nameof(InputDemandsController.GetMinePagedAsync),
+            OperationId = "InputDemands_GetMinePaged",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("InputCampaign.CampaignId.Required", "validationErrorItem"),
+                    ("InputCampaign.CampaignItemId.Required", "validationErrorItem"),
+                    ("InputCampaign.HandoverStatus.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.Mode.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.Page.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.PageNumber.OutOfRange", "validationErrorItem"),
+                    ("InputCampaign.PageSize.OutOfRange", "validationErrorItem"),
+                    ("InputCampaign.SearchTerm.TooLong", "validationErrorItem"),
+                    ("InputCampaign.Status.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.TargetOrchardId.Required", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("InputCampaign.NotFound", "errorCode"),
+                    ("MemberOrchard.NotFound", "errorCode")
+                ],
+            }
+        },
+        ["InputDemands_GetPaged"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InputDemandsController),
+            ActionMethodName = nameof(InputDemandsController.GetPagedAsync),
+            OperationId = "InputDemands_GetPaged",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("InputCampaign.CampaignId.Required", "validationErrorItem"),
+                    ("InputCampaign.CampaignItemId.Required", "validationErrorItem"),
+                    ("InputCampaign.HandoverStatus.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.Mode.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.Page.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.PageNumber.OutOfRange", "validationErrorItem"),
+                    ("InputCampaign.PageSize.OutOfRange", "validationErrorItem"),
+                    ("InputCampaign.SearchTerm.TooLong", "validationErrorItem"),
+                    ("InputCampaign.Status.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.TargetOrchardId.Required", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("InputCampaign.NotFound", "errorCode")
+                ],
+            }
+        },
+        ["InputCampaigns_GetDemandSummaryPaged"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InputCampaignsController),
+            ActionMethodName = nameof(InputCampaignsController.GetDemandSummaryPagedAsync),
+            OperationId = "InputCampaigns_GetDemandSummaryPaged",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("InputCampaign.CampaignId.Required", "validationErrorItem"),
+                    ("InputCampaign.CampaignItemId.Required", "validationErrorItem"),
+                    ("InputCampaign.HandoverStatus.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.Mode.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.Page.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.PageNumber.OutOfRange", "validationErrorItem"),
+                    ("InputCampaign.PageSize.OutOfRange", "validationErrorItem"),
+                    ("InputCampaign.SearchTerm.TooLong", "validationErrorItem"),
+                    ("InputCampaign.Status.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.TargetOrchardId.Required", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("InputCampaign.NotFound", "errorCode")
+                ],
+            }
+        },
+        ["InputDemands_GetAllocationsPaged"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InputDemandsController),
+            ActionMethodName = nameof(InputDemandsController.GetAllocationsPagedAsync),
+            OperationId = "InputDemands_GetAllocationsPaged",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("InputCampaign.CampaignId.Required", "validationErrorItem"),
+                    ("InputCampaign.CampaignItemId.Required", "validationErrorItem"),
+                    ("InputCampaign.HandoverStatus.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.Mode.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.Page.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.PageNumber.OutOfRange", "validationErrorItem"),
+                    ("InputCampaign.PageSize.OutOfRange", "validationErrorItem"),
+                    ("InputCampaign.SearchTerm.TooLong", "validationErrorItem"),
+                    ("InputCampaign.Status.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.TargetOrchardId.Required", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("InputCampaign.NotFound", "errorCode")
+                ],
+            }
+        },
+        ["SupplierDeliveries_GetPaged"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(SupplierDeliveriesController),
+            ActionMethodName = nameof(SupplierDeliveriesController.GetPagedAsync),
+            OperationId = "SupplierDeliveries_GetPaged",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("InputCampaign.CampaignId.Required", "validationErrorItem"),
+                    ("InputCampaign.CampaignItemId.Required", "validationErrorItem"),
+                    ("InputCampaign.HandoverStatus.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.Mode.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.Page.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.PageNumber.OutOfRange", "validationErrorItem"),
+                    ("InputCampaign.PageSize.OutOfRange", "validationErrorItem"),
+                    ("InputCampaign.SearchTerm.TooLong", "validationErrorItem"),
+                    ("InputCampaign.Status.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.TargetOrchardId.Required", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("InputCampaign.NotFound", "errorCode")
+                ],
+            }
+        },
+        ["SupplierDeliveries_GetById"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(SupplierDeliveriesController),
+            ActionMethodName = nameof(SupplierDeliveriesController.GetByIdAsync),
+            OperationId = "SupplierDeliveries_GetById",
+            HasRequestBody = false,
+            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("InputCampaign.CampaignId.Required", "validationErrorItem"),
+                    ("InputCampaign.Id.Required", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("SupplierDelivery.NotFound", "errorCode")
+                ],
+            }
+        },
+        ["SupplierDeliveries_GetLinesPaged"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(SupplierDeliveriesController),
+            ActionMethodName = nameof(SupplierDeliveriesController.GetLinesPagedAsync),
+            OperationId = "SupplierDeliveries_GetLinesPaged",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("InputCampaign.CampaignId.Required", "validationErrorItem"),
+                    ("InputCampaign.CampaignItemId.Required", "validationErrorItem"),
+                    ("InputCampaign.HandoverStatus.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.Id.Required", "validationErrorItem"),
+                    ("InputCampaign.Mode.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.Page.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.PageNumber.OutOfRange", "validationErrorItem"),
+                    ("InputCampaign.PageSize.OutOfRange", "validationErrorItem"),
+                    ("InputCampaign.SearchTerm.TooLong", "validationErrorItem"),
+                    ("InputCampaign.Status.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.TargetOrchardId.Required", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("SupplierDelivery.NotFound", "errorCode")
+                ],
+            }
+        },
+        ["InputHandovers_GetPaged"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InputHandoversController),
+            ActionMethodName = nameof(InputHandoversController.GetPagedAsync),
+            OperationId = "InputHandovers_GetPaged",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("InputCampaign.CampaignId.Required", "validationErrorItem"),
+                    ("InputCampaign.CampaignItemId.Required", "validationErrorItem"),
+                    ("InputCampaign.HandoverStatus.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.Mode.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.Page.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.PageNumber.OutOfRange", "validationErrorItem"),
+                    ("InputCampaign.PageSize.OutOfRange", "validationErrorItem"),
+                    ("InputCampaign.SearchTerm.TooLong", "validationErrorItem"),
+                    ("InputCampaign.Status.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.TargetOrchardId.Required", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("InputHandover.NotFound", "errorCode"),
+                    ("MemberOrchard.NotFound", "errorCode")
+                ],
+            }
+        },
+        ["InputHandovers_GetById"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InputHandoversController),
+            ActionMethodName = nameof(InputHandoversController.GetByIdAsync),
+            OperationId = "InputHandovers_GetById",
+            HasRequestBody = false,
+            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("InputHandover.Id.Required", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("InputHandover.NotFound", "errorCode")
+                ],
+            }
+        },
+        ["InputHandovers_GetLinesPaged"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InputHandoversController),
+            ActionMethodName = nameof(InputHandoversController.GetLinesPagedAsync),
+            OperationId = "InputHandovers_GetLinesPaged",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("InputCampaign.CampaignId.Required", "validationErrorItem"),
+                    ("InputCampaign.CampaignItemId.Required", "validationErrorItem"),
+                    ("InputCampaign.HandoverStatus.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.Mode.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.Page.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.PageNumber.OutOfRange", "validationErrorItem"),
+                    ("InputCampaign.PageSize.OutOfRange", "validationErrorItem"),
+                    ("InputCampaign.SearchTerm.TooLong", "validationErrorItem"),
+                    ("InputCampaign.Status.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.TargetOrchardId.Required", "validationErrorItem"),
+                    ("InputHandover.Id.Required", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("InputHandover.NotFound", "errorCode")
+                ],
+            }
+        },
+        ["InputCampaigns_Create"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InputCampaignsController),
+            ActionMethodName = nameof(InputCampaignsController.CreateAsync),
+            OperationId = "InputCampaigns_Create",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-uow-unique-constraint", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("InputCampaign.Body.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.Body.Required", "validationErrorItem"),
+                    ("InputCampaign.CampaignAlreadyClosed", "errorCode"),
+                    ("InputCampaign.CampaignName.Required", "validationErrorItem"),
+                    ("InputCampaign.CampaignName.TooLong", "validationErrorItem"),
+                    ("InputCampaign.DeliveryWindowNote.TooLong", "validationErrorItem"),
+                    ("InputCampaign.EstimatedUnitPrice.OutOfRange", "validationErrorItem"),
+                    ("InputCampaign.EstimatedUnitPrice.Required", "validationErrorItem"),
+                    ("InputCampaign.InactiveReference", "errorCode"),
+                    ("InputCampaign.InputProductId.Required", "validationErrorItem"),
+                    ("InputCampaign.InvalidOfferedQuantity", "errorCode"),
+                    ("InputCampaign.InvalidRequest", "errorCode"),
+                    ("InputCampaign.Items.Duplicate", "validationErrorItem"),
+                    ("InputCampaign.Items.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.Items.OutOfRange", "validationErrorItem"),
+                    ("InputCampaign.Items.Required", "validationErrorItem"),
+                    ("InputCampaign.Mode.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.Notes.TooLong", "validationErrorItem"),
+                    ("InputCampaign.OfferedQuantity.OutOfRange", "validationErrorItem"),
+                    ("InputCampaign.RegistrationDeadline.Required", "validationErrorItem"),
+                    ("InputCampaign.SupplierArrangement.Required", "validationErrorItem"),
+                    ("InputCampaign.SupplierArrangement.TooLong", "validationErrorItem"),
+                    ("InputCampaign.UnitId.Required", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("InputProduct.NotFound", "errorCode"),
+                    ("Unit.NotFound", "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    ("Common.UniqueConstraintViolation", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ],
+            }
+        },
+        ["InputCampaigns_Publish"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InputCampaignsController),
+            ActionMethodName = nameof(InputCampaignsController.PublishAsync),
+            OperationId = "InputCampaigns_Publish",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-uow-unique-constraint", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("InputCampaign.Body.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.Body.Required", "validationErrorItem"),
+                    ("InputCampaign.CampaignAlreadyClosed", "errorCode"),
+                    ("InputCampaign.CampaignId.Required", "validationErrorItem"),
+                    ("InputCampaign.CannotPublishWithoutItemsOrValidDeadline", "errorCode"),
+                    ("InputCampaign.ExpectedVersion.InvalidFormat", "validationErrorItem"),
+                    ("InputCampaign.ExpectedVersion.Required", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("InputCampaign.NotFound", "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    ("Common.UniqueConstraintViolation", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ],
+            }
+        },
+        ["InputDemands_Register"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InputDemandsController),
+            ActionMethodName = nameof(InputDemandsController.RegisterAsync),
+            OperationId = "InputDemands_Register",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-uow-unique-constraint", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("InputCampaign.Body.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.Body.Required", "validationErrorItem"),
+                    ("InputCampaign.CampaignId.Required", "validationErrorItem"),
+                    ("InputCampaign.CampaignNotOpen", "errorCode"),
+                    ("InputCampaign.InvalidOfferedQuantity", "errorCode"),
+                    ("InputCampaign.InactiveReference", "errorCode"),
+                    ("InputCampaign.RegistrationDeadlineExpired", "errorCode"),
+                    ("InputDemand.CampaignItemId.Required", "validationErrorItem"),
+                    ("InputDemand.DemandAlreadySubmitted", "errorCode"),
+                    ("InputDemand.QuantityMustBePositive", "errorCode"),
+                    ("InputDemand.RequestExceedsOfferedQuantity", "errorCode"),
+                    ("InputDemand.RequestedQuantity.OutOfRange", "validationErrorItem"),
+                    ("InputDemand.RequestedQuantity.Required", "validationErrorItem"),
+                    ("InputDemand.TargetOrchardId.Required", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("CampaignItem.NotFound", "errorCode"),
+                    ("InputCampaign.NotFound", "errorCode"),
+                    ("MemberOrchard.NotFound", "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    ("Common.UniqueConstraintViolation", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ],
+            }
+        },
+        ["InputDemands_Update"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InputDemandsController),
+            ActionMethodName = nameof(InputDemandsController.UpdateAsync),
+            OperationId = "InputDemands_Update",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-uow-unique-constraint", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("InputCampaign.Body.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.Body.Required", "validationErrorItem"),
+                    ("InputCampaign.CampaignId.Required", "validationErrorItem"),
+                    ("InputCampaign.CampaignNotOpen", "errorCode"),
+                    ("InputCampaign.InvalidOfferedQuantity", "errorCode"),
+                    ("InputCampaign.InactiveReference", "errorCode"),
+                    ("InputCampaign.RegistrationDeadlineExpired", "errorCode"),
+                    ("InputDemand.ExpectedVersion.InvalidFormat", "validationErrorItem"),
+                    ("InputDemand.ExpectedVersion.Required", "validationErrorItem"),
+                    ("InputDemand.Id.Required", "validationErrorItem"),
+                    ("InputDemand.QuantityMustBePositive", "errorCode"),
+                    ("InputDemand.Reason.Required", "validationErrorItem"),
+                    ("InputDemand.Reason.TooLong", "validationErrorItem"),
+                    ("InputDemand.RequestExceedsOfferedQuantity", "errorCode"),
+                    ("InputDemand.RequestedQuantity.OutOfRange", "validationErrorItem"),
+                    ("InputDemand.RequestedQuantity.Required", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("InputCampaign.NotFound", "errorCode"),
+                    ("InputDemand.NotFound", "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    ("Common.UniqueConstraintViolation", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ],
+            }
+        },
+        ["InputDemands_Withdraw"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InputDemandsController),
+            ActionMethodName = nameof(InputDemandsController.WithdrawAsync),
+            OperationId = "InputDemands_Withdraw",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-uow-unique-constraint", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("InputCampaign.Body.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.Body.Required", "validationErrorItem"),
+                    ("InputCampaign.CampaignId.Required", "validationErrorItem"),
+                    ("InputCampaign.CampaignNotOpen", "errorCode"),
+                    ("InputCampaign.RegistrationDeadlineExpired", "errorCode"),
+                    ("InputDemand.ExpectedVersion.InvalidFormat", "validationErrorItem"),
+                    ("InputDemand.ExpectedVersion.Required", "validationErrorItem"),
+                    ("InputDemand.Id.Required", "validationErrorItem"),
+                    ("InputDemand.Reason.Required", "validationErrorItem"),
+                    ("InputDemand.Reason.TooLong", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("InputCampaign.NotFound", "errorCode"),
+                    ("InputDemand.NotFound", "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    ("Common.UniqueConstraintViolation", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ],
+            }
+        },
+        ["InputCampaigns_ConfirmPurchase"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InputCampaignsController),
+            ActionMethodName = nameof(InputCampaignsController.ConfirmPurchaseAsync),
+            OperationId = "InputCampaigns_ConfirmPurchase",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-uow-unique-constraint", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("CampaignItem.AllocationExceedsPurchasedQuantity", "errorCode"),
+                    ("CampaignItem.ContextResolutionFailed", "errorCode"),
+                    ("CampaignItem.PurchasedQuantityAndPriceRequired", "errorCode"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("InputCampaign.Body.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.Body.Required", "validationErrorItem"),
+                    ("InputCampaign.CampaignId.Required", "validationErrorItem"),
+                    ("InputCampaign.CampaignItemId.Required", "validationErrorItem"),
+                    ("InputCampaign.CampaignNotOpen", "errorCode"),
+                    ("InputCampaign.CampaignNotReadyForPurchase", "errorCode"),
+                    ("InputCampaign.ContextResolutionFailed", "errorCode"),
+                    ("InputCampaign.ExpectedDeliveryDate.Required", "validationErrorItem"),
+                    ("InputCampaign.ExpectedVersion.InvalidFormat", "validationErrorItem"),
+                    ("InputCampaign.ExpectedVersion.Required", "validationErrorItem"),
+                    ("InputCampaign.InvalidRequest", "errorCode"),
+                    ("InputCampaign.Items.Duplicate", "validationErrorItem"),
+                    ("InputCampaign.Items.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.Items.OutOfRange", "validationErrorItem"),
+                    ("InputCampaign.Items.Required", "validationErrorItem"),
+                    ("InputCampaign.PurchasedQuantity.OutOfRange", "validationErrorItem"),
+                    ("InputCampaign.PurchasedQuantity.Required", "validationErrorItem"),
+                    ("InputCampaign.SupplierReference.Required", "validationErrorItem"),
+                    ("InputCampaign.SupplierReference.TooLong", "validationErrorItem"),
+                    ("InputCampaign.UnitPrice.OutOfRange", "validationErrorItem"),
+                    ("InputCampaign.UnitPrice.Required", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("InputCampaign.NotFound", "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    ("Common.UniqueConstraintViolation", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ],
+            }
+        },
+        ["InputDemands_SetAllocations"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InputDemandsController),
+            ActionMethodName = nameof(InputDemandsController.SetAllocationsAsync),
+            OperationId = "InputDemands_SetAllocations",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-uow-unique-constraint", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("CampaignItem.AllocationExceedsPurchasedQuantity", "errorCode"),
+                    ("CampaignItem.ContextResolutionFailed", "errorCode"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("InputCampaign.Allocations.Duplicate", "validationErrorItem"),
+                    ("InputCampaign.Allocations.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.Allocations.OutOfRange", "validationErrorItem"),
+                    ("InputCampaign.Allocations.Required", "validationErrorItem"),
+                    ("InputCampaign.Body.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.Body.Required", "validationErrorItem"),
+                    ("InputCampaign.CampaignId.Required", "validationErrorItem"),
+                    ("InputCampaign.CampaignNotReadyForPurchase", "errorCode"),
+                    ("InputCampaign.ExpectedVersion.InvalidFormat", "validationErrorItem"),
+                    ("InputCampaign.ExpectedVersion.Required", "validationErrorItem"),
+                    ("InputCampaign.InvalidRequest", "errorCode"),
+                    ("InputCampaign.Reason.Required", "validationErrorItem"),
+                    ("InputCampaign.Reason.TooLong", "validationErrorItem"),
+                    ("InputDemand.AllocatedQuantity.OutOfRange", "validationErrorItem"),
+                    ("InputDemand.AllocatedQuantity.Required", "validationErrorItem"),
+                    ("InputDemand.AllocationBelowHandedOverQuantity", "errorCode"),
+                    ("InputDemand.DemandId.Required", "validationErrorItem"),
+                    ("InputDemand.NegativeAllocatedQuantity", "errorCode")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("InputCampaign.NotFound", "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    ("Common.UniqueConstraintViolation", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ],
+            }
+        },
+        ["SupplierDeliveries_Create"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(SupplierDeliveriesController),
+            ActionMethodName = nameof(SupplierDeliveriesController.CreateAsync),
+            OperationId = "SupplierDeliveries_Create",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-uow-unique-constraint", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("InputCampaign.Body.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.Body.Required", "validationErrorItem"),
+                    ("InputCampaign.CampaignId.Required", "validationErrorItem"),
+                    ("InputCampaign.CampaignNotReadyForPurchase", "errorCode"),
+                    ("InputCampaign.DeliveryDate.Required", "validationErrorItem"),
+                    ("InputCampaign.ExpectedVersion.InvalidFormat", "validationErrorItem"),
+                    ("InputCampaign.ExpectedVersion.Required", "validationErrorItem"),
+                    ("SupplierDelivery.CampaignItemId.Required", "validationErrorItem"),
+                    ("SupplierDelivery.DeliveryReference.Required", "validationErrorItem"),
+                    ("SupplierDelivery.DeliveryReference.TooLong", "validationErrorItem"),
+                    ("SupplierDelivery.ExcessDeliveryNoteRequired", "errorCode"),
+                    ("SupplierDelivery.ExcessReceiptConfirmationRequired", "errorCode"),
+                    ("SupplierDelivery.InvalidPriorReceivedQuantity", "errorCode"),
+                    ("SupplierDelivery.Lines.Duplicate", "validationErrorItem"),
+                    ("SupplierDelivery.Lines.InvalidValue", "validationErrorItem"),
+                    ("SupplierDelivery.Lines.OutOfRange", "validationErrorItem"),
+                    ("SupplierDelivery.Lines.Required", "validationErrorItem"),
+                    ("SupplierDelivery.Note.TooLong", "validationErrorItem"),
+                    ("SupplierDelivery.ReceivedQuantity.OutOfRange", "validationErrorItem"),
+                    ("SupplierDelivery.ReceivedQuantity.Required", "validationErrorItem"),
+                    ("SupplierDelivery.ReceivedQuantityMustBePositive", "errorCode")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("CampaignItem.NotFound", "errorCode"),
+                    ("InputCampaign.NotFound", "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    ("Common.UniqueConstraintViolation", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ],
+            }
+        },
+        ["InputHandovers_Create"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InputHandoversController),
+            ActionMethodName = nameof(InputHandoversController.CreateAsync),
+            OperationId = "InputHandovers_Create",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-uow-unique-constraint", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("InputCampaign.Body.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.Body.Required", "validationErrorItem"),
+                    ("InputCampaign.CampaignId.Required", "validationErrorItem"),
+                    ("InputCampaign.CampaignNotReadyForPurchase", "errorCode"),
+                    ("InputCampaign.ExpectedVersion.InvalidFormat", "validationErrorItem"),
+                    ("InputCampaign.ExpectedVersion.Required", "validationErrorItem"),
+                    ("InputCampaign.HandoverDate.Required", "validationErrorItem"),
+                    ("InputCampaign.InactiveReference", "errorCode"),
+                    ("InputCampaign.InvalidRequest", "errorCode"),
+                    ("InputHandover.CampaignItemId.Required", "validationErrorItem"),
+                    ("InputHandover.HandoverCode.Required", "validationErrorItem"),
+                    ("InputHandover.HandoverCode.TooLong", "validationErrorItem"),
+                    ("InputHandover.HandoverExceedsAllocation", "errorCode"),
+                    ("InputHandover.HandoverExceedsAvailableStock", "errorCode"),
+                    ("InputHandover.HandoverQuantity.OutOfRange", "validationErrorItem"),
+                    ("InputHandover.HandoverQuantity.Required", "validationErrorItem"),
+                    ("InputHandover.InvalidHandoverStatus", "errorCode"),
+                    ("InputHandover.Lines.Duplicate", "validationErrorItem"),
+                    ("InputHandover.Lines.InvalidValue", "validationErrorItem"),
+                    ("InputHandover.Lines.OutOfRange", "validationErrorItem"),
+                    ("InputHandover.Lines.Required", "validationErrorItem"),
+                    ("InputHandover.Notes.TooLong", "validationErrorItem"),
+                    ("InputHandover.TargetOrchardId.Required", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("InputCampaign.NotFound", "errorCode"),
+                    ("MemberOrchard.NotFound", "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    ("Common.UniqueConstraintViolation", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ],
+            }
+        },
+        ["InputHandovers_Confirm"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InputHandoversController),
+            ActionMethodName = nameof(InputHandoversController.ConfirmAsync),
+            OperationId = "InputHandovers_Confirm",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-uow-unique-constraint", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("InputCampaign.Body.InvalidValue", "validationErrorItem"),
+                    ("InputCampaign.Body.Required", "validationErrorItem"),
+                    ("InputCampaign.InvalidRequest", "errorCode"),
+                    ("InputHandover.DiscrepancyReason.TooLong", "validationErrorItem"),
+                    ("InputHandover.DiscrepancyReasonRequired", "errorCode"),
+                    ("InputHandover.ExpectedInventoryVersion.InvalidFormat", "validationErrorItem"),
+                    ("InputHandover.ExpectedInventoryVersion.Required", "validationErrorItem"),
+                    ("InputHandover.ExpectedVersion.InvalidFormat", "validationErrorItem"),
+                    ("InputHandover.ExpectedVersion.Required", "validationErrorItem"),
+                    ("InputHandover.HandoverLineId.Required", "validationErrorItem"),
+                    ("InputHandover.Id.Required", "validationErrorItem"),
+                    ("InputHandover.IncompatibleInventoryItem", "errorCode"),
+                    ("InputHandover.InvalidHandoverStatus", "errorCode"),
+                    ("InputHandover.InventoryItemId.Required", "validationErrorItem"),
+                    ("InputHandover.Lines.Duplicate", "validationErrorItem"),
+                    ("InputHandover.Lines.InvalidValue", "validationErrorItem"),
+                    ("InputHandover.Lines.OutOfRange", "validationErrorItem"),
+                    ("InputHandover.Lines.Required", "validationErrorItem"),
+                    ("InputHandover.ReceiptOutOfRange", "errorCode"),
+                    ("InputHandover.ReceivedQuantity.OutOfRange", "validationErrorItem"),
+                    ("InputHandover.ReceivedQuantity.Required", "validationErrorItem"),
+                    ("InputHandover.ReceivedQuantityRequired", "errorCode")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("InputHandover.NotFound", "errorCode"),
+                    ("InventoryItem.NotFound", "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    ("Common.UniqueConstraintViolation", "errorCode"),
+                    ("InputHandover.AlreadyConfirmed", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ],
             }
         },
         ["Units_GetPaged"] = new ExpectedOperationSpec
@@ -4846,7 +5927,7 @@ public class OpenApiErrorMappingIntegrityTests
     {
         var registry = OpenApiErrorMappingRegistry.Instance;
 
-        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(117), "The reviewed oracle must contain exactly 117 operations.");
+        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(140), "The reviewed oracle must contain exactly 140 operations.");
         Assert.That(registry.Mappings, Has.Count.EqualTo(_authoritativeExpectedErrorMatrix.Count),
             "Registry operation count must match the reviewed oracle.");
 
@@ -4910,7 +5991,7 @@ public class OpenApiErrorMappingIntegrityTests
             .Where(x => x.Value.HasRequestBody)
             .ToList();
 
-        Assert.That(bodyOps, Has.Count.EqualTo(61), "Exactly 61 operations must have a request body.");
+        Assert.That(bodyOps, Has.Count.EqualTo(71), "Exactly 71 operations must have a request body.");
 
         foreach (var (opId, spec) in bodyOps)
         {

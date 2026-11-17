@@ -5,6 +5,14 @@ namespace HQSCare.Application.Common.Validation;
 public static class CommonValidationCodes
 {
     [ValidationCodeMetadata(
+        Description = "Page is required.",
+        Conditions = "The pagination object is null.",
+        Distinctions = "Applied to query requests with a required pagination object.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string PageRequired = "Common.Page.Required";
+
+    [ValidationCodeMetadata(
         Description = "Page number must be greater than or equal to 1 and offset must not overflow.",
         Conditions = "Query parameter pageNumber is less than 1 or causes integer overflow when calculating offset.",
         Distinctions = "Applied to paginated query requests.",

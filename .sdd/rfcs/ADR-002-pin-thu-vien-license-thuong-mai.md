@@ -18,7 +18,7 @@ bị nâng ngoài ý muốn khi ai đó chạy `dotnet add package` hoặc IDE g
 Pin version tập trung trong `Directory.Packages.props` với
 `ManagePackageVersionsCentrally = true`.
 
-Chốt phiên bản:
+Chốt phiên bản (mục gốc bên dưới giữ nguyên để truy lịch sử; pin hiện hành AutoMapper **15.1.4** theo quyết định bổ sung 2026-11-17 ở cuối tài liệu):
 - **MediatR**: `12.4.1` (bản Apache 2.0 cuối cùng; tích hợp sẵn DI extension; chưa có lỗ hổng đã biết — giữ nguyên).
 - **AutoMapper**: `15.1.3` theo **license Community** của Lucky Penny Software (sửa 2026-09-25, người dùng quyết —
   xem mục dưới). Trước đó chốt `13.0.1` (bản Apache 2.0 cuối cùng).
@@ -69,4 +69,12 @@ Kiểm tra: `dotnet list package --vulnerable --include-transitive` không còn 
 - Mọi thành viên chạy cùng một bản, không có "máy tôi chạy được"
 - Nâng version phải là hành động có chủ đích, không xảy ra ngầm
 - AI agent bị cấm thêm/nâng package mà chưa hỏi (`AGENTS.md` mục cuối)
+
+### Bản vá AutoMapper — quyết định bổ sung 2026-11-17 (worktree UC049)
+
+- Người dùng duyệt nâng đúng pin AutoMapper **15.1.3 → 15.1.4**, cùng major 15, để gỡ NU1903 High trong restore baseline UC049. Giữ nguyên MediatR và các PackageVersion khác; không tắt NuGet Audit, thêm NoWarn NU190x hoặc hạ TreatWarningsAsErrors.
+- Nguồn: [GHSA-6vhm-j9h7-f9gh](https://github.com/advisories/GHSA-6vhm-j9h7-f9gh), [GHSA-gpwp-5797-mjff](https://github.com/advisories/GHSA-gpwp-5797-mjff), [release v15.1.4](https://github.com/LuckyPennySoftware/AutoMapper/releases/tag/v15.1.4). Cả hai advisory ghi bản vá15.1.4/16.3.0; chọn15.1.4 là patch tối thiểu, không mở major16.
+- Giữ quyết định Community/license setup hiện hành và nguồn cấu hình LicenseKey; không đọc hoặc sao chép key. Không xem khảo sát là xác nhận entitlement độc lập. Dependency groups/lower bounds công bố như15.1.3 nhưng resolved graph và compatibility phải kiểm sau patch.
+- `[Đã kiểm restore/build baseline và audit ngày 2026-11-17]`: hồ sơ Navigator `2026-11-17-uc049-automapper-patch`, log04 restore exit0; log05/10 đối chiếu resolved graph chỉ AutoMapper15.1.3→15.1.4; log06 build cách ly --no-restore/OpenApiGenerateDocuments=false,0warning/0error; log09 xác minh8project và audit0vulnerability entries trên feed hiện tại. Log07/08 là lỗi giả định JSON của bộ kiểm Navigator, được sửa ở09 và giữ nguyên lịch sử. Test mapping/regression/SQL translation chưa chạy, không coi build/audit là runtime compatibility toàn diện hoặc dùng kết quả15.1.3/Pkcs lịch sử thay kiểm15.1.4.
+- Phạm vi hiện tại chỉ worktree `D:/HQSCare_Server_UC049`; không chứng nhận checkout chính, API recovery FE hoặc deployment đã nâng. Lịch sử lựa chọn15.1.3 và audit ngày cũ ở trên được giữ nguyên.
 

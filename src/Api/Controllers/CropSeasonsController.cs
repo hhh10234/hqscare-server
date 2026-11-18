@@ -1,10 +1,13 @@
 using HQSCare.Application.Common.Models;
+using HQSCare.Application.Features.CropSeasons.Commands.AdjustCarePlan;
 using HQSCare.Application.Features.CropSeasons.Commands.ApplySeasonalCarePlan;
 using HQSCare.Application.Features.CropSeasons.Commands.CreateCropSeason;
 using HQSCare.Application.Features.CropSeasons.DTOs;
 using HQSCare.Application.Features.CropSeasons.Queries.CompareCropSeasons;
+using HQSCare.Application.Features.CropSeasons.Queries.GetAdjustmentsHistory;
 using HQSCare.Application.Features.CropSeasons.Queries.GetCropSeasonDetail;
 using HQSCare.Application.Features.CropSeasons.Queries.GetCropSeasonsPaged;
+using HQSCare.Application.Features.CropSeasons.Queries.GetSeasonalCarePlan;
 using HQSCare.Application.Features.SeasonProductionSummaries.Commands.PublishSeasonProductionSummary;
 using HQSCare.Application.Features.SeasonProductionSummaries.DTOs;
 using HQSCare.Application.Features.SeasonProductionSummaries.Queries.GetPublishedSeasonProductionSummary;
@@ -60,6 +63,70 @@ public sealed class CropSeasonsController : ApiControllerBase
             request.ExpectedReviewDates);
 
         var result = await Sender.Send(command, cancellationToken);
+        return HandleResult(result);
+    }
+
+    [Authorize(Roles = Roles.OrchardOwner)]
+    [HttpPost("{id:guid}/care-plan/adjustments", Name = "CropSeasons_AdjustCarePlan")]
+    [ActionName("AdjustCarePlan")]
+    [ProducesResponseType(typeof(AdjustCarePlanResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status415UnsupportedMediaType)]
+    public async Task<IActionResult> AdjustCarePlanAsync(
+        [FromRoute] Guid id,
+        [FromBody] AdjustCarePlanRequestDto request,
+        CancellationToken cancellationToken)
+    {
+        var command = new AdjustCarePlanCommand(
+            id,
+            request.CareActionId ?? Guid.Empty,
+            request.AdjustedRule,
+            request.Reason,
+            request.EffectiveDate,
+            request.NewCycleIntervalDays,
+            request.NewOneTimeDate,
+            request.RowVersion);
+
+        var result = await Sender.Send(command, cancellationToken);
+        return HandleResult(result);
+    }
+
+    [Authorize(Roles = Roles.OrchardOwner)]
+    [HttpGet("{id:guid}/care-plan", Name = "CropSeasons_GetSeasonalCarePlan")]
+    [ActionName("GetSeasonalCarePlan")]
+    [ProducesResponseType(typeof(SeasonalCarePlanDetailDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> GetSeasonalCarePlanAsync(
+        [FromRoute] Guid id,
+        CancellationToken cancellationToken)
+    {
+        var result = await Sender.Send(new GetSeasonalCarePlanQuery(id), cancellationToken);
+        return HandleResult(result);
+    }
+
+    [Authorize(Roles = Roles.OrchardOwner)]
+    [HttpGet("{id:guid}/care-plan/adjustments", Name = "CropSeasons_GetCarePlanAdjustments")]
+    [ActionName("GetCarePlanAdjustments")]
+    [ProducesResponseType(typeof(PagedAdjustmentsDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetCarePlanAdjustmentsAsync(
+        [FromRoute] Guid id,
+        [FromQuery] int limit = 20,
+        [FromQuery] string? cursor = null,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await Sender.Send(new GetAdjustmentsHistoryQuery(id, limit, cursor), cancellationToken);
         return HandleResult(result);
     }
 

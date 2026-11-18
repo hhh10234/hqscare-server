@@ -674,10 +674,11 @@ public class Phase1PersistenceIntegrationTests
             ("FK_OperationalExpenses_CropSeasons_RelatedCropSeasonId", "OperationalExpenses", "RelatedCropSeasonId", "CropSeasons", "Id", "SET_NULL"),
             ("FK_OperationalExpenses_Zones_RelatedZoneId", "OperationalExpenses", "RelatedZoneId", "Zones", "Id", "SET_NULL"),
 
-            // NO_ACTION / RESTRICT actions (77)
+            // NO_ACTION / RESTRICT actions (78)
             ("FK_CampaignItems_InputProducts_InputProductId", "CampaignItems", "InputProductId", "InputProducts", "Id", "NO_ACTION"),
             ("FK_CampaignItems_Units_UnitId", "CampaignItems", "UnitId", "Units", "Id", "NO_ACTION"),
             ("FK_CarePlanAdjustments_CareActions_CareActionId", "CarePlanAdjustments", "CareActionId", "CareActions", "Id", "NO_ACTION"),
+            ("FK_CarePlanAdjustments_CropSeasonStages_TargetCropSeasonStageId", "CarePlanAdjustments", "TargetCropSeasonStageId", "CropSeasonStages", "Id", "NO_ACTION"),
             ("FK_CareTasks_CropSeasonStages_CropSeasonStageId", "CareTasks", "CropSeasonStageId", "CropSeasonStages", "Id", "NO_ACTION"),
             ("FK_CareTasks_ExpectedCares_ExpectedCareId", "CareTasks", "ExpectedCareId", "ExpectedCares", "Id", "NO_ACTION"),
             ("FK_CareTasks_MemberOrchards_MemberOrchardId", "CareTasks", "MemberOrchardId", "MemberOrchards", "Id", "NO_ACTION"),
@@ -763,7 +764,7 @@ public class Phase1PersistenceIntegrationTests
         Assert.Multiple(() =>
         {
             // The historical contract stays fixed; the independently approved delta is checked in full, not ignored.
-            Assert.That(expectedForeignKeys, Has.Count.EqualTo(114));
+            Assert.That(expectedForeignKeys, Has.Count.EqualTo(115));
             Assert.That(foreignKeys.Where(IsSecurityOperationForeignKey), Is.EquivalentTo(_expectedSecurityOperationForeignKeys));
             Assert.That(securityOperationModelForeignKeys.Select(GetForeignKeyDefinition), Is.EquivalentTo(_expectedSecurityOperationForeignKeys));
             foreach (var foreignKey in securityOperationModelForeignKeys)

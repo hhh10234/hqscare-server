@@ -5,6 +5,7 @@ namespace HQSCare.Domain.Errors;
 public static class CropSeasonErrors
 {
     public const string NotFoundCode = "CropSeason.NotFound";
+    public const string NoCarePlanCode = "CropSeason.NoCarePlan";
 
     [ErrorMetadata(NotFoundCode,
         Description = "The crop season was not found.",
@@ -203,4 +204,139 @@ public static class CropSeasonErrors
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error LifecycleStageNotFound =
         Error.Validation("CropSeason.LifecycleStageNotFound", "Current lifecycle stage does not belong to the baseline lifecycle.");
+
+    [ErrorMetadata(
+        Description = "An adjustment already exists for this care action on the specified effective date.",
+        Conditions = "Attempting to create multiple care plan adjustments for the same care action and effective date.",
+        Distinctions = "Enforces unique effective date per action in care plan adjustments per SPEC 2.1.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error AdjustmentAlreadyExistsForDate =
+        Error.Validation("CropSeason.AdjustmentAlreadyExistsForDate", "An adjustment already exists for this care action on the specified effective date.");
+
+    [ErrorMetadata(
+        Description = "Effective date cannot be earlier than or equal to an already applied adjustment for the same action.",
+        Conditions = "Attempting to backdate an adjustment to a date on or before an already applied adjustment.",
+        Distinctions = "Enforces monotonic progression of applied adjustments per SPEC 2.1.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error BackdatedAdjustmentConflict =
+        Error.Conflict("CropSeason.BackdatedAdjustmentConflict", "Effective date cannot be earlier than or equal to an already applied adjustment for the same action.");
+
+    [ErrorMetadata(
+        Description = "Adjustment queue for this care action is blocked by a failed adjustment.",
+        Conditions = "Attempting to schedule or apply adjustments when a prior adjustment in the chain has failed.",
+        Distinctions = "Prevents out-of-order execution when an earlier adjustment failed per SPEC 2.1.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error AdjustmentChainBlocked =
+        Error.Conflict("CropSeason.AdjustmentChainBlocked", "Adjustment queue for this care action is blocked by a failed adjustment.");
+
+    [ErrorMetadata(
+        Description = "Too many pending adjustments queued for this care action.",
+        Conditions = "Attempting to queue more than 50 pending adjustments for an action.",
+        Distinctions = "Enforces bounded backlog for worker catch-up per SPEC 2.1.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error AdjustmentBacklogPending =
+        Error.Conflict("CropSeason.AdjustmentBacklogPending", "Too many pending adjustments queued for this care action.");
+
+    [ErrorMetadata(
+        Description = "Care plan read limit exceeded.",
+        Conditions = "Attempting to read care plan with more than 200 expected care items.",
+        Distinctions = "Enforces bounded pure read limit per SPEC 2.2.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error CarePlanReadLimitExceeded =
+        Error.Conflict("CropSeason.CarePlanReadLimitExceeded", "Care plan read limit exceeded.");
+
+    [ErrorMetadata(
+        Description = "Adjustment payload is invalid or mutually exclusive fields were provided.",
+        Conditions = "Providing both newCycleIntervalDays and newOneTimeDate.",
+        Distinctions = "Enforces mutual exclusivity between recurring and one-time adjustment parameters.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error InvalidAdjustmentPayload =
+        Error.Validation("CropSeason.InvalidAdjustmentPayload", "Adjustment payload is invalid or mutually exclusive fields were provided.");
+
+    [ErrorMetadata(
+        Description = "Target crop season stage is not active or does not match.",
+        Conditions = "Attempting to apply an adjustment to an inactive or mismatched stage.",
+        Distinctions = "Enforces target stage alignment per SPEC 2.1.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error TargetStageMismatch =
+        Error.Validation("CropSeason.TargetStageMismatch", "Target crop season stage is not active or does not match.");
+
+    [ErrorMetadata(
+        Description = "New cycle interval days must be a positive integer.",
+        Conditions = "Providing zero or negative cycle interval days for recurring care action adjustment.",
+        Distinctions = "Enforces positive interval for recurring tasks.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error InvalidCycleIntervalDays =
+        Error.Validation("CropSeason.InvalidCycleIntervalDays", "New cycle interval days must be a positive integer.");
+
+    [ErrorMetadata(
+        Description = "One-time execution date must be null for recurring care actions.",
+        Conditions = "Providing newOneTimeDate when adjusting a recurring care action.",
+        Distinctions = "Enforces typed payload matrix for recurring actions per SPEC 2.1.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error OneTimeDateNotAllowedForRecurring =
+        Error.Validation("CropSeason.OneTimeDateNotAllowedForRecurring", "One-time execution date must be null for recurring care actions.");
+
+    [ErrorMetadata(
+        Description = "Cycle interval days must be null for one-time care actions.",
+        Conditions = "Providing newCycleIntervalDays when adjusting a one-time care action.",
+        Distinctions = "Enforces typed payload matrix for one-time actions per SPEC 2.1.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error CycleIntervalNotAllowedForOneTime =
+        Error.Validation("CropSeason.CycleIntervalNotAllowedForOneTime", "Cycle interval days must be null for one-time care actions.");
+
+    [ErrorMetadata(
+        Description = "A valid UTC timestamp is required when applying a care plan adjustment receipt.",
+        Conditions = "Attempting to apply an adjustment receipt or record retry timestamp without a valid UTC timestamp.",
+        Distinctions = "Enforces AppliedIntegrity and TimeProvider boundary per SPEC 5.2 and ADR-010.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error AppliedTimestampRequired =
+        Error.Validation("CropSeason.AppliedTimestampRequired", "A valid UTC timestamp is required when applying a care plan adjustment receipt.");
+
+    [ErrorMetadata(
+        Description = "Care plan adjustment is in a terminal state and cannot transition.",
+        Conditions = "Attempting to mutate an adjustment that is already Applied, Superseded, or Failed.",
+        Distinctions = "Enforces terminal receipt immutability per SPEC 4.3 and 5.2.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error InvalidAdjustmentStatusTransition =
+        Error.Conflict("CropSeason.InvalidAdjustmentStatusTransition", "Care plan adjustment is in a terminal state and cannot transition.");
+
+    [ErrorMetadata(
+        Description = "Failure error code is not in the allowed safe error code catalog.",
+        Conditions = "Attempting to record an unapproved or raw exception error message on a care plan adjustment.",
+        Distinctions = "Prevents raw exception or sensitive data persistence per SPEC 4.2.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error InvalidFailureErrorCode =
+        Error.Validation("CropSeason.InvalidFailureErrorCode", "Failure error code is not in the allowed safe error code catalog.");
+
+    [ErrorMetadata(
+        Description = "An older due pending adjustment exists on the same target and must be applied first.",
+        Conditions = "Attempting to apply a newer adjustment out of chronological order while an older due pending adjustment exists.",
+        Distinctions = "Enforces chronological target chain ordering per SPEC 3.1.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error AdjustmentOrderViolation =
+        Error.Conflict("CropSeason.AdjustmentOrderViolation", "An older due pending adjustment exists on the same target and must be applied first.");
+
+    [ErrorMetadata(NoCarePlanCode,
+        Description = "Care plan has not been applied to this crop season.",
+        Conditions = "Attempting to view or adjust a care plan on a crop season that does not have an applied care plan yet.",
+        Distinctions = "Distinct from CropSeason.NotFound (the crop season exists and belongs to the caller, but has no care plan applied).",
+        DefaultHttpStatus = 404,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error NoCarePlan =
+        Error.NotFound(NoCarePlanCode, "Care plan has not been applied to this crop season.");
 }

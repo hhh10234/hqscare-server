@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Infrastructure.BackgroundJobs;
 using HQSCare.Infrastructure.Security;
 using HQSCare.Infrastructure.Services;
 using Microsoft.AspNetCore.Hosting;
@@ -23,7 +24,8 @@ public class CustomWebApplicationFactory(
     string environment = "Development",
     string? redisConnectionString = null,
     bool enablePasswordResetWorker = false,
-    bool enableSecurityOperationWorker = false)
+    bool enableSecurityOperationWorker = false,
+    bool enableSeasonalCarePlanProcessor = false)
     : WebApplicationFactory<Program>
 {
     public const string DefaultIntegrationConnectionString =
@@ -43,6 +45,7 @@ public class CustomWebApplicationFactory(
     public SafePlanUniqueFailureObserver PlanUniqueObserver { get; } = new();
     public bool EnablePasswordResetWorker { get; set; } = enablePasswordResetWorker;
     public bool EnableSecurityOperationWorker { get; set; } = enableSecurityOperationWorker;
+    public bool EnableSeasonalCarePlanProcessor { get; set; } = enableSeasonalCarePlanProcessor;
 
     public Func<string, Task>? OnVerifyAndConsumeCodeHook { get; set; }
     public Func<string, int, int, Task>? OnBeforeActivateCodeHook { get; set; }
@@ -134,6 +137,18 @@ public class CustomWebApplicationFactory(
                 var workerDescriptor = services.FirstOrDefault(d =>
                     d.ServiceType == typeof(IHostedService) &&
                     d.ImplementationType == typeof(SecurityOperationReconciliationWorker));
+
+                if (workerDescriptor is not null)
+                {
+                    services.Remove(workerDescriptor);
+                }
+            }
+
+            if (!EnableSeasonalCarePlanProcessor)
+            {
+                var workerDescriptor = services.FirstOrDefault(d =>
+                    d.ServiceType == typeof(IHostedService) &&
+                    d.ImplementationType == typeof(SeasonalCarePlanEffectiveAdjustmentProcessor));
 
                 if (workerDescriptor is not null)
                 {

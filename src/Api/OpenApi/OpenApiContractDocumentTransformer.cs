@@ -74,6 +74,9 @@ internal sealed class OpenApiContractDocumentTransformer : IOpenApiDocumentTrans
 
             SetRequiredProperties(document.Components.Schemas, "PlannedResourceInputDto",
                 "inventoryItemId", "plannedQuantity");
+
+            SetRequiredProperties(document.Components.Schemas, "AdjustCarePlanRequestDto",
+                "careActionId", "adjustedRule", "reason", "effectiveDate", "rowVersion");
         }
 
         if (document.Paths != null)

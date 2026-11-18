@@ -1461,7 +1461,7 @@ public sealed class CareTasksControllerTests
             .First(ec => ec.CareAction?.Recurrence == CareActionRecurrence.Recurring);
 
         // Subcase A: newCycleIntervalDays = 0 -> 400 InvalidStructuralAdjustmentInterval
-        AddAdjustment(db, season.CarePlan!, expectedCare.CareAction!.Id, "7 days", "0 days", "Invalid interval 0", today, newCycleIntervalDays: 0);
+        AddAdjustment(db, season.CarePlan!, env.CropSeasonStageId, expectedCare.CareAction!.Id, "7 days", "0 days", "Invalid interval 0", today, newCycleIntervalDays: 0);
         await db.SaveChangesAsync();
 
         var reqZero = new CreateRoutineCareTaskRequestDto
@@ -1492,7 +1492,7 @@ public sealed class CareTasksControllerTests
         var secondExpectedCare = secondSeason.Stages.SelectMany(st => st.ExpectedCares)
             .First(ec => ec.CareAction?.Recurrence == CareActionRecurrence.Recurring);
 
-        AddAdjustment(secondDb, secondSeason.CarePlan!, secondExpectedCare.CareAction!.Id, "7 days", "-1 days", "Negative interval", today, newCycleIntervalDays: -1);
+        AddAdjustment(secondDb, secondSeason.CarePlan!, secondEnv.CropSeasonStageId, secondExpectedCare.CareAction!.Id, "7 days", "-1 days", "Negative interval", today, newCycleIntervalDays: -1);
         await secondDb.SaveChangesAsync();
 
         var reqNegative = new CreateRoutineCareTaskRequestDto
@@ -1531,8 +1531,8 @@ public sealed class CareTasksControllerTests
             .First(ec => ec.CareAction?.Recurrence == CareActionRecurrence.Recurring);
 
         // Two positive adjustments on the same winning effective date without any <= 0 adjustments
-        AddAdjustment(db, season.CarePlan!, expectedCare.CareAction!.Id, "7 days", "14 days", "Adjustment A", today, newCycleIntervalDays: 14);
-        AddAdjustment(db, season.CarePlan!, expectedCare.CareAction.Id, "7 days", "21 days", "Adjustment B", today, newCycleIntervalDays: 21);
+        AddAdjustment(db, season.CarePlan!, env.CropSeasonStageId, expectedCare.CareAction!.Id, "7 days", "14 days", "Adjustment A", today, newCycleIntervalDays: 14);
+        AddAdjustment(db, season.CarePlan!, env.CropSeasonStageId, expectedCare.CareAction.Id, "7 days", "21 days", "Adjustment B", today, newCycleIntervalDays: 21);
         await db.SaveChangesAsync();
 
         var req = new CreateRoutineCareTaskRequestDto
@@ -1572,9 +1572,9 @@ public sealed class CareTasksControllerTests
             .First(ec => ec.CareAction?.Recurrence == CareActionRecurrence.Recurring);
 
         // Structural 14 at today - 10, structural 7 at today - 5, text-only (null interval) at today
-        AddAdjustment(db, season.CarePlan!, expectedCare.CareAction!.Id, "7 days", "14 days", "Step 1", today.AddDays(-10), newCycleIntervalDays: 14);
-        AddAdjustment(db, season.CarePlan!, expectedCare.CareAction.Id, "14 days", "7 days", "Step 2", today.AddDays(-5), newCycleIntervalDays: 7);
-        AddAdjustment(db, season.CarePlan!, expectedCare.CareAction.Id, "7 days", "7 days", "Step 3 text only", today, newCycleIntervalDays: null);
+        AddAdjustment(db, season.CarePlan!, env.CropSeasonStageId, expectedCare.CareAction!.Id, "7 days", "14 days", "Step 1", today.AddDays(-10), newCycleIntervalDays: 14);
+        AddAdjustment(db, season.CarePlan!, env.CropSeasonStageId, expectedCare.CareAction.Id, "14 days", "7 days", "Step 2", today.AddDays(-5), newCycleIntervalDays: 7);
+        AddAdjustment(db, season.CarePlan!, env.CropSeasonStageId, expectedCare.CareAction.Id, "7 days", "7 days", "Step 3 text only", today, newCycleIntervalDays: null);
         await db.SaveChangesAsync();
 
         var req = new CreateRoutineCareTaskRequestDto
@@ -1619,7 +1619,7 @@ public sealed class CareTasksControllerTests
             .First(ec => ec.CareAction?.Recurrence == CareActionRecurrence.Recurring);
 
         typeof(CareAction).GetProperty(nameof(CareAction.CycleIntervalDays))!.SetValue(expectedCare.CareAction, 14);
-        AddAdjustment(db, season.CarePlan!, expectedCare.CareAction!.Id, "14 days", "14 days", "Text-only notes", today, newCycleIntervalDays: null);
+        AddAdjustment(db, season.CarePlan!, env.CropSeasonStageId, expectedCare.CareAction!.Id, "14 days", "14 days", "Text-only notes", today, newCycleIntervalDays: null);
         await db.SaveChangesAsync();
 
         var req = new CreateRoutineCareTaskRequestDto
@@ -1664,7 +1664,7 @@ public sealed class CareTasksControllerTests
             .First(ec => ec.CareAction?.Recurrence == CareActionRecurrence.Recurring);
 
         typeof(CareAction).GetProperty(nameof(CareAction.CycleIntervalDays))!.SetValue(expectedCare.CareAction, 7);
-        AddAdjustment(db, season.CarePlan!, expectedCare.CareAction!.Id, "7 days", "21 days", "Future adjustment", today.AddDays(5), newCycleIntervalDays: 21);
+        AddAdjustment(db, season.CarePlan!, env.CropSeasonStageId, expectedCare.CareAction!.Id, "7 days", "21 days", "Future adjustment", today.AddDays(5), newCycleIntervalDays: 21);
         await db.SaveChangesAsync();
 
         var req = new CreateRoutineCareTaskRequestDto
@@ -2666,6 +2666,7 @@ public sealed class CareTasksControllerTests
     private static void AddAdjustment(
         ApplicationDbContext db,
         SeasonalCarePlan plan,
+        Guid targetCropSeasonStageId,
         Guid careActionId,
         string originalRule,
         string adjustedRule,
@@ -2678,6 +2679,10 @@ public sealed class CareTasksControllerTests
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
         var adjustment = (CarePlanAdjustment)method!.Invoke(
             plan, [careActionId, originalRule, adjustedRule, reason, effectiveDate, newCycleIntervalDays, null])!;
+        var assignStageMethod = typeof(CarePlanAdjustment).GetMethod(
+            "AssignLegacyTargetStage",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        assignStageMethod!.Invoke(adjustment, [targetCropSeasonStageId]);
         db.CarePlanAdjustments.Add(adjustment);
     }
 

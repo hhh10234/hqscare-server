@@ -74,10 +74,10 @@ public class SupplyChainModelMetadataTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(allForeignKeys, Has.Count.EqualTo(114), "System must declare exactly 114 Foreign Keys after Batch 7 (82 baseline + 32 new).");
+            Assert.That(allForeignKeys, Has.Count.EqualTo(115), "System must declare exactly 115 Foreign Keys after Batch 7 (83 baseline + 32 new).");
             Assert.That(cascadeFks, Has.Count.EqualTo(26), "System must declare exactly 26 CASCADE Foreign Keys after Batch 7 (19 baseline + 7 new).");
             Assert.That(setNullFks, Has.Count.EqualTo(11), "System must declare exactly 11 SET_NULL Foreign Keys after Batch 7 (10 baseline + 1 new).");
-            Assert.That(restrictFks, Has.Count.EqualTo(76), "System must declare exactly 76 non-cascading (Restrict) Foreign Keys after Batch 7 (53 baseline + 23 new).");
+            Assert.That(restrictFks, Has.Count.EqualTo(77), "System must declare exactly 77 non-cascading (Restrict) Foreign Keys after Batch 7 (54 baseline + 23 new).");
             Assert.That(noActionFks, Has.Count.EqualTo(1), "System must declare exactly 1 NoAction Foreign Key (InputDemands.InputCampaignId to break cycle).");
 
             // Verify specific Batch 7 FK behaviors

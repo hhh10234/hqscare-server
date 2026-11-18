@@ -226,17 +226,46 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<DateOnly?>("AnchorVerifiedDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTimeOffset?>("AppliedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateOnly?>("AppliedExpectedDate")
+                        .HasColumnType("date");
+
                     b.Property<Guid>("CareActionId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetimeoffset")
+                        .HasDefaultValueSql("SYSDATETIMEOFFSET()");
+
                     b.Property<DateOnly>("EffectiveDate")
                         .HasColumnType("date");
+
+                    b.Property<string>("ErrorMessage")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("FailureCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
 
                     b.Property<DateOnly?>("LastTaskVerifiedDate")
                         .HasColumnType("date");
 
                     b.Property<int?>("NewCycleIntervalDays")
                         .HasColumnType("int");
+
+                    b.Property<DateOnly?>("NewOneTimeDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTimeOffset?>("NextAttemptAt")
+                        .HasColumnType("datetimeoffset");
 
                     b.Property<string>("OriginalRule")
                         .IsRequired()
@@ -250,6 +279,17 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("SeasonalCarePlanId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)")
+                        .HasDefaultValue("Pending");
+
+                    b.Property<Guid>("TargetCropSeasonStageId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CareActionId");
@@ -258,9 +298,21 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("SeasonalCarePlanId");
 
+                    b.HasIndex("TargetCropSeasonStageId");
+
+                    b.HasIndex("TargetCropSeasonStageId", "CareActionId", "EffectiveDate")
+                        .HasDatabaseName("IX_CarePlanAdjustments_Target_Pending")
+                        .HasFilter("[Status] = 'Pending'");
+
                     b.ToTable("CarePlanAdjustments", null, t =>
                         {
+                            t.HasCheckConstraint("CK_CarePlanAdjustments_ActionPayload", "([NewCycleIntervalDays] IS NOT NULL AND [NewOneTimeDate] IS NULL) OR ([NewCycleIntervalDays] IS NULL AND [NewOneTimeDate] IS NOT NULL) OR ([NewCycleIntervalDays] IS NULL AND [NewOneTimeDate] IS NULL)");
+
+                            t.HasCheckConstraint("CK_CarePlanAdjustments_AppliedIntegrity", "([Status] != 'Applied') OR ([AppliedAt] IS NOT NULL AND [AppliedExpectedDate] IS NOT NULL)");
+
                             t.HasCheckConstraint("CK_CarePlanAdjustments_Reason", "LEN(TRIM([Reason])) > 0");
+
+                            t.HasCheckConstraint("CK_CarePlanAdjustments_Status", "[Status] IN ('Pending', 'Applied', 'Superseded', 'Failed')");
                         });
                 });
 
@@ -3525,6 +3577,12 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         .WithMany("Adjustments")
                         .HasForeignKey("SeasonalCarePlanId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("HQSCare.Domain.Entities.CropSeasonStage", null)
+                        .WithMany()
+                        .HasForeignKey("TargetCropSeasonStageId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("CareAction");

@@ -2449,6 +2449,145 @@ public class OpenApiErrorMappingIntegrityTests
                 ]
             }
         },
+        ["CropSeasons_AdjustCarePlan"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(CropSeasonsController),
+            ActionMethodName = nameof(CropSeasonsController.AdjustCarePlanAsync),
+            OperationId = "CropSeasons_AdjustCarePlan",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (CropSeasonValidationCodes.IdRequired, "validationErrorItem"),
+                    (AdjustCarePlanValidationCodes.CareActionIdRequired, "validationErrorItem"),
+                    (AdjustCarePlanValidationCodes.AdjustedRuleRequired, "validationErrorItem"),
+                    (AdjustCarePlanValidationCodes.AdjustedRuleTooLong, "validationErrorItem"),
+                    (AdjustCarePlanValidationCodes.ReasonRequired, "validationErrorItem"),
+                    (AdjustCarePlanValidationCodes.ReasonTooLong, "validationErrorItem"),
+                    (AdjustCarePlanValidationCodes.EffectiveDateRequired, "validationErrorItem"),
+                    (AdjustCarePlanValidationCodes.NewCycleIntervalDaysPositive, "validationErrorItem"),
+                    (AdjustCarePlanValidationCodes.NewOneTimeDateInvalidValue, "validationErrorItem"),
+                    (AdjustCarePlanValidationCodes.AdjustmentPayloadMutuallyExclusive, "validationErrorItem"),
+                    (CropSeasonValidationCodes.RowVersionRequired, "validationErrorItem"),
+                    (CropSeasonValidationCodes.RowVersionInvalidFormat, "validationErrorItem"),
+                    (CropSeasonErrors.SeasonNotActive.Code, "errorCode"),
+                    (CropSeasonErrors.LifecycleStageNotFound.Code, "errorCode"),
+                    (CropSeasonErrors.InvalidDates.Code, "errorCode"),
+                    (CropSeasonErrors.AdjustmentReasonRequired.Code, "errorCode"),
+                    (CropSeasonErrors.InvalidAdjustmentPayload.Code, "errorCode"),
+                    (CropSeasonErrors.TargetStageMismatch.Code, "errorCode"),
+                    (CropSeasonErrors.OneTimeDateNotAllowedForRecurring.Code, "errorCode"),
+                    (CropSeasonErrors.InvalidCycleIntervalDays.Code, "errorCode"),
+                    (CropSeasonErrors.CycleIntervalNotAllowedForOneTime.Code, "errorCode"),
+                    (CropSeasonErrors.AdjustmentAlreadyExistsForDate.Code, "errorCode"),
+                    (CropSeasonErrors.AppliedTimestampRequired.Code, "errorCode")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    (CropSeasonErrors.NotFoundCode, "errorCode"),
+                    (CropSeasonErrors.NoCarePlanCode, "errorCode"),
+                    (CropSeasonErrors.StageNotFound.Code, "errorCode"),
+                    (CropSeasonErrors.CareActionNotFound.Code, "errorCode"),
+                    (VarietyLifecycleErrors.NotFoundCode, "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    (CropSeasonErrors.BackdatedAdjustmentConflict.Code, "errorCode"),
+                    (CropSeasonErrors.AdjustmentChainBlocked.Code, "errorCode"),
+                    (CropSeasonErrors.AdjustmentBacklogPending.Code, "errorCode"),
+                    (CropSeasonErrors.AdjustmentOrderViolation.Code, "errorCode"),
+                    (CropSeasonErrors.InvalidAdjustmentStatusTransition.Code, "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ]
+            }
+        },
+        ["CropSeasons_GetSeasonalCarePlan"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(CropSeasonsController),
+            ActionMethodName = nameof(CropSeasonsController.GetSeasonalCarePlanAsync),
+            OperationId = "CropSeasons_GetSeasonalCarePlan",
+            HasRequestBody = false,
+            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (CropSeasonValidationCodes.IdRequired, "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    (CropSeasonErrors.NotFoundCode, "errorCode"),
+                    (CropSeasonErrors.NoCarePlanCode, "errorCode")
+                ],
+                [409] =
+                [
+                    (CropSeasonErrors.CarePlanReadLimitExceeded.Code, "errorCode")
+                ]
+            }
+        },
+        ["CropSeasons_GetCarePlanAdjustments"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(CropSeasonsController),
+            ActionMethodName = nameof(CropSeasonsController.GetCarePlanAdjustmentsAsync),
+            OperationId = "CropSeasons_GetCarePlanAdjustments",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (CropSeasonValidationCodes.IdRequired, "validationErrorItem"),
+                    (AdjustCarePlanValidationCodes.LimitOutOfRange, "validationErrorItem"),
+                    (AdjustCarePlanValidationCodes.CursorInvalidFormat, "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    (CropSeasonErrors.NotFoundCode, "errorCode"),
+                    (CropSeasonErrors.NoCarePlanCode, "errorCode")
+                ]
+            }
+        },
         ["CropSeasons_GetById"] = new ExpectedOperationSpec
         {
             ControllerType = typeof(CropSeasonsController),
@@ -4846,7 +4985,7 @@ public class OpenApiErrorMappingIntegrityTests
     {
         var registry = OpenApiErrorMappingRegistry.Instance;
 
-        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(117), "The reviewed oracle must contain exactly 117 operations.");
+        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(120), "The reviewed oracle must contain exactly 120 operations.");
         Assert.That(registry.Mappings, Has.Count.EqualTo(_authoritativeExpectedErrorMatrix.Count),
             "Registry operation count must match the reviewed oracle.");
 
@@ -4910,7 +5049,7 @@ public class OpenApiErrorMappingIntegrityTests
             .Where(x => x.Value.HasRequestBody)
             .ToList();
 
-        Assert.That(bodyOps, Has.Count.EqualTo(61), "Exactly 61 operations must have a request body.");
+        Assert.That(bodyOps, Has.Count.EqualTo(62), "Exactly 62 operations must have a request body.");
 
         foreach (var (opId, spec) in bodyOps)
         {
@@ -4921,6 +5060,89 @@ public class OpenApiErrorMappingIntegrityTests
             Assert.That(spec.StatusErrors.ContainsKey(415), Is.True,
                 $"Body operation '{opId}' must declare status 415 in authoritative oracle.");
         }
+    }
+
+    [Test]
+    public void OpenApiDocument_ShouldContainUc049PathsAndSchemas()
+    {
+        var dir = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
+        string? openApiPath = null;
+        while (dir is not null)
+        {
+            var candidate = Path.Combine(dir.FullName, "src", "Api", "openapi.json");
+            if (File.Exists(candidate))
+            {
+                openApiPath = candidate;
+                break;
+            }
+            dir = dir.Parent;
+        }
+
+        Assert.That(openApiPath, Is.Not.Null, "Could not locate src/Api/openapi.json from TestDirectory.");
+
+        var bytes = File.ReadAllBytes(openApiPath!);
+        var hasUtf8Bom = bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF;
+        var hasCr = Array.IndexOf(bytes, (byte)'\r') >= 0;
+
+        using var doc = JsonDocument.Parse(bytes);
+        var root = doc.RootElement;
+        var paths = root.GetProperty("paths");
+        var operationCount = paths.EnumerateObject()
+            .SelectMany(p => p.Value.EnumerateObject())
+            .Count(op => op.Name is "get" or "post" or "put" or "patch" or "delete");
+
+        var hasOverviewPath = paths.TryGetProperty("/api/crop-seasons/{id}/care-plan", out var overviewPath);
+        var hasAdjustmentsPath = paths.TryGetProperty("/api/crop-seasons/{id}/care-plan/adjustments", out var adjustmentsPath);
+
+        var schemas = root.GetProperty("components").GetProperty("schemas");
+        string[] expectedSchemas =
+        [
+            "AdjustCarePlanRequestDto",
+            "AdjustCarePlanResponseDto",
+            "SeasonalCarePlanDetailDto",
+            "SeasonalCarePlanActiveStageDto",
+            "SeasonalCarePlanExpectedCareItemDto",
+            "PagedAdjustmentsDto",
+            "CarePlanAdjustmentDto"
+        ];
+        string[] expectedRequiredFields =
+        [
+            "careActionId",
+            "adjustedRule",
+            "reason",
+            "effectiveDate",
+            "rowVersion"
+        ];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(hasUtf8Bom, Is.False, "openapi.json must not contain a UTF-8 BOM.");
+            Assert.That(hasCr, Is.False, "openapi.json must use LF line endings (no CR bytes).");
+            Assert.That(operationCount, Is.EqualTo(120), "openapi.json must declare exactly 120 operations.");
+
+            Assert.That(hasOverviewPath, Is.True);
+            Assert.That(overviewPath.TryGetProperty("get", out var getOverviewOp), Is.True);
+            Assert.That(getOverviewOp.GetProperty("operationId").GetString(), Is.EqualTo("CropSeasons_GetSeasonalCarePlan"));
+
+            Assert.That(hasAdjustmentsPath, Is.True);
+            Assert.That(adjustmentsPath.TryGetProperty("post", out var postAdjustmentOp), Is.True);
+            Assert.That(postAdjustmentOp.GetProperty("operationId").GetString(), Is.EqualTo("CropSeasons_AdjustCarePlan"));
+            Assert.That(adjustmentsPath.TryGetProperty("get", out var getAdjustmentsOp), Is.True);
+            Assert.That(getAdjustmentsOp.GetProperty("operationId").GetString(), Is.EqualTo("CropSeasons_GetCarePlanAdjustments"));
+
+            foreach (var schemaName in expectedSchemas)
+            {
+                Assert.That(schemas.TryGetProperty(schemaName, out _), Is.True,
+                    $"openapi.json components.schemas must contain '{schemaName}'.");
+            }
+
+            var requestSchema = schemas.GetProperty("AdjustCarePlanRequestDto");
+            var actualRequired = requestSchema.GetProperty("required")
+                .EnumerateArray()
+                .Select(e => e.GetString()!)
+                .ToArray();
+            Assert.That(actualRequired, Is.EquivalentTo(expectedRequiredFields));
+        });
     }
 
     [Test]

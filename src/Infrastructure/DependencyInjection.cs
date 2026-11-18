@@ -23,6 +23,7 @@ using HQSCare.Application.Features.Varieties;
 using HQSCare.Application.Features.VarietyLifecycles;
 using HQSCare.Domain.Repositories;
 using HQSCare.Infrastructure.Authentication;
+using HQSCare.Infrastructure.BackgroundJobs;
 using HQSCare.Infrastructure.Persistence;
 using HQSCare.Infrastructure.Persistence.Interceptors;
 using HQSCare.Infrastructure.Persistence.Repositories;
@@ -132,6 +133,8 @@ public static class DependencyInjection
         services.AddScoped<IVarietyLifecycleQueries, VarietyLifecycleQueries>();
         services.AddScoped<ICropSeasonRepository, CropSeasonRepository>();
         services.AddScoped<ICropSeasonQueries, CropSeasonQueries>();
+        services.AddScoped<IAdjustCarePlanContextLoader, AdjustCarePlanContextLoader>();
+        services.AddScoped<ISeasonalCarePlanQueries, SeasonalCarePlanQueries>();
         services.AddScoped<IPasswordResetRepository, PasswordResetRepository>();
         services.AddScoped<IWorkerRepository, WorkerRepository>();
         services.AddScoped<ICareTaskRepository, CareTaskRepository>();
@@ -218,6 +221,9 @@ public static class DependencyInjection
         services.AddScoped<IPasswordChangeGateService, RedisPasswordChangeGateService>();
         services.AddScoped<ISmtpEmailSender, SmtpEmailSender>();
         services.AddHostedService<PasswordResetDeliveryWorker>();
+        services.AddScoped<ISeasonalCarePlanAdjustmentCoordinationLock, RedisSeasonalCarePlanAdjustmentCoordinationLock>();
+        services.AddScoped<ISeasonalCarePlanAdjustmentCycleExecutor, SeasonalCarePlanAdjustmentCycleExecutor>();
+        services.AddHostedService<SeasonalCarePlanEffectiveAdjustmentProcessor>();
 
         return services;
     }

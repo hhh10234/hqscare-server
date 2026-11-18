@@ -5024,6 +5024,721 @@
             "Bearer": [ ]
           }
         ]
+      },
+      "get": {
+        "tags": [
+          "CropSeasons"
+        ],
+        "operationId": "CropSeasons_GetSeasonalCarePlan",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeasonalCarePlanDetailDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `CropSeason.Id.Required` (location: `validationErrorItem`): Crop season identifier is required. Conditions: Crop season identifier is missing, null, or empty GUID.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "CropSeason.Id.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Crop season identifier is missing, null, or empty GUID."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `CropSeason.NoCarePlan` (location: `errorCode`): Care plan has not been applied to this crop season. Conditions: Attempting to view or adjust a care plan on a crop season that does not have an applied care plan yet.\n- `CropSeason.NotFound` (location: `errorCode`): The crop season was not found. Conditions: The requested crop season ID does not exist in the database.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "CropSeason.NoCarePlan",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to view or adjust a care plan on a crop season that does not have an applied care plan yet."
+              },
+              {
+                "code": "CropSeason.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested crop season ID does not exist in the database."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `CropSeason.CarePlanReadLimitExceeded` (location: `errorCode`): Care plan read limit exceeded. Conditions: Care plan overview exceeded the bounded read limit of 200 expected cares.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "CropSeason.CarePlanReadLimitExceeded",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Care plan overview exceeded the bounded read limit of 200 expected cares."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/crop-seasons/{id}/care-plan/adjustments": {
+      "post": {
+        "tags": [
+          "CropSeasons"
+        ],
+        "operationId": "CropSeasons_AdjustCarePlan",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdjustCarePlanRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdjustCarePlanResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `CropSeason.AdjustedRule.Required` (location: `validationErrorItem`): Adjusted rule is required. Conditions: Adjusted rule is missing, null, empty, or whitespace.\n- `CropSeason.AdjustedRule.TooLong` (location: `validationErrorItem`): Adjusted rule cannot exceed 500 characters. Conditions: Trimmed adjusted rule exceeds 500 characters.\n- `CropSeason.AdjustmentAlreadyExistsForDate` (location: `errorCode`): An adjustment already exists for this care action on the specified effective date. Conditions: Attempting to create multiple care plan adjustments for the same care action and effective date.\n- `CropSeason.AdjustmentPayload.MutuallyExclusive` (location: `validationErrorItem`): New cycle interval days and new one-time date cannot both be specified. Conditions: Both newCycleIntervalDays and newOneTimeDate are non-null in the same adjustment request.\n- `CropSeason.AdjustmentReasonRequired` (location: `errorCode`): Care plan adjustment reason cannot be empty. Conditions: Attempting to adjust a care plan rule without providing a mandatory justification.\n- `CropSeason.AppliedTimestampRequired` (location: `errorCode`): A valid UTC timestamp is required when applying a care plan adjustment receipt. Conditions: Attempting to apply an adjustment receipt or record retry timestamp without a valid UTC timestamp.\n- `CropSeason.CareActionId.Required` (location: `validationErrorItem`): Care action identifier is required. Conditions: Care action identifier is missing or empty GUID.\n- `CropSeason.CycleIntervalNotAllowedForOneTime` (location: `errorCode`): Cycle interval days must be null for one-time care actions. Conditions: Providing newCycleIntervalDays when adjusting a one-time care action.\n- `CropSeason.EffectiveDate.Required` (location: `validationErrorItem`): Effective date is required. Conditions: Effective date is missing, null, or default.\n- `CropSeason.Id.Required` (location: `validationErrorItem`): Crop season identifier is required. Conditions: Crop season identifier is missing, null, or empty GUID.\n- `CropSeason.InvalidAdjustmentPayload` (location: `errorCode`): Adjustment payload is invalid or mutually exclusive fields were provided. Conditions: Providing both newCycleIntervalDays and newOneTimeDate.\n- `CropSeason.InvalidCycleIntervalDays` (location: `errorCode`): New cycle interval days must be a positive integer. Conditions: Providing zero or negative cycle interval days for recurring care action adjustment.\n- `CropSeason.InvalidDates` (location: `errorCode`): Season end date must be greater than or equal to start date. Conditions: Attempting to close or set a season end date earlier than the start date.\n- `CropSeason.LifecycleStageNotFound` (location: `errorCode`): Current lifecycle stage does not belong to the baseline lifecycle. Conditions: Attempting to create a crop season or apply a care plan with a current lifecycle stage ID not present in the baseline.\n- `CropSeason.NewCycleIntervalDays.Positive` (location: `validationErrorItem`): New cycle interval days must be greater than zero. Conditions: New cycle interval days is provided with a value less than or equal to zero.\n- `CropSeason.NewOneTimeDate.InvalidValue` (location: `validationErrorItem`): New one-time date must be a valid date. Conditions: New one-time date is provided as default DateOnly.\n- `CropSeason.OneTimeDateNotAllowedForRecurring` (location: `errorCode`): One-time execution date must be null for recurring care actions. Conditions: Providing newOneTimeDate when adjusting a recurring care action.\n- `CropSeason.Reason.Required` (location: `validationErrorItem`): Adjustment reason is required. Conditions: Adjustment reason is missing, null, empty, or whitespace.\n- `CropSeason.Reason.TooLong` (location: `validationErrorItem`): Adjustment reason cannot exceed 500 characters. Conditions: Trimmed adjustment reason exceeds 500 characters.\n- `CropSeason.RowVersion.InvalidFormat` (location: `validationErrorItem`): Row version must be a valid base64 string decoding to 8 bytes. Conditions: Row version is not valid base64 or does not decode to exactly 8 bytes.\n- `CropSeason.RowVersion.Required` (location: `validationErrorItem`): Row version concurrency token is required. Conditions: Row version is missing, null, empty, or whitespace when applying a seasonal care plan.\n- `CropSeason.SeasonNotActive` (location: `errorCode`): Operation requires an active crop season. Conditions: Attempting to apply care plans, adjust tasks, or review stages on a closed season.\n- `CropSeason.TargetStageMismatch` (location: `errorCode`): Target crop season stage is not active or does not match. Conditions: Attempting to apply an adjustment to an inactive or mismatched stage.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.InvalidJsonFormat",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body cannot be parsed as valid JSON."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "CropSeason.AdjustedRule.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Adjusted rule is missing, null, empty, or whitespace."
+              },
+              {
+                "code": "CropSeason.AdjustedRule.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Trimmed adjusted rule exceeds 500 characters."
+              },
+              {
+                "code": "CropSeason.AdjustmentAlreadyExistsForDate",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to create multiple care plan adjustments for the same care action and effective date."
+              },
+              {
+                "code": "CropSeason.AdjustmentPayload.MutuallyExclusive",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Both newCycleIntervalDays and newOneTimeDate are non-null in the same adjustment request."
+              },
+              {
+                "code": "CropSeason.AdjustmentReasonRequired",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to adjust a care plan rule without providing a mandatory justification."
+              },
+              {
+                "code": "CropSeason.AppliedTimestampRequired",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to apply an adjustment receipt or record retry timestamp without a valid UTC timestamp."
+              },
+              {
+                "code": "CropSeason.CareActionId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Care action identifier is missing or empty GUID."
+              },
+              {
+                "code": "CropSeason.CycleIntervalNotAllowedForOneTime",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Providing newCycleIntervalDays when adjusting a one-time care action."
+              },
+              {
+                "code": "CropSeason.EffectiveDate.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Effective date is missing, null, or default."
+              },
+              {
+                "code": "CropSeason.Id.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Crop season identifier is missing, null, or empty GUID."
+              },
+              {
+                "code": "CropSeason.InvalidAdjustmentPayload",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Providing both newCycleIntervalDays and newOneTimeDate."
+              },
+              {
+                "code": "CropSeason.InvalidCycleIntervalDays",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Providing zero or negative cycle interval days for recurring care action adjustment."
+              },
+              {
+                "code": "CropSeason.InvalidDates",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to close or set a season end date earlier than the start date."
+              },
+              {
+                "code": "CropSeason.LifecycleStageNotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to create a crop season or apply a care plan with a current lifecycle stage ID not present in the baseline."
+              },
+              {
+                "code": "CropSeason.NewCycleIntervalDays.Positive",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "New cycle interval days is provided with a value less than or equal to zero."
+              },
+              {
+                "code": "CropSeason.NewOneTimeDate.InvalidValue",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "New one-time date is provided as default DateOnly."
+              },
+              {
+                "code": "CropSeason.OneTimeDateNotAllowedForRecurring",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Providing newOneTimeDate when adjusting a recurring care action."
+              },
+              {
+                "code": "CropSeason.Reason.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Adjustment reason is missing, null, empty, or whitespace."
+              },
+              {
+                "code": "CropSeason.Reason.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Trimmed adjustment reason exceeds 500 characters."
+              },
+              {
+                "code": "CropSeason.RowVersion.InvalidFormat",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Row version is not valid base64 or does not decode to exactly 8 bytes."
+              },
+              {
+                "code": "CropSeason.RowVersion.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Row version is missing, null, empty, or whitespace when applying a seasonal care plan."
+              },
+              {
+                "code": "CropSeason.SeasonNotActive",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to apply care plans, adjust tasks, or review stages on a closed season."
+              },
+              {
+                "code": "CropSeason.TargetStageMismatch",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to apply an adjustment to an inactive or mismatched stage."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-body",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `CropSeason.CareActionNotFound` (location: `errorCode`): Care action was not found in the seasonal care plan. Conditions: Attempting to adjust an action that is not present in the current care plan.\n- `CropSeason.NoCarePlan` (location: `errorCode`): Care plan has not been applied to this crop season. Conditions: Attempting to view or adjust a care plan on a crop season that does not have an applied care plan yet.\n- `CropSeason.NotFound` (location: `errorCode`): The crop season was not found. Conditions: The requested crop season ID does not exist in the database.\n- `CropSeason.StageNotFound` (location: `errorCode`): Crop season stage was not found. Conditions: Attempting to review or transition a stage ID that does not exist in the crop season.\n- `VarietyLifecycle.NotFound` (location: `errorCode`): The variety lifecycle template was not found. Conditions: The requested variety lifecycle template ID does not exist in the database.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "CropSeason.CareActionNotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to adjust an action that is not present in the current care plan."
+              },
+              {
+                "code": "CropSeason.NoCarePlan",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to view or adjust a care plan on a crop season that does not have an applied care plan yet."
+              },
+              {
+                "code": "CropSeason.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested crop season ID does not exist in the database."
+              },
+              {
+                "code": "CropSeason.StageNotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to review or transition a stage ID that does not exist in the crop season."
+              },
+              {
+                "code": "VarietyLifecycle.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested variety lifecycle template ID does not exist in the database."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `CropSeason.AdjustmentBacklogPending` (location: `errorCode`): Too many pending adjustments queued for this care action. Conditions: Attempting to queue more than 50 pending adjustments for an action.\n- `CropSeason.AdjustmentChainBlocked` (location: `errorCode`): Adjustment queue for this care action is blocked by a failed adjustment. Conditions: Attempting to schedule or apply adjustments when a prior adjustment in the chain has failed.\n- `CropSeason.AdjustmentOrderViolation` (location: `errorCode`): An older due pending adjustment exists on the same target and must be applied first. Conditions: Attempting to apply a newer adjustment out of chronological order while an older due pending adjustment exists.\n- `CropSeason.BackdatedAdjustmentConflict` (location: `errorCode`): Effective date cannot be earlier than or equal to an already applied adjustment for the same action. Conditions: Attempting to backdate an adjustment to a date on or before an already applied adjustment.\n- `CropSeason.InvalidAdjustmentStatusTransition` (location: `errorCode`): Care plan adjustment is in a terminal state and cannot transition. Conditions: Attempting to mutate an adjustment that is already Applied, Superseded, or Failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.ConcurrencyConflict",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              },
+              {
+                "code": "CropSeason.AdjustmentBacklogPending",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to queue more than 50 pending adjustments for an action."
+              },
+              {
+                "code": "CropSeason.AdjustmentChainBlocked",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to schedule or apply adjustments when a prior adjustment in the chain has failed."
+              },
+              {
+                "code": "CropSeason.AdjustmentOrderViolation",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to apply a newer adjustment out of chronological order while an older due pending adjustment exists."
+              },
+              {
+                "code": "CropSeason.BackdatedAdjustmentConflict",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to backdate an adjustment to a date on or before an already applied adjustment."
+              },
+              {
+                "code": "CropSeason.InvalidAdjustmentStatusTransition",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to mutate an adjustment that is already Applied, Superseded, or Failed."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-uow-concurrency"
+            ]
+          },
+          "415": {
+            "description": "Unsupported Media Type. Request body content type not supported.\n\n**Possible Error Codes:**\n- `Common.UnsupportedMediaType` (location: `errorCode`): Request Content-Type is not supported by the endpoint. Conditions: Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.UnsupportedMediaType",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-content-negotiation"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "get": {
+        "tags": [
+          "CropSeasons"
+        ],
+        "operationId": "CropSeasons_GetCarePlanAdjustments",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedAdjustmentsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `CropSeason.Cursor.InvalidFormat` (location: `validationErrorItem`): Pagination cursor format is invalid. Conditions: Cursor is non-null and is empty, whitespace, invalid Base64, or does not decode to a valid keyset token.\n- `CropSeason.Id.Required` (location: `validationErrorItem`): Crop season identifier is required. Conditions: Crop season identifier is missing, null, or empty GUID.\n- `CropSeason.Limit.OutOfRange` (location: `validationErrorItem`): History page limit must be between 1 and 50. Conditions: History page limit is less than 1 or greater than 50.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "CropSeason.Cursor.InvalidFormat",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Cursor is non-null and is empty, whitespace, invalid Base64, or does not decode to a valid keyset token."
+              },
+              {
+                "code": "CropSeason.Id.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Crop season identifier is missing, null, or empty GUID."
+              },
+              {
+                "code": "CropSeason.Limit.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "History page limit is less than 1 or greater than 50."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-query",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `CropSeason.NoCarePlan` (location: `errorCode`): Care plan has not been applied to this crop season. Conditions: Attempting to view or adjust a care plan on a crop season that does not have an applied care plan yet.\n- `CropSeason.NotFound` (location: `errorCode`): The crop season was not found. Conditions: The requested crop season ID does not exist in the database.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "CropSeason.NoCarePlan",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to view or adjust a care plan on a crop season that does not have an applied care plan yet."
+              },
+              {
+                "code": "CropSeason.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The requested crop season ID does not exist in the database."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       }
     },
     "/api/crop-seasons/{id}": {
@@ -25044,6 +25759,139 @@
           }
         }
       },
+      "AdjustCarePlanRequestDto": {
+        "required": [
+          "careActionId",
+          "adjustedRule",
+          "reason",
+          "effectiveDate",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "careActionId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "adjustedRule": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "effectiveDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "newCycleIntervalDays": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "newOneTimeDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "rowVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "AdjustCarePlanResponseDto": {
+        "type": "object",
+        "properties": {
+          "adjustmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "cropSeasonId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "careActionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "targetStageId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "originalRule": {
+            "type": "string"
+          },
+          "adjustedRule": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "effectiveDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "newCycleIntervalDays": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "newOneTimeDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "status": {
+            "type": "string"
+          },
+          "appliedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "appliedExpectedDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "anchorVerifiedDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "newRowVersion": {
+            "type": "string"
+          }
+        }
+      },
       "ApplySeasonalCarePlanRequestDto": {
         "type": "object",
         "properties": {
@@ -25452,6 +26300,78 @@
           "Recurring",
           "OneTime"
         ]
+      },
+      "CarePlanAdjustmentDto": {
+        "type": "object",
+        "properties": {
+          "adjustmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "careActionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "targetStageId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "originalRule": {
+            "type": "string"
+          },
+          "adjustedRule": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "effectiveDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "newCycleIntervalDays": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "newOneTimeDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "status": {
+            "type": "string"
+          },
+          "appliedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "appliedExpectedDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "anchorVerifiedDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
       },
       "CareTaskDetailDto": {
         "required": [
@@ -29852,6 +30772,26 @@
           }
         }
       },
+      "PagedAdjustmentsDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CarePlanAdjustmentDto"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        }
+      },
       "PaginatedListOfCareTaskSummaryDto": {
         "required": [
           "items",
@@ -32412,6 +33352,104 @@
           }
         }
       },
+      "SeasonalCarePlanActiveStageDto": {
+        "type": "object",
+        "properties": {
+          "stageId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "stageName": {
+            "type": "string"
+          },
+          "startDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "expectedReviewDate": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "SeasonalCarePlanDetailDto": {
+        "type": "object",
+        "properties": {
+          "cropSeasonId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "seasonName": {
+            "type": "string"
+          },
+          "seasonStatus": {
+            "type": "string"
+          },
+          "appliedLifecycleVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "createdDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "activeStage": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SeasonalCarePlanActiveStageDto"
+              }
+            ]
+          },
+          "expectedCares": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeasonalCarePlanExpectedCareItemDto"
+            }
+          },
+          "rowVersion": {
+            "type": "string"
+          }
+        }
+      },
+      "SeasonalCarePlanExpectedCareItemDto": {
+        "type": "object",
+        "properties": {
+          "expectedCareId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "careActionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "actionName": {
+            "type": "string"
+          },
+          "actionType": {
+            "type": "string"
+          },
+          "expectedDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "cycleIntervalDays": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "isOverdue": {
+            "type": "boolean"
+          }
+        }
+      },
       "SeasonalStageDto": {
         "type": "object",
         "properties": {
@@ -34325,6 +35363,141 @@
         "description": "Current lifecycle stage does not belong to the baseline lifecycle.",
         "conditions": "Attempting to create a crop season or apply a care plan with a current lifecycle stage ID not present in the baseline.",
         "distinctions": "Enforces lifecycle stage existence in the pinned baseline lifecycle."
+      },
+      "CropSeason.AdjustmentAlreadyExistsForDate": {
+        "code": "CropSeason.AdjustmentAlreadyExistsForDate",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "An adjustment already exists for this care action on the specified effective date.",
+        "conditions": "Attempting to create multiple care plan adjustments for the same care action and effective date.",
+        "distinctions": "Enforces unique effective date per action in care plan adjustments per SPEC 2.1."
+      },
+      "CropSeason.BackdatedAdjustmentConflict": {
+        "code": "CropSeason.BackdatedAdjustmentConflict",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "Effective date cannot be earlier than or equal to an already applied adjustment for the same action.",
+        "conditions": "Attempting to backdate an adjustment to a date on or before an already applied adjustment.",
+        "distinctions": "Enforces monotonic progression of applied adjustments per SPEC 2.1."
+      },
+      "CropSeason.AdjustmentChainBlocked": {
+        "code": "CropSeason.AdjustmentChainBlocked",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "Adjustment queue for this care action is blocked by a failed adjustment.",
+        "conditions": "Attempting to schedule or apply adjustments when a prior adjustment in the chain has failed.",
+        "distinctions": "Prevents out-of-order execution when an earlier adjustment failed per SPEC 2.1."
+      },
+      "CropSeason.AdjustmentBacklogPending": {
+        "code": "CropSeason.AdjustmentBacklogPending",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "Too many pending adjustments queued for this care action.",
+        "conditions": "Attempting to queue more than 50 pending adjustments for an action.",
+        "distinctions": "Enforces bounded backlog for worker catch-up per SPEC 2.1."
+      },
+      "CropSeason.CarePlanReadLimitExceeded": {
+        "code": "CropSeason.CarePlanReadLimitExceeded",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "Care plan read limit exceeded.",
+        "conditions": "Attempting to read care plan with more than 200 expected care items.",
+        "distinctions": "Enforces bounded pure read limit per SPEC 2.2."
+      },
+      "CropSeason.InvalidAdjustmentPayload": {
+        "code": "CropSeason.InvalidAdjustmentPayload",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Adjustment payload is invalid or mutually exclusive fields were provided.",
+        "conditions": "Providing both newCycleIntervalDays and newOneTimeDate.",
+        "distinctions": "Enforces mutual exclusivity between recurring and one-time adjustment parameters."
+      },
+      "CropSeason.TargetStageMismatch": {
+        "code": "CropSeason.TargetStageMismatch",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Target crop season stage is not active or does not match.",
+        "conditions": "Attempting to apply an adjustment to an inactive or mismatched stage.",
+        "distinctions": "Enforces target stage alignment per SPEC 2.1."
+      },
+      "CropSeason.InvalidCycleIntervalDays": {
+        "code": "CropSeason.InvalidCycleIntervalDays",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "New cycle interval days must be a positive integer.",
+        "conditions": "Providing zero or negative cycle interval days for recurring care action adjustment.",
+        "distinctions": "Enforces positive interval for recurring tasks."
+      },
+      "CropSeason.OneTimeDateNotAllowedForRecurring": {
+        "code": "CropSeason.OneTimeDateNotAllowedForRecurring",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "One-time execution date must be null for recurring care actions.",
+        "conditions": "Providing newOneTimeDate when adjusting a recurring care action.",
+        "distinctions": "Enforces typed payload matrix for recurring actions per SPEC 2.1."
+      },
+      "CropSeason.CycleIntervalNotAllowedForOneTime": {
+        "code": "CropSeason.CycleIntervalNotAllowedForOneTime",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Cycle interval days must be null for one-time care actions.",
+        "conditions": "Providing newCycleIntervalDays when adjusting a one-time care action.",
+        "distinctions": "Enforces typed payload matrix for one-time actions per SPEC 2.1."
+      },
+      "CropSeason.AppliedTimestampRequired": {
+        "code": "CropSeason.AppliedTimestampRequired",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "A valid UTC timestamp is required when applying a care plan adjustment receipt.",
+        "conditions": "Attempting to apply an adjustment receipt or record retry timestamp without a valid UTC timestamp.",
+        "distinctions": "Enforces AppliedIntegrity and TimeProvider boundary per SPEC 5.2 and ADR-010."
+      },
+      "CropSeason.InvalidAdjustmentStatusTransition": {
+        "code": "CropSeason.InvalidAdjustmentStatusTransition",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "Care plan adjustment is in a terminal state and cannot transition.",
+        "conditions": "Attempting to mutate an adjustment that is already Applied, Superseded, or Failed.",
+        "distinctions": "Enforces terminal receipt immutability per SPEC 4.3 and 5.2."
+      },
+      "CropSeason.InvalidFailureErrorCode": {
+        "code": "CropSeason.InvalidFailureErrorCode",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Failure error code is not in the allowed safe error code catalog.",
+        "conditions": "Attempting to record an unapproved or raw exception error message on a care plan adjustment.",
+        "distinctions": "Prevents raw exception or sensitive data persistence per SPEC 4.2."
+      },
+      "CropSeason.AdjustmentOrderViolation": {
+        "code": "CropSeason.AdjustmentOrderViolation",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "An older due pending adjustment exists on the same target and must be applied first.",
+        "conditions": "Attempting to apply a newer adjustment out of chronological order while an older due pending adjustment exists.",
+        "distinctions": "Enforces chronological target chain ordering per SPEC 3.1."
+      },
+      "CropSeason.NoCarePlan": {
+        "code": "CropSeason.NoCarePlan",
+        "layer": "Domain",
+        "defaultHttpStatus": 404,
+        "defaultLocation": "errorCode",
+        "description": "Care plan has not been applied to this crop season.",
+        "conditions": "Attempting to view or adjust a care plan on a crop season that does not have an applied care plan yet.",
+        "distinctions": "Distinct from CropSeason.NotFound (the crop season exists and belongs to the caller, but has no care plan applied)."
       },
       "CropSeason.NotFound": {
         "code": "CropSeason.NotFound",
@@ -37331,6 +38504,105 @@
         "description": "Confirmation is not applicable for AllEmptyInRow mode.",
         "conditions": "ConfirmRemaining is true when mode is AllEmptyInRow.",
         "distinctions": "Mode conflict validation error."
+      },
+      "CropSeason.CareActionId.Required": {
+        "code": "CropSeason.CareActionId.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Care action identifier is required.",
+        "conditions": "Care action identifier is missing or empty GUID.",
+        "distinctions": "Field-level validation error for target care action in care plan adjustment."
+      },
+      "CropSeason.AdjustedRule.Required": {
+        "code": "CropSeason.AdjustedRule.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Adjusted rule is required.",
+        "conditions": "Adjusted rule is missing, null, empty, or whitespace.",
+        "distinctions": "Field-level validation error enforcing mandatory adjusted rule text."
+      },
+      "CropSeason.AdjustedRule.TooLong": {
+        "code": "CropSeason.AdjustedRule.TooLong",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Adjusted rule cannot exceed 500 characters.",
+        "conditions": "Trimmed adjusted rule exceeds 500 characters.",
+        "distinctions": "Field-level length constraint for adjusted rule text."
+      },
+      "CropSeason.Reason.Required": {
+        "code": "CropSeason.Reason.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Adjustment reason is required.",
+        "conditions": "Adjustment reason is missing, null, empty, or whitespace.",
+        "distinctions": "Field-level validation error enforcing mandatory adjustment justification."
+      },
+      "CropSeason.Reason.TooLong": {
+        "code": "CropSeason.Reason.TooLong",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Adjustment reason cannot exceed 500 characters.",
+        "conditions": "Trimmed adjustment reason exceeds 500 characters.",
+        "distinctions": "Field-level length constraint for adjustment reason text."
+      },
+      "CropSeason.EffectiveDate.Required": {
+        "code": "CropSeason.EffectiveDate.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Effective date is required.",
+        "conditions": "Effective date is missing, null, or default.",
+        "distinctions": "Field-level validation error for care plan adjustment effective date."
+      },
+      "CropSeason.NewCycleIntervalDays.Positive": {
+        "code": "CropSeason.NewCycleIntervalDays.Positive",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "New cycle interval days must be greater than zero.",
+        "conditions": "New cycle interval days is provided with a value less than or equal to zero.",
+        "distinctions": "Field-level validation error for recurring cycle interval positivity."
+      },
+      "CropSeason.NewOneTimeDate.InvalidValue": {
+        "code": "CropSeason.NewOneTimeDate.InvalidValue",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "New one-time date must be a valid date.",
+        "conditions": "New one-time date is provided as default DateOnly.",
+        "distinctions": "Field-level validation error for malformed or default one-time date."
+      },
+      "CropSeason.AdjustmentPayload.MutuallyExclusive": {
+        "code": "CropSeason.AdjustmentPayload.MutuallyExclusive",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "New cycle interval days and new one-time date cannot both be specified.",
+        "conditions": "Both newCycleIntervalDays and newOneTimeDate are non-null in the same adjustment request.",
+        "distinctions": "Cross-field mutual exclusivity validation for typed adjustment payload."
+      },
+      "CropSeason.Limit.OutOfRange": {
+        "code": "CropSeason.Limit.OutOfRange",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "History page limit must be between 1 and 50.",
+        "conditions": "History page limit is less than 1 or greater than 50.",
+        "distinctions": "Field-level range validation for bounded care plan adjustment history page size."
+      },
+      "CropSeason.Cursor.InvalidFormat": {
+        "code": "CropSeason.Cursor.InvalidFormat",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Pagination cursor format is invalid.",
+        "conditions": "Cursor is non-null and is empty, whitespace, invalid Base64, or does not decode to a valid keyset token.",
+        "distinctions": "Field-level format validation for opaque keyset cursor in care plan adjustment history."
       },
       "Auth.RefreshToken.Required": {
         "code": "Auth.RefreshToken.Required",

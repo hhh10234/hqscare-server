@@ -2722,6 +2722,113 @@ public sealed class OpenApiErrorMappingRegistry
                     "Seasonal care plan has already been applied to this crop season.");
             });
 
+        // CropSeasons_AdjustCarePlan (UC-049)
+        ForAction<CropSeasonsController>(
+            nameof(CropSeasonsController.AdjustCarePlanAsync),
+            expectedOperationId: "CropSeasons_AdjustCarePlan",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    CropSeasonValidationCodes.IdRequired,
+                    AdjustCarePlanValidationCodes.CareActionIdRequired,
+                    AdjustCarePlanValidationCodes.AdjustedRuleRequired,
+                    AdjustCarePlanValidationCodes.AdjustedRuleTooLong,
+                    AdjustCarePlanValidationCodes.ReasonRequired,
+                    AdjustCarePlanValidationCodes.ReasonTooLong,
+                    AdjustCarePlanValidationCodes.EffectiveDateRequired,
+                    AdjustCarePlanValidationCodes.NewCycleIntervalDaysPositive,
+                    AdjustCarePlanValidationCodes.NewOneTimeDateInvalidValue,
+                    AdjustCarePlanValidationCodes.AdjustmentPayloadMutuallyExclusive,
+                    CropSeasonValidationCodes.RowVersionRequired,
+                    CropSeasonValidationCodes.RowVersionInvalidFormat);
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ErrorCode,
+                    CropSeasonErrors.SeasonNotActive.Code,
+                    CropSeasonErrors.LifecycleStageNotFound.Code,
+                    CropSeasonErrors.InvalidDates.Code,
+                    CropSeasonErrors.AdjustmentReasonRequired.Code,
+                    CropSeasonErrors.InvalidAdjustmentPayload.Code,
+                    CropSeasonErrors.TargetStageMismatch.Code,
+                    CropSeasonErrors.OneTimeDateNotAllowedForRecurring.Code,
+                    CropSeasonErrors.InvalidCycleIntervalDays.Code,
+                    CropSeasonErrors.CycleIntervalNotAllowedForOneTime.Code,
+                    CropSeasonErrors.AdjustmentAlreadyExistsForDate.Code,
+                    CropSeasonErrors.AppliedTimestampRequired.Code);
+                mapping.AddOperationErrors(
+                    StatusCodes.Status404NotFound,
+                    ErrorPayloadLocation.ErrorCode,
+                    CropSeasonErrors.NotFoundCode,
+                    CropSeasonErrors.NoCarePlanCode,
+                    CropSeasonErrors.StageNotFound.Code,
+                    CropSeasonErrors.CareActionNotFound.Code,
+                    VarietyLifecycleErrors.NotFoundCode);
+                mapping.AddOperationErrors(
+                    StatusCodes.Status409Conflict,
+                    ErrorPayloadLocation.ErrorCode,
+                    CropSeasonErrors.BackdatedAdjustmentConflict.Code,
+                    CropSeasonErrors.AdjustmentChainBlocked.Code,
+                    CropSeasonErrors.AdjustmentBacklogPending.Code,
+                    CropSeasonErrors.AdjustmentOrderViolation.Code,
+                    CropSeasonErrors.InvalidAdjustmentStatusTransition.Code);
+            });
+
+        // CropSeasons_GetSeasonalCarePlan (UC-049)
+        ForAction<CropSeasonsController>(
+            nameof(CropSeasonsController.GetSeasonalCarePlanAsync),
+            expectedOperationId: "CropSeasons_GetSeasonalCarePlan",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    CropSeasonValidationCodes.IdRequired);
+                mapping.AddOperationErrors(
+                    StatusCodes.Status404NotFound,
+                    ErrorPayloadLocation.ErrorCode,
+                    CropSeasonErrors.NotFoundCode,
+                    CropSeasonErrors.NoCarePlanCode);
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    CropSeasonErrors.CarePlanReadLimitExceeded.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Care plan overview exceeded the bounded read limit of 200 expected cares.");
+            });
+
+        // CropSeasons_GetCarePlanAdjustments (UC-049)
+        ForAction<CropSeasonsController>(
+            nameof(CropSeasonsController.GetCarePlanAdjustmentsAsync),
+            expectedOperationId: "CropSeasons_GetCarePlanAdjustments",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-query");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    CropSeasonValidationCodes.IdRequired,
+                    AdjustCarePlanValidationCodes.LimitOutOfRange,
+                    AdjustCarePlanValidationCodes.CursorInvalidFormat);
+                mapping.AddOperationErrors(
+                    StatusCodes.Status404NotFound,
+                    ErrorPayloadLocation.ErrorCode,
+                    CropSeasonErrors.NotFoundCode,
+                    CropSeasonErrors.NoCarePlanCode);
+            });
+
         // CropSeasons_GetById
         ForAction<CropSeasonsController>(
             nameof(CropSeasonsController.GetByIdAsync),

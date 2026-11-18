@@ -32,11 +32,12 @@ public class OpenApiErrorCatalogIntegrityTests
         {
             // Pinned baseline: 582 codes on develop; UC005-009 adds 7 domain and 11 validation codes; Issue 36 adds 2 domain and 29 validation codes;
             // UC-067..074 add 15 domain and 55 validation codes (CareTask.Id.Required and CareTask.RowVersion.Required are shared with Issue 36). YC-FE-01 adds 2 validation codes. UC-075 adds 7 domain and 15 validation codes. UC-076 adds 9 validation codes. UC-077 adds 7 validation codes.
+            // UC-049 adds 15 domain and 11 validation codes.
             // Only the four explicitly reviewed Domain G6 identities are outside this historical baseline.
             // Independent exact-set checks below keep additional or misplaced G6 codes visible.
-            Assert.That(catalog, Has.Count.EqualTo(739), "Historical error catalog must contain exactly 739 unique codes.");
-            Assert.That(domainCount, Is.EqualTo(364), "Domain layer must declare exactly 364 error codes.");
-            Assert.That(appCount, Is.EqualTo(365), "Application layer must declare exactly 365 validation codes.");
+            Assert.That(catalog, Has.Count.EqualTo(765), "Historical error catalog must contain exactly 765 unique codes.");
+            Assert.That(domainCount, Is.EqualTo(379), "Domain layer must declare exactly 379 error codes.");
+            Assert.That(appCount, Is.EqualTo(376), "Application layer must declare exactly 376 validation codes.");
             Assert.That(apiCount, Is.EqualTo(10), "Api layer must declare exactly 10 error codes.");
         });
     }
@@ -1056,6 +1057,73 @@ public class OpenApiErrorCatalogIntegrityTests
                 var entry = catalog[code];
                 Assert.That(entry.Layer, Is.EqualTo("Domain"));
                 Assert.That(entry.DefaultHttpStatus, Is.AnyOf(400, 404, 409));
+                Assert.That(entry.Description, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Conditions, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Distinctions, Is.Not.Null.And.Not.Empty);
+            }
+        });
+    }
+
+    [Test]
+    public void ErrorCatalog_Uc049SeasonalCarePlanAdjustmentCodes_MustBeRegisteredWithExpectedMetadata()
+    {
+        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
+
+        (string Code, int HttpStatus)[] expectedDomainCodes =
+        [
+            (CropSeasonErrors.AdjustmentAlreadyExistsForDate.Code, 400),
+            (CropSeasonErrors.BackdatedAdjustmentConflict.Code, 409),
+            (CropSeasonErrors.AdjustmentChainBlocked.Code, 409),
+            (CropSeasonErrors.AdjustmentBacklogPending.Code, 409),
+            (CropSeasonErrors.CarePlanReadLimitExceeded.Code, 409),
+            (CropSeasonErrors.InvalidAdjustmentPayload.Code, 400),
+            (CropSeasonErrors.TargetStageMismatch.Code, 400),
+            (CropSeasonErrors.InvalidCycleIntervalDays.Code, 400),
+            (CropSeasonErrors.OneTimeDateNotAllowedForRecurring.Code, 400),
+            (CropSeasonErrors.CycleIntervalNotAllowedForOneTime.Code, 400),
+            (CropSeasonErrors.AppliedTimestampRequired.Code, 400),
+            (CropSeasonErrors.InvalidAdjustmentStatusTransition.Code, 409),
+            (CropSeasonErrors.InvalidFailureErrorCode.Code, 400),
+            (CropSeasonErrors.AdjustmentOrderViolation.Code, 409),
+            (CropSeasonErrors.NoCarePlanCode, 404)
+        ];
+
+        string[] expectedValidationCodes =
+        [
+            AdjustCarePlanValidationCodes.CareActionIdRequired,
+            AdjustCarePlanValidationCodes.AdjustedRuleRequired,
+            AdjustCarePlanValidationCodes.AdjustedRuleTooLong,
+            AdjustCarePlanValidationCodes.ReasonRequired,
+            AdjustCarePlanValidationCodes.ReasonTooLong,
+            AdjustCarePlanValidationCodes.EffectiveDateRequired,
+            AdjustCarePlanValidationCodes.NewCycleIntervalDaysPositive,
+            AdjustCarePlanValidationCodes.NewOneTimeDateInvalidValue,
+            AdjustCarePlanValidationCodes.AdjustmentPayloadMutuallyExclusive,
+            AdjustCarePlanValidationCodes.LimitOutOfRange,
+            AdjustCarePlanValidationCodes.CursorInvalidFormat
+        ];
+
+        Assert.Multiple(() =>
+        {
+            foreach (var (code, expectedStatus) in expectedDomainCodes)
+            {
+                Assert.That(catalog.ContainsKey(code), Is.True, $"Error catalog must contain UC-049 Domain code '{code}'.");
+                var entry = catalog[code];
+                Assert.That(entry.Layer, Is.EqualTo("Domain"));
+                Assert.That(entry.DefaultHttpStatus, Is.EqualTo(expectedStatus));
+                Assert.That(entry.DefaultLocation, Is.EqualTo("errorCode"));
+                Assert.That(entry.Description, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Conditions, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Distinctions, Is.Not.Null.And.Not.Empty);
+            }
+
+            foreach (var code in expectedValidationCodes)
+            {
+                Assert.That(catalog.ContainsKey(code), Is.True, $"Error catalog must contain UC-049 Validation code '{code}'.");
+                var entry = catalog[code];
+                Assert.That(entry.Layer, Is.EqualTo("Application"));
+                Assert.That(entry.DefaultHttpStatus, Is.EqualTo(400));
+                Assert.That(entry.DefaultLocation, Is.EqualTo("validationErrorItem"));
                 Assert.That(entry.Description, Is.Not.Null.And.Not.Empty);
                 Assert.That(entry.Conditions, Is.Not.Null.And.Not.Empty);
                 Assert.That(entry.Distinctions, Is.Not.Null.And.Not.Empty);

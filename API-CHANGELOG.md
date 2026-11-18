@@ -14,6 +14,33 @@
 
 ## [Chưa phát hành]
 
+### 2026-11-18 — UC-049 Seasonal Care Plan Adjustment: điều chỉnh kế hoạch chăm sóc mùa vụ & lịch sử điều chỉnh
+
+> Endpoint này **chưa có trên `develop`** (trên nhánh `feat/uc049-seasonal-care-plan-adjustment`).
+> **`openapi.json` SHA-256:** `5728A514A0EDE23BCBFD4217514CC73F3CDF96FEE57A0EC67879C697C43A5F0F` (1,904,521 byte, 120 operation) — FE chỉ `api:sync` khi hash file nguồn trùng giá trị này. Mục này bao toàn bộ hợp đồng tới thời điểm bàn giao.
+
+- ➕ **ADDED** 3 endpoint (`CropSeasonsController`, chỉ `OrchardOwner`, kiểm tra quyền sở hữu `ownerId == currentUser.Id`, trả `404 CropSeason.NotFound` nếu không khớp hoặc không tồn tại):
+
+  | Method + route | operationId | Thành công |
+  | --- | --- | --- |
+  | `POST /api/crop-seasons/{id}/care-plan/adjustments` | `CropSeasons_AdjustCarePlan` | 200 `AdjustCarePlanResponseDto` |
+  | `GET /api/crop-seasons/{id}/care-plan` | `CropSeasons_GetSeasonalCarePlan` | 200 `SeasonalCarePlanDetailDto` |
+  | `GET /api/crop-seasons/{id}/care-plan/adjustments` | `CropSeasons_GetCarePlanAdjustments` | 200 `PagedAdjustmentsDto` |
+
+  - `POST /api/crop-seasons/{id}/care-plan/adjustments`: nhận `AdjustCarePlanRequestDto` (`required`: `careActionId`, `adjustedRule`, `reason`, `effectiveDate`, `rowVersion`; tuỳ chọn: `newCycleIntervalDays`, `newOneTimeDate`), hỗ trợ `Recurring`, `OneTime`, và `Instructions-only`; dùng optimistic concurrency `RowVersion` (409 `Common.ConcurrencyConflict`) và atomic drain các pending cũ hơn (`<= 50` items, `> 50` trả 409 `CropSeason.AdjustmentBacklogPending`).
+  - `GET /api/crop-seasons/{id}/care-plan`: pure read-only, hard limit tối đa 200 mốc `ExpectedCare` trong active stage (`> 200` trả 409 `CropSeason.CarePlanReadLimitExceeded`, không cắt xén ngầm); `isOverdue` tính theo ngày hiện tại giờ Việt Nam (`Asia/Ho_Chi_Minh`).
+  - `GET /api/crop-seasons/{id}/care-plan/adjustments`: keyset cursor pagination (`ORDER BY EffectiveDate DESC, Id DESC`), query `limit` (mặc định 20, trong `1..50`) và `cursor` (Base64 opaque token `(EffectiveDate, Id)`), `hasMore == false => nextCursor == null`.
+- ➕ **ADDED — DTOs (7 schemas mới, không có enum công khai mới):**
+  - `AdjustCarePlanRequestDto`, `AdjustCarePlanResponseDto`
+  - `SeasonalCarePlanDetailDto`, `SeasonalCarePlanActiveStageDto`, `SeasonalCarePlanExpectedCareItemDto`
+  - `PagedAdjustmentsDto`, `CarePlanAdjustmentDto`
+- ➕ **ADDED — mã lỗi (15 Domain + 11 Application):**
+  - **Domain (15):** `CropSeason.NoCarePlan` (404), `CropSeason.AdjustmentAlreadyExistsForDate` (400), `CropSeason.BackdatedAdjustmentConflict` (409), `CropSeason.AdjustmentChainBlocked` (409), `CropSeason.AdjustmentBacklogPending` (409), `CropSeason.CarePlanReadLimitExceeded` (409), `CropSeason.InvalidAdjustmentPayload` (400), `CropSeason.TargetStageMismatch` (400), `CropSeason.InvalidCycleIntervalDays` (400), `CropSeason.OneTimeDateNotAllowedForRecurring` (400), `CropSeason.CycleIntervalNotAllowedForOneTime` (400), `CropSeason.AppliedTimestampRequired` (400), `CropSeason.InvalidAdjustmentStatusTransition` (409), `CropSeason.InvalidFailureErrorCode` (400), `CropSeason.AdjustmentOrderViolation` (409).
+  - **Application validation (11):** `CropSeason.CareActionId.Required`, `CropSeason.AdjustedRule.Required`, `CropSeason.AdjustedRule.TooLong`, `CropSeason.Reason.Required`, `CropSeason.Reason.TooLong`, `CropSeason.EffectiveDate.Required`, `CropSeason.NewCycleIntervalDays.Positive`, `CropSeason.NewOneTimeDate.InvalidValue`, `CropSeason.AdjustmentPayload.MutuallyExclusive`, `CropSeason.Limit.OutOfRange`, `CropSeason.Cursor.InvalidFormat`.
+  - Tổng catalog 765 mã không tính 4 mã G6 (Domain 379, Application 376, Api 10).
+- **Schema dùng chung:** Không có breaking change trên các endpoint hoặc schema hiện có; chỉ thêm 2 path (3 operations), 7 DTO schemas và 26 mã trong `x-error-catalog`.
+- **FE:** chạy `npm run api:sync` khi hash khớp; thêm bản dịch 26 mã lỗi mới.
+
 ### 2026-11-13 — UC-077 View Material Consumption Report: báo cáo tiêu hao vật tư theo mùa vụ / zone / vật tư / kỳ
 
 > Endpoint này **chưa có trên `develop`** (cùng nhánh `feat/uc067-shared-input-product-catalog` với UC-067…076, YC-FE-01).

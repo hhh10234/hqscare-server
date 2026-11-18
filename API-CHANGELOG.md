@@ -16,8 +16,9 @@
 
 ### 2026-11-18 — UC-049 Seasonal Care Plan Adjustment: điều chỉnh kế hoạch chăm sóc mùa vụ & lịch sử điều chỉnh
 
-> Endpoint này **chưa có trên `develop`** (trên nhánh `feat/uc049-seasonal-care-plan-adjustment`).
-> **`openapi.json` SHA-256:** `5728A514A0EDE23BCBFD4217514CC73F3CDF96FEE57A0EC67879C697C43A5F0F` (1,904,521 byte, 120 operation) — FE chỉ `api:sync` khi hash file nguồn trùng giá trị này. Mục này bao toàn bộ hợp đồng tới thời điểm bàn giao.
+> **Publication UC-049:** snapshot hợp đồng bất biến tại commit nguồn `19263329fb8d7f6d5aecd3acce7a44f3a44e42e6`, file `src/Api/openapi.json` ([raw snapshot](https://raw.githubusercontent.com/hhh10234/hqscare-server/19263329fb8d7f6d5aecd3acce7a44f3a44e42e6/src/Api/openapi.json)).
+> **`openapi.json` SHA-256:** `5728A514A0EDE23BCBFD4217514CC73F3CDF96FEE57A0EC67879C697C43A5F0F` (1,904,521 byte, 120 operation) — FE chỉ `api:sync` từ snapshot khi hash khớp và đã duyệt cập nhật pin.
+> **Điều kiện hiệu lực:** tại lúc mở PR, UC-049 chưa nằm trên `develop`; publication này có hiệu lực trên `develop` khi PR chứa snapshot trên được merge và file hợp đồng sau merge được xác minh khớp hash. Nếu tích hợp làm thay đổi bytes hợp đồng, phải chốt lại commit nguồn/hash ngay trong PR trước merge. Publication không chứng nhận deployment, runtime, FE System Test hoặc UAT.
 
 - ➕ **ADDED** 3 endpoint (`CropSeasonsController`, chỉ `OrchardOwner`, kiểm tra quyền sở hữu `ownerId == currentUser.Id`, trả `404 CropSeason.NotFound` nếu không khớp hoặc không tồn tại):
 

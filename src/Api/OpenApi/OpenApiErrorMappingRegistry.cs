@@ -6,7 +6,7 @@ using HQSCare.Domain.Errors;
 
 namespace HQSCare.Api.OpenApi;
 
-public sealed class OpenApiErrorMappingRegistry
+public sealed partial class OpenApiErrorMappingRegistry
 {
     private static readonly Lazy<OpenApiErrorMappingRegistry> _instanceHolder =
         new(() => new OpenApiErrorMappingRegistry());
@@ -24,6 +24,7 @@ public sealed class OpenApiErrorMappingRegistry
 
     private void RegisterAll()
     {
+        RegisterInputCoordination();
         ForAction<MemberOrchardsController>(
             nameof(MemberOrchardsController.GetPagedAsync),
             expectedOperationId: "MemberOrchards_GetPaged",

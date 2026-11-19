@@ -42,6 +42,38 @@
 - **Schema dùng chung:** Không có breaking change trên các endpoint hoặc schema hiện có; chỉ thêm 2 path (3 operations), 7 DTO schemas và 26 mã trong `x-error-catalog`.
 - **FE:** chạy `npm run api:sync` khi hash khớp; thêm bản dịch 26 mã lỗi mới.
 
+### 2026-11-17 — QuocAnh sau merge develop: hợp nhất InputProducts UC-067 và FE-01
+
+- 🔧 **CHANGED** Khôi phục đầy đủ 6 API InputProducts từ develop `85f8e45` sau merge `65e160c`; kết thúc trạng thái tạm gỡ hai GET của entry chuẩn bị merge bên dưới. Giữ URL/operationId của develop, DTO có `rowVersion` base64 và tìm kiếm mở rộng theo brand/manufacturer/activeIngredient.
+- Loại bỏ mapping, DI và registry đọc trùng; bỏ Compile Remove liên quan InputProducts. Hợp nhất catalog/matrices của API danh mục, kho/chi phí và 23 operation điều phối FE-01; regenerate OpenAPI từ code tích hợp thay vì chọn riêng snapshot một nhánh.
+- FE sync client từ đúng revision hợp nhất được bàn giao; hướng dẫn: [FE-01 InputProducts migration](docs/fe01-input-products-develop-migration.md). Không suy ra trạng thái deploy hoặc nghiệm thu runtime từ việc có contract local.
+
+### 2026-11-17 — QuocAnh: gỡ InputProducts trùng để nhận implementation UC-067 từ develop
+
+- 💥 **BREAKING — snapshot chuẩn bị merge:** gỡ `GET /api/input-products` (`InputProducts_GetPaged`) và `GET /api/input-products/{id}` (`InputProducts_GetById`) cùng implementation đọc riêng của QuocAnh. Người phụ trách sẽ merge develop để nhận lại hai API cùng URL/operationId và bộ quản trị UC-067; task này không tự merge.
+- 💥 **BREAKING — snapshot trung gian:** gỡ validation codes `InputProduct.Id.Required`, `InputProduct.Category.TooLong`, `InputProduct.Status.InvalidValue` do implementation trùng khai báo. Develop cung cấp lại catalog InputProducts sau merge; giữ các lỗi Domain đang được campaign/kho dùng.
+- Contract đích đối chiếu develop `85f8e45`: DTO thêm `rowVersion` base64; tìm kiếm mở rộng sang brand/manufacturer/activeIngredient; sort productName → manufacturer → id. API điều phối campaign/demand/allocation/delivery/handover giữ nguyên.
+- FE **không sync hoặc deploy snapshot trung gian**. Sau merge, backend sinh và kiểm chứng OpenAPI hợp nhất rồi FE sync client. Không chọn riêng OpenAPI của develop làm hợp đồng cuối vì thiếu API điều phối QuocAnh. Hướng dẫn: [FE-01 InputProducts migration](docs/fe01-input-products-develop-migration.md).
+
+### 2026-11-14 — InputCoordination: required pagination object validation
+
+- ➕ **ADDED** `Common.Page.Required`: các query danh sách InputCoordination từ chối đối tượng `Page` null tại Application validation. HTTP controller vẫn tạo đối tượng phân trang từ query parameters như trước; không thay đổi route hoặc response shape. Validation các field con giữ nguyên mã lỗi và property path.
+
+### 2026-11-10 — FE-01: Campaign, demand, allocation and handover API (chưa nghiệm thu runtime)
+
+- ➕ **ADDED** 23 operations: campaign list/detail/items/create/publish; own/all demands, summary, allocations, register/update/withdraw, confirm purchase/set allocations; supplier delivery list/detail/lines/create; handover list/detail/lines/create/confirm. Routes, operationIds, inputs và các DTO nằm trong generated `src/Api/openapi.json`; hướng dẫn tích hợp tại `docs/fe01-api-handoff.md`.
+- ➕ **ADDED** 89 validation codes và 7 domain codes cho reference/state/offer/allocation/mapping/receipt bounds và confirm lặp. Tạo mới trả 201 + Location + id; mutation khác 200 body rỗng; lỗi ProblemDetails theo operation metadata. Catalog trạng thái cũ được giữ nguyên.
+- Campaign/demand/handover `version` là snapshot token base64 tám byte từ audit hiện hữu, không phải cột SQL mới; inventory dùng rowVersion đã có. Viết theo campaign được điều phối qua transaction/parent lock; xác nhận nhận hàng cùng movements/stock/WAC/audit. Đây là mô tả implementation, chưa có bằng chứng test concurrency hoặc SQL runtime.
+- Không tạo/sửa migration, snapshot hoặc schema; không chạy database. Withdrawal dùng RequestedQuantity=0 và lịch sử; mapping dùng InventoryMovements.SourceReferenceId tới handover line. Giá 0/nhận 0 theo hợp đồng mới, không đổi semantics nhập kho package cũ.
+- Người dùng yêu cầu bỏ qua test ở đợt này; chỉ build/sinh contract, chưa công bố CI/test/deploy/FE sync đã đạt. FE sync client từ revision bàn giao khi người dùng chọn, không tự dùng bản đang deploy như bằng chứng có các routes này.
+
+### 2026-11-09 — FE-01: InputProduct read API (đang triển khai)
+
+- ➕ **ADDED** `GET /api/input-products` (`InputProducts_GetPaged`): danh mục vật tư chuẩn, role `CooperativeRepresentative` hoặc `OrchardOwner`. Filter `searchTerm` tìm tên (trim, tối đa 100), `category` so khớp category sau trim (tối đa 50), `status` Active/Inactive; pageNumber mặc định 1, pageSize mặc định 20, miền 1–100. Sort ProductName ASC, Id ASC. Trả 200, items + metadata.
+- ➕ **ADDED** `GET /api/input-products/{id}` (`InputProducts_GetById`): cùng quyền, trả 200 `InputProductDto` hoặc 404 `InputProduct.NotFound`. DTO gồm id/productName/category/purchasePackage/brand/manufacturer/activeIngredient/status; không có code/unit/conversionFactor.
+- ➕ **ADDED** validation codes `InputProduct.Id.Required`, `InputProduct.Category.TooLong`, `InputProduct.Status.InvalidValue`. Errors theo ProblemDetails hiện hữu; invalid query 400, thiếu JWT 401, sai role 403.
+- Chưa nghiệm thu runtime/publication/FE sync. Sau khi OpenAPI của thay đổi này được kiểm chứng và bàn giao, FE sinh lại client từ đúng revision bằng quy trình sync hiện có.
+
 ### 2026-11-13 — UC-077 View Material Consumption Report: báo cáo tiêu hao vật tư theo mùa vụ / zone / vật tư / kỳ
 
 > Endpoint này **chưa có trên `develop`** (cùng nhánh `feat/uc067-shared-input-product-catalog` với UC-067…076, YC-FE-01).
@@ -786,9 +818,9 @@
 
 > **TRẠNG THÁI CÔNG BỐ (PUBLICATION STATUS):** **Chưa phát hành / Chưa công bố (UNPUBLISHED CANDIDATE)**. Mục này mô tả hợp đồng API của UC-035 dựa trên mã nguồn controller, DTO, OpenAPI và catalog mã lỗi đã được nghiệm thu kỹ thuật.
 > Hợp đồng này nằm trên nhánh feature `feat/uc035-planting-row-integration` (Issue [#19](https://github.com/hhh10234/hqscare-server/issues/19)), xây dựng trên nền `develop` commit `37610c2a56152111644c20a179e3b38ddae725c1`. Hợp đồng **có hiệu lực công bố chính thức khi feature PR chứa source commit được merge vào `develop`**; hiện tại nhánh tính năng **chưa merge** vào `develop`.
-> **Source Commit:** [`0da1eb85cfbeaa03abce6ade1634586ddf7982e1`](https://github.com/hhh10234/hqscare-server/commit/0da1eb85cfbeaa03abce6ade1634586ddf7982e1)  
-> **Schema Hợp đồng (`src/Api/openapi.json`):** Kích thước 730.131 bytes, raw SHA-256 `2d1c338ba67535620a3500d1033a242517a93843e953d2312a90655212ae3b1a`, blob bất biến tại [`openapi.json` at 0da1eb8](https://github.com/hhh10234/hqscare-server/blob/0da1eb85cfbeaa03abce6ade1634586ddf7982e1/src/Api/openapi.json).  
-> **Snapshot OpenAPI Hợp nhất:** Cây hợp nhất gồm **48 operations** (28 operations có request body). Snapshot kế tiếp này bao gồm cả 20 operations danh mục và vườn thành viên từ PR #4 (UC-010/011/012/013) đã được tích hợp trên `develop` nhưng chưa công bố snapshot trước đó, cùng 5 operations mới của UC-035 (không quy đổi/claim UC-035 chỉ có 5 operations so với snapshot cũ 23 operations).  
+> **Source Commit:** [`0da1eb85cfbeaa03abce6ade1634586ddf7982e1`](https://github.com/hhh10234/hqscare-server/commit/0da1eb85cfbeaa03abce6ade1634586ddf7982e1)
+> **Schema Hợp đồng (`src/Api/openapi.json`):** Kích thước 730.131 bytes, raw SHA-256 `2d1c338ba67535620a3500d1033a242517a93843e953d2312a90655212ae3b1a`, blob bất biến tại [`openapi.json` at 0da1eb8](https://github.com/hhh10234/hqscare-server/blob/0da1eb85cfbeaa03abce6ade1634586ddf7982e1/src/Api/openapi.json).
+> **Snapshot OpenAPI Hợp nhất:** Cây hợp nhất gồm **48 operations** (28 operations có request body). Snapshot kế tiếp này bao gồm cả 20 operations danh mục và vườn thành viên từ PR #4 (UC-010/011/012/013) đã được tích hợp trên `develop` nhưng chưa công bố snapshot trước đó, cùng 5 operations mới của UC-035 (không quy đổi/claim UC-035 chỉ có 5 operations so với snapshot cũ 23 operations).
 > **Kết quả Kiểm chứng Kỹ thuật:** Đạt **1.968 / 1.968 tests PASS** toàn bộ solution hai lượt liên tiếp độc lập (thỏa mãn `.rules/nunit.md:124`), trong đó tập hợp con 21 integration tests của UC-035 nằm trong 679 tests tích hợp của solution (không cộng trùng). Thông báo này không chứng nhận API đang deploy trên môi trường máy chủ sản xuất.
 
 - ➕ **ADDED** Bổ sung 5 endpoints mới cho Quản lý Luống cây (`PlantingRow`) trong Phân khu (`Zone`) theo Feature SPEC UC-035 APPROVED, ADR-020 (NetTopologySuite LineString SRID 4326), ADR-014, ADR-016, ADR-017, ADR-018:

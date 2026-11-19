@@ -21,7 +21,8 @@ public class OpenApiErrorCatalogIntegrityTests
     [Test]
     public void ErrorCatalog_ShouldHave_ExactCodes()
     {
-        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes().Values
+        var fullCatalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
+        var catalog = fullCatalog.Values
             .Where(entry => !IsReviewedG6Code(entry.Code, entry.Layer)).ToList();
 
         var domainCount = catalog.Count(c => c.Layer == "Domain");
@@ -30,14 +31,14 @@ public class OpenApiErrorCatalogIntegrityTests
 
         Assert.Multiple(() =>
         {
-            // Pinned baseline: 582 codes on develop; UC005-009 adds 7 domain and 11 validation codes; Issue 36 adds 2 domain and 29 validation codes;
-            // UC-067..074 add 15 domain and 55 validation codes (CareTask.Id.Required and CareTask.RowVersion.Required are shared with Issue 36). YC-FE-01 adds 2 validation codes. UC-075 adds 7 domain and 15 validation codes. UC-076 adds 9 validation codes. UC-077 adds 7 validation codes.
-            // UC-049 adds 15 domain and 11 validation codes.
-            // Only the four explicitly reviewed Domain G6 identities are outside this historical baseline.
-            // Independent exact-set checks below keep additional or misplaced G6 codes visible.
-            Assert.That(catalog, Has.Count.EqualTo(765), "Historical error catalog must contain exactly 765 unique codes.");
-            Assert.That(domainCount, Is.EqualTo(379), "Domain layer must declare exactly 379 error codes.");
-            Assert.That(appCount, Is.EqualTo(376), "Application layer must declare exactly 376 validation codes.");
+            // The merged contract is the union of develop (including UC-067..077, QuocAnh FE-01) and UC-049.
+            // FE-01 adds 7 Domain and 90 Application identities to develop; shared catalog codes count once.
+            // UC-049 adds 15 Domain and 11 Application identities.
+            // Only the four explicitly reviewed Domain G6 identities are excluded from historical counts.
+            Assert.That(fullCatalog, Has.Count.EqualTo(866), "Error catalog must contain exactly 866 unique codes.");
+            Assert.That(catalog, Has.Count.EqualTo(862), "Non-G6 error catalog must contain exactly 862 unique codes.");
+            Assert.That(domainCount, Is.EqualTo(386), "Non-G6 Domain layer must declare exactly 386 error codes.");
+            Assert.That(appCount, Is.EqualTo(466), "Application layer must declare exactly 466 validation codes.");
             Assert.That(apiCount, Is.EqualTo(10), "Api layer must declare exactly 10 error codes.");
         });
     }
@@ -50,6 +51,7 @@ public class OpenApiErrorCatalogIntegrityTests
     public void ErrorCatalog_G6Codes_MustMatchExactReviewedIdentitiesAndMetadata()
     {
         var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
+
         (string Code, Error Error, ErrorType Type, int Status)[] expected =
         [
             ("SecurityOperation.BindingConflict", SecurityOperationErrors.BindingConflict, ErrorType.Conflict, 409),

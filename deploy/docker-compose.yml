@@ -1,0 +1,110 @@
+# HQSCare production stack for a single VPS. Run from this directory: docker compose up -d
+# Values come from ./.env (copy .env.example; never commit .env). Guide: docs/deploy-docker.md
+name: hqscare
+
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2025-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Express
+      MSSQL_SA_PASSWORD: ${SA_PASSWORD:?SA_PASSWORD is required}
+      MSSQL_MEMORY_LIMIT_MB: ${MSSQL_MEMORY_LIMIT_MB:-2048}
+    volumes:
+      # Backups are written inside this volume (owned by the mssql user) and copied out by backup.sh with
+      # `docker compose cp`. A host bind mount fails on Docker Desktop: SQL Server cannot resize files there (OS error 31).
+      - sqldata:/var/opt/mssql
+    networks: [backend]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1' -b -o /dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+
+  redis:
+    image: redis:7.4-alpine
+    # AOF keeps lockouts and token revocation marks across restarts (ADR-018);
+    # noeviction stops Redis from silently dropping security keys when memory is full.
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?REDIS_PASSWORD is required}", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    volumes:
+      - redisdata:/data
+    networks: [backend]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli --no-auth-warning -a \"$$REDIS_PASSWORD\" ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  api:
+    build: ..
+    image: hqscare-api:latest
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__DefaultConnection: "Server=sqlserver,1433;Database=HQSCare;User Id=hqscare_app;Password=${APP_DB_PASSWORD:?APP_DB_PASSWORD is required};Encrypt=True;TrustServerCertificate=True"
+      ConnectionStrings__Redis: "redis:6379,password=${REDIS_PASSWORD}"
+      Jwt__Key: ${JWT_KEY:?JWT_KEY is required}
+      SeedAdmin__Email: ${SEED_ADMIN_EMAIL:-}
+      SeedAdmin__Password: ${SEED_ADMIN_PASSWORD:-}
+      AutoMapper__LicenseKey: ${AUTOMAPPER_LICENSE_KEY:-}
+      Cors__AllowedOrigins__0: https://${DOMAIN:?DOMAIN is required}
+      # Must equal the fixed address of the web (Caddy) container below, otherwise X-Forwarded-* is ignored.
+      ForwardedHeaders__KnownProxies__0: 172.28.0.10
+      Smtp__Host: ${SMTP_HOST:?SMTP_HOST is required}
+      Smtp__Port: ${SMTP_PORT:-587}
+      Smtp__EnableSsl: ${SMTP_ENABLE_SSL:-true}
+      Smtp__UserName: ${SMTP_USER:-}
+      Smtp__Password: ${SMTP_PASSWORD:-}
+      Smtp__SenderEmail: ${SMTP_SENDER_EMAIL:?SMTP_SENDER_EMAIL is required}
+      Smtp__SenderName: ${SMTP_SENDER_NAME:-HQSCare}
+    volumes:
+      - apilogs:/app/logs
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks: [backend, edge]
+    restart: unless-stopped
+
+  web:
+    # Built from the frontend repo cloned next to this one; its Dockerfile serves the Angular build with Caddy.
+    build: ../../code_fe
+    image: hqscare-web:latest
+    environment:
+      DOMAIN: ${DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [api]
+    networks:
+      edge:
+        ipv4_address: 172.28.0.10
+    restart: unless-stopped
+
+networks:
+  # No internet access and no published ports: SQL Server and Redis are reachable only from the api container.
+  backend:
+    internal: true
+  edge:
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24
+          # Dynamic addresses come from the upper half so they never collide with the fixed Caddy address.
+          ip_range: 172.28.0.128/25
+
+volumes:
+  sqldata:
+  redisdata:
+  apilogs:
+  caddy_data:
+  caddy_config:

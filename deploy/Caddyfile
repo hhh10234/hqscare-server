@@ -1,0 +1,25 @@
+# One domain serves both: /api/* goes to the backend, everything else is the Angular build.
+# The production frontend calls the API on its own origin (apiBaseUrl is empty), so no CORS round-trips.
+{$DOMAIN} {
+	encode zstd gzip
+
+	handle /api/* {
+		reverse_proxy api:8080
+	}
+
+	handle {
+		root * /srv
+		# Deep links such as /orchards/... must load the SPA instead of returning 404.
+		try_files {path} /index.html
+		file_server
+	}
+
+	header {
+		# Start at 30 days like the API's UseHsts (.rules/auth.md); raise to a year once the deployment is stable.
+		Strict-Transport-Security "max-age=2592000"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+}

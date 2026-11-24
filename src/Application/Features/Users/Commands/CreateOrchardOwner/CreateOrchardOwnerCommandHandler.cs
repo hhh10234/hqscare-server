@@ -15,7 +15,6 @@ namespace HQSCare.Application.Features.Users.Commands.CreateOrchardOwner;
 
 internal sealed class CreateOrchardOwnerCommandHandler(
     IUserRepository userRepository,
-    IMemberOrchardRepository memberOrchardRepository,
     IChangeHistoryRepository changeHistoryRepository,
     IPasswordChangeGateService passwordChangeGateService,
     IPasswordHasher passwordHasher,
@@ -45,17 +44,6 @@ internal sealed class CreateOrchardOwnerCommandHandler(
             return Result.Failure<CreateOrchardOwnerResponseDto>(UserErrors.PhoneNumberAlreadyExists);
         }
 
-        var orchard = await memberOrchardRepository.GetByIdAsync(request.OrchardId, cancellationToken);
-        if (orchard is null)
-        {
-            return Result.Failure<CreateOrchardOwnerResponseDto>(MemberOrchardErrors.NotFound(request.OrchardId));
-        }
-
-        if (orchard.Status != OrchardStatus.Active)
-        {
-            return Result.Failure<CreateOrchardOwnerResponseDto>(MemberOrchardErrors.AlreadyInactive);
-        }
-
         var passwordHash = passwordHasher.HashPassword(request.InitialPassword);
         var user = User.Create(
             request.Username,
@@ -64,12 +52,6 @@ internal sealed class CreateOrchardOwnerCommandHandler(
             request.FullName,
             request.PhoneNumber,
             Roles.OrchardOwner);
-
-        var assignResult = orchard.AssignOwner(user.Id);
-        if (assignResult.IsFailure)
-        {
-            return Result.Failure<CreateOrchardOwnerResponseDto>(assignResult.Error);
-        }
 
         user.RequirePasswordChange();
         await userRepository.AddAsync(user, cancellationToken);
@@ -82,15 +64,14 @@ internal sealed class CreateOrchardOwnerCommandHandler(
             user.Email,
             user.FullName,
             user.PhoneNumber,
-            user.Role,
-            OrchardId = orchard.Id
+            user.Role
         });
 
         var changeHistory = ChangeHistory.Create(
             entityType: "User",
             entityId: user.Id,
             action: "Create",
-            changedFields: "Username,Email,FullName,PhoneNumber,Role,OrchardId",
+            changedFields: "Username,Email,FullName,PhoneNumber,Role",
             oldValues: null,
             newValues: newValues,
             reason: "Initial orchard owner account creation",
@@ -111,6 +92,6 @@ internal sealed class CreateOrchardOwnerCommandHandler(
             user.FullName,
             user.PhoneNumber,
             user.Role,
-            orchard.Id));
+            null));
     }
 }

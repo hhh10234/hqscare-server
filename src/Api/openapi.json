@@ -18119,7 +18119,7 @@
             }
           },
           "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `MemberOrchard.Address.Required` (location: `validationErrorItem`): Address is required. Conditions: Address is missing, empty, or whitespace.\n- `MemberOrchard.Address.TooLong` (location: `validationErrorItem`): Address exceeds the maximum length. Conditions: Trimmed address exceeds 250 characters.\n- `MemberOrchard.ApproximateArea.OutOfRange` (location: `validationErrorItem`): Approximate area is outside the supported range. Conditions: Area is negative, exceeds decimal(18,4), or has more than four significant decimal places.\n- `MemberOrchard.ContactInformation.TooLong` (location: `validationErrorItem`): Contact information exceeds the maximum length. Conditions: Trimmed contact information exceeds 250 characters.\n- `MemberOrchard.OrchardCode.Required` (location: `validationErrorItem`): Orchard code is required. Conditions: Orchard code is missing, empty, or whitespace.\n- `MemberOrchard.OrchardCode.TooLong` (location: `validationErrorItem`): Orchard code exceeds the maximum length. Conditions: Trimmed orchard code exceeds 50 characters.\n- `MemberOrchard.OrchardName.Required` (location: `validationErrorItem`): Orchard name is required. Conditions: Orchard name is missing, empty, or whitespace.\n- `MemberOrchard.OrchardName.TooLong` (location: `validationErrorItem`): Orchard name exceeds the maximum length. Conditions: Trimmed orchard name exceeds 150 characters.",
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `MemberOrchard.Address.Required` (location: `validationErrorItem`): Address is required. Conditions: Address is missing, empty, or whitespace.\n- `MemberOrchard.Address.TooLong` (location: `validationErrorItem`): Address exceeds the maximum length. Conditions: Trimmed address exceeds 250 characters.\n- `MemberOrchard.ApproximateArea.OutOfRange` (location: `validationErrorItem`): Approximate area is outside the supported range. Conditions: Area is negative, exceeds decimal(18,4), or has more than four significant decimal places.\n- `MemberOrchard.ContactInformation.TooLong` (location: `validationErrorItem`): Contact information exceeds the maximum length. Conditions: Trimmed contact information exceeds 250 characters.\n- `MemberOrchard.OrchardCode.Required` (location: `validationErrorItem`): Orchard code is required. Conditions: Orchard code is missing, empty, or whitespace.\n- `MemberOrchard.OrchardCode.TooLong` (location: `validationErrorItem`): Orchard code exceeds the maximum length. Conditions: Trimmed orchard code exceeds 50 characters.\n- `MemberOrchard.OrchardName.Required` (location: `validationErrorItem`): Orchard name is required. Conditions: Orchard name is missing, empty, or whitespace.\n- `MemberOrchard.OrchardName.TooLong` (location: `validationErrorItem`): Orchard name exceeds the maximum length. Conditions: Trimmed orchard name exceeds 150 characters.\n- `MemberOrchard.TargetOwnerId.Required` (location: `validationErrorItem`): Target orchard owner identifier is required. Conditions: Target owner ID is missing or an empty GUID when registering an orchard.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -18205,6 +18205,12 @@
                 "location": "validationErrorItem",
                 "source": "operation",
                 "conditions": "Trimmed orchard name exceeds 150 characters."
+              },
+              {
+                "code": "MemberOrchard.TargetOwnerId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Target owner ID is missing or an empty GUID when registering an orchard."
               }
             ],
             "x-applied-profiles": [
@@ -18254,8 +18260,27 @@
               "common-authz-forbid"
             ]
           },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `User.NotFound` (location: `errorCode`): User with the specified identifier was not found. Conditions: The selected orchard owner was not found.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "User.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The selected orchard owner was not found."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.UniqueConstraintViolation` (location: `errorCode`): A record with the same unique key already exists. Conditions: Database unique constraint violation (SQL Server error 2601 or 2627) on insert or update.\n- `MemberOrchard.CodeAlreadyExists` (location: `errorCode`): The orchard code already exists. Conditions: The normalized orchard code is already in use.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.UniqueConstraintViolation` (location: `errorCode`): A record with the same unique key already exists. Conditions: Database unique constraint violation (SQL Server error 2601 or 2627) on insert or update.\n- `MemberOrchard.CodeAlreadyExists` (location: `errorCode`): The orchard code already exists. Conditions: The normalized orchard code is already in use.\n- `MemberOrchard.OwnerAlreadyAssigned` (location: `errorCode`): The selected owner already has an orchard. Conditions: The selected owner already has an orchard.\n- `MemberOrchard.OwnerInactive` (location: `errorCode`): The selected orchard owner account is inactive. Conditions: The selected orchard owner is inactive.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -18275,6 +18300,18 @@
                 "location": "errorCode",
                 "source": "operation",
                 "conditions": "The normalized orchard code is already in use."
+              },
+              {
+                "code": "MemberOrchard.OwnerAlreadyAssigned",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The selected owner already has an orchard."
+              },
+              {
+                "code": "MemberOrchard.OwnerInactive",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The selected orchard owner is inactive."
               }
             ],
             "x-applied-profiles": [
@@ -27371,7 +27408,7 @@
             }
           },
           "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `User.Email.InvalidFormat` (location: `validationErrorItem`): Email address format is invalid. Conditions: Email string does not match standard RFC email address format.\n- `User.Email.Required` (location: `validationErrorItem`): Email is required. Conditions: Email field is missing, null, or empty string.\n- `User.Email.TooLong` (location: `validationErrorItem`): Email must not exceed 256 characters. Conditions: Email string length is greater than 256 characters.\n- `User.FullName.Required` (location: `validationErrorItem`): Full name is required. Conditions: Full name field is missing, null, or empty string.\n- `User.FullName.TooLong` (location: `validationErrorItem`): Full name must not exceed 100 characters. Conditions: Full name string length is greater than 100 characters.\n- `User.OrchardId.Required` (location: `validationErrorItem`): Orchard ID is required. Conditions: Orchard ID parameter is empty (Guid.Empty).\n- `User.Password.MissingDigit` (location: `validationErrorItem`): Password must contain at least one digit. Conditions: Password string lacks a numeric digit.\n- `User.Password.MissingLowercase` (location: `validationErrorItem`): Password must contain at least one lowercase letter. Conditions: Password string lacks a lowercase ASCII character.\n- `User.Password.MissingSpecialChar` (location: `validationErrorItem`): Password must contain at least one special character from the allowed set (! ? * . @ # $ % ^ & + =). Conditions: Password string lacks a special character from the supported set (! ? * . @ # $ % ^ & + =).\n- `User.Password.MissingUppercase` (location: `validationErrorItem`): Password must contain at least one uppercase letter. Conditions: Password string lacks an uppercase ASCII character.\n- `User.Password.Required` (location: `validationErrorItem`): Password is required. Conditions: Password field is missing, null, or empty string.\n- `User.Password.TooShort` (location: `validationErrorItem`): Password must be at least 8 characters long. Conditions: Password string length is less than 8 characters.\n- `User.PhoneNumber.InvalidFormat` (location: `validationErrorItem`): Phone number format is invalid. Conditions: Phone number string does not match the valid phone regex format.\n- `User.PhoneNumber.Required` (location: `validationErrorItem`): Phone number is required. Conditions: Phone number field is missing, null, or empty string.\n- `User.PhoneNumber.TooLong` (location: `validationErrorItem`): Phone number must not exceed 20 characters. Conditions: Phone number string length is greater than 20 characters.\n- `User.Username.InvalidFormat` (location: `validationErrorItem`): Username format is invalid. Conditions: Username contains characters outside the allowed set (letters, digits, underscores, periods, hyphens).\n- `User.Username.Required` (location: `validationErrorItem`): Username is required. Conditions: Username field is missing, null, or empty string.\n- `User.Username.TooLong` (location: `validationErrorItem`): Username must not exceed 50 characters. Conditions: Username string length is greater than 50 characters.\n- `User.Username.TooShort` (location: `validationErrorItem`): Username must be at least 3 characters long. Conditions: Username string length is less than 3 characters.",
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `User.Email.InvalidFormat` (location: `validationErrorItem`): Email address format is invalid. Conditions: Email string does not match standard RFC email address format.\n- `User.Email.Required` (location: `validationErrorItem`): Email is required. Conditions: Email field is missing, null, or empty string.\n- `User.Email.TooLong` (location: `validationErrorItem`): Email must not exceed 256 characters. Conditions: Email string length is greater than 256 characters.\n- `User.FullName.Required` (location: `validationErrorItem`): Full name is required. Conditions: Full name field is missing, null, or empty string.\n- `User.FullName.TooLong` (location: `validationErrorItem`): Full name must not exceed 100 characters. Conditions: Full name string length is greater than 100 characters.\n- `User.Password.MissingDigit` (location: `validationErrorItem`): Password must contain at least one digit. Conditions: Password string lacks a numeric digit.\n- `User.Password.MissingLowercase` (location: `validationErrorItem`): Password must contain at least one lowercase letter. Conditions: Password string lacks a lowercase ASCII character.\n- `User.Password.MissingSpecialChar` (location: `validationErrorItem`): Password must contain at least one special character from the allowed set (! ? * . @ # $ % ^ & + =). Conditions: Password string lacks a special character from the supported set (! ? * . @ # $ % ^ & + =).\n- `User.Password.MissingUppercase` (location: `validationErrorItem`): Password must contain at least one uppercase letter. Conditions: Password string lacks an uppercase ASCII character.\n- `User.Password.Required` (location: `validationErrorItem`): Password is required. Conditions: Password field is missing, null, or empty string.\n- `User.Password.TooShort` (location: `validationErrorItem`): Password must be at least 8 characters long. Conditions: Password string length is less than 8 characters.\n- `User.PhoneNumber.InvalidFormat` (location: `validationErrorItem`): Phone number format is invalid. Conditions: Phone number string does not match the valid phone regex format.\n- `User.PhoneNumber.Required` (location: `validationErrorItem`): Phone number is required. Conditions: Phone number field is missing, null, or empty string.\n- `User.PhoneNumber.TooLong` (location: `validationErrorItem`): Phone number must not exceed 20 characters. Conditions: Phone number string length is greater than 20 characters.\n- `User.Username.InvalidFormat` (location: `validationErrorItem`): Username format is invalid. Conditions: Username contains characters outside the allowed set (letters, digits, underscores, periods, hyphens).\n- `User.Username.Required` (location: `validationErrorItem`): Username is required. Conditions: Username field is missing, null, or empty string.\n- `User.Username.TooLong` (location: `validationErrorItem`): Username must not exceed 50 characters. Conditions: Username string length is greater than 50 characters.\n- `User.Username.TooShort` (location: `validationErrorItem`): Username must be at least 3 characters long. Conditions: Username string length is less than 3 characters.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -27439,12 +27476,6 @@
                 "location": "validationErrorItem",
                 "source": "operation",
                 "conditions": "Full name string length is greater than 100 characters."
-              },
-              {
-                "code": "User.OrchardId.Required",
-                "location": "validationErrorItem",
-                "source": "operation",
-                "conditions": "Orchard ID parameter is empty (Guid.Empty)."
               },
               {
                 "code": "User.Password.MissingDigit",
@@ -27572,27 +27603,8 @@
               "common-authz-forbid"
             ]
           },
-          "404": {
-            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `MemberOrchard.NotFound` (location: `errorCode`): The member orchard was not found. Conditions: The member orchard was not found.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "x-error-codes": [
-              {
-                "code": "MemberOrchard.NotFound",
-                "location": "errorCode",
-                "source": "operation",
-                "conditions": "The member orchard was not found."
-              }
-            ],
-            "x-applied-profiles": [ ]
-          },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `Common.UniqueConstraintViolation` (location: `errorCode`): A record with the same unique key already exists. Conditions: Database unique constraint violation (SQL Server error 2601 or 2627) on insert or update.\n- `MemberOrchard.AlreadyHasOwner` (location: `errorCode`): The orchard already has an assigned owner. Conditions: The orchard already has an assigned owner.\n- `MemberOrchard.AlreadyInactive` (location: `errorCode`): The orchard is already inactive. Conditions: The member orchard is not in active status.\n- `User.EmailAlreadyExists` (location: `errorCode`): A user with this email address already exists. Conditions: A user with this email address already exists.\n- `User.PhoneNumberAlreadyExists` (location: `errorCode`): A user with this phone number already exists. Conditions: A user with this phone number already exists.\n- `User.UsernameAlreadyExists` (location: `errorCode`): A user with this username already exists. Conditions: A user with this username already exists.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.UniqueConstraintViolation` (location: `errorCode`): A record with the same unique key already exists. Conditions: Database unique constraint violation (SQL Server error 2601 or 2627) on insert or update.\n- `User.EmailAlreadyExists` (location: `errorCode`): A user with this email address already exists. Conditions: A user with this email address already exists.\n- `User.PhoneNumberAlreadyExists` (location: `errorCode`): A user with this phone number already exists. Conditions: A user with this phone number already exists.\n- `User.UsernameAlreadyExists` (location: `errorCode`): A user with this username already exists. Conditions: A user with this username already exists.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -27601,29 +27613,11 @@
               }
             },
             "x-error-codes": [
-              {
-                "code": "Common.ConcurrencyConflict",
-                "location": "errorCode",
-                "source": "profile",
-                "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
-              },
               {
                 "code": "Common.UniqueConstraintViolation",
                 "location": "errorCode",
                 "source": "profile",
                 "conditions": "Database unique constraint violation (SQL Server error 2601 or 2627) on insert or update."
-              },
-              {
-                "code": "MemberOrchard.AlreadyHasOwner",
-                "location": "errorCode",
-                "source": "operation",
-                "conditions": "The orchard already has an assigned owner."
-              },
-              {
-                "code": "MemberOrchard.AlreadyInactive",
-                "location": "errorCode",
-                "source": "operation",
-                "conditions": "The member orchard is not in active status."
               },
               {
                 "code": "User.EmailAlreadyExists",
@@ -27645,7 +27639,6 @@
               }
             ],
             "x-applied-profiles": [
-              "common-uow-concurrency",
               "common-uow-unique-constraint"
             ]
           },
@@ -27697,6 +27690,13 @@
             "schema": {
               "type": "integer",
               "format": "int32"
+            }
+          },
+          {
+            "name": "AvailableOnly",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
             }
           }
         ],
@@ -33585,7 +33585,6 @@
       },
       "CreateOrchardOwnerCommand": {
         "required": [
-          "orchardId",
           "username",
           "email",
           "fullName",
@@ -33594,10 +33593,6 @@
         ],
         "type": "object",
         "properties": {
-          "orchardId": {
-            "type": "string",
-            "format": "uuid"
-          },
           "username": {
             "type": "string"
           },
@@ -33650,7 +33645,10 @@
             "type": "string"
           },
           "orchardId": {
-            "type": "string",
+            "type": [
+              "null",
+              "string"
+            ],
             "format": "uuid"
           }
         }
@@ -38602,7 +38600,8 @@
           "orchardName",
           "address",
           "approximateArea",
-          "contactInformation"
+          "contactInformation",
+          "targetOwnerId"
         ],
         "type": "object",
         "properties": {
@@ -38627,6 +38626,10 @@
               "null",
               "string"
             ]
+          },
+          "targetOwnerId": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },
@@ -42836,6 +42839,24 @@
         "conditions": "The requested inventory item ID does not exist in the database.",
         "distinctions": "Distinct from validation and authorization errors."
       },
+      "MemberOrchard.OwnerInactive": {
+        "code": "MemberOrchard.OwnerInactive",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "The selected orchard owner account is inactive.",
+        "conditions": "Registering an orchard for an inactive owner account.",
+        "distinctions": "The target must be activated before a new orchard can be assigned."
+      },
+      "MemberOrchard.OwnerAlreadyAssigned": {
+        "code": "MemberOrchard.OwnerAlreadyAssigned",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "The selected owner already has an orchard.",
+        "conditions": "Registering an orchard for an owner already linked to an active or inactive orchard.",
+        "distinctions": "Rejects assigning a second orchard to an existing owner."
+      },
       "MemberOrchard.AlreadyHasOwner": {
         "code": "MemberOrchard.AlreadyHasOwner",
         "layer": "Domain",
@@ -46894,6 +46915,15 @@
         "description": "End date must not be before the start date.",
         "conditions": "Both dates are present and in range and the end date is earlier than the start date.",
         "distinctions": "Field-level validation error comparing the end date with the start date."
+      },
+      "MemberOrchard.TargetOwnerId.Required": {
+        "code": "MemberOrchard.TargetOwnerId.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Target orchard owner identifier is required.",
+        "conditions": "Target owner ID is missing or an empty GUID when registering an orchard.",
+        "distinctions": "Identifies the recipient of ownership; the actor comes from the authenticated JWT."
       },
       "MemberOrchard.Status.InvalidValue": {
         "code": "MemberOrchard.Status.InvalidValue",

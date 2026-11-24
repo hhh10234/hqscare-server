@@ -4,6 +4,24 @@ namespace HQSCare.Domain.Errors;
 
 public static class MemberOrchardErrors
 {
+    [ErrorMetadata(
+        Description = "The selected orchard owner account is inactive.",
+        Conditions = "Registering an orchard for an inactive owner account.",
+        Distinctions = "The target must be activated before a new orchard can be assigned.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error OwnerInactive =
+        Error.Conflict("MemberOrchard.OwnerInactive", "The selected orchard owner account is inactive.");
+
+    [ErrorMetadata(
+        Description = "The selected owner already has an orchard.",
+        Conditions = "Registering an orchard for an owner already linked to an active or inactive orchard.",
+        Distinctions = "Rejects assigning a second orchard to an existing owner.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error OwnerAlreadyAssigned =
+        Error.Conflict("MemberOrchard.OwnerAlreadyAssigned", "The selected owner already has an orchard.");
+
     public const string CodeAlreadyExistsCode = "MemberOrchard.CodeAlreadyExists";
 
     [ErrorMetadata(CodeAlreadyExistsCode,

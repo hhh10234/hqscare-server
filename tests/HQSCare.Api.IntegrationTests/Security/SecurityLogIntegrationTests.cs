@@ -407,7 +407,7 @@ public class SecurityLogIntegrationTests
             Email = $"fail_{Guid.NewGuid():N}@hqscare.com",
             FullName = "Fail User",
             PhoneNumber = "0987333444",
-            InitialPassword = "StrongPassword123!",
+            InitialPassword = "",
             OrchardId = Guid.NewGuid() // Non-existent
         };
 
@@ -418,7 +418,7 @@ public class SecurityLogIntegrationTests
         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
 
         var response = await _client.SendAsync(req);
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
 
         var registeredEvents = _sink.Events
             .Where(e => GetEventId(e) == 9007 || e.MessageTemplate.Text.Contains("registered", StringComparison.OrdinalIgnoreCase))
@@ -441,14 +441,14 @@ public class SecurityLogIntegrationTests
                 services.AddSingleton<ILogEventSink>(sink);
                 services.AddSingleton<IStartupFilter>(new RemoteIpStartupFilter(IPAddress.Parse("198.51.100.25")));
 
-                var descriptor = services.FirstOrDefault(s => s.ServiceType == typeof(IMemberOrchardRepository));
+                var descriptor = services.FirstOrDefault(s => s.ServiceType == typeof(IUserRepository));
                 if (descriptor is not null)
                 {
                     services.Remove(descriptor);
-                    services.AddScoped<IMemberOrchardRepository>(sp =>
+                    services.AddScoped<IUserRepository>(sp =>
                     {
-                        var inner = (IMemberOrchardRepository)ActivatorUtilities.GetServiceOrCreateInstance(sp, descriptor.ImplementationType!);
-                        return new CreateOrchardOwnerIntegrationTests.ConcurrencyBarrierMemberOrchardRepository(inner, barrierState);
+                        var inner = (IUserRepository)ActivatorUtilities.GetServiceOrCreateInstance(sp, descriptor.ImplementationType!);
+                        return new CreateOrchardOwnerIntegrationTests.ConcurrencyBarrierUserRepository(inner, barrierState);
                     });
                 }
             });

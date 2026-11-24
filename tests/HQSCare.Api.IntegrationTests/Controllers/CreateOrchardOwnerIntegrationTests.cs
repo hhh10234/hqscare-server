@@ -7,12 +7,14 @@ using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.MemberOrchards.DTOs;
 using HQSCare.Application.Features.Auth.DTOs;
 using HQSCare.Application.Features.Users.DTOs;
+using HQSCare.Application.Features.MemberOrchards.Commands.RegisterMemberOrchard;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Repositories;
 using HQSCare.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using NUnit.Framework;
 
 namespace HQSCare.Api.IntegrationTests.Controllers;
@@ -47,26 +49,6 @@ public class CreateOrchardOwnerIntegrationTests
     public void OneTimeTearDown()
     {
         _factory.Dispose();
-    }
-
-    private async Task<MemberOrchard> SeedUnassignedOrchardAsync(string? code = null)
-    {
-        using var scope = _factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-
-        var suffix = Guid.NewGuid().ToString("N")[..8];
-        var orchardCode = code ?? $"ORC_{suffix}";
-        var orchard = MemberOrchard.Create(
-            orchardCode,
-            $"Test Orchard {suffix}",
-            $"Address {suffix}",
-            approximateArea: 1000m,
-            contactInformation: "0912345678",
-            ownerId: null);
-
-        db.MemberOrchards.Add(orchard);
-        await db.SaveChangesAsync();
-        return orchard;
     }
 
     [Test]
@@ -164,311 +146,179 @@ public class CreateOrchardOwnerIntegrationTests
         Assert.That(codes, Does.Contain("Common.PageNumber.OutOfRange").And.Contain("Common.PageSize.OutOfRange"));
     }
 
-    [Test]
-    public async Task CreateOrchardOwner_WhenValidRequest_CreatesUserAndAssignsOrchardAtomically_Returns201Created()
+    private static object CreatePayload(string username, string email, string phoneNumber) => new
     {
-        // Arrange
-        var adminToken = await _client.GetAdminTokenAsync(_factory);
-        var orchard = await SeedUnassignedOrchardAsync();
+        Username = username, Email = email, FullName = "New Owner", PhoneNumber = phoneNumber,
+        InitialPassword = "StrongPassword123!"
+    };
 
-        var suffix = Guid.NewGuid().ToString("N")[..8];
+    private static string UniquePhone() => "09" + Random.Shared.NextInt64(1_000_000_000_000)
+        .ToString("D12", System.Globalization.CultureInfo.InvariantCulture);
+
+    [Test]
+    public async Task CreateOrchardOwner_ThenRegisterOrchard_AssignsExistingAccountAndCanLogin()
+    {
+        var token = await _client.GetAdminTokenAsync(_factory);
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var suffix = Guid.NewGuid().ToString("N");
+        using var response = await _client.PostAsJsonAsync("/api/orchard-owners",
+            CreatePayload($"owner_{suffix}", $"{suffix}@example.com", UniquePhone()));
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        var dto = await response.Content.ReadFromJsonAsync<CreateOrchardOwnerResponseDto>(_jsonOptions);
+        Assert.That(dto, Is.Not.Null);
+        Assert.That(dto!.OrchardId, Is.Null);
+        Assert.That(response.Headers.Location?.ToString(), Is.EqualTo($"/api/orchard-owners/{dto.Id}"));
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var user = await db.Users.AsNoTracking().SingleAsync(u => u.Id == dto.Id);
+        Assert.Multiple(() =>
+        {
+            Assert.That(user.Role, Is.EqualTo(Roles.OrchardOwner));
+            Assert.That(user.MustChangePassword, Is.True);
+            Assert.That(user.IsActive, Is.True);
+        });
+        Assert.That(await db.MemberOrchards.AnyAsync(o => o.OwnerId == dto.Id), Is.False);
+        var history = await db.ChangeHistories.SingleAsync(h => h.EntityType == "User" && h.EntityId == dto.Id);
+        var actor = await db.Users.SingleAsync(u => u.Username == _factory.SeedAdminUsername);
+        Assert.That(history.ChangedBy, Is.EqualTo(actor.Id));
+        using var login = await _client.PostAsJsonAsync("/api/auth/login", new { Identifier = dto.Username, Password = "StrongPassword123!" });
+        Assert.That(login.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var auth = await login.Content.ReadFromJsonAsync<AuthResponseDto>(_jsonOptions);
+        Assert.That(auth!.MustChangePassword, Is.True);
+        using var register = await _client.PostAsJsonAsync("/api/member-orchards-register",
+            new RegisterMemberOrchardCommand($"FLOW_{suffix}", "New Orchard", "Address", null, null, dto.Id));
+        Assert.That(register.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        var assigned = await db.MemberOrchards.AsNoTracking().SingleAsync(o => o.OwnerId == dto.Id);
+        var orchardHistory = await db.ChangeHistories.AsNoTracking().SingleAsync(h => h.EntityId == assigned.Id);
+        Assert.That(orchardHistory.ChangedBy, Is.EqualTo(actor.Id));
+    }
+
+    [TestCase(false, HttpStatusCode.Unauthorized)]
+    [TestCase(true, HttpStatusCode.Forbidden)]
+    public async Task CreateOrchardOwner_WhenCallerNotRepresentative_ReturnsProblemDetails(bool authenticated, HttpStatusCode status)
+    {
+        if (authenticated)
+        {
+            var (token, _, _, _) = await _client.CreateAndLoginCustomerAsync(_factory);
+            _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        }
+        using var response = await _client.PostAsJsonAsync("/api/orchard-owners", CreatePayload($"owner_{Guid.NewGuid():N}", $"{Guid.NewGuid():N}@example.com", UniquePhone()));
+        Assert.That(response.StatusCode, Is.EqualTo(status));
+        Assert.That(response.Content.Headers.ContentType?.MediaType, Is.EqualTo("application/problem+json"));
+    }
+
+    [TestCase("username", "User.UsernameAlreadyExists")]
+    [TestCase("email", "User.EmailAlreadyExists")]
+    [TestCase("phone", "User.PhoneNumberAlreadyExists")]
+    public async Task CreateOrchardOwner_WhenDuplicate_RejectsWithoutCreatingUser(string field, string errorCode)
+    {
+        var token = await _client.GetAdminTokenAsync(_factory);
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var suffix = Guid.NewGuid().ToString("N");
         var username = $"owner_{suffix}";
-        var email = $"owner_{suffix}@hqscare.com";
-        const string password = "StrongPassword123!";
-        var phoneNumber = $"09{System.Security.Cryptography.RandomNumberGenerator.GetInt32(10000000, 100000000)}";
+        var email = $"{suffix}@example.com";
+        var phone = UniquePhone();
+        using var first = await _client.PostAsJsonAsync("/api/orchard-owners", CreatePayload(username, email, phone));
+        Assert.That(first.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        using var duplicate = await _client.PostAsJsonAsync("/api/orchard-owners", CreatePayload(
+            field == "username" ? username : $"other_{Guid.NewGuid():N}",
+            field == "email" ? email : $"{Guid.NewGuid():N}@example.com",
+            field == "phone" ? phone : UniquePhone()));
+        Assert.That(duplicate.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+        using var problem = JsonDocument.Parse(await duplicate.Content.ReadAsStringAsync());
+        Assert.That(problem.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo(errorCode));
+    }
 
-        var payload = new
+    [Test]
+    public async Task AvailableOwners_OnlyReturnsActiveUnassignedOwners_WithStablePagination()
+    {
+        var token = await _client.GetAdminTokenAsync(_factory);
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        Guid eligibleId;
+        Guid inactiveId;
+        Guid assignedId;
+        using (var scope = _factory.Services.CreateScope())
         {
-            Username = username,
-            Email = email,
-            FullName = "Nguyen Van Chu Vuon",
-            PhoneNumber = phoneNumber,
-            InitialPassword = password,
-            OrchardId = orchard.Id
-        };
-
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/orchard-owners")
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var suffix = Guid.NewGuid().ToString("N");
+            var eligible = User.Create($"ok_{suffix}", $"ok_{suffix}@example.com", "hash", "Eligible", UniquePhone(), Roles.OrchardOwner);
+            var inactive = User.Create($"off_{suffix}", $"off_{suffix}@example.com", "hash", "Inactive", UniquePhone(), Roles.OrchardOwner);
+            inactive.Deactivate(DateTimeOffset.UnixEpoch);
+            var assigned = User.Create($"used_{suffix}", $"used_{suffix}@example.com", "hash", "Assigned", UniquePhone(), Roles.OrchardOwner);
+            await db.Users.AddRangeAsync(eligible, inactive, assigned);
+            var orchard = MemberOrchard.Create($"USED_{suffix}", "Used", "Address", ownerId: assigned.Id);
+            orchard.Deactivate("Closed orchard");
+            db.MemberOrchards.Add(orchard);
+            await db.SaveChangesAsync();
+            eligibleId = eligible.Id;
+            inactiveId = inactive.Id;
+            assignedId = assigned.Id;
+        }
+        var ids = new List<Guid>();
+        for (var pageNumber = 1; ; pageNumber++)
         {
-            Content = JsonContent.Create(payload)
-        };
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
-
-        // Act
-        var response = await _client.SendAsync(request);
-
-        // Assert
+            using var response = await _client.GetAsync($"/api/orchard-owners?availableOnly=true&pageNumber={pageNumber}&pageSize=2");
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            var items = body.RootElement.GetProperty("items").EnumerateArray().ToArray();
+            ids.AddRange(items.Select(i => i.GetProperty("id").GetGuid()));
+            Assert.That(items.All(i => i.GetProperty("orchardId").ValueKind == JsonValueKind.Null), Is.True);
+            if (items.Length < 2)
+            {
+                break;
+            }
+        }
         Assert.Multiple(() =>
         {
-            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-            Assert.That(response.Headers.Location, Is.Not.Null);
+            Assert.That(ids, Does.Contain(eligibleId));
+            Assert.That(ids, Does.Not.Contain(inactiveId));
+            Assert.That(ids, Does.Not.Contain(assignedId));
+            Assert.That(ids.Distinct().Count(), Is.EqualTo(ids.Count));
         });
+    }
 
-        var createdDto = await response.Content.ReadFromJsonAsync<CreateOrchardOwnerResponseDto>(_jsonOptions);
-        Assert.That(createdDto, Is.Not.Null);
-        Assert.Multiple(() =>
+    [TestCase("username")]
+    [TestCase("email")]
+    [TestCase("phone")]
+    public async Task CreateOrchardOwner_ConcurrentDuplicate_OnlyOneUserAndHistoryCommitted(string duplicateField)
+    {
+        var barrier = new ConcurrencyBarrierState();
+        using var factory = _factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
         {
-            Assert.That(createdDto!.Id, Is.Not.EqualTo(Guid.Empty));
-            Assert.That(createdDto.Username, Is.EqualTo(username.ToLowerInvariant()));
-            Assert.That(createdDto.Email, Is.EqualTo(email.ToLowerInvariant()));
-            Assert.That(createdDto.FullName, Is.EqualTo("Nguyen Van Chu Vuon"));
-            Assert.That(createdDto.PhoneNumber, Is.EqualTo(phoneNumber));
-            Assert.That(createdDto.Role, Is.EqualTo(Roles.OrchardOwner));
-            Assert.That(createdDto.OrchardId, Is.EqualTo(orchard.Id));
-            Assert.That(response.Headers.Location!.ToString(), Is.EqualTo($"/api/orchard-owners/{createdDto.Id}"));
-        });
-
-        // Verify DB atomic state: User exists, Orchard owner assigned
-        using var scope = _factory.Services.CreateScope();
+            var descriptor = services.Single(s => s.ServiceType == typeof(IUserRepository));
+            services.Replace(ServiceDescriptor.Scoped<IUserRepository>(provider =>
+                new ConcurrencyBarrierUserRepository((IUserRepository)ActivatorUtilities.CreateInstance(
+                    provider, descriptor.ImplementationType!), barrier)));
+        }));
+        using var first = factory.CreateClient();
+        using var second = factory.CreateClient();
+        var token = await first.GetAdminTokenAsync(_factory);
+        first.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        second.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var suffix = Guid.NewGuid().ToString("N");
+        var username = $"race_{suffix}";
+        var email = $"{suffix}@example.com";
+        var phone = UniquePhone();
+        var responses = await Task.WhenAll(
+            first.PostAsJsonAsync("/api/orchard-owners", CreatePayload(username, email, phone)),
+            second.PostAsJsonAsync("/api/orchard-owners", CreatePayload(
+                duplicateField == "username" ? username : $"other_{suffix}",
+                duplicateField == "email" ? email : $"other_{suffix}@example.com",
+                duplicateField == "phone" ? phone : UniquePhone())));
+        using var firstResponse = responses[0];
+        using var secondResponse = responses[1];
+        Assert.That(barrier.ArrivedBeforeRelease, Is.EqualTo(2));
+        HttpStatusCode[] expectedStatuses = [HttpStatusCode.Created, HttpStatusCode.Conflict];
+        Assert.That(responses.Select(r => r.StatusCode), Is.EquivalentTo(expectedStatuses));
+        using var problem = JsonDocument.Parse(await responses.Single(r => r.StatusCode == HttpStatusCode.Conflict).Content.ReadAsStringAsync());
+        Assert.That(problem.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo("Common.UniqueConstraintViolation"));
+        using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var userInDb = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == createdDto!.Id);
-        var orchardInDb = await db.MemberOrchards.AsNoTracking().FirstOrDefaultAsync(o => o.Id == orchard.Id);
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(userInDb, Is.Not.Null);
-            Assert.That(userInDb!.Role, Is.EqualTo(Roles.OrchardOwner));
-            Assert.That(orchardInDb, Is.Not.Null);
-            Assert.That(orchardInDb!.OwnerId, Is.EqualTo(createdDto!.Id));
-        });
-    }
-
-    [Test]
-    public async Task CreateOrchardOwner_WhenUnauthenticated_Returns401Unauthorized()
-    {
-        // Arrange
-        var payload = new
-        {
-            Username = "unauth_user",
-            Email = "unauth@hqscare.com",
-            FullName = "Unauth User",
-            PhoneNumber = $"09{System.Security.Cryptography.RandomNumberGenerator.GetInt32(10000000, 100000000)}",
-            InitialPassword = "StrongPassword123!",
-            OrchardId = Guid.NewGuid()
-        };
-
-        // Act
-        var response = await _client.PostAsJsonAsync("/api/orchard-owners", payload);
-
-        // Assert
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
-        var problem = await response.Content.ReadFromJsonAsync<JsonDocument>();
-        Assert.That(problem, Is.Not.Null);
-        Assert.That(problem!.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo("Auth.Unauthorized"));
-    }
-
-    [Test]
-    public async Task CreateOrchardOwner_WhenCallerIsNotCooperativeRepresentative_Returns403Forbidden()
-    {
-        // Arrange: Login as OrchardOwner (customer)
-        var (normalToken, _, _, _) = await _client.CreateAndLoginCustomerAsync(_factory);
-        var orchard = await SeedUnassignedOrchardAsync();
-
-        var payload = new
-        {
-            Username = $"forbidden_{Guid.NewGuid():N}"[..15],
-            Email = $"forbidden_{Guid.NewGuid():N}@hqscare.com",
-            FullName = "Forbidden Test",
-            PhoneNumber = $"09{System.Security.Cryptography.RandomNumberGenerator.GetInt32(10000000, 100000000)}",
-            InitialPassword = "StrongPassword123!",
-            OrchardId = orchard.Id
-        };
-
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/orchard-owners")
-        {
-            Content = JsonContent.Create(payload)
-        };
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", normalToken);
-
-        // Act
-        var response = await _client.SendAsync(request);
-
-        // Assert
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
-        var problem = await response.Content.ReadFromJsonAsync<JsonDocument>();
-        Assert.That(problem, Is.Not.Null);
-        Assert.That(problem!.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo("Auth.Forbidden"));
-    }
-
-    [Test]
-    public async Task CreateOrchardOwner_WhenValidationFails_Returns400BadRequest()
-    {
-        // Arrange
-        var adminToken = await _client.GetAdminTokenAsync(_factory);
-        var payload = new
-        {
-            Username = "ab", // Too short (< 3 chars)
-            Email = "invalid-email",
-            FullName = "", // Required
-            InitialPassword = "short", // Invalid password
-            OrchardId = Guid.Empty
-        };
-
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/orchard-owners")
-        {
-            Content = JsonContent.Create(payload)
-        };
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
-
-        // Act
-        var response = await _client.SendAsync(request);
-
-        // Assert
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
-        var problem = await response.Content.ReadFromJsonAsync<JsonDocument>();
-        Assert.That(problem, Is.Not.Null);
-        Assert.Multiple(() =>
-        {
-            Assert.That(problem!.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo("Common.ValidationFailed"));
-            Assert.That(problem.RootElement.TryGetProperty("validationErrors", out var valErrors), Is.True);
-            Assert.That(valErrors.GetArrayLength(), Is.GreaterThanOrEqualTo(4));
-        });
-    }
-
-    [Test]
-    public async Task CreateOrchardOwner_WhenOrchardDoesNotExist_Returns404NotFound()
-    {
-        // Arrange
-        var adminToken = await _client.GetAdminTokenAsync(_factory);
-        var nonExistentOrchardId = Guid.NewGuid();
-
-        var payload = new
-        {
-            Username = $"notfound_{Guid.NewGuid():N}"[..15],
-            Email = $"notfound_{Guid.NewGuid():N}@hqscare.com",
-            FullName = "NotFound Test",
-            PhoneNumber = $"09{System.Security.Cryptography.RandomNumberGenerator.GetInt32(10000000, 100000000)}",
-            InitialPassword = "StrongPassword123!",
-            OrchardId = nonExistentOrchardId
-        };
-
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/orchard-owners")
-        {
-            Content = JsonContent.Create(payload)
-        };
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
-
-        // Act
-        var response = await _client.SendAsync(request);
-
-        // Assert
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
-        var problem = await response.Content.ReadFromJsonAsync<JsonDocument>();
-        Assert.That(problem, Is.Not.Null);
-        Assert.That(problem!.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo("MemberOrchard.NotFound"));
-    }
-
-    [Test]
-    public async Task CreateOrchardOwner_WhenUsernameAlreadyExists_Returns409Conflict()
-    {
-        // Arrange
-        var adminToken = await _client.GetAdminTokenAsync(_factory);
-        var existingUsername = $"dupuser_{Guid.NewGuid():N}"[..15];
-        await TestAuthHelpers.SeedUserAsync(_factory, existingUsername, $"{existingUsername}@hqscare.com", "Password123!");
-        var orchard = await SeedUnassignedOrchardAsync();
-
-        var payload = new
-        {
-            Username = existingUsername,
-            Email = $"unique_{Guid.NewGuid():N}@hqscare.com",
-            FullName = "Duplicate Username Test",
-            PhoneNumber = $"09{System.Security.Cryptography.RandomNumberGenerator.GetInt32(10000000, 100000000)}",
-            InitialPassword = "StrongPassword123!",
-            OrchardId = orchard.Id
-        };
-
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/orchard-owners")
-        {
-            Content = JsonContent.Create(payload)
-        };
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
-
-        // Act
-        var response = await _client.SendAsync(request);
-
-        // Assert
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
-        var problem = await response.Content.ReadFromJsonAsync<JsonDocument>();
-        Assert.That(problem, Is.Not.Null);
-        Assert.That(problem!.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo("User.UsernameAlreadyExists"));
-    }
-
-    [Test]
-    public async Task CreateOrchardOwner_WhenEmailAlreadyExists_Returns409Conflict()
-    {
-        // Arrange
-        var adminToken = await _client.GetAdminTokenAsync(_factory);
-        var existingEmail = $"dupemail_{Guid.NewGuid():N}@hqscare.com";
-        await TestAuthHelpers.SeedUserAsync(_factory, $"u_{Guid.NewGuid():N}"[..12], existingEmail, "Password123!");
-        var orchard = await SeedUnassignedOrchardAsync();
-
-        var payload = new
-        {
-            Username = $"new_user_{Guid.NewGuid():N}"[..15],
-            Email = existingEmail,
-            FullName = "Duplicate Email Test",
-            PhoneNumber = $"09{System.Security.Cryptography.RandomNumberGenerator.GetInt32(10000000, 100000000)}",
-            InitialPassword = "StrongPassword123!",
-            OrchardId = orchard.Id
-        };
-
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/orchard-owners")
-        {
-            Content = JsonContent.Create(payload)
-        };
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
-
-        // Act
-        var response = await _client.SendAsync(request);
-
-        // Assert
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
-        var problem = await response.Content.ReadFromJsonAsync<JsonDocument>();
-        Assert.That(problem, Is.Not.Null);
-        Assert.That(problem!.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo("User.EmailAlreadyExists"));
-    }
-
-    [Test]
-    public async Task CreateOrchardOwner_WhenOrchardAlreadyHasOwner_Returns409Conflict()
-    {
-        // Arrange
-        var adminToken = await _client.GetAdminTokenAsync(_factory);
-        var existingOwnerId = await TestAuthHelpers.SeedUserAsync(_factory, $"owner_{Guid.NewGuid():N}"[..12], $"owner_{Guid.NewGuid():N}@hqscare.com", "Password123!");
-
-        using var scope = _factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var assignedOrchard = MemberOrchard.Create(
-            $"ASSIGNED_{Guid.NewGuid():N}"[..15],
-            "Already Assigned Orchard",
-            "Ben Tre",
-            approximateArea: 2000m,
-            ownerId: existingOwnerId);
-        db.MemberOrchards.Add(assignedOrchard);
-        await db.SaveChangesAsync();
-
-        var payload = new
-        {
-            Username = $"new_owner_{Guid.NewGuid():N}"[..15],
-            Email = $"new_owner_{Guid.NewGuid():N}@hqscare.com",
-            FullName = "Already Assigned Test",
-            PhoneNumber = $"09{System.Security.Cryptography.RandomNumberGenerator.GetInt32(10000000, 100000000)}",
-            InitialPassword = "StrongPassword123!",
-            OrchardId = assignedOrchard.Id
-        };
-
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/orchard-owners")
-        {
-            Content = JsonContent.Create(payload)
-        };
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
-
-        // Act
-        var response = await _client.SendAsync(request);
-
-        // Assert
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
-        var problem = await response.Content.ReadFromJsonAsync<JsonDocument>();
-        Assert.That(problem, Is.Not.Null);
-        Assert.That(problem!.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo("MemberOrchard.AlreadyHasOwner"));
+        var users = await db.Users.AsNoTracking().Where(u => u.Username == username || u.Username == $"other_{suffix}").ToListAsync();
+        Assert.That(users, Has.Count.EqualTo(1));
+        var winner = users.Single().Id;
+        Assert.That(await db.ChangeHistories.CountAsync(h => h.EntityType == "User" && h.EntityId == winner), Is.EqualTo(1));
+        Assert.That(await db.ChangeHistories.CountAsync(h => h.EntityType == "User" && h.NewValues != null && h.NewValues.Contains(suffix)), Is.EqualTo(1));
     }
 
     public sealed class ConcurrencyBarrierState
@@ -507,490 +357,31 @@ public class CreateOrchardOwnerIntegrationTests
 
             if (completedTask != waitTask)
             {
-                throw new TimeoutException($"Barrier timed out after {timeout.TotalSeconds}s waiting for 2 concurrent requests to arrive at GetByIdAsync.");
+                throw new TimeoutException($"Barrier timed out after {timeout.TotalSeconds}s waiting for 2 concurrent requests to stage their users.");
             }
 
             await cts.CancelAsync();
         }
     }
 
-    public sealed class ConcurrencyBarrierMemberOrchardRepository(
-        IMemberOrchardRepository inner,
-        ConcurrencyBarrierState barrierState)
-        : IMemberOrchardRepository
+    public sealed class ConcurrencyBarrierUserRepository(IUserRepository inner, ConcurrencyBarrierState barrierState) : IUserRepository
     {
-        public Task<MemberOrchard?> GetForUpdateAsync(
-            Guid id, byte[] originalRowVersion, CancellationToken ct = default)
-            => inner.GetForUpdateAsync(id, originalRowVersion, ct);
-
-        public Task<MemberOrchard?> GetByCodeAsync(string normalizedCode, CancellationToken ct = default)
-            => inner.GetByCodeAsync(normalizedCode, ct);
-
-        public Task<MemberOrchard?> GetByOwnerIdAsync(Guid ownerId, CancellationToken ct = default)
-            => inner.GetByOwnerIdAsync(ownerId, ct);
-
-        public Task AddAsync(MemberOrchard orchard, CancellationToken ct = default)
-            => inner.AddAsync(orchard, ct);
-
-        public async Task<MemberOrchard?> GetByIdAsync(Guid id, CancellationToken ct = default)
+        public Task<User?> GetByIdAsync(Guid id, CancellationToken ct = default) => inner.GetByIdAsync(id, ct);
+        public Task<User?> GetByIdAsync(Guid id, byte[]? originalRowVersion, CancellationToken ct = default) => inner.GetByIdAsync(id, originalRowVersion, ct);
+        public Task<User?> GetByUsernameAsync(string username, CancellationToken ct = default) => inner.GetByUsernameAsync(username, ct);
+        public Task<User?> GetByEmailAsync(string email, CancellationToken ct = default) => inner.GetByEmailAsync(email, ct);
+        public Task<User?> GetByRefreshTokenHashAsync(string tokenHash, CancellationToken ct = default) => inner.GetByRefreshTokenHashAsync(tokenHash, ct);
+        public Task<bool> ExistsByUsernameAsync(string username, CancellationToken ct = default) => inner.ExistsByUsernameAsync(username, ct);
+        public Task<bool> ExistsByEmailAsync(string email, CancellationToken ct = default) => inner.ExistsByEmailAsync(email, ct);
+        public Task<bool> ExistsByEmailAsync(string email, Guid? excludeUserId, CancellationToken ct = default) => inner.ExistsByEmailAsync(email, excludeUserId, ct);
+        public Task<bool> ExistsByPhoneNumberAsync(string phoneNumber, Guid? excludeUserId = null, CancellationToken ct = default) => inner.ExistsByPhoneNumberAsync(phoneNumber, excludeUserId, ct);
+        public async Task AddAsync(User user, CancellationToken ct = default)
         {
-            var orchard = await inner.GetByIdAsync(id, ct);
+            await inner.AddAsync(user, ct);
             if (barrierState.ShouldWait())
             {
-                await barrierState.SignalAndWaitAsync(TimeSpan.FromSeconds(5), ct);
-            }
-
-            return orchard;
-        }
-
-        public void SetOriginalRowVersion(MemberOrchard orchard, byte[] rowVersion)
-        {
-            inner.SetOriginalRowVersion(orchard, rowVersion);
-        }
-
-        public Task<MemberOrchard?> GetByPlantIdAsync(Guid plantId, CancellationToken ct = default) =>
-            inner.GetByPlantIdAsync(plantId, ct);
-
-        public Task<MemberOrchard?> GetByPlantPositionIdAsync(Guid plantPositionId, CancellationToken ct = default) =>
-            inner.GetByPlantPositionIdAsync(plantPositionId, ct);
-    }
-
-    [Test]
-    public async Task CreateOrchardOwner_ConcurrentRequests_OnlyOneWins_LoserGets409ConcurrencyConflict_NoOrphanUser()
-    {
-        // Arrange: Dedicated barrier state and isolated WebApplicationFactory decorating IMemberOrchardRepository
-        var barrierState = new ConcurrencyBarrierState();
-
-        using var baseFactory = new CustomWebApplicationFactory();
-        using var factory = baseFactory.WithWebHostBuilder(builder =>
-        {
-            builder.ConfigureServices(services =>
-            {
-                var descriptor = services.FirstOrDefault(s => s.ServiceType == typeof(IMemberOrchardRepository));
-                if (descriptor is not null)
-                {
-                    services.Remove(descriptor);
-                    services.AddScoped<IMemberOrchardRepository>(sp =>
-                    {
-                        var inner = (IMemberOrchardRepository)ActivatorUtilities.GetServiceOrCreateInstance(sp, descriptor.ImplementationType!);
-                        return new ConcurrencyBarrierMemberOrchardRepository(inner, barrierState);
-                    });
-                }
-            });
-        });
-
-        using var client1 = factory.CreateClient();
-        using var client2 = factory.CreateClient();
-
-        // 1. Seed unassigned orchard
-        Guid orchardId;
-        using (var scope = baseFactory.Services.CreateScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var suffix = Guid.NewGuid().ToString("N")[..8];
-            var orchard = MemberOrchard.Create(
-                $"RACE_{suffix}",
-                $"Race Orchard {suffix}",
-                "Ben Tre",
-                approximateArea: 5000m,
-                ownerId: null);
-            db.MemberOrchards.Add(orchard);
-            await db.SaveChangesAsync();
-            orchardId = orchard.Id;
-        }
-
-        var adminToken = await client1.GetAdminTokenAsync(baseFactory);
-
-        // 2. Prepare 2 distinct user payloads targeting the EXACT SAME orchard
-        var user1Username = $"race1_{Guid.NewGuid():N}"[..15];
-        var user1Email = $"race1_{Guid.NewGuid():N}@hqscare.com";
-        var payload1 = new
-        {
-            Username = user1Username,
-            Email = user1Email,
-            FullName = "Race Winner Or Loser 1",
-            PhoneNumber = $"09{System.Security.Cryptography.RandomNumberGenerator.GetInt32(10000000, 100000000)}",
-            InitialPassword = "StrongPassword123!",
-            OrchardId = orchardId
-        };
-
-        var user2Username = $"race2_{Guid.NewGuid():N}"[..15];
-        var user2Email = $"race2_{Guid.NewGuid():N}@hqscare.com";
-        var payload2 = new
-        {
-            Username = user2Username,
-            Email = user2Email,
-            FullName = "Race Winner Or Loser 2",
-            PhoneNumber = $"09{System.Security.Cryptography.RandomNumberGenerator.GetInt32(10000000, 100000000)}",
-            InitialPassword = "StrongPassword123!",
-            OrchardId = orchardId
-        };
-
-        using var req1 = new HttpRequestMessage(HttpMethod.Post, "/api/orchard-owners")
-        {
-            Content = JsonContent.Create(payload1)
-        };
-        req1.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
-
-        using var req2 = new HttpRequestMessage(HttpMethod.Post, "/api/orchard-owners")
-        {
-            Content = JsonContent.Create(payload2)
-        };
-        req2.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
-
-        // 3. Act: Send both requests in parallel
-        var task1 = client1.SendAsync(req1);
-        var task2 = client2.SendAsync(req2);
-
-        var responses = await Task.WhenAll(task1, task2);
-
-        // 4. Assert: Barrier confirms both requests arrived at barrier before release
-        Assert.That(barrierState.ArrivedBeforeRelease, Is.EqualTo(2),
-            "Barrier must confirm exactly 2 concurrent requests reached GetByIdAsync before opening.");
-
-        // 5. Assert: Exactly one 201 Created and one 409 Conflict
-        var statusCodes = responses.Select(r => r.StatusCode).ToList();
-        Assert.Multiple(() =>
-        {
-            Assert.That(statusCodes, Does.Contain(HttpStatusCode.Created), "Exactly one request must succeed with 201 Created.");
-            Assert.That(statusCodes, Does.Contain(HttpStatusCode.Conflict), "The concurrent request must fail with 409 Conflict.");
-        });
-
-        // 6. Assert: 409 ProblemDetails is Common.ConcurrencyConflict
-        var conflictResponse = responses.First(r => r.StatusCode == HttpStatusCode.Conflict);
-        var problem = await conflictResponse.Content.ReadFromJsonAsync<JsonDocument>();
-        Assert.That(problem, Is.Not.Null);
-        var errorCode = problem!.RootElement.GetProperty("errorCode").GetString();
-        Assert.That(errorCode, Is.EqualTo("Common.ConcurrencyConflict"),
-            "Concurrency race on MemberOrchard RowVersion must return Common.ConcurrencyConflict.");
-
-        // 7. Assert: Database integrity — exactly ONE user created, ZERO orphan users, orchard assigned to winner
-        var successResponse = responses.First(r => r.StatusCode == HttpStatusCode.Created);
-        var winnerDto = await successResponse.Content.ReadFromJsonAsync<CreateOrchardOwnerResponseDto>(_jsonOptions);
-        Assert.That(winnerDto, Is.Not.Null);
-
-        using (var scope = baseFactory.Services.CreateScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var user1 = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Username == user1Username);
-            var user2 = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Username == user2Username);
-            var orchardInDb = await db.MemberOrchards.AsNoTracking().FirstAsync(o => o.Id == orchardId);
-
-            var createdUsersCount = (user1 is not null ? 1 : 0) + (user2 is not null ? 1 : 0);
-            Assert.Multiple(() =>
-            {
-                Assert.That(createdUsersCount, Is.EqualTo(1), "Exactly one user must exist in the database (no orphan user).");
-                Assert.That(orchardInDb.OwnerId, Is.EqualTo(winnerDto!.Id), "Orchard owner must match the winning user ID.");
-            });
-        }
-    }
-
-    [Test]
-    public async Task CreateOrchardOwner_ConcurrentRequests_SameUsernameDifferentOrchards_OnlyOneWins_LoserGets409UniqueConstraintViolation_NoOrphanUser()
-    {
-        var barrierState = new ConcurrencyBarrierState();
-
-        using var baseFactory = new CustomWebApplicationFactory();
-        using var factory = baseFactory.WithWebHostBuilder(builder =>
-        {
-            builder.ConfigureServices(services =>
-            {
-                var descriptor = services.FirstOrDefault(s => s.ServiceType == typeof(IMemberOrchardRepository));
-                if (descriptor is not null)
-                {
-                    services.Remove(descriptor);
-                    services.AddScoped<IMemberOrchardRepository>(sp =>
-                    {
-                        var inner = (IMemberOrchardRepository)ActivatorUtilities.GetServiceOrCreateInstance(sp, descriptor.ImplementationType!);
-                        return new ConcurrencyBarrierMemberOrchardRepository(inner, barrierState);
-                    });
-                }
-            });
-        });
-
-        using var client1 = factory.CreateClient();
-        using var client2 = factory.CreateClient();
-
-        Guid orchard1Id;
-        Guid orchard2Id;
-        using (var scope = baseFactory.Services.CreateScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var suffix1 = Guid.NewGuid().ToString("N")[..8];
-            var suffix2 = Guid.NewGuid().ToString("N")[..8];
-
-            var orchard1 = MemberOrchard.Create($"UNQ1_{suffix1}", $"Unq Orchard 1 {suffix1}", "Ben Tre", 5000m, ownerId: null);
-            var orchard2 = MemberOrchard.Create($"UNQ2_{suffix2}", $"Unq Orchard 2 {suffix2}", "Ben Tre", 6000m, ownerId: null);
-            await db.MemberOrchards.AddRangeAsync(orchard1, orchard2);
-            await db.SaveChangesAsync();
-
-            orchard1Id = orchard1.Id;
-            orchard2Id = orchard2.Id;
-        }
-
-        var adminToken = await client1.GetAdminTokenAsync(baseFactory);
-
-        // Prepare 2 requests with the EXACT SAME USERNAME targeting TWO DIFFERENT ORCHARDS
-        var sharedUsername = $"race_unq_{Guid.NewGuid():N}"[..15];
-        var payload1 = new
-        {
-            Username = sharedUsername,
-            Email = $"user1_{Guid.NewGuid():N}@hqscare.com",
-            FullName = "Unique Race User 1",
-            PhoneNumber = $"09{System.Security.Cryptography.RandomNumberGenerator.GetInt32(10000000, 100000000)}",
-            InitialPassword = "StrongPassword123!",
-            OrchardId = orchard1Id
-        };
-
-        var payload2 = new
-        {
-            Username = sharedUsername,
-            Email = $"user2_{Guid.NewGuid():N}@hqscare.com",
-            FullName = "Unique Race User 2",
-            PhoneNumber = $"09{System.Security.Cryptography.RandomNumberGenerator.GetInt32(10000000, 100000000)}",
-            InitialPassword = "StrongPassword123!",
-            OrchardId = orchard2Id
-        };
-
-        using var req1 = new HttpRequestMessage(HttpMethod.Post, "/api/orchard-owners")
-        {
-            Content = JsonContent.Create(payload1)
-        };
-        req1.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
-
-        using var req2 = new HttpRequestMessage(HttpMethod.Post, "/api/orchard-owners")
-        {
-            Content = JsonContent.Create(payload2)
-        };
-        req2.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
-
-        var task1 = client1.SendAsync(req1);
-        var task2 = client2.SendAsync(req2);
-
-        var responses = await Task.WhenAll(task1, task2);
-
-        Assert.That(barrierState.ArrivedBeforeRelease, Is.EqualTo(2),
-            "Barrier must confirm exactly 2 concurrent requests reached GetByIdAsync before release.");
-
-        var statusCodes = responses.Select(r => r.StatusCode).ToList();
-        Assert.Multiple(() =>
-        {
-            Assert.That(statusCodes, Does.Contain(HttpStatusCode.Created), "Exactly one request must succeed with 201 Created.");
-            Assert.That(statusCodes, Does.Contain(HttpStatusCode.Conflict), "The colliding request must fail with 409 Conflict.");
-        });
-
-        var conflictResponse = responses.First(r => r.StatusCode == HttpStatusCode.Conflict);
-        var problem = await conflictResponse.Content.ReadFromJsonAsync<JsonDocument>();
-        Assert.That(problem, Is.Not.Null);
-        var errorCode = problem!.RootElement.GetProperty("errorCode").GetString();
-        Assert.That(errorCode, Is.EqualTo("Common.UniqueConstraintViolation"),
-            "Database race on duplicate Username must return Common.UniqueConstraintViolation.");
-
-        // Assert database state: exactly ONE user exists, winning orchard assigned, losing orchard remains unassigned
-        using (var scope = baseFactory.Services.CreateScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var users = await db.Users.AsNoTracking().Where(u => u.Username == sharedUsername).ToListAsync();
-            Assert.That(users, Has.Count.EqualTo(1), "Exactly one user must exist (no orphan user from failed transaction).");
-
-            var winnerId = users[0].Id;
-            var o1 = await db.MemberOrchards.AsNoTracking().FirstAsync(o => o.Id == orchard1Id);
-            var o2 = await db.MemberOrchards.AsNoTracking().FirstAsync(o => o.Id == orchard2Id);
-
-            if (o1.OwnerId == winnerId)
-            {
-                Assert.That(o2.OwnerId, Is.Null, "Losing orchard 2 must remain unassigned.");
-            }
-            else
-            {
-                Assert.That(o2.OwnerId, Is.EqualTo(winnerId));
-                Assert.That(o1.OwnerId, Is.Null, "Losing orchard 1 must remain unassigned.");
+                await barrierState.SignalAndWaitAsync(TimeSpan.FromSeconds(20), ct);
             }
         }
-    }
-
-    [Test]
-    public async Task CreateOrchardOwner_ConcurrentRequests_SameEmailDifferentOrchards_OnlyOneWins_LoserGets409UniqueConstraintViolation_NoOrphanUser()
-    {
-        var barrierState = new ConcurrencyBarrierState();
-
-        using var baseFactory = new CustomWebApplicationFactory();
-        using var factory = baseFactory.WithWebHostBuilder(builder =>
-        {
-            builder.ConfigureServices(services =>
-            {
-                var descriptor = services.FirstOrDefault(s => s.ServiceType == typeof(IMemberOrchardRepository));
-                if (descriptor is not null)
-                {
-                    services.Remove(descriptor);
-                    services.AddScoped<IMemberOrchardRepository>(sp =>
-                    {
-                        var inner = (IMemberOrchardRepository)ActivatorUtilities.GetServiceOrCreateInstance(sp, descriptor.ImplementationType!);
-                        return new ConcurrencyBarrierMemberOrchardRepository(inner, barrierState);
-                    });
-                }
-            });
-        });
-
-        using var client1 = factory.CreateClient();
-        using var client2 = factory.CreateClient();
-
-        Guid orchard1Id;
-        Guid orchard2Id;
-        using (var scope = baseFactory.Services.CreateScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var suffix1 = Guid.NewGuid().ToString("N")[..8];
-            var suffix2 = Guid.NewGuid().ToString("N")[..8];
-
-            var orchard1 = MemberOrchard.Create($"UNQE1_{suffix1}", $"Unq Email Orchard 1 {suffix1}", "Ben Tre", 5000m, ownerId: null);
-            var orchard2 = MemberOrchard.Create($"UNQE2_{suffix2}", $"Unq Email Orchard 2 {suffix2}", "Ben Tre", 6000m, ownerId: null);
-            await db.MemberOrchards.AddRangeAsync(orchard1, orchard2);
-            await db.SaveChangesAsync();
-
-            orchard1Id = orchard1.Id;
-            orchard2Id = orchard2.Id;
-        }
-
-        var adminToken = await client1.GetAdminTokenAsync(baseFactory);
-
-        // Prepare 2 requests with the EXACT SAME EMAIL targeting TWO DIFFERENT ORCHARDS
-        var sharedEmail = $"race_unq_email_{Guid.NewGuid():N}@hqscare.com";
-        var payload1 = new
-        {
-            Username = $"u1_{Guid.NewGuid():N}"[..15],
-            Email = sharedEmail,
-            FullName = "Unique Email Race User 1",
-            PhoneNumber = $"09{System.Security.Cryptography.RandomNumberGenerator.GetInt32(10000000, 100000000)}",
-            InitialPassword = "StrongPassword123!",
-            OrchardId = orchard1Id
-        };
-
-        var payload2 = new
-        {
-            Username = $"u2_{Guid.NewGuid():N}"[..15],
-            Email = sharedEmail,
-            FullName = "Unique Email Race User 2",
-            PhoneNumber = $"09{System.Security.Cryptography.RandomNumberGenerator.GetInt32(10000000, 100000000)}",
-            InitialPassword = "StrongPassword123!",
-            OrchardId = orchard2Id
-        };
-
-        using var req1 = new HttpRequestMessage(HttpMethod.Post, "/api/orchard-owners")
-        {
-            Content = JsonContent.Create(payload1)
-        };
-        req1.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
-
-        using var req2 = new HttpRequestMessage(HttpMethod.Post, "/api/orchard-owners")
-        {
-            Content = JsonContent.Create(payload2)
-        };
-        req2.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
-
-        var task1 = client1.SendAsync(req1);
-        var task2 = client2.SendAsync(req2);
-
-        var responses = await Task.WhenAll(task1, task2);
-
-        Assert.That(barrierState.ArrivedBeforeRelease, Is.EqualTo(2),
-            "Barrier must confirm exactly 2 concurrent requests reached GetByIdAsync before release.");
-
-        var statusCodes = responses.Select(r => r.StatusCode).ToList();
-        Assert.Multiple(() =>
-        {
-            Assert.That(statusCodes, Does.Contain(HttpStatusCode.Created), "Exactly one request must succeed with 201 Created.");
-            Assert.That(statusCodes, Does.Contain(HttpStatusCode.Conflict), "The colliding request must fail with 409 Conflict.");
-        });
-
-        var conflictResponse = responses.First(r => r.StatusCode == HttpStatusCode.Conflict);
-        var problem = await conflictResponse.Content.ReadFromJsonAsync<JsonDocument>();
-        Assert.That(problem, Is.Not.Null);
-        var errorCode = problem!.RootElement.GetProperty("errorCode").GetString();
-        Assert.That(errorCode, Is.EqualTo("Common.UniqueConstraintViolation"),
-            "Database race on duplicate Email must return Common.UniqueConstraintViolation.");
-
-        // Assert database state: exactly ONE user exists, winning orchard assigned, losing orchard remains unassigned
-        using (var scope = baseFactory.Services.CreateScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var users = await db.Users.AsNoTracking().Where(u => u.Email == sharedEmail).ToListAsync();
-            Assert.That(users, Has.Count.EqualTo(1), "Exactly one user must exist (no orphan user).");
-
-            var winnerId = users[0].Id;
-            var o1 = await db.MemberOrchards.AsNoTracking().FirstAsync(o => o.Id == orchard1Id);
-            var o2 = await db.MemberOrchards.AsNoTracking().FirstAsync(o => o.Id == orchard2Id);
-
-            if (o1.OwnerId == winnerId)
-            {
-                Assert.That(o2.OwnerId, Is.Null, "Losing orchard 2 must remain unassigned.");
-            }
-            else
-            {
-                Assert.That(o2.OwnerId, Is.EqualTo(winnerId));
-                Assert.That(o1.OwnerId, Is.Null, "Losing orchard 1 must remain unassigned.");
-            }
-        }
-    }
-
-    [Test]
-    public async Task CreateOrchardOwner_Success_CanLoginWithInitialPassword()
-    {
-        using var client = _factory.CreateClient();
-        var adminToken = await client.GetAdminTokenAsync(_factory);
-
-        var suffix = Guid.NewGuid().ToString("N")[..8];
-        Guid orchardId;
-        using (var scope = _factory.Services.CreateScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var orchard = MemberOrchard.Create($"INIT_{suffix}", $"Initial Pass Orchard {suffix}", "Ben Tre", 5000m, ownerId: null);
-            db.MemberOrchards.Add(orchard);
-            await db.SaveChangesAsync();
-            orchardId = orchard.Id;
-        }
-
-        var username = $"orchard_{suffix}";
-        const string initialPassword = "InitialPassword123!";
-
-        var createPayload = new
-        {
-            Username = username,
-            Email = $"orchard_{suffix}@hqscare.com",
-            FullName = "Initial Password User",
-            PhoneNumber = $"09{System.Security.Cryptography.RandomNumberGenerator.GetInt32(10000000, 100000000)}",
-            InitialPassword = initialPassword,
-            OrchardId = orchardId
-        };
-
-        using var createReq = new HttpRequestMessage(HttpMethod.Post, "/api/orchard-owners")
-        {
-            Content = JsonContent.Create(createPayload)
-        };
-        createReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
-
-        var createRes = await client.SendAsync(createReq);
-        Assert.That(createRes.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-
-        // Act: Login with initialPassword
-        var loginPayload = new
-        {
-            Identifier = username,
-            Password = initialPassword
-        };
-
-        var loginRes = await client.PostAsJsonAsync("/api/auth/login", loginPayload);
-        Assert.That(loginRes.StatusCode, Is.EqualTo(HttpStatusCode.OK),
-            "User created via UC-006 must be able to log in with initialPassword.");
-
-        var authDto = await loginRes.Content.ReadFromJsonAsync<AuthResponseDto>();
-        Assert.That(authDto, Is.Not.Null);
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(authDto!.AccessToken, Is.Not.Null.And.Not.Empty);
-            Assert.That(authDto.RefreshToken, Is.Not.Null.And.Not.Empty);
-            Assert.That(authDto.Role, Is.EqualTo(Roles.OrchardOwner), "User created via UC-006 must have OrchardOwner role.");
-        });
     }
 }

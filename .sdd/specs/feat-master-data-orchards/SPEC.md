@@ -3,6 +3,18 @@
 > Version: 1.2 | Owner: Hoàng Huy Hoàng | Ngày: 2026-11-05 (§9 — API UC-067 Manage Shared Input Product Catalog)
 > Status: **APPROVED** — Bản v1.0 được người dùng phê duyệt 2026-10-20 (theo Phụ lục 15.2 kế hoạch T-20261020-domain-model-persistence); Delta v1.1 được Navigator phê duyệt ngày 2026-10-21 theo Mục 15.8 kế hoạch T-20261020-domain-model-persistence.
 
+
+## Delta flow được người dùng duyệt — 2026-11-24
+
+Người dùng yêu cầu “bắt đầu sửa theo flow mới” và cho phép “sửa SPEC và ghi bằng chứng” trong chat ngày 2026-11-24. Delta này thay thế các mô tả mâu thuẫn về thứ tự UC-006/UC-010 bên dưới; các yêu cầu khác giữ nguyên. Đây là phê duyệt thiết kế, không phải nghiệm thu implementation.
+
+- HTX tạo tài khoản `OrchardOwner` trước, không gửi ID vườn. Tài khoản Active, chưa có vườn, giữ yêu cầu đổi mật khẩu ban đầu. Response tạo tài khoản có `orchardId: null`.
+- HTX lấy danh sách chủ bằng `GET /api/orchard-owners?availableOnly=true`; bộ lọc tại SQL chỉ lấy tài khoản Active, chưa xóa và chưa gắn bất kỳ vườn nào (kể cả vườn Inactive). Khóa đăng nhập tạm Redis không thay đổi quan hệ sở hữu.
+- Khi tạo vườn, request bắt buộc `targetOwnerId` của tài khoản có sẵn. ID này là người nhận liên kết, không phải actor. Actor/audit vẫn chỉ lấy từ JWT. Tạo vườn Active và liên kết chủ trong cùng lần commit với audit.
+- Target không tồn tại/đã xóa/không phải OrchardOwner → 404 `User.NotFound`; target Inactive → 409 `MemberOrchard.OwnerInactive`; target đã có vườn → 409 `MemberOrchard.OwnerAlreadyAssigned`. Thiếu/rỗng target → 400 `MemberOrchard.TargetOwnerId.Required`. Unique index SQL hiện hữu bảo vệ một chủ–một vườn khi tạo đồng thời; xung đột tại commit dùng 409 `Common.UniqueConstraintViolation` theo UoW hiện có.
+- Giữ liên kết của dữ liệu cũ; không tự gán lại, không thêm API đổi chủ hoặc migration. `GET /api/member-orchards/available` giữ tương thích nhưng không dùng trong flow tạo tài khoản mới.
+- Kiểm chứng: tạo tài khoản khi chưa có vườn; tạo vườn chọn tài khoản đó; filter và pagination; lỗi target thiếu/sai role/xóa/Inactive/đã gắn; caller anonymous/sai role; audit đúng actor; hai request tranh cùng target chỉ một thành công và không audit/vườn mồ côi; uniqueness tài khoản; login/đổi mật khẩu không suy giảm.
+
 ## Lịch sử sửa đổi
 
 | Phiên bản | Ngày | Người sửa / Vai trò | Căn cứ duyệt & Nội dung thay đổi |

@@ -385,7 +385,6 @@ public class OpenApiDiskArtifactTests
             ],
             [409] =
             [
-                ("Common.ConcurrencyConflict", "errorCode", "profile", null),
                 ("Common.UniqueConstraintViolation", "errorCode", "profile", null),
                 ("User.PhoneNumberAlreadyExists", "errorCode", "operation", "A user with this phone number already exists."),
                 ("User.UsernameAlreadyExists", "errorCode", "operation", "A user with this username already exists."),

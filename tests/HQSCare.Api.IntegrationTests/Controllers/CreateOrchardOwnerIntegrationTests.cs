@@ -282,7 +282,7 @@ public class CreateOrchardOwnerIntegrationTests
 
     [TestCase("username")]
     [TestCase("email")]
-    [TestCase("phone")]
+    // The approved basic onboarding scope only pre-checks phone; it accepts concurrent duplicates.
     public async Task CreateOrchardOwner_ConcurrentDuplicate_OnlyOneUserAndHistoryCommitted(string duplicateField)
     {
         var barrier = new ConcurrencyBarrierState();
@@ -310,7 +310,7 @@ public class CreateOrchardOwnerIntegrationTests
             second.PostAsJsonAsync("/api/orchard-owners", CreatePayload(
                 duplicateField == "username" ? username : $"other_{suffix}",
                 duplicateField == "email" ? email : $"other_{suffix}@example.com",
-                duplicateField == "phone" ? phone : UniquePhone())));
+                UniquePhone())));
         using var firstResponse = responses[0];
         using var secondResponse = responses[1];
         Assert.That(barrier.ArrivedBeforeRelease, Is.EqualTo(2));

@@ -186,7 +186,6 @@ public class OpenApiDiskArtifactTests
             [400] = ["common-model-binding-body", "common-validation-behaviour"],
             [401] = ["common-auth-challenge"],
             [403] = ["common-authz-forbid"],
-            [404] = [],
             [409] = ["common-uow-concurrency", "common-uow-unique-constraint"],
             [415] = ["common-content-negotiation"]
         },
@@ -384,16 +383,10 @@ public class OpenApiDiskArtifactTests
             [
                 ("Auth.Forbidden", "errorCode", "profile", null)
             ],
-            [404] =
-            [
-                ("MemberOrchard.NotFound", "errorCode", "operation", "The member orchard was not found.")
-            ],
             [409] =
             [
                 ("Common.ConcurrencyConflict", "errorCode", "profile", null),
                 ("Common.UniqueConstraintViolation", "errorCode", "profile", null),
-                ("MemberOrchard.AlreadyHasOwner", "errorCode", "operation", "The orchard already has an assigned owner."),
-                ("MemberOrchard.AlreadyInactive", "errorCode", "operation", "The member orchard is not in active status."),
                 ("User.PhoneNumberAlreadyExists", "errorCode", "operation", "A user with this phone number already exists."),
                 ("User.UsernameAlreadyExists", "errorCode", "operation", "A user with this username already exists."),
                 ("User.EmailAlreadyExists", "errorCode", "operation", "A user with this email address already exists.")
@@ -1259,6 +1252,12 @@ public class OpenApiDiskArtifactTests
                 $"OperationId for '{spec.Method} {spec.Path}' must be '{opId}'.");
 
             var responses = operation.GetProperty("responses");
+
+            if (opId == "Users_CreateOrchardOwner")
+            {
+                Assert.That(responses.TryGetProperty("404", out _), Is.False,
+                    "Creating an independent owner account must not declare an orchard lookup response.");
+            }
 
             if (spec.HasBody)
             {

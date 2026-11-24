@@ -186,7 +186,7 @@ public class OpenApiDiskArtifactTests
             [400] = ["common-model-binding-body", "common-validation-behaviour"],
             [401] = ["common-auth-challenge"],
             [403] = ["common-authz-forbid"],
-            [409] = ["common-uow-concurrency", "common-uow-unique-constraint"],
+            [409] = ["common-uow-unique-constraint"],
             [415] = ["common-content-negotiation"]
         },
         ["Auth_Login"] = new()

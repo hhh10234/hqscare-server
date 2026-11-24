@@ -7445,6 +7445,1376 @@
         ]
       }
     },
+    "/api/orchards/{orchardId}/varieties/{varietyId}/harvest-grades": {
+      "get": {
+        "tags": [
+          "HarvestGrades"
+        ],
+        "operationId": "HarvestGrades_GetList",
+        "parameters": [
+          {
+            "name": "orchardId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "varietyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/HarvestGradeStatus"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/HarvestGradeDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `HarvestGrade.OrchardId.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The route orchard identifier is missing, null, or an empty GUID.\n- `HarvestGrade.Status.InvalidValue` (location: `validationErrorItem`): Status filter value is invalid. Conditions: Status filter value is not a valid HarvestGradeStatus enum value (Active or Retired).\n- `HarvestGrade.VarietyId.Required` (location: `validationErrorItem`): Variety identifier is required. Conditions: The route variety identifier is missing, null, or an empty GUID.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "HarvestGrade.OrchardId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The route orchard identifier is missing, null, or an empty GUID."
+              },
+              {
+                "code": "HarvestGrade.Status.InvalidValue",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Status filter value is not a valid HarvestGradeStatus enum value (Active or Retired)."
+              },
+              {
+                "code": "HarvestGrade.VarietyId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The route variety identifier is missing, null, or an empty GUID."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-query",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `MemberOrchard.NotFound` (location: `errorCode`): The member orchard was not found. Conditions: The member orchard was not found or does not belong to the authenticated owner.\n- `Variety.NotFound` (location: `errorCode`): The variety was not found. Conditions: The fruit variety does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "MemberOrchard.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The member orchard was not found or does not belong to the authenticated owner."
+              },
+              {
+                "code": "Variety.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The fruit variety does not exist."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "HarvestGrades"
+        ],
+        "operationId": "HarvestGrades_Create",
+        "parameters": [
+          {
+            "name": "orchardId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "varietyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateHarvestGradeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateHarvestGradeResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `HarvestGrade.Description.TooLong` (location: `validationErrorItem`): Grade description exceeds maximum length. Conditions: Grade description exceeds 500 characters after trimming.\n- `HarvestGrade.GradeName.Required` (location: `validationErrorItem`): Grade name is required. Conditions: Grade name is missing, null, empty, or consists only of whitespace.\n- `HarvestGrade.GradeName.TooLong` (location: `validationErrorItem`): Grade name exceeds maximum length. Conditions: Grade name exceeds 50 characters after trimming.\n- `HarvestGrade.GradeOrder.OutOfRange` (location: `validationErrorItem`): Grade order is out of range. Conditions: Grade order is less than 1 or greater than 1000.\n- `HarvestGrade.GradeOrder.Required` (location: `validationErrorItem`): Grade order is required. Conditions: Grade order is missing or null.\n- `HarvestGrade.OrchardId.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The route orchard identifier is missing, null, or an empty GUID.\n- `HarvestGrade.VarietyId.Required` (location: `validationErrorItem`): Variety identifier is required. Conditions: The route variety identifier is missing, null, or an empty GUID.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.InvalidJsonFormat",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body cannot be parsed as valid JSON."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "HarvestGrade.Description.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Grade description exceeds 500 characters after trimming."
+              },
+              {
+                "code": "HarvestGrade.GradeName.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Grade name is missing, null, empty, or consists only of whitespace."
+              },
+              {
+                "code": "HarvestGrade.GradeName.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Grade name exceeds 50 characters after trimming."
+              },
+              {
+                "code": "HarvestGrade.GradeOrder.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Grade order is less than 1 or greater than 1000."
+              },
+              {
+                "code": "HarvestGrade.GradeOrder.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Grade order is missing or null."
+              },
+              {
+                "code": "HarvestGrade.OrchardId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The route orchard identifier is missing, null, or an empty GUID."
+              },
+              {
+                "code": "HarvestGrade.VarietyId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The route variety identifier is missing, null, or an empty GUID."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-body",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `MemberOrchard.NotFound` (location: `errorCode`): The member orchard was not found. Conditions: The member orchard was not found or does not belong to the authenticated owner.\n- `Variety.NotFound` (location: `errorCode`): The variety was not found. Conditions: The fruit variety does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "MemberOrchard.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The member orchard was not found or does not belong to the authenticated owner."
+              },
+              {
+                "code": "Variety.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The fruit variety does not exist."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `HarvestGrade.DuplicateName` (location: `errorCode`): Duplicate harvest grade name in orchard and variety. Conditions: A harvest grade with the specified name already exists for this orchard and variety.\n- `HarvestGrade.LimitExceeded` (location: `errorCode`): Harvest grade limit reached for the orchard and variety. Conditions: The maximum limit of 50 harvest grades for this variety in the orchard has been reached.\n- `Variety.Inactive` (location: `errorCode`): The variety is retired. Conditions: The variety is retired and cannot be used for new harvest grades.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "HarvestGrade.DuplicateName",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "A harvest grade with the specified name already exists for this orchard and variety."
+              },
+              {
+                "code": "HarvestGrade.LimitExceeded",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The maximum limit of 50 harvest grades for this variety in the orchard has been reached."
+              },
+              {
+                "code": "Variety.Inactive",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The variety is retired and cannot be used for new harvest grades."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "415": {
+            "description": "Unsupported Media Type. Request body content type not supported.\n\n**Possible Error Codes:**\n- `Common.UnsupportedMediaType` (location: `errorCode`): Request Content-Type is not supported by the endpoint. Conditions: Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.UnsupportedMediaType",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-content-negotiation"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/orchards/{orchardId}/varieties/{varietyId}/harvest-grades/{gradeId}": {
+      "get": {
+        "tags": [
+          "HarvestGrades"
+        ],
+        "operationId": "HarvestGrades_GetById",
+        "parameters": [
+          {
+            "name": "orchardId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "varietyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "gradeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HarvestGradeDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `HarvestGrade.Id.Required` (location: `validationErrorItem`): Harvest grade identifier is required. Conditions: The route harvest grade identifier is missing, null, or an empty GUID.\n- `HarvestGrade.OrchardId.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The route orchard identifier is missing, null, or an empty GUID.\n- `HarvestGrade.VarietyId.Required` (location: `validationErrorItem`): Variety identifier is required. Conditions: The route variety identifier is missing, null, or an empty GUID.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "HarvestGrade.Id.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The route harvest grade identifier is missing, null, or an empty GUID."
+              },
+              {
+                "code": "HarvestGrade.OrchardId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The route orchard identifier is missing, null, or an empty GUID."
+              },
+              {
+                "code": "HarvestGrade.VarietyId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The route variety identifier is missing, null, or an empty GUID."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `HarvestGrade.NotFound` (location: `errorCode`): The harvest grade was not found. Conditions: The harvest grade was not found or does not belong to the variety and orchard.\n- `MemberOrchard.NotFound` (location: `errorCode`): The member orchard was not found. Conditions: The member orchard was not found or does not belong to the authenticated owner.\n- `Variety.NotFound` (location: `errorCode`): The variety was not found. Conditions: The fruit variety does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "HarvestGrade.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The harvest grade was not found or does not belong to the variety and orchard."
+              },
+              {
+                "code": "MemberOrchard.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The member orchard was not found or does not belong to the authenticated owner."
+              },
+              {
+                "code": "Variety.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The fruit variety does not exist."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "HarvestGrades"
+        ],
+        "operationId": "HarvestGrades_Update",
+        "parameters": [
+          {
+            "name": "orchardId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "varietyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "gradeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateHarvestGradeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `HarvestGrade.Description.TooLong` (location: `validationErrorItem`): Grade description exceeds maximum length. Conditions: Grade description exceeds 500 characters after trimming.\n- `HarvestGrade.GradeName.Required` (location: `validationErrorItem`): Grade name is required. Conditions: Grade name is missing, null, empty, or consists only of whitespace.\n- `HarvestGrade.GradeName.TooLong` (location: `validationErrorItem`): Grade name exceeds maximum length. Conditions: Grade name exceeds 50 characters after trimming.\n- `HarvestGrade.GradeOrder.OutOfRange` (location: `validationErrorItem`): Grade order is out of range. Conditions: Grade order is less than 1 or greater than 1000.\n- `HarvestGrade.GradeOrder.Required` (location: `validationErrorItem`): Grade order is required. Conditions: Grade order is missing or null.\n- `HarvestGrade.Id.Required` (location: `validationErrorItem`): Harvest grade identifier is required. Conditions: The route harvest grade identifier is missing, null, or an empty GUID.\n- `HarvestGrade.OrchardId.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The route orchard identifier is missing, null, or an empty GUID.\n- `HarvestGrade.RowVersion.InvalidFormat` (location: `validationErrorItem`): Row version format is invalid. Conditions: Row version is not an 8-byte array or not a valid base64-encoded 8-byte sequence.\n- `HarvestGrade.RowVersion.Required` (location: `validationErrorItem`): Row version is required. Conditions: Row version is missing, null, or empty.\n- `HarvestGrade.VarietyId.Required` (location: `validationErrorItem`): Variety identifier is required. Conditions: The route variety identifier is missing, null, or an empty GUID.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.InvalidJsonFormat",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body cannot be parsed as valid JSON."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "HarvestGrade.Description.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Grade description exceeds 500 characters after trimming."
+              },
+              {
+                "code": "HarvestGrade.GradeName.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Grade name is missing, null, empty, or consists only of whitespace."
+              },
+              {
+                "code": "HarvestGrade.GradeName.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Grade name exceeds 50 characters after trimming."
+              },
+              {
+                "code": "HarvestGrade.GradeOrder.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Grade order is less than 1 or greater than 1000."
+              },
+              {
+                "code": "HarvestGrade.GradeOrder.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Grade order is missing or null."
+              },
+              {
+                "code": "HarvestGrade.Id.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The route harvest grade identifier is missing, null, or an empty GUID."
+              },
+              {
+                "code": "HarvestGrade.OrchardId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The route orchard identifier is missing, null, or an empty GUID."
+              },
+              {
+                "code": "HarvestGrade.RowVersion.InvalidFormat",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Row version is not an 8-byte array or not a valid base64-encoded 8-byte sequence."
+              },
+              {
+                "code": "HarvestGrade.RowVersion.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Row version is missing, null, or empty."
+              },
+              {
+                "code": "HarvestGrade.VarietyId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The route variety identifier is missing, null, or an empty GUID."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-body",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `HarvestGrade.NotFound` (location: `errorCode`): The harvest grade was not found. Conditions: The harvest grade was not found or does not belong to the variety and orchard.\n- `MemberOrchard.NotFound` (location: `errorCode`): The member orchard was not found. Conditions: The member orchard was not found or does not belong to the authenticated owner.\n- `Variety.NotFound` (location: `errorCode`): The variety was not found. Conditions: The fruit variety does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "HarvestGrade.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The harvest grade was not found or does not belong to the variety and orchard."
+              },
+              {
+                "code": "MemberOrchard.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The member orchard was not found or does not belong to the authenticated owner."
+              },
+              {
+                "code": "Variety.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The fruit variety does not exist."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `HarvestGrade.DuplicateName` (location: `errorCode`): Duplicate harvest grade name in orchard and variety. Conditions: A harvest grade with the specified name already exists for this orchard and variety.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.ConcurrencyConflict",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              },
+              {
+                "code": "HarvestGrade.DuplicateName",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "A harvest grade with the specified name already exists for this orchard and variety."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-uow-concurrency"
+            ]
+          },
+          "415": {
+            "description": "Unsupported Media Type. Request body content type not supported.\n\n**Possible Error Codes:**\n- `Common.UnsupportedMediaType` (location: `errorCode`): Request Content-Type is not supported by the endpoint. Conditions: Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.UnsupportedMediaType",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-content-negotiation"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "HarvestGrades"
+        ],
+        "operationId": "HarvestGrades_Delete",
+        "parameters": [
+          {
+            "name": "orchardId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "varietyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "gradeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "rowVersion",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `HarvestGrade.Id.Required` (location: `validationErrorItem`): Harvest grade identifier is required. Conditions: The route harvest grade identifier is missing, null, or an empty GUID.\n- `HarvestGrade.OrchardId.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The route orchard identifier is missing, null, or an empty GUID.\n- `HarvestGrade.RowVersion.InvalidFormat` (location: `validationErrorItem`): Row version format is invalid. Conditions: Row version is not an 8-byte array or not a valid base64-encoded 8-byte sequence.\n- `HarvestGrade.RowVersion.Required` (location: `validationErrorItem`): Row version is required. Conditions: Row version is missing, null, or empty.\n- `HarvestGrade.VarietyId.Required` (location: `validationErrorItem`): Variety identifier is required. Conditions: The route variety identifier is missing, null, or an empty GUID.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "HarvestGrade.Id.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The route harvest grade identifier is missing, null, or an empty GUID."
+              },
+              {
+                "code": "HarvestGrade.OrchardId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The route orchard identifier is missing, null, or an empty GUID."
+              },
+              {
+                "code": "HarvestGrade.RowVersion.InvalidFormat",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Row version is not an 8-byte array or not a valid base64-encoded 8-byte sequence."
+              },
+              {
+                "code": "HarvestGrade.RowVersion.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Row version is missing, null, or empty."
+              },
+              {
+                "code": "HarvestGrade.VarietyId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The route variety identifier is missing, null, or an empty GUID."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-query",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `HarvestGrade.NotFound` (location: `errorCode`): The harvest grade was not found. Conditions: The harvest grade was not found or does not belong to the variety and orchard.\n- `MemberOrchard.NotFound` (location: `errorCode`): The member orchard was not found. Conditions: The member orchard was not found or does not belong to the authenticated owner.\n- `Variety.NotFound` (location: `errorCode`): The variety was not found. Conditions: The fruit variety does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "HarvestGrade.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The harvest grade was not found or does not belong to the variety and orchard."
+              },
+              {
+                "code": "MemberOrchard.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The member orchard was not found or does not belong to the authenticated owner."
+              },
+              {
+                "code": "Variety.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The fruit variety does not exist."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `HarvestGrade.CannotDeleteReferenced` (location: `errorCode`): Cannot delete or alter referenced harvest grade. Conditions: The harvest grade cannot be deleted because it is referenced by existing harvest records or summary reports.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.ConcurrencyConflict",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              },
+              {
+                "code": "HarvestGrade.CannotDeleteReferenced",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The harvest grade cannot be deleted because it is referenced by existing harvest records or summary reports."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-uow-concurrency"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/orchards/{orchardId}/varieties/{varietyId}/harvest-grades/{gradeId}/retire": {
+      "post": {
+        "tags": [
+          "HarvestGrades"
+        ],
+        "operationId": "HarvestGrades_Retire",
+        "parameters": [
+          {
+            "name": "orchardId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "varietyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "gradeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RetireHarvestGradeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `HarvestGrade.Id.Required` (location: `validationErrorItem`): Harvest grade identifier is required. Conditions: The route harvest grade identifier is missing, null, or an empty GUID.\n- `HarvestGrade.OrchardId.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The route orchard identifier is missing, null, or an empty GUID.\n- `HarvestGrade.RowVersion.InvalidFormat` (location: `validationErrorItem`): Row version format is invalid. Conditions: Row version is not an 8-byte array or not a valid base64-encoded 8-byte sequence.\n- `HarvestGrade.RowVersion.Required` (location: `validationErrorItem`): Row version is required. Conditions: Row version is missing, null, or empty.\n- `HarvestGrade.VarietyId.Required` (location: `validationErrorItem`): Variety identifier is required. Conditions: The route variety identifier is missing, null, or an empty GUID.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.InvalidJsonFormat",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body cannot be parsed as valid JSON."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "HarvestGrade.Id.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The route harvest grade identifier is missing, null, or an empty GUID."
+              },
+              {
+                "code": "HarvestGrade.OrchardId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The route orchard identifier is missing, null, or an empty GUID."
+              },
+              {
+                "code": "HarvestGrade.RowVersion.InvalidFormat",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Row version is not an 8-byte array or not a valid base64-encoded 8-byte sequence."
+              },
+              {
+                "code": "HarvestGrade.RowVersion.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Row version is missing, null, or empty."
+              },
+              {
+                "code": "HarvestGrade.VarietyId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The route variety identifier is missing, null, or an empty GUID."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-body",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `HarvestGrade.NotFound` (location: `errorCode`): The harvest grade was not found. Conditions: The harvest grade was not found or does not belong to the variety and orchard.\n- `MemberOrchard.NotFound` (location: `errorCode`): The member orchard was not found. Conditions: The member orchard was not found or does not belong to the authenticated owner.\n- `Variety.NotFound` (location: `errorCode`): The variety was not found. Conditions: The fruit variety does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "HarvestGrade.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The harvest grade was not found or does not belong to the variety and orchard."
+              },
+              {
+                "code": "MemberOrchard.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The member orchard was not found or does not belong to the authenticated owner."
+              },
+              {
+                "code": "Variety.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The fruit variety does not exist."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `HarvestGrade.AlreadyRetired` (location: `errorCode`): The harvest grade is already retired. Conditions: The harvest grade is already retired.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.ConcurrencyConflict",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              },
+              {
+                "code": "HarvestGrade.AlreadyRetired",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The harvest grade is already retired."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-uow-concurrency"
+            ]
+          },
+          "415": {
+            "description": "Unsupported Media Type. Request body content type not supported.\n\n**Possible Error Codes:**\n- `Common.UnsupportedMediaType` (location: `errorCode`): Request Content-Type is not supported by the endpoint. Conditions: Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.UnsupportedMediaType",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-content-negotiation"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/input-campaigns": {
       "get": {
         "tags": [
@@ -33313,6 +34683,47 @@
           }
         }
       },
+      "CreateHarvestGradeRequest": {
+        "required": [
+          "gradeName",
+          "gradeOrder",
+          "description"
+        ],
+        "type": "object",
+        "properties": {
+          "gradeName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "gradeOrder": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "CreateHarvestGradeResponseDto": {
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
       "CreateInputProductCommand": {
         "required": [
           "productName",
@@ -34811,6 +36222,58 @@
           "WaitingForConfirmation",
           "Confirmed",
           null
+        ]
+      },
+      "HarvestGradeDto": {
+        "required": [
+          "id",
+          "varietyId",
+          "gradeName",
+          "gradeOrder",
+          "description",
+          "status",
+          "isUsed",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "varietyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "gradeName": {
+            "type": "string"
+          },
+          "gradeOrder": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/HarvestGradeStatus"
+          },
+          "isUsed": {
+            "type": "boolean"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
+      "HarvestGradeStatus": {
+        "enum": [
+          "Active",
+          "Retired"
         ]
       },
       "InputCampaignMode": {
@@ -39010,6 +40473,21 @@
           }
         }
       },
+      "RetireHarvestGradeRequest": {
+        "required": [
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "rowVersion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "byte"
+          }
+        }
+      },
       "SafeCampaignItemDetailDto": {
         "required": [
           "campaignItemId",
@@ -40370,6 +41848,43 @@
           }
         }
       },
+      "UpdateHarvestGradeRequest": {
+        "required": [
+          "gradeName",
+          "gradeOrder",
+          "description",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "gradeName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "gradeOrder": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rowVersion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "byte"
+          }
+        }
+      },
       "UpdateInputProductRequest": {
         "required": [
           "productName",
@@ -41142,6 +42657,9 @@
     },
     {
       "name": "FruitTypes"
+    },
+    {
+      "name": "HarvestGrades"
     },
     {
       "name": "InputCampaigns"
@@ -42043,6 +43561,24 @@
         "description": "Description exceeds maximum allowed length.",
         "conditions": "Description exceeds 500 characters.",
         "distinctions": "Enforces string column length limit on harvest grade description."
+      },
+      "HarvestGrade.AlreadyRetired": {
+        "code": "HarvestGrade.AlreadyRetired",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "The harvest grade is already retired.",
+        "conditions": "Attempting to retire a harvest grade whose Status is already Retired.",
+        "distinctions": "Distinct from HarvestGrade.InvalidStatusTransition (reactivating a retired grade)."
+      },
+      "HarvestGrade.LimitExceeded": {
+        "code": "HarvestGrade.LimitExceeded",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "Harvest grade limit reached for the orchard and variety.",
+        "conditions": "Attempting to create a harvest grade when the orchard already has 50 grades (active or retired) for the variety.",
+        "distinctions": "Bounds the unpaged grade list of one orchard and variety; distinct from HarvestGrade.DuplicateName."
       },
       "HarvestGrade.NotFound": {
         "code": "HarvestGrade.NotFound",
@@ -45472,6 +47008,105 @@
         "description": "Status is invalid.",
         "conditions": "The optional status filter is outside Active and Inactive.",
         "distinctions": "Null means no status filter."
+      },
+      "HarvestGrade.OrchardId.Required": {
+        "code": "HarvestGrade.OrchardId.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Orchard identifier is required.",
+        "conditions": "The route orchard identifier is missing, null, or an empty GUID.",
+        "distinctions": "Field-level validation error for route orchard identifier in harvest grade commands and queries; identifies the target orchard, not the actor."
+      },
+      "HarvestGrade.VarietyId.Required": {
+        "code": "HarvestGrade.VarietyId.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Variety identifier is required.",
+        "conditions": "The route variety identifier is missing, null, or an empty GUID.",
+        "distinctions": "Field-level validation error for route variety identifier in harvest grade commands and queries; identifies the target variety."
+      },
+      "HarvestGrade.Id.Required": {
+        "code": "HarvestGrade.Id.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Harvest grade identifier is required.",
+        "conditions": "The route harvest grade identifier is missing, null, or an empty GUID.",
+        "distinctions": "Field-level validation error for route harvest grade identifier in harvest grade commands and queries; identifies the target harvest grade, not the actor."
+      },
+      "HarvestGrade.GradeName.Required": {
+        "code": "HarvestGrade.GradeName.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Grade name is required.",
+        "conditions": "Grade name is missing, null, empty, or consists only of whitespace.",
+        "distinctions": "Field-level validation error for missing or whitespace harvest grade name."
+      },
+      "HarvestGrade.GradeName.TooLong": {
+        "code": "HarvestGrade.GradeName.TooLong",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Grade name exceeds maximum length.",
+        "conditions": "Grade name exceeds 50 characters after trimming.",
+        "distinctions": "Field-level validation error for harvest grade name exceeding 50 characters."
+      },
+      "HarvestGrade.GradeOrder.Required": {
+        "code": "HarvestGrade.GradeOrder.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Grade order is required.",
+        "conditions": "Grade order is missing or null.",
+        "distinctions": "Field-level validation error for missing harvest grade order."
+      },
+      "HarvestGrade.GradeOrder.OutOfRange": {
+        "code": "HarvestGrade.GradeOrder.OutOfRange",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Grade order is out of range.",
+        "conditions": "Grade order is less than 1 or greater than 1000.",
+        "distinctions": "Field-level validation error for harvest grade order outside the inclusive 1 to 1000 range."
+      },
+      "HarvestGrade.Description.TooLong": {
+        "code": "HarvestGrade.Description.TooLong",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Grade description exceeds maximum length.",
+        "conditions": "Grade description exceeds 500 characters after trimming.",
+        "distinctions": "Grade description is optional; whitespace is permitted but must not exceed 500 characters after trimming."
+      },
+      "HarvestGrade.RowVersion.Required": {
+        "code": "HarvestGrade.RowVersion.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Row version is required.",
+        "conditions": "Row version is missing, null, or empty.",
+        "distinctions": "Field-level validation error for missing row version in harvest grade concurrency checks; concurrency conflicts return Common.ConcurrencyConflict."
+      },
+      "HarvestGrade.RowVersion.InvalidFormat": {
+        "code": "HarvestGrade.RowVersion.InvalidFormat",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Row version format is invalid.",
+        "conditions": "Row version is not an 8-byte array or not a valid base64-encoded 8-byte sequence.",
+        "distinctions": "Field-level validation error for malformed row version in harvest grade update, retire, or delete requests."
+      },
+      "HarvestGrade.Status.InvalidValue": {
+        "code": "HarvestGrade.Status.InvalidValue",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Status filter value is invalid.",
+        "conditions": "Status filter value is not a valid HarvestGradeStatus enum value (Active or Retired).",
+        "distinctions": "Field-level validation error for unsupported status filter in harvest grade list queries."
       },
       "InputCampaign.InputProductId.Required": {
         "code": "InputCampaign.InputProductId.Required",

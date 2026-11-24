@@ -1,3 +1,4 @@
+using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
@@ -58,10 +59,31 @@ public class HarvestGradeEntityTests
     }
 
     [Test]
+    public void Retire_WhenAlreadyRetired_ShouldReturnAlreadyRetiredAndKeepStatus()
+    {
+        var createResult = HarvestGrade.Create(_orchardId, _varietyId, "Hang 1", 1);
+        Assert.That(createResult.IsSuccess, Is.True);
+        var grade = createResult.Value;
+
+        var firstRetireResult = grade.Retire();
+        Assert.That(firstRetireResult.IsSuccess, Is.True);
+
+        var secondRetireResult = grade.Retire();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(secondRetireResult.IsFailure, Is.True);
+            Assert.That(secondRetireResult.Error, Is.EqualTo(HarvestGradeErrors.AlreadyRetired));
+            Assert.That(secondRetireResult.Error.Type, Is.EqualTo(ErrorType.Conflict));
+            Assert.That(grade.Status, Is.EqualTo(HarvestGradeStatus.Retired));
+        });
+    }
+
+    [Test]
     public void Activate_WhenAlreadyRetired_ShouldReturnInvalidStatusTransition()
     {
         var grade = HarvestGrade.Create(_orchardId, _varietyId, "Hang 1", 1).Value;
-        grade.Retire();
+        Assert.That(grade.Retire().IsSuccess, Is.True);
 
         var result = grade.Activate();
 

@@ -5,6 +5,7 @@ using HQSCare.Application.Features.Dashboards.Common;
 using HQSCare.Application.Features.Dashboards.CooperativeCoordination;
 using HQSCare.Application.Features.Dashboards.OrchardOperational;
 using HQSCare.Application.Features.FruitTypes;
+using HQSCare.Application.Features.HarvestGrades;
 using HQSCare.Application.Features.InputProducts;
 using HQSCare.Application.Features.InventoryItems;
 using HQSCare.Application.Features.MaterialConsumption;
@@ -144,6 +145,7 @@ public static class DependencyInjection
         services.AddScoped<IInspectionResultRepository, InspectionResultRepository>();
         services.AddScoped<IFindingRepository, FindingRepository>();
         services.AddScoped<IHarvestGradeRepository, HarvestGradeRepository>();
+        services.AddScoped<IHarvestGradeQueries, HarvestGradeQueries>();
         services.AddScoped<IHarvestRecordRepository, HarvestRecordRepository>();
         services.AddScoped<IRevenueTransactionRepository, RevenueTransactionRepository>();
         services.AddScoped<ISeasonProductionSummaryRepository, SeasonProductionSummaryRepository>();

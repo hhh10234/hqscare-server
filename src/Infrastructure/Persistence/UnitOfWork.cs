@@ -20,6 +20,14 @@ internal sealed class UnitOfWork(ApplicationDbContext context, InputCoordination
         "FK_InventoryItems_InputProducts_InputProductId",
     ];
 
+    // The three foreign keys that reference HarvestGrades; a delete blocked by one of them means the grade became used after the handler checked it.
+    private static readonly string[] HarvestGradeReferenceConstraints =
+    [
+        "FK_HarvestGradeQuantities_HarvestGrades_HarvestGradeId",
+        "FK_RevenueTransactions_HarvestGrades_HarvestGradeId",
+        "FK_SeasonProductionSummaryGrades_HarvestGrades_HarvestGradeId",
+    ];
+
     public async Task<Result> SaveChangesAsync(CancellationToken ct = default)
     {
         var seasonEntry = context.ChangeTracker.Entries<CropSeason>()
@@ -54,6 +62,10 @@ internal sealed class UnitOfWork(ApplicationDbContext context, InputCoordination
         {
             return Result.Failure(InputProductErrors.InUse);
         }
+        catch (DbUpdateException ex) when (IsHarvestGradeDeleteReferenceViolation(ex))
+        {
+            return Result.Failure(HarvestGradeErrors.CannotDeleteReferenced);
+        }
     }
 
     // The delete handler checks IsInUseAsync first; this covers a campaign item or inventory item that references the
@@ -69,6 +81,19 @@ internal sealed class UnitOfWork(ApplicationDbContext context, InputCoordination
         var deletesInputProduct = ex.Entries.Any(e => e.Entity is InputProduct && e.State == EntityState.Deleted);
         return deletesInputProduct
             && InputProductReferenceConstraints.Any(name => sqlEx.Message.Contains(name, StringComparison.Ordinal));
+    }
+
+    // The delete handler checks IsUsedAsync first; this covers a quantity, revenue transaction, or season summary grade that references the grade between that check and the save.
+    private static bool IsHarvestGradeDeleteReferenceViolation(DbUpdateException ex)
+    {
+        if (ex.InnerException is not SqlException { Number: 547 } sqlEx)
+        {
+            return false;
+        }
+
+        var deletesHarvestGrade = ex.Entries.Any(e => e.Entity is HarvestGrade && e.State == EntityState.Deleted);
+        return deletesHarvestGrade
+            && HarvestGradeReferenceConstraints.Any(name => sqlEx.Message.Contains(name, StringComparison.Ordinal));
     }
 
     private async Task<Result> ExecuteApplyCarePlanAtomicAsync(
@@ -399,6 +424,13 @@ internal sealed class UnitOfWork(ApplicationDbContext context, InputCoordination
             && exception.Entries.Any(e => e.Entity is VarietyLifecycle))
         {
             return CommonErrors.ConcurrencyConflict;
+        }
+
+        // The create/update handlers check the name first; this covers two writes that use the same name at once.
+        if (sqlException.Message.Contains("'UQ_HarvestGrades_Orchard_Variety_Name'", StringComparison.Ordinal)
+            && exception.Entries.Any(e => e.Entity is HarvestGrade))
+        {
+            return HarvestGradeErrors.DuplicateName;
         }
 
         return CommonErrors.UniqueConstraintViolation;

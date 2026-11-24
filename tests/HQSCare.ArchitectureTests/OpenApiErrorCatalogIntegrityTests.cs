@@ -34,10 +34,11 @@ public class OpenApiErrorCatalogIntegrityTests
             // The merged contract is the union of develop UC-067..077 and QuocAnh FE-01.
             // FE-01 adds 7 Domain and 90 Application identities to develop; shared catalog codes count once.
             // Only the four explicitly reviewed Domain G6 identities are excluded from historical counts.
-            Assert.That(fullCatalog, Has.Count.EqualTo(840), "Error catalog must contain exactly 840 unique codes.");
-            Assert.That(catalog, Has.Count.EqualTo(836), "Non-G6 error catalog must contain exactly 836 unique codes.");
-            Assert.That(domainCount, Is.EqualTo(371), "Non-G6 Domain layer must declare exactly 371 error codes.");
-            Assert.That(appCount, Is.EqualTo(455), "Application layer must declare exactly 455 validation codes.");
+            // UC-078 adds 2 Domain codes (HarvestGrade.AlreadyRetired, HarvestGrade.LimitExceeded) and 11 HarvestGrade validation codes.
+            Assert.That(fullCatalog, Has.Count.EqualTo(853), "Error catalog must contain exactly 853 unique codes.");
+            Assert.That(catalog, Has.Count.EqualTo(849), "Non-G6 error catalog must contain exactly 849 unique codes.");
+            Assert.That(domainCount, Is.EqualTo(373), "Non-G6 Domain layer must declare exactly 373 error codes.");
+            Assert.That(appCount, Is.EqualTo(466), "Application layer must declare exactly 466 validation codes.");
             Assert.That(apiCount, Is.EqualTo(10), "Api layer must declare exactly 10 error codes.");
         });
     }
@@ -600,6 +601,54 @@ public class OpenApiErrorCatalogIntegrityTests
     }
 
     [Test]
+    public void ErrorCatalog_HarvestGradeValidationCodes_MustBeRegisteredWithExpectedMetadata()
+    {
+        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
+
+        string[] expectedCodes =
+        [
+            HarvestGradeValidationCodes.OrchardIdRequired,
+            HarvestGradeValidationCodes.VarietyIdRequired,
+            HarvestGradeValidationCodes.IdRequired,
+            HarvestGradeValidationCodes.GradeNameRequired,
+            HarvestGradeValidationCodes.GradeNameTooLong,
+            HarvestGradeValidationCodes.GradeOrderRequired,
+            HarvestGradeValidationCodes.GradeOrderOutOfRange,
+            HarvestGradeValidationCodes.DescriptionTooLong,
+            HarvestGradeValidationCodes.RowVersionRequired,
+            HarvestGradeValidationCodes.RowVersionInvalidFormat,
+            HarvestGradeValidationCodes.StatusInvalidValue
+        ];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(HarvestGradeValidationCodes.OrchardIdRequired, Is.EqualTo("HarvestGrade.OrchardId.Required"));
+            Assert.That(HarvestGradeValidationCodes.VarietyIdRequired, Is.EqualTo("HarvestGrade.VarietyId.Required"));
+            Assert.That(HarvestGradeValidationCodes.IdRequired, Is.EqualTo("HarvestGrade.Id.Required"));
+            Assert.That(HarvestGradeValidationCodes.GradeNameRequired, Is.EqualTo("HarvestGrade.GradeName.Required"));
+            Assert.That(HarvestGradeValidationCodes.GradeNameTooLong, Is.EqualTo("HarvestGrade.GradeName.TooLong"));
+            Assert.That(HarvestGradeValidationCodes.GradeOrderRequired, Is.EqualTo("HarvestGrade.GradeOrder.Required"));
+            Assert.That(HarvestGradeValidationCodes.GradeOrderOutOfRange, Is.EqualTo("HarvestGrade.GradeOrder.OutOfRange"));
+            Assert.That(HarvestGradeValidationCodes.DescriptionTooLong, Is.EqualTo("HarvestGrade.Description.TooLong"));
+            Assert.That(HarvestGradeValidationCodes.RowVersionRequired, Is.EqualTo("HarvestGrade.RowVersion.Required"));
+            Assert.That(HarvestGradeValidationCodes.RowVersionInvalidFormat, Is.EqualTo("HarvestGrade.RowVersion.InvalidFormat"));
+            Assert.That(HarvestGradeValidationCodes.StatusInvalidValue, Is.EqualTo("HarvestGrade.Status.InvalidValue"));
+
+            foreach (var code in expectedCodes)
+            {
+                Assert.That(catalog.ContainsKey(code), Is.True, $"Error catalog must contain validation code '{code}'.");
+                var entry = catalog[code];
+                Assert.That(entry.Layer, Is.EqualTo("Application"));
+                Assert.That(entry.DefaultHttpStatus, Is.EqualTo(400));
+                Assert.That(entry.DefaultLocation, Is.EqualTo("validationErrorItem"));
+                Assert.That(entry.Description, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Conditions, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Distinctions, Is.Not.Null.And.Not.Empty);
+            }
+        });
+    }
+
+    [Test]
     public void ErrorCatalog_OperationalCostSummaryValidationCodes_MustBeRegisteredWithExpectedMetadata()
     {
         var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
@@ -862,6 +911,35 @@ public class OpenApiErrorCatalogIntegrityTests
             foreach (var (code, expectedStatus) in expectedCodes)
             {
                 Assert.That(catalog.ContainsKey(code), Is.True, $"Error catalog must contain UC-075 code '{code}'.");
+                var entry = catalog[code];
+                Assert.That(entry.Layer, Is.EqualTo("Domain"));
+                Assert.That(entry.DefaultHttpStatus, Is.EqualTo(expectedStatus));
+                Assert.That(entry.Description, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Conditions, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Distinctions, Is.Not.Null.And.Not.Empty);
+            }
+        });
+    }
+
+    [Test]
+    public void ErrorCatalog_HarvestGradeConfigurationDomainCodes_MustBeRegisteredWithExpectedMetadata()
+    {
+        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
+
+        (string Code, int ExpectedStatus)[] expectedCodes =
+        [
+            ("HarvestGrade.AlreadyRetired", 409),
+            ("HarvestGrade.LimitExceeded", 409)
+        ];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(HarvestGradeErrors.AlreadyRetired.Code, Is.EqualTo("HarvestGrade.AlreadyRetired"));
+            Assert.That(HarvestGradeErrors.LimitExceeded.Code, Is.EqualTo("HarvestGrade.LimitExceeded"));
+
+            foreach (var (code, expectedStatus) in expectedCodes)
+            {
+                Assert.That(catalog.ContainsKey(code), Is.True, $"Error catalog must contain UC-078 code '{code}'.");
                 var entry = catalog[code];
                 Assert.That(entry.Layer, Is.EqualTo("Domain"));
                 Assert.That(entry.DefaultHttpStatus, Is.EqualTo(expectedStatus));

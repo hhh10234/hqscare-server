@@ -14,6 +14,34 @@
 
 ## [Chưa phát hành]
 
+### 2026-11-24 — UC-078 Configure Harvest Grades for Variety: cấu hình hạng thu hoạch theo giống
+
+> Endpoint này **chưa có trên `develop`** (nhánh `feat/fe06-harvest`, mở FE-06 Harvest & Results).
+> **`openapi.json` SHA-256:** `AF1668CF539EBF441FB6A763F8226F31E3839C0463D2D0E3764538BF20BA3581` (2,324,851 byte, 146 operation) — FE chỉ `api:sync` khi hash file nguồn trùng giá trị này. Mục này bao toàn bộ hợp đồng tới thời điểm bàn giao.
+
+- ➕ **ADDED** 6 endpoint (FE-06 Harvest & Results, SPEC feat-harvest §10):
+
+  | Method + route | operationId | Thành công |
+  | --- | --- | --- |
+  | `GET /api/orchards/{orchardId}/varieties/{varietyId}/harvest-grades` | `HarvestGrades_GetList` | 200 `HarvestGradeDto[]` |
+  | `GET /api/orchards/{orchardId}/varieties/{varietyId}/harvest-grades/{gradeId}` | `HarvestGrades_GetById` | 200 `HarvestGradeDto` |
+  | `POST /api/orchards/{orchardId}/varieties/{varietyId}/harvest-grades` | `HarvestGrades_Create` | 201 + `Location` + `CreateHarvestGradeResponseDto { id }` |
+  | `PUT /api/orchards/{orchardId}/varieties/{varietyId}/harvest-grades/{gradeId}` | `HarvestGrades_Update` | 200, body rỗng |
+  | `POST /api/orchards/{orchardId}/varieties/{varietyId}/harvest-grades/{gradeId}/retire` | `HarvestGrades_Retire` | 200, body rỗng |
+  | `DELETE /api/orchards/{orchardId}/varieties/{varietyId}/harvest-grades/{gradeId}?rowVersion=` | `HarvestGrades_Delete` | 200, body rỗng |
+
+  Chỉ `OrchardOwner`, chỉ vườn của chính mình: vườn người khác hoặc không tồn tại → 404 `MemberOrchard.NotFound` (không phân biệt); HTX → 403. Giống chỉ cần có trong danh mục dùng chung (không cần vườn đang trồng); không có → 404 `Variety.NotFound`. Hạng không tồn tại hoặc thuộc vườn/giống khác → 404 `HarvestGrade.NotFound`.
+  - Danh sách: query `status` tuỳ chọn (`Active` | `Retired`; bỏ trống = tất cả); không phân trang (tối đa 50 hạng mỗi vườn + giống); thứ tự `gradeOrder` tăng, rồi `gradeName`, rồi `id`. Dropdown chọn hạng cho thu hoạch/doanh thu (UC-079/080) nên gọi `?status=Active`.
+  - `HarvestGradeDto`: `{ id, varietyId, gradeName, gradeOrder, description, status, isUsed, rowVersion }`. `isUsed = true` khi hạng đã được dùng trong thu hoạch, doanh thu hoặc bản công bố HTX — FE hiện nút **Về hưu** thay cho **Xoá**.
+  - Body tạo `CreateHarvestGradeRequest { gradeName, gradeOrder, description }`; sửa `UpdateHarvestGradeRequest { gradeName, gradeOrder, description, rowVersion }`; về hưu `RetireHarvestGradeRequest { rowVersion }`. `gradeName` bắt buộc, trim, tối đa 50 ký tự; `gradeOrder` bắt buộc, số nguyên 1–1000 (được trùng); `description` tuỳ chọn, tối đa 500 ký tự, rỗng → null. Xoá gửi `rowVersion` (base64) ở query.
+  - Quy tắc: tên duy nhất trong vườn + giống, **tính cả hạng đã về hưu**, không phân biệt hoa thường → 409 `HarvestGrade.DuplicateName`; tối đa 50 hạng (mọi trạng thái) → 409 `HarvestGrade.LimitExceeded`; tạo hạng cho giống đã ngừng dùng → 409 `Variety.Inactive` (xem/sửa/về hưu/xoá vẫn được); sửa áp dụng cho cả hạng `Active` lẫn `Retired`, không đổi trạng thái; về hưu hạng đã về hưu → 409 `HarvestGrade.AlreadyRetired`; **không có** kích hoạt lại; xoá chỉ khi hạng chưa dùng, đã dùng → 409 `HarvestGrade.CannotDeleteReferenced` (gợi ý về hưu); `rowVersion` cũ → 409 `Common.ConcurrencyConflict`.
+  - **Lỗi** (ProblemDetails): 400 `Common.ValidationFailed` với `validationErrors[].code` ∈ 11 mã mới (`HarvestGrade.OrchardId.Required`, `HarvestGrade.VarietyId.Required`, `HarvestGrade.Id.Required`, `HarvestGrade.GradeName.Required`, `HarvestGrade.GradeName.TooLong`, `HarvestGrade.GradeOrder.Required`, `HarvestGrade.GradeOrder.OutOfRange`, `HarvestGrade.Description.TooLong`, `HarvestGrade.RowVersion.Required`, `HarvestGrade.RowVersion.InvalidFormat`, `HarvestGrade.Status.InvalidValue`); binding `Common.InvalidJsonFormat`/`Common.InvalidInputType`; 401 `Auth.Unauthorized`; 403 `Auth.Forbidden`; 404 `MemberOrchard.NotFound`, `Variety.NotFound`, `HarvestGrade.NotFound`; 409 `HarvestGrade.DuplicateName`, `HarvestGrade.LimitExceeded`, `HarvestGrade.AlreadyRetired`, `HarvestGrade.CannotDeleteReferenced`, `Variety.Inactive`, `Common.ConcurrencyConflict`; 415 `Common.UnsupportedMediaType` (POST/PUT có body).
+- ➕ **ADDED — enum công khai mới:** `HarvestGradeStatus` (`Active`, `Retired`).
+- ➕ **ADDED — mã lỗi:** 11 mã validation + 2 mã Domain (`HarvestGrade.AlreadyRetired`, `HarvestGrade.LimitExceeded`). Tổng catalog 853 mã (849 không tính 4 mã G6: Domain 373, Application 466, Api 10).
+- **Schema dùng chung:** không schema, enum hay operation có sẵn nào đổi (so `openapi.json` với `e1de5c3`: chỉ thêm 6 operation, 6 schema `CreateHarvestGradeRequest`, `CreateHarvestGradeResponseDto`, `HarvestGradeDto`, `HarvestGradeStatus`, `RetireHarvestGradeRequest`, `UpdateHarvestGradeRequest`, 13 mã trong `x-error-catalog` và tag `HarvestGrades`). Request cũ không bị ảnh hưởng.
+- **Lệch SDS (Report-4 Figure 4.101/4.102):** mỗi thao tác một endpoint theo vườn + giống thay cho batch `PUT /api/harvestgrades`; mã đã dùng là `HarvestGrade.CannotDeleteReferenced` (SDS ghi `InUse`); trùng tên trả 409 (SDS ghi 400). SDS sẽ cập nhật theo code.
+- **FE:** chạy `npm run api:sync` khi hash khớp; thêm bản dịch 13 mã mới và nhãn `HarvestGradeStatus`.
+
 ### 2026-11-17 — QuocAnh sau merge develop: hợp nhất InputProducts UC-067 và FE-01
 
 - 🔧 **CHANGED** Khôi phục đầy đủ 6 API InputProducts từ develop `85f8e45` sau merge `65e160c`; kết thúc trạng thái tạm gỡ hai GET của entry chuẩn bị merge bên dưới. Giữ URL/operationId của develop, DTO có `rowVersion` base64 và tìm kiếm mở rộng theo brand/manufacturer/activeIngredient.

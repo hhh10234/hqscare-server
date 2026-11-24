@@ -374,8 +374,7 @@ public class OpenApiDiskArtifactTests
                 ("User.FullName.TooLong", "validationErrorItem", "operation", null),
                 ("User.PhoneNumber.Required", "validationErrorItem", "operation", null),
                 ("User.PhoneNumber.TooLong", "validationErrorItem", "operation", null),
-                ("User.PhoneNumber.InvalidFormat", "validationErrorItem", "operation", null),
-                ("User.OrchardId.Required", "validationErrorItem", "operation", null)
+                ("User.PhoneNumber.InvalidFormat", "validationErrorItem", "operation", null)
             ],
             [401] =
             [

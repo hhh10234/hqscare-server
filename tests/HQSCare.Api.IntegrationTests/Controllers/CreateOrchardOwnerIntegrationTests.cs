@@ -148,7 +148,10 @@ public class CreateOrchardOwnerIntegrationTests
 
     private static object CreatePayload(string username, string email, string phoneNumber) => new
     {
-        Username = username, Email = email, FullName = "New Owner", PhoneNumber = phoneNumber,
+        Username = username,
+        Email = email,
+        FullName = "New Owner",
+        PhoneNumber = phoneNumber,
         InitialPassword = "StrongPassword123!"
     };
 
@@ -287,8 +290,11 @@ public class CreateOrchardOwnerIntegrationTests
         {
             var descriptor = services.Single(s => s.ServiceType == typeof(IUserRepository));
             services.Replace(ServiceDescriptor.Scoped<IUserRepository>(provider =>
-                new ConcurrencyBarrierUserRepository((IUserRepository)ActivatorUtilities.CreateInstance(
-                    provider, descriptor.ImplementationType!), barrier)));
+                new ConcurrencyBarrierUserRepository(
+                    (IUserRepository)(descriptor.ImplementationFactory?.Invoke(provider)
+                        ?? ActivatorUtilities.GetServiceOrCreateInstance(provider, descriptor.ImplementationType
+                            ?? throw new InvalidOperationException("The user repository registration must provide a factory or implementation type."))),
+                    barrier)));
         }));
         using var first = factory.CreateClient();
         using var second = factory.CreateClient();

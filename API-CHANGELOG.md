@@ -14,11 +14,11 @@
 
 ## [Chưa phát hành]
 
-### 2026-11-18 — [CHƯA PHÁT HÀNH / UNPUBLISHED CANDIDATE] PR #49 / UC-049 Seasonal Care Plan Adjustment: điều chỉnh kế hoạch chăm sóc mùa vụ & lịch sử điều chỉnh
+### 2026-11-18 — PR #49 / UC-049 Seasonal Care Plan Adjustment: điều chỉnh kế hoạch chăm sóc mùa vụ & lịch sử điều chỉnh
 
-> **Publication Status:** `[CHƯA PHÁT HÀNH / UNPUBLISHED CANDIDATE]` — ứng viên hợp nhất `PR #49` (`UC-049`) với `origin/develop` (`868a3437`), chờ rebuild `HQSCare.sln` để sinh `src/Api/openapi.json` chính thức.
-> **Source Commit:** `[PENDING_REBUILD]` (kế thừa và thay thế snapshot trước merge `origin/develop` tại commit `66f1177e2dd96485c8ce0b18a01f188f69232712`, SHA-256 `69051024A3619EFAA0E76F55B26DD3AD7C2D30FCBA5AE2234FD6EF2DBB740246`, 2,307,059 byte, 143 operation, 72 request body operation; và snapshot ban đầu tại commit `19263329fb8d7f6d5aecd3acce7a44f3a44e42e6`, SHA-256 `5728A514A0EDE23BCBFD4217514CC73F3CDF96FEE57A0EC67879C697C43A5F0F`, 1,904,521 byte, 120 operation).
-> **`openapi.json` SHA-256:** `[PENDING_REBUILD]` (`[PENDING_REBUILD]` byte, 143 operation, 72 request body operation) — FE chỉ `api:sync` từ snapshot khi `Source Commit`, bytes và `SHA-256` đã được chốt sau rebuild và duyệt cập nhật pin.
+> **Publication PR #49 / UC-049:** snapshot hợp đồng bất biến sau tích hợp `origin/develop` (`868a3437`) và `f4a17807` tại commit nguồn `8e41b714b7611897cf7eae2cd24f5a4ff96d6b2e`, file `src/Api/openapi.json` ([raw snapshot](https://raw.githubusercontent.com/hhh10234/hqscare-server/8e41b714b7611897cf7eae2cd24f5a4ff96d6b2e/src/Api/openapi.json)).
+> **Kế thừa lịch sử snapshot:** thay thế snapshot trước merge `origin/develop` tại commit `66f1177e2dd96485c8ce0b18a01f188f69232712` (SHA-256 `69051024A3619EFAA0E76F55B26DD3AD7C2D30FCBA5AE2234FD6EF2DBB740246`, 2,307,059 byte, 143 operation, 72 request body operation) và snapshot ban đầu tại commit `19263329fb8d7f6d5aecd3acce7a44f3a44e42e6` (SHA-256 `5728A514A0EDE23BCBFD4217514CC73F3CDF96FEE57A0EC67879C697C43A5F0F`, 1,904,521 byte, 120 operation).
+> **`openapi.json` SHA-256:** `59C1A3290A54FF1FBC1080127146A189BD550A1257D1C650C61EA05901131EA1` (2,308,300 byte, 143 operation, 72 request body operation) — FE chỉ `api:sync` từ snapshot khi hash khớp và đã duyệt cập nhật pin.
 > **Điều kiện hiệu lực:** tại lúc mở PR, UC-049 chưa nằm trên `develop`; publication này có hiệu lực trên `develop` khi PR chứa snapshot trên được merge và file hợp đồng sau merge được xác minh khớp hash. Nếu tích hợp làm thay đổi bytes hợp đồng, phải chốt lại commit nguồn/hash ngay trong PR trước merge. Publication không chứng nhận deployment, runtime, FE System Test hoặc UAT.
 
 - ➕ **ADDED** 3 endpoint (`CropSeasonsController`, chỉ `OrchardOwner`, kiểm tra quyền sở hữu `ownerId == currentUser.Id`, trả `404 CropSeason.NotFound` nếu không khớp hoặc không tồn tại):

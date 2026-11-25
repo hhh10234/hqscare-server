@@ -20,5 +20,6 @@ public interface IUserQueries
     Task<PaginatedList<OrchardOwnerDto>> GetOrchardOwnersPagedAsync(
         int pageNumber,
         int pageSize,
+        bool availableOnly = false,
         CancellationToken ct = default);
 }

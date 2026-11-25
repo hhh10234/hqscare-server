@@ -122,6 +122,6 @@ public class GetMyProfileQueryHandlerTests
         public Task<UserDto?> GetByIdAsync(Guid id, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<HQSCare.Application.Common.Models.PaginatedList<UserDto>> GetPagedListAsync(int pageNumber, int pageSize, string? searchTerm = null, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<HQSCare.Application.Features.Users.DTOs.OrchardOwnerDto?> GetOrchardOwnerByIdAsync(Guid id, CancellationToken ct = default) => throw new NotImplementedException();
-        public Task<HQSCare.Application.Common.Models.PaginatedList<HQSCare.Application.Features.Users.DTOs.OrchardOwnerDto>> GetOrchardOwnersPagedAsync(int pageNumber, int pageSize, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<HQSCare.Application.Common.Models.PaginatedList<HQSCare.Application.Features.Users.DTOs.OrchardOwnerDto>> GetOrchardOwnersPagedAsync(int pageNumber, int pageSize, bool availableOnly = false, CancellationToken ct = default) => throw new NotImplementedException();
     }
 }

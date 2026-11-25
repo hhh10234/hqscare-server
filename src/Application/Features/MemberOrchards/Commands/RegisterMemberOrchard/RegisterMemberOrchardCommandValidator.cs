@@ -9,6 +9,11 @@ internal sealed class RegisterMemberOrchardCommandValidator
 {
     public RegisterMemberOrchardCommandValidator()
     {
+        RuleFor(x => x.TargetOwnerId)
+            .NotEmpty()
+            .WithErrorCode(MemberOrchardValidationCodes.TargetOwnerIdRequired)
+            .WithMessage("Target orchard owner ID is required.");
+
         RuleFor(x => x.OrchardCode)
             .NotEmpty()
             .WithErrorCode(MemberOrchardValidationCodes.OrchardCodeRequired)

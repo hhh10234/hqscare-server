@@ -9,5 +9,6 @@ public sealed record RegisterMemberOrchardCommand(
     string OrchardName,
     string Address,
     decimal? ApproximateArea,
-    string? ContactInformation)
+    string? ContactInformation,
+    Guid TargetOwnerId)
     : ICommand<Result<RegisterMemberOrchardResponseDto>>;

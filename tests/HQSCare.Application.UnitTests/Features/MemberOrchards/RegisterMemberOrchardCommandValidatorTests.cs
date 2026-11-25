@@ -19,7 +19,7 @@ public class RegisterMemberOrchardCommandValidatorTests
     public void Validate_WhenRequiredTextMissing_ReturnsFieldCodes(string? value)
     {
         var result = _validator.TestValidate(
-            new RegisterMemberOrchardCommand(value!, value!, value!, null, null));
+            new RegisterMemberOrchardCommand(value!, value!, value!, null, null, Guid.NewGuid()));
 
         result.ShouldHaveValidationErrorFor(x => x.OrchardCode)
             .WithErrorCode(MemberOrchardValidationCodes.OrchardCodeRequired);
@@ -34,7 +34,7 @@ public class RegisterMemberOrchardCommandValidatorTests
     {
         var command = new RegisterMemberOrchardCommand(
             new string('C', 51), new string('N', 151), new string('A', 251),
-            null, new string('I', 251));
+            null, new string('I', 251), Guid.NewGuid());
 
         var result = _validator.TestValidate(command);
 
@@ -53,9 +53,18 @@ public class RegisterMemberOrchardCommandValidatorTests
     {
         var command = new RegisterMemberOrchardCommand(
             $" {new string('C', 50)} ", $" {new string('N', 150)} ",
-            $" {new string('A', 250)} ", null, $" {new string('I', 250)} ");
+            $" {new string('A', 250)} ", null, $" {new string('I', 250)} ", Guid.NewGuid());
 
         _validator.TestValidate(command).ShouldNotHaveAnyValidationErrors();
+    }
+
+    [Test]
+    public void Validate_WhenTargetOwnerMissing_ReturnsRequiredCode()
+    {
+        var result = _validator.TestValidate(
+            new RegisterMemberOrchardCommand("CODE", "Name", "Address", null, null, Guid.Empty));
+        result.ShouldHaveValidationErrorFor(x => x.TargetOwnerId)
+            .WithErrorCode(MemberOrchardValidationCodes.TargetOwnerIdRequired);
     }
 
     private static IEnumerable<TestCaseData> AreaCases()
@@ -73,7 +82,7 @@ public class RegisterMemberOrchardCommandValidatorTests
     public void Validate_WhenAreaProvided_EnforcesDecimalStorage(decimal? area, bool valid)
     {
         var result = _validator.TestValidate(
-            new RegisterMemberOrchardCommand("CODE", "Name", "Address", area, null));
+            new RegisterMemberOrchardCommand("CODE", "Name", "Address", area, null, Guid.NewGuid()));
 
         if (valid)
         {

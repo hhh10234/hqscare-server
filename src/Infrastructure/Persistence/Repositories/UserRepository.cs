@@ -240,6 +240,7 @@ internal sealed class UserRepository(
     public async Task<PaginatedList<OrchardOwnerDto>> GetOrchardOwnersPagedAsync(
         int pageNumber,
         int pageSize,
+        bool availableOnly = false,
         CancellationToken ct = default)
     {
         if (pageNumber < 1)
@@ -263,6 +264,12 @@ internal sealed class UserRepository(
         var baseQuery = from u in context.Users.AsNoTracking()
                         where u.Role == Roles.OrchardOwner && !u.IsDeleted
                         select u;
+
+        if (availableOnly)
+        {
+            baseQuery = baseQuery.Where(u => u.IsActive
+                && !context.MemberOrchards.Any(o => o.OwnerId == u.Id));
+        }
 
         var totalCount = await baseQuery.CountAsync(ct);
 

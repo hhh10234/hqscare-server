@@ -14,12 +14,13 @@
 
 ## [Chưa phát hành]
 
-### 2026-11-25 — FE07: sửa yield-by-grade và bổ sung dữ liệu drilldown
+### 2026-11-25 — FE07: sửa yield-by-grade và bổ sung dữ liệu drilldown (PR #59)
 
 - 💥 **BREAKING** Response so sánh mùa vụ bỏ `yieldMetrics.totalGradeAKg`, `totalGradeBKg`, `totalGradeCKg`, `totalRejectedKg`: tên grade do chủ vườn cấu hình, không phải category A/B/C hoặc kết quả QC. FE dùng `gradeDistributions` theo `gradeId`/`gradeName`, `totalKg` và `percentage`; `totalActualYieldKg` vẫn bao gồm toàn bộ harvest, không trừ QC rejected.
 - 💥 **BREAKING** Task detail bổ sung `workInstructions`, `targetScope`, các target ID, `targetPlantsCount`, `targetPlantIds`, `materials` và `detailCollectionLimit`. Materials gồm planned/reserved/actual và returned/damaged/lost; actual nullable không được hiển thị thành zero đã xác nhận. Hai collection giới hạn 100, tổng số giữ ở `targetPlantsCount`/`materialsCount`; không suy collection đã đầy đủ nếu count lớn hơn số phần tử. Ownership và HTX không được đọc private task giữ nguyên.
 - 💥 **BREAKING** Overview HTX `outputContracts.items` thêm `deliveryDeadline` từ ngày hết hạn hợp đồng; `contractDate` vẫn là ngày ký và accepted fulfillment giữ nguồn QC.
-- Source đang sửa local, chưa phát hành/deploy. FE chỉ sync client từ OpenAPI được regenerate và kiểm chứng ở revision bàn giao; không nhận entry này là bằng chứng runtime đã đạt.
+- **Publication:** PR #59 đã merge vào `develop` tại merge commit [`b0cfcd63bb50948801a50a522a914802acb35db3`](https://github.com/hhh10234/hqscare-server/commit/b0cfcd63bb50948801a50a522a914802acb35db3), source commit [`17d2a98dff2dd3d82bf50c1021becc90f77602d4`](https://github.com/hhh10234/hqscare-server/commit/17d2a98dff2dd3d82bf50c1021becc90f77602d4). Bổ sung metadata ngày 2026-11-26, không đổi schema; lấy `src/Api/openapi.json` và changelog tại cùng publication ref bất biến do Navigator bàn giao. Đây là công bố contract, **không** xác nhận deployment/runtime hoặc FE E2E.
+- **Schema hợp nhất (`src/Api/openapi.json`):** **2250142 raw bytes**, SHA-256 `65B22453FC987746172EC6F3D766275E713C1060B3E4579A50DA8C80EB345A12`; [schema source bất biến](https://github.com/hhh10234/hqscare-server/blob/17d2a98dff2dd3d82bf50c1021becc90f77602d4/src/Api/openapi.json), [raw schema source](https://raw.githubusercontent.com/hhh10234/hqscare-server/17d2a98dff2dd3d82bf50c1021becc90f77602d4/src/Api/openapi.json).
 
 
 ### 2026-11-24 — BREAKING: tạo tài khoản chủ trước, tạo vườn chọn chủ có sẵn

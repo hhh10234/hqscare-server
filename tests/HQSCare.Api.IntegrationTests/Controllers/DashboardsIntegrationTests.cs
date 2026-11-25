@@ -426,6 +426,36 @@ public class DashboardsIntegrationTests
     }
 
     [Test]
+    public async Task GetCooperativeDashboard_ContractDeadline_IsDistinctFromSigningDate()
+    {
+        var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var signingDate = new DateOnly(2090, 1, 1);
+        var deadline = signingDate.AddDays(45);
+        Guid contractId;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var suffix = Guid.NewGuid().ToString("N")[..8];
+            var contract = OutputContract.Create($"D{suffix}", "Deadline buyer", signingDate, deadline).Value;
+            db.OutputContracts.Add(contract);
+            await db.SaveChangesAsync();
+            contractId = contract.Id;
+        }
+
+        var response = await _client.GetAsync("/api/dashboards/cooperative-coordination?boundedLimit=20");
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var dashboard = await response.Content.ReadFromJsonAsync<CooperativeCoordinationDashboardDto>(TestJsonOptions.CaseInsensitive);
+        var item = dashboard!.OutputContracts.Items.Single(x => x.Id == contractId);
+        Assert.Multiple(() =>
+        {
+            Assert.That(item.ContractDate, Is.EqualTo(signingDate));
+            Assert.That(item.DeliveryDeadline, Is.EqualTo(deadline));
+            Assert.That(item.TotalAcceptedQuantity, Is.Zero);
+        });
+    }
+
+    [Test]
     public async Task GetRecordDetail_InvalidRecordType_ShouldReturn400BadRequest()
     {
         var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
@@ -504,8 +534,9 @@ public class DashboardsIntegrationTests
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
     }
 
-    [Test]
-    public async Task GetRecordDetail_CareTask_ShouldReturn200SafeDetail()
+    [TestCase(1)]
+    [TestCase(101)]
+    public async Task GetRecordDetail_CareTask_ShouldReturn200SafeDetail(int resourceCount)
     {
         var (token, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -514,7 +545,7 @@ public class DashboardsIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var (orchard, zone, _, season, _, _) = await MonitoringReportingTestHelpers.SeedOrchardHierarchyAsync(db, ownerId, "REC_TSK");
+            var (orchard, zone, _, season, _, unit) = await MonitoringReportingTestHelpers.SeedOrchardHierarchyAsync(db, ownerId, "REC_TSK");
             var stage = season.Stages.First();
             var task = CareTask.CreateRoutine(
                 orchard.Id,
@@ -522,6 +553,7 @@ public class DashboardsIntegrationTests
                 stage.Id,
                 CareTaskTargetScope.Zone,
                 DateOnly.FromDateTime(DateTime.UtcNow),
+                workInstructions: "Inspect irrigation before watering",
                 cropSeason: season,
                 cropSeasonStage: stage,
                 targetZoneId: zone.Id,
@@ -529,6 +561,15 @@ public class DashboardsIntegrationTests
             db.CareTasks.Add(task);
             await db.SaveChangesAsync();
             taskId = task.Id;
+            for (var index = 0; index < resourceCount; index++)
+            {
+                var material = InventoryItem.CreateConsumableMaterial(orchard.Id, $"Task material {index}", unit.Id).Value;
+                db.InventoryItems.Add(material);
+                var reservation = task.AddPlannedResource(material, 3.5m,
+                    new DateTimeOffset(2026, 11, 25, 1, 0, 0, TimeSpan.Zero));
+                Assert.That(reservation.IsSuccess, Is.True);
+            }
+            await db.SaveChangesAsync();
         }
 
         var response = await _client.GetAsync($"/api/dashboards/records/CareTask/{taskId}");
@@ -537,6 +578,51 @@ public class DashboardsIntegrationTests
         Assert.That(detail, Is.Not.Null);
         Assert.That(detail!.RecordId, Is.EqualTo(taskId));
         Assert.That(detail.CareTask, Is.Not.Null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(detail.CareTask!.WorkInstructions, Is.EqualTo("Inspect irrigation before watering"));
+            Assert.That(detail.CareTask.TargetScope, Is.EqualTo("Zone"));
+            Assert.That(detail.CareTask.TargetZoneId, Is.Not.Null);
+            Assert.That(detail.CareTask.TargetPlantIds, Is.Empty);
+            Assert.That(detail.CareTask.TargetPlantsCount, Is.Zero);
+            Assert.That(detail.CareTask.Materials, Has.Count.EqualTo(Math.Min(resourceCount, 100)));
+            Assert.That(detail.CareTask.MaterialsCount, Is.EqualTo(resourceCount));
+            Assert.That(detail.CareTask.Materials[0].ItemName, Does.StartWith("Task material "));
+            Assert.That(detail.CareTask.Materials[0].PlannedQuantity, Is.EqualTo(3.5m));
+            Assert.That(detail.CareTask.Materials[0].ActualQuantityUsed, Is.Null);
+            Assert.That(detail.CareTask.DetailCollectionLimit, Is.EqualTo(100));
+        });
+
+        Guid notificationId;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var notification = Notification.Create(ownerId, "TaskDue", "Inspect task",
+                new DateTimeOffset(2026, 11, 25, 1, 0, 0, TimeSpan.Zero), "CareTask", taskId);
+            db.Notifications.Add(notification);
+            await db.SaveChangesAsync();
+            notificationId = notification.Id;
+        }
+        var opened = await _client.PostAsync($"/api/notifications/{notificationId}/open", null);
+        Assert.That(opened.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var notificationResult = await opened.Content.ReadFromJsonAsync<HQSCare.Application.Features.Notifications.DTOs.OpenNotificationResultDto>(TestJsonOptions.CaseInsensitive);
+        Assert.Multiple(() =>
+        {
+            Assert.That(notificationResult!.IsRead, Is.True);
+            Assert.That(notificationResult.TargetAvailability, Is.EqualTo("Available"));
+            Assert.That(notificationResult.Target!.CareTask!.WorkInstructions, Is.EqualTo("Inspect irrigation before watering"));
+            Assert.That(notificationResult.Target.CareTask.MaterialsCount, Is.EqualTo(resourceCount));
+        });
+
+        var (foreignToken, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", foreignToken);
+        var foreignResponse = await _client.GetAsync($"/api/dashboards/records/CareTask/{taskId}");
+        Assert.That(foreignResponse.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+
+        var (htxToken, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", htxToken);
+        var htxResponse = await _client.GetAsync($"/api/dashboards/records/CareTask/{taskId}");
+        Assert.That(htxResponse.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
     }
 
     [Test]

@@ -19,10 +19,6 @@ public sealed record CropSeasonComparisonItemDto(
 
 public sealed record CropSeasonYieldComparisonDto(
     decimal TotalActualYieldKg,
-    decimal TotalGradeAKg,
-    decimal TotalGradeBKg,
-    decimal TotalGradeCKg,
-    decimal TotalRejectedKg,
     IReadOnlyList<CropSeasonGradeDistributionDto> GradeDistributions);
 
 public sealed record CropSeasonGradeDistributionDto(

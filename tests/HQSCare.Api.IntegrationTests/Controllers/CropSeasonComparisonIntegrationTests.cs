@@ -178,7 +178,14 @@ public class CropSeasonComparisonIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var (orchard, zone, _, s1, _, _) = await MonitoringReportingTestHelpers.SeedOrchardHierarchyAsync(db, ownerId, "CMP_OK");
+            var (orchard, zone, variety, s1, _, unit) = await MonitoringReportingTestHelpers.SeedOrchardHierarchyAsync(db, ownerId, "CMP_OK");
+            var grade = HarvestGrade.Create(orchard.Id, variety.Id, "ABC Reject premium", 1).Value;
+            db.HarvestGrades.Add(grade);
+            await db.SaveChangesAsync();
+            var harvest = HarvestRecord.Create(s1.Id, zone.Id, unit.Id, "KG",
+                DateOnly.FromDateTime(DateTime.UtcNow), 125m, s1, 0m, [(grade, 125m)]).Value;
+            db.HarvestRecords.Add(harvest);
+            await db.SaveChangesAsync();
             zoneId = zone.Id;
             season1Id = s1.Id;
 
@@ -225,7 +232,25 @@ public class CropSeasonComparisonIntegrationTests
             Assert.That(comparison.Seasons, Has.Count.EqualTo(2));
             Assert.That(comparison.Seasons[0].YieldMetrics, Is.Not.Null);
             Assert.That(comparison.Seasons[0].FinancialMetrics, Is.Not.Null);
+            var harvested = comparison.Seasons.Single(s => s.CropSeasonId == season1Id).YieldMetrics;
+            Assert.That(harvested.TotalActualYieldKg, Is.EqualTo(125m));
+            Assert.That(harvested.GradeDistributions, Has.Count.EqualTo(1));
+            Assert.That(harvested.GradeDistributions[0].GradeName, Is.EqualTo("ABC Reject premium"));
+            Assert.That(harvested.GradeDistributions[0].TotalKg, Is.EqualTo(125m));
+            Assert.That(harvested.GradeDistributions[0].Percentage, Is.EqualTo(100m));
         });
+        using var json = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        foreach (var season in json.RootElement.GetProperty("seasons").EnumerateArray())
+        {
+            var metrics = season.GetProperty("yieldMetrics");
+            Assert.Multiple(() =>
+            {
+                Assert.That(metrics.TryGetProperty("totalGradeAKg", out _), Is.False);
+                Assert.That(metrics.TryGetProperty("totalGradeBKg", out _), Is.False);
+                Assert.That(metrics.TryGetProperty("totalGradeCKg", out _), Is.False);
+                Assert.That(metrics.TryGetProperty("totalRejectedKg", out _), Is.False);
+            });
+        }
     }
 
     [Test]

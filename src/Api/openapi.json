@@ -32552,6 +32552,7 @@
           "buyerName",
           "status",
           "contractDate",
+          "deliveryDeadline",
           "totalContractedQuantity",
           "totalAcceptedQuantity"
         ],
@@ -32571,6 +32572,10 @@
             "type": "string"
           },
           "contractDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "deliveryDeadline": {
             "type": "string",
             "format": "date"
           },
@@ -34339,31 +34344,11 @@
       "CropSeasonYieldComparisonDto": {
         "required": [
           "totalActualYieldKg",
-          "totalGradeAKg",
-          "totalGradeBKg",
-          "totalGradeCKg",
-          "totalRejectedKg",
           "gradeDistributions"
         ],
         "type": "object",
         "properties": {
           "totalActualYieldKg": {
-            "type": "number",
-            "format": "double"
-          },
-          "totalGradeAKg": {
-            "type": "number",
-            "format": "double"
-          },
-          "totalGradeBKg": {
-            "type": "number",
-            "format": "double"
-          },
-          "totalGradeCKg": {
-            "type": "number",
-            "format": "double"
-          },
-          "totalRejectedKg": {
             "type": "number",
             "format": "double"
           },
@@ -39071,7 +39056,16 @@
           "status",
           "priority",
           "totalLaborCost",
-          "materialsCount"
+          "materialsCount",
+          "workInstructions",
+          "targetScope",
+          "targetZoneId",
+          "targetRowId",
+          "targetPlantId",
+          "targetPlantsCount",
+          "targetPlantIds",
+          "materials",
+          "detailCollectionLimit"
         ],
         "type": "object",
         "properties": {
@@ -39103,6 +39097,57 @@
             "format": "double"
           },
           "materialsCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "workInstructions": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "targetScope": {
+            "type": "string"
+          },
+          "targetZoneId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "targetRowId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "targetPlantId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "targetPlantsCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "targetPlantIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "materials": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SafeTaskResourceDetailDto"
+            }
+          },
+          "detailCollectionLimit": {
             "type": "integer",
             "format": "int32"
           }
@@ -39622,6 +39667,69 @@
           "memberOrchardId": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "SafeTaskResourceDetailDto": {
+        "required": [
+          "id",
+          "inventoryItemId",
+          "itemName",
+          "plannedQuantity",
+          "reservedQuantity",
+          "actualQuantityUsed",
+          "returnedQuantity",
+          "damagedQuantity",
+          "lostQuantity"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "inventoryItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "itemName": {
+            "type": "string"
+          },
+          "plannedQuantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "reservedQuantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "actualQuantityUsed": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "returnedQuantity": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "damagedQuantity": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "lostQuantity": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
           }
         }
       },

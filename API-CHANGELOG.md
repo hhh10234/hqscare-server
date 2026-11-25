@@ -14,10 +14,11 @@
 
 ## [Chưa phát hành]
 
-### 2026-11-18 — UC-049 Seasonal Care Plan Adjustment: điều chỉnh kế hoạch chăm sóc mùa vụ & lịch sử điều chỉnh
+### 2026-11-18 — [CHƯA PHÁT HÀNH / UNPUBLISHED CANDIDATE] PR #49 / UC-049 Seasonal Care Plan Adjustment: điều chỉnh kế hoạch chăm sóc mùa vụ & lịch sử điều chỉnh
 
-> **Publication UC-049:** snapshot hợp đồng bất biến sau tích hợp develop tại commit nguồn `66f1177e2dd96485c8ce0b18a01f188f69232712`, file `src/Api/openapi.json` ([raw snapshot](https://raw.githubusercontent.com/hhh10234/hqscare-server/66f1177e2dd96485c8ce0b18a01f188f69232712/src/Api/openapi.json)) (kế thừa và thay thế snapshot ban đầu tại commit `19263329fb8d7f6d5aecd3acce7a44f3a44e42e6`, SHA-256 `5728A514A0EDE23BCBFD4217514CC73F3CDF96FEE57A0EC67879C697C43A5F0F`, 1,904,521 byte, 120 operation).
-> **`openapi.json` SHA-256:** `69051024A3619EFAA0E76F55B26DD3AD7C2D30FCBA5AE2234FD6EF2DBB740246` (2,307,059 byte, 143 operation, 72 request body operation) — FE chỉ `api:sync` từ snapshot khi hash khớp và đã duyệt cập nhật pin.
+> **Publication Status:** `[CHƯA PHÁT HÀNH / UNPUBLISHED CANDIDATE]` — ứng viên hợp nhất `PR #49` (`UC-049`) với `origin/develop` (`868a3437`), chờ rebuild `HQSCare.sln` để sinh `src/Api/openapi.json` chính thức.
+> **Source Commit:** `[PENDING_REBUILD]` (kế thừa và thay thế snapshot trước merge `origin/develop` tại commit `66f1177e2dd96485c8ce0b18a01f188f69232712`, SHA-256 `69051024A3619EFAA0E76F55B26DD3AD7C2D30FCBA5AE2234FD6EF2DBB740246`, 2,307,059 byte, 143 operation, 72 request body operation; và snapshot ban đầu tại commit `19263329fb8d7f6d5aecd3acce7a44f3a44e42e6`, SHA-256 `5728A514A0EDE23BCBFD4217514CC73F3CDF96FEE57A0EC67879C697C43A5F0F`, 1,904,521 byte, 120 operation).
+> **`openapi.json` SHA-256:** `[PENDING_REBUILD]` (`[PENDING_REBUILD]` byte, 143 operation, 72 request body operation) — FE chỉ `api:sync` từ snapshot khi `Source Commit`, bytes và `SHA-256` đã được chốt sau rebuild và duyệt cập nhật pin.
 > **Điều kiện hiệu lực:** tại lúc mở PR, UC-049 chưa nằm trên `develop`; publication này có hiệu lực trên `develop` khi PR chứa snapshot trên được merge và file hợp đồng sau merge được xác minh khớp hash. Nếu tích hợp làm thay đổi bytes hợp đồng, phải chốt lại commit nguồn/hash ngay trong PR trước merge. Publication không chứng nhận deployment, runtime, FE System Test hoặc UAT.
 
 - ➕ **ADDED** 3 endpoint (`CropSeasonsController`, chỉ `OrchardOwner`, kiểm tra quyền sở hữu `ownerId == currentUser.Id`, trả `404 CropSeason.NotFound` nếu không khớp hoặc không tồn tại):
@@ -38,9 +39,16 @@
 - ➕ **ADDED — mã lỗi (15 Domain + 11 Application):**
   - **Domain (15):** `CropSeason.NoCarePlan` (404), `CropSeason.AdjustmentAlreadyExistsForDate` (400), `CropSeason.BackdatedAdjustmentConflict` (409), `CropSeason.AdjustmentChainBlocked` (409), `CropSeason.AdjustmentBacklogPending` (409), `CropSeason.CarePlanReadLimitExceeded` (409), `CropSeason.InvalidAdjustmentPayload` (400), `CropSeason.TargetStageMismatch` (400), `CropSeason.InvalidCycleIntervalDays` (400), `CropSeason.OneTimeDateNotAllowedForRecurring` (400), `CropSeason.CycleIntervalNotAllowedForOneTime` (400), `CropSeason.AppliedTimestampRequired` (400), `CropSeason.InvalidAdjustmentStatusTransition` (409), `CropSeason.InvalidFailureErrorCode` (400), `CropSeason.AdjustmentOrderViolation` (409).
   - **Application validation (11):** `CropSeason.CareActionId.Required`, `CropSeason.AdjustedRule.Required`, `CropSeason.AdjustedRule.TooLong`, `CropSeason.Reason.Required`, `CropSeason.Reason.TooLong`, `CropSeason.EffectiveDate.Required`, `CropSeason.NewCycleIntervalDays.Positive`, `CropSeason.NewOneTimeDate.InvalidValue`, `CropSeason.AdjustmentPayload.MutuallyExclusive`, `CropSeason.Limit.OutOfRange`, `CropSeason.Cursor.InvalidFormat`.
-  - Tổng catalog sau integration: 866 unique codes, 862 non-G6 (Domain 386, Application 466, Api 10) (phần thêm từ UC-049 giữ nguyên 26 mã lỗi: 15 Domain + 11 Application; snapshot ban đầu trước integration là 765 mã non-G6).
-- **Schema dùng chung:** Không có breaking change trên các endpoint hoặc schema hiện có; hợp nhất hoàn chỉnh 143 operations (117 base + 23 develop FE-01 + 3 UC-049), 72 request body operations, 7 DTO schemas của UC-049 và catalog 866 mã trong `x-error-catalog`.
+  - Tổng catalog sau integration: 869 unique codes, 865 non-G6 (Domain 388, Application 467, Api 10) (phần thêm từ UC-049 giữ nguyên 26 mã lỗi: 15 Domain + 11 Application; PR #52 từ `origin/develop` thêm 2 Domain + 1 Application; snapshot ban đầu trước integration là 765 mã non-G6).
+- **Schema dùng chung:** Không có breaking change trên các endpoint hoặc schema hiện có từ UC-049; hợp nhất hoàn chỉnh 143 operations (117 base + 23 develop FE-01 + 3 UC-049, đã gồm cập nhật PR #52), 72 request body operations, 7 DTO schemas của UC-049 và catalog 869 mã trong `x-error-catalog`.
 - **FE:** chạy `npm run api:sync` khi hash khớp; thêm bản dịch 26 mã lỗi mới.
+
+### 2026-11-24 — BREAKING: tạo tài khoản chủ trước, tạo vườn chọn chủ có sẵn
+
+- `POST /api/orchard-owners` bỏ `orchardId` khỏi request, tạo tài khoản độc lập; response `orchardId` nullable và trả null khi tạo. Giữ 201 + Location, validation tài khoản và yêu cầu đổi mật khẩu ban đầu. Không còn các lỗi kiểm tra vườn tại operation này.
+- `POST /api/member-orchards-register` bắt buộc `targetOwnerId` của tài khoản OrchardOwner Active chưa có vườn; tạo vườn và audit atomic, giữ response shape. Thêm 400 `MemberOrchard.TargetOwnerId.Required`, 404 `User.NotFound`, 409 `MemberOrchard.OwnerInactive`/`MemberOrchard.OwnerAlreadyAssigned`; unique race giữ `Common.UniqueConstraintViolation`.
+- `GET /api/orchard-owners` thêm `availableOnly` boolean mặc định false; true lọc Active/chưa xóa/chưa gắn bất kỳ vườn nào tại SQL trước phân trang. Quyền HTX và actor từ JWT giữ nguyên; không thay schema/migration hoặc dữ liệu cũ.
+- Hướng dẫn FE: `docs/owner-first-orchard-fe-handoff.md`. Đây là thay đổi source local; kết quả kiểm chứng trong hồ sơ task, không thông báo deploy hoặc FE end-to-end.
 
 ### 2026-11-17 — QuocAnh sau merge develop: hợp nhất InputProducts UC-067 và FE-01
 

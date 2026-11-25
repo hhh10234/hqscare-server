@@ -25,8 +25,7 @@ public class CreateOrchardOwnerCommandValidatorTests
             "valid.email@hqscare.com",
             "Valid Full Name",
             "0912345678",
-            "ValidPassword123!",
-            Guid.NewGuid());
+            "ValidPassword123!");
 
         // Act
         var result = _validator.TestValidate(command);
@@ -46,8 +45,7 @@ public class CreateOrchardOwnerCommandValidatorTests
             "valid@hqscare.com",
             "Valid Full Name",
             "0912345678",
-            "ValidPassword123!",
-            Guid.NewGuid());
+            "ValidPassword123!");
 
         // Act
         var result = _validator.TestValidate(command);
@@ -66,8 +64,7 @@ public class CreateOrchardOwnerCommandValidatorTests
             "valid@hqscare.com",
             "Valid Full Name",
             "0912345678",
-            "ValidPassword123!",
-            Guid.NewGuid());
+            "ValidPassword123!");
 
         // Act
         var result = _validator.TestValidate(command);
@@ -87,8 +84,7 @@ public class CreateOrchardOwnerCommandValidatorTests
             "valid@hqscare.com",
             "Valid Full Name",
             "0912345678",
-            "ValidPassword123!",
-            Guid.NewGuid());
+            "ValidPassword123!");
 
         // Act
         var result = _validator.TestValidate(command);
@@ -109,8 +105,7 @@ public class CreateOrchardOwnerCommandValidatorTests
             "valid@hqscare.com",
             "Valid Full Name",
             "0912345678",
-            "ValidPassword123!",
-            Guid.NewGuid());
+            "ValidPassword123!");
 
         // Act
         var result = _validator.TestValidate(command);
@@ -131,8 +126,7 @@ public class CreateOrchardOwnerCommandValidatorTests
             email!,
             "Valid Full Name",
             "0912345678",
-            "ValidPassword123!",
-            Guid.NewGuid());
+            "ValidPassword123!");
 
         // Act
         var result = _validator.TestValidate(command);
@@ -152,8 +146,7 @@ public class CreateOrchardOwnerCommandValidatorTests
             email,
             "Valid Full Name",
             "0912345678",
-            "ValidPassword123!",
-            Guid.NewGuid());
+            "ValidPassword123!");
 
         // Act
         var result = _validator.TestValidate(command);
@@ -174,8 +167,7 @@ public class CreateOrchardOwnerCommandValidatorTests
             "valid@hqscare.com",
             fullName!,
             "0912345678",
-            "ValidPassword123!",
-            Guid.NewGuid());
+            "ValidPassword123!");
 
         // Act
         var result = _validator.TestValidate(command);
@@ -183,26 +175,6 @@ public class CreateOrchardOwnerCommandValidatorTests
         // Assert
         result.ShouldHaveValidationErrorFor(x => x.FullName)
             .WithErrorCode(UserValidationCodes.FullNameRequired);
-    }
-
-    [Test]
-    public void Validate_WhenOrchardIdEmpty_ShouldHaveOrchardIdRequired()
-    {
-        // Arrange
-        var command = new CreateOrchardOwnerCommand(
-            "valid_user",
-            "valid@hqscare.com",
-            "Valid Full Name",
-            "0912345678",
-            "ValidPassword123!",
-            Guid.Empty);
-
-        // Act
-        var result = _validator.TestValidate(command);
-
-        // Assert
-        result.ShouldHaveValidationErrorFor(x => x.OrchardId)
-            .WithErrorCode(UserValidationCodes.OrchardIdRequired);
     }
 
     [Test]
@@ -214,8 +186,7 @@ public class CreateOrchardOwnerCommandValidatorTests
             "   VALID.EMAIL@HQSCARE.COM   ",
             "   Valid Full Name   ",
             "   0912345678   ",
-            "ValidPassword123!",
-            Guid.NewGuid());
+            "ValidPassword123!");
 
         // Act
         var result = _validator.TestValidate(command);
@@ -241,8 +212,7 @@ public class CreateOrchardOwnerCommandValidatorTests
             "valid@hqscare.com",
             "Valid Full Name",
             "0912345678",
-            rawPassword,
-            Guid.NewGuid());
+            rawPassword);
 
         // Act
         var result = _validator.TestValidate(command);
@@ -266,8 +236,7 @@ public class CreateOrchardOwnerCommandValidatorTests
             "valid@hqscare.com",
             "Valid Full Name",
             phoneNumber!,
-            "ValidPassword123!",
-            Guid.NewGuid());
+            "ValidPassword123!");
 
         // Act
         var result = _validator.TestValidate(command);
@@ -287,8 +256,7 @@ public class CreateOrchardOwnerCommandValidatorTests
             "valid@hqscare.com",
             "Valid Full Name",
             "0912345678",
-            password!,
-            Guid.NewGuid());
+            password!);
 
         // Act
         var result = _validator.TestValidate(command);

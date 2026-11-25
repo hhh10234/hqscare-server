@@ -72,8 +72,7 @@ public class CreateOrchardOwnerCommandTests
             "new@hqscare.com",
             "New Owner",
             "0912345678",
-            "Password123!",
-            orchard.Id);
+            "Password123!");
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -101,8 +100,7 @@ public class CreateOrchardOwnerCommandTests
             "existing@hqscare.com",
             "New Owner",
             "0912345678",
-            "Password123!",
-            orchard.Id);
+            "Password123!");
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -116,72 +114,15 @@ public class CreateOrchardOwnerCommandTests
     }
 
     [Test]
-    public async Task Handle_WhenOrchardNotFound_ReturnsNotFound()
+    public async Task Handle_WhenValid_CreatesUnassignedUserAndEnqueuesSecurityLog()
     {
         // Arrange
-        var nonExistentOrchardId = Guid.NewGuid();
-        var command = new CreateOrchardOwnerCommand(
-            "new_user",
-            "new@hqscare.com",
-            "New Owner",
-            "0912345678",
-            "Password123!",
-            nonExistentOrchardId);
-
-        // Act
-        var result = await _handler.Handle(command, CancellationToken.None);
-
-        // Assert
-        Assert.Multiple(() =>
-        {
-            Assert.That(result.IsFailure, Is.True);
-            Assert.That(result.Error, Is.EqualTo(MemberOrchardErrors.NotFound(nonExistentOrchardId)));
-        });
-    }
-
-    [Test]
-    public async Task Handle_WhenOrchardAlreadyHasOwner_ReturnsAlreadyHasOwner()
-    {
-        // Arrange
-        var existingOwner = User.Create("existing_owner", "owner@hqscare.com", "hash", "Existing Owner");
-        await _userRepository.AddAsync(existingOwner);
-
-        var orchard = MemberOrchard.Create("ORCH-01", "Orchard 1", "Address 1", ownerId: existingOwner.Id);
-        _orchardRepository.Orchards.Add(orchard);
-
-        var command = new CreateOrchardOwnerCommand(
-            "new_user",
-            "new@hqscare.com",
-            "New Owner",
-            "0912345678",
-            "Password123!",
-            orchard.Id);
-
-        // Act
-        var result = await _handler.Handle(command, CancellationToken.None);
-
-        // Assert
-        Assert.Multiple(() =>
-        {
-            Assert.That(result.IsFailure, Is.True);
-            Assert.That(result.Error, Is.EqualTo(MemberOrchardErrors.AlreadyHasOwner));
-        });
-    }
-
-    [Test]
-    public async Task Handle_WhenValid_CreatesUserAssignsOwnerToOrchardAndEnqueuesSecurityLog()
-    {
-        // Arrange
-        var orchard = MemberOrchard.Create("ORCH-01", "Orchard 1", "Address 1");
-        _orchardRepository.Orchards.Add(orchard);
-
         var command = new CreateOrchardOwnerCommand(
             "new_orchard_owner",
             "new_owner@hqscare.com",
             "New Owner",
             "0912345678",
-            "Password123!",
-            orchard.Id);
+            "Password123!");
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -200,7 +141,8 @@ public class CreateOrchardOwnerCommandTests
             Assert.That(createdUser.PhoneNumber, Is.EqualTo("0912345678"));
             Assert.That(createdUser.MustChangePassword, Is.True);
 
-            Assert.That(orchard.OwnerId, Is.EqualTo(createdUser.Id));
+            Assert.That(_orchardRepository.Orchards, Is.Empty);
+            Assert.That(result.Value.OrchardId, Is.Null);
 
             // Security log check before commit
             Assert.That(_logger.Entries, Is.Empty);

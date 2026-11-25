@@ -1327,6 +1327,7 @@ public sealed partial class OpenApiErrorMappingRegistry
                 mapping.AddOperationErrors(
                     StatusCodes.Status400BadRequest,
                     ErrorPayloadLocation.ValidationErrorItem,
+                    MemberOrchardValidationCodes.TargetOwnerIdRequired,
                     MemberOrchardValidationCodes.OrchardCodeRequired,
                     MemberOrchardValidationCodes.OrchardCodeTooLong,
                     MemberOrchardValidationCodes.OrchardNameRequired,
@@ -1335,6 +1336,12 @@ public sealed partial class OpenApiErrorMappingRegistry
                     MemberOrchardValidationCodes.AddressTooLong,
                     MemberOrchardValidationCodes.ApproximateAreaOutOfRange,
                     MemberOrchardValidationCodes.ContactInformationTooLong);
+                mapping.AddOperationError(StatusCodes.Status404NotFound, UserErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode, "The selected orchard owner was not found.");
+                mapping.AddOperationError(StatusCodes.Status409Conflict, MemberOrchardErrors.OwnerInactive.Code,
+                    ErrorPayloadLocation.ErrorCode, "The selected orchard owner is inactive.");
+                mapping.AddOperationError(StatusCodes.Status409Conflict, MemberOrchardErrors.OwnerAlreadyAssigned.Code,
+                    ErrorPayloadLocation.ErrorCode, "The selected owner already has an orchard.");
                 mapping.AddOperationError(
                     StatusCodes.Status409Conflict,
                     MemberOrchardErrors.CodeAlreadyExistsCode,
@@ -1352,7 +1359,6 @@ public sealed partial class OpenApiErrorMappingRegistry
                 mapping.ApplyProfile("common-validation-behaviour");
                 mapping.ApplyProfile("common-auth-challenge");
                 mapping.ApplyProfile("common-authz-forbid");
-                mapping.ApplyProfile("common-uow-concurrency");
                 mapping.ApplyProfile("common-uow-unique-constraint");
                 mapping.ApplyProfile("common-content-negotiation");
                 mapping.AddOperationErrors(
@@ -1375,23 +1381,7 @@ public sealed partial class OpenApiErrorMappingRegistry
                     UserValidationCodes.PasswordMissingUppercase,
                     UserValidationCodes.PasswordMissingLowercase,
                     UserValidationCodes.PasswordMissingDigit,
-                    UserValidationCodes.PasswordMissingSpecialChar,
-                    UserValidationCodes.OrchardIdRequired);
-                mapping.AddOperationError(
-                    StatusCodes.Status404NotFound,
-                    MemberOrchardErrors.NotFoundCode,
-                    ErrorPayloadLocation.ErrorCode,
-                    "The member orchard was not found.");
-                mapping.AddOperationError(
-                    StatusCodes.Status409Conflict,
-                    MemberOrchardErrors.AlreadyHasOwner.Code,
-                    ErrorPayloadLocation.ErrorCode,
-                    "The orchard already has an assigned owner.");
-                mapping.AddOperationError(
-                    StatusCodes.Status409Conflict,
-                    MemberOrchardErrors.AlreadyInactive.Code,
-                    ErrorPayloadLocation.ErrorCode,
-                    "The member orchard is not in active status.");
+                    UserValidationCodes.PasswordMissingSpecialChar);
                 mapping.AddOperationError(
                     StatusCodes.Status409Conflict,
                     UserErrors.PhoneNumberAlreadyExists.Code,

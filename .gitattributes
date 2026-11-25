@@ -20,3 +20,8 @@ src/Api/openapi.json text eol=lf
 *.zip binary
 *.dll binary
 *.exe binary
+
+# Deploy files (compose, Caddyfile, .env, scripts, Docker build files) are used on the Linux server: keep LF.
+deploy/** text eol=lf
+Dockerfile text eol=lf
+.dockerignore text eol=lf

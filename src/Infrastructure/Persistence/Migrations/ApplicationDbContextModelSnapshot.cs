@@ -2180,6 +2180,9 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<string>("ContractCode")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -2212,6 +2215,9 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
 
+                    b.Property<Guid?>("PrimaryFinalAttachmentId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
@@ -2230,7 +2236,12 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("UX_OutputContracts_ContractCode");
 
-                    b.ToTable("OutputContracts", (string)null);
+                    b.HasIndex("PrimaryFinalAttachmentId");
+
+                    b.ToTable("OutputContracts", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_OutputContracts_CompletionMetadata", "[Status] <> 1 OR ([CompletedAt] IS NULL AND [PrimaryFinalAttachmentId] IS NULL)");
+                        });
                 });
 
             modelBuilder.Entity("HQSCare.Domain.Entities.PasswordResetCoordination", b =>
@@ -4421,6 +4432,14 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.Navigation("MemberOrchard");
 
                     b.Navigation("SupplyRequestItem");
+                });
+
+            modelBuilder.Entity("HQSCare.Domain.Entities.OutputContract", b =>
+                {
+                    b.HasOne("HQSCare.Domain.Entities.Attachment", null)
+                        .WithMany()
+                        .HasForeignKey("PrimaryFinalAttachmentId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("HQSCare.Domain.Entities.Plant", b =>

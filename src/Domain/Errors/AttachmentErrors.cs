@@ -10,6 +10,8 @@ public static class AttachmentErrors
     public const string UploadConflictCode = "Attachment.UploadConflict";
     public const string InvalidFileContentCode = "Attachment.InvalidFileContent";
     public const string UnsupportedFileTypeCode = "Attachment.UnsupportedFileType";
+    public const string NotFoundCode = "Attachment.NotFound";
+    public const string ContentNotFoundCode = "Attachment.ContentNotFound";
 
     [ErrorMetadata(Description = "The staged upload was not found.", Conditions = "Missing upload or foreign actor/target scope.", Distinctions = "Does not reveal another actor's uploads.", DefaultHttpStatus = 404, Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error UploadNotFound = Error.NotFound(UploadNotFoundCode, "The staged upload was not found.");
@@ -23,4 +25,8 @@ public static class AttachmentErrors
     public static readonly Error InvalidFileContent = Error.Validation(InvalidFileContentCode, "The file content is invalid.");
     [ErrorMetadata(Description = "The file type is not supported.", Conditions = "Extension or MIME type is unsupported.", Distinctions = "PDF, JPEG, PNG, DOCX and XLSX only.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error UnsupportedFileType = Error.Validation(UnsupportedFileTypeCode, "The file type is not supported.");
+    [ErrorMetadata(Description = "The attachment was not found.", Conditions = "Unknown attachment, an attachment of another contract, or a document kind outside the contract attachment list.", Distinctions = "Does not reveal whether the attachment belongs to another record.", DefaultHttpStatus = 404, Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error NotFound = Error.NotFound(NotFoundCode, "The attachment was not found.");
+    [ErrorMetadata(Description = "The attachment file content was not found.", Conditions = "The attachment metadata exists but the stored object is missing.", Distinctions = "Storage failures other than a missing object are unexpected errors.", DefaultHttpStatus = 404, Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error ContentNotFound = Error.NotFound(ContentNotFoundCode, "The attachment file content was not found.");
 }

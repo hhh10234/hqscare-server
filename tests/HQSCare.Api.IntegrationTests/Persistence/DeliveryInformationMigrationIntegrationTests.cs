@@ -45,7 +45,8 @@ public class DeliveryInformationMigrationIntegrationTests
             var item = contract.AddItem(fruit.Id, unit.Id, "Grade A", 100m, 1000m, day.AddDays(10)).Value;
             var request = OrchardSupplyRequest.Create(contract.Id, "DI-REQUEST").Value;
             var supply = request.AddItem(item.Id, 100m, "Grade A", day, day.AddDays(10)).Value;
-            await db.AddRangeAsync(fruit, unit, variety, orchard, zone, lifecycle, season, contract, request);
+            await Phase7SupplyChainPersistenceIntegrationTests.InsertLegacyContractAsync(db, contract, now);
+            await db.AddRangeAsync(fruit, unit, variety, orchard, zone, lifecycle, season, request);
             await db.SaveChangesAsync();
             await db.Database.ExecuteSqlInterpolatedAsync($"""
                 INSERT INTO DeliveryLots (Id,LotCode,MemberOrchardId,SupplyRequestItemId,CropSeasonId,ZoneId,

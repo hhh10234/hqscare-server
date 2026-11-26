@@ -6373,6 +6373,57 @@ public class OpenApiErrorMappingIntegrityTests
                 [404] = [("OutputContract.NotFound", "errorCode")]
             }
         },
+        ["OutputContracts_Complete"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(OutputContractsController), ActionMethodName = nameof(OutputContractsController.CompleteAsync),
+            OperationId = "OutputContracts_Complete", HasRequestBody = true,
+            Profiles = ["common-content-negotiation", "common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] = [("Common.ValidationFailed", "errorCode"), ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"), ("Common.InvalidInput", "validationErrorItem"), ("Common.Validation", "validationErrorItem"),
+                    ("OutputContract.RowVersion.Required", "validationErrorItem"), ("OutputContract.HandoverDate.Required", "validationErrorItem"),
+                    ("OutputContract.HandoverDate.InFuture", "validationErrorItem"), ("OutputContract.BuyerDeliveries.Required", "validationErrorItem"),
+                    ("OutputContract.BuyerDeliveries.InvalidValue", "validationErrorItem"), ("OutputContract.FinalUploadIds.Required", "validationErrorItem"),
+                    ("OutputContract.FinalUploadIds.InvalidValue", "validationErrorItem"), ("OutputContract.PrimaryFinalUploadId.NotInFinalUploads", "validationErrorItem"),
+                    ("OutputContract.UploadRowVersions.InvalidValue", "validationErrorItem"),
+                    ("OutputContract.ContractCompletionConditionsNotMet", "errorCode"), ("OutputContract.BuyerDeliveryExceedsAcceptedQuantity", "errorCode"),
+                    ("OutputContract.FinalHandoverDocumentRequired", "errorCode"), ("Attachment.InvalidUploadPurpose", "errorCode"),
+                    ("Attachment.UploadExpired", "errorCode"), ("Attachment.InvalidFileContent", "errorCode")],
+                [401] = [("Auth.Unauthorized", "errorCode")], [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [("OutputContract.NotFound", "errorCode"), ("Attachment.UploadNotFound", "errorCode")],
+                [409] = [("OutputContract.ContractAlreadyCompleted", "errorCode"), ("Common.ConcurrencyConflict", "errorCode"), ("Attachment.UploadConflict", "errorCode")],
+                [415] = [("Common.UnsupportedMediaType", "errorCode")]
+            }
+        },
+        ["OutputContracts_GetAttachments"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(OutputContractsController), ActionMethodName = nameof(OutputContractsController.GetAttachmentsAsync),
+            OperationId = "OutputContracts_GetAttachments", HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] = [("Common.ValidationFailed", "errorCode"), ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"), ("Common.Validation", "validationErrorItem"), ("OutputContract.Id.Required", "validationErrorItem"),
+                    ("Common.PageNumber.OutOfRange", "validationErrorItem"), ("Common.PageSize.OutOfRange", "validationErrorItem")],
+                [401] = [("Auth.Unauthorized", "errorCode")], [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [("OutputContract.NotFound", "errorCode")]
+            }
+        },
+        ["OutputContracts_GetAttachmentContent"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(OutputContractsController), ActionMethodName = nameof(OutputContractsController.GetAttachmentContentAsync),
+            OperationId = "OutputContracts_GetAttachmentContent", HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] = [("Common.ValidationFailed", "errorCode"), ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"), ("Common.Validation", "validationErrorItem"), ("OutputContract.Id.Required", "validationErrorItem"),
+                    ("Attachment.Id.Required", "validationErrorItem")],
+                [401] = [("Auth.Unauthorized", "errorCode")], [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [("Attachment.NotFound", "errorCode"), ("Attachment.ContentNotFound", "errorCode")]
+            }
+        },
         ["OrchardSupplyContributions_GetPaged"] = new ExpectedOperationSpec
         {
             ControllerType = typeof(OrchardSupplyContributionsController),
@@ -6456,7 +6507,7 @@ public class OpenApiErrorMappingIntegrityTests
     {
         var registry = OpenApiErrorMappingRegistry.Instance;
 
-        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(172), "The reviewed oracle must contain exactly 172 operations (140 develop + 4 UC007-009 + 28 FE-02).");
+        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(175), "The reviewed oracle must contain exactly 175 operations (140 develop + 4 UC007-009 + 31 FE-02).");
         Assert.That(registry.Mappings, Has.Count.EqualTo(_authoritativeExpectedErrorMatrix.Count),
             "Registry operation count must match the reviewed oracle.");
 
@@ -6520,7 +6571,7 @@ public class OpenApiErrorMappingIntegrityTests
             .Where(x => x.Value.HasRequestBody)
             .ToList();
 
-        Assert.That(bodyOps, Has.Count.EqualTo(87), "Exactly 87 operations must have a request body (71 develop + 4 UC007-009 + 12 FE-02).");
+        Assert.That(bodyOps, Has.Count.EqualTo(88), "Exactly 88 operations must have a request body (71 develop + 4 UC007-009 + 13 FE-02).");
 
         foreach (var (opId, spec) in bodyOps)
         {

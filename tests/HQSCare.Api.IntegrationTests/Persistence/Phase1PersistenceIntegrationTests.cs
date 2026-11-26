@@ -555,7 +555,8 @@ public class Phase1PersistenceIntegrationTests
         ("FK_Fe02NotificationJobs_Users_OriginalActorId", "Fe02NotificationJobs", "OriginalActorId", "Users", "Id", "NO_ACTION"),
         ("FK_Fe02NotificationRecipients_Fe02NotificationJobs_EventId", "Fe02NotificationRecipients", "EventId", "Fe02NotificationJobs", "EventId", "NO_ACTION"),
         ("FK_Fe02NotificationRecipients_Users_RecipientId", "Fe02NotificationRecipients", "RecipientId", "Users", "Id", "NO_ACTION"),
-        ("FK_Fe02NotificationRecipients_Notifications_NotificationId", "Fe02NotificationRecipients", "NotificationId", "Notifications", "Id", "NO_ACTION")
+        ("FK_Fe02NotificationRecipients_Notifications_NotificationId", "Fe02NotificationRecipients", "NotificationId", "Notifications", "Id", "NO_ACTION"),
+        ("FK_OutputContracts_Attachments_PrimaryFinalAttachmentId", "OutputContracts", "PrimaryFinalAttachmentId", "Attachments", "Id", "NO_ACTION")
     ];
 
     private static bool IsFe02ForeignKey(

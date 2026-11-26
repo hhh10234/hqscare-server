@@ -66,10 +66,19 @@ public class CreateOutputContractCommandHandlerTests
     private CreateOutputContractCommandHandler Handler() => new(_repository, _queries, _history, _actor,
         new FakeClientIpProvider("198.51.100.42"), TimeProvider.System, new Claims());
 
-    private sealed class Claims : HQSCare.Application.Common.Interfaces.ICommercialContractUploadClaims
+    private sealed class Claims : HQSCare.Application.Common.Interfaces.IContractUploadClaims
     {
-        public Task<HQSCare.Domain.Common.Result> StageClaimsAsync(Guid contractId, IReadOnlyList<Guid> uploadIds, IReadOnlyDictionary<string, string> rowVersions, CancellationToken ct) =>
-            Task.FromResult(uploadIds.Count == 0 ? HQSCare.Domain.Common.Result.Success() : HQSCare.Domain.Common.Result.Failure(HQSCare.Domain.Errors.AttachmentErrors.UploadNotFound));
+        public HQSCare.Application.Common.Interfaces.ContractDocumentPurpose? LastPurpose { get; private set; }
+
+        public Task<HQSCare.Domain.Common.Result<IReadOnlyList<HQSCare.Application.Common.Interfaces.ClaimedContractUpload>>> StageClaimsAsync(
+            Guid contractId, HQSCare.Application.Common.Interfaces.ContractDocumentPurpose purpose, IReadOnlyList<Guid> uploadIds,
+            IReadOnlyDictionary<string, string> rowVersions, CancellationToken ct)
+        {
+            LastPurpose = purpose;
+            return Task.FromResult(uploadIds.Count == 0
+                ? HQSCare.Domain.Common.Result.Success<IReadOnlyList<HQSCare.Application.Common.Interfaces.ClaimedContractUpload>>([])
+                : HQSCare.Domain.Common.Result.Failure<IReadOnlyList<HQSCare.Application.Common.Interfaces.ClaimedContractUpload>>(HQSCare.Domain.Errors.AttachmentErrors.UploadNotFound));
+        }
     }
 
     [Test]

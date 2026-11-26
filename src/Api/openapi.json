@@ -26168,6 +26168,644 @@
         ]
       }
     },
+    "/api/output-contracts/{id}/complete": {
+      "post": {
+        "tags": [
+          "OutputContracts"
+        ],
+        "operationId": "OutputContracts_Complete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteOutputContractBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutputContractDetailDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Attachment.InvalidFileContent` (location: `errorCode`): The file content is invalid. Conditions: Empty, malformed, incompatible signature or bounded OOXML violation.\n- `Attachment.InvalidUploadPurpose` (location: `errorCode`): The upload purpose is invalid. Conditions: Purpose and target binding do not match the operation.\n- `Attachment.UploadExpired` (location: `errorCode`): The staged upload has expired. Conditions: Expiry is at or before the current UTC instant.\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `OutputContract.BuyerDeliveries.InvalidValue` (location: `validationErrorItem`): Buyer delivery lines are invalid. Conditions: A line has an empty or duplicate item, or a missing, negative, out-of-range or over-precise quantity.\n- `OutputContract.BuyerDeliveries.Required` (location: `validationErrorItem`): Buyer deliveries are required. Conditions: The buyer delivery list is missing or empty.\n- `OutputContract.BuyerDeliveryExceedsAcceptedQuantity` (location: `errorCode`): Buyer delivery quantity cannot exceed the accepted quantity. Conditions: A buyer delivery quantity is greater than the QC accepted total of its contract item.\n- `OutputContract.ContractCompletionConditionsNotMet` (location: `errorCode`): Contract completion conditions have not been met. Conditions: Attempting to complete contract when accepted quantity is insufficient, lots remain pending QC, or final handover details are missing.\n- `OutputContract.FinalHandoverDocumentRequired` (location: `errorCode`): A final handover document is required. Conditions: Completion is attempted with a null, empty, or whitespace final document reference.\n- `OutputContract.FinalUploadIds.InvalidValue` (location: `validationErrorItem`): Final upload identifiers are invalid. Conditions: An identifier is empty or duplicated.\n- `OutputContract.FinalUploadIds.Required` (location: `validationErrorItem`): At least one final delivery receipt upload is required. Conditions: The final upload list is missing or empty.\n- `OutputContract.HandoverDate.InFuture` (location: `validationErrorItem`): Handover date must not be in the future. Conditions: Handover date is after the current Vietnam business date.\n- `OutputContract.HandoverDate.Required` (location: `validationErrorItem`): Handover date is required. Conditions: Handover date is missing.\n- `OutputContract.PrimaryFinalUploadId.NotInFinalUploads` (location: `validationErrorItem`): The primary final upload must be one of the final uploads. Conditions: Primary upload is missing or not in the final upload list.\n- `OutputContract.RowVersion.Required` (location: `validationErrorItem`): Contract row version is required. Conditions: Row version is missing or empty.\n- `OutputContract.UploadRowVersions.InvalidValue` (location: `validationErrorItem`): Upload row versions must match the upload identifier set. Conditions: Upload token keys are missing, extra, duplicated or malformed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Attachment.InvalidFileContent",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Empty, malformed, incompatible signature or bounded OOXML violation."
+              },
+              {
+                "code": "Attachment.InvalidUploadPurpose",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Purpose and target binding do not match the operation."
+              },
+              {
+                "code": "Attachment.UploadExpired",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Expiry is at or before the current UTC instant."
+              },
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.InvalidJsonFormat",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body cannot be parsed as valid JSON."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "OutputContract.BuyerDeliveries.InvalidValue",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "A line has an empty or duplicate item, or a missing, negative, out-of-range or over-precise quantity."
+              },
+              {
+                "code": "OutputContract.BuyerDeliveries.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The buyer delivery list is missing or empty."
+              },
+              {
+                "code": "OutputContract.BuyerDeliveryExceedsAcceptedQuantity",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "A buyer delivery quantity is greater than the QC accepted total of its contract item."
+              },
+              {
+                "code": "OutputContract.ContractCompletionConditionsNotMet",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to complete contract when accepted quantity is insufficient, lots remain pending QC, or final handover details are missing."
+              },
+              {
+                "code": "OutputContract.FinalHandoverDocumentRequired",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Completion is attempted with a null, empty, or whitespace final document reference."
+              },
+              {
+                "code": "OutputContract.FinalUploadIds.InvalidValue",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "An identifier is empty or duplicated."
+              },
+              {
+                "code": "OutputContract.FinalUploadIds.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The final upload list is missing or empty."
+              },
+              {
+                "code": "OutputContract.HandoverDate.InFuture",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Handover date is after the current Vietnam business date."
+              },
+              {
+                "code": "OutputContract.HandoverDate.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Handover date is missing."
+              },
+              {
+                "code": "OutputContract.PrimaryFinalUploadId.NotInFinalUploads",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Primary upload is missing or not in the final upload list."
+              },
+              {
+                "code": "OutputContract.RowVersion.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Row version is missing or empty."
+              },
+              {
+                "code": "OutputContract.UploadRowVersions.InvalidValue",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Upload token keys are missing, extra, duplicated or malformed."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-body",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `Attachment.UploadNotFound` (location: `errorCode`): The staged upload was not found. Conditions: Missing upload or foreign actor/target scope.\n- `OutputContract.NotFound` (location: `errorCode`): The output contract was not found. Conditions: The specified output contract identifier does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Attachment.UploadNotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Missing upload or foreign actor/target scope."
+              },
+              {
+                "code": "OutputContract.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The specified output contract identifier does not exist."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Attachment.UploadConflict` (location: `errorCode`): The staged upload has changed or is no longer claimable. Conditions: CAS status or rowversion mismatch.\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Attachment.UploadConflict",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "CAS status or rowversion mismatch."
+              },
+              {
+                "code": "Common.ConcurrencyConflict",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              },
+              {
+                "code": "OutputContract.ContractAlreadyCompleted",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to create delivery lots, modify items, or issue requests on a completed contract."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "415": {
+            "description": "Unsupported Media Type. Request body content type not supported.\n\n**Possible Error Codes:**\n- `Common.UnsupportedMediaType` (location: `errorCode`): Request Content-Type is not supported by the endpoint. Conditions: Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.UnsupportedMediaType",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-content-negotiation"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/output-contracts/{id}/attachments": {
+      "get": {
+        "tags": [
+          "OutputContracts"
+        ],
+        "operationId": "OutputContracts_GetAttachments",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "pageNumber",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedListOfAttachmentMetadataDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.PageNumber.OutOfRange` (location: `validationErrorItem`): Page number must be greater than or equal to 1 and offset must not overflow. Conditions: Query parameter pageNumber is less than 1 or causes integer overflow when calculating offset.\n- `Common.PageSize.OutOfRange` (location: `validationErrorItem`): Page size must be between 1 and 100. Conditions: Query parameter pageSize is less than 1 or greater than 100.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `OutputContract.Id.Required` (location: `validationErrorItem`): Output contract identifier is required. Conditions: The route contract identifier is empty.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.PageNumber.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Query parameter pageNumber is less than 1 or causes integer overflow when calculating offset."
+              },
+              {
+                "code": "Common.PageSize.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Query parameter pageSize is less than 1 or greater than 100."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "OutputContract.Id.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The route contract identifier is empty."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-query",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `OutputContract.NotFound` (location: `errorCode`): The output contract was not found. Conditions: The specified output contract identifier does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "OutputContract.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The specified output contract identifier does not exist."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/output-contracts/{id}/attachments/{attachmentId}/content": {
+      "get": {
+        "tags": [
+          "OutputContracts"
+        ],
+        "operationId": "OutputContracts_GetAttachmentContent",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "attachmentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/Stream"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Attachment.Id.Required` (location: `validationErrorItem`): Attachment identifier is required. Conditions: The route attachment identifier is empty.\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `OutputContract.Id.Required` (location: `validationErrorItem`): Output contract identifier is required. Conditions: The route contract identifier is empty.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Attachment.Id.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The route attachment identifier is empty."
+              },
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "OutputContract.Id.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The route contract identifier is empty."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-query",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `Attachment.ContentNotFound` (location: `errorCode`): The attachment file content was not found. Conditions: The attachment metadata exists but the stored object is missing.\n- `Attachment.NotFound` (location: `errorCode`): The attachment was not found. Conditions: Unknown attachment, an attachment of another contract, or a document kind outside the contract attachment list.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Attachment.ContentNotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The attachment metadata exists but the stored object is missing."
+              },
+              {
+                "code": "Attachment.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Unknown attachment, an attachment of another contract, or a document kind outside the contract attachment list."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/orchards/{orchardId}/zones/{zoneId}/rows": {
       "get": {
         "tags": [
@@ -37930,6 +38568,44 @@
           }
         }
       },
+      "AttachmentMetadataDto": {
+        "required": [
+          "id",
+          "documentKind",
+          "fileName",
+          "contentType",
+          "fileSize",
+          "uploadedAt",
+          "isPrimary"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "documentKind": {
+            "type": "string"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "contentType": {
+            "type": "string"
+          },
+          "fileSize": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "uploadedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "isPrimary": {
+            "type": "boolean"
+          }
+        }
+      },
       "AuthResponseDto": {
         "required": [
           "accessToken",
@@ -38167,6 +38843,26 @@
             "items": {
               "$ref": "#/components/schemas/UnpublishedOrchardSummaryDto"
             }
+          }
+        }
+      },
+      "BuyerDeliveryInput": {
+        "required": [
+          "contractItemId",
+          "quantity"
+        ],
+        "type": "object",
+        "properties": {
+          "contractItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
           }
         }
       },
@@ -38920,6 +39616,56 @@
               "string"
             ],
             "format": "byte"
+          }
+        }
+      },
+      "CompleteOutputContractBody": {
+        "required": [
+          "rowVersion",
+          "handoverDate",
+          "buyerDeliveries",
+          "finalUploadIds",
+          "primaryFinalUploadId",
+          "uploadRowVersions"
+        ],
+        "type": "object",
+        "properties": {
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          },
+          "handoverDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "buyerDeliveries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BuyerDeliveryInput"
+            }
+          },
+          "finalUploadIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "primaryFinalUploadId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "uploadRowVersions": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
           }
         }
       },
@@ -44498,6 +45244,27 @@
               "string"
             ]
           },
+          "completedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "primaryAttachmentId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "finalAttachmentIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
           "notes": {
             "type": [
               "null",
@@ -44581,6 +45348,24 @@
           "Open",
           "Completed"
         ]
+      },
+      "PaginatedListOfAttachmentMetadataDto": {
+        "required": [
+          "items",
+          "metadata"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttachmentMetadataDto"
+            }
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/PaginationMetadata"
+          }
+        }
       },
       "PaginatedListOfCampaignItemBalanceDto": {
         "required": [
@@ -48118,6 +48903,10 @@
           null
         ]
       },
+      "Stream": {
+        "type": "string",
+        "format": "binary"
+      },
       "SubmitCommitmentItem": {
         "required": [
           "supplyRequestItemId",
@@ -49983,6 +50772,24 @@
         "description": "The file type is not supported.",
         "conditions": "Extension or MIME type is unsupported.",
         "distinctions": "PDF, JPEG, PNG, DOCX and XLSX only."
+      },
+      "Attachment.NotFound": {
+        "code": "Attachment.NotFound",
+        "layer": "Domain",
+        "defaultHttpStatus": 404,
+        "defaultLocation": "errorCode",
+        "description": "The attachment was not found.",
+        "conditions": "Unknown attachment, an attachment of another contract, or a document kind outside the contract attachment list.",
+        "distinctions": "Does not reveal whether the attachment belongs to another record."
+      },
+      "Attachment.ContentNotFound": {
+        "code": "Attachment.ContentNotFound",
+        "layer": "Domain",
+        "defaultHttpStatus": 404,
+        "defaultLocation": "errorCode",
+        "description": "The attachment file content was not found.",
+        "conditions": "The attachment metadata exists but the stored object is missing.",
+        "distinctions": "Storage failures other than a missing object are unexpected errors."
       },
       "Auth.InvalidRefreshToken": {
         "code": "Auth.InvalidRefreshToken",
@@ -54610,6 +55417,15 @@
         "conditions": "An optional item filter is supplied as an empty identifier.",
         "distinctions": "Omitting the item filter returns all contract items."
       },
+      "Attachment.Id.Required": {
+        "code": "Attachment.Id.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Attachment identifier is required.",
+        "conditions": "The route attachment identifier is empty.",
+        "distinctions": "Validates the attachment target inside the contract route."
+      },
       "InputCampaign.InputProductId.Required": {
         "code": "InputCampaign.InputProductId.Required",
         "layer": "Application",
@@ -56652,6 +57468,78 @@
         "description": "Upload row versions must match the upload identifier set.",
         "conditions": "Upload token keys are missing, extra, duplicated or malformed.",
         "distinctions": "Empty uploads require an empty token map."
+      },
+      "OutputContract.RowVersion.Required": {
+        "code": "OutputContract.RowVersion.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Contract row version is required.",
+        "conditions": "Row version is missing or empty.",
+        "distinctions": "A stale but present version is a 409 conflict."
+      },
+      "OutputContract.HandoverDate.Required": {
+        "code": "OutputContract.HandoverDate.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Handover date is required.",
+        "conditions": "Handover date is missing.",
+        "distinctions": "Completion records exactly one final handover."
+      },
+      "OutputContract.HandoverDate.InFuture": {
+        "code": "OutputContract.HandoverDate.InFuture",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Handover date must not be in the future.",
+        "conditions": "Handover date is after the current Vietnam business date.",
+        "distinctions": "Today is allowed; a date before signing is not blocked."
+      },
+      "OutputContract.BuyerDeliveries.Required": {
+        "code": "OutputContract.BuyerDeliveries.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Buyer deliveries are required.",
+        "conditions": "The buyer delivery list is missing or empty.",
+        "distinctions": "Coverage of every contract item is checked by the domain."
+      },
+      "OutputContract.BuyerDeliveries.InvalidValue": {
+        "code": "OutputContract.BuyerDeliveries.InvalidValue",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Buyer delivery lines are invalid.",
+        "conditions": "A line has an empty or duplicate item, or a missing, negative, out-of-range or over-precise quantity.",
+        "distinctions": "Quantity above accepted is a domain error."
+      },
+      "OutputContract.FinalUploadIds.Required": {
+        "code": "OutputContract.FinalUploadIds.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "At least one final delivery receipt upload is required.",
+        "conditions": "The final upload list is missing or empty.",
+        "distinctions": "Pinned by amendment v0.3; the domain still requires a final reference."
+      },
+      "OutputContract.FinalUploadIds.InvalidValue": {
+        "code": "OutputContract.FinalUploadIds.InvalidValue",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Final upload identifiers are invalid.",
+        "conditions": "An identifier is empty or duplicated.",
+        "distinctions": "Ownership and purpose are checked when claiming."
+      },
+      "OutputContract.PrimaryFinalUploadId.NotInFinalUploads": {
+        "code": "OutputContract.PrimaryFinalUploadId.NotInFinalUploads",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "The primary final upload must be one of the final uploads.",
+        "conditions": "Primary upload is missing or not in the final upload list.",
+        "distinctions": "Selects the primary handover document."
       },
       "PlantingRow.OrchardId.Required": {
         "code": "PlantingRow.OrchardId.Required",

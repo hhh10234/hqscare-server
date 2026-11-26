@@ -14,6 +14,33 @@
 
 ## [Chưa phát hành]
 
+### 2026-11-26 — ADDED: hoàn tất hợp đồng đầu ra (UC-031)
+
+- ➕ **ADDED** `POST /api/output-contracts/{id}/complete` (`OutputContracts_Complete`), chỉ HTX. Body:
+  `rowVersion`, `handoverDate`, `buyerDeliveries[{contractItemId, quantity}]` (đủ mọi mặt hàng), `finalUploadIds[]` (upload `FinalDeliveryReceipt` có `targetContractId` = hợp đồng),
+  `primaryFinalUploadId` (thuộc `finalUploadIds`), `uploadRowVersions{uploadId: rowVersion}`. 200 → `OutputContractDetailDto`.
+  Lỗi: 400 validation (8 mã mới bên dưới, `OutputContract.UploadRowVersions.InvalidValue`), 400 `OutputContract.ContractCompletionConditionsNotMet` (thiếu accepted / còn lô chờ QC / thiếu mặt hàng),
+  `OutputContract.BuyerDeliveryExceedsAcceptedQuantity`, `Attachment.InvalidUploadPurpose`, `Attachment.UploadExpired`; 404 `OutputContract.NotFound`, `Attachment.UploadNotFound`;
+  409 `OutputContract.ContractAlreadyCompleted`, `Common.ConcurrencyConflict`, `Attachment.UploadConflict`. Không chặn `handoverDate` trước ngày ký.
+- ➕ **ADDED** `OutputContractDetailDto` (cả `GET /api/output-contracts/{id}` và response tạo/hoàn tất): `completedAt` (date-time?), `primaryAttachmentId` (uuid?), `finalAttachmentIds` (uuid[]).
+  Hợp đồng Open: null / null / []. `GET` sắp `finalAttachmentIds` theo `uploadedAt` rồi `id`; response hoàn tất giữ thứ tự `finalUploadIds` của request.
+- 🔧 **CHANGED** `AttachmentMetadataDto.isPrimary` (phần 6) nay `true` cho chứng từ bàn giao chính của hợp đồng đã hoàn tất.
+- Mã validation mới: `OutputContract.RowVersion.Required`, `OutputContract.HandoverDate.Required`, `OutputContract.HandoverDate.InFuture`, `OutputContract.BuyerDeliveries.Required`,
+  `OutputContract.BuyerDeliveries.InvalidValue`, `OutputContract.FinalUploadIds.Required`, `OutputContract.FinalUploadIds.InvalidValue`, `OutputContract.PrimaryFinalUploadId.NotInFinalUploads`.
+- Migration mới `AddOutputContractCompletion` (cột `CompletedAt`, `PrimaryFinalAttachmentId` + FK `Attachments`, CHECK hợp đồng Open không có hai cột này). Additive, FE cũ không hỏng.
+
+### 2026-11-26 — ADDED: danh sách và tải tệp đính kèm hợp đồng đầu ra
+
+- ➕ **ADDED** `GET /api/output-contracts/{id}/attachments` (`OutputContracts_GetAttachments`), chỉ HTX: phân trang `pageNumber` (mặc định 1), `pageSize` (mặc định 20, tối đa 100) → `PaginatedListOfAttachmentMetadataDto`.
+  `AttachmentMetadataDto`: `id`, `documentKind` (`Commercial` | `FinalDeliveryReceipt`), `fileName`, `contentType`, `fileSize`, `uploadedAt`, `isPrimary`.
+  Chỉ tệp hợp đồng thương mại và biên bản bàn giao cuối; sắp theo `uploadedAt` rồi `id`. `isPrimary` hiện luôn `false` (phần UC-031 sẽ đặt giá trị thật).
+  Hợp đồng không có → 404 `OutputContract.NotFound`.
+- ➕ **ADDED** `GET /api/output-contracts/{id}/attachments/{attachmentId}/content` (`OutputContracts_GetAttachmentContent`), chỉ HTX: 200 `application/octet-stream`,
+  `Content-Disposition: attachment` (tên tệp gốc, UTF-8), `Content-Length`, `X-Content-Type-Options: nosniff`, `Cache-Control: no-store, private`.
+  Tệp không thuộc hợp đồng hoặc không có → 404 `Attachment.NotFound` (không đọc storage); object trong storage mất → 404 `Attachment.ContentNotFound`; lỗi storage khác → 500 `Common.UnexpectedError`.
+  Không trả URL/SAS/khóa storage.
+- Mã lỗi mới: `Attachment.NotFound`, `Attachment.ContentNotFound` (Domain), `Attachment.Id.Required` (validation). Additive, FE cũ không hỏng.
+
 ### 2026-11-26 — ADDED: mặt hàng thông báo nhu cầu có loại quả / giống / đơn vị / hạng
 
 - ➕ **ADDED** `SupplyRequestItemDto` (trong `GET /api/supply-requests`, `GET /api/supply-requests/{id}` cho HTX và chủ vườn, và trong response create/update/publish):

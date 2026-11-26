@@ -1,0 +1,20 @@
+using HQSCare.Application.Features.OutputContracts;
+using HQSCare.Domain.Enums;
+using Microsoft.EntityFrameworkCore;
+
+namespace HQSCare.Infrastructure.Persistence.Repositories;
+
+internal sealed class OutputContractCompletionReads(ApplicationDbContext db) : IOutputContractCompletionReads
+{
+    public async Task<OutputContractCompletionState> GetStateAsync(Guid contractId, CancellationToken ct)
+    {
+        // Same accepted definition as the fulfillment summary: inspected lots only (GBR-29).
+        var lots = db.DeliveryLots.AsNoTracking().Where(l => l.SupplyRequestItem!.ContractItem!.OutputContractId == contractId);
+        var accepted = await lots.Where(l => l.Status == DeliveryLotStatus.Inspected)
+            .GroupBy(l => l.SupplyRequestItem!.ContractItemId)
+            .Select(g => new { ItemId = g.Key, Total = g.Sum(l => l.AcceptedQuantity) ?? 0m })
+            .ToDictionaryAsync(x => x.ItemId, x => x.Total, ct);
+        var pending = await lots.AnyAsync(l => l.Status == DeliveryLotStatus.Delivered, ct);
+        return new OutputContractCompletionState(accepted, pending);
+    }
+}

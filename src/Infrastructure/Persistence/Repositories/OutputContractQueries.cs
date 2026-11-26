@@ -1,5 +1,7 @@
 using HQSCare.Application.Features.OutputContracts;
 using HQSCare.Application.Features.OutputContracts.DTOs;
+using HQSCare.Domain.Entities;
+using HQSCare.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace HQSCare.Infrastructure.Persistence.Repositories;
@@ -12,7 +14,11 @@ internal sealed class OutputContractQueries(ApplicationDbContext db) : IOutputCo
             {
                 Id = c.Id, ContractCode = c.ContractCode, BuyerName = c.BuyerName, SigningDate = c.SigningDate,
                 ExpiryDate = c.ExpiryDate, Status = c.Status, HandoverDate = c.HandoverDate,
-                FinalHandoverDocumentRef = c.FinalHandoverDocumentRef, Notes = c.Notes,
+                FinalHandoverDocumentRef = c.FinalHandoverDocumentRef, Notes = c.Notes, CompletedAt = c.CompletedAt,
+                PrimaryAttachmentId = c.PrimaryFinalAttachmentId,
+                FinalAttachmentIds = db.Set<Attachment>().Where(a => a.EntityType == "OutputContract" && a.EntityId == c.Id
+                        && a.DocumentKind == DocumentKind.FinalDeliveryReceipt)
+                    .OrderBy(a => a.UploadedAt).ThenBy(a => a.Id).Select(a => a.Id).ToList(),
                 RowVersion = Convert.ToBase64String(c.RowVersion),
                 Items = c.ContractItems.OrderBy(i => i.Id).Select(i => new OutputContractItemDto(i.Id, i.FruitTypeId,
                     i.VarietyId, i.UnitId, i.QualityCriteria, i.Grade, i.RequiredQuantity, i.AgreedUnitPrice,

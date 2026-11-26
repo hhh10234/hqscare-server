@@ -12,41 +12,47 @@ using Microsoft.Extensions.Configuration;
 
 namespace HQSCare.Infrastructure.Storage;
 
-internal sealed class CommercialContractUploadClaims(ApplicationDbContext db, ICurrentUser actor, IClientIpProvider ip,
-    TimeProvider clock, IConfiguration configuration) : ICommercialContractUploadClaims
+internal sealed class ContractUploadClaims(ApplicationDbContext db, ICurrentUser actor, IClientIpProvider ip,
+    TimeProvider clock, IConfiguration configuration) : IContractUploadClaims
 {
-    public async Task<Result> StageClaimsAsync(Guid contractId, IReadOnlyList<Guid> uploadIds,
-        IReadOnlyDictionary<string, string> rowVersions, CancellationToken ct)
+    public async Task<Result<IReadOnlyList<ClaimedContractUpload>>> StageClaimsAsync(Guid contractId, ContractDocumentPurpose purpose,
+        IReadOnlyList<Guid> uploadIds, IReadOnlyDictionary<string, string> rowVersions, CancellationToken ct)
     {
-        if (uploadIds.Count == 0) { return Result.Success(); }
-        if (!actor.IsInRole(Roles.CooperativeRepresentative)) { return Result.Failure(AttachmentErrors.UploadNotFound); }
+        if (uploadIds.Count == 0) { return Result.Success<IReadOnlyList<ClaimedContractUpload>>([]); }
+        if (!actor.IsInRole(Roles.CooperativeRepresentative)) { return Fail(AttachmentErrors.UploadNotFound); }
         var rows = await db.Set<StagedUpload>().Where(r => uploadIds.Contains(r.Id)).ToListAsync(ct);
         if (rows.Count != uploadIds.Count || rows.Any(r => r.UploadedBy != actor.Id))
-        { return Result.Failure(AttachmentErrors.UploadNotFound); }
+        { return Fail(AttachmentErrors.UploadNotFound); }
+        var final = purpose == ContractDocumentPurpose.FinalDeliveryReceipt;
+        var expected = final ? ContractUploadPurpose.FinalDeliveryReceipt : ContractUploadPurpose.Commercial;
         var options = configuration.GetSection("ContractStorage").Get<ContractStorageOptions>()
             ?? throw new InvalidOperationException("ContractStorage configuration is required.");
         options.Validate();
         var keys = rows.Select(r => r.BlobObjectKey).ToArray();
         if (await db.Set<Attachment>().AnyAsync(a => keys.Contains(a.FileUrl), ct))
-        { return Result.Failure(AttachmentErrors.UploadConflict); }
+        { return Fail(AttachmentErrors.UploadConflict); }
         var now = clock.GetUtcNow();
         foreach (var row in rows)
         {
-            if (row.Purpose != ContractUploadPurpose.Commercial) { return Result.Failure(AttachmentErrors.InvalidUploadPurpose); }
-            if (row.TargetContractId.HasValue && row.Status != StagedUploadStatus.Claimed) { return Result.Failure(AttachmentErrors.UploadNotFound); }
-            if (row.ExpiresAt <= now) { return Result.Failure(AttachmentErrors.UploadExpired); }
+            if (row.Purpose != expected) { return Fail(AttachmentErrors.InvalidUploadPurpose); }
+            // Commercial uploads are unbound; a final receipt staged for another contract does not exist for this one.
+            if (final ? row.TargetContractId != contractId : row.TargetContractId.HasValue && row.Status != StagedUploadStatus.Claimed)
+            { return Fail(AttachmentErrors.UploadNotFound); }
+            if (row.ExpiresAt <= now) { return Fail(AttachmentErrors.UploadExpired); }
             if (row.Status != StagedUploadStatus.Staged || row.AttachmentId.HasValue || row.ClaimedAt.HasValue ||
                 !rowVersions.TryGetValue(row.Id.ToString("D"), out var token) ||
                 !Convert.TryFromBase64String(token, new byte[8], out var count) || count != 8 ||
                 !row.RowVersion.SequenceEqual(Convert.FromBase64String(token)))
-            { return Result.Failure(AttachmentErrors.UploadConflict); }
+            { return Fail(AttachmentErrors.UploadConflict); }
             if (!StagedUploadRecoveryPolicy.OwnsKey(options.OwnedPrefix, row.BlobObjectKey) || string.IsNullOrWhiteSpace(row.BlobETag))
-            { return Result.Failure(AttachmentErrors.InvalidFileContent); }
+            { return Fail(AttachmentErrors.InvalidFileContent); }
         }
         // Only stage tracked mutations. The command UoW saves these rows, attachments, contract and audits atomically.
-        foreach (var row in rows)
+        var claimed = new List<ClaimedContractUpload>(rows.Count);
+        foreach (var row in rows.OrderBy(r => IndexOf(uploadIds, r.Id)))
         {
-            var attachment = Attachment.Create("OutputContract", contractId, FileType.Document, DocumentKind.ContractDocument,
+            var attachment = Attachment.Create("OutputContract", contractId, FileType.Document,
+                final ? DocumentKind.FinalDeliveryReceipt : DocumentKind.ContractDocument,
                 row.BlobObjectKey, row.OriginalFileName, row.ContentType, row.FileSize, actor.Id, ActorType.User, now);
             db.Set<Attachment>().Add(attachment);
             db.Entry(row).Property(r => r.RowVersion).OriginalValue = Convert.FromBase64String(rowVersions[row.Id.ToString("D")]);
@@ -58,7 +64,19 @@ internal sealed class CommercialContractUploadClaims(ApplicationDbContext db, IC
                 JsonSerializer.Serialize(new { Status = "Staged" }),
                 JsonSerializer.Serialize(new { Status = "Claimed", TargetContractId = contractId, AttachmentId = attachment.Id }),
                 null, actor.Id, ActorType.User, now, clientIp: ip.ClientIp));
+            claimed.Add(new ClaimedContractUpload(row.Id, attachment.Id));
         }
-        return Result.Success();
+        return Result.Success<IReadOnlyList<ClaimedContractUpload>>(claimed);
+    }
+
+    private static Result<IReadOnlyList<ClaimedContractUpload>> Fail(Error error) => Result.Failure<IReadOnlyList<ClaimedContractUpload>>(error);
+
+    private static int IndexOf(IReadOnlyList<Guid> ids, Guid id)
+    {
+        for (var i = 0; i < ids.Count; i++)
+        {
+            if (ids[i] == id) { return i; }
+        }
+        return ids.Count;
     }
 }

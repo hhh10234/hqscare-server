@@ -54,7 +54,7 @@ public static class DependencyInjection
         IConfiguration configuration,
         IHostEnvironment? environment = null)
     {
-        services.AddScoped<ICommercialContractUploadClaims, HQSCare.Infrastructure.Storage.CommercialContractUploadClaims>();
+        services.AddScoped<IContractUploadClaims, HQSCare.Infrastructure.Storage.ContractUploadClaims>();
         services.AddScoped<IStagedContractUploads, HQSCare.Infrastructure.Storage.StagedContractUploads>();
         services.AddScoped<IStagedContractUploadCleanup, HQSCare.Infrastructure.Storage.StagedContractUploadCleanup>();
         services.AddHostedService<HQSCare.Infrastructure.Storage.StagedUploadMaintenanceWorker>();
@@ -130,6 +130,8 @@ public static class DependencyInjection
         services.AddScoped<ISupplyRequestQueries, SupplyRequestQueries>();
         services.AddScoped<ISupplyRequestItemCatalog, SupplyRequestQueries>();
         services.AddScoped<IOutputContractQueries, OutputContractQueries>();
+        services.AddScoped<IOutputContractAttachmentQueries, OutputContractAttachmentQueries>();
+        services.AddScoped<IOutputContractCompletionReads, OutputContractCompletionReads>();
         services.AddScoped<IFe02NotificationDispatcher, Fe02NotificationDispatcher>();
         services.AddHostedService<Fe02NotificationWorker>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();

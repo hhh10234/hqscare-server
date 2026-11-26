@@ -46,6 +46,18 @@ internal sealed class OutputContractConfiguration : IEntityTypeConfiguration<Out
         builder.Property(x => x.Notes)
             .HasMaxLength(1000);
 
+        builder.Property(x => x.CompletedAt);
+
+        // Primary final handover document (UC-031); FinalHandoverDocumentRef keeps the same identifier as text.
+        builder.HasOne<Attachment>()
+            .WithMany()
+            .HasForeignKey(x => x.PrimaryFinalAttachmentId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // Only completion sets these columns; contracts completed before this column existed may keep them null.
+        builder.ToTable(t => t.HasCheckConstraint("CK_OutputContracts_CompletionMetadata",
+            "[Status] <> 1 OR ([CompletedAt] IS NULL AND [PrimaryFinalAttachmentId] IS NULL)"));
+
         builder.HasIndex(x => x.ContractCode)
             .IsUnique()
             .HasDatabaseName("UX_OutputContracts_ContractCode");

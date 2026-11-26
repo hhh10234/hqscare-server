@@ -1,5 +1,6 @@
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.Users.Commands.CreateOrchardOwner;
+using HQSCare.Application.Features.Users.Commands.RequestOrchardOwnerEmailChange;
 using HQSCare.Application.Features.Users.Commands.ResetOrchardOwnerAccess;
 using HQSCare.Application.Features.Users.Commands.ToggleOrchardOwnerStatus;
 using HQSCare.Application.Features.Users.Commands.UnlockOrchardOwner;
@@ -74,10 +75,26 @@ public sealed class UsersController : ApiControllerBase
             id,
             request.FullName,
             request.PhoneNumber,
-            request.Email,
             request.RowVersion ?? []);
 
         var result = await Sender.Send(command, cancellationToken);
+        return HandleResult(result);
+    }
+
+    [HttpPost("/api/orchard-owners/{id:guid}/email-change")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> RequestOrchardOwnerEmailChangeAsync(
+        [FromRoute] Guid id,
+        [FromBody] RequestOrchardOwnerEmailChangeRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await Sender.Send(new RequestOrchardOwnerEmailChangeCommand(
+            id, request.Email, request.Reason, request.RowVersion ?? []), cancellationToken);
         return HandleResult(result);
     }
 
@@ -104,12 +121,13 @@ public sealed class UsersController : ApiControllerBase
 
     [HttpPost("/api/orchard-owners/{id:guid}/reset-access")]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-    [ProducesResponseType(typeof(ResetOrchardOwnerAccessResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> ResetOrchardOwnerAccessAsync(
         [FromRoute] Guid id,
         [FromBody] ResetOrchardOwnerAccessRequest request,

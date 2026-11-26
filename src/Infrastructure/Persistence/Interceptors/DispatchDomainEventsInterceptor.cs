@@ -9,12 +9,38 @@ namespace HQSCare.Infrastructure.Persistence.Interceptors;
 internal sealed class DispatchDomainEventsInterceptor(IPublisher publisher) : SaveChangesInterceptor
 {
     private readonly List<IDomainEvent> _pendingEvents = [];
+    private bool _contractTransactionActive;
+
+    public void BeginContractTransaction()
+    {
+        if (_contractTransactionActive)
+        {
+            throw new InvalidOperationException("A contract transaction is already active in this scope.");
+        }
+        _pendingEvents.Clear();
+        _contractTransactionActive = true;
+    }
+
+    public Task CompleteContractTransactionAsync(CancellationToken ct = default)
+    {
+        _contractTransactionActive = false;
+        return DispatchPendingEventsAsync(ct);
+    }
+
+    public void DiscardContractTransaction()
+    {
+        _contractTransactionActive = false;
+        _pendingEvents.Clear();
+    }
 
     public override InterceptionResult<int> SavingChanges(
         DbContextEventData eventData,
         InterceptionResult<int> result)
     {
-        _pendingEvents.Clear();
+        if (!_contractTransactionActive)
+        {
+            _pendingEvents.Clear();
+        }
         CollectDomainEvents(eventData.Context);
         return base.SavingChanges(eventData, result);
     }
@@ -24,7 +50,10 @@ internal sealed class DispatchDomainEventsInterceptor(IPublisher publisher) : Sa
         InterceptionResult<int> result,
         CancellationToken cancellationToken = default)
     {
-        _pendingEvents.Clear();
+        if (!_contractTransactionActive)
+        {
+            _pendingEvents.Clear();
+        }
         CollectDomainEvents(eventData.Context);
         return base.SavingChangesAsync(eventData, result, cancellationToken);
     }
@@ -32,7 +61,10 @@ internal sealed class DispatchDomainEventsInterceptor(IPublisher publisher) : Sa
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "VSTHRD002:Avoid problematic synchronous waits", Justification = "Synchronous SaveChanges fallback in EF Core interceptor")]
     public override int SavedChanges(SaveChangesCompletedEventData eventData, int result)
     {
-        DispatchPendingEventsAsync(CancellationToken.None).GetAwaiter().GetResult();
+        if (!_contractTransactionActive)
+        {
+            DispatchPendingEventsAsync(CancellationToken.None).GetAwaiter().GetResult();
+        }
         return base.SavedChanges(eventData, result);
     }
 
@@ -41,7 +73,10 @@ internal sealed class DispatchDomainEventsInterceptor(IPublisher publisher) : Sa
         int result,
         CancellationToken cancellationToken = default)
     {
-        await DispatchPendingEventsAsync(cancellationToken);
+        if (!_contractTransactionActive)
+        {
+            await DispatchPendingEventsAsync(cancellationToken);
+        }
         return await base.SavedChangesAsync(eventData, result, cancellationToken);
     }
 

@@ -1,0 +1,68 @@
+using HQSCare.Application.Features.DeliveryLots.Commands.CreateDeliveryLot;
+using HQSCare.Application.Features.DeliveryLots.Commands.InspectDeliveryLot;
+using HQSCare.Application.Features.DeliveryLots.DTOs;
+using HQSCare.Application.Features.DeliveryLots.Queries.GetDeliveryLot;
+using HQSCare.Application.Features.DeliveryLots.Queries.GetDeliveryLots;
+using HQSCare.Application.Common.Models;
+using HQSCare.Domain.Enums;
+using HQSCare.Domain.Constants;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace HQSCare.Api.Controllers;
+
+[Authorize(Roles = Roles.OrchardOwner + "," + Roles.CooperativeRepresentative)]
+public sealed class DeliveryLotsController : ApiControllerBase
+{
+    [Authorize(Roles = Roles.OrchardOwner)]
+    [HttpPost("/api/orchards/{orchardId:guid}/delivery-lots")]
+    [ProducesResponseType<CreatedDeliveryLotDto>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> CreateAsync(Guid orchardId, CreateDeliveryLotBody body, CancellationToken ct)
+    {
+        var result = await Sender.Send(new CreateDeliveryLotCommand(orchardId, body.LotCode, body.SupplyRequestItemId,
+            body.CropSeasonId, body.ZoneId, body.HarvestRecordId, body.SupplementaryRequestId, body.DeliveryDate,
+            body.DeliveredQuantity, body.DeliveryInformation), ct);
+        return HandleCreatedResult(result, result.IsSuccess ? $"/api/delivery-lots/{result.Value.Id}" : null);
+    }
+
+    [Authorize(Roles = Roles.CooperativeRepresentative)]
+    [HttpPost("/api/delivery-lots/{id:guid}/inspect")]
+    [ProducesResponseType<InspectedDeliveryLotDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> InspectAsync(Guid id, InspectDeliveryLotBody body, CancellationToken ct) =>
+        HandleResult(await Sender.Send(new InspectDeliveryLotCommand(id, body.RowVersion, body.AcceptedQuantity,
+            body.RejectedQuantity, body.QualityResult, body.Grade, body.RejectionReason), ct));
+
+    [HttpGet("/api/delivery-lots")]
+    [ProducesResponseType<PaginatedList<DeliveryLotDetailDto>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> GetPagedAsync([FromQuery] DeliveryLotStatus? status, [FromQuery] Guid? itemId,
+        [FromQuery] Guid? orchardId, [FromQuery] int pageNumber = 1, [FromQuery] int pageSize = 20, CancellationToken ct = default) =>
+        HandleResult(await Sender.Send(new GetDeliveryLotsQuery(status, itemId, orchardId, pageNumber, pageSize), ct));
+
+    [HttpGet("/api/delivery-lots/{id:guid}")]
+    [ProducesResponseType<DeliveryLotDetailDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetByIdAsync(Guid id, CancellationToken ct) =>
+        HandleResult(await Sender.Send(new GetDeliveryLotQuery(id), ct));
+}
+
+public sealed record InspectDeliveryLotBody(byte[] RowVersion, decimal? AcceptedQuantity, decimal? RejectedQuantity,
+    string QualityResult, string? Grade, string? RejectionReason);
+
+public sealed record CreateDeliveryLotBody(string LotCode, Guid SupplyRequestItemId, Guid CropSeasonId, Guid ZoneId,
+    Guid? HarvestRecordId, Guid? SupplementaryRequestId, DateOnly? DeliveryDate, decimal? DeliveredQuantity, string DeliveryInformation);

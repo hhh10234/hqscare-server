@@ -175,6 +175,15 @@ hai attribute này đổi cả runtime. Đặt cả hai lên controller gốc th
 đổi sang `application/json`, request `text/json` bị 415, mà tài liệu vẫn còn `application/*+json` và lỗi vẫn khai
 `application/json`.
 
+### Ngoại lệ media FE-02 có phạm vi — duyệt 2026-11-15
+
+Nguồn quyền: G0 của plan `2026-11-14-fe02-contract-fulfillment-implementation`, người dùng “duyệt quyết định cho cả 2 bước”; thiết kế D04/D13. Chỉ các cặp method/route sau khác bảng JSON mặc định:
+
+- `POST /api/contract-document-uploads`: request `multipart/form-data` với một file và metadata bị giới hạn; success201 receipt JSON + Location.
+- `GET /api/output-contracts/{id}/attachments/{attachmentId}/content`: success200 `application/octet-stream`, schema binary; attachment disposition, nosniff, private/no-store. Không public Blob redirect.
+
+Mọi lỗi trước stream vẫn `application/problem+json`, errorCode/traceId; lỗi sau response headers không thể gửi ProblemDetails mới, phải kết thúc stream và log safe TraceId. Không mở exception theo cả controller/prefix/media wildcard. Transformer và contract validator phải xét chính xác method/route; các JSON endpoints cũ vẫn theo bảng trên. Multipart runtime binding chỉ trên upload action, không gắn Produces/Consumes chung controller làm đổi media lỗi hoặc JSON runtime cũ. Guards phải có cả positive exact-route và negative route/method-neighbor tests. Size/error/proxy limits theo SPEC API FE02 amendment v0.3; không đổi CONSTITUTION hay endpoint cũ.
+
 ## 🔴 Quy trình bắt buộc khi đổi hợp đồng
 
 Bất kỳ thay đổi nào ở các mục sau đều là **breaking change**:

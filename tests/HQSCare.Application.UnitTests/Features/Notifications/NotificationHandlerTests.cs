@@ -164,6 +164,12 @@ public class NotificationHandlerTests
             return Task.FromResult(Notifications.FirstOrDefault(n => n.Id == id));
         }
 
+        public Task AddRangeAsync(IReadOnlyList<Notification> notifications, CancellationToken ct)
+        {
+            Notifications.AddRange(notifications);
+            return Task.CompletedTask;
+        }
+
         public Task AddAsync(Notification notification, CancellationToken cancellationToken = default)
         {
             Notifications.Add(notification);

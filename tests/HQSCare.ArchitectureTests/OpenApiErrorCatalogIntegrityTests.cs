@@ -23,7 +23,8 @@ public class OpenApiErrorCatalogIntegrityTests
     {
         var fullCatalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
         var catalog = fullCatalog.Values
-            .Where(entry => !IsReviewedG6Code(entry.Code, entry.Layer)).ToList();
+            .Where(entry => !IsReviewedG6Code(entry.Code, entry.Layer))
+            .Where(entry => !IsStagingCode(entry.Code, entry.Layer)).ToList();
 
         var domainCount = catalog.Count(c => c.Layer == "Domain");
         var appCount = catalog.Count(c => c.Layer == "Application");
@@ -31,18 +32,159 @@ public class OpenApiErrorCatalogIntegrityTests
 
         Assert.Multiple(() =>
         {
-            // The merged contract is the union of develop UC-067..077 and QuocAnh FE-01.
-            // FE-01 adds 7 Domain and 90 Application identities to develop; shared catalog codes count once.
-            // Only the four explicitly reviewed Domain G6 identities are excluded from historical counts.
-            // UC-078 adds 2 Domain codes (HarvestGrade.AlreadyRetired, HarvestGrade.LimitExceeded) and 11 HarvestGrade validation codes.
-            // UC-079 adds 2 Domain codes (HarvestRecord.HarvestDateBeforeSeasonStart, HarvestRecord.MeasurementUnitInactive) and 14 HarvestRecord validation codes.
-            // develop (UC007-009 verified email/SMTP, UC008 reason) adds 9 Domain and 3 Application codes.
-            Assert.That(fullCatalog, Has.Count.EqualTo(881), "Error catalog must contain exactly 881 unique codes.");
-            Assert.That(catalog, Has.Count.EqualTo(877), "Non-G6 error catalog must contain exactly 877 unique codes.");
-            Assert.That(domainCount, Is.EqualTo(384), "Non-G6 Domain layer must declare exactly 384 error codes.");
-            Assert.That(appCount, Is.EqualTo(483), "Application layer must declare exactly 483 validation codes.");
+            // Union of develop (840 codes incl. G6), FE-02 (+54 non-staging, +7 reviewed staging codes) and UC007-009 (+12 codes).
+            // G6 and staging identities are pinned by their own exact-set tests below; shared codes count once.
+            // FE-06 adds UC-078 (2 Domain + 11 HarvestGrade validation codes) and UC-079 (2 Domain + 14 HarvestRecord validation codes).
+            Assert.That(fullCatalog, Has.Count.EqualTo(953), "Error catalog must contain exactly 953 unique codes.");
+            Assert.That(catalog, Has.Count.EqualTo(942), "Non-G6, non-staging error catalog must contain exactly 942 unique codes.");
+            Assert.That(domainCount, Is.EqualTo(402), "Non-G6, non-staging Domain layer must declare exactly 402 error codes.");
+            Assert.That(appCount, Is.EqualTo(530), "Application layer must declare exactly 530 validation codes.");
             Assert.That(apiCount, Is.EqualTo(10), "Api layer must declare exactly 10 error codes.");
         });
+    }
+
+    private static bool IsStagingCode(string code, string layer) =>
+        layer == "Domain" && code is "Attachment.UploadNotFound" or "Attachment.InvalidUploadPurpose" or "Attachment.UploadExpired"
+            or "Attachment.UploadConflict" or "Attachment.InvalidFileContent" or "Attachment.UnsupportedFileType"
+        || layer == "Api" && code == "Storage.PayloadTooLarge";
+
+    [Test]
+    public void ErrorCatalog_Staging_MatchesApprovedIdentitiesAndMetadata()
+    {
+        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
+        (string Code, string Layer, int Status)[] expected =
+        [
+            ("Attachment.UploadNotFound", "Domain", 404), ("Attachment.InvalidUploadPurpose", "Domain", 400),
+            ("Attachment.UploadExpired", "Domain", 400), ("Attachment.UploadConflict", "Domain", 409),
+            ("Attachment.InvalidFileContent", "Domain", 400), ("Attachment.UnsupportedFileType", "Domain", 400),
+            ("Storage.PayloadTooLarge", "Api", 413)
+        ];
+        Assert.That(catalog.Values.Where(e => IsStagingCode(e.Code, e.Layer)).Select(e => e.Code),
+            Is.EquivalentTo(expected.Select(e => e.Code)));
+        foreach (var (code, layer, status) in expected)
+        {
+            var entry = catalog[code];
+            Assert.Multiple(() =>
+            {
+                Assert.That(entry.Layer, Is.EqualTo(layer));
+                Assert.That(entry.DefaultHttpStatus, Is.EqualTo(status));
+                Assert.That(entry.DefaultLocation, Is.EqualTo("errorCode"));
+                Assert.That(entry.Description, Is.Not.Empty);
+                Assert.That(entry.Conditions, Is.Not.Empty);
+                Assert.That(entry.Distinctions, Is.Not.Empty);
+            });
+        }
+    }
+
+    [Test]
+    public void ErrorCatalog_DeliveryInformation_MatchesExactIdentitiesAndMetadata()
+    {
+        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
+        string[] expected = ["DeliveryLot.DeliveryInformationRequired", "DeliveryLot.DeliveryInformationTooLong"];
+        var actual = catalog.Values.Where(x => x.Code.StartsWith("DeliveryLot.DeliveryInformation", StringComparison.Ordinal));
+        Assert.That(actual.Select(x => x.Code), Is.EquivalentTo(expected));
+        foreach (var code in expected)
+        {
+            var entry = catalog[code];
+            Assert.Multiple(() =>
+            {
+                Assert.That(entry.Layer, Is.EqualTo("Domain"));
+                Assert.That(entry.DefaultHttpStatus, Is.EqualTo(400));
+                Assert.That(entry.DefaultLocation, Is.EqualTo("errorCode"));
+                Assert.That(entry.Description, Is.Not.Empty);
+                Assert.That(entry.Conditions, Is.Not.Empty);
+                Assert.That(entry.Distinctions, Is.Not.Empty);
+            });
+        }
+    }
+
+    [Test]
+    public void ErrorCatalog_SupplementaryResponseInformation_MatchesExactIdentitiesAndMetadata()
+    {
+        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
+        string[] expectedCodes =
+        [
+            "SupplementaryRequest.NotFound", "SupplementaryRequest.ShortageConditionNotMet",
+            "SupplementaryRequest.AdditionalQuantityMustBePositive", "SupplementaryRequest.ResponseInformationRequired",
+            "SupplementaryRequest.ResponseInformationTooLong", "SupplementaryRequest.QuantityExceedsRemaining",
+            "SupplementaryRequest.Field.Required", "SupplementaryRequest.Field.InvalidValue"
+        ];
+        Assert.That(catalog.Values.Where(entry => entry.Code.StartsWith("SupplementaryRequest.", StringComparison.Ordinal))
+            .Select(entry => entry.Code), Is.EquivalentTo(expectedCodes));
+        Error[] errors = [SupplementaryRequestErrors.ResponseInformationRequired, SupplementaryRequestErrors.ResponseInformationTooLong];
+        foreach (var error in errors)
+        {
+            var entry = catalog[error.Code];
+            Assert.Multiple(() =>
+            {
+                Assert.That(error.Type, Is.EqualTo(ErrorType.Validation));
+                Assert.That(entry.Layer, Is.EqualTo("Domain"));
+                Assert.That(entry.DefaultHttpStatus, Is.EqualTo(400));
+                Assert.That(entry.DefaultLocation, Is.EqualTo("errorCode"));
+                Assert.That(entry.Description, Is.EqualTo(error.Description));
+                Assert.That(entry.Conditions, Is.Not.Empty);
+                Assert.That(entry.Distinctions, Is.Not.Empty);
+            });
+        }
+    }
+
+    [Test]
+    public void ErrorCatalog_Fe02CompletionCodes_MatchApprovedIdentitiesAndMetadata()
+    {
+        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
+        (string Code, Error Error)[] expected =
+        [
+            ("OutputContract.FinalHandoverDocumentRequired", OutputContractErrors.FinalHandoverDocumentRequired),
+            ("OutputContract.BuyerDeliveryExceedsAcceptedQuantity", OutputContractErrors.BuyerDeliveryExceedsAcceptedQuantity)
+        ];
+        string[] expectedContractCodes =
+        [
+            "OutputContract.CodeAlreadyExists", "OutputContract.NotFound", "OutputContract.ExpiryDatePrecedesSigning",
+            "OutputContract.ContractAlreadyCompleted", "OutputContract.ContractCompletionConditionsNotMet",
+            "OutputContract.FinalHandoverDocumentRequired", "OutputContract.BuyerDeliveryExceedsAcceptedQuantity"
+        ];
+        var actualContractCodes = catalog.Values
+            .Where(entry => entry.Layer == "Domain" && entry.Code.StartsWith("OutputContract.", StringComparison.Ordinal))
+            .Select(entry => entry.Code);
+        Assert.That(actualContractCodes, Is.EquivalentTo(expectedContractCodes));
+        foreach (var item in expected)
+        {
+            var entry = catalog[item.Code];
+            Assert.Multiple(() =>
+            {
+                Assert.That(item.Error.Code, Is.EqualTo(item.Code));
+                Assert.That(item.Error.Type, Is.EqualTo(ErrorType.Validation));
+                Assert.That(entry.Layer, Is.EqualTo("Domain"));
+                Assert.That(entry.DefaultHttpStatus, Is.EqualTo(400));
+                Assert.That(entry.DefaultLocation, Is.EqualTo("errorCode"));
+                Assert.That(entry.Description, Is.EqualTo(item.Error.Description).And.Not.Empty);
+                Assert.That(entry.Conditions, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Distinctions, Is.Not.Null.And.Not.Empty);
+            });
+        }
+    }
+
+    [Test]
+    public void ErrorCatalog_FulfillmentValidation_MatchesExactApprovedCodes()
+    {
+        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
+        string[] codes = ["OutputContract.Id.Required", "ContractItem.Id.Required", "Attachment.Id.Required"];
+        var actualCodes = typeof(FulfillmentValidationCodes).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
+            .Where(field => field.IsLiteral).Select(field => field.GetRawConstantValue() as string);
+        Assert.That(actualCodes, Is.EquivalentTo(codes));
+        foreach (var code in codes)
+        {
+            var entry = catalog[code];
+            Assert.Multiple(() =>
+            {
+                Assert.That(entry.Layer, Is.EqualTo("Application"));
+                Assert.That(entry.DefaultHttpStatus, Is.EqualTo(400));
+                Assert.That(entry.DefaultLocation, Is.EqualTo("validationErrorItem"));
+                Assert.That(entry.Description, Is.Not.Empty);
+                Assert.That(entry.Conditions, Is.Not.Empty);
+                Assert.That(entry.Distinctions, Is.Not.Empty);
+            });
+        }
     }
 
     private static bool IsReviewedG6Code(string code, string layer)

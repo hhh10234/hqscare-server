@@ -22,6 +22,7 @@ public sealed class DeliveryLot : BaseAuditableEntity
         DateOnly deliveryDate,
         decimal deliveredQuantity,
         DateTimeOffset deliveredAt,
+        string deliveryInformation,
         DeliveryLotStatus status,
         decimal? acceptedQuantity,
         decimal? rejectedQuantity,
@@ -42,6 +43,7 @@ public sealed class DeliveryLot : BaseAuditableEntity
         DeliveryDate = deliveryDate;
         DeliveredQuantity = deliveredQuantity;
         DeliveredAt = deliveredAt;
+        DeliveryInformation = deliveryInformation;
         Status = status;
         AcceptedQuantity = acceptedQuantity;
         RejectedQuantity = rejectedQuantity;
@@ -51,6 +53,8 @@ public sealed class DeliveryLot : BaseAuditableEntity
         InspectedAt = inspectedAt;
         InspectedBy = inspectedBy;
     }
+
+    public byte[] RowVersion { get; private set; } = [];
 
     public string LotCode { get; private set; } = string.Empty;
 
@@ -71,6 +75,8 @@ public sealed class DeliveryLot : BaseAuditableEntity
     public decimal DeliveredQuantity { get; private set; }
 
     public DateTimeOffset DeliveredAt { get; private set; }
+
+    public string DeliveryInformation { get; private set; } = string.Empty;
 
     public DeliveryLotStatus Status { get; private set; }
 
@@ -114,6 +120,7 @@ public sealed class DeliveryLot : BaseAuditableEntity
         OutputContract outputContract,
         SupplyRequestItem supplyRequestItem,
         ContractItem contractItem,
+        string deliveryInformation,
         ContractAllocation? contractAllocation = null,
         Guid? supplementaryRequestId = null,
         SupplementaryRequest? supplementaryRequest = null,
@@ -122,6 +129,16 @@ public sealed class DeliveryLot : BaseAuditableEntity
         Guid? id = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(lotCode);
+
+        if (string.IsNullOrWhiteSpace(deliveryInformation))
+        {
+            return Result.Failure<DeliveryLot>(DeliveryLotErrors.DeliveryInformationRequired);
+        }
+
+        if (deliveryInformation.Length > 1000)
+        {
+            return Result.Failure<DeliveryLot>(DeliveryLotErrors.DeliveryInformationTooLong);
+        }
 
         const decimal MaxDecimal184 = 99_999_999_999_999.9999m;
 
@@ -220,6 +237,7 @@ public sealed class DeliveryLot : BaseAuditableEntity
             deliveryDate,
             deliveredQuantity,
             deliveredAt,
+            deliveryInformation.Trim(),
             DeliveryLotStatus.Delivered,
             null,
             null,

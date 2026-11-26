@@ -1,0 +1,27 @@
+using HQSCare.Application.Features.SupplementaryRequests;
+using HQSCare.Domain.Entities;
+using HQSCare.Domain.Enums;
+using HQSCare.Domain.Repositories;
+using Microsoft.EntityFrameworkCore;
+
+namespace HQSCare.Infrastructure.Persistence.Repositories;
+
+internal sealed class SupplementaryRequestContext(ApplicationDbContext db) : ISupplementaryRequestContext, ISupplementaryRequestRepository
+{
+    public async Task<SupplementaryItemContext?> LoadAsync(Guid contractId, Guid itemId, IReadOnlyList<Guid> orchardIds, CancellationToken ct)
+    {
+        var item = await db.ContractItems.Include(i => i.OutputContract).SingleOrDefaultAsync(i => i.Id == itemId && i.OutputContractId == contractId, ct);
+        if (item?.OutputContract is null) { return null; }
+        var owners = await db.MemberOrchards.AsNoTracking().Where(o => orchardIds.Contains(o.Id) && o.Status == OrchardStatus.Active && o.OwnerId != null)
+            .ToDictionaryAsync(o => o.Id, o => o.OwnerId!.Value, ct);
+        var accepted = await db.DeliveryLots.Where(l => l.SupplyRequestItem!.ContractItemId == itemId && l.Status == DeliveryLotStatus.Inspected)
+            .SumAsync(l => l.AcceptedQuantity, ct) ?? 0m;
+        var reservations = await db.SupplementaryRequests.AsNoTracking().Where(s => s.ContractItemId == itemId)
+            .Select(s => new SupplementaryReservationData(s.AdditionalQuantity,
+                db.DeliveryLots.Where(l => l.SupplementaryRequestId == s.Id).Sum(l => (decimal?)l.DeliveredQuantity) ?? 0m,
+                db.DeliveryLots.Where(l => l.SupplementaryRequestId == s.Id && l.Status == DeliveryLotStatus.Delivered).Sum(l => (decimal?)l.DeliveredQuantity) ?? 0m,
+                s.DeliveryDeadline)).ToListAsync(ct);
+        return new SupplementaryItemContext(item, item.OutputContract, accepted, reservations, owners);
+    }
+    public Task AddRangeAsync(IReadOnlyList<SupplementaryRequest> requests, CancellationToken ct) => db.SupplementaryRequests.AddRangeAsync(requests, ct);
+}

@@ -1,0 +1,18 @@
+namespace HQSCare.Infrastructure.Persistence.Models;
+
+internal enum Fe02NotificationEventKind { SupplyRequestPublished, DeliveryRecorded }
+internal enum Fe02NotificationJobStatus { Pending, Processing, Completed }
+
+internal sealed class Fe02NotificationJob
+{
+    public Guid EventId { get; set; }
+    public Fe02NotificationEventKind EventKind { get; set; }
+    public Guid TargetId { get; set; }
+    public Guid OriginalActorId { get; set; }
+    public DateTimeOffset OccurredAt { get; set; }
+    public Fe02NotificationJobStatus Status { get; set; }
+    public Guid? LeaseOwner { get; set; }
+    public long LeaseGeneration { get; set; }
+    public DateTimeOffset? LeaseExpiresAt { get; set; }
+    public byte[] RowVersion { get; set; } = [];
+}

@@ -580,7 +580,7 @@ public sealed class StagedUploadConsistencyTests
     public async Task Cleanup_CanceledDelete_ReusesSamePhysicalPoolSessionWithoutLock()
     {
         var storage = new ControlledStorage();
-        var pool = new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(CustomWebApplicationFactory.DefaultIntegrationConnectionString)
+        var pool = new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(CustomWebApplicationFactory.GetIntegrationConnectionString())
         { ApplicationName = "T03Pool-" + Guid.NewGuid().ToString("N"), MaxPoolSize = 1 };
         await using var factory = new StorageFactory(storage, isolatedConnection: pool.ConnectionString);
         var id = await CreateInterruptedUploadAsync(factory, storage);

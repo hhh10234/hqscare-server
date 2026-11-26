@@ -37,6 +37,12 @@ Cấm dùng cho tên người, địa chỉ, mô tả, ghi chú — bất kỳ t
   `ISoftDeletable` ở trạng thái `Deleted` (tức bị gọi `Remove`), không tự đổi thành xoá mềm, vì đổi ngầm sẽ bỏ qua
   các bất biến đó
 
+### Ngoại lệ hẹp OutputCommitment — FE-02, duyệt 2026-11-15
+
+G0 plan `2026-11-14-fe02-contract-fulfillment-implementation` được người dùng duyệt bằng “duyệt quyết định cho cả 2 bước”, ghi đúng D01 đã chọn: **chỉ OutputCommitment** dùng `DeletedAt` nullable datetimeoffset UTC, không thêm IsDeleted hoặc implement ISoftDeletable chỉ để khớp rule chung. Withdraw qua method Domain giữ quantity dương và record/history; POST nộp lại tạo ID mới, không reactivate. Index `UX_OutputCommitments_ActivePair` unique `(MemberOrchardId, SupplyRequestItemId)` filter `[DeletedAt] IS NULL`, tạo bằng migration mới.
+
+Không global query filter che history: active collections/totals lọc DeletedAt==null tường minh tại query; scoped GET đúng ID cũ vẫn đọc được detail withdrawn, kiểm quyền không khác record active. Không Remove/hard-delete commitment, không dùng quantity0 để rút; cần guard/test không cho tracked Deleted commit qua UoW. Ngoại lệ không đổi User/ISoftDeletable interceptor hay mở soft-delete toàn repo. Dùng amendment FE02 v0.3 cho response token/withdrawn contract.
+
 ## Xung đột đồng thời (optimistic concurrency)
 
 Không có cơ chế này thì hai người cùng sửa một bản ghi → người lưu sau **âm thầm ghi đè**

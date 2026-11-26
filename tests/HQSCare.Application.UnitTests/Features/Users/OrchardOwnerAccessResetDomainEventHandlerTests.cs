@@ -22,9 +22,9 @@ public class OrchardOwnerAccessResetDomainEventHandlerTests
             attempts.LockedUsernames.Add("owner");
         }
 
-        var handler = new OrchardOwnerAccessResetDomainEventHandler(attempts);
+        var handler = new OrchardOwnerAccessResetDomainEventHandler(attempts, new RecordingAccessResetTokens());
         var notification = new DomainEventNotification<OrchardOwnerAccessResetDomainEvent>(
-            new OrchardOwnerAccessResetDomainEvent("owner", new DateTimeOffset(2026, 11, 8, 0, 0, 0, TimeSpan.Zero)));
+            new OrchardOwnerAccessResetDomainEvent(Guid.NewGuid(), "owner", null, new DateTimeOffset(2026, 11, 8, 0, 0, 0, TimeSpan.Zero)));
 
         await handler.Handle(notification, CancellationToken.None);
 
@@ -42,9 +42,9 @@ public class OrchardOwnerAccessResetDomainEventHandlerTests
     {
         var attempts = new FakeLoginAttemptService();
         attempts.LockedUsernames.Add("owner");
-        var handler = new OrchardOwnerAccessResetDomainEventHandler(attempts);
+        var handler = new OrchardOwnerAccessResetDomainEventHandler(attempts, new RecordingAccessResetTokens());
         var notification = new DomainEventNotification<OrchardOwnerAccessResetDomainEvent>(
-            new OrchardOwnerAccessResetDomainEvent("owner", new DateTimeOffset(2026, 11, 8, 0, 0, 0, TimeSpan.Zero)));
+            new OrchardOwnerAccessResetDomainEvent(Guid.NewGuid(), "owner", null, new DateTimeOffset(2026, 11, 8, 0, 0, 0, TimeSpan.Zero)));
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
 
@@ -52,4 +52,27 @@ public class OrchardOwnerAccessResetDomainEventHandlerTests
             Throws.InstanceOf<OperationCanceledException>());
         Assert.That(attempts.LockedUsernames, Does.Contain("owner"));
     }
+
+    [Test]
+    public async Task Handle_WhenResetIssuedLink_ActivatesItOnlyAfterUnlocking()
+    {
+        var attempts = new FakeLoginAttemptService();
+        attempts.LockedUsernames.Add("owner");
+        var tokens = new RecordingAccessResetTokens();
+        var userId = Guid.NewGuid();
+        await tokens.IssueAsync(userId, "hash", "binding");
+        var handler = new OrchardOwnerAccessResetDomainEventHandler(attempts, tokens);
+
+        await handler.Handle(new DomainEventNotification<OrchardOwnerAccessResetDomainEvent>(
+            new OrchardOwnerAccessResetDomainEvent(userId, "owner", "hash", new DateTimeOffset(2026, 11, 26, 0, 0, 0, TimeSpan.Zero))), CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(attempts.LockedUsernames, Does.Not.Contain("owner"));
+            Assert.That(tokens.Challenges[userId].Active, Is.True);
+            Assert.That(tokens.Calls, Is.EqualTo(_issueThenActivate));
+        });
+    }
+
+    private static readonly string[] _issueThenActivate = ["issue", "activate"];
 }

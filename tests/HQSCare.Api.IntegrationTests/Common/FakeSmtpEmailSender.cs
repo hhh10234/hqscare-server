@@ -28,6 +28,13 @@ public sealed class FakeSmtpEmailSender : ISmtpEmailSender
     public Task SendRecoveryEmailChangeEmailAsync(string toEmail, string code, CancellationToken ct = default)
         => SendPasswordResetEmailAsync(toEmail, code, ct);
 
+    public Task SendEmailVerificationEmailAsync(string toEmail, string code, CancellationToken ct = default)
+        => SendPasswordResetEmailAsync(toEmail, code, ct);
+
+    // The link is recorded in the Code slot so tests can read it like the code-based mails.
+    public Task SendAccessResetLinkEmailAsync(string toEmail, string link, CancellationToken ct = default)
+        => SendPasswordResetEmailAsync(toEmail, link, ct);
+
     public async Task SendPasswordResetEmailAsync(string toEmail, string code, CancellationToken ct = default)
     {
         if (BeforeSendHook is not null)

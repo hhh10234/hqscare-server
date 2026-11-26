@@ -11,4 +11,5 @@ public record Error(string Code, string Description, ErrorType Type)
     public static Error Forbidden(string code, string desc) => new(code, desc, ErrorType.Forbidden);
     public static Error Failure(string code, string desc) => new(code, desc, ErrorType.Failure);
     public static Error Unauthorized(string code, string desc) => new(code, desc, ErrorType.Unauthorized);
+    public static Error Unavailable(string code, string desc) => new(code, desc, ErrorType.Unavailable);
 }

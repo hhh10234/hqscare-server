@@ -1,0 +1,49 @@
+using HQSCare.Application.Common.Interfaces;
+using HQSCare.Domain.Common;
+using HQSCare.Domain.Entities;
+using HQSCare.Domain.Enums;
+using HQSCare.Domain.Errors;
+using HQSCare.Domain.Repositories;
+
+namespace HQSCare.Application.Features.Commitments;
+
+internal sealed class CommitmentMutationGuard(ICommitmentMutationContext context, IOutputCommitmentRepository commitments,
+    IOutputContractRepository contracts, ICurrentUser actor)
+{
+    public async Task<Result<OutputCommitment>> LoadAsync(Guid orchardId, Guid id, byte[] token, CancellationToken ct)
+    {
+        var itemId = await context.ResolveSupplyItemAsync(orchardId, id, actor.Id, ct);
+        if (itemId is null)
+        {
+            return Result.Failure<OutputCommitment>(OutputCommitmentErrors.NotFound(id));
+        }
+        var parent = await context.ResolveContractAsync(orchardId, [itemId.Value], actor.Id, ct);
+        if (parent.IsFailure)
+        {
+            return Result.Failure<OutputCommitment>(parent.Error);
+        }
+        if (context.LockedContractId != parent.Value)
+        {
+            return Result.Failure<OutputCommitment>(CommonErrors.ConcurrencyConflict);
+        }
+        var contract = await contracts.GetByIdAsync(parent.Value, ct);
+        if (contract is null)
+        {
+            return Result.Failure<OutputCommitment>(OutputCommitmentErrors.NotFound(id));
+        }
+        if (contract.Status != OutputContractStatus.Open)
+        {
+            return Result.Failure<OutputCommitment>(OutputContractErrors.ContractAlreadyCompleted);
+        }
+        var commitment = await commitments.GetByIdAsync(orchardId, id, ct);
+        if (commitment is null)
+        {
+            return Result.Failure<OutputCommitment>(OutputCommitmentErrors.NotFound(id));
+        }
+        if (!commitment.RowVersion.SequenceEqual(token))
+        {
+            return Result.Failure<OutputCommitment>(CommonErrors.ConcurrencyConflict);
+        }
+        return Result.Success(commitment);
+    }
+}

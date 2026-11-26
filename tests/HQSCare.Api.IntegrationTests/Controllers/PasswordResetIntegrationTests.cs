@@ -1040,10 +1040,11 @@ public class PasswordResetIntegrationTests
             // Assert: Query Redis for keys matching raw email parts
             using var scope = _factory.Services.CreateScope();
             var multiplexer = scope.ServiceProvider.GetRequiredService<IConnectionMultiplexer>();
-            var server = multiplexer.GetServer("localhost", 6379);
+            var server = multiplexer.GetServer(multiplexer.GetEndPoints().Single());
+            var redisOptions = scope.ServiceProvider.GetRequiredService<IOptions<RedisOptions>>().Value;
 
             var allKeys = new List<string>();
-            await foreach (var key in server.KeysAsync(pattern: "*pwdreset:*"))
+            await foreach (var key in server.KeysAsync(pattern: $"{redisOptions.KeyPrefix}:pwdreset:*"))
             {
                 allKeys.Add((string)key!);
             }

@@ -1,0 +1,49 @@
+using HQSCare.Domain.Common;
+
+namespace HQSCare.Application.Common.Validation;
+
+public static class OutputContractValidationCodes
+{
+    [ValidationCodeMetadata(Description = "Contract code is required.", Conditions = "Code is blank.", Distinctions = "Required contract identity.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string ContractCodeRequired = "OutputContract.ContractCode.Required";
+    [ValidationCodeMetadata(Description = "Contract code must not exceed 50 characters.", Conditions = "Code exceeds 50 characters.", Distinctions = "SQL storage boundary.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string ContractCodeTooLong = "OutputContract.ContractCode.TooLong";
+    [ValidationCodeMetadata(Description = "Buyer name is required.", Conditions = "Buyer is blank.", Distinctions = "Commercial contract information.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string BuyerNameRequired = "OutputContract.BuyerName.Required";
+    [ValidationCodeMetadata(Description = "Buyer name must not exceed 200 characters.", Conditions = "Buyer exceeds 200 characters.", Distinctions = "SQL storage boundary.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string BuyerNameTooLong = "OutputContract.BuyerName.TooLong";
+    [ValidationCodeMetadata(Description = "Signing date is required.", Conditions = "Signing date is omitted or null.", Distinctions = "Calendar date, not audit timestamp.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string SigningDateRequired = "OutputContract.SigningDate.Required";
+    [ValidationCodeMetadata(Description = "Expiry date is required.", Conditions = "Expiry date is omitted or null.", Distinctions = "Calendar date, not audit timestamp.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string ExpiryDateRequired = "OutputContract.ExpiryDate.Required";
+    [ValidationCodeMetadata(Description = "Expiry date must not precede signing date.", Conditions = "Expiry is earlier than signing.", Distinctions = "Same day permitted.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string ExpiryDatePrecedesSigning = "OutputContract.ExpiryDate.PrecedesSigning";
+    [ValidationCodeMetadata(Description = "At least one contract item is required.", Conditions = "Items are null or empty.", Distinctions = "Create requires item rows.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string ItemsRequired = "OutputContract.Items.Required";
+    [ValidationCodeMetadata(Description = "Notes must not exceed 1000 characters.", Conditions = "Notes exceed 1000 characters.", Distinctions = "Optional field storage boundary.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string NotesTooLong = "OutputContract.Notes.TooLong";
+    [ValidationCodeMetadata(Description = "Item field is required.", Conditions = "A required item identifier, criteria, quantity, price or date is missing.", Distinctions = "Required item data; zero price is permitted.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string ItemsRequiredField = "OutputContract.Items.RequiredField";
+    [ValidationCodeMetadata(Description = "Item value is outside its valid bounds.", Conditions = "Quantity, price, criteria or grade exceeds its SQL range or length.", Distinctions = "No rounding or truncation.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string ItemsInvalidValue = "OutputContract.Items.InvalidValue";
+    [ValidationCodeMetadata(Description = "Delivery deadline must not be in the past.", Conditions = "Item deadline precedes the current Vietnam business date.", Distinctions = "Deadline today is allowed.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string DeliveryDeadlineInPast = "OutputContract.DeliveryDeadline.InPast";
+    [ValidationCodeMetadata(Description = "Upload row versions must match the upload identifier set.", Conditions = "Upload token keys are missing, extra, duplicated or malformed.", Distinctions = "Empty uploads require an empty token map.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string UploadRowVersionsInvalidValue = "OutputContract.UploadRowVersions.InvalidValue";
+    [ValidationCodeMetadata(Description = "Contract row version is required.", Conditions = "Row version is missing or empty.", Distinctions = "A stale but present version is a 409 conflict.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string RowVersionRequired = "OutputContract.RowVersion.Required";
+    [ValidationCodeMetadata(Description = "Handover date is required.", Conditions = "Handover date is missing.", Distinctions = "Completion records exactly one final handover.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string HandoverDateRequired = "OutputContract.HandoverDate.Required";
+    [ValidationCodeMetadata(Description = "Handover date must not be in the future.", Conditions = "Handover date is after the current Vietnam business date.", Distinctions = "Today is allowed; a date before signing is not blocked.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string HandoverDateInFuture = "OutputContract.HandoverDate.InFuture";
+    [ValidationCodeMetadata(Description = "Buyer deliveries are required.", Conditions = "The buyer delivery list is missing or empty.", Distinctions = "Coverage of every contract item is checked by the domain.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string BuyerDeliveriesRequired = "OutputContract.BuyerDeliveries.Required";
+    [ValidationCodeMetadata(Description = "Buyer delivery lines are invalid.", Conditions = "A line has an empty or duplicate item, or a missing, negative, out-of-range or over-precise quantity.", Distinctions = "Quantity above accepted is a domain error.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string BuyerDeliveriesInvalidValue = "OutputContract.BuyerDeliveries.InvalidValue";
+    [ValidationCodeMetadata(Description = "At least one final delivery receipt upload is required.", Conditions = "The final upload list is missing or empty.", Distinctions = "Pinned by amendment v0.3; the domain still requires a final reference.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string FinalUploadIdsRequired = "OutputContract.FinalUploadIds.Required";
+    [ValidationCodeMetadata(Description = "Final upload identifiers are invalid.", Conditions = "An identifier is empty or duplicated.", Distinctions = "Ownership and purpose are checked when claiming.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string FinalUploadIdsInvalidValue = "OutputContract.FinalUploadIds.InvalidValue";
+    [ValidationCodeMetadata(Description = "The primary final upload must be one of the final uploads.", Conditions = "Primary upload is missing or not in the final upload list.", Distinctions = "Selects the primary handover document.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string PrimaryFinalUploadIdNotInFinalUploads = "OutputContract.PrimaryFinalUploadId.NotInFinalUploads";
+}

@@ -27,6 +27,10 @@ public sealed class OutputCommitment : BaseAuditableEntity
         Notes = notes;
     }
 
+    public byte[] RowVersion { get; private set; } = [];
+
+    public DateTimeOffset? DeletedAt { get; private set; }
+
     public Guid MemberOrchardId { get; private set; }
 
     public Guid SupplyRequestItemId { get; private set; }
@@ -58,6 +62,11 @@ public sealed class OutputCommitment : BaseAuditableEntity
             return Result.Failure<OutputCommitment>(OutputCommitmentErrors.QuantityMustBePositive);
         }
 
+        if (committedQuantity > 99_999_999_999_999.9999m || decimal.Round(committedQuantity, 4) != committedQuantity)
+        {
+            return Result.Failure<OutputCommitment>(OutputCommitmentErrors.QuantityPrecisionInvalid);
+        }
+
         if (commitmentDate > responseDeadline)
         {
             return Result.Failure<OutputCommitment>(OutputCommitmentErrors.ResponseDeadlineExpired);
@@ -75,6 +84,20 @@ public sealed class OutputCommitment : BaseAuditableEntity
         return Result.Success(commitment);
     }
 
+    public Result Withdraw(DateOnly currentDate, DateTimeOffset currentUtc, DateOnly responseDeadline)
+    {
+        if (DeletedAt.HasValue)
+        {
+            return Result.Failure(OutputCommitmentErrors.AlreadyWithdrawn);
+        }
+        if (currentDate > responseDeadline)
+        {
+            return Result.Failure(OutputCommitmentErrors.ResponseDeadlineExpired);
+        }
+        DeletedAt = currentUtc;
+        return Result.Success();
+    }
+
     public Result Revise(
         decimal newQuantity,
         DateOnly currentDate,
@@ -82,6 +105,10 @@ public sealed class OutputCommitment : BaseAuditableEntity
         DateOnly responseDeadline,
         string? notes = null)
     {
+        if (DeletedAt.HasValue)
+        {
+            return Result.Failure(OutputCommitmentErrors.AlreadyWithdrawn);
+        }
         if (currentDate > responseDeadline)
         {
             return Result.Failure(OutputCommitmentErrors.ResponseDeadlineExpired);
@@ -90,6 +117,11 @@ public sealed class OutputCommitment : BaseAuditableEntity
         if (newQuantity <= 0)
         {
             return Result.Failure(OutputCommitmentErrors.QuantityMustBePositive);
+        }
+
+        if (newQuantity > 99_999_999_999_999.9999m || decimal.Round(newQuantity, 4) != newQuantity)
+        {
+            return Result.Failure(OutputCommitmentErrors.QuantityPrecisionInvalid);
         }
 
         CommittedQuantity = newQuantity;

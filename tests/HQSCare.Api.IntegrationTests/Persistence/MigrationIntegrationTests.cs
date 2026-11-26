@@ -84,7 +84,7 @@ public class MigrationIntegrationTests
             await db.Database.MigrateAsync();
 
             await db.Database.ExecuteSqlRawAsync(
-                "UPDATE [MemberOrchards] SET [OwnerId] = NULL; DELETE FROM [SeasonProductionSummaryGrades]; DELETE FROM [SeasonProductionSummaries]; DELETE FROM [Notifications]; DELETE FROM [RefreshTokens]; DELETE FROM [Users];");
+                "DELETE FROM [Fe02NotificationRecipients]; DELETE FROM [Fe02NotificationJobs]; UPDATE [MemberOrchards] SET [OwnerId] = NULL; DELETE FROM [SeasonProductionSummaryGrades]; DELETE FROM [SeasonProductionSummaries]; DELETE FROM [Notifications]; DELETE FROM [RefreshTokens]; DELETE FROM [Users];");
 
             var initialiser = scope.ServiceProvider.GetRequiredService<ApplicationDbContextInitialiser>();
             await initialiser.SeedAsync();

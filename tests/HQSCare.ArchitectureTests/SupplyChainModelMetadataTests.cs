@@ -24,6 +24,38 @@ public class SupplyChainModelMetadataTests
     }
 
     [Test]
+    public void DeliveryInformation_IsRequiredBoundedAndHasNoDefault()
+    {
+        var property = _model.FindEntityType(typeof(DeliveryLot))!.FindProperty(nameof(DeliveryLot.DeliveryInformation));
+        Assert.That(property, Is.Not.Null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(property!.IsNullable, Is.False);
+            Assert.That(property.GetColumnType(), Is.EqualTo("nvarchar(1000)"));
+            Assert.That(property.GetMaxLength(), Is.EqualTo(1000));
+            Assert.That(property.FindAnnotation(RelationalAnnotationNames.DefaultValue), Is.Null);
+            Assert.That(property.GetDefaultValueSql(), Is.Null);
+        });
+    }
+
+    [Test]
+    public void SupplementaryResponseInformation_IsRequiredBoundedAndHasNoDefault()
+    {
+        var property = _model.FindEntityType(typeof(SupplementaryRequest))!
+            .FindProperty(nameof(SupplementaryRequest.ResponseInformation));
+
+        Assert.That(property, Is.Not.Null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(property!.IsNullable, Is.False);
+            Assert.That(property.GetMaxLength(), Is.EqualTo(500));
+            Assert.That(property.GetColumnType(), Is.EqualTo("nvarchar(500)"));
+            Assert.That(property.FindAnnotation(RelationalAnnotationNames.DefaultValue), Is.Null);
+            Assert.That(property.GetDefaultValueSql(), Is.Null);
+        });
+    }
+
+    [Test]
     public void ModelMetadata_Batch7Entities_MustHaveValueGeneratedNeverOnPrimaryKey()
     {
         Type[] batch7EntityTypes =
@@ -64,7 +96,7 @@ public class SupplyChainModelMetadataTests
     {
         var allForeignKeys = _model.GetEntityTypes()
             .SelectMany(e => e.GetForeignKeys())
-            .Where(fk => !SecurityOperationForeignKeyScope.IsG6Relationship(fk))
+            .Where(fk => !SecurityOperationForeignKeyScope.IsG6Relationship(fk) && !Fe02ForeignKeyScope.IsFe02Relationship(fk))
             .ToList();
 
         var cascadeFks = allForeignKeys.Where(fk => fk.DeleteBehavior == DeleteBehavior.Cascade).ToList();
@@ -74,10 +106,10 @@ public class SupplyChainModelMetadataTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(allForeignKeys, Has.Count.EqualTo(114), "System must declare exactly 114 Foreign Keys after Batch 7 (82 baseline + 32 new).");
+            Assert.That(allForeignKeys, Has.Count.EqualTo(115), "System must declare exactly 115 Foreign Keys (82 baseline + 32 Batch 7 + 1 UC-031 primary final attachment).");
             Assert.That(cascadeFks, Has.Count.EqualTo(26), "System must declare exactly 26 CASCADE Foreign Keys after Batch 7 (19 baseline + 7 new).");
             Assert.That(setNullFks, Has.Count.EqualTo(11), "System must declare exactly 11 SET_NULL Foreign Keys after Batch 7 (10 baseline + 1 new).");
-            Assert.That(restrictFks, Has.Count.EqualTo(76), "System must declare exactly 76 non-cascading (Restrict) Foreign Keys after Batch 7 (53 baseline + 23 new).");
+            Assert.That(restrictFks, Has.Count.EqualTo(77), "System must declare exactly 77 non-cascading (Restrict) Foreign Keys (53 baseline + 23 Batch 7 + 1 UC-031 primary final attachment).");
             Assert.That(noActionFks, Has.Count.EqualTo(1), "System must declare exactly 1 NoAction Foreign Key (InputDemands.InputCampaignId to break cycle).");
 
             // Verify specific Batch 7 FK behaviors

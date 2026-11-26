@@ -13,7 +13,17 @@ public sealed record SafeRecordDetailDto(
     SafeInputCampaignDetailDto? InputCampaign = null,
     SafeOutputContractDetailDto? OutputContract = null,
     SafeSupplementaryRequestDetailDto? SupplementaryRequest = null,
-    SafeSeasonProductionSummaryDetailDto? SeasonProductionSummary = null);
+    SafeSeasonProductionSummaryDetailDto? SeasonProductionSummary = null,
+    SafeContractAllocationDetailDto? ContractAllocation = null,
+    SafeSupplyRequestDetailDto? OrchardSupplyRequest = null,
+    SafeDeliveryLotDetailDto? DeliveryLot = null);
+
+public sealed record SafeSupplyRequestDetailDto(Guid Id, string RequestCode, string Status, DateOnly? PublishedDate);
+public sealed record SafeDeliveryLotDetailDto(Guid Id, Guid MemberOrchardId, Guid SupplyRequestItemId, string LotCode,
+    decimal DeliveredQuantity, decimal? AcceptedQuantity, decimal? RejectedQuantity, string Status);
+
+public sealed record SafeContractAllocationDetailDto(Guid Id, Guid MemberOrchardId, Guid SupplyRequestItemId,
+    decimal AllocatedQuantity, DateOnly AllocationDate);
 
 public sealed record SafeCareTaskDetailDto(
     Guid Id,

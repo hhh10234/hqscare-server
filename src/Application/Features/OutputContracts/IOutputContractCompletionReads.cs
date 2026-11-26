@@ -1,0 +1,9 @@
+namespace HQSCare.Application.Features.OutputContracts;
+
+public interface IOutputContractCompletionReads
+{
+    // Reads QC-accepted totals per contract item and whether any delivery lot still awaits inspection, under the contract lock.
+    Task<OutputContractCompletionState> GetStateAsync(Guid contractId, CancellationToken ct);
+}
+
+public sealed record OutputContractCompletionState(IReadOnlyDictionary<Guid, decimal> AcceptedByItem, bool HasPendingLots);

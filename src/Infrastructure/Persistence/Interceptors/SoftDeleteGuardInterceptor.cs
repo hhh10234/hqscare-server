@@ -1,4 +1,5 @@
 using HQSCare.Domain.Common;
+using HQSCare.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 
@@ -28,6 +29,11 @@ internal sealed class SoftDeleteGuardInterceptor : SaveChangesInterceptor
         if (context is null)
         {
             return;
+        }
+
+        if (context.ChangeTracker.Entries<OutputCommitment>().Any(entry => entry.State == EntityState.Deleted))
+        {
+            throw new InvalidOperationException("Direct deletion of an output commitment is not allowed. Use the aggregate's withdrawal method instead.");
         }
 
         foreach (var entry in context.ChangeTracker.Entries<ISoftDeletable>())

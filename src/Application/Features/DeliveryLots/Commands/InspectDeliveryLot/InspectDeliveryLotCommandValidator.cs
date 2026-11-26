@@ -1,0 +1,24 @@
+using FluentValidation;
+using HQSCare.Application.Common.Validation;
+
+namespace HQSCare.Application.Features.DeliveryLots.Commands.InspectDeliveryLot;
+
+public sealed class InspectDeliveryLotCommandValidator : AbstractValidator<InspectDeliveryLotCommand>
+{
+    public InspectDeliveryLotCommandValidator()
+    {
+        RuleFor(x => x.DeliveryLotId).NotEmpty().WithErrorCode(DeliveryLotValidationCodes.FieldRequired);
+        RuleFor(x => x.RowVersion).NotEmpty().WithErrorCode(DeliveryLotValidationCodes.FieldRequired);
+        RuleFor(x => x.RowVersion).Must(v => v is null || v.Length == 8).WithErrorCode(DeliveryLotValidationCodes.FieldInvalidValue);
+        RuleFor(x => x.AcceptedQuantity).NotNull().WithErrorCode(DeliveryLotValidationCodes.FieldRequired);
+        RuleFor(x => x.RejectedQuantity).NotNull().WithErrorCode(DeliveryLotValidationCodes.FieldRequired);
+        RuleFor(x => x.AcceptedQuantity).Must(q => q is null || q >= 0 && q <= 99_999_999_999_999.9999m && decimal.Round(q.Value, 4) == q)
+            .WithErrorCode(DeliveryLotValidationCodes.FieldInvalidValue);
+        RuleFor(x => x.RejectedQuantity).Must(q => q is null || q >= 0 && q <= 99_999_999_999_999.9999m && decimal.Round(q.Value, 4) == q)
+            .WithErrorCode(DeliveryLotValidationCodes.FieldInvalidValue);
+        RuleFor(x => x.QualityResult).NotEmpty().WithErrorCode(DeliveryLotValidationCodes.FieldRequired);
+        RuleFor(x => x.QualityResult).MaximumLength(500).WithErrorCode(DeliveryLotValidationCodes.FieldInvalidValue);
+        RuleFor(x => x.Grade).MaximumLength(100).WithErrorCode(DeliveryLotValidationCodes.FieldInvalidValue);
+        RuleFor(x => x.RejectionReason).MaximumLength(500).WithErrorCode(DeliveryLotValidationCodes.FieldInvalidValue);
+    }
+}

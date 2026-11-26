@@ -4,6 +4,35 @@ namespace HQSCare.Domain.Errors;
 
 public static class DeliveryLotErrors
 {
+    public const string CropSeasonVarietyMismatchCode = "DeliveryLot.CropSeasonVarietyMismatch";
+    [ErrorMetadata(Description = "The crop season fruit or variety does not match the contract item.", Conditions = "Trusted crop season variety fruit or specified variety differs from the contract item.",
+        Distinctions = "Only evaluated after source ownership and contract scope checks.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error CropSeasonVarietyMismatch = Error.Validation(CropSeasonVarietyMismatchCode, "The crop season fruit or variety does not match the contract item.");
+    public const string DeliveredQuantityExceedsSupplementaryQuotaCode = "DeliveryLot.DeliveredQuantityExceedsSupplementaryQuota";
+    [ErrorMetadata(Description = "The supplementary delivery quota or deadline has been exceeded.", Conditions = "Cumulative delivered plus the new quantity exceeds the supplementary request quantity, or its deadline has passed.",
+        Distinctions = "Rejected quantities do not reopen a supplementary quota; ordinary allocations are not a delivery cap.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error DeliveredQuantityExceedsSupplementaryQuota = Error.Validation(DeliveredQuantityExceedsSupplementaryQuotaCode, "The supplementary delivery quota or deadline has been exceeded.");
+    public const string DeliveryInformationRequiredCode = "DeliveryLot.DeliveryInformationRequired";
+    public const string DeliveryInformationTooLongCode = "DeliveryLot.DeliveryInformationTooLong";
+
+    [ErrorMetadata(
+        Description = "Delivery information is required.",
+        Conditions = "Delivery information is null, empty, or whitespace.",
+        Distinctions = "Explicit delivery information is required for new delivery lots; legacy migration provenance is not an insert default.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error DeliveryInformationRequired =
+        Error.Validation(DeliveryInformationRequiredCode, "Delivery information is required.");
+
+    [ErrorMetadata(
+        Description = "Delivery information must not exceed 1000 characters.",
+        Conditions = "Delivery information exceeds the nvarchar(1000) storage limit.",
+        Distinctions = "Rejects oversized input without truncation before persistence.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error DeliveryInformationTooLong =
+        Error.Validation(DeliveryInformationTooLongCode, "Delivery information must not exceed 1000 characters.");
+
     public const string NotFoundCode = "DeliveryLot.NotFound";
     public const string OrchardNotEligibleForDeliveryCode = "DeliveryLot.OrchardNotEligibleForDelivery";
     public const string ContextResolutionFailedCode = "DeliveryLot.ContextResolutionFailed";

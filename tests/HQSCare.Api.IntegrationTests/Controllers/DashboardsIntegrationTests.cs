@@ -940,7 +940,8 @@ public class DashboardsIntegrationTests
                 requestDate: today,
                 deliveryDeadline: today.AddMonths(1),
                 acceptedQuantitySoFar: 0m,
-                requiredQuantity: 1000m).Value;
+                requiredQuantity: 1000m,
+                responseInformation: "Arrange replacement delivery").Value;
             db.SupplementaryRequests.Add(supp);
             await db.SaveChangesAsync();
             suppId = supp.Id;

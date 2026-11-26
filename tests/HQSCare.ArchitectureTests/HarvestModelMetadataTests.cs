@@ -222,7 +222,7 @@ public class HarvestModelMetadataTests
         var allForeignKeys = _model.GetEntityTypes()
             .Where(e => !batch7EntityTypes.Contains(e.ClrType))
             .SelectMany(e => e.GetForeignKeys())
-            .Where(fk => !SecurityOperationForeignKeyScope.IsG6Relationship(fk))
+            .Where(fk => !SecurityOperationForeignKeyScope.IsG6Relationship(fk) && !Fe02ForeignKeyScope.IsFe02Relationship(fk))
             .ToList();
 
         var cascadeFks = allForeignKeys.Where(fk => fk.DeleteBehavior == DeleteBehavior.Cascade).ToList();

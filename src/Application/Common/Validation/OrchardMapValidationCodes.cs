@@ -99,5 +99,13 @@ public static class OrchardMapValidationCodes
         DefaultHttpStatus = 400,
         Location = ErrorPayloadLocation.ValidationErrorItem)]
     public const string ObjectTypesInvalidValue = "OrchardMap.ObjectTypes.InvalidValue";
+
+    [ValidationCodeMetadata(
+        Description = "Fruit type code exceeds the maximum allowed length.",
+        Conditions = "The trimmed fruitType query value exceeds 50 characters.",
+        Distinctions = "Field-level validation error for the orchard object search query (UC-042).",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string FruitTypeTooLong = "OrchardMap.FruitType.TooLong";
 }
 

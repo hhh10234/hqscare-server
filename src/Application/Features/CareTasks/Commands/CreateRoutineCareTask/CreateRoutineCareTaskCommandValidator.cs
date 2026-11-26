@@ -15,28 +15,28 @@ public sealed class CreateRoutineCareTaskCommandValidator : AbstractValidator<Cr
         When(x => x.TargetScope == CareTaskTargetScope.Zone, () =>
         {
             RuleFor(x => x.TargetZoneId)
-                .NotEmpty()
+                .Must(id => id.HasValue && id.Value != Guid.Empty)
                 .WithErrorCode(CareTaskValidationCodes.TargetZoneIdRequired);
         });
 
         When(x => x.TargetScope == CareTaskTargetScope.Row, () =>
         {
             RuleFor(x => x.TargetRowId)
-                .NotEmpty()
+                .Must(id => id.HasValue && id.Value != Guid.Empty)
                 .WithErrorCode(CareTaskValidationCodes.TargetRowIdRequired);
         });
 
         When(x => x.TargetScope == CareTaskTargetScope.Plant, () =>
         {
             RuleFor(x => x.TargetPlantId)
-                .NotEmpty()
+                .Must(id => id.HasValue && id.Value != Guid.Empty)
                 .WithErrorCode(CareTaskValidationCodes.TargetPlantIdRequired);
         });
 
         When(x => x.TargetScope == CareTaskTargetScope.SpecificPlants, () =>
         {
             RuleFor(x => x.TargetZoneId)
-                .NotEmpty()
+                .Must(id => id.HasValue && id.Value != Guid.Empty)
                 .WithErrorCode(CareTaskValidationCodes.TargetZoneIdRequired);
 
             RuleFor(x => x.SpecificPlantIds)

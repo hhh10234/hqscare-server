@@ -26,4 +26,6 @@ public sealed record CareTaskDetailDto
     public required bool IsOverdue { get; init; }
     public required IReadOnlyList<ResourceDto> Resources { get; init; }
     public required string RowVersion { get; init; }
+    public CareTaskCompletionRecordDto? CurrentCompletion { get; init; }
+    public IReadOnlyList<CareTaskCompletionRecordDto> CompletionHistory { get; init; } = [];
 }

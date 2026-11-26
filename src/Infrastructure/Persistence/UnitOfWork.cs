@@ -1,17 +1,28 @@
+using System.Data;
+using System.Globalization;
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Features.CareTasks.Commands.CompleteCareTask;
+using HQSCare.Application.Features.InputCoordination;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
+using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
+using HQSCare.Infrastructure.Persistence.Services;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Storage;
-using HQSCare.Application.Features.InputCoordination;
 
 namespace HQSCare.Infrastructure.Persistence;
 
-internal sealed class UnitOfWork(ApplicationDbContext context, InputCoordinationOperationContext? coordination = null) : IUnitOfWork
+internal sealed class UnitOfWork(
+    ApplicationDbContext context,
+    InputCoordinationOperationContext? coordination = null,
+    CareTaskPhotoCompletionContext? photoCompletionContext = null,
+    TimeProvider? timeProvider = null) : IUnitOfWork
 {
+    private const int TaskCompletionAppLockTimeoutMs = 5000;
+
     // SQL Server quotes the constraint name with double quotes in error 547 (unlike the single-quoted index name of a
     // unique violation), so match the bare name.
     private static readonly string[] InputProductReferenceConstraints =
@@ -22,6 +33,11 @@ internal sealed class UnitOfWork(ApplicationDbContext context, InputCoordination
 
     public async Task<Result> SaveChangesAsync(CancellationToken ct = default)
     {
+        if (photoCompletionContext is { HasPendingCompletion: true })
+        {
+            return await ExecutePhotoCompletionAtomicAsync(photoCompletionContext, ct);
+        }
+
         var seasonEntry = context.ChangeTracker.Entries<CropSeason>()
             .FirstOrDefault(e => e.State == EntityState.Modified);
 
@@ -32,27 +48,55 @@ internal sealed class UnitOfWork(ApplicationDbContext context, InputCoordination
             return await ExecuteApplyCarePlanAtomicAsync(seasonEntry, ct);
         }
 
+        if (seasonEntry is not null
+            && context.ChangeTracker.Entries<StageReview>().Any(r => r.State == EntityState.Added))
+        {
+            return await ExecuteStageReviewAtomicAsync(seasonEntry, ct);
+        }
+
+        var activeStageLockTx = context.Database.CurrentTransaction is { } currentTx
+            && StageLockTransactionTracker.IsActive(context, currentTx.TransactionId)
+            ? currentTx
+            : null;
+
         try
         {
             await context.SaveChangesAsync(ct);
+
+            if (activeStageLockTx is not null)
+            {
+                await activeStageLockTx.CommitAsync(ct);
+                StageLockTransactionTracker.Clear(context, activeStageLockTx.TransactionId);
+                await activeStageLockTx.DisposeAsync();
+            }
+
             return Result.Success();
         }
         catch (DbUpdateConcurrencyException)
         {
+            await RollbackActiveStageLockAsync(activeStageLockTx);
             return Result.Failure(CommonErrors.ConcurrencyConflict);
         }
         catch (DbUpdateException ex) when (coordination is { IsActive: true }
             && ex.InnerException is SqlException { Number: 1205 or 1222 })
         {
+            await RollbackActiveStageLockAsync(activeStageLockTx);
             return Result.Failure(CommonErrors.ConcurrencyConflict);
         }
         catch (DbUpdateException ex) when (IsUniqueConstraintViolation(ex))
         {
+            await RollbackActiveStageLockAsync(activeStageLockTx);
             return Result.Failure(await ResolveUniqueConflictAsync(ex, ct));
         }
         catch (DbUpdateException ex) when (IsInputProductDeleteReferenceViolation(ex))
         {
+            await RollbackActiveStageLockAsync(activeStageLockTx);
             return Result.Failure(InputProductErrors.InUse);
+        }
+        catch
+        {
+            await RollbackActiveStageLockAsync(activeStageLockTx);
+            throw;
         }
     }
 
@@ -117,7 +161,7 @@ internal sealed class UnitOfWork(ApplicationDbContext context, InputCoordination
         {
             // 5. Execute parameterized root-first touch with OUTPUT INSERTED.RowVersion
             var connection = context.Database.GetDbConnection();
-            if (connection.State != System.Data.ConnectionState.Open)
+            if (connection.State != ConnectionState.Open)
             {
                 await connection.OpenAsync(ct);
             }
@@ -176,43 +220,121 @@ internal sealed class UnitOfWork(ApplicationDbContext context, InputCoordination
         }
         catch (DbUpdateConcurrencyException)
         {
-            try
-            {
-                await tx.RollbackAsync(CancellationToken.None);
-            }
-            catch
-            {
-            }
-
+            await SafeRollbackAsync(tx);
             RestoreTracker(seasonEntry, originalState, originalToken, originallyModifiedPropertyNames);
             return Result.Failure(CommonErrors.ConcurrencyConflict);
         }
         catch (DbUpdateException ex) when (IsUniqueConstraintViolation(ex))
         {
-            try
-            {
-                await tx.RollbackAsync(CancellationToken.None);
-            }
-            catch
-            {
-            }
-
+            await SafeRollbackAsync(tx);
             RestoreTracker(seasonEntry, originalState, originalToken, originallyModifiedPropertyNames);
             return Result.Failure(await ResolveUniqueConflictAsync(ex, ct));
         }
         catch (Exception)
         {
-            try
-            {
-                await tx.RollbackAsync(CancellationToken.None);
-            }
-            catch
-            {
-                // Preserve primary exception; do not let secondary rollback failure mask root cause
-            }
-
+            await SafeRollbackAsync(tx);
             RestoreTracker(seasonEntry, originalState, originalToken, originallyModifiedPropertyNames);
             throw;
+        }
+    }
+
+    private async Task<Result> ExecuteStageReviewAtomicAsync(
+        EntityEntry<CropSeason> seasonEntry,
+        CancellationToken ct)
+    {
+        if (System.Transactions.Transaction.Current is not null)
+        {
+            throw new InvalidOperationException(
+                "StageReview root-touch requires an isolated transaction, but an ambient TransactionScope was detected.");
+        }
+
+        var existingTx = context.Database.CurrentTransaction;
+        if (existingTx is not null && !StageLockTransactionTracker.IsActive(context, existingTx.TransactionId))
+        {
+            throw new InvalidOperationException(
+                "StageReview root-touch requires either no ambient transaction or an active StageLockTransactionManager transaction.");
+        }
+
+        var originallyModifiedPropertyNames = seasonEntry.Properties
+            .Where(p => p.IsModified)
+            .Select(p => p.Metadata.Name)
+            .ToHashSet(StringComparer.Ordinal);
+
+        var unsupportedProperties = originallyModifiedPropertyNames
+            .Where(name => name != nameof(CropSeason.SeasonName))
+            .ToList();
+
+        if (unsupportedProperties.Count > 0)
+        {
+            throw new InvalidOperationException(
+                $"StageReview root-touch requires SeasonName-only mutation, but found unsupported modified properties: {string.Join(", ", unsupportedProperties)}");
+        }
+
+        var originalState = seasonEntry.State;
+        var originalToken = (byte[])seasonEntry.Property(nameof(CropSeason.RowVersion)).OriginalValue!;
+        var seasonId = seasonEntry.Entity.Id;
+
+        var tx = existingTx ?? await context.Database.BeginTransactionAsync(ct);
+
+        try
+        {
+            await context.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+            await CleanupTransactionAsync(tx, rollback: false);
+            return Result.Success();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            await CleanupTransactionAsync(tx, rollback: true);
+            RestoreTracker(seasonEntry, originalState, originalToken, originallyModifiedPropertyNames);
+            return Result.Failure(CommonErrors.ConcurrencyConflict);
+        }
+        catch (DbUpdateException ex) when (IsUniqueConstraintViolation(ex))
+        {
+            await CleanupTransactionAsync(tx, rollback: true);
+            RestoreTracker(seasonEntry, originalState, originalToken, originallyModifiedPropertyNames);
+
+            var persistedToken = await context.CropSeasons.AsNoTracking()
+                .Where(s => s.Id == seasonId)
+                .Select(s => s.RowVersion)
+                .FirstOrDefaultAsync(ct);
+
+            if (persistedToken is not null && !persistedToken.SequenceEqual(originalToken))
+            {
+                return Result.Failure(CommonErrors.ConcurrencyConflict);
+            }
+
+            return Result.Failure(await ResolveUniqueConflictAsync(ex, ct));
+        }
+        catch
+        {
+            await CleanupTransactionAsync(tx, rollback: true);
+            RestoreTracker(seasonEntry, originalState, originalToken, originallyModifiedPropertyNames);
+            throw;
+        }
+    }
+
+    private Task RollbackActiveStageLockAsync(IDbContextTransaction? activeStageLockTx) =>
+        activeStageLockTx is null
+            ? Task.CompletedTask
+            : CleanupTransactionAsync(activeStageLockTx, rollback: true);
+
+    private async Task CleanupTransactionAsync(IDbContextTransaction tx, bool rollback)
+    {
+        if (rollback)
+        {
+            await SafeRollbackAsync(tx);
+        }
+
+        StageLockTransactionTracker.Clear(context, tx.TransactionId);
+
+        try
+        {
+            await tx.DisposeAsync();
+        }
+        catch
+        {
+            // Ignore disposal failure after cleanup.
         }
     }
 
@@ -383,7 +505,7 @@ internal sealed class UnitOfWork(ApplicationDbContext context, InputCoordination
         }
 
         if (sqlException.Message.Contains("'UQ_Plants_ActivePlant_Per_Position'", StringComparison.Ordinal)
-            && exception.Entries.Any(e => e.Entity is Plant))
+            && exception.Entries.Any(e => e.Entity is Plant { ReplacesPlantId: null }))
         {
             return PlantErrors.ActivePlantAlreadyExistsAtPosition;
         }
@@ -448,5 +570,183 @@ internal sealed class UnitOfWork(ApplicationDbContext context, InputCoordination
         }
 
         return false;
+    }
+
+    private async Task<Result> ExecutePhotoCompletionAtomicAsync(
+        CareTaskPhotoCompletionContext completionContext,
+        CancellationToken ct)
+    {
+        var taskId = completionContext.TaskId;
+        var ownerId = completionContext.OwnerId;
+        var photoIds = completionContext.PhotoAttachmentIds.Distinct().ToList();
+        completionContext.Clear();
+
+        if (context.Database.CurrentTransaction is not null)
+        {
+            throw new InvalidOperationException(
+                "Care task completion atomic CAS requires an isolated transaction, but an existing transaction was detected.");
+        }
+
+        if (System.Transactions.Transaction.Current is not null)
+        {
+            throw new InvalidOperationException(
+                "Care task completion atomic CAS requires an isolated transaction, but an ambient TransactionScope was detected.");
+        }
+
+        await using var tx = await context.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
+        try
+        {
+            var lockResult = await AcquireTaskPhotoUploadAndSecurityLocksAsync(tx, taskId, ct);
+            if (lockResult.IsFailure)
+            {
+                await SafeRollbackAsync(tx);
+                return lockResult;
+            }
+
+            await context.SaveChangesAsync(ct);
+
+            var now = (timeProvider ?? TimeProvider.System).GetUtcNow();
+            var affected = await context.TaskPhotoUploadReservations
+                .Where(r => r.TaskId == taskId
+                    && r.ActorType == ActorType.User
+                    && r.WorkerSessionId == null
+                    && r.CurrentUserOwnerId == ownerId
+                    && r.AttachmentId.HasValue
+                    && photoIds.Contains(r.AttachmentId.Value)
+                    && r.Status == UploadReservationStatus.Committed
+                    && r.ChargeState == ChargeAccountingState.Allocated
+                    && r.PurgeClaimedAt == null)
+                .ExecuteUpdateAsync(
+                    s => s
+                        .SetProperty(r => r.Status, UploadReservationStatus.Referenced)
+                        .SetProperty(r => r.ReferencedAt, (DateTimeOffset?)now),
+                    ct);
+
+            if (affected != photoIds.Count)
+            {
+                await SafeRollbackAsync(tx);
+                return Result.Failure(CareTaskErrors.PhotoAttachment.InvalidAttachment);
+            }
+
+            await tx.CommitAsync(ct);
+            return Result.Success();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            await SafeRollbackAsync(tx);
+            return Result.Failure(CommonErrors.ConcurrencyConflict);
+        }
+        catch (DbUpdateException ex) when (IsUniqueConstraintViolation(ex))
+        {
+            await SafeRollbackAsync(tx);
+            return Result.Failure(await ResolveUniqueConflictAsync(ex, ct));
+        }
+        catch
+        {
+            await SafeRollbackAsync(tx);
+            throw;
+        }
+    }
+
+    private static async Task<Result> AcquireTaskPhotoUploadAndSecurityLocksAsync(
+        IDbContextTransaction tx,
+        Guid taskId,
+        CancellationToken ct)
+    {
+        var uploadLock = await AcquireAppLockAsync(tx, $"CareTask_PhotoUpload_{taskId:N}", ct);
+        if (uploadLock.IsFailure)
+        {
+            return uploadLock;
+        }
+
+        var workerPortalUploadLock = await AcquireAppLockAsync(tx, $"HQSCare:CareTask_PhotoUpload_{taskId:N}", ct);
+        if (workerPortalUploadLock.IsFailure)
+        {
+            return workerPortalUploadLock;
+        }
+
+        return await AcquireAppLockAsync(tx, $"HQSCare:CareTask_Security_{taskId:N}", ct);
+    }
+
+    private static async Task<Result> AcquireAppLockAsync(
+        IDbContextTransaction tx,
+        string resourceName,
+        CancellationToken ct)
+    {
+        var dbTransaction = tx.GetDbTransaction();
+        var connection = dbTransaction.Connection;
+        if (connection is null)
+        {
+            return Result.Failure(StorageErrors.LockFailed);
+        }
+
+        if (connection.State != ConnectionState.Open)
+        {
+            await connection.OpenAsync(ct);
+        }
+
+        await using var command = connection.CreateCommand();
+        command.Transaction = dbTransaction;
+        command.CommandText = "sp_getapplock";
+        command.CommandType = CommandType.StoredProcedure;
+        command.CommandTimeout = 10;
+
+        var resourceParam = command.CreateParameter();
+        resourceParam.ParameterName = "@Resource";
+        resourceParam.Value = resourceName;
+        command.Parameters.Add(resourceParam);
+
+        var lockModeParam = command.CreateParameter();
+        lockModeParam.ParameterName = "@LockMode";
+        lockModeParam.Value = "Exclusive";
+        command.Parameters.Add(lockModeParam);
+
+        var lockOwnerParam = command.CreateParameter();
+        lockOwnerParam.ParameterName = "@LockOwner";
+        lockOwnerParam.Value = "Transaction";
+        command.Parameters.Add(lockOwnerParam);
+
+        var lockTimeoutParam = command.CreateParameter();
+        lockTimeoutParam.ParameterName = "@LockTimeout";
+        lockTimeoutParam.Value = TaskCompletionAppLockTimeoutMs;
+        command.Parameters.Add(lockTimeoutParam);
+
+        var returnParam = command.CreateParameter();
+        returnParam.ParameterName = "@ReturnValue";
+        returnParam.Direction = ParameterDirection.ReturnValue;
+        returnParam.DbType = DbType.Int32;
+        command.Parameters.Add(returnParam);
+
+        await command.ExecuteNonQueryAsync(ct);
+
+        if (returnParam.Value is null or DBNull)
+        {
+            return Result.Failure(StorageErrors.LockFailed);
+        }
+
+        var returnCode = Convert.ToInt32(returnParam.Value, CultureInfo.InvariantCulture);
+        if (returnCode >= 0)
+        {
+            return Result.Success();
+        }
+
+        return returnCode switch
+        {
+            -1 => Result.Failure(StorageErrors.LockTimeout),
+            -2 => Result.Failure(StorageErrors.LockCancelled),
+            -3 => Result.Failure(CommonErrors.ConcurrencyConflict),
+            _ => Result.Failure(StorageErrors.LockFailed)
+        };
+    }
+
+    private static async Task SafeRollbackAsync(IDbContextTransaction tx)
+    {
+        try
+        {
+            await tx.RollbackAsync(CancellationToken.None);
+        }
+        catch
+        {
+        }
     }
 }

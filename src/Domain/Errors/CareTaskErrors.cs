@@ -230,4 +230,147 @@ public static class CareTaskErrors
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error AmbiguousCarePlanAdjustment =
         Error.Validation("CareTask.AmbiguousCarePlanAdjustment", "Multiple structural care plan adjustments exist for the same care action on the same effective date.");
+
+    public static class PhotoAttachment
+    {
+        [ErrorMetadata(
+            Description = "Image dimensions exceed maximum allowed size.",
+            Conditions = "Preflight image probe reveals width > 4096 or height > 4096.",
+            Distinctions = "Enforces SPEC §3.2 PHOTO-03 and ERR-11 dimension ceiling.",
+            DefaultHttpStatus = 400,
+            Location = ErrorPayloadLocation.ErrorCode)]
+        public static readonly Error DimensionsExceeded = Error.Validation(
+            "CareTask.PhotoAttachment.DimensionsExceeded",
+            "Image dimensions exceed maximum allowed size (4096 x 4096 pixels).");
+
+        [ErrorMetadata(
+            Description = "Animated images are not allowed.",
+            Conditions = "Detected animated PNG (acTL chunk before IDAT), animated WebP (VP8X animation bit), or animated GIF.",
+            Distinctions = "Enforces SPEC §3.2 PHOTO-03 and ERR-12 animation rejection.",
+            DefaultHttpStatus = 400,
+            Location = ErrorPayloadLocation.ErrorCode)]
+        public static readonly Error AnimatedImagesNotAllowed = Error.Validation(
+            "CareTask.PhotoAttachment.AnimatedImagesNotAllowed",
+            "Animated images (GIF, Animated WebP, APNG) are not allowed.");
+
+        [ErrorMetadata(
+            Description = "The image envelope or structure is corrupt or unproven.",
+            Conditions = "PNG IEND encountered before IDAT, truncated chunk header, negative chunk length, or excessive chunk budget exceeded.",
+            Distinctions = "Enforces SPEC §3.2 PHOTO-03 and ERR-12 fail-closed envelope integrity.",
+            DefaultHttpStatus = 400,
+            Location = ErrorPayloadLocation.ErrorCode)]
+        public static readonly Error InvalidImageEnvelope = Error.Validation(
+            "CareTask.PhotoAttachment.InvalidImageEnvelope",
+            "The image envelope or structure is corrupt or unproven.");
+
+        [ErrorMetadata(
+            Description = "The image raster decoding failed or payload is corrupt.",
+            Conditions = "Corrupted compressed deflate raster in IDAT, decode exception, or process crash/OOM during decoding.",
+            Distinctions = "Enforces SPEC §3.2 PHOTO-03 and ERR-13. Uses Error.Validation to map to HTTP 400 Bad Request.",
+            DefaultHttpStatus = 400,
+            Location = ErrorPayloadLocation.ErrorCode)]
+        public static readonly Error DecodeFailed = Error.Validation(
+            "CareTask.PhotoAttachment.DecodeFailed",
+            "The image raster decoding failed or payload is corrupt.");
+
+        [ErrorMetadata(
+            Description = "The image decoding operation timed out.",
+            Conditions = "Hard 2.0s startup watchdog or 1.5s cooperative decode cancellation exceeded.",
+            Distinctions = "Enforces SPEC §3.2 PHOTO-03 and ERR-13. Uses Error.Validation to map to HTTP 400 Bad Request.",
+            DefaultHttpStatus = 400,
+            Location = ErrorPayloadLocation.ErrorCode)]
+        public static readonly Error DecodeTimeout = Error.Validation(
+            "CareTask.PhotoAttachment.DecodeTimeout",
+            "The image decoding operation timed out.");
+
+        [ErrorMetadata(
+            Description = "The per-task unreferenced photo staging quota has been exceeded.",
+            Conditions = "Unreferenced staging reservations for the task would exceed 15 slots or 150 MiB (including cleanup-claimed rows).",
+            Distinctions = "Enforces SPEC §3.3 ERR-16 and §5.2 DATA-03.",
+            DefaultHttpStatus = 400,
+            Location = ErrorPayloadLocation.ErrorCode)]
+        public static readonly Error StagingQuotaExceeded = Error.Validation(
+            "CareTask.PhotoAttachment.StagingQuotaExceeded",
+            "The task has reached the maximum pending photo upload staging quota.");
+
+        [ErrorMetadata(
+            Description = "One or more submitted photo attachments are invalid, purged, claimed for cleanup, or do not belong to the task.",
+            Conditions = "Attachment binding, ownership, or CAS transition to Referenced failed during task completion.",
+            Distinctions = "Enforces SPEC §3.3 ERR-17 and §5.2 DATA-04.",
+            DefaultHttpStatus = 400,
+            Location = ErrorPayloadLocation.ErrorCode)]
+        public static readonly Error InvalidAttachment = Error.Validation(
+            "CareTask.PhotoAttachment.InvalidAttachment",
+            "One or more photo attachments are invalid or unavailable for completion.");
+
+        [ErrorMetadata(
+            Description = "An upload with the same idempotency key is currently in progress.",
+            Conditions = "Idempotency key matches an existing Reserved or Uploaded reservation for the same task and owner.",
+            Distinctions = "Enforces SPEC §3.3 ERR-19 and §5.2 DATA-03 (HTTP 409 Conflict).",
+            DefaultHttpStatus = 409,
+            Location = ErrorPayloadLocation.ErrorCode)]
+        public static readonly Error UploadInProgress = Error.Conflict(
+            "CareTask.PhotoAttachment.UploadInProgress",
+            "A photo upload with this idempotency key is already in progress.");
+
+        [ErrorMetadata(
+            Description = "The upload lease was fenced out by background cleanup or state transition.",
+            Conditions = "PurgeClaimedAt was already set or the reservation is no longer eligible for finalize/reconcile.",
+            Distinctions = "Enforces SPEC §3.3 ERR-19 and §5.2 DATA-04 (HTTP 409 Conflict).",
+            DefaultHttpStatus = 409,
+            Location = ErrorPayloadLocation.ErrorCode)]
+        public static readonly Error LeaseFencedOut = Error.Conflict(
+            "CareTask.PhotoAttachment.LeaseFencedOut",
+            "The upload lease has been fenced out and can no longer be finalized.");
+
+        [ErrorMetadata(
+            Description = "The upload reservation lease or idempotency window has expired.",
+            Conditions = "Reservation exceeded its 30-minute TTL or entered Expired/Purged/Cancelled status.",
+            Distinctions = "Enforces SPEC §3.3 ERR-20 (HTTP 410 Gone).",
+            DefaultHttpStatus = 410,
+            Location = ErrorPayloadLocation.ErrorCode)]
+        public static readonly Error LeaseExpired = Error.Failure(
+            "CareTask.PhotoAttachment.LeaseExpired",
+            "The photo upload lease has expired.");
+
+        [ErrorMetadata(
+            Description = "The replayed idempotency key payload SHA-256 hash does not match the committed upload.",
+            Conditions = "Replaying a committed or referenced idempotency key with different binary content.",
+            Distinctions = "Enforces SPEC §3.3 ERR-21 (HTTP 422 Unprocessable Entity).",
+            DefaultHttpStatus = 422,
+            Location = ErrorPayloadLocation.ErrorCode)]
+        public static readonly Error IdempotencyKeyPayloadMismatch = Error.Failure(
+            "CareTask.PhotoAttachment.IdempotencyKeyPayloadMismatch",
+            "The uploaded image content does not match the original request for this idempotency key.");
+
+        [ErrorMetadata(
+            Description = "The uploaded photo binary format or size is invalid.",
+            Conditions = "File size is outside the [1 KiB, 10 MiB] range, prefix is shorter than 12 bytes, or magic bytes do not match JPEG, PNG, or WebP.",
+            Distinctions = "Enforces SPEC §3.2 PHOTO-01..02 and ERR-11 fail-closed magic-byte and size checks.",
+            DefaultHttpStatus = 400,
+            Location = ErrorPayloadLocation.ErrorCode)]
+        public static readonly Error InvalidBinaryFormat = Error.Validation(
+            "CareTask.PhotoAttachment.InvalidBinaryFormat",
+            "Uploaded photo must be a valid JPEG, PNG, or WebP file between 1 KiB and 10 MiB.");
+
+        [ErrorMetadata(
+            Description = "The multipart upload request contains missing, unexpected, or invalid sections.",
+            Conditions = "Request lacks multipart/form-data content, omits the 'file' section/filename, or includes extra/unexpected multipart sections.",
+            Distinctions = "Enforces SPEC §3.1 API-01 strict single-section multipart streaming.",
+            DefaultHttpStatus = 400,
+            Location = ErrorPayloadLocation.ErrorCode)]
+        public static readonly Error UnexpectedMultipartSection = Error.Validation(
+            "CareTask.PhotoAttachment.UnexpectedMultipartSection",
+            "Request must contain exactly one multipart file section named 'file'.");
+
+        [ErrorMetadata(
+            Description = "A submitted photo attachment was already used in a previous completion round before rework.",
+            Conditions = "Attempting to complete a care task with a photo ID recorded in prior completion history.",
+            Distinctions = "Enforces SPEC §3.1 SEC-02 and §3.3 ERR-18 anti-reuse of historic completion photos after rework.",
+            DefaultHttpStatus = 400,
+            Location = ErrorPayloadLocation.ErrorCode)]
+        public static readonly Error ReusedHistoricPhoto = Error.Validation(
+            "CareTask.PhotoAttachment.ReusedHistoricPhoto",
+            "Photos used in a prior completion report cannot be reused after rework; please upload new photos.");
+    }
 }

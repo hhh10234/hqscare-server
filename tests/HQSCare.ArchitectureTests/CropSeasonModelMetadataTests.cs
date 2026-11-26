@@ -1,4 +1,5 @@
 using HQSCare.Domain.Entities;
+using HQSCare.Domain.Enums;
 using HQSCare.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -58,7 +59,7 @@ public class CropSeasonModelMetadataTests
     }
 
     [Test]
-    public void Batch4Entities_MustDeclareExact16CheckConstraints()
+    public void Batch4Entities_MustDeclareExact19CheckConstraints()
     {
         Type[] batch4EntityTypes =
         [
@@ -96,6 +97,9 @@ public class CropSeasonModelMetadataTests
             "CK_CropSeasonStages_StageOrder",
             "CK_CropSeasonStages_Dates",
             "CK_CarePlanAdjustments_Reason",
+            "CK_CarePlanAdjustments_Status",
+            "CK_CarePlanAdjustments_AppliedIntegrity",
+            "CK_CarePlanAdjustments_ActionPayload",
             "CK_StageReviews_Decision",
             "CK_StageReviews_Observations",
             "CK_StageReviews_KeepRule"
@@ -103,7 +107,7 @@ public class CropSeasonModelMetadataTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(declaredCheckConstraintNames, Has.Count.EqualTo(16), "Batch 4 entities must declare exactly 16 CHECK constraints.");
+            Assert.That(declaredCheckConstraintNames, Has.Count.EqualTo(19), "Batch 4 entities must declare exactly 19 CHECK constraints.");
             foreach (var expectedName in expectedCheckConstraintNames)
             {
                 Assert.That(declaredCheckConstraintNames, Contains.Item(expectedName), $"CHECK constraint '{expectedName}' must be declared.");
@@ -145,7 +149,7 @@ public class CropSeasonModelMetadataTests
     }
 
     [Test]
-    public void ModelMetadata_VerifyBatch1To4ForeignKeyCounts_MustMatchExact38Rules()
+    public void ModelMetadata_VerifyBatch1To4ForeignKeyCounts_MustMatchExact39Rules()
     {
         Type[] laterBatchEntityTypes =
         [
@@ -185,7 +189,9 @@ public class CropSeasonModelMetadataTests
             .Where(e => !laterBatchEntityTypes.Contains(e.ClrType))
             .SelectMany(e => e.GetForeignKeys())
             .Where(fk => fk.PrincipalEntityType.ClrType != typeof(CareTask))
-            .Where(fk => !SecurityOperationForeignKeyScope.IsG6Relationship(fk) && !Fe02ForeignKeyScope.IsFe02Relationship(fk))
+            .Where(fk => !SecurityOperationForeignKeyScope.IsG6Relationship(fk)
+                && !Fe02ForeignKeyScope.IsFe02Relationship(fk)
+                && !WorkerPortalForeignKeyScope.IsWorkerPortalSecurityRelationship(fk))
             .ToList();
 
         var cascadeFks = allForeignKeys.Where(fk => fk.DeleteBehavior == DeleteBehavior.Cascade).ToList();
@@ -194,10 +200,104 @@ public class CropSeasonModelMetadataTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(allForeignKeys, Has.Count.EqualTo(38), "Batch 1-4 entities must declare exactly 38 Foreign Keys.");
+            Assert.That(allForeignKeys, Has.Count.EqualTo(39), "Batch 1-4 entities must declare exactly 39 Foreign Keys.");
             Assert.That(cascadeFks, Has.Count.EqualTo(12), "Batch 1-4 entities must declare exactly 12 CASCADE Foreign Keys.");
             Assert.That(setNullFks, Has.Count.EqualTo(5), "Batch 1-4 entities must declare exactly 5 SET_NULL Foreign Keys.");
-            Assert.That(restrictFks, Has.Count.EqualTo(21), "Batch 1-4 entities must declare exactly 21 non-cascading (Restrict) Foreign Keys.");
+            Assert.That(restrictFks, Has.Count.EqualTo(22), "Batch 1-4 entities must declare exactly 22 non-cascading (Restrict) Foreign Keys.");
+        });
+    }
+
+    [Test]
+    public void CarePlanAdjustment_MustDeclareReceiptSchemaConstraintsIndexesAndNoPendingModelChanges()
+    {
+        var adjustmentType = _model.FindEntityType(typeof(CarePlanAdjustment));
+        Assert.That(adjustmentType, Is.Not.Null);
+
+        var targetStageProp = adjustmentType!.FindProperty(nameof(CarePlanAdjustment.TargetCropSeasonStageId));
+        var newOneTimeDateProp = adjustmentType.FindProperty(nameof(CarePlanAdjustment.NewOneTimeDate));
+        var statusProp = adjustmentType.FindProperty(nameof(CarePlanAdjustment.Status));
+        var appliedAtProp = adjustmentType.FindProperty(nameof(CarePlanAdjustment.AppliedAt));
+        var appliedExpectedDateProp = adjustmentType.FindProperty(nameof(CarePlanAdjustment.AppliedExpectedDate));
+        var anchorVerifiedDateProp = adjustmentType.FindProperty(nameof(CarePlanAdjustment.AnchorVerifiedDate));
+        var failureCountProp = adjustmentType.FindProperty(nameof(CarePlanAdjustment.FailureCount));
+        var nextAttemptAtProp = adjustmentType.FindProperty(nameof(CarePlanAdjustment.NextAttemptAt));
+        var errorMessageProp = adjustmentType.FindProperty(nameof(CarePlanAdjustment.ErrorMessage));
+        var createdAtProp = adjustmentType.FindProperty("CreatedAt");
+
+        var targetStageFk = adjustmentType.GetForeignKeys()
+            .FirstOrDefault(fk => fk.PrincipalEntityType.ClrType == typeof(CropSeasonStage)
+                && fk.Properties.Any(p => p.Name == nameof(CarePlanAdjustment.TargetCropSeasonStageId)));
+
+        var targetStageIndex = adjustmentType.GetIndexes()
+            .FirstOrDefault(i => i.Properties.Count == 1
+                && i.Properties[0].Name == nameof(CarePlanAdjustment.TargetCropSeasonStageId));
+
+        var targetPendingIndex = adjustmentType.GetIndexes()
+            .FirstOrDefault(i => i.GetDatabaseName() == "IX_CarePlanAdjustments_Target_Pending");
+
+        string[] expectedPendingIndexColumns =
+        [
+            nameof(CarePlanAdjustment.TargetCropSeasonStageId),
+            nameof(CarePlanAdjustment.CareActionId),
+            nameof(CarePlanAdjustment.EffectiveDate)
+        ];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(targetStageProp, Is.Not.Null);
+            Assert.That(targetStageProp?.IsNullable, Is.False);
+
+            Assert.That(newOneTimeDateProp, Is.Not.Null);
+            Assert.That(newOneTimeDateProp?.GetColumnType(), Is.EqualTo("date"));
+            Assert.That(newOneTimeDateProp?.IsNullable, Is.True);
+
+            Assert.That(statusProp, Is.Not.Null);
+            Assert.That(statusProp?.GetMaxLength(), Is.EqualTo(20));
+            Assert.That(statusProp?.IsUnicode(), Is.False);
+            Assert.That(statusProp?.GetDefaultValue(), Is.EqualTo(CarePlanAdjustmentStatus.Pending));
+            Assert.That(statusProp?.IsNullable, Is.False);
+
+            Assert.That(appliedAtProp, Is.Not.Null);
+            Assert.That(appliedAtProp?.GetColumnType(), Is.EqualTo("datetimeoffset"));
+
+            Assert.That(appliedExpectedDateProp, Is.Not.Null);
+            Assert.That(appliedExpectedDateProp?.GetColumnType(), Is.EqualTo("date"));
+
+            Assert.That(anchorVerifiedDateProp, Is.Not.Null);
+            Assert.That(anchorVerifiedDateProp?.GetColumnType(), Is.EqualTo("date"));
+
+            Assert.That(failureCountProp, Is.Not.Null);
+            Assert.That(failureCountProp?.ClrType, Is.EqualTo(typeof(int)));
+            Assert.That(failureCountProp?.GetDefaultValue(), Is.EqualTo(0));
+            Assert.That(failureCountProp?.IsNullable, Is.False);
+
+            Assert.That(nextAttemptAtProp, Is.Not.Null);
+            Assert.That(nextAttemptAtProp?.GetColumnType(), Is.EqualTo("datetimeoffset"));
+
+            Assert.That(errorMessageProp, Is.Not.Null);
+            Assert.That(errorMessageProp?.GetMaxLength(), Is.EqualTo(CarePlanAdjustment.MaxErrorMessageLength));
+
+            Assert.That(createdAtProp, Is.Not.Null);
+            Assert.That(createdAtProp?.GetColumnType(), Is.EqualTo("datetimeoffset"));
+            Assert.That(createdAtProp?.IsNullable, Is.False);
+            Assert.That(createdAtProp?.GetDefaultValueSql(), Is.EqualTo("SYSDATETIMEOFFSET()"));
+
+            Assert.That(targetStageFk, Is.Not.Null);
+            Assert.That(targetStageFk?.DeleteBehavior, Is.EqualTo(DeleteBehavior.Restrict));
+
+            Assert.That(targetStageIndex, Is.Not.Null);
+
+            Assert.That(targetPendingIndex, Is.Not.Null);
+            Assert.That(
+                targetPendingIndex?.Properties.Select(p => p.Name).ToArray(),
+                Is.EqualTo(expectedPendingIndexColumns));
+            Assert.That(targetPendingIndex?.GetFilter(), Is.EqualTo("[Status] = 'Pending'"));
+
+            Assert.That(adjustmentType.FindProperty("IsLegacyNonReceipt"), Is.Null);
+            Assert.That(adjustmentType.FindProperty("LegacyScheduleApplied"), Is.Null);
+
+            Assert.That(_dbContext.Database.HasPendingModelChanges(), Is.False,
+                "DbContext model must match ApplicationDbContextModelSnapshot with zero pending model changes.");
         });
     }
 

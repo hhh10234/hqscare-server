@@ -35,6 +35,8 @@ internal sealed class CareTaskRepository(ApplicationDbContext context)
             .Include(x => x.Resources)
                 .ThenInclude(r => r.InventoryItem)
             .Include(x => x.ProgressUpdates)
+            .Include(x => x.ExpectedCare)
+                .ThenInclude(ec => ec!.CareAction)
             .FirstOrDefaultAsync(x => x.Id == id, ct);
     }
 

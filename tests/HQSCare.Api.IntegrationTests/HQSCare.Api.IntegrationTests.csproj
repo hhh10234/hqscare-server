@@ -7,6 +7,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Api\HQSCare.Api.csproj" />
+    <ProjectReference Include="..\..\src\DecoderWorker\HQSCare.DecoderWorker.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\HQSCare.TestWorker\HQSCare.TestWorker.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
   <ItemGroup>
@@ -18,4 +20,38 @@
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
     <PackageReference Include="coverlet.collector" PrivateAssets="all" />
   </ItemGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="DecoderWorkerBuildDir" Value="$(MSBuildProjectDirectory)/../../src/DecoderWorker/bin/$(Configuration)/net10.0" />
+  </ItemGroup>
+
+  <Target Name="CopyDecoderWorkerToTestOutput" AfterTargets="Build">
+    <MSBuild Projects="..\..\src\DecoderWorker\HQSCare.DecoderWorker.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration);Platform=$(Platform);RuntimeIdentifier=$(RuntimeIdentifier)">
+      <Output TaskParameter="TargetOutputs" ItemName="_TestDecoderWorkerTargetPath" />
+    </MSBuild>
+    <MSBuild Projects="..\..\src\DecoderWorker\HQSCare.DecoderWorker.csproj" Targets="Publish" Properties="Configuration=$(Configuration);Platform=$(Platform);RuntimeIdentifier=$(RuntimeIdentifier);NoBuild=true;NoRestore=true;PublishDir=$([MSBuild]::NormalizeDirectory('$(TargetDir)', 'workers', 'decoder-publish'))" />
+    <MSBuild Projects="..\HQSCare.TestWorker\HQSCare.TestWorker.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration);Platform=$(Platform);RuntimeIdentifier=$(RuntimeIdentifier)">
+      <Output TaskParameter="TargetOutputs" ItemName="_TestWorkerTargetPath" />
+    </MSBuild>
+    <PropertyGroup>
+      <_TestDecoderWorkerOutputDir>%(_TestDecoderWorkerTargetPath.RootDir)%(_TestDecoderWorkerTargetPath.Directory)</_TestDecoderWorkerOutputDir>
+      <_TestWorkerOutputDir>%(_TestWorkerTargetPath.RootDir)%(_TestWorkerTargetPath.Directory)</_TestWorkerOutputDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <_DecoderWorkerTestFiles Include="$(_TestDecoderWorkerOutputDir)**\*" />
+      <_TestWorkerTestFiles Include="$(_TestWorkerOutputDir)HQSCare.TestWorker.exe" Condition="Exists('$(_TestWorkerOutputDir)HQSCare.TestWorker.exe')" />
+      <_TestWorkerTestFiles Include="$(_TestWorkerOutputDir)HQSCare.TestWorker" Condition="Exists('$(_TestWorkerOutputDir)HQSCare.TestWorker')" />
+      <_TestWorkerTestFiles Include="$(_TestWorkerOutputDir)HQSCare.TestWorker.dll" />
+      <_TestWorkerTestFiles Include="$(_TestWorkerOutputDir)HQSCare.TestWorker.runtimeconfig.json" />
+      <_TestWorkerTestFiles Include="$(_TestWorkerOutputDir)HQSCare.TestWorker.deps.json" />
+    </ItemGroup>
+    <Error Condition="!Exists('$(_TestDecoderWorkerOutputDir)HQSCare.DecoderWorker.dll')"
+           Text="Required DecoderWorker manifest test output is missing in '$(_TestDecoderWorkerOutputDir)'." />
+    <Error Condition="!Exists('$(_TestWorkerOutputDir)HQSCare.TestWorker.dll')"
+           Text="Required TestWorker manifest test output is missing in '$(_TestWorkerOutputDir)'." />
+    <Copy SourceFiles="@(_DecoderWorkerTestFiles)"
+          DestinationFiles="@(_DecoderWorkerTestFiles->'$(TargetDir)workers\decoder\%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_TestWorkerTestFiles)" DestinationFolder="$(TargetDir)" SkipUnchangedFiles="true" />
+  </Target>
 </Project>

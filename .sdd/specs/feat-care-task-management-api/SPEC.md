@@ -6,7 +6,7 @@
 
 ## 1. Bối cảnh và phạm vi
 
-Cung cấp API Chủ vườn đọc công việc và thực hiện Routine create, sửa details/notes, reschedule, cancel. Kế thừa Domain/Persistence tại `feat-care-task/SPEC.md` v1.2.2, không sửa invariant/schema. API trước đây deferred được đặc tả riêng tại đây; không mở toàn bộ Worker Portal/Findings.
+Cung cấp API Chủ vườn đọc công việc và thực hiện Routine create, sửa details/notes, reschedule, cancel. Kế thừa Domain/Persistence tại `feat-care-task/SPEC.md` v1.2.2, không sửa invariant/schema. API trước đây deferred được đặc tả riêng tại đây. Bổ sung thiết kế lõi UC063–066 tại §10: Inspection, Finding, Observation, Resolve và Corrective create; không mở toàn bộ Worker Portal hoặc quản lý ảnh Finding. Bổ sung thiết kế lịch hợp nhất UC051 tại §11, không thay GET actual-only của §3. §2–6 giữ contract và nghiệm thu lịch sử của bảy endpoint CareTask; §10/§11 có gate riêng, không kế thừa trạng thái runtime ACCEPTED.
 
 Baseline thiết kế: `5ea9597061da9fb4c15d973d0cee397927a94047`. Reuse API mùa vụ/kế hoạch #37 và inventory #38, không tạo selector riêng CareTask. Các SPEC Domain/Persistence cũ giữ phạm vi lịch sử; SPEC này quy định API mới, không tuyên bố lại nghiệm thu lịch sử.
 
@@ -121,6 +121,200 @@ Nguồn nghiệm thu: plan §35–55 (review source/oracles), §56 và Navigator
 
 ## 7. Ngoài phạm vi và gate
 
-Không Corrective create/UC066, Findings/Treatment, Worker Portal/invitation generation/upload, start/progress/complete/verify, UC049/jobs, full UC068/stock receipt/tool purchase, migration/config/packages/rules/ADR đổi, FE code/deploy. Read có Corrective không mở write Corrective. Không chạy lại acceptance prerequisite37/38 chỉ vì reuse.
+Baseline §2–6 không mở Corrective create/UC066 hoặc Findings/Treatment; phần thiết kế lõi đó được mở riêng ở §10, chưa cấp triển khai/thực thi. Vẫn ngoài phạm vi: ảnh Finding (dependency UNVERIFIED, chưa đủ nghiệm thu toàn UC), Worker Portal/invitation generation/upload, start/progress/complete/verify, UC049/jobs, full UC068/stock receipt/tool purchase, migration/config/packages/rules/ADR đổi, FE code/deploy. Không chạy lại acceptance prerequisite37/38 chỉ vì reuse.
 
-Quyền runtime/SQL/services/Git/publication không đi theo Status APPROVED của SPEC; chỉ theo Duyệt mới nhất của plan. Chưa API FE sync hoặc bảo đảm runtime. Chỉ Navigator tick AC/DoD/DONE. Không còn câu hỏi thiết kế chặn S1; S2 giữ gate thực thi riêng, không được suy là đã cấp.
+Quyền runtime/SQL/services/Git/publication không đi theo Status APPROVED của SPEC; chỉ theo Duyệt mới nhất của plan. Chưa API FE sync hoặc bảo đảm runtime. Chỉ Navigator tick AC/DoD/DONE. Không còn câu hỏi thiết kế chặn S1; S2 giữ gate thực thi riêng, không được suy là đã cấp. UC051 §11 chỉ APPROVED DESIGN: write-path GBR52 chưa hoàn thiện; không cấp sửa Verify, bật SNAPSHOT DB, triển khai hay chạy test. Giữ gate Worker/ảnh/runtime độc lập, không blanket-block tài liệu core.
+
+## 10. Thiết kế lõi Application/API UC063–066 — APPROVED DESIGN, 2026-11-23
+
+Navigator duyệt riêng thiết kế lõi sau snapshot572 tại workspace Navigator `reviews/slice-c-contract-before-approval-20261123/`; masterplan `2026-11-17-fe03-fe04-focused-testing.md`, review `2026-11-22-slice-c-contract-review.md`. Đây không phải nghiệm thu implementation/runtime/photo/toànUC. Proposal §3.3 là hồ sơ lý do; contract normative là §10 này, không dùng các ví dụ/claim proposal để đổi baseline §2–6. Không source/NUnit/build/test/SQL/Git trong lượt thiết kế.
+
+### 10.1 Actor, routes và wire chung
+
+THE hệ thống SHALL yêu cầu JWT OrchardOwner, actor từ ICurrentUser.Id; thiếu/sai JWT401, role sai403 Auth.Forbidden. SHALL kiểm MemberOrchard.OwnerId trước disclosure; missing/foreign orchard404 MemberOrchard.NotFound; inspection/finding thiếu hoặc không thuộc orchard404 Inspection.NotFound/Finding.NotFound. Reference thiếu/foreign dùng404 catalog Zone.NotFound/PlantingRow.NotFound/Plant.NotFound/CareAction.NotFound/InventoryItem.NotFound. Không trả dữ liệu foreign.
+
+| Method và route (không inline Guid constraint) | Request / response | Success và Location |
+| --- | --- | --- |
+| POST /api/orchards/{orchardId}/inspections | CreateInspection / InspectionDetail | 201; /api/orchards/{orchardId}/inspections/{id} |
+| GET /api/orchards/{orchardId}/inspections | InspectionListQuery / page InspectionSummary | 200 |
+| GET /api/orchards/{orchardId}/inspections/{inspectionId} | route / InspectionDetail | 200 |
+| POST /api/orchards/{orchardId}/findings | CreateFinding / FindingDetail | 201; /api/orchards/{orchardId}/findings/{id} |
+| GET /api/orchards/{orchardId}/findings | FindingListQuery / page FindingSummary | 200 |
+| GET /api/orchards/{orchardId}/findings/{findingId} | route / FindingDetail | 200 |
+| POST /api/orchards/{orchardId}/findings/{findingId}/observations | AddObservation / FindingObservationDto | 201; /api/orchards/{orchardId}/findings/{findingId} |
+| POST /api/orchards/{orchardId}/findings/{findingId}/resolve | ResolveFinding / FindingDetail | 200 |
+| POST /api/orchards/{orchardId}/findings/{findingId}/corrective-tasks | CreateCorrective / CareTaskCreatedResponseDto | 201; /api/care-tasks/{id} |
+
+Field camelCase; enum exact case-sensitive string, không nhận numeric/whitespace enum; dates yyyy-MM-dd, timestamp DateTimeOffset theo convention hiện hành (không đổi persisted instant); quantity JSON number. Required date dùng DateOnly? + NotNull, không default MinValue. Optional null collections normalize [] trong response. Text trim trước length; optional blank thànhnull, required blank bị Required. Token string Base64 đúng8bytes; non-string binding, missing/null/blank Required, malformed/wronglength InvalidFormat. Mỗi operation đọc TimeProvider một lần, lấy business todayUTC+7 cho guards; không dùng DateTime.Now.
+
+Route Guid.Empty:400 Common.ValidationFailed với child Common.OrchardId.Invalid/ Common.InspectionId.Invalid/ Common.FindingId.Invalid, field đúng orchardId/inspectionId/findingId. Chỉ áp parameter thực có của9routes. **Không thêm Common.CareTaskId.Invalid cho GET /api/care-tasks/{id} hiện hữu**: Location trỏ contract §3.1, không cấp đổi validator/route/baseline của GET đó.
+
+### 10.2 Request và validation
+
+**CreateInspection**: inspectionDate DateOnly? required; scope string required Zone/Row/Plant; targetZoneId/targetRowId/targetPlantId Guid?; result string required NoAbnormality/AbnormalityFound; plannedCareActionId Guid? optional; notes string? max1000. Đúng1 target ID theo scope,2trường khác null; ID được chọn khôngempty. Optional plannedCareActionId nếu có khôngempty. Application nạp graph CareAction → SeasonalStage → LifecycleStage → VarietyLifecycle.MemberOrchardId và kiểm orchard; không giả SeasonalStage→CropSeason, không tự thêm compatible-zone/variety guard. Domain factory chỉ kiểm action object/id, ownership là API policy. **inspectionDate>today SHALL bị chặn field-only trướcDB**, trả400 business root Inspection.FutureDateNotAllowed (giữ catalog Domain hiện hành, không biến thành child2đoạn); không lấy việc Domain cũng check để đẩy field-only guard sau ownership.
+
+**CreateFinding**: recordedDate DateOnly? required <=today; affectedScope string Zone/Row/Plant required; affectedZoneId/affectedRowId/affectedPlantId Guid? đúng1theo scope; inspectionResultId Guid? optional khôngempty nếu có; description string required max1000; notes string? max1000. Linked inspection phải owned cùngorchard. Future Finding date là API policy mới, không gán Domain đã kiểm.
+
+**AddObservation**: observationDate DateOnly? required <=today; observation string required max1000; rowVersion string required. **ResolveFinding**: resolvedDate DateOnly? required <=today; concludingObservation string? max1000 sau trim/blanknull; rowVersion required. Concluding blank/null không tạo child; nonblank tạo đúng1child khi Resolve thành công. Domain Finding/Observation/Resolve không có date guard; đây là APIpolicy mới. Không tự áp recordedDate<=observationDate<=resolvedDate khi chưa có requirement.
+
+**CreateCorrective**: executionDate DateOnly? required >=today (không trần1năm); chosenTreatment string required max500; workInstructions string? max2000; notes string? max1000; findingRowVersion string required; plannedResources array? optional. Client không override orchard/finding/actor/target/taskType/status; target scope/ID kế thừa Finding (Zone→Zone,Row→Row,Plant→Plant); executionMethod Personal theo factory default. CareTask.CreateCorrective tạo Scheduled, không Pending. Không thêm taskName. Chỉ mở unlinked Corrective đối với season/expectedCare: không tự lấy Routine defaults.
+
+plannedResources null/omitted/[] khôngreserve; explicit array mỗi item {inventoryItemId Guid?, plannedQuantity decimal?}, bắt buộc item nonnull, ID nonempty, quantity nonnull và 0<quantity<=99_999_999_999_999.9999, scale<=4; duplicate ID reject, không round/truncate. Field-only guards trướcDB. Sau owned inventory lookup, ReusableTool quantity phải nguyên dương, sai400 business root CareTask.InvalidResourceQuantity. Gọi task.AddPlannedResource sau factory cùngUoW: material reserve đủplanned, cho availability âm/shortage khôngblocking; tool own=min(planned,available), không âm pool, shortage=planned-own. Material shortage=max(0,-MaterialAvailableQuantity). Warning đúng {inventoryItemId Guid,shortageQuantity decimal>0}; khôngunitName. Không tự gọi internal TaskResourceInventoryPlan từ Application; mô tả invariant, reuse domain public seam.
+
+**Error oracle**: RFC9457 application/problem+json, root errorCode/traceId; field validators root Common.ValidationFailed + validationErrors:[{field,code,message}] camelCase (nested resource field plannedResources[i].inventoryItemId/plannedResources[i].plannedQuantity, null element plannedResources[i], duplicate plannedResources). Message English, không inline format/codes ngoài catalog. Mã chưa có dưới đây là **proposed Application catalog**, không đổi/xóa catalog hiện hữu.
+
+| Condition / field | Child code (HTTP400, root Common.ValidationFailed trừ business đã nêu) |
+| --- | --- |
+| missing inspectionDate / scope / result | Inspection.Date.Required / Inspection.Scope.Required / Inspection.Result.Required |
+| invalid scope / result wire | Inspection.Scope.Invalid / Inspection.Result.Invalid |
+| inspection single-target mismatch (field scope) | Inspection.TargetScope.InvalidTarget |
+| empty selected targetZoneId/targetRowId/targetPlantId | Inspection.TargetZoneId.Invalid / Inspection.TargetRowId.Invalid / Inspection.TargetPlantId.Invalid |
+| empty plannedCareActionId / notes too long | Inspection.PlannedCareActionId.Invalid / Inspection.Notes.TooLong |
+| missing recordedDate / affectedScope / description | Finding.RecordedDate.Required / Finding.Scope.Required / Finding.Description.Required |
+| invalid affectedScope / single-target mismatch(field affectedScope) | Finding.Scope.Invalid / Finding.AffectedScope.InvalidTarget |
+| empty affectedZoneId/affectedRowId/affectedPlantId | Finding.AffectedZoneId.Invalid / Finding.AffectedRowId.Invalid / Finding.AffectedPlantId.Invalid |
+| empty inspectionResultId / description or notes too long | Finding.InspectionResultId.Invalid / Finding.Description.TooLong / Finding.Notes.TooLong |
+| future recordedDate/observationDate/resolvedDate | Finding.RecordedDate.FutureDateNotAllowed / Finding.ObservationDate.FutureDateNotAllowed / Finding.ResolvedDate.FutureDateNotAllowed |
+| missing observationDate / observation / resolvedDate | Finding.ObservationDate.Required / Finding.Observation.Required / Finding.ResolvedDate.Required |
+| observation or concludingObservation too long | Finding.Observation.TooLong (field theo request thực) |
+| missing/malformed rowVersion | Finding.RowVersion.Required / Finding.RowVersion.InvalidFormat |
+| missing executionDate / past executionDate | CareTask.ExecutionDate.Required / CareTask.ExecutionDate.PastDateNotAllowed |
+| missing/too long chosenTreatment | CareTask.Treatment.Required / CareTask.Treatment.TooLong |
+| too long workInstructions / notes | CareTask.WorkInstructions.TooLong / CareTask.Notes.TooLong |
+| missing/malformed findingRowVersion | CareTask.FindingRowVersion.Required / CareTask.FindingRowVersion.InvalidFormat |
+| null item / duplicate inventory ID / missing-or-empty item ID | CareTask.PlannedResources.ElementRequired / CareTask.PlannedResources.DuplicateItem / CareTask.PlannedResources.ItemIdRequired |
+| missing/nonpositive/scale/range quantity | CareTask.PlannedResources.InvalidQuantity |
+| pageNumber<1 / pageSize outside1..100 / long offset>intMax | Common.PageNumber.Invalid / Common.PageSize.Invalid / Common.PageNumber.OutOfRange |
+| invalid query scope/result/affectedScope/status | Inspection.Scope.Invalid / Inspection.Result.Invalid / Finding.Scope.Invalid / Finding.Status.Invalid |
+| invalid fromDate>toDate | Inspection.DateRange.Invalid / Finding.DateRange.Invalid (field fromDate) |
+| incompatible status+isUnresolved | Finding.StatusFilter.Conflicting (field status) |
+
+Binding JSON syntax Common.InvalidJsonFormat; wrong type/date/Guid/non-string enum-token Common.InvalidInputType child, cùngroot Common.ValidationFailed; required null do validator, không binding. Precedence: auth401/role403 → binding400 → field-only/date/length/enum/token/IDs/paging/single-target guards trướcDB → orchardownership404 → owned-resource/reference404 → ownedrelation400 → stale409 Common.ConcurrencyConflict → terminal409 Finding.AlreadyResolved → resource/business guards → onecommit; commitOCC409. Owned wrong relation dùng child TargetScope.InvalidTarget/AffectedScope.InvalidTarget theo request, không trả foreigndetails trước masking. Các codes2đoạn Domain không làm childvalidator. Nếu nhiều field-errors, trả collection theo pipeline; không hứa thứ tự item, không dùng root của lỗi sauDB cho field-only.
+
+### 10.3 Queries, DTO và bounded response
+
+List pageNumber default1,pageSize default20,max100. Long offset=((long)pageNumber-1)*pageSize; vượtintMax400 trướcDB, valid out-of-range200items[] khôngclamp. Page shape duy nhất {items,metadata:{pageNumber,pageSize,totalCount,totalPages,hasPreviousPage,hasNextPage}} theo api-contract. Inspection filters scope/result/fromDate/toDate; Finding filters status comma-list/isUnresolved bool?/affectedScope/fromDate/toDate. Enum exact, blank/empty token trong list invalid; omitted/null khônglọc; status list là union, mọi activefilters AND trongSQL trướcCOUNT/page. isUnresolved=true thêmStatus<>Resolved; false/null khôngthêmfilter; nếu status list chứaResolved cùngtrue thì400Conflicting, không tựgiữ phầncòn lại. Duplicate validstatus khôngđổi tập kết quả. Dates inclusive khi cóbiên. Order InspectionDateDESC,IdASC hoặc RecordedDateDESC,IdASC; SQLprojection khôngloadall/pageinmemory/SELECT*. Không hứa queryplanner chắc chọn filteredindex.
+
+Mọi DTO public sau đây dùng typed fields; Guid,DateOnly,enumstring/tokenstring nonnull trừ ghi ?. IDs persisted đúng1target, khôngđiền ancestor vào2IDsnull. Nullable ancestor chỉprojection/display, khôngkeys. Collections[] nếu rỗng. timestamp không đổi sourceinstant để biến timezone presentation thành invariant persistence.
+
+- InspectionSummary: id,inspectionDate,scope,targetZoneId Guid?,targetRowId Guid?,targetPlantId Guid?,targetDisplayName string,result,hasPlannedCareAction bool,notesSnippet string?,createdAt DateTimeOffset.
+- InspectionDetail: id,memberOrchardId,inspectionDate,scope,targetZoneId Guid?,targetRowId Guid?,targetPlantId Guid?,ancestorZoneName string?,ancestorRowName string?,targetPlantCode string?,plannedCareActionId Guid?,result,notes string?,createdAt DateTimeOffset.
+- FindingSummary: id,recordedDate,status,affectedScope,affectedZoneId Guid?,affectedRowId Guid?,affectedPlantId Guid?,targetDisplayName string,descriptionSnippet string,observationCount int,hasLinkedCorrectiveTasks bool,resolvedDate DateOnly?.
+- FindingDetail: id,memberOrchardId,inspectionResultId Guid?,affectedScope,affectedZoneId Guid?,affectedRowId Guid?,affectedPlantId Guid?,ancestorZoneName string?,ancestorRowName string?,affectedPlantCode string?,description string,notes string?,status,recordedDate,resolvedDate DateOnly?,rowVersion string,totalObservationCount int,isObservationListTruncated bool,observations ObservationItem[],totalCorrectiveTaskCount int,isCorrectiveTaskListTruncated bool,linkedCorrectiveTasks LinkedTaskItem[].
+- ObservationItem: id Guid,observationDate DateOnly,observation string. Top50 orderObservationDateDESC,IdDESC; totalcount toàn bộ/cờtotal>50. LinkedTaskItem: taskId Guid,chosenTreatment string,status enumstring,executionDate DateOnly. Top20 orderExecutionDateDESC,IdASC; totalcount toàn bộ/cờtotal>20. Không ngụý trảđủ khi bịtruncate.
+- FindingObservationDto: id,findingId,observationDate,observation string,updatedFindingRowVersion string.
+- CareTaskCreatedResponseDto: id,taskType string=Corrective,status string=Scheduled,targetScope enumstring,targetZoneId Guid?,targetRowId Guid?,targetPlantId Guid?,executionDate,findingId,chosenTreatment string,workInstructions string?,notes string?,rowVersion string,updatedFindingRowVersion string,shortageWarnings Warning[]. Warning đúng2field ở§10.2.
+- notesSnippet null nếu source null; snippets lấy150ký tựđầu, nếu dài hơn thêm... tổngmax153; <=150khôngsuffix. Fulltext theo requestbounds, khôngDomaintruncate âmthầm ởAPI.
+
+### 10.4 OCC, atomicity, audit và gate ảnh
+
+THE hệ thống SHALL bảo vệ mọi3Findingwriters AddObservation/Resolve/CreateCorrective bằng request8byteexpectedtoken. Freshload và stalecheck trước terminal; stale409Common.ConcurrencyConflict, tokenđúng nhưngResolved409Finding.AlreadyResolved. Infrastructure seam IFindingRepository.TouchRowVersion(finding,expectedRowVersion) đặt OriginalValue rowversion=requesttoken và force **Status.IsModified=true**; không shadowproperty tùyý/schema mới. Child-only AddObservation và no-opUnderTreatmentCorrective vẫn rootUPDATE/tokenrotate; OpenMonitoringCorrective cũng trackexpectedtoken khiMarkUnderTreatment, Resolve trackexpectedtoken/Status+ResolvedDate/optionalchild. Child mớiAdded trong requestcontext. Handler chỉabstraction, khôngEF/DbContext/SaveChanges.
+
+OneUoW/oneSaveChanges transaction chứaFinding/Observation/CorrectiveTask/InventoryReservations/ChangeHistory; auditJWT ActorType.User/TimeProvider theoADR021, khôngIPtrongJSON. CommitOCClose hoặc lỗi rollback zero persisteddeltas, giữ trạng tháiDB trướcrequest, không luônOpenMonitoring. Response xây deferred sauSaveChanges từ SQLgeneratedvalue chínhcommit, khôngreloadarbitrarylatest; AddObservation vàCorrective trảupdatedFindingRowVersion, FindingDetail trảrowVersion, tasktoken từchínhcommit. Đây là thiết kế UNIMPLEMENTED, chưa có SQL/raceproof.
+
+ẢnhFinding tách thành subresource UC-064 (`§10.6`): `DocumentKind.FindingPhoto = 5`, tối đa 10 ảnh/Finding, upload 2 bước qua `DecoderWorker` (`SkiaSharp`) và download private auth (`private, no-store`), ghi `ChangeHistory` (`ChangedFields = "Photos"`) trong cùng transaction. KhôngrawstorageURL/secretkeys.
+
+### 10.5 Acceptance Criteria lõi — tất cả chưa nghiệm thu thực thi
+
+- [ ] AC63-01: 9routes auth401/role403/owner404 và foreignreference masking đúng; no disclosure/mutation.
+- [ ] AC63-02: CreateInspection201/detail/Locationresolvable vàGETlist/detail đúngsource/wire/target.
+- [ ] AC63-03: Single-target/enum/required/date/optionalCareActiongraph/codes vàprecedence§10.2; futureinspection400businessroot trướcDB.
+- [ ] AC64-01: CreateFinding201/OpenMonitoring/token/single-target; unresolvedlist unionOpenMonitoring+UnderTreatment theofiltersSQL/bounds/metadata§10.3, khôngchứngnhậnplanner.
+- [ ] AC64-02: Required/length/trim/date/ownedinspectionreference cóoracle duy nhất§10.2; no silenttruncate.
+- [ ] AC65-01: AddObservation201/parentLocation/childAdded/forcedrootUPDATE/owncommittoken; stale/terminal/raceOCC vàrollback đúngprotocol.
+- [ ] AC65-02: Resolve200/Resolved/date/optionalnonblankchild/token; stale trướcterminal; unresolvedqueryloạiResolved; zero partialdeltas khi lỗi.
+- [ ] AC66-01: Corrective201/Scheduled/inheritedtarget/Reserve/shortage/owncommittokens, null-[]resourcepolicy, decimal18,4/toolwhole/textbounds vàerrors§10.2; khôngRoutinefallback.
+- [ ] AC66-02: Finding+task+inventory+audit oneUoW atomicity/rollback/concurrentwriters; nohandlerEF/twoflush.
+
+Duyệtthiếtkế khôngtick cácACruntime trên. Tiếp theo chỉ HOW/dedup/mapping testreport theo masterplan, chưa triểnkhaiNUnit/code hoặc chạytest. Baseline lịch sử §2–6 và lịch sử Git/PR giữ nguyên, khôngchứngnhận lại từ§10.
+
+### 10.6 UC-064 Finding Photos — APPROVED DESIGN & CONTRACT
+
+- **Endpoints (`FindingsController`, `[Authorize(Roles = Roles.OrchardOwner)]`, không dùng ràng buộc `:guid` trên route):**
+  - `POST /api/orchards/{orchardId}/findings/{findingId}/photos` (`operationId: Findings_UploadPhoto`, `[DisableFormValueModelBinding]`, `[RequestSizeLimit(12 MiB)]`, `multipart/form-data` trường `file`, hỗ trợ header `Idempotency-Key` tối đa 64 ký tự):
+    - Ownership & state gate trước ingress/stream: orchard không tồn tại hoặc không thuộc `currentUser.Id` → `404 MemberOrchard.NotFound`; finding không tồn tại hoặc khác orchard → `404 Finding.NotFound`; finding ở trạng thái `Resolved` → `409 Finding.AlreadyResolved`.
+    - Giới hạn tối đa 10 ảnh (`EntityType == "Finding"`, `DocumentKind == DocumentKind.FindingPhoto`): yêu cầu mới vượt quá 10 ảnh → `400 Finding.TooManyPhotos` (business root `errorCode`, không kèm `validationErrors`); idempotent replay cho `Idempotency-Key` đã commit của ảnh thứ 10 vẫn hợp lệ và trả `200 OK` nếu khớp SHA-256 (`422 CareTask.PhotoAttachment.IdempotencyKeyPayloadMismatch` nếu sai payload).
+    - Tái sử dụng bảng `TaskPhotoUploadReservations` (`TaskId = findingId`, `ActorType = User`, `WorkerSessionId = null`), two-tier `sp_getapplock` (`Global_StorageVolume_Accounting` + `Finding_Upload_{findingId:N}`), `IIngressUploadConcurrencyGate`, `IImageValidator` (`SkiaSharp` trong `DecoderWorker`, chỉ nhận `image/jpeg`, `image/png`, `image/webp` tĩnh, tối đa `4096x4096`), và `StorageVolumeAccountings` / `DailyStorageIngestionLedgers`.
+    - Finalize ghi `Attachment` (`EntityType = "Finding"`, `DocumentKind = DocumentKind.FindingPhoto`, `FileType = FileType.Photo`), chuyển reservation sang `UploadReservationStatus.Referenced` + `ChargeAccountingState.Allocated`, cập nhật `StorageVolumeAccounting`, và ghi `ChangeHistory` (`EntityType = "Finding"`, `Action = "Update"`, `ChangedFields = "Photos"`) trong cùng SQL transaction.
+    - Upload mới thành công trả `201 Created` + header `Location: /api/orchards/{orchardId}/findings/{findingId}/photos/{id}` và body `FindingPhotoAttachmentDto`; replay trả `200 OK`.
+  - `GET /api/orchards/{orchardId}/findings/{findingId}/photos/{photoId}` (`operationId: Findings_GetPhoto`):
+    - Orchard missing/foreign → `404 MemberOrchard.NotFound`; finding missing/cross-orchard → `404 Finding.NotFound`; attachment không tồn tại hoặc sai `EntityType`/`EntityId`/`FileType`/`DocumentKind`/`ActorType`, hoặc blob thiếu vật lý → `404 Finding.PhotoNotFound`; I/O lỗi storage → `503 Storage.BlobUnavailable`.
+    - Trả `200 OK` binary (`image/jpeg` / `image/png` / `image/webp`) với `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff`, `Content-Disposition: inline; filename="..."`.
+- **Chi tiết Finding (`Findings_GetById` / `FindingDetailDto`):**
+  - Mở rộng `FindingDetailDto` thêm `Photos` (`IReadOnlyList<FindingPhotoItemDto>`, mặc định `[]`), nạp từ `Attachments` (`EntityType == "Finding"`, `FileType == Photo`, `DocumentKind == FindingPhoto`), sắp xếp `UploadedAt ASC, Id ASC`, giới hạn `Take(10)`.
+
+## 11. Lịch hợp nhất UC051 — APPROVED DESIGN, 2026-11-23
+
+Navigator duyệt thiết kế sau snapshot601 (`reviews/slice-d-contract-before-approval-20261123/` tại workspace Navigator), review `2026-11-23-slice-d-contract-review.md`, cùng masterplan `2026-11-17-fe03-fe04-focused-testing.md`. §11 là contract normative, thay các ví dụ/claim mâu thuẫn trong proposal §3.4; không thay baseline §2–6 hoặc §10. Chưa implementation/runtime/SQL/publication/FE acceptance, không tick AC thực thi.
+
+### 11.1 Actor, scope và request
+
+THE hệ thống SHALL cung cấp canonical GET `/api/orchards/{orchardId}/care-schedule` (không inline Guid constraint). Convenience GET `/api/crop-seasons/{cropSeasonId}/care-schedule` có cùng semantics/DTO với canonical được lọc season, ownership suy qua season.Zone, không tạo contract thứ hai. JWT OrchardOwner, actor ICurrentUser.Id: thiếu/sai auth401 Auth.Unauthorized; role sai403 Auth.Forbidden; orchard thiếu/foreign404 MemberOrchard.NotFound; season thiếu/foreign hoặc không thuộc orchard404 CropSeason.NotFound. Kiểm field-only trước truy vấn chính, kiểm ownership trước disclosure; alias không làm lộ season foreign.
+
+Overview gồm actual tasks của vườn thuộc season Active/Closed hoặc null-season, không filter ngầm season status. Expected chỉ của active stage thuộc season Active có plan. season filter optional; Closed season giữ actual lịch sử, không expected. Season chưa plan trả200, hasSeasonalPlan=false, expected rỗng nhưng giữ actual; overview hasSeasonalPlan=null, season cụ thể có plan=true. Reconciliation không bao giờ loại actual ngoài display filters/page. GET `/api/care-tasks` actual-only giữ nguyên.
+
+| Parameter | Type/default | Validation child (root Common.ValidationFailed, HTTP400) |
+| --- | --- | --- |
+| orchardId route | Guid required | Guid.Empty: Common.OrchardId.Invalid |
+| cropSeasonId/zoneId/stageId query | Guid? null | Empty: Common.CropSeasonId.Invalid / Common.ZoneId.Invalid / Common.StageId.Invalid |
+| fromDate/toDate | DateOnly? null, yyyy-MM-dd | Wrong type: Common.InvalidInputType, field tương ứng |
+| fromDate>toDate | field dateRange; trướcDB | CareSchedule.DateRange.Invalid |
+| pageNumber | int default1, >=1 | Common.PageNumber.Invalid |
+| pageSize | int default20, 1..100 | Common.PageSize.Invalid |
+| long offset=((long)pageNumber-1)*pageSize>int.MaxValue | trướcDB, field pageNumber | Common.PageNumber.OutOfRange |
+| careType | string? null; Recurring/OneTime, trim/case-insensitive | CareSchedule.CareType.Invalid |
+| status | string? null; comma-list Scheduled/InProgress/Completed/Verified/Cancelled/Planned | CareSchedule.Status.Invalid |
+| operationalState | string? null; comma-list WaitingVerification/Overdue/Due/Normal | CareSchedule.OperationalState.Invalid |
+
+Binding Guid/int/date wrong type dùng child Common.InvalidInputType, không coi Guid.Empty là binding failure. Lists trim/case-insensitive, OR trong list, AND giữa filters; omitted/null không filter, blank/commas-only zero-valid-token hoặc token numeric/ngoài danh mục trả400 child theo field, không bypass filter. Codes mới là proposed Application catalog, không sửa catalog nguồn trong lượt thiết kế. from/to inclusive khi có biên. Trang hợp lệ ngoài kết quả trả200 items=[] và metadata giữ requested pageNumber, không clamp.
+
+Wire RFC9457 application/problem+json: type=https://datatracker.ietf.org/doc/html/rfc9457, title/ detail từ error.Description, status theo HTTP, errorCode/traceId. Binding/field validation root Common.ValidationFailed, có errors Dictionary<string,string[]> và validationErrors [{field,code,message}] camelCase; dateRange không là business root. Lỗi503 ở§11.4 là business root, không ép thành field validation. Không hardcode title Bad Request hoặc đổi pipeline.
+
+### 11.2 Reconciliation, flags và read-only
+
+Với từng expected thuộc đúng tenant/season/stage, xét toàn bộ linked tasks đúng quan hệ/ExpectedCareId TRƯỚC display filters/page:
+
+| Linked set | Expected result |
+| --- | --- |
+| Có Scheduled/InProgress, hoặc Completed (kể cả mixed terminal) | Ẩn expected |
+| Chỉ Verified/Cancelled, ít nhất một Verified và ExpectedDate>max Verified.ExecutionDate | Hiện expected Planned tại persisted ExpectedDate |
+| Chỉ Verified/Cancelled, ít nhất một Verified và ExpectedDate<=max Verified.ExecutionDate | Ẩn expected cũ |
+| Không task, hoặc tất cả Cancelled | Hiện expected Planned |
+
+Mọi actual giữ ExecutionDate/status/source, sau filters/page. Phương án A ID-subsumption là quy tắc display: dời ExpectedDate10→20 giữ ID, task Scheduled ngày10 còn mở thì ẩn expected20; không proof cùng occurrence, không schema/write mới. Terminal projection dựa persisted dates, không sinh recurring-next hoặc dùng task.NextExpectedDate thay expected.ExpectedDate. Verify hiện chỉ ghi CareTask.NextExpectedDate; apply-adjustment mới cập nhật persisted ExpectedDate. GBR52 write-path là requirement/dependency gate chưa hoàn thiện, không hạ thành mục tiêu dài hạn hoặc nghiệm thu tự động lăn kỳ.
+
+TimeProvider đọc một lần/operation, lấy DateOnly UTC+7 làm asOfDate. Actual isOverdue=(ExecutionDate<asOfDate && status Scheduled/InProgress); expected isOverdue=(ExpectedDate<asOfDate && status Planned). isDue=(scheduledDate==asOfDate && status Scheduled/InProgress/Planned), không cửa sổ7ngày. isWaitingVerification chỉ ActualTask Completed. operationalState precedence WaitingVerification > Overdue > Due > Normal; terminal không overdue/due. Không thêm persisted enum/cột DB.
+
+GET SHALL read-only: không SaveChanges, ExpectedDate mutation, apply adjustment, tạo task hoặc audit ChangeHistory; Infrastructure đọc no-tracking. Không tự sửa write-path GBR52.
+
+### 11.3 Typed response và filters
+
+Tên camelCase, dates yyyy-MM-dd, enum string; nullable giữ null, collection rỗng []. Fields nonnull trừ ghi ?. Không trả entity/secrets/invitation/IP.
+
+- CareScheduleResponseDto: orchardId Guid; orchardName string từ MemberOrchard.OrchardName; cropSeasonId Guid? và cropSeasonName string? theo season filter; hasSeasonalPlan bool? theo§11.1; asOfDate DateOnly; summaryMetrics CareScheduleSummaryDto; pagedTimeline PagedTimelineDto.
+- CareScheduleSummaryDto: totalItems, overdueCount, dueCount, waitingVerificationCount, completedVerifiedCount, plannedCount (int). Đếm trên cùng tập đã lọc TRƯỚC page: total mọi item; overdue/due theo eligible flags§11.2 và không overlap nhau; waiting actual Completed; completedVerified actual Completed/Verified; planned ExpectedCare/Planned. waiting có thể overlap completedVerified, không cộng các metric thành total.
+- CareScheduleItemDto: id Guid (entity ID); itemKind string ActualTask/ExpectedCare; scheduledDate DateOnly (ExecutionDate/ExpectedDate); status string (actual5statuses/Planned); operationalState string; isOverdue/isDue/isWaitingVerification bool theo§11.2; taskType string? RoutineCare/Corrective chỉ actual; careActionId Guid? và careActionName string? từ expected hoặc actual linked ExpectedCare, null unlinked; cropSeasonId Guid?, cropSeasonName string?, cropSeasonStageId Guid?, cropSeasonStageName string?; targetScope string Zone/Row/Plant/SpecificPlants (expected Zone từ season); targetDescription string? display; executionMethod string? Personal/Worker actual, null expected; expectedCareId Guid? (expected=id, actual persisted nullable); rowVersion string? (actual SQL-generated Base64 đúng8bytes, expected null).
+- PagedTimelineDto: items CareScheduleItemDto[]; metadata {pageNumber int,pageSize int,totalCount int,totalPages int,hasPreviousPage bool,hasNextPage bool}.
+
+SHALL áp mọi active predicate status/operationalState/fromDate/toDate/cropSeasonId/stageId/careType/zoneId trên CẢ HAI NHÁNH sau qualification, trước summary/count/page. Expected status Planned, active-stage source; status filter không Planned loại expected. Actual unlinked careType=null, bị loại khi careType filter active; không lấy taskType thay recurrence. Expected zone=CropSeason.ZoneId; actual Zone TargetZoneId, Row TargetRow.ZoneId, Plant TargetPlant.PlantPosition.PlantingRow.ZoneId, SpecificPlants Any(tp=>tp.Plant.PlantPosition.PlantingRow.ZoneId==zoneId) / EXISTS, không double-count task có nhiều cây cùng zone. Tenant season qua CropSeason.Zone.MemberOrchardId, không property trực tiếp ảo.
+
+### 11.4 SQL qualification và consistency boundary
+
+SHALL qualify server-side qua correlated EXISTS/aggregate join đúngtenant/season/stage/expected, không materialize toàn expected IDs/groups/history về Application, không IN-list toàn vườn hoặc page/reconcile in-memory. LINQ qua query abstraction, EF/DbContext chỉ Infrastructure. CareTask.Status persistence HasConversion<string> lưu Scheduled/InProgress/Completed/Verified/Cancelled, không sốCLR trong SQL; enum LINQ do EF translate. Display predicates áp trongSQL trước global summary/COUNT/page, direct DTO projection, không SELECT*. Order scheduledDate ASC, ItemKindOrder ASC (ActualTask1/ExpectedCare2), id ASC.
+
+Toàn ownership/qualification/summary/count/items trong cùng transaction IsolationLevel.Snapshot. Prerequisite ALLOW_SNAPSHOT_ISOLATION ON chỉ kiểm ở implementation được giao, không cấp bật DB. Thiếu capability fail-closed503 business root CareSchedule.ConsistentReadUnavailable, message "Consistent read snapshot isolation is unavailable."; không fallback READ COMMITTED/retry/sleep. CTE/AsNoTracking/tie-break không tự tạo snapshot. Stable order trong một request không hứa repeatable offset pages giữa các request độc lập có concurrent writes.
+
+HOW phải đề xuất oracle concurrent writer cho same-request summary/count/items, capability-unavailable503 và no-writes với SQL Server; fixtures/seams chưa có ghi proposed UNVERIFIED. Không tắt DB capability thật để điền report trong lượt docs-only, không tự thêm KPI/index/package hoặc thực thi test.
+
+### 11.5 Acceptance Criteria — chưa nghiệm thu thực thi
+
+- [ ] AC51-01: Overview có actual Active/Closed/null-season, expected active-stage; season/no-plan200 giữ actual và hasSeasonalPlan đúng.
+- [ ] AC51-02: Toàn matrix§11.2 (mixed statuses/date projection/no-task/allCancelled), A display rule, bảo tồn actual; mọi filter trên hai nhánh sau qualification trước summary/count/page.
+- [ ] AC51-03: Request/defaults/wire/root-child§11.1; long overflow400 khác valid empty-page200, blank/numeric list400, no-clamp và metadata đủ.
+- [ ] AC51-04: Global SQL ordering scheduledDate/ItemKindOrder/id, không page/reconcile in-memory/load-all; typed DTO/source/token và GET no-writes theo§11.2–4.
+- [ ] AC51-05: Một TimeProvider/asOfDateUTC+7, eligible overdue/due today/waiting/precedence đúng, summary trên cùng filtered set.
+- [ ] AC51-06: JWT/role/ownership/resource404 đúng§11.1, không disclosure foreign orchard/season/targets.
+- [ ] AC51-07: Whole-request SNAPSHOT; proposed concurrent-writer oracle summary/count/items, thiếu capability503 đúngbusinessroot/no fallback; không hứa cross-request repeatable paging.
+
+Chỉ duyệt thiết kế và nối HOW tài liệu; chưa report authoring approval, NUnit/code/runtime/SQL/Git/publication hoặc toàn UC051/FE03FE04 DONE. Giữ dependency GBR52/Worker/photo và lịch sử execution/Failed độc lập.
+

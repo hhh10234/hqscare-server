@@ -42,7 +42,7 @@ public sealed class ExpectedCare : BaseEntity
             expectedDate);
     }
 
-    internal void UpdateDate(DateOnly newDate)
+    public void UpdateDate(DateOnly newDate)
     {
         ExpectedDate = newDate;
     }

@@ -14,6 +14,161 @@
 
 ## [Chưa phát hành]
 
+### 2026-11-26 — INTEGRATED (Unified Delivery): Sync `origin/develop` (`5fd99b21` — `PR #59/#64/#65/#66/#69`) + `FE-03/FE-04` + `UC-064` + `SkiaSharp 3.119.1`
+
+- ➕ **ADDED / 🔧 CHANGED — Hợp nhất hoàn chỉnh hai nhánh:** Tích hợp đầy đủ `FE-03/FE-04` (8 lát + `UC-064` Finding Photos + `DecoderWorker` `SkiaSharp 3.119.1`) cùng toàn bộ các thay đổi từ `origin/develop` (`5fd99b21`: `PR #59` FE-07, `PR #64` UC-007–009 email verified / SMTP reset link & `ToggleOrchardOwnerStatusRequest.Reason` bắt buộc, `PR #65` + `PR #66` + `PR #69` FE-02 hợp đồng đầu ra, chứng từ bàn giao, phân bổ, cam kết, giao nhận và thông báo).
+- 📦 **Hợp đồng hợp nhất:** **`225` operations**, **`113` request-body operations** (`112` `[FromBody]` + `POST /api/contract-document-uploads` `multipart/form-data`), **`1,094` catalog codes** (`1,083` non-G6/non-staging: `448` Domain, `623` Application, `12` Api; `4` G6; `7` FE-02 staging).
+
+> **`openapi.json` SHA-256:** `693E4ABB678D9B175DD02F1EB783E7FEBDAC9E00EFC547D265D76933211B315E` (3,574,419 byte, UTF-8 no-BOM LF, 225 operations, 113 request-body operations, 1,094 catalog codes) — sinh chính thức qua MSBuild `GenerateOpenApiDocuments` / `CopyOpenApiDocumentToContract` hậu sync `origin/develop`.
+
+### 2026-11-26 — ADDED (Issue #68 / UC-064): Finding Photos & Cross-Platform `DecoderWorker` Hardening
+
+- ➕ **ADDED** 2 endpoints trên `FindingsController` (`[Authorize(Roles = Roles.OrchardOwner)]`, không dùng `:guid` route constraints; nâng tổng số lên **190 operations** / **95** request-body operations, **1013** mã catalog):
+  - `POST /api/orchards/{orchardId}/findings/{findingId}/photos` (`Findings_UploadPhoto`): upload `multipart/form-data` (`file`, tối đa `12 MiB`, hỗ trợ header `Idempotency-Key`), giải mã tĩnh `image/jpeg | image/png | image/webp` qua `DecoderWorker` (`SkiaSharp 3.119.1`), tái sử dụng bảng `TaskPhotoUploadReservations` (`DocumentKind.FindingPhoto = 5`), giới hạn tối đa 10 ảnh/Finding (`Finding.TooManyPhotos`), từ chối Finding đã `Resolved` (`409 Finding.AlreadyResolved`), ghi `ChangeHistory` (`Photos`) trong cùng SQL transaction; trả `201 Created` (`Location` + `FindingPhotoAttachmentDto`) hoặc `200 OK` khi idempotent replay.
+  - `GET /api/orchards/{orchardId}/findings/{findingId}/photos/{photoId}` (`Findings_GetPhoto`): tải binary ảnh riêng tư kèm header `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff`, `Content-Disposition: inline`; trả `404 Finding.PhotoNotFound` khi thiếu/sai kind hoặc thiếu blob, `503 Storage.BlobUnavailable` khi lỗi storage I/O.
+- 🔧 **CHANGED (tương thích ngược):** `FindingDetailDto` (`GET /api/orchards/{orchardId}/findings/{findingId}`) bổ sung `photos: FindingPhotoItemDto[]` (tối đa 10 phần tử, sắp xếp `uploadedAt ASC, id ASC`).
+- ➕ **ADDED — mã lỗi:** `2` mã Domain (`Finding.PhotoNotFound`, `Finding.TooManyPhotos`) và `4` mã Application (`Finding.OrchardId.Required`, `Finding.FindingId.Required`, `Finding.PhotoId.Required`, `Finding.PhotoFile.Required`).
+- 🔧 **CHANGED — khử trùng mã validation UC-050 (`CropSeason` Stage Review):** Đổi mã validation của `CropSeasonValidationCodes.ReasonRequired` / `ReasonTooLong` từ `CropSeason.Reason.Required` / `CropSeason.Reason.TooLong` sang `CropSeason.ReviewReason.Required` / `CropSeason.ReviewReason.TooLong` để không trùng với `AdjustCarePlanValidationCodes` (`UC-049` giữ nguyên `CropSeason.Reason.*`).
+
+> **`openapi.json` SHA-256:** `6B20C225B44956066E330687771C40948E0B9C69B8E91BD465DBC9C677FA5FFC` (3,122,190 byte, UTF-8 no-BOM LF, 190 operation, 95 request-body operation, 1,013 catalog codes) — sinh chính thức qua MSBuild `GenerateOpenApiDocuments` / `CopyOpenApiDocumentToContract` trong Release build (`0 Warning(s), 0 Error(s)`).
+
+### 2026-11-26 — INTEGRATED (FE-03 / FE-04): Hợp nhất 8 lát (#57 Worker Portal, #49 UC-049, #50 UC-057–058, #54 UC-051/054, #55 UC-050, #56 UC-063–066, #58 JOB-02/03, #67 UC-044/042 delta)
+
+> Bản hợp nhất mã nguồn tại `D:/HQSCare_WT_Unified` (nhánh `feat/fe03-fe04-complete-integration`, base `868a3437`): tổng cộng **188 operations** (`94` request-body operations), **1005** mã catalog trong `x-error-catalog`. File `src/Api/openapi.json` đã hợp nhất sơ bộ toàn bộ paths/schemas/tags/error catalog và sẽ được Navigator build lại (`dotnet build -c Release`) để phát hành chính xác. DecoderWorker chuyển sang `SkiaSharp 3.119.1` (MIT) đa nền tảng Linux/Windows x64.
+
+### 2026-11-26 — ADDED: Issue #57 Worker Portal API (O1–O7, W1–W19)
+
+> Hợp đồng `src/Api/openapi.json` đã được MSBuild `GenerateOpenApiDocuments` / `CopyOpenApiDocumentToContract` sinh trên nhánh `feat/issue-57-worker-portal-api` (đã build solution `0 Error(s)`, đang chuẩn bị chạy xác minh test suites R1/R2).
+
+- ➕ **ADDED** 26 operations (`7` Owner trên `/api/care-tasks/{id}/...` + `19` Worker Portal trên `/api/worker-portal/...`; nâng tổng số lên `166` operations / `82` request-body operations):
+  - **Owner Worker Management (`CareTasks`):** `POST/GET /api/care-tasks/{id}/worker-invitation` (`O1` 201/200, `O2` 200), `POST /api/care-tasks/{id}/worker-invitation/revoke` (`O3` 200), `GET /api/care-tasks/{id}/worker-rejoin-requests` (`O4` 200 kèm `X-Task-RowVersion`), `POST /api/care-tasks/{id}/worker-rejoin-requests/{requestId}/approve` (`O5` 200), `.../deny` (`O6` 200), `POST /api/care-tasks/{id}/worker-rejoin-admission-reservations` (`O7` 200).
+  - **Worker Bootstrap, Join & Rejoin (`WorkerPortal`):** `POST /api/worker-portal/bootstrap` (`W1` `[AllowAnonymous]`, 200 `WorkerJoin` JWT 5m + `admissionReceiptId`), `POST /api/worker-portal/tasks/{id}/join` (`W2` 201/200/202), `POST /api/worker-portal/tasks/{id}/rejoin-requests` (`W3` 202 `WorkerRecovery` JWT 15m), `GET /api/worker-portal/tasks/{id}/rejoin-requests/{requestId}` (`W4` 200), `POST /api/worker-portal/tasks/{id}/rejoin-requests/{requestId}/redeem` (`W5` body rỗng, 201/200 `WorkerTask` JWT 8h).
+  - **Worker Operational, Photos & Complete (`WorkerPortal`):** `GET /api/worker-portal/tasks/{id}` (`W6` 200 + `X-Task-RowVersion`), `GET/POST /api/worker-portal/tasks/{id}/progress-updates` (`W7` 200, `W8` 201 + `X-Task-RowVersion`), `GET /api/worker-portal/tasks/{id}/resources` (`W9` 200), `GET /api/worker-portal/tasks/{id}/target-plants` (`W10` 200), `POST /api/worker-portal/tasks/{id}/photos` (`W11` `multipart/form-data`, `Idempotency-Key`, 201/200 `WorkerAttachmentDto`), `GET /api/worker-portal/tasks/{id}/photos/{photoId}` (`W12` binary `image/jpeg|png|webp`, `inline`, `no-store`, `nosniff`, gồm cả E3.O owner-origin referenced photos), `POST /api/worker-portal/tasks/{id}/complete` (`W13` 200 `WorkerCompleteTaskResponseDto` + `X-Task-RowVersion`).
+  - **Completion Projection & Chunking (`WorkerPortal`, `Int64 <= 2^53 - 1`, `WorkerPortalPaginatedList`):** `GET .../completion-history` (`W14`), `.../current-completion` (`W15`), `.../current-completion/photos` (`W16`), `.../current-completion/text-chunks` (`W17`), `.../completion-history/{historyOrdinal}/photos` (`W18`), `.../completion-history/{historyOrdinal}/text-chunks` (`W19`), toàn bộ trả header bắt buộc `X-History-RowVersion` (`format: byte`) và `Cache-Control: no-store`.
+- ➕ **ADDED — mã lỗi & profiles:** `10` mã Domain `StorageErrors` (`Storage.*`), `18` mã Domain `WorkerPortalErrors`, `28` mã Application `WorkerPortalValidationCodes`, `4` mã Application `CareTaskValidationCodes` (`PhotoAttachmentIds.Required`, `PhotoAttachmentIds.ExceedsLimit`, `CompletionNotes.MaxLength`, `FileSource.Required`), `2` mã Api `WorkerPortalApiErrorCodes` (`WorkerPortal.DuplicateField`, `WorkerPortal.UnknownField`), và `14` mã `CareTaskErrors.PhotoAttachment.*` (lớp con lồng nhau theo ADR-017/SPEC §9). Tổng catalog được khám phá qua `OpenApiErrorCatalogDiscovery`: `905` (`901` non-G6: Domain `401`, Application `488`, Api `12`).
+- 🔧 **CHANGED — HTTP & Security:** Áp dụng `StrictWorkerPortalJson` (`16 KiB`, `MaxDepth 16`, từ chối trường trùng/lạ, `no-store`, `nosniff`), Redis fixed-window rate limits `C2` (`Retry-After`) + concurrent download lease `C3` (`1/sid, 2/task, 8/shared`, TTL `120s`, `90s` stream guard), `DecoderWorker` out-of-process (`SixLabors.ImageSharp 3.2.0`), hai pha ledger upload `StorageVolumeAccounting` / `DailyStorageIngestionLedger` / `TaskPhotoUploadReservation` / `WorkerPhotoBinding`, và CORS `WithExposedHeaders("Retry-After", "Location", "X-Task-RowVersion", "X-History-RowVersion")`.
+
+> **`openapi.json` SHA-256:** `7B65584AFEE2330085FA0CC50076E9C881C972D2CD3CBF433042CABE8EC0498F` (2,685,088 byte, UTF-8 no-BOM LF, 166 operation, 82 request-body operation) — FE chỉ `api:sync` sau khi nhánh được nghiệm thu/hợp nhất và hash file nguồn trùng giá trị này.
+
+### 2026-11-26 — UC-057 & UC-058: Thực thi CareTask phía Owner, Xác minh & Ảnh minh chứng riêng tư (Issue #50)
+
+> **`openapi.json` SHA-256:** `BE6DA937EFB9AE761E7D5F309BF8F18B328BFA3D87B063ADCFBF1CE0904D99CE` (2,408,624 byte, 149 operation, 77 request body operation) — FE chỉ `api:sync` từ snapshot khi hash khớp và đã duyệt cập nhật pin.
+
+- ➕ **ADDED** 6 endpoint (`CareTasksController`, chỉ `OrchardOwner`, kiểm tra quyền sở hữu `orchard.OwnerId == currentUser.Id`, trả `404 CareTask.NotFound` nếu không khớp hoặc không tồn tại):
+
+  | Method + route | operationId | Thành công |
+  | --- | --- | --- |
+  | `POST /api/care-tasks/{id}/start` | `CareTasks_Start` | 200 `CareTaskActionResponseDto` |
+  | `POST /api/care-tasks/{id}/photos` | `CareTasks_UploadPhoto` | 201 `AttachmentDto` + `Location` (`200` khi idempotent replay) |
+  | `GET /api/care-tasks/{id}/photos/{photoId}` | `CareTasks_GetPhoto` | 200 private binary stream (`image/jpeg`, `image/png`, `image/webp`) |
+  | `POST /api/care-tasks/{id}/complete` | `CareTasks_Complete` | 200 `CareTaskActionResponseDto` |
+  | `POST /api/care-tasks/{id}/rework` | `CareTasks_Rework` | 200 `CareTaskActionResponseDto` |
+  | `POST /api/care-tasks/{id}/verify` | `CareTasks_Verify` | 200 `CareTaskActionResponseDto` |
+
+  - `POST /api/care-tasks/{id}/photos`: request `multipart/form-data` đúng một phần `file` (`1 KiB..10 MiB`, envelope tối đa `12 MiB` -> quá ngưỡng trả `413`), optional header `Idempotency-Key` tối đa `64` ký tự; giải mã kiểm tĩnh out-of-process, hỗ trợ `200 OK` cho idempotent replay, `409`/`410`/`422`/`429`/`503` (kèm `Retry-After: 5`)/`507`.
+  - `GET /api/care-tasks/{id}/photos/{photoId}`: stream ảnh riêng tư kèm header bảo mật `Cache-Control: private, no-transform, max-age=86400`, `X-Content-Type-Options: nosniff`, `Content-Disposition: inline`.
+  - `POST /api/care-tasks/{id}/complete`: đối chiếu 1..10 ảnh đã upload với `sp_getapplock` + CAS `Committed -> Referenced` trong cùng transaction `UnitOfWork`, chặn tái sử dụng ảnh lịch sử sau rework (`CareTask.PhotoAttachment.ReusedHistoricPhoto`).
+  - `POST /api/care-tasks/{id}/verify` (và `OD-1` `GBR-52` ratified `2026-11-25`): đối chiếu vật tư/công cụ, tính `NextExpectedDate`, và nếu liên kết `ExpectedCare` thuộc `CareActionRecurrence.Recurring` thì rollover `ExpectedCare.ExpectedDate = task.NextExpectedDate.Value` trong cùng SQL transaction.
+- ➕ **ADDED — DTOs mới:**
+  - `StartCareTaskRequestDto` (`required`: `rowVersion`)
+  - `CompleteCareTaskRequestDto` (`required`: `photoAttachmentIds`, `rowVersion`)
+  - `RequestCareTaskReworkRequestDto` (`required`: `reworkReason`, `rowVersion`)
+  - `VerifyCareTaskRequestDto` (`required`: `rowVersion`), `ResourceVerificationItemDto` (`required`: `inventoryItemId`)
+  - `CareTaskActionResponseDto`, `AttachmentDto`
+- ➕ **ADDED — mã lỗi mới (Domain & Application):**
+  - **StorageErrors (`+10`):** `Storage.BlobUnavailable`, `Storage.DecoderBusy`, `Storage.IngressBusy`, `Storage.CapacityUnknownOrExceeded` (`503`/`507`), `Storage.DailyIngestionCeilingExceeded` (`429`), `Storage.LockTimeout`, `Storage.LockCancelled`, `Storage.LockFailed` (`500`), `Storage.DatabaseUnavailable`, `Storage.CommitAmbiguous`.
+  - **CareTaskErrors (`+13` dưới `CareTask.PhotoAttachment.*` + `CareTask.CompletionReportRequired`, `ReworkReasonRequired`, `InvalidResourceQuantity`, `ToolQuantityMismatch`):** `DimensionsExceeded`, `AnimatedImagesNotAllowed`, `InvalidImageEnvelope`, `DecodeFailed`, `DecodeTimeout`, `StagingQuotaExceeded`, `InvalidAttachment`, `InvalidBinaryFormat`, `UnexpectedMultipartSection`, `ReusedHistoricPhoto`, `UploadInProgress` (`409`), `LeaseFencedOut` (`409`), `LeaseExpired` (`410`), `IdempotencyKeyPayloadMismatch` (`422`).
+  - **CareTaskValidationCodes (`+11`):** `PhotoAttachmentIds.Required`, `PhotoAttachmentIds.ExceedsLimit`, `CompletionNotes.MaxLength`, `ReworkReason.Required`, `ReworkReason.MaxLength`, `ResourceVerifications.ItemInvalid`, `ActualVerifiedDate.FutureDate`, `TotalLaborCost.Invalid`, `TaskId.Required`, `PhotoId.Required`, `FileSource.Required`.
+  - **Tổng catalog (`x-error-catalog`):** `887` unique codes (`883` non-G6: Domain `396`, Application `477`, Api `10`).
+- **Hợp đồng tổng thể:** `149` operations, `77` request body operations (bao gồm `multipart/form-data` trên `CareTasks_UploadPhoto`), không thay đổi phá vỡ trên các endpoint trước đó.
+
+### 2026-11-26 — Issue #56 (UC-063–066): Inspections, Findings, Observations, Resolution & Corrective Care Tasks
+
+> Bản local trên nhánh `feat/issue-56-inspections-findings-corrective`, chờ Navigator verify toàn giải pháp và sinh `src/Api/openapi.json` bằng `-p:OpenApiGenerateDocuments=true` trước khi sync FE. Không suy ra trạng thái CI/deploy hoặc FE end-to-end.
+
+- ➕ **ADDED** 9 endpoint lõi (role `OrchardOwner`, kiểm tra quyền sở hữu vườn trên mỗi request, trả 404 `MemberOrchard.NotFound` đồng nhất khi vườn không tồn tại hoặc thuộc chủ khác; không dùng inline `:guid` ở route nên tham số route sai định dạng trả `400 Common.InvalidInputType`):
+
+  | Method + route | operationId | Thành công |
+  | --- | --- | --- |
+  | `POST /api/orchards/{orchardId}/inspections` | `Inspections_Create` | 201 + Location `InspectionDetailDto` |
+  | `GET /api/orchards/{orchardId}/inspections` | `Inspections_GetPaged` | 200 `PaginatedList<InspectionSummaryDto>` |
+  | `GET /api/orchards/{orchardId}/inspections/{inspectionId}` | `Inspections_GetById` | 200 `InspectionDetailDto` |
+  | `POST /api/orchards/{orchardId}/findings` | `Findings_Create` | 201 + Location `FindingDetailDto` |
+  | `GET /api/orchards/{orchardId}/findings` | `Findings_GetPaged` | 200 `PaginatedList<FindingSummaryDto>` |
+  | `GET /api/orchards/{orchardId}/findings/{findingId}` | `Findings_GetById` | 200 `FindingDetailDto` |
+  | `POST /api/orchards/{orchardId}/findings/{findingId}/observations` | `Findings_AddObservation` | 201 + Location `FindingObservationDto` |
+  | `POST /api/orchards/{orchardId}/findings/{findingId}/resolve` | `Findings_Resolve` | 200 `FindingDetailDto` |
+  | `POST /api/orchards/{orchardId}/findings/{findingId}/corrective-tasks` | `Findings_CreateCorrectiveTask` | 201 + Location `/api/care-tasks/{id}` `CareTaskCreatedResponseDto` |
+
+- **Hợp đồng & Nghiệp vụ chính:**
+  - `Inspections_Create` (`CreateInspectionRequest`): nhận `inspectionDate`, `scope` (`Zone` | `Row` | `Plant`, so khớp chính xác), một đích khớp scope (`targetZoneId` / `targetRowId` / `targetPlantId`), `result` (`NoAbnormality` | `AbnormalityFound`), `plannedCareActionId` tùy chọn (xác minh chuỗi sở hữu `CareAction -> SeasonalStage -> LifecycleStage -> VarietyLifecycle`), `notes`. `inspectionDate` tương lai theo ngày Việt Nam bị từ chối trước DB bằng root `400 Inspection.FutureDateNotAllowed` (không có child `validationErrors`).
+  - `Inspections_GetPaged` & `Findings_GetPaged`: filter `pageNumber`/`pageSize` (`1..100`), `fromDate`/`toDate`, `scope`/`result` (Inspections) hoặc comma-separated `status` / `isUnresolved` / `affectedScope` (Findings). `status` chứa `Resolved` kèm `isUnresolved=true` trả `400 Finding.StatusFilter.Conflicting`. `NotesSnippet`/`DescriptionSnippet` cắt tối đa 150 ký tự + `"..."`.
+  - `Findings_GetById` (`FindingDetailDto`): trả đầy đủ `description`/`notes`, `rowVersion` base64 8-byte, `observations` tối đa 50 (`ObservationItem`, kèm `totalObservationCount`/`isObservationListTruncated`) và `linkedCorrectiveTasks` tối đa 20 (`LinkedTaskItem`, kèm `totalCorrectiveTaskCount`/`isCorrectiveTaskListTruncated`).
+  - `Findings_AddObservation` (`AddFindingObservationRequest` -> `FindingObservationDto`), `Findings_Resolve` (`ResolveFindingRequest` -> `FindingDetailDto`), `Findings_CreateCorrectiveTask` (`CreateCorrectiveCareTaskRequest` -> `CareTaskCreatedResponseDto`): dùng OCC token (`rowVersion` / `findingRowVersion`) và trả token mới (`updatedFindingRowVersion` / `rowVersion`). Token stale trả `409 Common.ConcurrencyConflict` trước khi kiểm tra trạng thái `Finding.AlreadyResolved`. Tạo corrective task kế thừa target từ finding, validate `plannedResources` (`CorrectivePlannedResourceInput`, decimal `(18,4)`, tool nguyên không phân số -> `400 CareTask.InvalidResourceQuantity`) và trả `shortageWarnings` (`CorrectiveResourceShortageWarningDto`: `inventoryItemId`, `shortageQuantity`).
+- ➕ **ADDED — mã lỗi:** `1` Domain (`CareAction.NotFound` 404) và `45` Application validation codes (`5` `Common.*`, `5` `CareTask.*`, `12` `Inspection.*`, `23` `Finding.*`). Tổng catalog `889` unique codes (`885` non-G6: Domain `374`, Application `501`, Api `10`).
+
+### 2026-11-26 — UC-051 Care Schedule Timeline & UC-054 Reschedule audit (nhánh cục bộ)
+
+> Trạng thái hợp đồng: thay đổi trên nhánh cục bộ `feat/issue-54-care-schedule-timeline` (chưa gộp `develop`; đang chờ Navigator sinh lại `src/Api/openapi.json`).
+
+- ➕ **ADDED** 2 endpoint chỉ đọc (FE-04 — UC-051 Unified Schedule Timeline):
+
+  | Method + route | operationId | Thành công |
+  | --- | --- | --- |
+  | `GET /api/orchards/{orchardId}/care-schedule` | `Orchards_GetCareSchedule` | 200 `CareScheduleResponseDto` |
+  | `GET /api/crop-seasons/{cropSeasonId}/care-schedule` | `CropSeasons_GetCareSchedule` | 200 `CareScheduleResponseDto` |
+
+  Quyền: chỉ `OrchardOwner` (`[Authorize(Roles = Roles.OrchardOwner)]`), chỉ vườn/mùa vụ thuộc chủ vườn hiện tại (vườn/mùa vụ không tồn tại hoặc thuộc chủ khác → 404 `MemberOrchard.NotFound` / `CropSeason.NotFound`, không phân biệt; role khác → 403 `Auth.Forbidden`).
+  - Query string: `cropSeasonId` (chỉ ở route `/api/orchards/{orchardId}/care-schedule`), `zoneId`, `stageId` (`Guid?`), `fromDate`, `toDate` (`DateOnly?` định dạng `yyyy-MM-dd`, so theo ngày Việt Nam UTC+7), `careType` (`Recurring` | `OneTime`, trim, không phân biệt hoa thường), `status` (chuỗi phân tách dấu phẩy gồm `Scheduled`, `InProgress`, `Completed`, `Verified`, `Cancelled`, `Planned`), `operationalState` (chuỗi phân tách dấu phẩy gồm `WaitingVerification`, `Overdue`, `Due`, `Normal`), `pageNumber` (mặc định `1`), `pageSize` (`1–100`, mặc định `20`).
+  - DTO mới: `CareScheduleResponseDto` (`{ orchardId, orchardName, cropSeasonId, cropSeasonName, hasSeasonalPlan, asOfDate, summaryMetrics, pagedTimeline }`), `CareScheduleSummaryDto` (`{ totalItems, overdueCount, dueCount, waitingVerificationCount, completedVerifiedCount, plannedCount }`, tính trước khi phân trang), `PagedTimelineDto` (`{ items, metadata }`), `CareScheduleItemDto` (`{ id, itemKind, scheduledDate, status, operationalState, isOverdue, isDue, isWaitingVerification, taskType, careActionId, careActionName, cropSeasonId, cropSeasonName, cropSeasonStageId, cropSeasonStageName, targetScope, targetDescription, executionMethod, expectedCareId, rowVersion }`).
+  - Đọc nhất quán ở `IsolationLevel.Snapshot`: fail-closed trả 503 `CareSchedule.ConsistentReadUnavailable` nếu CSDL chưa hỗ trợ snapshot isolation (không hạ cấp mức cô lập).
+  - **Lỗi** (`ProblemDetails` RFC 9457):
+    - `400 Common.ValidationFailed` với `validationErrors[].code` ∈ `Common.InvalidInputType`, `Common.InvalidInput`, `Common.Validation`, `Common.OrchardId.Invalid` (chỉ route orchard), `Common.CropSeasonId.Invalid`, `Common.ZoneId.Invalid`, `Common.StageId.Invalid`, `Common.PageNumber.Invalid`, `Common.PageSize.Invalid`, `Common.PageNumber.OutOfRange`, `CareSchedule.DateRange.Invalid` (field `dateRange`), `CareSchedule.CareType.Invalid`, `CareSchedule.Status.Invalid`, `CareSchedule.OperationalState.Invalid`.
+    - `401 Auth.Unauthorized`; `403 Auth.Forbidden`; `404 MemberOrchard.NotFound` (route orchard), `CropSeason.NotFound` (cả 2 route); `503 CareSchedule.ConsistentReadUnavailable`.
+- ➕ **ADDED — mã lỗi mới (UC-051):** 1 mã Domain (`CareSchedule.ConsistentReadUnavailable`, HTTP `503`, `errorCode`) và 4 mã validation riêng `CareSchedule.*` (`CareSchedule.DateRange.Invalid`, `CareSchedule.CareType.Invalid`, `CareSchedule.Status.Invalid`, `CareSchedule.OperationalState.Invalid`), cùng các mã query pagination/GUID trong `CommonValidationCodes` (`Common.OrchardId.Invalid`, `Common.CropSeasonId.Invalid`, `Common.ZoneId.Invalid`, `Common.StageId.Invalid`, `Common.PageNumber.Invalid`, `Common.PageSize.Invalid`, `Common.PageNumber.OutOfRange`).
+- 🔧 **CHANGED — audit lịch sử đổi lịch `CareTasks_Reschedule` (UC-054):** `PATCH /api/care-tasks/{id}/reschedule` ghi nhận thêm `oldValues` JSON chứa ngày thực hiện cũ (`{"ExecutionDate":"yyyy-MM-dd"}`) vào bản ghi `ChangeHistory` (`entityType = "CareTask"`, `action = "Update"`, `changedFields = "ExecutionDate"`, `newValues = {"ExecutionDate":"yyyy-MM-dd"}`). Route, HTTP status và response DTO `RescheduleCareTaskResponseDto` không thay đổi.
+
+### 2026-11-26 — ADDED (UC-050 / UC-052): Rà soát giai đoạn mùa vụ và phối hợp khóa giai đoạn
+
+- **Thay đổi mã nguồn cục bộ (chưa sinh `src/Api/openapi.json`):** Mục này ghi nhận cập nhật hợp đồng API cục bộ trên nhánh `feat/issue-55-crop-season-stage-review` trước bước build tạo `src/Api/openapi.json`.
+- **Endpoint mới:** `POST /api/crop-seasons/{id}/stages/{stageId}/reviews` (`OperationId`: `CropSeasons_ReviewStage`), nhận `ReviewStageRequestDto` và trả về `200 OK` cùng `ReviewStageResponseDto` (`NextActivatedStageDto` khi chuyển giai đoạn).
+- **UC-050 (Rà soát giai đoạn mùa vụ):** Hỗ trợ quyết định `Keep` (gia hạn `NextReviewDate`) và `Transition` (hoàn tất giai đoạn hiện tại, kích hoạt giai đoạn kế tiếp, kiểm tra `OneTimeDates`, kiểm tra ràng buộc `RowVersion` OCC và baseline giai đoạn).
+- **UC-052 (Phối hợp khóa giai đoạn):** Bổ sung `IStageLockTransactionManager` (khóa SQL `UPDLOCK, HOLDLOCK`) phối hợp giữa `ReviewCropSeasonStageCommandHandler` và `CreateRoutineCareTaskCommandHandler` kèm kiểm tra lại trạng thái giai đoạn `Active` sau khi giữ khóa.
+- **Mã validation (`400 Bad Request`, `ValidationErrorItem`):** `CropSeasonValidationCodes.IdRequired`, `StageIdRequired`, `ReviewDateRequired`, `ObservationsRequired`, `ObservationsTooLong`, `DecisionRequired`, `DecisionInvalid`, `ReasonRequired`, `ReasonTooLong`, `NextReviewDateRequired`, `NextReviewDateInvalid`, `RowVersionRequired`, `RowVersionInvalidFormat`.
+- **Mã lỗi nghiệp vụ (`ErrorCode`):**
+  - `400 Bad Request`: `CropSeasonErrors.SeasonNotActive`, `InvalidStageTransition`, `InvalidDates`, `UnfinishedTasksRemain`, `BaselineLifecycleRequired`, `BaselineLifecycleMismatch`, `LifecycleStageNotFound`, `SeasonalStageNotFound`, `InvalidCareActionInOneTimeDates`, `OneTimeExpectedDateRequired`.
+  - `404 Not Found`: `CropSeasonErrors.NotFoundCode`, `CropSeasonErrors.StageNotFound`.
+  - Kế thừa các mã chuẩn từ common profiles (`400`, `401`, `403`, `409` OCC, `415`).
+
+### 2026-11-18 — PR #49 / UC-049 Seasonal Care Plan Adjustment: điều chỉnh kế hoạch chăm sóc mùa vụ & lịch sử điều chỉnh
+
+> **Publication PR #49 / UC-049:** snapshot hợp đồng bất biến sau tích hợp `origin/develop` (`868a3437`) và `f4a17807` tại commit nguồn `8e41b714b7611897cf7eae2cd24f5a4ff96d6b2e`, file `src/Api/openapi.json` ([raw snapshot](https://raw.githubusercontent.com/hhh10234/hqscare-server/8e41b714b7611897cf7eae2cd24f5a4ff96d6b2e/src/Api/openapi.json)).
+> **Kế thừa lịch sử snapshot:** thay thế snapshot trước merge `origin/develop` tại commit `66f1177e2dd96485c8ce0b18a01f188f69232712` (SHA-256 `69051024A3619EFAA0E76F55B26DD3AD7C2D30FCBA5AE2234FD6EF2DBB740246`, 2,307,059 byte, 143 operation, 72 request body operation) và snapshot ban đầu tại commit `19263329fb8d7f6d5aecd3acce7a44f3a44e42e6` (SHA-256 `5728A514A0EDE23BCBFD4217514CC73F3CDF96FEE57A0EC67879C697C43A5F0F`, 1,904,521 byte, 120 operation).
+> **`openapi.json` SHA-256:** `59C1A3290A54FF1FBC1080127146A189BD550A1257D1C650C61EA05901131EA1` (2,308,300 byte, 143 operation, 72 request body operation) — FE chỉ `api:sync` từ snapshot khi hash khớp và đã duyệt cập nhật pin.
+> **Điều kiện hiệu lực:** tại lúc mở PR, UC-049 chưa nằm trên `develop`; publication này có hiệu lực trên `develop` khi PR chứa snapshot trên được merge và file hợp đồng sau merge được xác minh khớp hash. Nếu tích hợp làm thay đổi bytes hợp đồng, phải chốt lại commit nguồn/hash ngay trong PR trước merge. Publication không chứng nhận deployment, runtime, FE System Test hoặc UAT.
+
+- ➕ **ADDED** 3 endpoint (`CropSeasonsController`, chỉ `OrchardOwner`, kiểm tra quyền sở hữu `ownerId == currentUser.Id`, trả `404 CropSeason.NotFound` nếu không khớp hoặc không tồn tại):
+
+  | Method + route | operationId | Thành công |
+  | --- | --- | --- |
+  | `POST /api/crop-seasons/{id}/care-plan/adjustments` | `CropSeasons_AdjustCarePlan` | 200 `AdjustCarePlanResponseDto` |
+  | `GET /api/crop-seasons/{id}/care-plan` | `CropSeasons_GetSeasonalCarePlan` | 200 `SeasonalCarePlanDetailDto` |
+  | `GET /api/crop-seasons/{id}/care-plan/adjustments` | `CropSeasons_GetCarePlanAdjustments` | 200 `PagedAdjustmentsDto` |
+
+  - `POST /api/crop-seasons/{id}/care-plan/adjustments`: nhận `AdjustCarePlanRequestDto` (`required`: `careActionId`, `adjustedRule`, `reason`, `effectiveDate`, `rowVersion`; tuỳ chọn: `newCycleIntervalDays`, `newOneTimeDate`), hỗ trợ `Recurring`, `OneTime`, và `Instructions-only`; dùng optimistic concurrency `RowVersion` (409 `Common.ConcurrencyConflict`) và atomic drain các pending cũ hơn (`<= 50` items, `> 50` trả 409 `CropSeason.AdjustmentBacklogPending`).
+  - `GET /api/crop-seasons/{id}/care-plan`: pure read-only, hard limit tối đa 200 mốc `ExpectedCare` trong active stage (`> 200` trả 409 `CropSeason.CarePlanReadLimitExceeded`, không cắt xén ngầm); `isOverdue` tính theo ngày hiện tại giờ Việt Nam (`Asia/Ho_Chi_Minh`).
+  - `GET /api/crop-seasons/{id}/care-plan/adjustments`: keyset cursor pagination (`ORDER BY EffectiveDate DESC, Id DESC`), query `limit` (mặc định 20, trong `1..50`) và `cursor` (Base64 opaque token `(EffectiveDate, Id)`), `hasMore == false => nextCursor == null`.
+- ➕ **ADDED — DTOs (7 schemas mới, không có enum công khai mới):**
+  - `AdjustCarePlanRequestDto`, `AdjustCarePlanResponseDto`
+  - `SeasonalCarePlanDetailDto`, `SeasonalCarePlanActiveStageDto`, `SeasonalCarePlanExpectedCareItemDto`
+  - `PagedAdjustmentsDto`, `CarePlanAdjustmentDto`
+- ➕ **ADDED — mã lỗi (15 Domain + 11 Application):**
+  - **Domain (15):** `CropSeason.NoCarePlan` (404), `CropSeason.AdjustmentAlreadyExistsForDate` (400), `CropSeason.BackdatedAdjustmentConflict` (409), `CropSeason.AdjustmentChainBlocked` (409), `CropSeason.AdjustmentBacklogPending` (409), `CropSeason.CarePlanReadLimitExceeded` (409), `CropSeason.InvalidAdjustmentPayload` (400), `CropSeason.TargetStageMismatch` (400), `CropSeason.InvalidCycleIntervalDays` (400), `CropSeason.OneTimeDateNotAllowedForRecurring` (400), `CropSeason.CycleIntervalNotAllowedForOneTime` (400), `CropSeason.AppliedTimestampRequired` (400), `CropSeason.InvalidAdjustmentStatusTransition` (409), `CropSeason.InvalidFailureErrorCode` (400), `CropSeason.AdjustmentOrderViolation` (409).
+  - **Application validation (11):** `CropSeason.CareActionId.Required`, `CropSeason.AdjustedRule.Required`, `CropSeason.AdjustedRule.TooLong`, `CropSeason.Reason.Required`, `CropSeason.Reason.TooLong`, `CropSeason.EffectiveDate.Required`, `CropSeason.NewCycleIntervalDays.Positive`, `CropSeason.NewOneTimeDate.InvalidValue`, `CropSeason.AdjustmentPayload.MutuallyExclusive`, `CropSeason.Limit.OutOfRange`, `CropSeason.Cursor.InvalidFormat`.
+  - Tổng catalog sau integration: 869 unique codes, 865 non-G6 (Domain 388, Application 467, Api 10) (phần thêm từ UC-049 giữ nguyên 26 mã lỗi: 15 Domain + 11 Application; PR #52 từ `origin/develop` thêm 2 Domain + 1 Application; snapshot ban đầu trước integration là 765 mã non-G6).
+- **Schema dùng chung:** Không có breaking change trên các endpoint hoặc schema hiện có từ UC-049; hợp nhất hoàn chỉnh 143 operations (117 base + 23 develop FE-01 + 3 UC-049, đã gồm cập nhật PR #52), 72 request body operations, 7 DTO schemas của UC-049 và catalog 869 mã trong `x-error-catalog`.
+- **FE:** chạy `npm run api:sync` khi hash khớp; thêm bản dịch 26 mã lỗi mới.
+
 ### 2026-11-26 — Công bố Snapshot Hợp đồng API (develop)
 
 - **Publication (develop snapshot):** Hợp nhất các PR #59 (FE07), PR #64 (UC007–009 email verified / reset link qua SMTP) và PR #65 + PR #66 (FE-02 nền hợp đồng đầu ra, nhu cầu, cam kết, phân bổ, giao nhận và tệp đính kèm UC023–032) tại merge commit [`822c472e3895e7c2f6dffcc17188225574044ae4`](https://github.com/hhh10234/hqscare-server/commit/822c472e3895e7c2f6dffcc17188225574044ae4), source commit [`2a4a45db7a8d2af473dbab3039a4008a27dbf9a6`](https://github.com/hhh10234/hqscare-server/commit/2a4a45db7a8d2af473dbab3039a4008a27dbf9a6).
@@ -243,7 +398,6 @@
 - 💥 **BREAKING** Overview HTX `outputContracts.items` thêm `deliveryDeadline` từ ngày hết hạn hợp đồng; `contractDate` vẫn là ngày ký và accepted fulfillment giữ nguồn QC.
 - **Publication:** PR #59 đã merge vào `develop` tại merge commit [`b0cfcd63bb50948801a50a522a914802acb35db3`](https://github.com/hhh10234/hqscare-server/commit/b0cfcd63bb50948801a50a522a914802acb35db3), source commit [`17d2a98dff2dd3d82bf50c1021becc90f77602d4`](https://github.com/hhh10234/hqscare-server/commit/17d2a98dff2dd3d82bf50c1021becc90f77602d4). Bổ sung metadata ngày 2026-11-26, không đổi schema; lấy `src/Api/openapi.json` và changelog tại cùng publication ref bất biến do Navigator bàn giao. Đây là công bố contract, **không** xác nhận deployment/runtime hoặc FE E2E.
 - **Schema snapshot (`src/Api/openapi.json`):** **2250142 raw bytes**, SHA-256 `65B22453FC987746172EC6F3D766275E713C1060B3E4579A50DA8C80EB345A12`; [schema source bất biến](https://github.com/hhh10234/hqscare-server/blob/17d2a98dff2dd3d82bf50c1021becc90f77602d4/src/Api/openapi.json), [raw schema source](https://raw.githubusercontent.com/hhh10234/hqscare-server/17d2a98dff2dd3d82bf50c1021becc90f77602d4/src/Api/openapi.json).
-
 
 ### 2026-11-24 — BREAKING: tạo tài khoản chủ trước, tạo vườn chọn chủ có sẵn
 

@@ -11,6 +11,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Application\HQSCare.Application.csproj" />
     <ProjectReference Include="..\Infrastructure\HQSCare.Infrastructure.csproj" />
+    <ProjectReference Include="..\DecoderWorker\HQSCare.DecoderWorker.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
   <ItemGroup>
@@ -34,5 +35,51 @@
 
   <Target Name="CopyOpenApiDocumentToContract" AfterTargets="GenerateOpenApiDocuments" Condition="Exists('$(OpenApiDocumentsDirectory)\$(MSBuildProjectName).json')">
     <Copy SourceFiles="$(OpenApiDocumentsDirectory)\$(MSBuildProjectName).json" DestinationFiles="$(OpenApiDocumentsDirectory)\openapi.json" SkipUnchangedFiles="true" />
+  </Target>
+
+  <Target Name="IncludeDecoderWorkerInOutputItems" AfterTargets="_PopulateCommonStateForGetCopyToOutputDirectoryItems" BeforeTargets="GetCopyToOutputDirectoryItems">
+    <MSBuild Projects="..\DecoderWorker\HQSCare.DecoderWorker.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration);Platform=$(Platform);RuntimeIdentifier=$(RuntimeIdentifier)">
+      <Output TaskParameter="TargetOutputs" ItemName="_DecoderWorkerItemTargetPath" />
+    </MSBuild>
+    <PropertyGroup>
+      <_DecoderWorkerCopyDir>%(_DecoderWorkerItemTargetPath.RootDir)%(_DecoderWorkerItemTargetPath.Directory)</_DecoderWorkerCopyDir>
+    </PropertyGroup>
+    <ItemGroup Condition="Exists('$(_DecoderWorkerCopyDir)HQSCare.DecoderWorker.dll')">
+      <ContentWithTargetPath Include="$(_DecoderWorkerCopyDir)**\*" TargetPath="workers\decoder\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="CopyDecoderWorkerToApiOutput" AfterTargets="Build">
+    <MSBuild Projects="..\DecoderWorker\HQSCare.DecoderWorker.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration);Platform=$(Platform);RuntimeIdentifier=$(RuntimeIdentifier)">
+      <Output TaskParameter="TargetOutputs" ItemName="_DecoderWorkerTargetPath" />
+    </MSBuild>
+    <PropertyGroup>
+      <_DecoderWorkerOutputDir>%(_DecoderWorkerTargetPath.RootDir)%(_DecoderWorkerTargetPath.Directory)</_DecoderWorkerOutputDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <_DecoderWorkerFiles Include="$(_DecoderWorkerOutputDir)**\*" />
+    </ItemGroup>
+    <Error Condition="!Exists('$(_DecoderWorkerOutputDir)HQSCare.DecoderWorker.dll')"
+           Text="Required DecoderWorker manifest build output is missing in '$(_DecoderWorkerOutputDir)'." />
+    <Copy SourceFiles="@(_DecoderWorkerFiles)"
+          DestinationFiles="@(_DecoderWorkerFiles->'$(TargetDir)workers\decoder\%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+  </Target>
+
+  <Target Name="PublishDecoderWorkerToApiPublish" AfterTargets="Publish">
+    <MSBuild Projects="..\DecoderWorker\HQSCare.DecoderWorker.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration);Platform=$(Platform);RuntimeIdentifier=$(RuntimeIdentifier)">
+      <Output TaskParameter="TargetOutputs" ItemName="_DecoderWorkerPublishTargetPath" />
+    </MSBuild>
+    <PropertyGroup>
+      <_DecoderWorkerPublishOutputDir>%(_DecoderWorkerPublishTargetPath.RootDir)%(_DecoderWorkerPublishTargetPath.Directory)</_DecoderWorkerPublishOutputDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <_DecoderWorkerPublishFiles Include="$(_DecoderWorkerPublishOutputDir)**\*" />
+    </ItemGroup>
+    <Error Condition="!Exists('$(_DecoderWorkerPublishOutputDir)HQSCare.DecoderWorker.dll')"
+           Text="Required DecoderWorker manifest publish output is missing in '$(_DecoderWorkerPublishOutputDir)'." />
+    <Copy SourceFiles="@(_DecoderWorkerPublishFiles)"
+          DestinationFiles="@(_DecoderWorkerPublishFiles->'$(PublishDir)workers\decoder\%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
   </Target>
 </Project>

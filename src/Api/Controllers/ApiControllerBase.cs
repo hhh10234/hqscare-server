@@ -1,3 +1,4 @@
+using HQSCare.Api.Errors;
 using HQSCare.Api.Extensions;
 using HQSCare.Domain.Common;
 using MediatR;
@@ -21,4 +22,21 @@ public abstract class ApiControllerBase : ControllerBase
 
     protected IActionResult HandleCreatedResult<T>(Result<T> result, string? uri = null) =>
         result.ToCreatedResult(uri, HttpContext);
+
+    protected IActionResult CreatePayloadTooLargeProblem(
+        string detail = "The multipart upload request exceeds the 12 MiB maximum allowed size.")
+    {
+        var problem = new ProblemDetails
+        {
+            Status = StatusCodes.Status413PayloadTooLarge,
+            Title = "Request payload too large.",
+            Detail = detail
+        };
+        ProblemDetailsDefaults.Apply(problem, HttpContext, ApiErrorCodes.InvalidInput);
+        return new ObjectResult(problem)
+        {
+            StatusCode = StatusCodes.Status413PayloadTooLarge,
+            ContentTypes = { ProblemDetailsDefaults.ProblemJsonMediaType }
+        };
+    }
 }

@@ -71,6 +71,17 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
 
     public DbSet<Worker> Workers => Set<Worker>();
 
+    public DbSet<WorkerSecurityRoot> WorkerSecurityRoots => Set<WorkerSecurityRoot>();
+
+    public DbSet<WorkerTaskSecurityState> WorkerTaskSecurityStates => Set<WorkerTaskSecurityState>();
+
+    public DbSet<WorkerPortalSession> WorkerPortalSessions => Set<WorkerPortalSession>();
+
+    public DbSet<WorkerRejoinAdmissionReservation> WorkerRejoinAdmissionReservations =>
+        Set<WorkerRejoinAdmissionReservation>();
+
+    public DbSet<WorkerRejoinRequest> WorkerRejoinRequests => Set<WorkerRejoinRequest>();
+
     public DbSet<CareTask> CareTasks => Set<CareTask>();
 
     public DbSet<CareTaskPlant> CareTaskPlants => Set<CareTaskPlant>();
@@ -129,11 +140,51 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
 
     public DbSet<DeliveryLot> DeliveryLots => Set<DeliveryLot>();
 
+    public DbSet<CareTaskCompletionDataset> CareTaskCompletionDatasets => Set<CareTaskCompletionDataset>();
+
+    public DbSet<CareTaskCompletionProjectionHead> CareTaskCompletionProjectionHeads =>
+        Set<CareTaskCompletionProjectionHead>();
+
+    public DbSet<CareTaskCompletionProjectionRecord> CareTaskCompletionProjectionRecords =>
+        Set<CareTaskCompletionProjectionRecord>();
+
+    public DbSet<CareTaskCompletionProjectionPhoto> CareTaskCompletionProjectionPhotos =>
+        Set<CareTaskCompletionProjectionPhoto>();
+
+    public DbSet<CareTaskCompletionProjectionTextChunk> CareTaskCompletionProjectionTextChunks =>
+        Set<CareTaskCompletionProjectionTextChunk>();
+
+    public DbSet<TaskPhotoUploadReservation> TaskPhotoUploadReservations =>
+        Set<TaskPhotoUploadReservation>();
+
+    public DbSet<StorageVolumeAccounting> StorageVolumeAccountings =>
+        Set<StorageVolumeAccounting>();
+
+    public DbSet<DailyStorageIngestionLedger> DailyStorageIngestionLedgers =>
+        Set<DailyStorageIngestionLedger>();
+
+    public DbSet<WorkerPhotoBinding> WorkerPhotoBindings =>
+        Set<WorkerPhotoBinding>();
+
     internal DbSet<StagedUpload> StagedUploads => Set<StagedUpload>();
 
     internal DbSet<Fe02NotificationJob> Fe02NotificationJobs => Set<Fe02NotificationJob>();
 
     internal DbSet<Fe02NotificationRecipient> Fe02NotificationRecipients => Set<Fe02NotificationRecipient>();
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        Services.CareTaskCompletionWriteGuard.PrepareAndValidate(this);
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(
+        bool acceptAllChangesOnSuccess,
+        CancellationToken cancellationToken = default)
+    {
+        Services.CareTaskCompletionWriteGuard.PrepareAndValidate(this);
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

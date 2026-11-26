@@ -32,13 +32,14 @@ public class OpenApiErrorCatalogIntegrityTests
 
         Assert.Multiple(() =>
         {
-            // Union of develop (840 codes incl. G6), FE-02 (+54 non-staging, +7 reviewed staging codes) and UC007-009 (+12 codes).
-            // G6 and staging identities are pinned by their own exact-set tests below; shared codes count once.
-            Assert.That(fullCatalog, Has.Count.EqualTo(924), "Error catalog must contain exactly 924 unique codes.");
-            Assert.That(catalog, Has.Count.EqualTo(913), "Non-G6, non-staging error catalog must contain exactly 913 unique codes.");
-            Assert.That(domainCount, Is.EqualTo(398), "Non-G6, non-staging Domain layer must declare exactly 398 error codes.");
-            Assert.That(appCount, Is.EqualTo(505), "Application layer must declare exactly 505 validation codes.");
-            Assert.That(apiCount, Is.EqualTo(10), "Api layer must declare exactly 10 error codes.");
+            // Merged union of HEAD (1013 codes: 1009 non-G6 [423 Domain, 574 App, 12 Api] + 4 G6)
+            // and origin/develop (+81 codes: FE-02 +54 non-staging, +7 reviewed staging [6 Domain, 1 Api], UC007-009 +12; 0 overlap).
+            // Only the 4 reviewed G6 codes and 7 reviewed FE-02 staging codes are excluded from historical catalog counts.
+            Assert.That(fullCatalog, Has.Count.EqualTo(1094), "Error catalog must contain exactly 1094 unique codes.");
+            Assert.That(catalog, Has.Count.EqualTo(1083), "Non-G6, non-staging error catalog must contain exactly 1083 unique codes.");
+            Assert.That(domainCount, Is.EqualTo(448), "Non-G6, non-staging Domain layer must declare exactly 448 error codes.");
+            Assert.That(appCount, Is.EqualTo(623), "Application layer must declare exactly 623 validation codes.");
+            Assert.That(apiCount, Is.EqualTo(12), "Non-staging Api layer must declare exactly 12 error codes.");
         });
     }
 
@@ -1240,5 +1241,466 @@ public class OpenApiErrorCatalogIntegrityTests
                 }
             }
         }
+    }
+
+    [Test]
+    public void ErrorCatalog_WorkerPortalCodes_MustBeRegisteredWithExpectedMetadata()
+    {
+        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
+
+        string[] domainCodes =
+        [
+            WorkerPortalErrors.InvitationRejected.Code,
+            WorkerPortalErrors.InvitationNotFound.Code,
+            WorkerPortalErrors.CredentialRejected.Code,
+            WorkerPortalErrors.RequestNotFound.Code,
+            WorkerPortalErrors.RequestNotPending.Code,
+            WorkerPortalErrors.RequestExpired.Code,
+            WorkerPortalErrors.RejoinNotReady.Code,
+            WorkerPortalErrors.RejoinDenied.Code,
+            WorkerPortalErrors.JoinIntentMismatch.Code,
+            WorkerPortalErrors.AdmissionReceiptUnavailable.Code,
+            WorkerPortalErrors.AdmissionSeatBusy.Code,
+            WorkerPortalErrors.AdmissionRequiresExplicitRejoin.Code,
+            WorkerPortalErrors.CompletionRecordNotFound.Code,
+            WorkerPortalErrors.SecurityStateUnavailable.Code,
+            WorkerPortalErrors.RateLimitUnavailable.Code,
+            WorkerPortalErrors.CoordinationUnavailable.Code,
+            WorkerPortalErrors.CommitAmbiguous.Code,
+            WorkerPortalErrors.ProjectionUnavailable.Code
+        ];
+
+        string[] apiCodes =
+        [
+            HQSCare.Api.Errors.WorkerPortalApiErrorCodes.DuplicateField,
+            HQSCare.Api.Errors.WorkerPortalApiErrorCodes.UnknownField
+        ];
+
+        string[] validationCodes =
+        [
+            WorkerPortalValidationCodes.TaskIdRequired,
+            WorkerPortalValidationCodes.RequestIdRequired,
+            WorkerPortalValidationCodes.PhotoIdRequired,
+            WorkerPortalValidationCodes.HistoryOrdinalInvalid,
+            WorkerPortalValidationCodes.PageNumberOutOfRange,
+            WorkerPortalValidationCodes.PageSizeOutOfRange,
+            WorkerPortalValidationCodes.PageWindowExceeded,
+            WorkerPortalValidationCodes.HistoryRowVersionRequired,
+            WorkerPortalValidationCodes.HistoryRowVersionInvalidFormat,
+            WorkerPortalValidationCodes.CompletionTextFieldInvalid,
+            WorkerPortalValidationCodes.RequestRowVersionRequired,
+            WorkerPortalValidationCodes.RequestRowVersionInvalidFormat,
+            WorkerPortalValidationCodes.TaskRowVersionRequired,
+            WorkerPortalValidationCodes.TaskRowVersionInvalidFormat,
+            WorkerPortalValidationCodes.SelectedWorkerIdRequired,
+            WorkerPortalValidationCodes.AdmissionReceiptIdRequired,
+            WorkerPortalValidationCodes.AdmissionReceiptIdTooLong,
+            WorkerPortalValidationCodes.NameRequired,
+            WorkerPortalValidationCodes.NameMaxLength,
+            WorkerPortalValidationCodes.PhoneNumberRequired,
+            WorkerPortalValidationCodes.PhoneNumberMaxLength,
+            WorkerPortalValidationCodes.NoteRequired,
+            WorkerPortalValidationCodes.NoteMaxLength,
+            WorkerPortalValidationCodes.IssueFlagRequired,
+            WorkerPortalValidationCodes.IssueFlagInvalid,
+            WorkerPortalValidationCodes.PhotoAttachmentIdsInvalidItem,
+            WorkerPortalValidationCodes.PhotoAttachmentIdsDuplicate,
+            WorkerPortalValidationCodes.BodyNotAllowed
+        ];
+
+        Assert.Multiple(() =>
+        {
+            foreach (var code in domainCodes)
+            {
+                Assert.That(catalog.ContainsKey(code), Is.True, $"Missing WorkerPortal Domain code '{code}'.");
+                Assert.That(catalog[code].Layer, Is.EqualTo("Domain"));
+            }
+
+            foreach (var code in apiCodes)
+            {
+                Assert.That(catalog.ContainsKey(code), Is.True, $"Missing WorkerPortal Api code '{code}'.");
+                Assert.That(catalog[code].Layer, Is.EqualTo("Api"));
+            }
+
+            foreach (var code in validationCodes)
+            {
+                Assert.That(catalog.ContainsKey(code), Is.True, $"Missing WorkerPortal Application code '{code}'.");
+                Assert.That(catalog[code].Layer, Is.EqualTo("Application"));
+            }
+        });
+    }
+
+    [Test]
+    public void ErrorCatalog_StorageAndPhotoValidationCodes_MustBeRegisteredWithExpectedMetadata()
+    {
+        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
+
+        (string Code, int HttpStatus)[] expectedStorageCodes =
+        [
+            (StorageErrors.BlobUnavailable.Code, 503),
+            (StorageErrors.DecoderBusy.Code, 503),
+            (StorageErrors.IngressBusy.Code, 503),
+            (StorageErrors.CapacityUnknownOrExceeded.Code, 503),
+            (StorageErrors.DailyIngestionCeilingExceeded.Code, 429),
+            (StorageErrors.LockTimeout.Code, 503),
+            (StorageErrors.LockCancelled.Code, 503),
+            (StorageErrors.LockFailed.Code, 500),
+            (StorageErrors.DatabaseUnavailable.Code, 503),
+            (StorageErrors.CommitAmbiguous.Code, 503)
+        ];
+
+        string[] expectedPhotoValidationCodes =
+        [
+            CareTaskValidationCodes.PhotoAttachmentIdsRequired,
+            CareTaskValidationCodes.PhotoAttachmentIdsExceedsLimit,
+            CareTaskValidationCodes.CompletionNotesMaxLength,
+            CareTaskValidationCodes.FileSourceRequired
+        ];
+
+        Assert.Multiple(() =>
+        {
+            foreach (var (code, expectedStatus) in expectedStorageCodes)
+            {
+                Assert.That(catalog.ContainsKey(code), Is.True, $"Missing Storage Domain code '{code}'.");
+                var entry = catalog[code];
+                Assert.That(entry.Layer, Is.EqualTo("Domain"));
+                Assert.That(entry.DefaultHttpStatus, Is.EqualTo(expectedStatus));
+                Assert.That(entry.DefaultLocation, Is.EqualTo("errorCode"));
+                Assert.That(entry.Description, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Conditions, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Distinctions, Is.Not.Null.And.Not.Empty);
+            }
+
+            foreach (var code in expectedPhotoValidationCodes)
+            {
+                Assert.That(catalog.ContainsKey(code), Is.True, $"Missing CareTask photo validation code '{code}'.");
+                var entry = catalog[code];
+                Assert.That(entry.Layer, Is.EqualTo("Application"));
+                Assert.That(entry.DefaultHttpStatus, Is.EqualTo(400));
+                Assert.That(entry.DefaultLocation, Is.EqualTo("validationErrorItem"));
+            }
+        });
+    }
+
+    [Test]
+    public void ErrorCatalog_Uc049SeasonalCarePlanAdjustmentCodes_MustBeRegisteredWithExpectedMetadata()
+    {
+        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
+
+        (string Code, int HttpStatus)[] expectedDomainCodes =
+        [
+            (CropSeasonErrors.AdjustmentAlreadyExistsForDate.Code, 400),
+            (CropSeasonErrors.BackdatedAdjustmentConflict.Code, 409),
+            (CropSeasonErrors.AdjustmentChainBlocked.Code, 409),
+            (CropSeasonErrors.AdjustmentBacklogPending.Code, 409),
+            (CropSeasonErrors.CarePlanReadLimitExceeded.Code, 409),
+            (CropSeasonErrors.InvalidAdjustmentPayload.Code, 400),
+            (CropSeasonErrors.TargetStageMismatch.Code, 400),
+            (CropSeasonErrors.InvalidCycleIntervalDays.Code, 400),
+            (CropSeasonErrors.OneTimeDateNotAllowedForRecurring.Code, 400),
+            (CropSeasonErrors.CycleIntervalNotAllowedForOneTime.Code, 400),
+            (CropSeasonErrors.AppliedTimestampRequired.Code, 400),
+            (CropSeasonErrors.InvalidAdjustmentStatusTransition.Code, 409),
+            (CropSeasonErrors.InvalidFailureErrorCode.Code, 400),
+            (CropSeasonErrors.AdjustmentOrderViolation.Code, 409),
+            (CropSeasonErrors.NoCarePlanCode, 404)
+        ];
+
+        string[] expectedValidationCodes =
+        [
+            AdjustCarePlanValidationCodes.CareActionIdRequired,
+            AdjustCarePlanValidationCodes.AdjustedRuleRequired,
+            AdjustCarePlanValidationCodes.AdjustedRuleTooLong,
+            AdjustCarePlanValidationCodes.ReasonRequired,
+            AdjustCarePlanValidationCodes.ReasonTooLong,
+            AdjustCarePlanValidationCodes.EffectiveDateRequired,
+            AdjustCarePlanValidationCodes.NewCycleIntervalDaysPositive,
+            AdjustCarePlanValidationCodes.NewOneTimeDateInvalidValue,
+            AdjustCarePlanValidationCodes.AdjustmentPayloadMutuallyExclusive,
+            AdjustCarePlanValidationCodes.LimitOutOfRange,
+            AdjustCarePlanValidationCodes.CursorInvalidFormat
+        ];
+
+        Assert.Multiple(() =>
+        {
+            foreach (var (code, expectedStatus) in expectedDomainCodes)
+            {
+                Assert.That(catalog.ContainsKey(code), Is.True, $"Error catalog must contain UC-049 Domain code '{code}'.");
+                var entry = catalog[code];
+                Assert.That(entry.Layer, Is.EqualTo("Domain"));
+                Assert.That(entry.DefaultHttpStatus, Is.EqualTo(expectedStatus));
+                Assert.That(entry.DefaultLocation, Is.EqualTo("errorCode"));
+                Assert.That(entry.Description, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Conditions, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Distinctions, Is.Not.Null.And.Not.Empty);
+            }
+
+            foreach (var code in expectedValidationCodes)
+            {
+                Assert.That(catalog.ContainsKey(code), Is.True, $"Error catalog must contain UC-049 Validation code '{code}'.");
+                var entry = catalog[code];
+                Assert.That(entry.Layer, Is.EqualTo("Application"));
+                Assert.That(entry.DefaultHttpStatus, Is.EqualTo(400));
+                Assert.That(entry.DefaultLocation, Is.EqualTo("validationErrorItem"));
+                Assert.That(entry.Description, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Conditions, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Distinctions, Is.Not.Null.And.Not.Empty);
+            }
+        });
+    }
+
+    [Test]
+    public void ErrorCatalog_CareScheduleCodes_MustBeRegisteredWithExpectedMetadata()
+    {
+        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
+
+        string[] validationCodes =
+        [
+            CommonValidationCodes.OrchardIdInvalid,
+            CommonValidationCodes.CropSeasonIdInvalid,
+            CommonValidationCodes.ZoneIdInvalid,
+            CommonValidationCodes.StageIdInvalid,
+            CommonValidationCodes.PageNumberInvalid,
+            CommonValidationCodes.PageSizeInvalid,
+            CareScheduleValidationCodes.DateRangeInvalid,
+            CareScheduleValidationCodes.CareTypeInvalid,
+            CareScheduleValidationCodes.StatusInvalid,
+            CareScheduleValidationCodes.OperationalStateInvalid
+        ];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(CareScheduleErrors.ConsistentReadUnavailable.Code, Is.EqualTo("CareSchedule.ConsistentReadUnavailable"));
+            Assert.That(catalog.ContainsKey(CareScheduleErrors.ConsistentReadUnavailable.Code), Is.True,
+                "Error catalog must contain CareSchedule.ConsistentReadUnavailable.");
+
+            var domainEntry = catalog[CareScheduleErrors.ConsistentReadUnavailable.Code];
+            Assert.That(domainEntry.Layer, Is.EqualTo("Domain"));
+            Assert.That(domainEntry.DefaultHttpStatus, Is.EqualTo(503));
+            Assert.That(domainEntry.DefaultLocation, Is.EqualTo("errorCode"));
+            Assert.That(domainEntry.Description, Is.EqualTo("Consistent read snapshot isolation is unavailable."));
+            Assert.That(domainEntry.Conditions, Is.Not.Null.And.Not.Empty);
+            Assert.That(domainEntry.Distinctions, Is.Not.Null.And.Not.Empty);
+
+            foreach (var code in validationCodes)
+            {
+                Assert.That(catalog.ContainsKey(code), Is.True, $"Error catalog must contain validation code '{code}'.");
+                var entry = catalog[code];
+                Assert.That(entry.Layer, Is.EqualTo("Application"));
+                Assert.That(entry.DefaultHttpStatus, Is.EqualTo(400));
+                Assert.That(entry.DefaultLocation, Is.EqualTo("validationErrorItem"));
+                Assert.That(entry.Description, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Conditions, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Distinctions, Is.Not.Null.And.Not.Empty);
+            }
+        });
+    }
+
+    [Test]
+    public void ErrorCatalog_StageReviewDomainAndValidationCodes_MustBeRegisteredWithExpectedMetadata()
+    {
+        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
+
+        string[] domainCodes =
+        [
+            CropSeasonErrors.BaselineLifecycleRequired.Code,
+            CropSeasonErrors.BaselineLifecycleMismatch.Code,
+            CropSeasonErrors.SeasonalStageNotFound.Code
+        ];
+
+        string[] validationCodes =
+        [
+            CropSeasonValidationCodes.StageIdRequired,
+            CropSeasonValidationCodes.ReviewDateRequired,
+            CropSeasonValidationCodes.ObservationsRequired,
+            CropSeasonValidationCodes.ObservationsTooLong,
+            CropSeasonValidationCodes.DecisionRequired,
+            CropSeasonValidationCodes.DecisionInvalid,
+            CropSeasonValidationCodes.ReasonRequired,
+            CropSeasonValidationCodes.ReasonTooLong,
+            CropSeasonValidationCodes.NextReviewDateRequired,
+            CropSeasonValidationCodes.NextReviewDateInvalid
+        ];
+
+        Assert.Multiple(() =>
+        {
+            foreach (var code in domainCodes)
+            {
+                Assert.That(catalog.ContainsKey(code), Is.True, $"Error catalog must contain UC-050 domain code '{code}'.");
+                var entry = catalog[code];
+                Assert.That(entry.Layer, Is.EqualTo("Domain"));
+                Assert.That(entry.DefaultHttpStatus, Is.EqualTo(400));
+                Assert.That(entry.DefaultLocation, Is.EqualTo("errorCode"));
+                Assert.That(entry.Description, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Conditions, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Distinctions, Is.Not.Null.And.Not.Empty);
+            }
+
+            foreach (var code in validationCodes)
+            {
+                Assert.That(catalog.ContainsKey(code), Is.True, $"Error catalog must contain UC-050 validation code '{code}'.");
+                var entry = catalog[code];
+                Assert.That(entry.Layer, Is.EqualTo("Application"));
+                Assert.That(entry.DefaultHttpStatus, Is.EqualTo(400));
+                Assert.That(entry.DefaultLocation, Is.EqualTo("validationErrorItem"));
+                Assert.That(entry.Description, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Conditions, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Distinctions, Is.Not.Null.And.Not.Empty);
+            }
+        });
+    }
+
+    [Test]
+    public void ErrorCatalog_Issue56InspectionsAndFindingsValidationCodes_MustBeRegisteredWithExpectedMetadata()
+    {
+        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
+
+        string[] expectedCodes =
+        [
+            CommonValidationCodes.OrchardIdInvalid,
+            CommonValidationCodes.InspectionIdInvalid,
+            CommonValidationCodes.FindingIdInvalid,
+            CommonValidationCodes.PageNumberInvalid,
+            CommonValidationCodes.PageSizeInvalid,
+            CareTaskValidationCodes.ExecutionDatePastDateNotAllowed,
+            CareTaskValidationCodes.TreatmentRequired,
+            CareTaskValidationCodes.TreatmentTooLong,
+            CareTaskValidationCodes.FindingRowVersionRequired,
+            CareTaskValidationCodes.FindingRowVersionInvalidFormat,
+            InspectionValidationCodes.DateRequired,
+            InspectionValidationCodes.ScopeRequired,
+            InspectionValidationCodes.ScopeInvalid,
+            InspectionValidationCodes.ResultRequired,
+            InspectionValidationCodes.ResultInvalid,
+            InspectionValidationCodes.TargetScopeInvalidTarget,
+            InspectionValidationCodes.TargetZoneIdInvalid,
+            InspectionValidationCodes.TargetRowIdInvalid,
+            InspectionValidationCodes.TargetPlantIdInvalid,
+            InspectionValidationCodes.PlannedCareActionIdInvalid,
+            InspectionValidationCodes.NotesTooLong,
+            InspectionValidationCodes.DateRangeInvalid,
+            FindingValidationCodes.RecordedDateRequired,
+            FindingValidationCodes.RecordedDateFutureDateNotAllowed,
+            FindingValidationCodes.ScopeRequired,
+            FindingValidationCodes.ScopeInvalid,
+            FindingValidationCodes.AffectedScopeInvalidTarget,
+            FindingValidationCodes.AffectedZoneIdInvalid,
+            FindingValidationCodes.AffectedRowIdInvalid,
+            FindingValidationCodes.AffectedPlantIdInvalid,
+            FindingValidationCodes.InspectionResultIdInvalid,
+            FindingValidationCodes.DescriptionRequired,
+            FindingValidationCodes.DescriptionTooLong,
+            FindingValidationCodes.NotesTooLong,
+            FindingValidationCodes.ObservationDateRequired,
+            FindingValidationCodes.ObservationDateFutureDateNotAllowed,
+            FindingValidationCodes.ObservationRequired,
+            FindingValidationCodes.ObservationTooLong,
+            FindingValidationCodes.ResolvedDateRequired,
+            FindingValidationCodes.ResolvedDateFutureDateNotAllowed,
+            FindingValidationCodes.RowVersionRequired,
+            FindingValidationCodes.RowVersionInvalidFormat,
+            FindingValidationCodes.StatusInvalid,
+            FindingValidationCodes.DateRangeInvalid,
+            FindingValidationCodes.StatusFilterConflicting
+        ];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(CommonValidationCodes.OrchardIdInvalid, Is.EqualTo("Common.OrchardId.Invalid"));
+            Assert.That(CommonValidationCodes.InspectionIdInvalid, Is.EqualTo("Common.InspectionId.Invalid"));
+            Assert.That(CommonValidationCodes.FindingIdInvalid, Is.EqualTo("Common.FindingId.Invalid"));
+            Assert.That(CommonValidationCodes.PageNumberInvalid, Is.EqualTo("Common.PageNumber.Invalid"));
+            Assert.That(CommonValidationCodes.PageSizeInvalid, Is.EqualTo("Common.PageSize.Invalid"));
+            Assert.That(CareTaskValidationCodes.ExecutionDatePastDateNotAllowed, Is.EqualTo("CareTask.ExecutionDate.PastDateNotAllowed"));
+            Assert.That(CareTaskValidationCodes.TreatmentRequired, Is.EqualTo("CareTask.Treatment.Required"));
+            Assert.That(CareTaskValidationCodes.TreatmentTooLong, Is.EqualTo("CareTask.Treatment.TooLong"));
+            Assert.That(CareTaskValidationCodes.FindingRowVersionRequired, Is.EqualTo("CareTask.FindingRowVersion.Required"));
+            Assert.That(CareTaskValidationCodes.FindingRowVersionInvalidFormat, Is.EqualTo("CareTask.FindingRowVersion.InvalidFormat"));
+            Assert.That(InspectionValidationCodes.DateRequired, Is.EqualTo("Inspection.Date.Required"));
+            Assert.That(InspectionValidationCodes.ScopeRequired, Is.EqualTo("Inspection.Scope.Required"));
+            Assert.That(InspectionValidationCodes.ScopeInvalid, Is.EqualTo("Inspection.Scope.Invalid"));
+            Assert.That(InspectionValidationCodes.ResultRequired, Is.EqualTo("Inspection.Result.Required"));
+            Assert.That(InspectionValidationCodes.ResultInvalid, Is.EqualTo("Inspection.Result.Invalid"));
+            Assert.That(InspectionValidationCodes.TargetScopeInvalidTarget, Is.EqualTo("Inspection.TargetScope.InvalidTarget"));
+            Assert.That(InspectionValidationCodes.TargetZoneIdInvalid, Is.EqualTo("Inspection.TargetZoneId.Invalid"));
+            Assert.That(InspectionValidationCodes.TargetRowIdInvalid, Is.EqualTo("Inspection.TargetRowId.Invalid"));
+            Assert.That(InspectionValidationCodes.TargetPlantIdInvalid, Is.EqualTo("Inspection.TargetPlantId.Invalid"));
+            Assert.That(InspectionValidationCodes.PlannedCareActionIdInvalid, Is.EqualTo("Inspection.PlannedCareActionId.Invalid"));
+            Assert.That(InspectionValidationCodes.NotesTooLong, Is.EqualTo("Inspection.Notes.TooLong"));
+            Assert.That(InspectionValidationCodes.DateRangeInvalid, Is.EqualTo("Inspection.DateRange.Invalid"));
+            Assert.That(FindingValidationCodes.RecordedDateRequired, Is.EqualTo("Finding.RecordedDate.Required"));
+            Assert.That(FindingValidationCodes.RecordedDateFutureDateNotAllowed, Is.EqualTo("Finding.RecordedDate.FutureDateNotAllowed"));
+            Assert.That(FindingValidationCodes.ScopeRequired, Is.EqualTo("Finding.Scope.Required"));
+            Assert.That(FindingValidationCodes.ScopeInvalid, Is.EqualTo("Finding.Scope.Invalid"));
+            Assert.That(FindingValidationCodes.AffectedScopeInvalidTarget, Is.EqualTo("Finding.AffectedScope.InvalidTarget"));
+            Assert.That(FindingValidationCodes.AffectedZoneIdInvalid, Is.EqualTo("Finding.AffectedZoneId.Invalid"));
+            Assert.That(FindingValidationCodes.AffectedRowIdInvalid, Is.EqualTo("Finding.AffectedRowId.Invalid"));
+            Assert.That(FindingValidationCodes.AffectedPlantIdInvalid, Is.EqualTo("Finding.AffectedPlantId.Invalid"));
+            Assert.That(FindingValidationCodes.InspectionResultIdInvalid, Is.EqualTo("Finding.InspectionResultId.Invalid"));
+            Assert.That(FindingValidationCodes.DescriptionRequired, Is.EqualTo("Finding.Description.Required"));
+            Assert.That(FindingValidationCodes.DescriptionTooLong, Is.EqualTo("Finding.Description.TooLong"));
+            Assert.That(FindingValidationCodes.NotesTooLong, Is.EqualTo("Finding.Notes.TooLong"));
+            Assert.That(FindingValidationCodes.ObservationDateRequired, Is.EqualTo("Finding.ObservationDate.Required"));
+            Assert.That(FindingValidationCodes.ObservationDateFutureDateNotAllowed, Is.EqualTo("Finding.ObservationDate.FutureDateNotAllowed"));
+            Assert.That(FindingValidationCodes.ObservationRequired, Is.EqualTo("Finding.Observation.Required"));
+            Assert.That(FindingValidationCodes.ObservationTooLong, Is.EqualTo("Finding.Observation.TooLong"));
+            Assert.That(FindingValidationCodes.ResolvedDateRequired, Is.EqualTo("Finding.ResolvedDate.Required"));
+            Assert.That(FindingValidationCodes.ResolvedDateFutureDateNotAllowed, Is.EqualTo("Finding.ResolvedDate.FutureDateNotAllowed"));
+            Assert.That(FindingValidationCodes.RowVersionRequired, Is.EqualTo("Finding.RowVersion.Required"));
+            Assert.That(FindingValidationCodes.RowVersionInvalidFormat, Is.EqualTo("Finding.RowVersion.InvalidFormat"));
+            Assert.That(FindingValidationCodes.StatusInvalid, Is.EqualTo("Finding.Status.Invalid"));
+            Assert.That(FindingValidationCodes.DateRangeInvalid, Is.EqualTo("Finding.DateRange.Invalid"));
+            Assert.That(FindingValidationCodes.StatusFilterConflicting, Is.EqualTo("Finding.StatusFilter.Conflicting"));
+
+            foreach (var code in expectedCodes)
+            {
+                Assert.That(catalog.ContainsKey(code), Is.True, $"Error catalog must contain validation code '{code}'.");
+                var entry = catalog[code];
+                Assert.That(entry.Layer, Is.EqualTo("Application"));
+                Assert.That(entry.DefaultHttpStatus, Is.EqualTo(400));
+                Assert.That(entry.DefaultLocation, Is.EqualTo("validationErrorItem"));
+                Assert.That(entry.Description, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Conditions, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Distinctions, Is.Not.Null.And.Not.Empty);
+            }
+        });
+    }
+
+    [Test]
+    public void ErrorCatalog_Issue68FindingPhotoCodes_MustBeRegisteredWithExpectedMetadata()
+    {
+        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
+
+        (string Code, string Layer, int ExpectedStatus, string ExpectedLocation)[] expected =
+        [
+            (FindingErrors.PhotoNotFoundCode, "Domain", 404, "errorCode"),
+            (FindingErrors.TooManyPhotos.Code, "Domain", 400, "errorCode"),
+            (FindingValidationCodes.OrchardIdRequired, "Application", 400, "validationErrorItem"),
+            (FindingValidationCodes.FindingIdRequired, "Application", 400, "validationErrorItem"),
+            (FindingValidationCodes.PhotoIdRequired, "Application", 400, "validationErrorItem"),
+            (FindingValidationCodes.PhotoFileRequired, "Application", 400, "validationErrorItem")
+        ];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(FindingErrors.PhotoNotFoundCode, Is.EqualTo("Finding.PhotoNotFound"));
+            Assert.That(FindingErrors.TooManyPhotos.Code, Is.EqualTo("Finding.TooManyPhotos"));
+            Assert.That(FindingValidationCodes.OrchardIdRequired, Is.EqualTo("Finding.OrchardId.Required"));
+            Assert.That(FindingValidationCodes.FindingIdRequired, Is.EqualTo("Finding.FindingId.Required"));
+            Assert.That(FindingValidationCodes.PhotoIdRequired, Is.EqualTo("Finding.PhotoId.Required"));
+            Assert.That(FindingValidationCodes.PhotoFileRequired, Is.EqualTo("Finding.PhotoFile.Required"));
+
+            foreach (var (code, layer, status, location) in expected)
+            {
+                Assert.That(catalog.ContainsKey(code), Is.True, $"Error catalog must contain UC-064 code '{code}'.");
+                var entry = catalog[code];
+                Assert.That(entry.Layer, Is.EqualTo(layer));
+                Assert.That(entry.DefaultHttpStatus, Is.EqualTo(status));
+                Assert.That(entry.DefaultLocation, Is.EqualTo(location));
+                Assert.That(entry.Description, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Conditions, Is.Not.Null.And.Not.Empty);
+                Assert.That(entry.Distinctions, Is.Not.Null.And.Not.Empty);
+            }
+        });
     }
 }

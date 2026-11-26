@@ -17,13 +17,13 @@ Tài liệu này không sửa hiệu lực SPEC Domain. Người dùng đã chuy
 
 Phạm vi kỹ thuật: Application CQRS, queries/repositories, controllers, validation/error catalogs, audit/UoW, persistence/concurrency mới cần thiết, OpenAPI/changelog, tests và tài liệu bàn giao FE. Không thêm package.
 
-## 2. Actor và quyền
+    ## 2. Actor và quyền
 
-| Actor | Quyền |
-| --- | --- |
-| CooperativeRepresentative | Xem dữ liệu điều phối HTX; tạo/công bố đợt; xem nhu cầu từng vườn; chốt mua/phân bổ; ghi nhận NCC giao; lập/xem phiếu bàn giao. |
-| OrchardOwner | Xem đợt công bố; đăng ký/sửa/rút nhu cầu của vườn mình; xem phân bổ của mình; xem/xác nhận phiếu bàn giao cho vườn mình; chọn/tạo trước inventory item của mình. |
-| Supplier, Anonymous, các role khác | Không được thao tác FE-01. Không có supplier portal. |
+| Actor                              | Quyền                                                                                                                                                            |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CooperativeRepresentative          | Xem dữ liệu điều phối HTX; tạo/công bố đợt; xem nhu cầu từng vườn; chốt mua/phân bổ; ghi nhận NCC giao; lập/xem phiếu bàn giao.                                  |
+| OrchardOwner                       | Xem đợt công bố; đăng ký/sửa/rút nhu cầu của vườn mình; xem phân bổ của mình; xem/xác nhận phiếu bàn giao cho vườn mình; chọn/tạo trước inventory item của mình. |
+| Supplier, Anonymous, các role khác | Không được thao tác FE-01. Không có supplier portal.                                                                                                             |
 
 - THE hệ thống SHALL lấy actor từ ICurrentUser với JWT hợp lệ; không bind actor/ConfirmedBy/ConfirmedAt/audit từ request.
 - THE hệ thống SHALL kiểm quyền target orchard và item riêng, kể cả ID nằm trong body/route. Target vườn của HTX không được trở thành actor audit.
@@ -37,23 +37,23 @@ Tên operationId là mục tiêu contract. Sau khi duyệt, mọi thay đổi ph
 
 ### 3.1. Danh mục và đọc
 
-| Method / route | operationId | Kết quả 200 |
-| --- | --- | --- |
-| GET `/api/input-products` | InputProducts_GetPaged | PaginatedList<InputProductDto> |
-| GET `/api/input-products/{id}` | InputProducts_GetById | InputProductDto |
-| GET `/api/input-campaigns` | InputCampaigns_GetPaged | PaginatedList<InputCampaignSummaryDto> |
-| GET `/api/input-campaigns/{id}` | InputCampaigns_GetById | InputCampaignDetailDto, không nhét collection tăng trưởng không giới hạn |
-| GET `/api/input-campaigns/{id}/items` | InputCampaigns_GetItemsPaged | PaginatedList<CampaignItemDto> |
-| GET `/api/input-campaigns/{id}/my-demands` | InputDemands_GetMinePaged | PaginatedList<InputDemandDto>, chỉ các vườn của actor |
-| GET `/api/input-campaigns/{id}/demands` | InputDemands_GetPaged | PaginatedList<InputDemandDto>, HTX |
-| GET `/api/input-campaigns/{id}/demand-summary` | InputCampaigns_GetDemandSummaryPaged | PaginatedList<CampaignItemBalanceDto>, HTX |
-| GET `/api/input-campaigns/{id}/allocations` | InputDemands_GetAllocationsPaged | PaginatedList<InputDemandDto>, HTX |
-| GET `/api/input-campaigns/{id}/supplier-deliveries` | SupplierDeliveries_GetPaged | PaginatedList<SupplierDeliverySummaryDto>, HTX |
-| GET `/api/input-campaigns/{id}/supplier-deliveries/{deliveryId}` | SupplierDeliveries_GetById | SupplierDeliveryDetailDto, HTX |
-| GET `/api/input-campaigns/{id}/supplier-deliveries/{deliveryId}/lines` | SupplierDeliveries_GetLinesPaged | PaginatedList<SupplierDeliveryLineDto>, HTX |
-| GET `/api/input-handovers` | InputHandovers_GetPaged | PaginatedList<InputHandoverSummaryDto>, HTX hoặc owner theo scope |
-| GET `/api/input-handovers/{id}` | InputHandovers_GetById | InputHandoverDetailDto |
-| GET `/api/input-handovers/{id}/lines` | InputHandovers_GetLinesPaged | PaginatedList<InputHandoverLineDto> |
+| Method / route                                                         | operationId                          | Kết quả 200                                                              |
+| ---------------------------------------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------ |
+| GET `/api/input-products`                                              | InputProducts_GetPaged               | PaginatedList<InputProductDto>                                           |
+| GET `/api/input-products/{id}`                                         | InputProducts_GetById                | InputProductDto                                                          |
+| GET `/api/input-campaigns`                                             | InputCampaigns_GetPaged              | PaginatedList<InputCampaignSummaryDto>                                   |
+| GET `/api/input-campaigns/{id}`                                        | InputCampaigns_GetById               | InputCampaignDetailDto, không nhét collection tăng trưởng không giới hạn |
+| GET `/api/input-campaigns/{id}/items`                                  | InputCampaigns_GetItemsPaged         | PaginatedList<CampaignItemDto>                                           |
+| GET `/api/input-campaigns/{id}/my-demands`                             | InputDemands_GetMinePaged            | PaginatedList<InputDemandDto>, chỉ các vườn của actor                    |
+| GET `/api/input-campaigns/{id}/demands`                                | InputDemands_GetPaged                | PaginatedList<InputDemandDto>, HTX                                       |
+| GET `/api/input-campaigns/{id}/demand-summary`                         | InputCampaigns_GetDemandSummaryPaged | PaginatedList<CampaignItemBalanceDto>, HTX                               |
+| GET `/api/input-campaigns/{id}/allocations`                            | InputDemands_GetAllocationsPaged     | PaginatedList<InputDemandDto>, HTX                                       |
+| GET `/api/input-campaigns/{id}/supplier-deliveries`                    | SupplierDeliveries_GetPaged          | PaginatedList<SupplierDeliverySummaryDto>, HTX                           |
+| GET `/api/input-campaigns/{id}/supplier-deliveries/{deliveryId}`       | SupplierDeliveries_GetById           | SupplierDeliveryDetailDto, HTX                                           |
+| GET `/api/input-campaigns/{id}/supplier-deliveries/{deliveryId}/lines` | SupplierDeliveries_GetLinesPaged     | PaginatedList<SupplierDeliveryLineDto>, HTX                              |
+| GET `/api/input-handovers`                                             | InputHandovers_GetPaged              | PaginatedList<InputHandoverSummaryDto>, HTX hoặc owner theo scope        |
+| GET `/api/input-handovers/{id}`                                        | InputHandovers_GetById               | InputHandoverDetailDto                                                   |
+| GET `/api/input-handovers/{id}/lines`                                  | InputHandovers_GetLinesPaged         | PaginatedList<InputHandoverLineDto>                                      |
 
 - GET SHALL không mutate dữ liệu. Dashboard hiện hữu không thay thế các routes này và không bị đổi shape trong feature này.
 - Mọi list SHALL có pageNumber mặc định 1, pageSize mặc định 20, miền 1–100; không clamp input sai. Format items + metadata theo Constitution.
@@ -66,18 +66,18 @@ Tên operationId là mục tiêu contract. Sau khi duyệt, mọi thay đổi ph
 
 ### 3.2. Commands
 
-| Method / route | operationId | Body chính | Thành công đề xuất |
-| --- | --- | --- | --- |
-| POST `/api/input-campaigns` | InputCampaigns_Create | campaignName, mode, supplierArrangement, registrationDeadline, deliveryWindowNote?, notes?, items[] | 201 + Location detail + ResourceCreatedDto |
-| POST `/api/input-campaigns/{id}/publish` | InputCampaigns_Publish | expectedVersion | 200, body rỗng |
-| POST `/api/input-campaigns/{id}/demands` | InputDemands_Register | targetOrchardId, campaignItemId, requestedQuantity | 201 + Location my-demands có filter + ResourceCreatedDto |
-| PUT `/api/input-campaigns/{id}/demands/{demandId}` | InputDemands_Update | requestedQuantity, reason, expectedVersion | 200, body rỗng |
-| POST `/api/input-campaigns/{id}/demands/{demandId}/withdraw` | InputDemands_Withdraw | reason, expectedVersion | 200, body rỗng |
-| POST `/api/input-campaigns/{id}/confirm-purchase` | InputCampaigns_ConfirmPurchase | expectedVersion, items[] | 200, body rỗng |
-| PUT `/api/input-campaigns/{id}/allocations` | InputDemands_SetAllocations | expectedVersion, reason, allocations[] | 200, body rỗng |
-| POST `/api/input-campaigns/{id}/supplier-deliveries` | SupplierDeliveries_Create | expectedVersion, deliveryReference, deliveryDate, note?, confirmedExcess, lines[] | 201 + Location detail + ResourceCreatedDto |
-| POST `/api/input-campaigns/{id}/handovers` | InputHandovers_Create | expectedVersion, targetOrchardId, handoverCode, handoverDate, notes?, lines[] | 201 + Location detail + ResourceCreatedDto |
-| POST `/api/input-handovers/{id}/confirm` | InputHandovers_Confirm | expectedVersion, lines[] | 200, body rỗng |
+| Method / route                                               | operationId                    | Body chính                                                                                          | Thành công đề xuất                                       |
+| ------------------------------------------------------------ | ------------------------------ | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| POST `/api/input-campaigns`                                  | InputCampaigns_Create          | campaignName, mode, supplierArrangement, registrationDeadline, deliveryWindowNote?, notes?, items[] | 201 + Location detail + ResourceCreatedDto               |
+| POST `/api/input-campaigns/{id}/publish`                     | InputCampaigns_Publish         | expectedVersion                                                                                     | 200, body rỗng                                           |
+| POST `/api/input-campaigns/{id}/demands`                     | InputDemands_Register          | targetOrchardId, campaignItemId, requestedQuantity                                                  | 201 + Location my-demands có filter + ResourceCreatedDto |
+| PUT `/api/input-campaigns/{id}/demands/{demandId}`           | InputDemands_Update            | requestedQuantity, reason, expectedVersion                                                          | 200, body rỗng                                           |
+| POST `/api/input-campaigns/{id}/demands/{demandId}/withdraw` | InputDemands_Withdraw          | reason, expectedVersion                                                                             | 200, body rỗng                                           |
+| POST `/api/input-campaigns/{id}/confirm-purchase`            | InputCampaigns_ConfirmPurchase | expectedVersion, items[]                                                                            | 200, body rỗng                                           |
+| PUT `/api/input-campaigns/{id}/allocations`                  | InputDemands_SetAllocations    | expectedVersion, reason, allocations[]                                                              | 200, body rỗng                                           |
+| POST `/api/input-campaigns/{id}/supplier-deliveries`         | SupplierDeliveries_Create      | expectedVersion, deliveryReference, deliveryDate, note?, confirmedExcess, lines[]                   | 201 + Location detail + ResourceCreatedDto               |
+| POST `/api/input-campaigns/{id}/handovers`                   | InputHandovers_Create          | expectedVersion, targetOrchardId, handoverCode, handoverDate, notes?, lines[]                       | 201 + Location detail + ResourceCreatedDto               |
+| POST `/api/input-handovers/{id}/confirm`                     | InputHandovers_Confirm         | expectedVersion, lines[]                                                                            | 200, body rỗng                                           |
 
 - ResourceCreatedDto đề xuất gồm id: Guid. Các command thành công chỉ trả sau UoW commit; FE GET lại detail/list/kho. expectedVersion và Location cho demand phải chốt tại §9 trước code.
 - Create campaign item: inputProductId, unitId, estimatedUnitPrice, offeredQuantity?. Đề xuất 1–100 dòng/create; tạo Draft và items atomic. Không thêm sửa/xoá draft trong baseline.
@@ -162,13 +162,13 @@ Quyết định: giữ cơ chế UoW hiện hữu; thêm transaction scope riên
 
 **Token:** campaign, demand và handover bổ sung RowVersion bằng migration mới. Token invalid base64/sai 8 byte trả 400 qua validator; token đúng định dạng nhưng stale trả 409 Common.ConcurrencyConflict. API không dùng token làm bằng chứng quyền.
 
-| Command | expectedVersion đối chiếu với |
-| --- | --- |
-| Publish, confirm-purchase, set-allocations, create-supplier-delivery, create-handover | RowVersion của campaign từ campaign detail/summary |
-| Update/withdraw demand | RowVersion của đúng demand từ my-demands |
-| Confirm handover | RowVersion của đúng handover từ detail |
-| Register demand | Không yêu cầu token client; server luôn khóa campaign rồi kiểm trạng thái/deadline/unique/tổng |
-| Stock items trong confirm | expectedInventoryVersion từng item từ API inventory hiện hữu; các dòng cùng item phải gửi cùng token |
+| Command                                                                               | expectedVersion đối chiếu với                                                                        |
+| ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Publish, confirm-purchase, set-allocations, create-supplier-delivery, create-handover | RowVersion của campaign từ campaign detail/summary                                                   |
+| Update/withdraw demand                                                                | RowVersion của đúng demand từ my-demands                                                             |
+| Confirm handover                                                                      | RowVersion của đúng handover từ detail                                                               |
+| Register demand                                                                       | Không yêu cầu token client; server luôn khóa campaign rồi kiểm trạng thái/deadline/unique/tổng       |
+| Stock items trong confirm                                                             | expectedInventoryVersion từng item từ API inventory hiện hữu; các dòng cùng item phải gửi cùng token |
 
 Mỗi command thay đổi dữ liệu FE-01 trong một campaign SHALL tăng một CoordinationRevision trên campaign đúng một lần trong cùng transaction; việc update này làm SQL đổi RowVersion, kể cả command chỉ thêm/sửa child. Revision là bộ đếm kỹ thuật có ý nghĩa cho thay đổi phối hợp, không dùng audit timestamp giả để ép token đổi. Create campaign khởi tạo revision=0; request thất bại không tăng revision. Không dùng ngày hệ thống hoặc random token thay DB rowversion.
 
@@ -185,21 +185,21 @@ Khóa campaign bảo vệ tổng và trạng thái; token bảo vệ thao tác t
 
 **Error contract chung và giới hạn:**
 
-| Điều kiện | HTTP / errorCode |
-| --- | --- |
-| Thiếu/sai xác thực; sai role | 401/403 theo catalog/pipeline auth hiện hữu |
+| Điều kiện                                                            | HTTP / errorCode                                                                                                                          |
+| -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Thiếu/sai xác thực; sai role                                         | 401/403 theo catalog/pipeline auth hiện hữu                                                                                               |
 | Campaign/item/demand/receipt/handover không tồn tại hoặc ngoài scope | 404, tương ứng InputCampaign.NotFound / CampaignItem.NotFound / InputDemand.NotFound / SupplierDelivery.NotFound / InputHandover.NotFound |
-| Target orchard hoặc inventory item của owner không hợp lệ/khác owner | 404, MemberOrchard.NotFound / InventoryItem.NotFound sau kiểm scope theo pattern repo |
-| Token stale hoặc conflict lưu DB, lock timeout/deadlock đã nhận diện | 409 Common.ConcurrencyConflict |
-| Đăng ký demand trùng bản ghi hoạt động | 400 InputDemand.DemandAlreadySubmitted theo catalog Domain hiện hữu; không tự đổi thành 409 |
-| Campaign không Open / quá hạn / chưa đủ điều kiện chốt mua | 400 InputCampaign.CampaignNotOpen / InputCampaign.RegistrationDeadlineExpired / InputCampaign.CampaignNotReadyForPurchase |
-| NCC nhận thừa thiếu note / thiếu xác nhận riêng | 400 SupplierDelivery.ExcessDeliveryNoteRequired / SupplierDelivery.ExcessReceiptConfirmationRequired |
-| Bàn giao vượt hạn mức / hàng thực có | 400 InputHandover.HandoverExceedsAllocation / InputHandover.HandoverExceedsAvailableStock |
-| Thiếu hoặc âm số thực nhận / thiếu lý do chênh lệch | 400 InputHandover.ReceivedQuantityRequired / InputHandover.DiscrepancyReasonRequired |
-| Confirm phiếu đã Confirmed | 409 InputHandover.AlreadyConfirmed, mã Conflict mới riêng; giữ nguyên 400 của InputHandover.InvalidHandoverStatus hiện hữu |
-| Mapping khác unit/type hoặc inventory Retired | 400 InputHandover.IncompatibleInventoryItem, mã Validation mới |
-| Giảm allocation dưới tổng đã bàn giao | 400 InputDemand.AllocationBelowHandedOverQuantity, mã Validation mới |
-| Vượt tổng offered của mode giới hạn | 400 InputDemand.RequestExceedsOfferedQuantity, mã Validation mới |
+| Target orchard hoặc inventory item của owner không hợp lệ/khác owner | 404, MemberOrchard.NotFound / InventoryItem.NotFound sau kiểm scope theo pattern repo                                                     |
+| Token stale hoặc conflict lưu DB, lock timeout/deadlock đã nhận diện | 409 Common.ConcurrencyConflict                                                                                                            |
+| Đăng ký demand trùng bản ghi hoạt động                               | 400 InputDemand.DemandAlreadySubmitted theo catalog Domain hiện hữu; không tự đổi thành 409                                               |
+| Campaign không Open / quá hạn / chưa đủ điều kiện chốt mua           | 400 InputCampaign.CampaignNotOpen / InputCampaign.RegistrationDeadlineExpired / InputCampaign.CampaignNotReadyForPurchase                 |
+| NCC nhận thừa thiếu note / thiếu xác nhận riêng                      | 400 SupplierDelivery.ExcessDeliveryNoteRequired / SupplierDelivery.ExcessReceiptConfirmationRequired                                      |
+| Bàn giao vượt hạn mức / hàng thực có                                 | 400 InputHandover.HandoverExceedsAllocation / InputHandover.HandoverExceedsAvailableStock                                                 |
+| Thiếu hoặc âm số thực nhận / thiếu lý do chênh lệch                  | 400 InputHandover.ReceivedQuantityRequired / InputHandover.DiscrepancyReasonRequired                                                      |
+| Confirm phiếu đã Confirmed                                           | 409 InputHandover.AlreadyConfirmed, mã Conflict mới riêng; giữ nguyên 400 của InputHandover.InvalidHandoverStatus hiện hữu                |
+| Mapping khác unit/type hoặc inventory Retired                        | 400 InputHandover.IncompatibleInventoryItem, mã Validation mới                                                                            |
+| Giảm allocation dưới tổng đã bàn giao                                | 400 InputDemand.AllocationBelowHandedOverQuantity, mã Validation mới                                                                      |
+| Vượt tổng offered của mode giới hạn                                  | 400 InputDemand.RequestExceedsOfferedQuantity, mã Validation mới                                                                          |
 
 Mã mới phải được khai báo trong catalog Domain với ErrorMetadata và test contract, không viết literal tại handler. Validation codes ở Application theo `{Aggregate}.{Field}.{Rule}`: Required, TooLong, InvalidValue, OutOfRange, InvalidFormat, Duplicate theo loại lỗi; index dòng ở field path. Token cần `InvalidFormat`, duplicate IDs cần `Duplicate`; mã cụ thể được khai báo hằng số theo property của mỗi command.
 
@@ -238,20 +238,20 @@ Text limits bám config hiện tại: campaignName 200; supplierArrangement 250;
 
 Các phương án Q02–Q10 đã được người dùng duyệt triển khai, với Q12 được chốt riêng và cụ thể hoá tại §6.1. Các dòng giữ nguyên lý do/tác động để triển khai và kiểm thử. Q11 là dependency danh mục vận hành, chưa chứng minh đã có người cấp dữ liệu; read API không có quyền tự thêm cơ chế seed production. GAP nguồn chưa xác minh vẫn giữ nguyên.
 
-| ID | Câu hỏi / đề xuất để duyệt | Tác động |
-| --- | --- | --- |
-| Q01 — đã xác nhận | Người dùng đã duyệt giao soạn API SPEC mới với SPEC hiện tại làm baseline; GAP-01/07 giữ chưa xác minh. | Không hỏi lại quyền soạn/baseline; chỉ khẳng định coverage theo baseline, không chứng nhận nguồn gốc nghiệp vụ. |
-| Q02 | QuantityLimitedOffer: đề xuất chặn tổng demand hoạt động vượt OfferedQuantity ở register/update, kể cả concurrent. | Cần xác nhận business; có thể cần bổ sung Domain invariant. |
-| Q03 | Đề xuất không thêm scheduler: GET trả storedStatus và effectiveStatus theo ngày; confirm-purchase tự close quá hạn rồi purchase trong cùng transaction. | Nếu lỗi purchase, close cũng rollback; storedStatus có thể Open dù effective RegistrationClosed. Cần owner hiểu hai trạng thái; không sửa im lặng status cũ. |
-| Q04 | Đề xuất withdraw soft delete demand, restore cùng ID khi đăng ký lại, reset dữ liệu phân bổ nếu còn trong Open; audit giữ lịch sử. | Cần thiết kế DeletedAt/query filter và uniqueness; không tự đổi Domain SPEC hoặc migration cũ. |
-| Q05 | Đề xuất cho sửa allocation sau handover, nhưng không giảm dưới tổng HandoverQuantity đã lập. | Không phải dưới thực nhận; phiếu pending cũng chiếm hạn mức. |
-| Q06 | Đề xuất nhận thiếu/0 chỉ ghi discrepancy, không tự hoàn tồn HTX hoặc mở lại hạn mức giao. | Nếu bắt buộc giao bù/return/reconcile để hoàn thành FE-01, phải đặc tả luồng bổ sung trước duyệt. |
-| Q07 | Đề xuất v1 chỉ map ConsumableMaterial Active cùng StockUnit với CampaignItem.Unit; cho map local item do owner chọn, không tự tạo/link InputProduct; khác đơn vị bị từ chối. | Cần xác nhận không làm thiếu use case; trộn nhiều vật tư chuẩn vào một local item cần policy nhận diện rõ. |
-| Q08 | Đề xuất mở scope bảo trì kho cho stock-unit receipt và giá 0, bảo toàn WAC/rounding, không đổi ngầm semantic package receipt cũ. | Cần review API/domain/storage movement và audit, kế hoạch riêng nếu thay rule kho hiện hữu. |
-| Q09 | Đề xuất confirm lặp trả 409; không thêm Idempotency-Key/cache. Chốt cách retry create khi response bị mất. | Nếu cần retry-safe create, phải bổ sung persisted request identity/schema trước code; chưa tuyên bố chống duplicate creates. |
-| Q10 | Đề xuất owner chỉ thấy campaign/items công bố và nhu cầu/phân bổ/phiếu của mình; summary và supplier receipts chỉ HTX. | Không lộ nhu cầu vườn khác; owner vẫn biết giá chốt từ item công bố. |
-| Q11 | Xác nhận ai cấp/quản trị InputProducts ở môi trường thực; đề xuất read-only FE-01, prerequisite quản trị riêng nếu chưa có. | Không dùng fixtures làm danh mục vận hành. |
-| Q12 — đã chốt thiết kế | Người dùng chốt phương án rowVersion + campaign transaction lock, UoW atomic, confirm lặp 409 và contract theo repo; chi tiết tại §6.1. | Không hỏi duyệt lại thiết kế này. Triển khai/migration và kiểm thử concurrency/rollback còn phải thực hiện, không đánh dấu nghiệm thu chỉ từ approval. |
+| ID                     | Câu hỏi / đề xuất để duyệt                                                                                                                                                   | Tác động                                                                                                                                                     |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Q01 — đã xác nhận      | Người dùng đã duyệt giao soạn API SPEC mới với SPEC hiện tại làm baseline; GAP-01/07 giữ chưa xác minh.                                                                      | Không hỏi lại quyền soạn/baseline; chỉ khẳng định coverage theo baseline, không chứng nhận nguồn gốc nghiệp vụ.                                              |
+| Q02                    | QuantityLimitedOffer: đề xuất chặn tổng demand hoạt động vượt OfferedQuantity ở register/update, kể cả concurrent.                                                           | Cần xác nhận business; có thể cần bổ sung Domain invariant.                                                                                                  |
+| Q03                    | Đề xuất không thêm scheduler: GET trả storedStatus và effectiveStatus theo ngày; confirm-purchase tự close quá hạn rồi purchase trong cùng transaction.                      | Nếu lỗi purchase, close cũng rollback; storedStatus có thể Open dù effective RegistrationClosed. Cần owner hiểu hai trạng thái; không sửa im lặng status cũ. |
+| Q04                    | Đề xuất withdraw soft delete demand, restore cùng ID khi đăng ký lại, reset dữ liệu phân bổ nếu còn trong Open; audit giữ lịch sử.                                           | Cần thiết kế DeletedAt/query filter và uniqueness; không tự đổi Domain SPEC hoặc migration cũ.                                                               |
+| Q05                    | Đề xuất cho sửa allocation sau handover, nhưng không giảm dưới tổng HandoverQuantity đã lập.                                                                                 | Không phải dưới thực nhận; phiếu pending cũng chiếm hạn mức.                                                                                                 |
+| Q06                    | Đề xuất nhận thiếu/0 chỉ ghi discrepancy, không tự hoàn tồn HTX hoặc mở lại hạn mức giao.                                                                                    | Nếu bắt buộc giao bù/return/reconcile để hoàn thành FE-01, phải đặc tả luồng bổ sung trước duyệt.                                                            |
+| Q07                    | Đề xuất v1 chỉ map ConsumableMaterial Active cùng StockUnit với CampaignItem.Unit; cho map local item do owner chọn, không tự tạo/link InputProduct; khác đơn vị bị từ chối. | Cần xác nhận không làm thiếu use case; trộn nhiều vật tư chuẩn vào một local item cần policy nhận diện rõ.                                                   |
+| Q08                    | Đề xuất mở scope bảo trì kho cho stock-unit receipt và giá 0, bảo toàn WAC/rounding, không đổi ngầm semantic package receipt cũ.                                             | Cần review API/domain/storage movement và audit, kế hoạch riêng nếu thay rule kho hiện hữu.                                                                  |
+| Q09                    | Đề xuất confirm lặp trả 409; không thêm Idempotency-Key/cache. Chốt cách retry create khi response bị mất.                                                                   | Nếu cần retry-safe create, phải bổ sung persisted request identity/schema trước code; chưa tuyên bố chống duplicate creates.                                 |
+| Q10                    | Đề xuất owner chỉ thấy campaign/items công bố và nhu cầu/phân bổ/phiếu của mình; summary và supplier receipts chỉ HTX.                                                       | Không lộ nhu cầu vườn khác; owner vẫn biết giá chốt từ item công bố.                                                                                         |
+| Q11                    | Xác nhận ai cấp/quản trị InputProducts ở môi trường thực; đề xuất read-only FE-01, prerequisite quản trị riêng nếu chưa có.                                                  | Không dùng fixtures làm danh mục vận hành.                                                                                                                   |
+| Q12 — đã chốt thiết kế | Người dùng chốt phương án rowVersion + campaign transaction lock, UoW atomic, confirm lặp 409 và contract theo repo; chi tiết tại §6.1.                                      | Không hỏi duyệt lại thiết kế này. Triển khai/migration và kiểm thử concurrency/rollback còn phải thực hiện, không đánh dấu nghiệm thu chỉ từ approval.       |
 
 ## 10. Trước khi chuyển APPROVED
 

@@ -18,7 +18,9 @@ internal sealed class CancelCareTaskCommandHandler(
     IChangeHistoryRepository changeHistoryRepository,
     ICurrentUser currentUser,
     TimeProvider timeProvider,
-    IClientIpProvider clientIpProvider)
+    IClientIpProvider clientIpProvider,
+    IWorkerSecurityRepository? workerSecurityRepository = null,
+    IWorkerPortalCoordinator? workerPortalCoordinator = null)
     : IRequestHandler<CancelCareTaskCommand, Result<CancelCareTaskResponseDto>>
 {
     public async Task<Result<CancelCareTaskResponseDto>> Handle(
@@ -29,6 +31,31 @@ internal sealed class CancelCareTaskCommandHandler(
         {
             return Result.Failure<CancelCareTaskResponseDto>(CommonErrors.ConcurrencyConflict);
         }
+
+        if (workerSecurityRepository is not null && workerPortalCoordinator is not null)
+        {
+            var coordinatedResult = await workerPortalCoordinator.ExecuteAsync(
+                [new WorkerPortalLockRequest(WorkerPortalLockResourceKind.CareTaskSecurity, request.Id)],
+                ct => ExecuteCancelAsync(request, originalRowVersion, ct),
+                cancellationToken);
+            if (coordinatedResult.IsFailure &&
+                (coordinatedResult.Error.Code == WorkerPortalErrors.CommitAmbiguous.Code ||
+                 coordinatedResult.Error.Code == WorkerPortalErrors.CoordinationUnavailable.Code))
+            {
+                throw new InvalidOperationException(coordinatedResult.Error.Description);
+            }
+
+            return coordinatedResult;
+        }
+
+        return await ExecuteCancelAsync(request, originalRowVersion, cancellationToken);
+    }
+
+    private async Task<Result<CancelCareTaskResponseDto>> ExecuteCancelAsync(
+        CancelCareTaskCommand request,
+        byte[] originalRowVersion,
+        CancellationToken cancellationToken)
+    {
 
         var task = await careTaskRepository.GetWithDetailsByIdAsync(request.Id, cancellationToken);
         if (task is null)
@@ -89,6 +116,21 @@ internal sealed class CancelCareTaskCommandHandler(
             clientIp: clientIpProvider.ClientIp);
 
         await changeHistoryRepository.AddAsync(history, cancellationToken);
+
+        if (workerSecurityRepository is not null)
+        {
+            var taskSecurityState = await workerSecurityRepository.GetTaskSecurityStateAsync(task.Id, cancellationToken);
+            if (taskSecurityState is not null)
+            {
+                taskSecurityState.CloseGeneration(now);
+                await workerSecurityRepository.InvalidateGenerationCredentialsAsync(
+                    task.Id,
+                    taskSecurityState.InvitationGeneration,
+                    now,
+                    "TaskCancelled",
+                    cancellationToken);
+            }
+        }
 
         return Result.Success(new CancelCareTaskResponseDto(() => RowVersionHelper.ToBase64(task.RowVersion))
         {

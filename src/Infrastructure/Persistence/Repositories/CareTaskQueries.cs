@@ -102,32 +102,30 @@ internal sealed class CareTaskQueries(ApplicationDbContext context) : ICareTaskQ
         DateOnly todayInVietnam,
         CancellationToken ct = default)
     {
-        return await context.CareTasks
+        var taskData = await context.CareTasks
             .AsNoTracking()
             .Where(t => t.Id == id && t.MemberOrchard != null && t.MemberOrchard.OwnerId == ownerId)
-            .Select(t => new CareTaskDetailDto
+            .Select(t => new
             {
-                Id = t.Id,
-                MemberOrchardId = t.MemberOrchardId,
-                TaskType = t.TaskType,
-                Status = t.Status,
-                TargetScope = t.TargetScope,
-                TargetZoneId = t.TargetZoneId,
-                TargetRowId = t.TargetRowId,
-                TargetPlantId = t.TargetPlantId,
+                t.Id,
+                t.MemberOrchardId,
+                t.TaskType,
+                t.Status,
+                t.TargetScope,
+                t.TargetZoneId,
+                t.TargetRowId,
+                t.TargetPlantId,
                 SpecificPlantIds = t.TargetPlants.Select(p => p.PlantId).ToList(),
-                ExecutionDate = t.ExecutionDate,
-                ExecutionMethod = t.ExecutionMethod,
-                WorkInstructions = t.WorkInstructions,
-                Notes = t.Notes,
-                CropSeasonId = t.CropSeasonId,
-                CropSeasonStageId = t.CropSeasonStageId,
-                ExpectedCareId = t.ExpectedCareId,
-                FindingId = t.FindingId,
-                ChosenTreatment = t.ChosenTreatment,
-                CycleIntervalDays = t.CycleIntervalDays,
-                IsOverdue = t.ExecutionDate < todayInVietnam &&
-                    (t.Status == CareTaskStatus.Scheduled || t.Status == CareTaskStatus.InProgress),
+                t.ExecutionDate,
+                t.ExecutionMethod,
+                t.WorkInstructions,
+                t.Notes,
+                t.CropSeasonId,
+                t.CropSeasonStageId,
+                t.ExpectedCareId,
+                t.FindingId,
+                t.ChosenTreatment,
+                t.CycleIntervalDays,
                 Resources = t.Resources.Select(r => new ResourceDto
                 {
                     InventoryItemId = r.InventoryItemId,
@@ -146,9 +144,117 @@ internal sealed class CareTaskQueries(ApplicationDbContext context) : ICareTaskQ
                             : ((r.InventoryItem.ReservedQuantity - r.InventoryItem.OnHandQuantity) > 0m ? r.InventoryItem.ReservedQuantity - r.InventoryItem.OnHandQuantity : 0m))
                         : 0m
                 }).ToList(),
-                RowVersion = Convert.ToBase64String(t.RowVersion)
+                t.RowVersion,
+                t.CompletionPayload
             })
             .FirstOrDefaultAsync(ct);
+
+        if (taskData is null)
+        {
+            return null;
+        }
+
+        var payload = taskData.CompletionPayload;
+
+        var currentPhotoIds = payload?.Current?.PhotoAttachmentIds ?? [];
+        var historyPhotoIds = payload?.History.SelectMany(h => h.PhotoAttachmentIds) ?? [];
+        var allPhotoIds = currentPhotoIds.Concat(historyPhotoIds).Distinct().ToList();
+
+        Dictionary<Guid, CareTaskPhotoAttachmentDto> photoMap = [];
+        if (allPhotoIds.Count > 0)
+        {
+            photoMap = await context.Attachments
+                .AsNoTracking()
+                .Where(a => a.EntityType == "CareTask"
+                         && a.EntityId == id
+                         && allPhotoIds.Contains(a.Id)
+                         && a.FileType == FileType.Photo
+                         && a.DocumentKind == DocumentKind.CompletionPhoto
+                         && a.ActorType == ActorType.User)
+                .Select(a => new CareTaskPhotoAttachmentDto
+                {
+                    PhotoId = a.Id,
+                    FileName = a.FileName,
+                    ContentType = a.ContentType,
+                    FileSize = a.FileSize,
+                    UploadedAt = a.UploadedAt,
+                    DownloadUrl = $"/api/care-tasks/{id}/photos/{a.Id}"
+                })
+                .ToDictionaryAsync(p => p.PhotoId, ct);
+        }
+
+        CareTaskCompletionRecordDto? currentDto = null;
+        if (payload?.Current is not null)
+        {
+            var cur = payload.Current;
+            var curPhotos = cur.PhotoAttachmentIds
+                .Where(photoMap.ContainsKey)
+                .Select(photoId => photoMap[photoId])
+                .ToList();
+
+            currentDto = new CareTaskCompletionRecordDto
+            {
+                CompletedAt = cur.CompletedAt,
+                CompletedByWorkerId = cur.CompletedByWorkerId,
+                CompletionNotes = cur.CompletionNotes,
+                Photos = curPhotos,
+                ReworkReason = cur.ReworkReason,
+                ReworkRequestedAt = cur.ReworkRequestedAt,
+                ReworkRequestedByUserId = cur.ReworkRequestedByUserId
+            };
+        }
+
+        var historyDtos = new List<CareTaskCompletionRecordDto>();
+        if (payload?.History is not null)
+        {
+            foreach (var hist in payload.History)
+            {
+                var histPhotos = hist.PhotoAttachmentIds
+                    .Where(photoMap.ContainsKey)
+                    .Select(photoId => photoMap[photoId])
+                    .ToList();
+
+                historyDtos.Add(new CareTaskCompletionRecordDto
+                {
+                    CompletedAt = hist.CompletedAt,
+                    CompletedByWorkerId = hist.CompletedByWorkerId,
+                    CompletionNotes = hist.CompletionNotes,
+                    Photos = histPhotos,
+                    ReworkReason = hist.ReworkReason,
+                    ReworkRequestedAt = hist.ReworkRequestedAt,
+                    ReworkRequestedByUserId = hist.ReworkRequestedByUserId
+                });
+            }
+        }
+
+        return new CareTaskDetailDto
+        {
+            Id = taskData.Id,
+            MemberOrchardId = taskData.MemberOrchardId,
+            TaskType = taskData.TaskType,
+            Status = taskData.Status,
+            TargetScope = taskData.TargetScope,
+            TargetZoneId = taskData.TargetZoneId,
+            TargetRowId = taskData.TargetRowId,
+            TargetPlantId = taskData.TargetPlantId,
+            SpecificPlantIds = taskData.SpecificPlantIds,
+            ExecutionDate = taskData.ExecutionDate,
+            ExecutionMethod = taskData.ExecutionMethod,
+            WorkInstructions = taskData.WorkInstructions,
+            Notes = taskData.Notes,
+            CropSeasonId = taskData.CropSeasonId,
+            CropSeasonStageId = taskData.CropSeasonStageId,
+            ExpectedCareId = taskData.ExpectedCareId,
+            FindingId = taskData.FindingId,
+            ChosenTreatment = taskData.ChosenTreatment,
+            CycleIntervalDays = taskData.CycleIntervalDays,
+            IsOverdue = taskData.ExecutionDate < todayInVietnam &&
+                (taskData.Status == CareTaskStatus.Scheduled || taskData.Status == CareTaskStatus.InProgress),
+            Resources = taskData.Resources,
+            RowVersion = Convert.ToBase64String(taskData.RowVersion),
+            CurrentCompletion = currentDto,
+            CompletionHistory = historyDtos
+        };
     }
 
     public async Task<TaskLaborCostDto?> GetLaborCostAsync(Guid orchardId, Guid taskId, CancellationToken ct = default)

@@ -36,6 +36,13 @@ internal sealed class MemberOrchardRepository(ApplicationDbContext context)
             .FirstOrDefaultAsync(o => o.Id == id, ct);
     }
 
+    public async Task<MemberOrchard?> GetByIdAsNoTrackingAsync(Guid id, CancellationToken ct = default)
+    {
+        return await context.MemberOrchards
+            .AsNoTracking()
+            .FirstOrDefaultAsync(o => o.Id == id, ct);
+    }
+
     public void SetOriginalRowVersion(MemberOrchard orchard, byte[] rowVersion)
     {
         context.Entry(orchard).Property(o => o.RowVersion).OriginalValue = rowVersion;

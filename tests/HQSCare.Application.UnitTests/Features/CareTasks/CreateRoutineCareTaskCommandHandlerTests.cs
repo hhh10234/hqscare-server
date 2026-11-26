@@ -1,3 +1,4 @@
+using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Features.CareTasks.Commands.CreateRoutineCareTask;
 using HQSCare.Application.Features.CareTasks.DTOs;
 using HQSCare.Application.Features.Orchards.Common;
@@ -5,6 +6,7 @@ using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
+using HQSCare.Domain.Repositories;
 using Microsoft.Extensions.Time.Testing;
 using NetTopologySuite.Geometries;
 using NUnit.Framework;
@@ -29,6 +31,7 @@ public class CreateRoutineCareTaskCommandHandlerTests
     private FakeCurrentUser _currentUser = null!;
     private FakeTimeProvider _timeProvider = null!;
     private FakeClientIpProvider _clientIpProvider = null!;
+    private FakeStageLockTransactionManager _stageLockTransactionManager = null!;
 
     private Guid _ownerId;
     private MemberOrchard _orchard = null!;
@@ -80,6 +83,7 @@ public class CreateRoutineCareTaskCommandHandlerTests
         _currentUser = new FakeCurrentUser(_ownerId);
         _timeProvider = new FakeTimeProvider(_now);
         _clientIpProvider = new FakeClientIpProvider("192.168.1.100");
+        _stageLockTransactionManager = new FakeStageLockTransactionManager();
 
         _careTaskRepo = new FakeCareTaskRepository();
         _cropSeasonRepo = new FakeCropSeasonRepository();
@@ -126,10 +130,12 @@ public class CreateRoutineCareTaskCommandHandlerTests
         _cropSeasonRepo.Seasons.Add(_season);
     }
 
-    private CreateRoutineCareTaskCommandHandler CreateHandler() =>
+    private CreateRoutineCareTaskCommandHandler CreateHandler(
+        ICropSeasonRepository? cropSeasonRepository = null,
+        IStageLockTransactionManager? stageLockTransactionManager = null) =>
         new(
             _careTaskRepo,
-            _cropSeasonRepo,
+            cropSeasonRepository ?? _cropSeasonRepo,
             _orchardRepo,
             _zoneRepo,
             _plantingRowRepo,
@@ -138,7 +144,8 @@ public class CreateRoutineCareTaskCommandHandlerTests
             _historyRepo,
             _currentUser,
             _timeProvider,
-            _clientIpProvider);
+            _clientIpProvider,
+            stageLockTransactionManager ?? _stageLockTransactionManager);
 
     [Test]
     public async Task WhenSeasonNotFound_ShouldReturnCropSeasonNotFound()
@@ -825,7 +832,8 @@ public class CreateRoutineCareTaskCommandHandlerTests
             _historyRepo,
             _currentUser,
             countingTimeProvider,
-            _clientIpProvider);
+            _clientIpProvider,
+            _stageLockTransactionManager);
 
         var command = new CreateRoutineCareTaskCommand(
             CareTaskTargetScope.Zone,
@@ -851,6 +859,157 @@ public class CreateRoutineCareTaskCommandHandlerTests
         });
     }
 
+    // UC-052 Stage-Lock Coordination & Post-Lock Fresh-State Recheck
+
+    [Test]
+    public async Task WhenCreatingRoutineTask_ShouldAcquireStageLockBeforeRecheckingFreshSeasonState()
+    {
+        var events = new List<string>();
+        var hookedRepo = new HookedCropSeasonRepository(_cropSeasonRepo, methodName => events.Add($"Repo:{methodName}"));
+        var lockManager = new FakeStageLockTransactionManager(stageId => events.Add($"Lock:{stageId}"));
+        var handler = CreateHandler(hookedRepo, lockManager);
+
+        var command = new CreateRoutineCareTaskCommand(
+            CareTaskTargetScope.Zone,
+            _zone.Id,
+            null,
+            null,
+            null,
+            _today.AddDays(1),
+            CareTaskExecutionMethod.Personal,
+            _season.Id,
+            _stage.Id,
+            null,
+            "Chăm sóc sau khi lấy khóa stage",
+            null,
+            null);
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(lockManager.BeginCalls, Is.EqualTo([_stage.Id]));
+
+            var lockIndex = events.IndexOf($"Lock:{_stage.Id}");
+            Assert.That(lockIndex, Is.GreaterThanOrEqualTo(0), "Stage lock must be acquired before creating a routine care task.");
+            Assert.That(
+                events.Skip(lockIndex + 1).Any(e => e.StartsWith("Repo:", StringComparison.Ordinal)),
+                Is.True,
+                "Handler must re-read fresh season/stage state after acquiring the stage lock.");
+            Assert.That(_careTaskRepo.Tasks, Has.Count.EqualTo(1));
+            Assert.That(_historyRepo.Histories, Has.Count.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public async Task WhenStageClosesWhileWaitingForStageLock_ShouldRecheckFreshStateAndRejectWithoutPersistingTaskOrHistory()
+    {
+        var lockManager = new FakeStageLockTransactionManager(_ =>
+        {
+            // Simulate concurrent stage transition closing the stage while waiting on UPDLOCK, HOLDLOCK.
+            typeof(CropSeasonStage).GetProperty(nameof(CropSeasonStage.Status))!
+                .SetValue(_stage, CropSeasonStageStatus.Closed);
+        });
+        var handler = CreateHandler(_cropSeasonRepo, lockManager);
+
+        var command = new CreateRoutineCareTaskCommand(
+            CareTaskTargetScope.Zone,
+            _zone.Id,
+            null,
+            null,
+            null,
+            _today.AddDays(1),
+            CareTaskExecutionMethod.Personal,
+            _season.Id,
+            _stage.Id,
+            null,
+            "Tạo việc trong lúc stage vừa đóng",
+            null,
+            null);
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error.Code, Is.EqualTo(CareTaskErrors.CrossOrchardTarget.Code));
+            Assert.That(lockManager.BeginCalls, Is.EqualTo([_stage.Id]));
+            Assert.That(lockManager.LastScope?.CommitCalls ?? 0, Is.EqualTo(0));
+            Assert.That(_careTaskRepo.Tasks, Is.Empty);
+            Assert.That(_historyRepo.Histories, Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task WhenSeasonClosesWhileWaitingForStageLock_ShouldRecheckFreshStateAndRejectWithCropSeasonNotActive()
+    {
+        var lockManager = new FakeStageLockTransactionManager(_ =>
+        {
+            typeof(CropSeason).GetProperty(nameof(CropSeason.Status))!
+                .SetValue(_season, CropSeasonStatus.Closed);
+        });
+        var handler = CreateHandler(_cropSeasonRepo, lockManager);
+
+        var command = new CreateRoutineCareTaskCommand(
+            CareTaskTargetScope.Zone,
+            _zone.Id,
+            null,
+            null,
+            null,
+            _today.AddDays(1),
+            CareTaskExecutionMethod.Personal,
+            _season.Id,
+            _stage.Id,
+            null,
+            "Tạo việc trong lúc mùa vụ vừa đóng",
+            null,
+            null);
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error.Code, Is.EqualTo(CareTaskErrors.CropSeasonNotActive.Code));
+            Assert.That(lockManager.BeginCalls, Is.EqualTo([_stage.Id]));
+            Assert.That(lockManager.LastScope?.CommitCalls ?? 0, Is.EqualTo(0));
+            Assert.That(_careTaskRepo.Tasks, Is.Empty);
+            Assert.That(_historyRepo.Histories, Is.Empty);
+        });
+    }
+
+    [Test]
+    public void WhenStageLockAcquisitionCancelled_ShouldPropagateOperationCanceledWithoutPersistingTaskOrHistory()
+    {
+        var lockManager = new FakeStageLockTransactionManager(_ => { }, honorCancellation: true);
+        var handler = CreateHandler(_cropSeasonRepo, lockManager);
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        var command = new CreateRoutineCareTaskCommand(
+            CareTaskTargetScope.Zone,
+            _zone.Id,
+            null,
+            null,
+            null,
+            _today.AddDays(1),
+            CareTaskExecutionMethod.Personal,
+            _season.Id,
+            _stage.Id,
+            null,
+            "Hủy khi chờ khóa stage",
+            null,
+            null);
+
+        Assert.ThrowsAsync<OperationCanceledException>(() => handler.Handle(command, cts.Token));
+        Assert.Multiple(() =>
+        {
+            Assert.That(_careTaskRepo.Tasks, Is.Empty);
+            Assert.That(_historyRepo.Histories, Is.Empty);
+        });
+    }
+
     private sealed class CountingBoundaryTimeProvider(IReadOnlyList<DateTimeOffset> instants, Action onGetUtcNow) : TimeProvider
     {
         private int _index;
@@ -865,5 +1024,86 @@ public class CreateRoutineCareTaskCommandHandlerTests
 
             return instants[^1];
         }
+    }
+
+    private sealed class HookedCropSeasonRepository(
+        ICropSeasonRepository inner,
+        Action<string> onRead) : ICropSeasonRepository
+    {
+        public Task<CropSeason?> GetByIdAsync(Guid id, CancellationToken ct = default)
+        {
+            onRead(nameof(GetByIdAsync));
+            return inner.GetByIdAsync(id, ct);
+        }
+
+        public Task<CropSeason?> GetWithPlanAndStagesByIdAsync(Guid id, CancellationToken ct = default)
+        {
+            onRead(nameof(GetWithPlanAndStagesByIdAsync));
+            return inner.GetWithPlanAndStagesByIdAsync(id, ct);
+        }
+
+        public Task<CropSeason?> GetWithPlanAndStagesForUpdateAsync(Guid id, byte[] originalRowVersion, CancellationToken ct = default)
+        {
+            onRead(nameof(GetWithPlanAndStagesForUpdateAsync));
+            return inner.GetWithPlanAndStagesForUpdateAsync(id, originalRowVersion, ct);
+        }
+
+        public Task<CropSeason?> GetActiveByZoneAndVarietyAsync(Guid zoneId, Guid varietyId, CancellationToken ct = default)
+            => inner.GetActiveByZoneAndVarietyAsync(zoneId, varietyId, ct);
+
+        public Task<bool> HasActiveSeasonAsync(Guid zoneId, Guid varietyId, CancellationToken ct = default)
+            => inner.HasActiveSeasonAsync(zoneId, varietyId, ct);
+
+        public Task AddAsync(CropSeason cropSeason, CancellationToken ct = default)
+            => inner.AddAsync(cropSeason, ct);
+
+        public void TrackNewCarePlan(CropSeason season, SeasonalCarePlan plan, IReadOnlyList<CropSeasonStage> newStages)
+            => inner.TrackNewCarePlan(season, plan, newStages);
+
+        public void TrackStageReview(
+            CropSeason season,
+            CropSeasonStage currentStage,
+            StageReview review,
+            CropSeasonStage? nextActivatedStage,
+            IReadOnlyList<ExpectedCare> newExpectedCares)
+            => inner.TrackStageReview(season, currentStage, review, nextActivatedStage, newExpectedCares);
+    }
+
+    private sealed class FakeStageLockTransactionManager(
+        Action<Guid>? onBeginLock = null,
+        bool honorCancellation = false) : IStageLockTransactionManager
+    {
+        public List<Guid> BeginCalls { get; } = [];
+        public FakeStageLockTransactionScope? LastScope { get; private set; }
+
+        public Task<IStageLockTransactionScope> BeginStageLockAsync(Guid cropSeasonStageId, CancellationToken ct = default)
+        {
+            if (honorCancellation)
+            {
+                ct.ThrowIfCancellationRequested();
+            }
+
+            BeginCalls.Add(cropSeasonStageId);
+            onBeginLock?.Invoke(cropSeasonStageId);
+            LastScope = new FakeStageLockTransactionScope();
+            return Task.FromResult<IStageLockTransactionScope>(LastScope);
+        }
+    }
+
+    private sealed class FakeStageLockTransactionScope : IStageLockTransactionScope
+    {
+        public int CommitCalls { get; private set; }
+
+        public Task CommitAsync(CancellationToken ct = default)
+        {
+            CommitCalls++;
+            return Task.CompletedTask;
+        }
+
+        public Task RollbackAsync(CancellationToken ct = default)
+            => Task.CompletedTask;
+
+        public ValueTask DisposeAsync()
+            => ValueTask.CompletedTask;
     }
 }

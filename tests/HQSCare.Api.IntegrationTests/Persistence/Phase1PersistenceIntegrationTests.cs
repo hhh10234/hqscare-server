@@ -547,6 +547,46 @@ public class Phase1PersistenceIntegrationTests
         ("FK_SecurityOperations_Users_TargetUserId", "SecurityOperations", "TargetUserId", "Users", "Id", "NO_ACTION")
     ];
 
+    private static readonly (string Name, string ChildTable, string ChildColumn, string PrincipalTable, string PrincipalColumn, string Action)[] _expectedWorkerPortalForeignKeys =
+    [
+        ("FK_WorkerTaskSecurityStates_CareTasks_CareTaskId", "WorkerTaskSecurityStates", "CareTaskId", "CareTasks", "Id", "NO_ACTION"),
+        ("FK_WorkerPortalSessions_CareTasks_CareTaskId", "WorkerPortalSessions", "CareTaskId", "CareTasks", "Id", "NO_ACTION"),
+        ("FK_WorkerPortalSessions_Workers_WorkerId", "WorkerPortalSessions", "WorkerId", "Workers", "Id", "NO_ACTION"),
+        ("FK_WorkerRejoinAdmissionReservations_CareTasks_CareTaskId", "WorkerRejoinAdmissionReservations", "CareTaskId", "CareTasks", "Id", "NO_ACTION"),
+        ("FK_WorkerRejoinAdmissionReservations_WorkerPortalSessions_BootstrapSessionId", "WorkerRejoinAdmissionReservations", "BootstrapSessionId", "WorkerPortalSessions", "Id", "NO_ACTION"),
+        ("FK_WorkerRejoinRequests_CareTasks_CareTaskId", "WorkerRejoinRequests", "CareTaskId", "CareTasks", "Id", "NO_ACTION"),
+        ("FK_WorkerRejoinRequests_WorkerRejoinAdmissionReservations_ReservationId", "WorkerRejoinRequests", "ReservationId", "WorkerRejoinAdmissionReservations", "Id", "NO_ACTION"),
+        ("FK_WorkerRejoinRequests_Workers_SelectedWorkerId", "WorkerRejoinRequests", "SelectedWorkerId", "Workers", "Id", "NO_ACTION"),
+        ("FK_CareTaskCompletionDatasets_CareTasks_CareTaskId", "CareTaskCompletionDatasets", "CareTaskId", "CareTasks", "Id", "NO_ACTION"),
+        ("FK_CareTaskCompletionProjectionHeads_CareTasks_CareTaskId", "CareTaskCompletionProjectionHeads", "CareTaskId", "CareTasks", "Id", "NO_ACTION"),
+        ("FK_CareTaskCompletionProjectionHeads_CareTaskCompletionDatasets_CareTaskId_ActiveDatasetId", "CareTaskCompletionProjectionHeads", "CareTaskId,ActiveDatasetId", "CareTaskCompletionDatasets", "CareTaskId,Id", "NO_ACTION"),
+        ("FK_CareTaskCompletionProjectionRecords_CareTaskCompletionDatasets_DatasetId", "CareTaskCompletionProjectionRecords", "DatasetId", "CareTaskCompletionDatasets", "Id", "NO_ACTION"),
+        ("FK_CareTaskCompletionProjectionPhotos_CareTaskCompletionProjectionRecords_DatasetId_RecordOrdinal", "CareTaskCompletionProjectionPhotos", "DatasetId,RecordOrdinal", "CareTaskCompletionProjectionRecords", "DatasetId,RecordOrdinal", "NO_ACTION"),
+        ("FK_CareTaskCompletionProjectionTextChunks_CareTaskCompletionProjectionRecords_DatasetId_RecordOrdinal", "CareTaskCompletionProjectionTextChunks", "DatasetId,RecordOrdinal", "CareTaskCompletionProjectionRecords", "DatasetId,RecordOrdinal", "NO_ACTION"),
+        ("FK_WorkerPhotoBindings_Attachments_AttachmentId", "WorkerPhotoBindings", "AttachmentId", "Attachments", "Id", "NO_ACTION"),
+        ("FK_WorkerPhotoBindings_CareTasks_CareTaskId", "WorkerPhotoBindings", "CareTaskId", "CareTasks", "Id", "NO_ACTION"),
+        ("FK_WorkerPhotoBindings_Workers_WorkerId", "WorkerPhotoBindings", "WorkerId", "Workers", "Id", "NO_ACTION"),
+        ("FK_WorkerPhotoBindings_WorkerPortalSessions_WorkerSessionId", "WorkerPhotoBindings", "WorkerSessionId", "WorkerPortalSessions", "Id", "NO_ACTION")
+    ];
+
+    private static readonly (string Name, string ChildTable, string ChildColumn, string PrincipalTable, string PrincipalColumn, string Action)[] _expectedWorkerPortalSqlForeignKeyColumns =
+        ExpandExpectedSqlForeignKeyColumns(_expectedWorkerPortalForeignKeys).ToArray();
+
+    private static IEnumerable<(string Name, string ChildTable, string ChildColumn, string PrincipalTable, string PrincipalColumn, string Action)>
+        ExpandExpectedSqlForeignKeyColumns(
+            IEnumerable<(string Name, string ChildTable, string ChildColumn, string PrincipalTable, string PrincipalColumn, string Action)> definitions)
+    {
+        foreach (var def in definitions)
+        {
+            var childColumns = def.ChildColumn.Split(',');
+            var principalColumns = def.PrincipalColumn.Split(',');
+            for (var i = 0; i < childColumns.Length; i++)
+            {
+                yield return (def.Name, def.ChildTable, childColumns[i], def.PrincipalTable, principalColumns[i], def.Action);
+            }
+        }
+    }
+
     private static readonly (string Name, string ChildTable, string ChildColumn, string PrincipalTable, string PrincipalColumn, string Action)[] _expectedFe02ForeignKeys =
     [
         ("FK_StagedUploads_Users_UploadedBy", "StagedUploads", "UploadedBy", "Users", "Id", "NO_ACTION"),
@@ -566,6 +606,14 @@ public class Phase1PersistenceIntegrationTests
     private static bool IsSecurityOperationForeignKey(
         (string Name, string ChildTable, string ChildColumn, string PrincipalTable, string PrincipalColumn, string Action) definition)
         => _expectedSecurityOperationForeignKeys.Contains(definition);
+
+    private static bool IsWorkerPortalSqlForeignKey(
+        (string Name, string ChildTable, string ChildColumn, string PrincipalTable, string PrincipalColumn, string Action) definition)
+        => _expectedWorkerPortalSqlForeignKeyColumns.Contains(definition);
+
+    private static bool IsWorkerPortalModelForeignKey(
+        (string Name, string ChildTable, string ChildColumn, string PrincipalTable, string PrincipalColumn, string Action) definition)
+        => _expectedWorkerPortalForeignKeys.Contains(definition);
 
     private static (string Name, string ChildTable, string ChildColumn, string PrincipalTable, string PrincipalColumn, string Action)
         GetForeignKeyDefinition(IForeignKey foreignKey)
@@ -718,10 +766,11 @@ public class Phase1PersistenceIntegrationTests
             ("FK_OperationalExpenses_CropSeasons_RelatedCropSeasonId", "OperationalExpenses", "RelatedCropSeasonId", "CropSeasons", "Id", "SET_NULL"),
             ("FK_OperationalExpenses_Zones_RelatedZoneId", "OperationalExpenses", "RelatedZoneId", "Zones", "Id", "SET_NULL"),
 
-            // NO_ACTION / RESTRICT actions (77)
+            // NO_ACTION / RESTRICT actions (78)
             ("FK_CampaignItems_InputProducts_InputProductId", "CampaignItems", "InputProductId", "InputProducts", "Id", "NO_ACTION"),
             ("FK_CampaignItems_Units_UnitId", "CampaignItems", "UnitId", "Units", "Id", "NO_ACTION"),
             ("FK_CarePlanAdjustments_CareActions_CareActionId", "CarePlanAdjustments", "CareActionId", "CareActions", "Id", "NO_ACTION"),
+            ("FK_CarePlanAdjustments_CropSeasonStages_TargetCropSeasonStageId", "CarePlanAdjustments", "TargetCropSeasonStageId", "CropSeasonStages", "Id", "NO_ACTION"),
             ("FK_CareTasks_CropSeasonStages_CropSeasonStageId", "CareTasks", "CropSeasonStageId", "CropSeasonStages", "Id", "NO_ACTION"),
             ("FK_CareTasks_ExpectedCares_ExpectedCareId", "CareTasks", "ExpectedCareId", "ExpectedCares", "Id", "NO_ACTION"),
             ("FK_CareTasks_MemberOrchards_MemberOrchardId", "CareTasks", "MemberOrchardId", "MemberOrchards", "Id", "NO_ACTION"),
@@ -800,14 +849,20 @@ public class Phase1PersistenceIntegrationTests
 
         // Section 5.3 Step 3: Traverse EF Core Model Metadata foreign keys to ensure no unapproved cascade paths
         var allModelForeignKeys = context.Model.GetEntityTypes().SelectMany(e => e.GetForeignKeys()).ToList();
-        var modelForeignKeys = allModelForeignKeys.Where(fk => !IsSecurityOperationForeignKey(GetForeignKeyDefinition(fk)) && !IsFe02ForeignKey(GetForeignKeyDefinition(fk))).ToList();
+        var modelForeignKeys = allModelForeignKeys.Where(fk =>
+        {
+            var def = GetForeignKeyDefinition(fk);
+            return !IsSecurityOperationForeignKey(def) && !IsFe02ForeignKey(def) && !IsWorkerPortalModelForeignKey(def);
+        }).ToList();
         var securityOperationModelForeignKeys = allModelForeignKeys.Where(fk => IsSecurityOperationForeignKey(GetForeignKeyDefinition(fk))).ToList();
-        var historicalForeignKeys = foreignKeys.Where(fk => !IsSecurityOperationForeignKey(fk) && !IsFe02ForeignKey(fk)).ToList();
+        var workerPortalModelForeignKeys = allModelForeignKeys.Where(fk => IsWorkerPortalModelForeignKey(GetForeignKeyDefinition(fk))).ToList();
+        var historicalForeignKeys = foreignKeys.Where(fk =>
+            !IsSecurityOperationForeignKey(fk) && !IsFe02ForeignKey(fk) && !IsWorkerPortalSqlForeignKey(fk)).ToList();
 
         Assert.Multiple(() =>
         {
-            // The historical contract stays fixed; the independently approved delta is checked in full, not ignored.
-            Assert.That(expectedForeignKeys, Has.Count.EqualTo(114));
+            // The historical contract stays fixed; independently approved deltas are checked in full, not ignored.
+            Assert.That(expectedForeignKeys, Has.Count.EqualTo(115));
             Assert.That(foreignKeys.Where(IsFe02ForeignKey), Is.EquivalentTo(_expectedFe02ForeignKeys));
             var fe02ModelForeignKeys = allModelForeignKeys.Where(fk => IsFe02ForeignKey(GetForeignKeyDefinition(fk))).ToList();
             Assert.That(fe02ModelForeignKeys.Select(GetForeignKeyDefinition), Is.EquivalentTo(_expectedFe02ForeignKeys));
@@ -825,6 +880,24 @@ public class Phase1PersistenceIntegrationTests
                 Assert.That(foreignKey.DeclaringEntityType.GetIndexes().Any(index =>
                     index.Properties.Take(foreignKey.Properties.Count).SequenceEqual(foreignKey.Properties)), Is.True,
                     "Every security-operation foreign key must have a leading index.");
+            }
+
+            Assert.That(foreignKeys.Where(IsWorkerPortalSqlForeignKey), Is.EquivalentTo(_expectedWorkerPortalSqlForeignKeyColumns));
+            Assert.That(workerPortalModelForeignKeys.Select(GetForeignKeyDefinition), Is.EquivalentTo(_expectedWorkerPortalForeignKeys));
+            foreach (var foreignKey in workerPortalModelForeignKeys)
+            {
+                Assert.That(
+                    foreignKey.DeleteBehavior == DeleteBehavior.Restrict ||
+                    foreignKey.DeleteBehavior == DeleteBehavior.NoAction,
+                    Is.True,
+                    $"Worker Portal foreign key '{foreignKey.GetConstraintName()}' must use Restrict/NoAction delete behavior.");
+                var hasCoveringIndexOrKey =
+                    foreignKey.DeclaringEntityType.GetIndexes().Any(index =>
+                        index.Properties.Take(foreignKey.Properties.Count).SequenceEqual(foreignKey.Properties)) ||
+                    foreignKey.DeclaringEntityType.GetKeys().Any(key =>
+                        key.Properties.Take(foreignKey.Properties.Count).SequenceEqual(foreignKey.Properties));
+                Assert.That(hasCoveringIndexOrKey, Is.True,
+                    $"Worker Portal foreign key '{foreignKey.GetConstraintName()}' must have a leading index or key.");
             }
 
             // Verify exact foreign key definitions (name, child endpoint, principal endpoint, delete action)
@@ -1021,7 +1094,9 @@ public class Phase1PersistenceIntegrationTests
             {
                 var fkProps = foreignKey.Properties;
                 var hasCoveringIndex = entityType.GetIndexes().Any(idx =>
-                    idx.Properties.Take(fkProps.Count).SequenceEqual(fkProps));
+                                           idx.Properties.Take(fkProps.Count).SequenceEqual(fkProps)) ||
+                                       entityType.GetKeys().Any(key =>
+                                           key.Properties.Take(fkProps.Count).SequenceEqual(fkProps));
 
                 Assert.That(
                     hasCoveringIndex,

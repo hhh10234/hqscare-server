@@ -26,6 +26,7 @@ internal sealed class CareTaskConfiguration : IEntityTypeConfiguration<CareTask>
             t.HasCheckConstraint("CK_CareTasks_Status", "[Status] IN ('Scheduled', 'InProgress', 'Completed', 'Verified', 'Cancelled')");
             t.HasCheckConstraint("CK_CareTasks_TotalLaborCost_NonNegative", "[TotalLaborCost] IS NULL OR [TotalLaborCost] >= 0");
             t.HasCheckConstraint("CK_CareTasks_CycleIntervalDays_Positive", "[CycleIntervalDays] IS NULL OR [CycleIntervalDays] > 0");
+            t.HasCheckConstraint("CK_CareTasks_CompletionRevision_NonNegative", "[CompletionRevision] >= 0 AND [CompletionRevision] <= 9007199254740991");
         });
 
         builder.HasKey(x => x.Id);
@@ -117,6 +118,10 @@ internal sealed class CareTaskConfiguration : IEntityTypeConfiguration<CareTask>
             .HasColumnType("nvarchar(max)")
             .HasConversion(payloadConverter)
             .Metadata.SetValueComparer(payloadComparer);
+
+        builder.Property(x => x.CompletionRevision)
+            .HasDefaultValue(0L)
+            .IsRequired();
 
         builder.Ignore(x => x.CurrentCompletion);
         builder.Ignore(x => x.CompletionHistory);

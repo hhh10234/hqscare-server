@@ -222,7 +222,9 @@ public class HarvestModelMetadataTests
         var allForeignKeys = _model.GetEntityTypes()
             .Where(e => !batch7EntityTypes.Contains(e.ClrType))
             .SelectMany(e => e.GetForeignKeys())
-            .Where(fk => !SecurityOperationForeignKeyScope.IsG6Relationship(fk) && !Fe02ForeignKeyScope.IsFe02Relationship(fk))
+            .Where(fk => !SecurityOperationForeignKeyScope.IsG6Relationship(fk)
+                && !Fe02ForeignKeyScope.IsFe02Relationship(fk)
+                && !WorkerPortalForeignKeyScope.IsWorkerPortalSecurityRelationship(fk))
             .ToList();
 
         var cascadeFks = allForeignKeys.Where(fk => fk.DeleteBehavior == DeleteBehavior.Cascade).ToList();
@@ -231,10 +233,10 @@ public class HarvestModelMetadataTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(allForeignKeys, Has.Count.EqualTo(82), "System must declare exactly 82 Foreign Keys after Batch 6 (68 baseline + 14 new).");
+            Assert.That(allForeignKeys, Has.Count.EqualTo(83), "System must declare exactly 83 Foreign Keys after Batch 6 (69 baseline + 14 new).");
             Assert.That(cascadeFks, Has.Count.EqualTo(19), "System must declare exactly 19 CASCADE Foreign Keys after Batch 6 (17 baseline + 2 new).");
             Assert.That(setNullFks, Has.Count.EqualTo(10), "System must declare exactly 10 SET_NULL Foreign Keys after Batch 6 (10 baseline + 0 new).");
-            Assert.That(restrictFks, Has.Count.EqualTo(53), "System must declare exactly 53 non-cascading (Restrict) Foreign Keys after Batch 6 (41 baseline + 12 new).");
+            Assert.That(restrictFks, Has.Count.EqualTo(54), "System must declare exactly 54 non-cascading (Restrict) Foreign Keys after Batch 6 (42 baseline + 12 new).");
 
             // Identity check: exact two Batch 6 cascade foreign keys must be internal child-to-parent cascades
             var hgqCascade = _model.FindEntityType(typeof(HarvestGradeQuantity))!

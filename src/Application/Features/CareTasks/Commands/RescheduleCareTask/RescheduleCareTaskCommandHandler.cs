@@ -47,6 +47,7 @@ internal sealed class RescheduleCareTaskCommandHandler(
             return Result.Failure<RescheduleCareTaskResponseDto>(CommonErrors.ConcurrencyConflict);
         }
 
+        var previousExecutionDate = task.ExecutionDate;
         var todayInVietnam = DateOnly.FromDateTime(timeProvider.GetUtcNow().ToOffset(TimeSpan.FromHours(7)).DateTime);
         var rescheduleResult = task.Reschedule(request.NewExecutionDate, todayInVietnam);
         if (rescheduleResult.IsFailure)
@@ -60,7 +61,7 @@ internal sealed class RescheduleCareTaskCommandHandler(
             entityId: task.Id,
             action: "Update",
             changedFields: "ExecutionDate",
-            oldValues: null,
+            oldValues: JsonSerializer.Serialize(new { ExecutionDate = previousExecutionDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) }),
             newValues: JsonSerializer.Serialize(new { ExecutionDate = task.ExecutionDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) }),
             reason: request.Reason,
             changedBy: currentUser.Id,

@@ -15,7 +15,8 @@ public sealed class Notification : BaseEntity
         string content,
         DateTimeOffset createdAt,
         string? referenceRecordType,
-        Guid? referenceRecordId)
+        Guid? referenceRecordId,
+        string? deduplicationKey)
         : base(id)
     {
         UserId = userId;
@@ -24,12 +25,14 @@ public sealed class Notification : BaseEntity
         CreatedAt = createdAt;
         ReferenceRecordType = string.IsNullOrWhiteSpace(referenceRecordType) ? null : referenceRecordType.Trim();
         ReferenceRecordId = referenceRecordId;
+        DeduplicationKey = string.IsNullOrWhiteSpace(deduplicationKey) ? null : deduplicationKey.Trim();
         IsRead = false;
     }
 
     public const int MaxEventTypeLength = 50;
     public const int MaxContentLength = 1000;
     public const int MaxReferenceRecordTypeLength = 50;
+    public const int MaxDeduplicationKeyLength = 160;
 
     public Guid UserId { get; private set; }
 
@@ -43,6 +46,8 @@ public sealed class Notification : BaseEntity
 
     public Guid? ReferenceRecordId { get; private set; }
 
+    public string? DeduplicationKey { get; private set; }
+
     public DateTimeOffset CreatedAt { get; private set; }
 
     public User? User { get; private set; }
@@ -53,7 +58,8 @@ public sealed class Notification : BaseEntity
         string content,
         DateTimeOffset createdAt,
         string? referenceRecordType = null,
-        Guid? referenceRecordId = null)
+        Guid? referenceRecordId = null,
+        string? deduplicationKey = null)
     {
         if (userId == Guid.Empty)
         {
@@ -78,6 +84,12 @@ public sealed class Notification : BaseEntity
             throw new ArgumentException($"Reference record type cannot exceed {MaxReferenceRecordTypeLength} characters.", nameof(referenceRecordType));
         }
 
+        var normalizedDeduplicationKey = string.IsNullOrWhiteSpace(deduplicationKey) ? null : deduplicationKey.Trim();
+        if (normalizedDeduplicationKey != null && normalizedDeduplicationKey.Length > MaxDeduplicationKeyLength)
+        {
+            throw new ArgumentException($"Deduplication key cannot exceed {MaxDeduplicationKeyLength} characters.", nameof(deduplicationKey));
+        }
+
         return new Notification(
             Guid.NewGuid(),
             userId,
@@ -85,7 +97,8 @@ public sealed class Notification : BaseEntity
             content,
             createdAt,
             referenceRecordType,
-            referenceRecordId);
+            referenceRecordId,
+            normalizedDeduplicationKey);
     }
 
     public void MarkAsRead()

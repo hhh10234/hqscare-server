@@ -26,6 +26,26 @@ try
         builder.Configuration["Jwt:Key"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
     }
 
+    if (isDocumentGenerationRun && string.IsNullOrWhiteSpace(builder.Configuration["WorkerJwt:Issuer"]))
+    {
+        builder.Configuration["WorkerJwt:Issuer"] = "HQSCare.WorkerPortal";
+        builder.Configuration["WorkerJwt:WorkerJoin:Audience"] = "HQSCare.WorkerJoin";
+        builder.Configuration["WorkerJwt:WorkerJoin:LifetimeMinutes"] = "5";
+        builder.Configuration["WorkerJwt:WorkerJoin:ActiveKid"] = "docgen-join-1";
+        builder.Configuration["WorkerJwt:WorkerJoin:Keys:0:Kid"] = "docgen-join-1";
+        builder.Configuration["WorkerJwt:WorkerJoin:Keys:0:Key"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+        builder.Configuration["WorkerJwt:WorkerRecovery:Audience"] = "HQSCare.WorkerRecovery";
+        builder.Configuration["WorkerJwt:WorkerRecovery:LifetimeMinutes"] = "15";
+        builder.Configuration["WorkerJwt:WorkerRecovery:ActiveKid"] = "docgen-recovery-1";
+        builder.Configuration["WorkerJwt:WorkerRecovery:Keys:0:Kid"] = "docgen-recovery-1";
+        builder.Configuration["WorkerJwt:WorkerRecovery:Keys:0:Key"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+        builder.Configuration["WorkerJwt:WorkerTask:Audience"] = "HQSCare.WorkerTask";
+        builder.Configuration["WorkerJwt:WorkerTask:LifetimeHours"] = "8";
+        builder.Configuration["WorkerJwt:WorkerTask:ActiveKid"] = "docgen-task-1";
+        builder.Configuration["WorkerJwt:WorkerTask:Keys:0:Kid"] = "docgen-task-1";
+        builder.Configuration["WorkerJwt:WorkerTask:Keys:0:Key"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+    }
+
     builder.Host.UseSerilog((context, services, configuration) => configuration
         .ReadFrom.Configuration(context.Configuration)
         .ReadFrom.Services(services)

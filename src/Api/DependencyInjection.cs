@@ -128,7 +128,7 @@ public static class DependencyInjection
                     .AllowAnyHeader()
                     .AllowAnyMethod()
                     .AllowCredentials()
-                    .WithExposedHeaders("Retry-After", "Location");
+                    .WithExposedHeaders("Retry-After", "Location", "X-Task-RowVersion", "X-History-RowVersion");
             });
         });
 

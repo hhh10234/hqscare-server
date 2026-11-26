@@ -1,4 +1,5 @@
-﻿using System.Globalization;
+using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using HQSCare.Api.Controllers;
 using HQSCare.Api.Errors;
@@ -2885,6 +2886,40 @@ public class OpenApiErrorMappingIntegrityTests
                 ]
             }
         },
+        ["Orchards_GetSpatialSummary"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(OrchardsController),
+            ActionMethodName = nameof(OrchardsController.GetSpatialSummaryAsync),
+            OperationId = "Orchards_GetSpatialSummary",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Orchard.FruitType.TooLong", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode"),
+                    ("Zone.NotFound", "errorCode"),
+                    ("Variety.NotFound", "errorCode"),
+                    ("FruitType.NotFound", "errorCode")
+                ]
+            }
+        },
         ["Plants_ChangeStatus"] = new ExpectedOperationSpec
         {
             ControllerType = typeof(PlantsController),
@@ -3529,6 +3564,145 @@ public class OpenApiErrorMappingIntegrityTests
                 ]
             }
         },
+        ["CropSeasons_AdjustCarePlan"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(CropSeasonsController),
+            ActionMethodName = nameof(CropSeasonsController.AdjustCarePlanAsync),
+            OperationId = "CropSeasons_AdjustCarePlan",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (CropSeasonValidationCodes.IdRequired, "validationErrorItem"),
+                    (AdjustCarePlanValidationCodes.CareActionIdRequired, "validationErrorItem"),
+                    (AdjustCarePlanValidationCodes.AdjustedRuleRequired, "validationErrorItem"),
+                    (AdjustCarePlanValidationCodes.AdjustedRuleTooLong, "validationErrorItem"),
+                    (AdjustCarePlanValidationCodes.ReasonRequired, "validationErrorItem"),
+                    (AdjustCarePlanValidationCodes.ReasonTooLong, "validationErrorItem"),
+                    (AdjustCarePlanValidationCodes.EffectiveDateRequired, "validationErrorItem"),
+                    (AdjustCarePlanValidationCodes.NewCycleIntervalDaysPositive, "validationErrorItem"),
+                    (AdjustCarePlanValidationCodes.NewOneTimeDateInvalidValue, "validationErrorItem"),
+                    (AdjustCarePlanValidationCodes.AdjustmentPayloadMutuallyExclusive, "validationErrorItem"),
+                    (CropSeasonValidationCodes.RowVersionRequired, "validationErrorItem"),
+                    (CropSeasonValidationCodes.RowVersionInvalidFormat, "validationErrorItem"),
+                    (CropSeasonErrors.SeasonNotActive.Code, "errorCode"),
+                    (CropSeasonErrors.LifecycleStageNotFound.Code, "errorCode"),
+                    (CropSeasonErrors.InvalidDates.Code, "errorCode"),
+                    (CropSeasonErrors.AdjustmentReasonRequired.Code, "errorCode"),
+                    (CropSeasonErrors.InvalidAdjustmentPayload.Code, "errorCode"),
+                    (CropSeasonErrors.TargetStageMismatch.Code, "errorCode"),
+                    (CropSeasonErrors.OneTimeDateNotAllowedForRecurring.Code, "errorCode"),
+                    (CropSeasonErrors.InvalidCycleIntervalDays.Code, "errorCode"),
+                    (CropSeasonErrors.CycleIntervalNotAllowedForOneTime.Code, "errorCode"),
+                    (CropSeasonErrors.AdjustmentAlreadyExistsForDate.Code, "errorCode"),
+                    (CropSeasonErrors.AppliedTimestampRequired.Code, "errorCode")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    (CropSeasonErrors.NotFoundCode, "errorCode"),
+                    (CropSeasonErrors.NoCarePlanCode, "errorCode"),
+                    (CropSeasonErrors.StageNotFound.Code, "errorCode"),
+                    (CropSeasonErrors.CareActionNotFound.Code, "errorCode"),
+                    (VarietyLifecycleErrors.NotFoundCode, "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    (CropSeasonErrors.BackdatedAdjustmentConflict.Code, "errorCode"),
+                    (CropSeasonErrors.AdjustmentChainBlocked.Code, "errorCode"),
+                    (CropSeasonErrors.AdjustmentBacklogPending.Code, "errorCode"),
+                    (CropSeasonErrors.AdjustmentOrderViolation.Code, "errorCode"),
+                    (CropSeasonErrors.InvalidAdjustmentStatusTransition.Code, "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ]
+            }
+        },
+        ["CropSeasons_GetSeasonalCarePlan"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(CropSeasonsController),
+            ActionMethodName = nameof(CropSeasonsController.GetSeasonalCarePlanAsync),
+            OperationId = "CropSeasons_GetSeasonalCarePlan",
+            HasRequestBody = false,
+            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (CropSeasonValidationCodes.IdRequired, "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    (CropSeasonErrors.NotFoundCode, "errorCode"),
+                    (CropSeasonErrors.NoCarePlanCode, "errorCode")
+                ],
+                [409] =
+                [
+                    (CropSeasonErrors.CarePlanReadLimitExceeded.Code, "errorCode")
+                ]
+            }
+        },
+        ["CropSeasons_GetCarePlanAdjustments"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(CropSeasonsController),
+            ActionMethodName = nameof(CropSeasonsController.GetCarePlanAdjustmentsAsync),
+            OperationId = "CropSeasons_GetCarePlanAdjustments",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (CropSeasonValidationCodes.IdRequired, "validationErrorItem"),
+                    (AdjustCarePlanValidationCodes.LimitOutOfRange, "validationErrorItem"),
+                    (AdjustCarePlanValidationCodes.CursorInvalidFormat, "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    (CropSeasonErrors.NotFoundCode, "errorCode"),
+                    (CropSeasonErrors.NoCarePlanCode, "errorCode")
+                ]
+            }
+        },
         ["CropSeasons_GetById"] = new ExpectedOperationSpec
         {
             ControllerType = typeof(CropSeasonsController),
@@ -4115,7 +4289,8 @@ public class OpenApiErrorMappingIntegrityTests
                     ("OrchardMap.SearchTerm.Required", "validationErrorItem"),
                     ("Common.SearchTerm.TooLong", "validationErrorItem"),
                     ("OrchardMap.LifecycleStatuses.InvalidValue", "validationErrorItem"),
-                    ("OrchardMap.ObjectTypes.InvalidValue", "validationErrorItem")
+                    ("OrchardMap.ObjectTypes.InvalidValue", "validationErrorItem"),
+                    ("OrchardMap.FruitType.TooLong", "validationErrorItem")
                 ],
                 [401] =
                 [
@@ -5581,6 +5756,317 @@ public class OpenApiErrorMappingIntegrityTests
                 ]
             }
         },
+        ["CareTasks_GetPhoto"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(CareTasksController),
+            ActionMethodName = nameof(CareTasksController.GetPhotoAsync),
+            OperationId = "CareTasks_GetPhoto",
+            HasRequestBody = false,
+            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (CareTaskValidationCodes.TaskIdRequired, "validationErrorItem"),
+                    (CareTaskValidationCodes.PhotoIdRequired, "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    (CareTaskErrors.NotFoundCode, "errorCode")
+                ],
+                [503] =
+                [
+                    (StorageErrors.BlobUnavailable.Code, "errorCode")
+                ]
+            }
+        },
+        ["CareTasks_Start"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(CareTasksController),
+            ActionMethodName = nameof(CareTasksController.StartAsync),
+            OperationId = "CareTasks_Start",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (CareTaskValidationCodes.IdRequired, "validationErrorItem"),
+                    (CareTaskValidationCodes.RowVersionRequired, "validationErrorItem"),
+                    (CareTaskValidationCodes.RowVersionInvalidFormat, "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    (CareTaskErrors.NotFoundCode, "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    (CareTaskErrors.InvalidStatusTransition.Code, "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ]
+            }
+        },
+        ["CareTasks_UploadPhoto"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(CareTasksController),
+            ActionMethodName = nameof(CareTasksController.UploadPhotoAsync),
+            OperationId = "CareTasks_UploadPhoto",
+            HasRequestBody = true,
+            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (CareTaskValidationCodes.TaskIdRequired, "validationErrorItem"),
+                    (CareTaskValidationCodes.FileSourceRequired, "validationErrorItem"),
+                    (CareTaskErrors.PhotoAttachment.InvalidAttachment.Code, "errorCode"),
+                    (CareTaskErrors.PhotoAttachment.InvalidBinaryFormat.Code, "errorCode"),
+                    (CareTaskErrors.PhotoAttachment.UnexpectedMultipartSection.Code, "errorCode"),
+                    (CareTaskErrors.PhotoAttachment.DimensionsExceeded.Code, "errorCode"),
+                    (CareTaskErrors.PhotoAttachment.AnimatedImagesNotAllowed.Code, "errorCode"),
+                    (CareTaskErrors.PhotoAttachment.InvalidImageEnvelope.Code, "errorCode"),
+                    (CareTaskErrors.PhotoAttachment.DecodeFailed.Code, "errorCode"),
+                    (CareTaskErrors.PhotoAttachment.DecodeTimeout.Code, "errorCode"),
+                    (CareTaskErrors.PhotoAttachment.StagingQuotaExceeded.Code, "errorCode")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    (CareTaskErrors.NotFoundCode, "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    (CareTaskErrors.PhotoAttachment.UploadInProgress.Code, "errorCode"),
+                    (CareTaskErrors.PhotoAttachment.LeaseFencedOut.Code, "errorCode")
+                ],
+                [410] =
+                [
+                    (CareTaskErrors.PhotoAttachment.LeaseExpired.Code, "errorCode")
+                ],
+                [413] =
+                [
+                    (ApiErrorCodes.InvalidInput, "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ],
+                [422] =
+                [
+                    (CareTaskErrors.PhotoAttachment.IdempotencyKeyPayloadMismatch.Code, "errorCode")
+                ],
+                [429] =
+                [
+                    (StorageErrors.DailyIngestionCeilingExceeded.Code, "errorCode")
+                ],
+                [500] =
+                [
+                    (StorageErrors.LockFailed.Code, "errorCode")
+                ],
+                [503] =
+                [
+                    (StorageErrors.IngressBusy.Code, "errorCode"),
+                    (StorageErrors.DecoderBusy.Code, "errorCode"),
+                    (StorageErrors.BlobUnavailable.Code, "errorCode"),
+                    (StorageErrors.CapacityUnknownOrExceeded.Code, "errorCode"),
+                    (StorageErrors.LockTimeout.Code, "errorCode"),
+                    (StorageErrors.LockCancelled.Code, "errorCode"),
+                    (StorageErrors.DatabaseUnavailable.Code, "errorCode"),
+                    (StorageErrors.CommitAmbiguous.Code, "errorCode")
+                ],
+                [507] =
+                [
+                    (StorageErrors.CapacityUnknownOrExceeded.Code, "errorCode")
+                ]
+            }
+        },
+        ["CareTasks_Complete"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(CareTasksController),
+            ActionMethodName = nameof(CareTasksController.CompleteAsync),
+            OperationId = "CareTasks_Complete",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (CareTaskValidationCodes.IdRequired, "validationErrorItem"),
+                    (CareTaskValidationCodes.PhotoAttachmentIdsRequired, "validationErrorItem"),
+                    (CareTaskValidationCodes.PhotoAttachmentIdsExceedsLimit, "validationErrorItem"),
+                    (CareTaskValidationCodes.CompletionNotesMaxLength, "validationErrorItem"),
+                    (CareTaskValidationCodes.RowVersionRequired, "validationErrorItem"),
+                    (CareTaskValidationCodes.RowVersionInvalidFormat, "validationErrorItem"),
+                    (CareTaskErrors.CompletionReportRequired.Code, "errorCode"),
+                    (CareTaskErrors.PhotoAttachment.InvalidAttachment.Code, "errorCode"),
+                    (CareTaskErrors.PhotoAttachment.ReusedHistoricPhoto.Code, "errorCode")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    (CareTaskErrors.NotFoundCode, "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    (CareTaskErrors.InvalidStatusTransition.Code, "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ],
+                [503] =
+                [
+                    (StorageErrors.BlobUnavailable.Code, "errorCode")
+                ]
+            }
+        },
+        ["CareTasks_Rework"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(CareTasksController),
+            ActionMethodName = nameof(CareTasksController.ReworkAsync),
+            OperationId = "CareTasks_Rework",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (CareTaskValidationCodes.IdRequired, "validationErrorItem"),
+                    (CareTaskValidationCodes.ReworkReasonRequired, "validationErrorItem"),
+                    (CareTaskValidationCodes.ReworkReasonMaxLength, "validationErrorItem"),
+                    (CareTaskValidationCodes.RowVersionRequired, "validationErrorItem"),
+                    (CareTaskValidationCodes.RowVersionInvalidFormat, "validationErrorItem"),
+                    (CareTaskErrors.ReworkReasonRequired.Code, "errorCode")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    (CareTaskErrors.NotFoundCode, "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    (CareTaskErrors.InvalidStatusTransition.Code, "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ]
+            }
+        },
+        ["CareTasks_Verify"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(CareTasksController),
+            ActionMethodName = nameof(CareTasksController.VerifyAsync),
+            OperationId = "CareTasks_Verify",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (CareTaskValidationCodes.IdRequired, "validationErrorItem"),
+                    (CareTaskValidationCodes.RowVersionRequired, "validationErrorItem"),
+                    (CareTaskValidationCodes.RowVersionInvalidFormat, "validationErrorItem"),
+                    (CareTaskValidationCodes.ResourceVerificationsItemInvalid, "validationErrorItem"),
+                    (CareTaskValidationCodes.TotalLaborCostInvalid, "validationErrorItem"),
+                    (CareTaskValidationCodes.ActualVerifiedDateFutureDate, "validationErrorItem"),
+                    (CareTaskErrors.InvalidResourceQuantity.Code, "errorCode"),
+                    (CareTaskErrors.CrossOrchardTarget.Code, "errorCode"),
+                    (CareTaskErrors.DuplicateAssignment.Code, "errorCode"),
+                    (CareTaskErrors.ToolQuantityMismatch.Code, "errorCode"),
+                    (InventoryItemErrors.InsufficientSourcePool.Code, "errorCode")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    (CareTaskErrors.NotFoundCode, "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    (CareTaskErrors.InvalidStatusTransition.Code, "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ]
+            }
+        },
         ["CareTasks_GetExecutedTasks"] = new ExpectedOperationSpec
         {
             ControllerType = typeof(CareTasksController),
@@ -5909,6 +6395,1643 @@ public class OpenApiErrorMappingIntegrityTests
                 ]
             }
         },
+        ["Orchards_GetCareSchedule"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(OrchardsController),
+            ActionMethodName = nameof(OrchardsController.GetCareScheduleAsync),
+            OperationId = "Orchards_GetCareSchedule",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Common.OrchardId.Invalid", "validationErrorItem"),
+                    ("Common.CropSeasonId.Invalid", "validationErrorItem"),
+                    ("Common.ZoneId.Invalid", "validationErrorItem"),
+                    ("Common.StageId.Invalid", "validationErrorItem"),
+                    ("Common.PageNumber.Invalid", "validationErrorItem"),
+                    ("Common.PageSize.Invalid", "validationErrorItem"),
+                    ("Common.PageNumber.OutOfRange", "validationErrorItem"),
+                    ("CareSchedule.DateRange.Invalid", "validationErrorItem"),
+                    ("CareSchedule.CareType.Invalid", "validationErrorItem"),
+                    ("CareSchedule.Status.Invalid", "validationErrorItem"),
+                    ("CareSchedule.OperationalState.Invalid", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode"),
+                    ("CropSeason.NotFound", "errorCode")
+                ],
+                [503] =
+                [
+                    ("CareSchedule.ConsistentReadUnavailable", "errorCode")
+                ]
+            }
+        },
+        ["CropSeasons_GetCareSchedule"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(CropSeasonsController),
+            ActionMethodName = nameof(CropSeasonsController.GetCareScheduleAsync),
+            OperationId = "CropSeasons_GetCareSchedule",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Common.CropSeasonId.Invalid", "validationErrorItem"),
+                    ("Common.ZoneId.Invalid", "validationErrorItem"),
+                    ("Common.StageId.Invalid", "validationErrorItem"),
+                    ("Common.PageNumber.Invalid", "validationErrorItem"),
+                    ("Common.PageSize.Invalid", "validationErrorItem"),
+                    ("Common.PageNumber.OutOfRange", "validationErrorItem"),
+                    ("CareSchedule.DateRange.Invalid", "validationErrorItem"),
+                    ("CareSchedule.CareType.Invalid", "validationErrorItem"),
+                    ("CareSchedule.Status.Invalid", "validationErrorItem"),
+                    ("CareSchedule.OperationalState.Invalid", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("CropSeason.NotFound", "errorCode")
+                ],
+                [503] =
+                [
+                    ("CareSchedule.ConsistentReadUnavailable", "errorCode")
+                ]
+            }
+        },
+        ["CropSeasons_ReviewStage"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(CropSeasonsController),
+            ActionMethodName = nameof(CropSeasonsController.ReviewStageAsync),
+            OperationId = "CropSeasons_ReviewStage",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("CropSeason.Id.Required", "validationErrorItem"),
+                    ("CropSeason.StageId.Required", "validationErrorItem"),
+                    ("CropSeason.ReviewDate.Required", "validationErrorItem"),
+                    ("CropSeason.Observations.Required", "validationErrorItem"),
+                    ("CropSeason.Observations.TooLong", "validationErrorItem"),
+                    ("CropSeason.Decision.Required", "validationErrorItem"),
+                    ("CropSeason.Decision.Invalid", "validationErrorItem"),
+                    ("CropSeason.ReviewReason.Required", "validationErrorItem"),
+                    ("CropSeason.ReviewReason.TooLong", "validationErrorItem"),
+                    ("CropSeason.NextReviewDate.Required", "validationErrorItem"),
+                    ("CropSeason.NextReviewDate.Invalid", "validationErrorItem"),
+                    ("CropSeason.RowVersion.Required", "validationErrorItem"),
+                    ("CropSeason.RowVersion.InvalidFormat", "validationErrorItem"),
+                    ("CropSeason.SeasonNotActive", "errorCode"),
+                    ("CropSeason.InvalidStageTransition", "errorCode"),
+                    ("CropSeason.InvalidDates", "errorCode"),
+                    ("CropSeason.UnfinishedTasksRemain", "errorCode"),
+                    ("CropSeason.BaselineLifecycleRequired", "errorCode"),
+                    ("CropSeason.BaselineLifecycleMismatch", "errorCode"),
+                    ("CropSeason.LifecycleStageNotFound", "errorCode"),
+                    ("CropSeason.SeasonalStageNotFound", "errorCode"),
+                    ("CropSeason.InvalidCareActionInOneTimeDates", "errorCode"),
+                    ("CropSeason.OneTimeExpectedDateRequired", "errorCode")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("CropSeason.NotFound", "errorCode"),
+                    ("CropSeason.StageNotFound", "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ]
+            }
+        },
+        ["Inspections_Create"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InspectionsController),
+            ActionMethodName = nameof(InspectionsController.CreateAsync),
+            OperationId = "Inspections_Create",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Common.OrchardId.Invalid", "validationErrorItem"),
+                    ("Inspection.Date.Required", "validationErrorItem"),
+                    ("Inspection.Scope.Required", "validationErrorItem"),
+                    ("Inspection.Scope.Invalid", "validationErrorItem"),
+                    ("Inspection.Result.Required", "validationErrorItem"),
+                    ("Inspection.Result.Invalid", "validationErrorItem"),
+                    ("Inspection.TargetScope.InvalidTarget", "validationErrorItem"),
+                    ("Inspection.TargetZoneId.Invalid", "validationErrorItem"),
+                    ("Inspection.TargetRowId.Invalid", "validationErrorItem"),
+                    ("Inspection.TargetPlantId.Invalid", "validationErrorItem"),
+                    ("Inspection.PlannedCareActionId.Invalid", "validationErrorItem"),
+                    ("Inspection.Notes.TooLong", "validationErrorItem"),
+                    ("Inspection.FutureDateNotAllowed", "errorCode"),
+                    ("Inspection.InvalidScope", "errorCode")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode"),
+                    ("Zone.NotFound", "errorCode"),
+                    ("PlantingRow.NotFound", "errorCode"),
+                    ("Plant.NotFound", "errorCode"),
+                    ("CareAction.NotFound", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ]
+            }
+        },
+        ["Inspections_GetPaged"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InspectionsController),
+            ActionMethodName = nameof(InspectionsController.GetPagedAsync),
+            OperationId = "Inspections_GetPaged",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Common.OrchardId.Invalid", "validationErrorItem"),
+                    ("Common.PageNumber.Invalid", "validationErrorItem"),
+                    ("Common.PageSize.Invalid", "validationErrorItem"),
+                    ("Common.PageNumber.OutOfRange", "validationErrorItem"),
+                    ("Inspection.Scope.Invalid", "validationErrorItem"),
+                    ("Inspection.Result.Invalid", "validationErrorItem"),
+                    ("Inspection.DateRange.Invalid", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode")
+                ]
+            }
+        },
+        ["Inspections_GetById"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(InspectionsController),
+            ActionMethodName = nameof(InspectionsController.GetByIdAsync),
+            OperationId = "Inspections_GetById",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Common.OrchardId.Invalid", "validationErrorItem"),
+                    ("Common.InspectionId.Invalid", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode"),
+                    ("Inspection.NotFound", "errorCode")
+                ]
+            }
+        },
+        ["Findings_Create"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(FindingsController),
+            ActionMethodName = nameof(FindingsController.CreateAsync),
+            OperationId = "Findings_Create",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Common.OrchardId.Invalid", "validationErrorItem"),
+                    ("Finding.RecordedDate.Required", "validationErrorItem"),
+                    ("Finding.RecordedDate.FutureDateNotAllowed", "validationErrorItem"),
+                    ("Finding.Scope.Required", "validationErrorItem"),
+                    ("Finding.Scope.Invalid", "validationErrorItem"),
+                    ("Finding.AffectedScope.InvalidTarget", "validationErrorItem"),
+                    ("Finding.AffectedZoneId.Invalid", "validationErrorItem"),
+                    ("Finding.AffectedRowId.Invalid", "validationErrorItem"),
+                    ("Finding.AffectedPlantId.Invalid", "validationErrorItem"),
+                    ("Finding.InspectionResultId.Invalid", "validationErrorItem"),
+                    ("Finding.Description.Required", "validationErrorItem"),
+                    ("Finding.Description.TooLong", "validationErrorItem"),
+                    ("Finding.Notes.TooLong", "validationErrorItem"),
+                    ("Finding.InvalidScope", "errorCode"),
+                    ("Finding.ObservationRequired", "errorCode"),
+                    ("Finding.CrossOrchardTarget", "errorCode")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode"),
+                    ("Zone.NotFound", "errorCode"),
+                    ("PlantingRow.NotFound", "errorCode"),
+                    ("Plant.NotFound", "errorCode"),
+                    ("Inspection.NotFound", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ]
+            }
+        },
+        ["Findings_GetPaged"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(FindingsController),
+            ActionMethodName = nameof(FindingsController.GetPagedAsync),
+            OperationId = "Findings_GetPaged",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Common.OrchardId.Invalid", "validationErrorItem"),
+                    ("Common.PageNumber.Invalid", "validationErrorItem"),
+                    ("Common.PageSize.Invalid", "validationErrorItem"),
+                    ("Common.PageNumber.OutOfRange", "validationErrorItem"),
+                    ("Finding.Status.Invalid", "validationErrorItem"),
+                    ("Finding.StatusFilter.Conflicting", "validationErrorItem"),
+                    ("Finding.Scope.Invalid", "validationErrorItem"),
+                    ("Finding.DateRange.Invalid", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode")
+                ]
+            }
+        },
+        ["Findings_GetById"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(FindingsController),
+            ActionMethodName = nameof(FindingsController.GetByIdAsync),
+            OperationId = "Findings_GetById",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Common.OrchardId.Invalid", "validationErrorItem"),
+                    ("Common.FindingId.Invalid", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode"),
+                    ("Finding.NotFound", "errorCode")
+                ]
+            }
+        },
+        ["Findings_AddObservation"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(FindingsController),
+            ActionMethodName = nameof(FindingsController.AddObservationAsync),
+            OperationId = "Findings_AddObservation",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Common.OrchardId.Invalid", "validationErrorItem"),
+                    ("Common.FindingId.Invalid", "validationErrorItem"),
+                    ("Finding.ObservationDate.Required", "validationErrorItem"),
+                    ("Finding.ObservationDate.FutureDateNotAllowed", "validationErrorItem"),
+                    ("Finding.Observation.Required", "validationErrorItem"),
+                    ("Finding.Observation.TooLong", "validationErrorItem"),
+                    ("Finding.RowVersion.Required", "validationErrorItem"),
+                    ("Finding.RowVersion.InvalidFormat", "validationErrorItem"),
+                    ("Finding.ObservationRequired", "errorCode")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode"),
+                    ("Finding.NotFound", "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    ("Finding.AlreadyResolved", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ]
+            }
+        },
+        ["Findings_Resolve"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(FindingsController),
+            ActionMethodName = nameof(FindingsController.ResolveAsync),
+            OperationId = "Findings_Resolve",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Common.OrchardId.Invalid", "validationErrorItem"),
+                    ("Common.FindingId.Invalid", "validationErrorItem"),
+                    ("Finding.ResolvedDate.Required", "validationErrorItem"),
+                    ("Finding.ResolvedDate.FutureDateNotAllowed", "validationErrorItem"),
+                    ("Finding.Observation.TooLong", "validationErrorItem"),
+                    ("Finding.RowVersion.Required", "validationErrorItem"),
+                    ("Finding.RowVersion.InvalidFormat", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode"),
+                    ("Finding.NotFound", "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    ("Finding.AlreadyResolved", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ]
+            }
+        },
+        ["Findings_CreateCorrectiveTask"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(FindingsController),
+            ActionMethodName = nameof(FindingsController.CreateCorrectiveTaskAsync),
+            OperationId = "Findings_CreateCorrectiveTask",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Common.OrchardId.Invalid", "validationErrorItem"),
+                    ("Common.FindingId.Invalid", "validationErrorItem"),
+                    ("CareTask.ExecutionDate.Required", "validationErrorItem"),
+                    ("CareTask.ExecutionDate.PastDateNotAllowed", "validationErrorItem"),
+                    ("CareTask.Treatment.Required", "validationErrorItem"),
+                    ("CareTask.Treatment.TooLong", "validationErrorItem"),
+                    ("CareTask.WorkInstructions.TooLong", "validationErrorItem"),
+                    ("CareTask.Notes.TooLong", "validationErrorItem"),
+                    ("CareTask.FindingRowVersion.Required", "validationErrorItem"),
+                    ("CareTask.FindingRowVersion.InvalidFormat", "validationErrorItem"),
+                    ("CareTask.PlannedResources.DuplicateItem", "validationErrorItem"),
+                    ("CareTask.PlannedResources.ElementRequired", "validationErrorItem"),
+                    ("CareTask.PlannedResources.ItemIdRequired", "validationErrorItem"),
+                    ("CareTask.PlannedResources.InvalidQuantity", "validationErrorItem"),
+                    ("CareTask.TreatmentRequired", "errorCode"),
+                    ("CareTask.CrossOrchardTarget", "errorCode"),
+                    ("CareTask.InvalidPlannedQuantity", "errorCode"),
+                    ("CareTask.InvalidResourceQuantity", "errorCode")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode"),
+                    ("Finding.NotFound", "errorCode"),
+                    ("InventoryItem.NotFound", "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    ("Finding.AlreadyResolved", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ]
+            }
+        },
+        ["Findings_UploadPhoto"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(FindingsController),
+            ActionMethodName = nameof(FindingsController.UploadPhotoAsync),
+            OperationId = "Findings_UploadPhoto",
+            HasRequestBody = true,
+            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (FindingValidationCodes.OrchardIdRequired, "validationErrorItem"),
+                    (FindingValidationCodes.FindingIdRequired, "validationErrorItem"),
+                    (FindingValidationCodes.PhotoFileRequired, "validationErrorItem"),
+                    (FindingErrors.TooManyPhotos.Code, "errorCode"),
+                    (CareTaskErrors.PhotoAttachment.InvalidAttachment.Code, "errorCode"),
+                    (CareTaskErrors.PhotoAttachment.InvalidBinaryFormat.Code, "errorCode"),
+                    (CareTaskErrors.PhotoAttachment.UnexpectedMultipartSection.Code, "errorCode"),
+                    (CareTaskErrors.PhotoAttachment.DimensionsExceeded.Code, "errorCode"),
+                    (CareTaskErrors.PhotoAttachment.AnimatedImagesNotAllowed.Code, "errorCode"),
+                    (CareTaskErrors.PhotoAttachment.InvalidImageEnvelope.Code, "errorCode"),
+                    (CareTaskErrors.PhotoAttachment.DecodeFailed.Code, "errorCode"),
+                    (CareTaskErrors.PhotoAttachment.DecodeTimeout.Code, "errorCode"),
+                    (CareTaskErrors.PhotoAttachment.StagingQuotaExceeded.Code, "errorCode")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    (MemberOrchardErrors.NotFoundCode, "errorCode"),
+                    (FindingErrors.NotFoundCode, "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    (FindingErrors.AlreadyResolved.Code, "errorCode"),
+                    (CareTaskErrors.PhotoAttachment.UploadInProgress.Code, "errorCode"),
+                    (CareTaskErrors.PhotoAttachment.LeaseFencedOut.Code, "errorCode")
+                ],
+                [410] =
+                [
+                    (CareTaskErrors.PhotoAttachment.LeaseExpired.Code, "errorCode")
+                ],
+                [413] =
+                [
+                    (ApiErrorCodes.InvalidInput, "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ],
+                [422] =
+                [
+                    (CareTaskErrors.PhotoAttachment.IdempotencyKeyPayloadMismatch.Code, "errorCode")
+                ],
+                [429] =
+                [
+                    (StorageErrors.DailyIngestionCeilingExceeded.Code, "errorCode")
+                ],
+                [500] =
+                [
+                    (StorageErrors.LockFailed.Code, "errorCode")
+                ],
+                [503] =
+                [
+                    (StorageErrors.IngressBusy.Code, "errorCode"),
+                    (StorageErrors.DecoderBusy.Code, "errorCode"),
+                    (StorageErrors.BlobUnavailable.Code, "errorCode"),
+                    (StorageErrors.CapacityUnknownOrExceeded.Code, "errorCode"),
+                    (StorageErrors.LockTimeout.Code, "errorCode"),
+                    (StorageErrors.LockCancelled.Code, "errorCode"),
+                    (StorageErrors.DatabaseUnavailable.Code, "errorCode"),
+                    (StorageErrors.CommitAmbiguous.Code, "errorCode")
+                ],
+                [507] =
+                [
+                    (StorageErrors.CapacityUnknownOrExceeded.Code, "errorCode")
+                ]
+            }
+        },
+        ["Findings_GetPhoto"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(FindingsController),
+            ActionMethodName = nameof(FindingsController.GetPhotoAsync),
+            OperationId = "Findings_GetPhoto",
+            HasRequestBody = false,
+            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (FindingValidationCodes.OrchardIdRequired, "validationErrorItem"),
+                    (FindingValidationCodes.FindingIdRequired, "validationErrorItem"),
+                    (FindingValidationCodes.PhotoIdRequired, "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    (MemberOrchardErrors.NotFoundCode, "errorCode"),
+                    (FindingErrors.NotFoundCode, "errorCode"),
+                    (FindingErrors.PhotoNotFoundCode, "errorCode")
+                ],
+                [503] =
+                [
+                    (StorageErrors.BlobUnavailable.Code, "errorCode")
+                ]
+            }
+        },
+        ["CareTasks_CreateOrReturnWorkerInvitation"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(CareTasksController),
+            ActionMethodName = nameof(CareTasksController.CreateOrReturnWorkerInvitationAsync),
+            OperationId = "CareTasks_CreateOrReturnWorkerInvitation",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (WorkerPortalValidationCodes.TaskIdRequired, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.TaskRowVersionRequired, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.TaskRowVersionInvalidFormat, "validationErrorItem"),
+                    (WorkerPortalApiErrorCodes.DuplicateField, "validationErrorItem"),
+                    (WorkerPortalApiErrorCodes.UnknownField, "validationErrorItem")
+                ],
+                [401] = [("Auth.Unauthorized", "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [(CareTaskErrors.NotFoundCode, "errorCode")],
+                [409] = [("Common.ConcurrencyConflict", "errorCode"), (CareTaskErrors.InvitationNotAllowed.Code, "errorCode")],
+                [413] = [("Common.InvalidInput", "errorCode")],
+                [415] = [("Common.UnsupportedMediaType", "errorCode")],
+                [503] =
+                [
+                    (WorkerPortalErrors.SecurityStateUnavailable.Code, "errorCode"),
+                    (WorkerPortalErrors.CoordinationUnavailable.Code, "errorCode"),
+                    (WorkerPortalErrors.CommitAmbiguous.Code, "errorCode")
+                ]
+            }
+        },
+        ["CareTasks_GetWorkerInvitation"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(CareTasksController),
+            ActionMethodName = nameof(CareTasksController.GetWorkerInvitationAsync),
+            OperationId = "CareTasks_GetWorkerInvitation",
+            HasRequestBody = false,
+            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (ApiErrorCodes.InvalidInputType, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.TaskIdRequired, "validationErrorItem"),
+                    (WorkerPortalApiErrorCodes.UnknownField, "validationErrorItem")
+                ],
+                [401] = [("Auth.Unauthorized", "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [(CareTaskErrors.NotFoundCode, "errorCode"), (WorkerPortalErrors.InvitationNotFound.Code, "errorCode")],
+                [503] = [(WorkerPortalErrors.SecurityStateUnavailable.Code, "errorCode")]
+            }
+        },
+        ["CareTasks_RevokeWorkerInvitation"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(CareTasksController),
+            ActionMethodName = nameof(CareTasksController.RevokeWorkerInvitationAsync),
+            OperationId = "CareTasks_RevokeWorkerInvitation",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (WorkerPortalValidationCodes.TaskIdRequired, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.TaskRowVersionRequired, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.TaskRowVersionInvalidFormat, "validationErrorItem"),
+                    (WorkerPortalApiErrorCodes.DuplicateField, "validationErrorItem"),
+                    (WorkerPortalApiErrorCodes.UnknownField, "validationErrorItem")
+                ],
+                [401] = [("Auth.Unauthorized", "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [(CareTaskErrors.NotFoundCode, "errorCode")],
+                [409] = [("Common.ConcurrencyConflict", "errorCode")],
+                [413] = [("Common.InvalidInput", "errorCode")],
+                [415] = [("Common.UnsupportedMediaType", "errorCode")],
+                [503] =
+                [
+                    (WorkerPortalErrors.CoordinationUnavailable.Code, "errorCode"),
+                    (WorkerPortalErrors.CommitAmbiguous.Code, "errorCode")
+                ]
+            }
+        },
+        ["CareTasks_GetWorkerRejoinRequests"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(CareTasksController),
+            ActionMethodName = nameof(CareTasksController.GetWorkerRejoinRequestsAsync),
+            OperationId = "CareTasks_GetWorkerRejoinRequests",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (WorkerPortalValidationCodes.TaskIdRequired, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.PageNumberOutOfRange, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.PageSizeOutOfRange, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.PageWindowExceeded, "validationErrorItem"),
+                    (WorkerPortalApiErrorCodes.UnknownField, "validationErrorItem")
+                ],
+                [401] = [("Auth.Unauthorized", "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [(CareTaskErrors.NotFoundCode, "errorCode")],
+                [429] = [("Common.TooManyRequests", "errorCode")],
+                [503] = [(WorkerPortalErrors.RateLimitUnavailable.Code, "errorCode")]
+            }
+        },
+        ["CareTasks_ApproveWorkerRejoinRequest"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(CareTasksController),
+            ActionMethodName = nameof(CareTasksController.ApproveWorkerRejoinRequestAsync),
+            OperationId = "CareTasks_ApproveWorkerRejoinRequest",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (WorkerPortalValidationCodes.TaskIdRequired, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.RequestIdRequired, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.RequestRowVersionRequired, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.RequestRowVersionInvalidFormat, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.TaskRowVersionRequired, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.TaskRowVersionInvalidFormat, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.SelectedWorkerIdRequired, "validationErrorItem"),
+                    (WorkerPortalApiErrorCodes.DuplicateField, "validationErrorItem"),
+                    (WorkerPortalApiErrorCodes.UnknownField, "validationErrorItem")
+                ],
+                [401] = [("Auth.Unauthorized", "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
+                [404] =
+                [
+                    (CareTaskErrors.NotFoundCode, "errorCode"),
+                    (WorkerPortalErrors.RequestNotFound.Code, "errorCode"),
+                    (WorkerErrors.NotFoundCode, "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    (CareTaskErrors.InvalidStatusTransition.Code, "errorCode"),
+                    (WorkerPortalErrors.RequestNotPending.Code, "errorCode"),
+                    (WorkerPortalErrors.RequestExpired.Code, "errorCode")
+                ],
+                [413] = [("Common.InvalidInput", "errorCode")],
+                [415] = [("Common.UnsupportedMediaType", "errorCode")],
+                [429] = [("Common.TooManyRequests", "errorCode")],
+                [503] =
+                [
+                    (WorkerPortalErrors.RateLimitUnavailable.Code, "errorCode"),
+                    (WorkerPortalErrors.CoordinationUnavailable.Code, "errorCode"),
+                    (WorkerPortalErrors.CommitAmbiguous.Code, "errorCode")
+                ]
+            }
+        },
+        ["CareTasks_DenyWorkerRejoinRequest"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(CareTasksController),
+            ActionMethodName = nameof(CareTasksController.DenyWorkerRejoinRequestAsync),
+            OperationId = "CareTasks_DenyWorkerRejoinRequest",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (WorkerPortalValidationCodes.TaskIdRequired, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.RequestIdRequired, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.RequestRowVersionRequired, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.RequestRowVersionInvalidFormat, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.TaskRowVersionRequired, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.TaskRowVersionInvalidFormat, "validationErrorItem"),
+                    (WorkerPortalApiErrorCodes.DuplicateField, "validationErrorItem"),
+                    (WorkerPortalApiErrorCodes.UnknownField, "validationErrorItem")
+                ],
+                [401] = [("Auth.Unauthorized", "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
+                [404] =
+                [
+                    (CareTaskErrors.NotFoundCode, "errorCode"),
+                    (WorkerPortalErrors.RequestNotFound.Code, "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    (CareTaskErrors.InvalidStatusTransition.Code, "errorCode"),
+                    (WorkerPortalErrors.RequestNotPending.Code, "errorCode"),
+                    (WorkerPortalErrors.RequestExpired.Code, "errorCode")
+                ],
+                [413] = [("Common.InvalidInput", "errorCode")],
+                [415] = [("Common.UnsupportedMediaType", "errorCode")],
+                [429] = [("Common.TooManyRequests", "errorCode")],
+                [503] =
+                [
+                    (WorkerPortalErrors.RateLimitUnavailable.Code, "errorCode"),
+                    (WorkerPortalErrors.CoordinationUnavailable.Code, "errorCode"),
+                    (WorkerPortalErrors.CommitAmbiguous.Code, "errorCode")
+                ]
+            }
+        },
+        ["CareTasks_ReserveWorkerRejoinAdmission"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(CareTasksController),
+            ActionMethodName = nameof(CareTasksController.ReserveWorkerRejoinAdmissionAsync),
+            OperationId = "CareTasks_ReserveWorkerRejoinAdmission",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (WorkerPortalValidationCodes.TaskIdRequired, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.AdmissionReceiptIdRequired, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.AdmissionReceiptIdTooLong, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.TaskRowVersionRequired, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.TaskRowVersionInvalidFormat, "validationErrorItem"),
+                    (WorkerPortalApiErrorCodes.DuplicateField, "validationErrorItem"),
+                    (WorkerPortalApiErrorCodes.UnknownField, "validationErrorItem")
+                ],
+                [401] = [("Auth.Unauthorized", "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [(CareTaskErrors.NotFoundCode, "errorCode")],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    (CareTaskErrors.InvalidStatusTransition.Code, "errorCode"),
+                    (WorkerPortalErrors.AdmissionReceiptUnavailable.Code, "errorCode"),
+                    (WorkerPortalErrors.AdmissionSeatBusy.Code, "errorCode")
+                ],
+                [413] = [("Common.InvalidInput", "errorCode")],
+                [415] = [("Common.UnsupportedMediaType", "errorCode")],
+                [429] = [("Common.TooManyRequests", "errorCode")],
+                [503] =
+                [
+                    (WorkerPortalErrors.RateLimitUnavailable.Code, "errorCode"),
+                    (WorkerPortalErrors.CoordinationUnavailable.Code, "errorCode"),
+                    (WorkerPortalErrors.CommitAmbiguous.Code, "errorCode")
+                ]
+            }
+        },
+        ["WorkerPortal_Bootstrap"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(WorkerPortalController),
+            ActionMethodName = nameof(WorkerPortalController.BootstrapAsync),
+            OperationId = "WorkerPortal_Bootstrap",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    (WorkerPortalApiErrorCodes.DuplicateField, "validationErrorItem"),
+                    (WorkerPortalApiErrorCodes.UnknownField, "validationErrorItem")
+                ],
+                [401] = [(WorkerPortalErrors.InvitationRejected.Code, "errorCode")],
+                [413] = [("Common.InvalidInput", "errorCode")],
+                [415] = [("Common.UnsupportedMediaType", "errorCode")],
+                [429] = [("Common.TooManyRequests", "errorCode")],
+                [503] =
+                [
+                    (WorkerPortalErrors.RateLimitUnavailable.Code, "errorCode"),
+                    (WorkerPortalErrors.CoordinationUnavailable.Code, "errorCode"),
+                    (WorkerPortalErrors.CommitAmbiguous.Code, "errorCode")
+                ]
+            }
+        },
+        ["WorkerPortal_JoinTask"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(WorkerPortalController),
+            ActionMethodName = nameof(WorkerPortalController.JoinTaskAsync),
+            OperationId = "WorkerPortal_JoinTask",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (WorkerPortalValidationCodes.TaskIdRequired, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.NameRequired, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.NameMaxLength, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.PhoneNumberRequired, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.PhoneNumberMaxLength, "validationErrorItem"),
+                    (WorkerPortalApiErrorCodes.DuplicateField, "validationErrorItem"),
+                    (WorkerPortalApiErrorCodes.UnknownField, "validationErrorItem")
+                ],
+                [401] = [("Auth.Unauthorized", "errorCode"), (WorkerPortalErrors.CredentialRejected.Code, "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [(CareTaskErrors.NotFoundCode, "errorCode")],
+                [409] =
+                [
+                    (WorkerPortalErrors.JoinIntentMismatch.Code, "errorCode"),
+                    (WorkerPortalErrors.AdmissionRequiresExplicitRejoin.Code, "errorCode")
+                ],
+                [413] = [("Common.InvalidInput", "errorCode")],
+                [415] = [("Common.UnsupportedMediaType", "errorCode")],
+                [429] = [("Common.TooManyRequests", "errorCode")],
+                [503] =
+                [
+                    (WorkerPortalErrors.RateLimitUnavailable.Code, "errorCode"),
+                    (WorkerPortalErrors.CoordinationUnavailable.Code, "errorCode"),
+                    (WorkerPortalErrors.CommitAmbiguous.Code, "errorCode")
+                ]
+            }
+        },
+        ["WorkerPortal_CreateRejoinRequest"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(WorkerPortalController),
+            ActionMethodName = nameof(WorkerPortalController.CreateRejoinRequestAsync),
+            OperationId = "WorkerPortal_CreateRejoinRequest",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (WorkerPortalValidationCodes.TaskIdRequired, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.NameRequired, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.NameMaxLength, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.PhoneNumberRequired, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.PhoneNumberMaxLength, "validationErrorItem"),
+                    (WorkerPortalApiErrorCodes.DuplicateField, "validationErrorItem"),
+                    (WorkerPortalApiErrorCodes.UnknownField, "validationErrorItem")
+                ],
+                [401] = [("Auth.Unauthorized", "errorCode"), (WorkerPortalErrors.CredentialRejected.Code, "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [(CareTaskErrors.NotFoundCode, "errorCode")],
+                [409] = [(WorkerPortalErrors.JoinIntentMismatch.Code, "errorCode")],
+                [413] = [("Common.InvalidInput", "errorCode")],
+                [415] = [("Common.UnsupportedMediaType", "errorCode")],
+                [429] = [("Common.TooManyRequests", "errorCode")],
+                [503] =
+                [
+                    (WorkerPortalErrors.RateLimitUnavailable.Code, "errorCode"),
+                    (WorkerPortalErrors.CoordinationUnavailable.Code, "errorCode"),
+                    (WorkerPortalErrors.CommitAmbiguous.Code, "errorCode")
+                ]
+            }
+        },
+        ["WorkerPortal_GetRejoinRequestStatus"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(WorkerPortalController),
+            ActionMethodName = nameof(WorkerPortalController.GetRejoinRequestStatusAsync),
+            OperationId = "WorkerPortal_GetRejoinRequestStatus",
+            HasRequestBody = false,
+            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (ApiErrorCodes.InvalidInputType, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.TaskIdRequired, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.RequestIdRequired, "validationErrorItem"),
+                    (WorkerPortalApiErrorCodes.UnknownField, "validationErrorItem")
+                ],
+                [401] = [("Auth.Unauthorized", "errorCode"), (WorkerPortalErrors.CredentialRejected.Code, "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [(CareTaskErrors.NotFoundCode, "errorCode"), (WorkerPortalErrors.RequestNotFound.Code, "errorCode")],
+                [429] = [("Common.TooManyRequests", "errorCode")],
+                [503] = [(WorkerPortalErrors.RateLimitUnavailable.Code, "errorCode")]
+            }
+        },
+        ["WorkerPortal_RedeemRejoinRequest"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(WorkerPortalController),
+            ActionMethodName = nameof(WorkerPortalController.RedeemRejoinRequestAsync),
+            OperationId = "WorkerPortal_RedeemRejoinRequest",
+            HasRequestBody = false,
+            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (ApiErrorCodes.InvalidInputType, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.TaskIdRequired, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.RequestIdRequired, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.BodyNotAllowed, "validationErrorItem"),
+                    (WorkerPortalApiErrorCodes.UnknownField, "validationErrorItem")
+                ],
+                [401] = [("Auth.Unauthorized", "errorCode"), (WorkerPortalErrors.CredentialRejected.Code, "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
+                [404] =
+                [
+                    (CareTaskErrors.NotFoundCode, "errorCode"),
+                    (WorkerPortalErrors.RequestNotFound.Code, "errorCode"),
+                    (WorkerErrors.NotFoundCode, "errorCode")
+                ],
+                [409] =
+                [
+                    (WorkerPortalErrors.RejoinNotReady.Code, "errorCode"),
+                    (WorkerPortalErrors.RejoinDenied.Code, "errorCode"),
+                    (WorkerPortalErrors.RequestExpired.Code, "errorCode")
+                ],
+                [429] = [("Common.TooManyRequests", "errorCode")],
+                [503] =
+                [
+                    (WorkerPortalErrors.RateLimitUnavailable.Code, "errorCode"),
+                    (WorkerPortalErrors.CoordinationUnavailable.Code, "errorCode"),
+                    (WorkerPortalErrors.CommitAmbiguous.Code, "errorCode")
+                ]
+            }
+        },
+        ["WorkerPortal_GetTaskDetail"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(WorkerPortalController),
+            ActionMethodName = nameof(WorkerPortalController.GetTaskDetailAsync),
+            OperationId = "WorkerPortal_GetTaskDetail",
+            HasRequestBody = false,
+            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (ApiErrorCodes.InvalidInputType, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.TaskIdRequired, "validationErrorItem"),
+                    (WorkerPortalApiErrorCodes.UnknownField, "validationErrorItem")
+                ],
+                [401] = [("Auth.Unauthorized", "errorCode"), (WorkerPortalErrors.CredentialRejected.Code, "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [(CareTaskErrors.NotFoundCode, "errorCode")],
+                [429] = [("Common.TooManyRequests", "errorCode")],
+                [503] =
+                [
+                    (WorkerPortalErrors.RateLimitUnavailable.Code, "errorCode"),
+                    (WorkerPortalErrors.CoordinationUnavailable.Code, "errorCode")
+                ]
+            }
+        },
+        ["WorkerPortal_GetProgressUpdates"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(WorkerPortalController),
+            ActionMethodName = nameof(WorkerPortalController.GetProgressUpdatesAsync),
+            OperationId = "WorkerPortal_GetProgressUpdates",
+            HasRequestBody = false,
+            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (ApiErrorCodes.InvalidInputType, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.TaskIdRequired, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.PageNumberOutOfRange, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.PageSizeOutOfRange, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.PageWindowExceeded, "validationErrorItem"),
+                    (WorkerPortalApiErrorCodes.UnknownField, "validationErrorItem")
+                ],
+                [401] = [("Auth.Unauthorized", "errorCode"), (WorkerPortalErrors.CredentialRejected.Code, "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [(CareTaskErrors.NotFoundCode, "errorCode")],
+                [429] = [("Common.TooManyRequests", "errorCode")],
+                [503] =
+                [
+                    (WorkerPortalErrors.RateLimitUnavailable.Code, "errorCode"),
+                    (WorkerPortalErrors.CoordinationUnavailable.Code, "errorCode")
+                ]
+            }
+        },
+        ["WorkerPortal_CreateProgressUpdate"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(WorkerPortalController),
+            ActionMethodName = nameof(WorkerPortalController.CreateProgressUpdateAsync),
+            OperationId = "WorkerPortal_CreateProgressUpdate",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (WorkerPortalValidationCodes.TaskIdRequired, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.NoteRequired, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.NoteMaxLength, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.IssueFlagRequired, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.IssueFlagInvalid, "validationErrorItem"),
+                    (CareTaskValidationCodes.RowVersionRequired, "validationErrorItem"),
+                    (CareTaskValidationCodes.RowVersionInvalidFormat, "validationErrorItem"),
+                    (WorkerPortalApiErrorCodes.DuplicateField, "validationErrorItem"),
+                    (WorkerPortalApiErrorCodes.UnknownField, "validationErrorItem")
+                ],
+                [401] = [("Auth.Unauthorized", "errorCode"), (WorkerPortalErrors.CredentialRejected.Code, "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [(CareTaskErrors.NotFoundCode, "errorCode")],
+                [409] = [("Common.ConcurrencyConflict", "errorCode"), (CareTaskErrors.InvalidStatusTransition.Code, "errorCode")],
+                [413] = [("Common.InvalidInput", "errorCode")],
+                [415] = [("Common.UnsupportedMediaType", "errorCode")],
+                [429] = [("Common.TooManyRequests", "errorCode")],
+                [503] =
+                [
+                    (WorkerPortalErrors.RateLimitUnavailable.Code, "errorCode"),
+                    (WorkerPortalErrors.CoordinationUnavailable.Code, "errorCode"),
+                    (WorkerPortalErrors.CommitAmbiguous.Code, "errorCode")
+                ]
+            }
+        },
+        ["WorkerPortal_GetResources"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(WorkerPortalController),
+            ActionMethodName = nameof(WorkerPortalController.GetResourcesAsync),
+            OperationId = "WorkerPortal_GetResources",
+            HasRequestBody = false,
+            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (ApiErrorCodes.InvalidInputType, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.TaskIdRequired, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.PageNumberOutOfRange, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.PageSizeOutOfRange, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.PageWindowExceeded, "validationErrorItem"),
+                    (WorkerPortalApiErrorCodes.UnknownField, "validationErrorItem")
+                ],
+                [401] = [("Auth.Unauthorized", "errorCode"), (WorkerPortalErrors.CredentialRejected.Code, "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [(CareTaskErrors.NotFoundCode, "errorCode")],
+                [429] = [("Common.TooManyRequests", "errorCode")],
+                [503] =
+                [
+                    (WorkerPortalErrors.RateLimitUnavailable.Code, "errorCode"),
+                    (WorkerPortalErrors.CoordinationUnavailable.Code, "errorCode")
+                ]
+            }
+        },
+        ["WorkerPortal_GetTargetPlants"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(WorkerPortalController),
+            ActionMethodName = nameof(WorkerPortalController.GetTargetPlantsAsync),
+            OperationId = "WorkerPortal_GetTargetPlants",
+            HasRequestBody = false,
+            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (ApiErrorCodes.InvalidInputType, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.TaskIdRequired, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.PageNumberOutOfRange, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.PageSizeOutOfRange, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.PageWindowExceeded, "validationErrorItem"),
+                    (WorkerPortalApiErrorCodes.UnknownField, "validationErrorItem")
+                ],
+                [401] = [("Auth.Unauthorized", "errorCode"), (WorkerPortalErrors.CredentialRejected.Code, "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [(CareTaskErrors.NotFoundCode, "errorCode")],
+                [429] = [("Common.TooManyRequests", "errorCode")],
+                [503] =
+                [
+                    (WorkerPortalErrors.RateLimitUnavailable.Code, "errorCode"),
+                    (WorkerPortalErrors.CoordinationUnavailable.Code, "errorCode")
+                ]
+            }
+        },
+        ["WorkerPortal_UploadPhoto"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(WorkerPortalController),
+            ActionMethodName = nameof(WorkerPortalController.UploadPhotoAsync),
+            OperationId = "WorkerPortal_UploadPhoto",
+            HasRequestBody = true,
+            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (WorkerPortalValidationCodes.TaskIdRequired, "validationErrorItem"),
+                    (CareTaskValidationCodes.FileSourceRequired, "validationErrorItem"),
+                    (WorkerPortalApiErrorCodes.UnknownField, "validationErrorItem"),
+                    (CareTaskErrors.PhotoAttachment.InvalidAttachment.Code, "errorCode"),
+                    (CareTaskErrors.PhotoAttachment.InvalidBinaryFormat.Code, "errorCode"),
+                    (CareTaskErrors.PhotoAttachment.UnexpectedMultipartSection.Code, "errorCode"),
+                    (CareTaskErrors.PhotoAttachment.DimensionsExceeded.Code, "errorCode"),
+                    (CareTaskErrors.PhotoAttachment.AnimatedImagesNotAllowed.Code, "errorCode"),
+                    (CareTaskErrors.PhotoAttachment.InvalidImageEnvelope.Code, "errorCode"),
+                    (CareTaskErrors.PhotoAttachment.DecodeFailed.Code, "errorCode"),
+                    (CareTaskErrors.PhotoAttachment.DecodeTimeout.Code, "errorCode"),
+                    (CareTaskErrors.PhotoAttachment.StagingQuotaExceeded.Code, "errorCode")
+                ],
+                [401] = [("Auth.Unauthorized", "errorCode"), (WorkerPortalErrors.CredentialRejected.Code, "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [(CareTaskErrors.NotFoundCode, "errorCode")],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    (CareTaskErrors.PhotoAttachment.UploadInProgress.Code, "errorCode"),
+                    (CareTaskErrors.PhotoAttachment.LeaseFencedOut.Code, "errorCode")
+                ],
+                [410] = [(CareTaskErrors.PhotoAttachment.LeaseExpired.Code, "errorCode")],
+                [413] = [(ApiErrorCodes.InvalidInput, "errorCode")],
+                [415] = [("Common.UnsupportedMediaType", "errorCode")],
+                [422] = [(CareTaskErrors.PhotoAttachment.IdempotencyKeyPayloadMismatch.Code, "errorCode")],
+                [429] = [("Common.TooManyRequests", "errorCode"), (StorageErrors.DailyIngestionCeilingExceeded.Code, "errorCode")],
+                [500] = [(StorageErrors.LockFailed.Code, "errorCode")],
+                [503] =
+                [
+                    (WorkerPortalErrors.RateLimitUnavailable.Code, "errorCode"),
+                    (WorkerPortalErrors.SecurityStateUnavailable.Code, "errorCode"),
+                    (WorkerPortalErrors.CoordinationUnavailable.Code, "errorCode"),
+                    (WorkerPortalErrors.CommitAmbiguous.Code, "errorCode"),
+                    (StorageErrors.IngressBusy.Code, "errorCode"),
+                    (StorageErrors.DecoderBusy.Code, "errorCode"),
+                    (StorageErrors.BlobUnavailable.Code, "errorCode"),
+                    (StorageErrors.CapacityUnknownOrExceeded.Code, "errorCode"),
+                    (StorageErrors.LockTimeout.Code, "errorCode"),
+                    (StorageErrors.LockCancelled.Code, "errorCode"),
+                    (StorageErrors.DatabaseUnavailable.Code, "errorCode"),
+                    (StorageErrors.CommitAmbiguous.Code, "errorCode")
+                ],
+                [507] = [(StorageErrors.CapacityUnknownOrExceeded.Code, "errorCode")]
+            }
+        },
+        ["WorkerPortal_GetPhoto"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(WorkerPortalController),
+            ActionMethodName = nameof(WorkerPortalController.GetPhotoAsync),
+            OperationId = "WorkerPortal_GetPhoto",
+            HasRequestBody = false,
+            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (ApiErrorCodes.InvalidInputType, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.TaskIdRequired, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.PhotoIdRequired, "validationErrorItem"),
+                    (WorkerPortalApiErrorCodes.UnknownField, "validationErrorItem")
+                ],
+                [401] = [("Auth.Unauthorized", "errorCode"), (WorkerPortalErrors.CredentialRejected.Code, "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [(CareTaskErrors.NotFoundCode, "errorCode")],
+                [429] = [("Common.TooManyRequests", "errorCode")],
+                [503] =
+                [
+                    (StorageErrors.BlobUnavailable.Code, "errorCode"),
+                    (WorkerPortalErrors.SecurityStateUnavailable.Code, "errorCode"),
+                    (WorkerPortalErrors.CoordinationUnavailable.Code, "errorCode"),
+                    (WorkerPortalErrors.RateLimitUnavailable.Code, "errorCode"),
+                    (WorkerPortalErrors.ProjectionUnavailable.Code, "errorCode")
+                ]
+            }
+        },
+        ["WorkerPortal_CompleteTask"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(WorkerPortalController),
+            ActionMethodName = nameof(WorkerPortalController.CompleteTaskAsync),
+            OperationId = "WorkerPortal_CompleteTask",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (WorkerPortalValidationCodes.TaskIdRequired, "validationErrorItem"),
+                    (CareTaskValidationCodes.PhotoAttachmentIdsRequired, "validationErrorItem"),
+                    (CareTaskValidationCodes.PhotoAttachmentIdsExceedsLimit, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.PhotoAttachmentIdsInvalidItem, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.PhotoAttachmentIdsDuplicate, "validationErrorItem"),
+                    (CareTaskValidationCodes.CompletionNotesMaxLength, "validationErrorItem"),
+                    (CareTaskValidationCodes.RowVersionRequired, "validationErrorItem"),
+                    (CareTaskValidationCodes.RowVersionInvalidFormat, "validationErrorItem"),
+                    (WorkerPortalApiErrorCodes.DuplicateField, "validationErrorItem"),
+                    (WorkerPortalApiErrorCodes.UnknownField, "validationErrorItem"),
+                    (CareTaskErrors.CompletionReportRequired.Code, "errorCode"),
+                    (CareTaskErrors.PhotoAttachment.InvalidAttachment.Code, "errorCode"),
+                    (CareTaskErrors.PhotoAttachment.ReusedHistoricPhoto.Code, "errorCode")
+                ],
+                [401] = [("Auth.Unauthorized", "errorCode"), (WorkerPortalErrors.CredentialRejected.Code, "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [(CareTaskErrors.NotFoundCode, "errorCode")],
+                [409] = [("Common.ConcurrencyConflict", "errorCode"), (CareTaskErrors.InvalidStatusTransition.Code, "errorCode")],
+                [413] = [("Common.InvalidInput", "errorCode")],
+                [415] = [("Common.UnsupportedMediaType", "errorCode")],
+                [429] = [("Common.TooManyRequests", "errorCode")],
+                [503] =
+                [
+                    (WorkerPortalErrors.RateLimitUnavailable.Code, "errorCode"),
+                    (WorkerPortalErrors.SecurityStateUnavailable.Code, "errorCode"),
+                    (WorkerPortalErrors.CoordinationUnavailable.Code, "errorCode"),
+                    (WorkerPortalErrors.CommitAmbiguous.Code, "errorCode"),
+                    (WorkerPortalErrors.ProjectionUnavailable.Code, "errorCode"),
+                    (StorageErrors.BlobUnavailable.Code, "errorCode")
+                ]
+            }
+        },
+        ["WorkerPortal_GetCompletionHistory"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(WorkerPortalController),
+            ActionMethodName = nameof(WorkerPortalController.GetCompletionHistoryAsync),
+            OperationId = "WorkerPortal_GetCompletionHistory",
+            HasRequestBody = false,
+            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (ApiErrorCodes.InvalidInputType, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.TaskIdRequired, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.PageNumberOutOfRange, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.PageSizeOutOfRange, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.HistoryRowVersionRequired, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.HistoryRowVersionInvalidFormat, "validationErrorItem"),
+                    (WorkerPortalApiErrorCodes.UnknownField, "validationErrorItem")
+                ],
+                [401] = [("Auth.Unauthorized", "errorCode"), (WorkerPortalErrors.CredentialRejected.Code, "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [(CareTaskErrors.NotFoundCode, "errorCode")],
+                [409] = [("Common.ConcurrencyConflict", "errorCode")],
+                [429] = [("Common.TooManyRequests", "errorCode")],
+                [503] =
+                [
+                    (WorkerPortalErrors.RateLimitUnavailable.Code, "errorCode"),
+                    (WorkerPortalErrors.CoordinationUnavailable.Code, "errorCode"),
+                    (WorkerPortalErrors.ProjectionUnavailable.Code, "errorCode")
+                ]
+            }
+        },
+        ["WorkerPortal_GetCurrentCompletion"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(WorkerPortalController),
+            ActionMethodName = nameof(WorkerPortalController.GetCurrentCompletionAsync),
+            OperationId = "WorkerPortal_GetCurrentCompletion",
+            HasRequestBody = false,
+            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (ApiErrorCodes.InvalidInputType, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.TaskIdRequired, "validationErrorItem"),
+                    (WorkerPortalApiErrorCodes.UnknownField, "validationErrorItem")
+                ],
+                [401] = [("Auth.Unauthorized", "errorCode"), (WorkerPortalErrors.CredentialRejected.Code, "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [(CareTaskErrors.NotFoundCode, "errorCode")],
+                [429] = [("Common.TooManyRequests", "errorCode")],
+                [503] =
+                [
+                    (WorkerPortalErrors.RateLimitUnavailable.Code, "errorCode"),
+                    (WorkerPortalErrors.CoordinationUnavailable.Code, "errorCode"),
+                    (WorkerPortalErrors.ProjectionUnavailable.Code, "errorCode")
+                ]
+            }
+        },
+        ["WorkerPortal_GetCurrentCompletionPhotos"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(WorkerPortalController),
+            ActionMethodName = nameof(WorkerPortalController.GetCurrentCompletionPhotosAsync),
+            OperationId = "WorkerPortal_GetCurrentCompletionPhotos",
+            HasRequestBody = false,
+            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (ApiErrorCodes.InvalidInputType, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.TaskIdRequired, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.HistoryRowVersionRequired, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.HistoryRowVersionInvalidFormat, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.PageNumberOutOfRange, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.PageSizeOutOfRange, "validationErrorItem"),
+                    (WorkerPortalApiErrorCodes.UnknownField, "validationErrorItem")
+                ],
+                [401] = [("Auth.Unauthorized", "errorCode"), (WorkerPortalErrors.CredentialRejected.Code, "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [(CareTaskErrors.NotFoundCode, "errorCode"), (WorkerPortalErrors.CompletionRecordNotFound.Code, "errorCode")],
+                [409] = [("Common.ConcurrencyConflict", "errorCode")],
+                [429] = [("Common.TooManyRequests", "errorCode")],
+                [503] =
+                [
+                    (WorkerPortalErrors.RateLimitUnavailable.Code, "errorCode"),
+                    (WorkerPortalErrors.CoordinationUnavailable.Code, "errorCode"),
+                    (WorkerPortalErrors.ProjectionUnavailable.Code, "errorCode")
+                ]
+            }
+        },
+        ["WorkerPortal_GetCurrentCompletionTextChunks"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(WorkerPortalController),
+            ActionMethodName = nameof(WorkerPortalController.GetCurrentCompletionTextChunksAsync),
+            OperationId = "WorkerPortal_GetCurrentCompletionTextChunks",
+            HasRequestBody = false,
+            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (ApiErrorCodes.InvalidInputType, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.TaskIdRequired, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.CompletionTextFieldInvalid, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.HistoryRowVersionRequired, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.HistoryRowVersionInvalidFormat, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.PageNumberOutOfRange, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.PageSizeOutOfRange, "validationErrorItem"),
+                    (WorkerPortalApiErrorCodes.UnknownField, "validationErrorItem")
+                ],
+                [401] = [("Auth.Unauthorized", "errorCode"), (WorkerPortalErrors.CredentialRejected.Code, "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [(CareTaskErrors.NotFoundCode, "errorCode"), (WorkerPortalErrors.CompletionRecordNotFound.Code, "errorCode")],
+                [409] = [("Common.ConcurrencyConflict", "errorCode")],
+                [429] = [("Common.TooManyRequests", "errorCode")],
+                [503] =
+                [
+                    (WorkerPortalErrors.RateLimitUnavailable.Code, "errorCode"),
+                    (WorkerPortalErrors.CoordinationUnavailable.Code, "errorCode"),
+                    (WorkerPortalErrors.ProjectionUnavailable.Code, "errorCode")
+                ]
+            }
+        },
+        ["WorkerPortal_GetHistoryCompletionPhotos"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(WorkerPortalController),
+            ActionMethodName = nameof(WorkerPortalController.GetHistoryCompletionPhotosAsync),
+            OperationId = "WorkerPortal_GetHistoryCompletionPhotos",
+            HasRequestBody = false,
+            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (ApiErrorCodes.InvalidInputType, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.TaskIdRequired, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.HistoryOrdinalInvalid, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.HistoryRowVersionRequired, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.HistoryRowVersionInvalidFormat, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.PageNumberOutOfRange, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.PageSizeOutOfRange, "validationErrorItem"),
+                    (WorkerPortalApiErrorCodes.UnknownField, "validationErrorItem")
+                ],
+                [401] = [("Auth.Unauthorized", "errorCode"), (WorkerPortalErrors.CredentialRejected.Code, "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [(CareTaskErrors.NotFoundCode, "errorCode"), (WorkerPortalErrors.CompletionRecordNotFound.Code, "errorCode")],
+                [409] = [("Common.ConcurrencyConflict", "errorCode")],
+                [429] = [("Common.TooManyRequests", "errorCode")],
+                [503] =
+                [
+                    (WorkerPortalErrors.RateLimitUnavailable.Code, "errorCode"),
+                    (WorkerPortalErrors.CoordinationUnavailable.Code, "errorCode"),
+                    (WorkerPortalErrors.ProjectionUnavailable.Code, "errorCode")
+                ]
+            }
+        },
+        ["WorkerPortal_GetHistoryCompletionTextChunks"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(WorkerPortalController),
+            ActionMethodName = nameof(WorkerPortalController.GetHistoryCompletionTextChunksAsync),
+            OperationId = "WorkerPortal_GetHistoryCompletionTextChunks",
+            HasRequestBody = false,
+            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.Validation", "validationErrorItem"),
+                    (ApiErrorCodes.InvalidInputType, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.TaskIdRequired, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.HistoryOrdinalInvalid, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.CompletionTextFieldInvalid, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.HistoryRowVersionRequired, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.HistoryRowVersionInvalidFormat, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.PageNumberOutOfRange, "validationErrorItem"),
+                    (WorkerPortalValidationCodes.PageSizeOutOfRange, "validationErrorItem"),
+                    (WorkerPortalApiErrorCodes.UnknownField, "validationErrorItem")
+                ],
+                [401] = [("Auth.Unauthorized", "errorCode"), (WorkerPortalErrors.CredentialRejected.Code, "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [(CareTaskErrors.NotFoundCode, "errorCode"), (WorkerPortalErrors.CompletionRecordNotFound.Code, "errorCode")],
+                [409] = [("Common.ConcurrencyConflict", "errorCode")],
+                [429] = [("Common.TooManyRequests", "errorCode")],
+                [503] =
+                [
+                    (WorkerPortalErrors.RateLimitUnavailable.Code, "errorCode"),
+                    (WorkerPortalErrors.CoordinationUnavailable.Code, "errorCode"),
+                    (WorkerPortalErrors.ProjectionUnavailable.Code, "errorCode")
+                ]
+            }
+        },
     };
 
     [Test]
@@ -5926,7 +8049,7 @@ public class OpenApiErrorMappingIntegrityTests
     {
         var registry = OpenApiErrorMappingRegistry.Instance;
 
-        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(140), "The reviewed oracle must contain exactly 140 operations.");
+        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(190), "The reviewed oracle must contain exactly 190 operations.");
         Assert.That(registry.Mappings, Has.Count.EqualTo(_authoritativeExpectedErrorMatrix.Count),
             "Registry operation count must match the reviewed oracle.");
 
@@ -5990,7 +8113,7 @@ public class OpenApiErrorMappingIntegrityTests
             .Where(x => x.Value.HasRequestBody)
             .ToList();
 
-        Assert.That(bodyOps, Has.Count.EqualTo(71), "Exactly 71 operations must have a request body.");
+        Assert.That(bodyOps, Has.Count.EqualTo(95), "Exactly 95 operations must have a request body.");
 
         foreach (var (opId, spec) in bodyOps)
         {
@@ -6001,6 +8124,157 @@ public class OpenApiErrorMappingIntegrityTests
             Assert.That(spec.StatusErrors.ContainsKey(415), Is.True,
                 $"Body operation '{opId}' must declare status 415 in authoritative oracle.");
         }
+    }
+
+    private static string? ResolveOpenApiJsonPath([CallerFilePath] string sourceFilePath = "")
+    {
+        var candidateRoots = new List<string?>
+        {
+            TestContext.CurrentContext.TestDirectory,
+            Path.GetDirectoryName(sourceFilePath)
+        };
+
+        foreach (var startRoot in candidateRoots)
+        {
+            if (string.IsNullOrWhiteSpace(startRoot))
+            {
+                continue;
+            }
+
+            var dir = new DirectoryInfo(startRoot);
+            while (dir is not null)
+            {
+                var candidate = Path.Combine(dir.FullName, "src", "Api", "openapi.json");
+                if (File.Exists(candidate))
+                {
+                    return candidate;
+                }
+
+                dir = dir.Parent;
+            }
+        }
+
+        return null;
+    }
+
+    [Test]
+    public void OpenApiDocument_ShouldContainUc049PathsAndSchemas()
+    {
+        var openApiPath = ResolveOpenApiJsonPath();
+
+        Assert.That(openApiPath, Is.Not.Null, "Could not locate src/Api/openapi.json from TestDirectory or CallerFilePath.");
+
+        var bytes = File.ReadAllBytes(openApiPath!);
+        var hasUtf8Bom = bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF;
+        var hasCr = Array.IndexOf(bytes, (byte)'\r') >= 0;
+
+        using var doc = JsonDocument.Parse(bytes);
+        var root = doc.RootElement;
+        var paths = root.GetProperty("paths");
+        var operationCount = paths.EnumerateObject()
+            .SelectMany(p => p.Value.EnumerateObject())
+            .Count(op => op.Name is "get" or "post" or "put" or "patch" or "delete");
+
+        var hasOverviewPath = paths.TryGetProperty("/api/crop-seasons/{id}/care-plan", out var overviewPath);
+        var hasAdjustmentsPath = paths.TryGetProperty("/api/crop-seasons/{id}/care-plan/adjustments", out var adjustmentsPath);
+
+        var hasStartPath = paths.TryGetProperty("/api/care-tasks/{id}/start", out var startPath);
+        var hasCompletePath = paths.TryGetProperty("/api/care-tasks/{id}/complete", out var completePath);
+        var hasReworkPath = paths.TryGetProperty("/api/care-tasks/{id}/rework", out var reworkPath);
+        var hasVerifyPath = paths.TryGetProperty("/api/care-tasks/{id}/verify", out var verifyPath);
+        var hasPhotosPath = paths.TryGetProperty("/api/care-tasks/{id}/photos", out var photosPath);
+        var hasPhotoByIdPath = paths.TryGetProperty("/api/care-tasks/{id}/photos/{photoId}", out var photoByIdPath);
+
+        var schemas = root.GetProperty("components").GetProperty("schemas");
+        string[] expectedSchemas =
+        [
+            "AdjustCarePlanRequestDto",
+            "AdjustCarePlanResponseDto",
+            "SeasonalCarePlanDetailDto",
+            "SeasonalCarePlanActiveStageDto",
+            "SeasonalCarePlanExpectedCareItemDto",
+            "PagedAdjustmentsDto",
+            "CarePlanAdjustmentDto",
+            "StartCareTaskRequestDto",
+            "CompleteCareTaskRequestDto",
+            "RequestCareTaskReworkRequestDto",
+            "VerifyCareTaskRequestDto",
+            "ResourceVerificationItemDto",
+            "CareTaskActionResponseDto",
+            "AttachmentDto"
+        ];
+        string[] expectedRequiredFields =
+        [
+            "careActionId",
+            "adjustedRule",
+            "reason",
+            "effectiveDate",
+            "rowVersion"
+        ];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(hasUtf8Bom, Is.False, "openapi.json must not contain a UTF-8 BOM.");
+            Assert.That(hasCr, Is.False, "openapi.json must use LF line endings (no CR bytes).");
+            Assert.That(operationCount, Is.EqualTo(190), "openapi.json must declare exactly 190 operations.");
+
+            Assert.That(hasOverviewPath, Is.True);
+            Assert.That(overviewPath.TryGetProperty("get", out var getOverviewOp), Is.True);
+            Assert.That(getOverviewOp.GetProperty("operationId").GetString(), Is.EqualTo("CropSeasons_GetSeasonalCarePlan"));
+
+            Assert.That(hasAdjustmentsPath, Is.True);
+            Assert.That(adjustmentsPath.TryGetProperty("post", out var postAdjustmentOp), Is.True);
+            Assert.That(postAdjustmentOp.GetProperty("operationId").GetString(), Is.EqualTo("CropSeasons_AdjustCarePlan"));
+            Assert.That(adjustmentsPath.TryGetProperty("get", out var getAdjustmentsOp), Is.True);
+            Assert.That(getAdjustmentsOp.GetProperty("operationId").GetString(), Is.EqualTo("CropSeasons_GetCarePlanAdjustments"));
+
+            Assert.That(hasStartPath, Is.True);
+            Assert.That(startPath.TryGetProperty("post", out var postStartOp), Is.True);
+            Assert.That(postStartOp.GetProperty("operationId").GetString(), Is.EqualTo("CareTasks_Start"));
+
+            Assert.That(hasCompletePath, Is.True);
+            Assert.That(completePath.TryGetProperty("post", out var postCompleteOp), Is.True);
+            Assert.That(postCompleteOp.GetProperty("operationId").GetString(), Is.EqualTo("CareTasks_Complete"));
+
+            Assert.That(hasReworkPath, Is.True);
+            Assert.That(reworkPath.TryGetProperty("post", out var postReworkOp), Is.True);
+            Assert.That(postReworkOp.GetProperty("operationId").GetString(), Is.EqualTo("CareTasks_Rework"));
+
+            Assert.That(hasVerifyPath, Is.True);
+            Assert.That(verifyPath.TryGetProperty("post", out var postVerifyOp), Is.True);
+            Assert.That(postVerifyOp.GetProperty("operationId").GetString(), Is.EqualTo("CareTasks_Verify"));
+
+            Assert.That(hasPhotosPath, Is.True);
+            Assert.That(photosPath.TryGetProperty("post", out var postUploadPhotoOp), Is.True);
+            Assert.That(postUploadPhotoOp.GetProperty("operationId").GetString(), Is.EqualTo("CareTasks_UploadPhoto"));
+            Assert.That(postUploadPhotoOp.TryGetProperty("requestBody", out var uploadReqBody), Is.True);
+            Assert.That(uploadReqBody.GetProperty("content").TryGetProperty("multipart/form-data", out _), Is.True);
+            Assert.That(postUploadPhotoOp.TryGetProperty("parameters", out var uploadParams), Is.True);
+            Assert.That(uploadParams.EnumerateArray().Any(p =>
+                string.Equals(p.GetProperty("name").GetString(), "Idempotency-Key", StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(p.GetProperty("in").GetString(), "header", StringComparison.OrdinalIgnoreCase)), Is.True);
+
+            Assert.That(hasPhotoByIdPath, Is.True);
+            Assert.That(photoByIdPath.TryGetProperty("get", out var getPhotoOp), Is.True);
+            Assert.That(getPhotoOp.GetProperty("operationId").GetString(), Is.EqualTo("CareTasks_GetPhoto"));
+            var getPhoto200Content = getPhotoOp.GetProperty("responses").GetProperty("200").GetProperty("content");
+            Assert.That(getPhoto200Content.TryGetProperty("image/jpeg", out _), Is.True);
+            Assert.That(getPhoto200Content.TryGetProperty("image/png", out _), Is.True);
+            Assert.That(getPhoto200Content.TryGetProperty("image/webp", out _), Is.True);
+
+            foreach (var schemaName in expectedSchemas)
+            {
+                Assert.That(schemas.TryGetProperty(schemaName, out _), Is.True,
+                    $"openapi.json components.schemas must contain '{schemaName}'.");
+            }
+
+            var requestSchema = schemas.GetProperty("AdjustCarePlanRequestDto");
+            var actualRequired = requestSchema.GetProperty("required")
+                .EnumerateArray()
+                .Select(e => e.GetString()!)
+                .ToArray();
+            Assert.That(actualRequired, Is.EquivalentTo(expectedRequiredFields));
+        });
     }
 
     [Test]

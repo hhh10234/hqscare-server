@@ -1,4 +1,5 @@
 using HQSCare.Api.Controllers;
+using HQSCare.Api.Errors;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.Plants.Commands.RegisterPlants;
 using HQSCare.Domain.Common;
@@ -25,6 +26,7 @@ public sealed partial class OpenApiErrorMappingRegistry
     private void RegisterAll()
     {
         RegisterInputCoordination();
+        RegisterWorkerPortal();
         ForAction<MemberOrchardsController>(
             nameof(MemberOrchardsController.GetPagedAsync),
             expectedOperationId: "MemberOrchards_GetPaged",
@@ -1975,6 +1977,42 @@ public sealed partial class OpenApiErrorMappingRegistry
                     "The orchard zone dataset exceeds the maximum limit allowed for a complete map read.");
             });
 
+        // 14c. Orchards_GetSpatialSummary (UC-044)
+        ForAction<OrchardsController>(
+            nameof(OrchardsController.GetSpatialSummaryAsync),
+            expectedOperationId: "Orchards_GetSpatialSummary",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-query");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    OrchardValidationCodes.FruitTypeTooLong);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    MemberOrchardErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The member orchard was not found or does not belong to the authenticated owner.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    ZoneErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The zone was not found or does not belong to the orchard.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    VarietyErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The requested variety was not found.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    FruitTypeErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The requested fruit type was not found.");
+            });
+
         // 15. Orchards_GetZone
         ForAction<OrchardsController>(
             nameof(OrchardsController.GetZoneAsync),
@@ -2713,6 +2751,161 @@ public sealed partial class OpenApiErrorMappingRegistry
                     "Seasonal care plan has already been applied to this crop season.");
             });
 
+        // CropSeasons_ReviewStage (UC-050)
+        ForAction<CropSeasonsController>(
+            nameof(CropSeasonsController.ReviewStageAsync),
+            expectedOperationId: "CropSeasons_ReviewStage",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    CropSeasonValidationCodes.IdRequired,
+                    CropSeasonValidationCodes.StageIdRequired,
+                    CropSeasonValidationCodes.ReviewDateRequired,
+                    CropSeasonValidationCodes.ObservationsRequired,
+                    CropSeasonValidationCodes.ObservationsTooLong,
+                    CropSeasonValidationCodes.DecisionRequired,
+                    CropSeasonValidationCodes.DecisionInvalid,
+                    CropSeasonValidationCodes.ReasonRequired,
+                    CropSeasonValidationCodes.ReasonTooLong,
+                    CropSeasonValidationCodes.NextReviewDateRequired,
+                    CropSeasonValidationCodes.NextReviewDateInvalid,
+                    CropSeasonValidationCodes.RowVersionRequired,
+                    CropSeasonValidationCodes.RowVersionInvalidFormat);
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ErrorCode,
+                    CropSeasonErrors.SeasonNotActive.Code,
+                    CropSeasonErrors.InvalidStageTransition.Code,
+                    CropSeasonErrors.InvalidDates.Code,
+                    CropSeasonErrors.UnfinishedTasksRemain.Code,
+                    CropSeasonErrors.BaselineLifecycleRequired.Code,
+                    CropSeasonErrors.BaselineLifecycleMismatch.Code,
+                    CropSeasonErrors.LifecycleStageNotFound.Code,
+                    CropSeasonErrors.SeasonalStageNotFound.Code,
+                    CropSeasonErrors.InvalidCareActionInOneTimeDates.Code,
+                    CropSeasonErrors.OneTimeExpectedDateRequired.Code);
+                mapping.AddOperationErrors(
+                    StatusCodes.Status404NotFound,
+                    ErrorPayloadLocation.ErrorCode,
+                    CropSeasonErrors.NotFoundCode,
+                    CropSeasonErrors.StageNotFound.Code);
+            });
+
+        // CropSeasons_AdjustCarePlan (UC-049)
+        ForAction<CropSeasonsController>(
+            nameof(CropSeasonsController.AdjustCarePlanAsync),
+            expectedOperationId: "CropSeasons_AdjustCarePlan",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    CropSeasonValidationCodes.IdRequired,
+                    AdjustCarePlanValidationCodes.CareActionIdRequired,
+                    AdjustCarePlanValidationCodes.AdjustedRuleRequired,
+                    AdjustCarePlanValidationCodes.AdjustedRuleTooLong,
+                    AdjustCarePlanValidationCodes.ReasonRequired,
+                    AdjustCarePlanValidationCodes.ReasonTooLong,
+                    AdjustCarePlanValidationCodes.EffectiveDateRequired,
+                    AdjustCarePlanValidationCodes.NewCycleIntervalDaysPositive,
+                    AdjustCarePlanValidationCodes.NewOneTimeDateInvalidValue,
+                    AdjustCarePlanValidationCodes.AdjustmentPayloadMutuallyExclusive,
+                    CropSeasonValidationCodes.RowVersionRequired,
+                    CropSeasonValidationCodes.RowVersionInvalidFormat);
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ErrorCode,
+                    CropSeasonErrors.SeasonNotActive.Code,
+                    CropSeasonErrors.LifecycleStageNotFound.Code,
+                    CropSeasonErrors.InvalidDates.Code,
+                    CropSeasonErrors.AdjustmentReasonRequired.Code,
+                    CropSeasonErrors.InvalidAdjustmentPayload.Code,
+                    CropSeasonErrors.TargetStageMismatch.Code,
+                    CropSeasonErrors.OneTimeDateNotAllowedForRecurring.Code,
+                    CropSeasonErrors.InvalidCycleIntervalDays.Code,
+                    CropSeasonErrors.CycleIntervalNotAllowedForOneTime.Code,
+                    CropSeasonErrors.AdjustmentAlreadyExistsForDate.Code,
+                    CropSeasonErrors.AppliedTimestampRequired.Code);
+                mapping.AddOperationErrors(
+                    StatusCodes.Status404NotFound,
+                    ErrorPayloadLocation.ErrorCode,
+                    CropSeasonErrors.NotFoundCode,
+                    CropSeasonErrors.NoCarePlanCode,
+                    CropSeasonErrors.StageNotFound.Code,
+                    CropSeasonErrors.CareActionNotFound.Code,
+                    VarietyLifecycleErrors.NotFoundCode);
+                mapping.AddOperationErrors(
+                    StatusCodes.Status409Conflict,
+                    ErrorPayloadLocation.ErrorCode,
+                    CropSeasonErrors.BackdatedAdjustmentConflict.Code,
+                    CropSeasonErrors.AdjustmentChainBlocked.Code,
+                    CropSeasonErrors.AdjustmentBacklogPending.Code,
+                    CropSeasonErrors.AdjustmentOrderViolation.Code,
+                    CropSeasonErrors.InvalidAdjustmentStatusTransition.Code);
+            });
+
+        // CropSeasons_GetSeasonalCarePlan (UC-049)
+        ForAction<CropSeasonsController>(
+            nameof(CropSeasonsController.GetSeasonalCarePlanAsync),
+            expectedOperationId: "CropSeasons_GetSeasonalCarePlan",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    CropSeasonValidationCodes.IdRequired);
+                mapping.AddOperationErrors(
+                    StatusCodes.Status404NotFound,
+                    ErrorPayloadLocation.ErrorCode,
+                    CropSeasonErrors.NotFoundCode,
+                    CropSeasonErrors.NoCarePlanCode);
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    CropSeasonErrors.CarePlanReadLimitExceeded.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Care plan overview exceeded the bounded read limit of 200 expected cares.");
+            });
+
+        // CropSeasons_GetCarePlanAdjustments (UC-049)
+        ForAction<CropSeasonsController>(
+            nameof(CropSeasonsController.GetCarePlanAdjustmentsAsync),
+            expectedOperationId: "CropSeasons_GetCarePlanAdjustments",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-query");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    CropSeasonValidationCodes.IdRequired,
+                    AdjustCarePlanValidationCodes.LimitOutOfRange,
+                    AdjustCarePlanValidationCodes.CursorInvalidFormat);
+                mapping.AddOperationErrors(
+                    StatusCodes.Status404NotFound,
+                    ErrorPayloadLocation.ErrorCode,
+                    CropSeasonErrors.NotFoundCode,
+                    CropSeasonErrors.NoCarePlanCode);
+            });
+
         // CropSeasons_GetById
         ForAction<CropSeasonsController>(
             nameof(CropSeasonsController.GetByIdAsync),
@@ -2753,6 +2946,77 @@ public sealed partial class OpenApiErrorMappingRegistry
                     MemberOrchardErrors.NotFoundCode,
                     ErrorPayloadLocation.ErrorCode,
                     "The requested member orchard was not found or does not belong to the current user.");
+            });
+
+        // Orchards_GetCareSchedule (UC-051)
+        ForAction<OrchardsController>(
+            nameof(OrchardsController.GetCareScheduleAsync),
+            expectedOperationId: "Orchards_GetCareSchedule",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-query");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    CommonValidationCodes.OrchardIdInvalid,
+                    CommonValidationCodes.CropSeasonIdInvalid,
+                    CommonValidationCodes.ZoneIdInvalid,
+                    CommonValidationCodes.StageIdInvalid,
+                    CommonValidationCodes.PageNumberInvalid,
+                    CommonValidationCodes.PageSizeInvalid,
+                    CommonValidationCodes.PageNumberOutOfRange,
+                    CareScheduleValidationCodes.DateRangeInvalid,
+                    CareScheduleValidationCodes.CareTypeInvalid,
+                    CareScheduleValidationCodes.StatusInvalid,
+                    CareScheduleValidationCodes.OperationalStateInvalid);
+                mapping.AddOperationErrors(
+                    StatusCodes.Status404NotFound,
+                    ErrorPayloadLocation.ErrorCode,
+                    MemberOrchardErrors.NotFoundCode,
+                    CropSeasonErrors.NotFoundCode);
+                mapping.AddOperationError(
+                    StatusCodes.Status503ServiceUnavailable,
+                    CareScheduleErrors.ConsistentReadUnavailable.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Consistent read snapshot isolation is unavailable.");
+            });
+
+        // CropSeasons_GetCareSchedule (UC-051 convenience)
+        ForAction<CropSeasonsController>(
+            nameof(CropSeasonsController.GetCareScheduleAsync),
+            expectedOperationId: "CropSeasons_GetCareSchedule",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-query");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    CommonValidationCodes.CropSeasonIdInvalid,
+                    CommonValidationCodes.ZoneIdInvalid,
+                    CommonValidationCodes.StageIdInvalid,
+                    CommonValidationCodes.PageNumberInvalid,
+                    CommonValidationCodes.PageSizeInvalid,
+                    CommonValidationCodes.PageNumberOutOfRange,
+                    CareScheduleValidationCodes.DateRangeInvalid,
+                    CareScheduleValidationCodes.CareTypeInvalid,
+                    CareScheduleValidationCodes.StatusInvalid,
+                    CareScheduleValidationCodes.OperationalStateInvalid);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    CropSeasonErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The requested crop season was not found or does not belong to the authenticated owner.");
+                mapping.AddOperationError(
+                    StatusCodes.Status503ServiceUnavailable,
+                    CareScheduleErrors.ConsistentReadUnavailable.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Consistent read snapshot isolation is unavailable.");
             });
         // 22. PlantingRows_GetRows
         ForAction<PlantingRowsController>(
@@ -3259,7 +3523,8 @@ public sealed partial class OpenApiErrorMappingRegistry
                     OrchardMapValidationCodes.SearchTermRequired,
                     CommonValidationCodes.SearchTermTooLong,
                     OrchardMapValidationCodes.LifecycleStatusesInvalidValue,
-                    OrchardMapValidationCodes.ObjectTypesInvalidValue);
+                    OrchardMapValidationCodes.ObjectTypesInvalidValue,
+                    OrchardMapValidationCodes.FruitTypeTooLong);
                 mapping.AddOperationError(
                     StatusCodes.Status404NotFound,
                     MemberOrchardErrors.NotFoundForOwner.Code,
@@ -3861,6 +4126,670 @@ public sealed partial class OpenApiErrorMappingRegistry
                     CareTaskErrors.InvalidStatusTransition.Code,
                     ErrorPayloadLocation.ErrorCode,
                     "The requested care task status transition is not valid from the current status.");
+            });
+
+        // CareTasks_GetPhoto (UC-057/058)
+        ForAction<CareTasksController>(
+            nameof(CareTasksController.GetPhotoAsync),
+            expectedOperationId: "CareTasks_GetPhoto",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    CareTaskValidationCodes.TaskIdRequired,
+                    CareTaskValidationCodes.PhotoIdRequired);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    CareTaskErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The care task or completion photo was not found or does not belong to the authenticated owner's orchard.");
+                mapping.AddOperationError(
+                    StatusCodes.Status503ServiceUnavailable,
+                    StorageErrors.BlobUnavailable.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Physical blob storage encountered an I/O fault or temporary outage while opening the photo stream.");
+            });
+
+        // CareTasks_Start (UC-057)
+        ForAction<CareTasksController>(
+            nameof(CareTasksController.StartAsync),
+            expectedOperationId: "CareTasks_Start",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    CareTaskValidationCodes.IdRequired,
+                    CareTaskValidationCodes.RowVersionRequired,
+                    CareTaskValidationCodes.RowVersionInvalidFormat);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    CareTaskErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The care task was not found or does not belong to the authenticated owner's orchard.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    CareTaskErrors.InvalidStatusTransition.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The care task cannot transition to InProgress from its current status.");
+            });
+
+        // CareTasks_UploadPhoto (UC-057/058)
+        ForAction<CareTasksController>(
+            nameof(CareTasksController.UploadPhotoAsync),
+            expectedOperationId: "CareTasks_UploadPhoto",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    CareTaskValidationCodes.TaskIdRequired,
+                    CareTaskValidationCodes.FileSourceRequired);
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ErrorCode,
+                    CareTaskErrors.PhotoAttachment.InvalidAttachment.Code,
+                    CareTaskErrors.PhotoAttachment.InvalidBinaryFormat.Code,
+                    CareTaskErrors.PhotoAttachment.UnexpectedMultipartSection.Code,
+                    CareTaskErrors.PhotoAttachment.DimensionsExceeded.Code,
+                    CareTaskErrors.PhotoAttachment.AnimatedImagesNotAllowed.Code,
+                    CareTaskErrors.PhotoAttachment.InvalidImageEnvelope.Code,
+                    CareTaskErrors.PhotoAttachment.DecodeFailed.Code,
+                    CareTaskErrors.PhotoAttachment.DecodeTimeout.Code,
+                    CareTaskErrors.PhotoAttachment.StagingQuotaExceeded.Code);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    CareTaskErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The care task was not found or does not belong to the authenticated owner's orchard.");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status409Conflict,
+                    ErrorPayloadLocation.ErrorCode,
+                    CareTaskErrors.PhotoAttachment.UploadInProgress.Code,
+                    CareTaskErrors.PhotoAttachment.LeaseFencedOut.Code);
+                mapping.AddOperationError(
+                    StatusCodes.Status410Gone,
+                    CareTaskErrors.PhotoAttachment.LeaseExpired.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The upload reservation lease or idempotency window has expired.");
+                mapping.AddOperationError(
+                    StatusCodes.Status413PayloadTooLarge,
+                    ApiErrorCodes.InvalidInput,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The multipart upload request exceeds the 12 MiB maximum allowed envelope size.");
+                mapping.AddOperationError(
+                    StatusCodes.Status422UnprocessableEntity,
+                    CareTaskErrors.PhotoAttachment.IdempotencyKeyPayloadMismatch.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The replayed idempotency key payload SHA-256 hash does not match the committed upload.");
+                mapping.AddOperationError(
+                    StatusCodes.Status429TooManyRequests,
+                    StorageErrors.DailyIngestionCeilingExceeded.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Admitting the upload would exceed the 2 GiB UTC daily storage ingestion ceiling.");
+                mapping.AddOperationError(
+                    StatusCodes.Status500InternalServerError,
+                    StorageErrors.LockFailed.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Acquiring a distributed storage accounting lock failed unexpectedly.");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status503ServiceUnavailable,
+                    ErrorPayloadLocation.ErrorCode,
+                    StorageErrors.IngressBusy.Code,
+                    StorageErrors.DecoderBusy.Code,
+                    StorageErrors.BlobUnavailable.Code,
+                    StorageErrors.CapacityUnknownOrExceeded.Code,
+                    StorageErrors.LockTimeout.Code,
+                    StorageErrors.LockCancelled.Code,
+                    StorageErrors.DatabaseUnavailable.Code,
+                    StorageErrors.CommitAmbiguous.Code);
+                mapping.AddOperationError(
+                    StatusCodes.Status507InsufficientStorage,
+                    StorageErrors.CapacityUnknownOrExceeded.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Logical storage volume capacity ceiling has been exceeded.");
+            });
+
+        // CareTasks_Complete (UC-057)
+        ForAction<CareTasksController>(
+            nameof(CareTasksController.CompleteAsync),
+            expectedOperationId: "CareTasks_Complete",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    CareTaskValidationCodes.IdRequired,
+                    CareTaskValidationCodes.PhotoAttachmentIdsRequired,
+                    CareTaskValidationCodes.PhotoAttachmentIdsExceedsLimit,
+                    CareTaskValidationCodes.CompletionNotesMaxLength,
+                    CareTaskValidationCodes.RowVersionRequired,
+                    CareTaskValidationCodes.RowVersionInvalidFormat);
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ErrorCode,
+                    CareTaskErrors.CompletionReportRequired.Code,
+                    CareTaskErrors.PhotoAttachment.InvalidAttachment.Code,
+                    CareTaskErrors.PhotoAttachment.ReusedHistoricPhoto.Code);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    CareTaskErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The care task was not found or does not belong to the authenticated owner's orchard.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    CareTaskErrors.InvalidStatusTransition.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The care task cannot report completion from its current status.");
+                mapping.AddOperationError(
+                    StatusCodes.Status503ServiceUnavailable,
+                    StorageErrors.BlobUnavailable.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Physical blob storage is temporarily unavailable while verifying photo existence.");
+            });
+
+        // CareTasks_Rework (UC-058)
+        ForAction<CareTasksController>(
+            nameof(CareTasksController.ReworkAsync),
+            expectedOperationId: "CareTasks_Rework",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    CareTaskValidationCodes.IdRequired,
+                    CareTaskValidationCodes.ReworkReasonRequired,
+                    CareTaskValidationCodes.ReworkReasonMaxLength,
+                    CareTaskValidationCodes.RowVersionRequired,
+                    CareTaskValidationCodes.RowVersionInvalidFormat);
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest,
+                    CareTaskErrors.ReworkReasonRequired.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "A rework reason is required when requesting care task rework.");
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    CareTaskErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The care task was not found or does not belong to the authenticated owner's orchard.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    CareTaskErrors.InvalidStatusTransition.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The care task cannot be sent for rework from its current status.");
+            });
+
+        // CareTasks_Verify (UC-058)
+        ForAction<CareTasksController>(
+            nameof(CareTasksController.VerifyAsync),
+            expectedOperationId: "CareTasks_Verify",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    CareTaskValidationCodes.IdRequired,
+                    CareTaskValidationCodes.RowVersionRequired,
+                    CareTaskValidationCodes.RowVersionInvalidFormat,
+                    CareTaskValidationCodes.ResourceVerificationsItemInvalid,
+                    CareTaskValidationCodes.TotalLaborCostInvalid,
+                    CareTaskValidationCodes.ActualVerifiedDateFutureDate);
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ErrorCode,
+                    CareTaskErrors.InvalidResourceQuantity.Code,
+                    CareTaskErrors.CrossOrchardTarget.Code,
+                    CareTaskErrors.DuplicateAssignment.Code,
+                    CareTaskErrors.ToolQuantityMismatch.Code,
+                    InventoryItemErrors.InsufficientSourcePool.Code);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    CareTaskErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The care task was not found or does not belong to the authenticated owner's orchard.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    CareTaskErrors.InvalidStatusTransition.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The care task cannot be verified from its current status.");
+            });
+
+        // Inspections_Create (UC-063)
+        ForAction<InspectionsController>(
+            nameof(InspectionsController.CreateAsync),
+            expectedOperationId: "Inspections_Create",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    CommonValidationCodes.OrchardIdInvalid,
+                    InspectionValidationCodes.DateRequired,
+                    InspectionValidationCodes.ScopeRequired,
+                    InspectionValidationCodes.ScopeInvalid,
+                    InspectionValidationCodes.ResultRequired,
+                    InspectionValidationCodes.ResultInvalid,
+                    InspectionValidationCodes.TargetScopeInvalidTarget,
+                    InspectionValidationCodes.TargetZoneIdInvalid,
+                    InspectionValidationCodes.TargetRowIdInvalid,
+                    InspectionValidationCodes.TargetPlantIdInvalid,
+                    InspectionValidationCodes.PlannedCareActionIdInvalid,
+                    InspectionValidationCodes.NotesTooLong);
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest,
+                    InspectionResultErrors.FutureDateNotAllowed.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Inspection date cannot be in the future relative to the current date in Vietnam timezone.");
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest,
+                    InspectionResultErrors.InvalidScope.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Inspection scope and target identifier are invalid or inconsistent.");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status404NotFound, ErrorPayloadLocation.ErrorCode,
+                    MemberOrchardErrors.NotFoundCode,
+                    ZoneErrors.NotFoundCode,
+                    PlantingRowErrors.NotFoundCode,
+                    PlantErrors.NotFoundCode,
+                    CareActionErrors.NotFoundCode);
+            });
+
+        // Inspections_GetPaged (UC-063)
+        ForAction<InspectionsController>(
+            nameof(InspectionsController.GetPagedAsync),
+            expectedOperationId: "Inspections_GetPaged",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-query");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    CommonValidationCodes.OrchardIdInvalid,
+                    CommonValidationCodes.PageNumberInvalid,
+                    CommonValidationCodes.PageSizeInvalid,
+                    CommonValidationCodes.PageNumberOutOfRange,
+                    InspectionValidationCodes.ScopeInvalid,
+                    InspectionValidationCodes.ResultInvalid,
+                    InspectionValidationCodes.DateRangeInvalid);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    MemberOrchardErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The member orchard was not found or does not belong to the authenticated owner.");
+            });
+
+        // Inspections_GetById (UC-063)
+        ForAction<InspectionsController>(
+            nameof(InspectionsController.GetByIdAsync),
+            expectedOperationId: "Inspections_GetById",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-query");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    CommonValidationCodes.OrchardIdInvalid,
+                    CommonValidationCodes.InspectionIdInvalid);
+                mapping.AddOperationErrors(
+                    StatusCodes.Status404NotFound, ErrorPayloadLocation.ErrorCode,
+                    MemberOrchardErrors.NotFoundCode,
+                    InspectionResultErrors.NotFoundCode);
+            });
+
+        // Findings_Create (UC-064)
+        ForAction<FindingsController>(
+            nameof(FindingsController.CreateAsync),
+            expectedOperationId: "Findings_Create",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    CommonValidationCodes.OrchardIdInvalid,
+                    FindingValidationCodes.RecordedDateRequired,
+                    FindingValidationCodes.RecordedDateFutureDateNotAllowed,
+                    FindingValidationCodes.ScopeRequired,
+                    FindingValidationCodes.ScopeInvalid,
+                    FindingValidationCodes.AffectedScopeInvalidTarget,
+                    FindingValidationCodes.AffectedZoneIdInvalid,
+                    FindingValidationCodes.AffectedRowIdInvalid,
+                    FindingValidationCodes.AffectedPlantIdInvalid,
+                    FindingValidationCodes.InspectionResultIdInvalid,
+                    FindingValidationCodes.DescriptionRequired,
+                    FindingValidationCodes.DescriptionTooLong,
+                    FindingValidationCodes.NotesTooLong);
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ErrorCode,
+                    FindingErrors.InvalidScope.Code,
+                    FindingErrors.ObservationRequired.Code,
+                    FindingErrors.CrossOrchardTarget.Code);
+                mapping.AddOperationErrors(
+                    StatusCodes.Status404NotFound, ErrorPayloadLocation.ErrorCode,
+                    MemberOrchardErrors.NotFoundCode,
+                    ZoneErrors.NotFoundCode,
+                    PlantingRowErrors.NotFoundCode,
+                    PlantErrors.NotFoundCode,
+                    InspectionResultErrors.NotFoundCode);
+            });
+
+        // Findings_GetPaged (UC-064)
+        ForAction<FindingsController>(
+            nameof(FindingsController.GetPagedAsync),
+            expectedOperationId: "Findings_GetPaged",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-query");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    CommonValidationCodes.OrchardIdInvalid,
+                    CommonValidationCodes.PageNumberInvalid,
+                    CommonValidationCodes.PageSizeInvalid,
+                    CommonValidationCodes.PageNumberOutOfRange,
+                    FindingValidationCodes.StatusInvalid,
+                    FindingValidationCodes.StatusFilterConflicting,
+                    FindingValidationCodes.ScopeInvalid,
+                    FindingValidationCodes.DateRangeInvalid);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    MemberOrchardErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The member orchard was not found or does not belong to the authenticated owner.");
+            });
+
+        // Findings_GetById (UC-064)
+        ForAction<FindingsController>(
+            nameof(FindingsController.GetByIdAsync),
+            expectedOperationId: "Findings_GetById",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-query");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    CommonValidationCodes.OrchardIdInvalid,
+                    CommonValidationCodes.FindingIdInvalid);
+                mapping.AddOperationErrors(
+                    StatusCodes.Status404NotFound, ErrorPayloadLocation.ErrorCode,
+                    MemberOrchardErrors.NotFoundCode,
+                    FindingErrors.NotFoundCode);
+            });
+
+        // Findings_AddObservation (UC-065)
+        ForAction<FindingsController>(
+            nameof(FindingsController.AddObservationAsync),
+            expectedOperationId: "Findings_AddObservation",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    CommonValidationCodes.OrchardIdInvalid,
+                    CommonValidationCodes.FindingIdInvalid,
+                    FindingValidationCodes.ObservationDateRequired,
+                    FindingValidationCodes.ObservationDateFutureDateNotAllowed,
+                    FindingValidationCodes.ObservationRequired,
+                    FindingValidationCodes.ObservationTooLong,
+                    FindingValidationCodes.RowVersionRequired,
+                    FindingValidationCodes.RowVersionInvalidFormat);
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest,
+                    FindingErrors.ObservationRequired.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Observation text is required.");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status404NotFound, ErrorPayloadLocation.ErrorCode,
+                    MemberOrchardErrors.NotFoundCode,
+                    FindingErrors.NotFoundCode);
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    FindingErrors.AlreadyResolved.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The abnormal finding is already resolved and cannot be modified.");
+            });
+
+        // Findings_Resolve (UC-065)
+        ForAction<FindingsController>(
+            nameof(FindingsController.ResolveAsync),
+            expectedOperationId: "Findings_Resolve",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    CommonValidationCodes.OrchardIdInvalid,
+                    CommonValidationCodes.FindingIdInvalid,
+                    FindingValidationCodes.ResolvedDateRequired,
+                    FindingValidationCodes.ResolvedDateFutureDateNotAllowed,
+                    FindingValidationCodes.ObservationTooLong,
+                    FindingValidationCodes.RowVersionRequired,
+                    FindingValidationCodes.RowVersionInvalidFormat);
+                mapping.AddOperationErrors(
+                    StatusCodes.Status404NotFound, ErrorPayloadLocation.ErrorCode,
+                    MemberOrchardErrors.NotFoundCode,
+                    FindingErrors.NotFoundCode);
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    FindingErrors.AlreadyResolved.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The abnormal finding is already resolved and cannot be modified.");
+            });
+
+        // Findings_CreateCorrectiveTask (UC-066)
+        ForAction<FindingsController>(
+            nameof(FindingsController.CreateCorrectiveTaskAsync),
+            expectedOperationId: "Findings_CreateCorrectiveTask",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    CommonValidationCodes.OrchardIdInvalid,
+                    CommonValidationCodes.FindingIdInvalid,
+                    CareTaskValidationCodes.ExecutionDateRequired,
+                    CareTaskValidationCodes.ExecutionDatePastDateNotAllowed,
+                    CareTaskValidationCodes.TreatmentRequired,
+                    CareTaskValidationCodes.TreatmentTooLong,
+                    CareTaskValidationCodes.WorkInstructionsTooLong,
+                    CareTaskValidationCodes.NotesTooLong,
+                    CareTaskValidationCodes.FindingRowVersionRequired,
+                    CareTaskValidationCodes.FindingRowVersionInvalidFormat,
+                    CareTaskValidationCodes.PlannedResourcesDuplicateItem,
+                    CareTaskValidationCodes.PlannedResourcesElementRequired,
+                    CareTaskValidationCodes.PlannedResourcesItemIdRequired,
+                    CareTaskValidationCodes.PlannedResourcesInvalidQuantity);
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ErrorCode,
+                    CareTaskErrors.TreatmentRequired.Code,
+                    CareTaskErrors.CrossOrchardTarget.Code,
+                    CareTaskErrors.InvalidPlannedQuantity.Code,
+                    CareTaskErrors.InvalidResourceQuantity.Code);
+                mapping.AddOperationErrors(
+                    StatusCodes.Status404NotFound, ErrorPayloadLocation.ErrorCode,
+                    MemberOrchardErrors.NotFoundCode,
+                    FindingErrors.NotFoundCode,
+                    InventoryItemErrors.NotFoundCode);
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    FindingErrors.AlreadyResolved.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The abnormal finding is already resolved and cannot create a corrective care task.");
+            });
+
+        // Findings_UploadPhoto (UC-064 / Issue #68)
+        ForAction<FindingsController>(
+            nameof(FindingsController.UploadPhotoAsync),
+            expectedOperationId: "Findings_UploadPhoto",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    FindingValidationCodes.OrchardIdRequired,
+                    FindingValidationCodes.FindingIdRequired,
+                    FindingValidationCodes.PhotoFileRequired);
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ErrorCode,
+                    FindingErrors.TooManyPhotos.Code,
+                    CareTaskErrors.PhotoAttachment.InvalidAttachment.Code,
+                    CareTaskErrors.PhotoAttachment.InvalidBinaryFormat.Code,
+                    CareTaskErrors.PhotoAttachment.UnexpectedMultipartSection.Code,
+                    CareTaskErrors.PhotoAttachment.DimensionsExceeded.Code,
+                    CareTaskErrors.PhotoAttachment.AnimatedImagesNotAllowed.Code,
+                    CareTaskErrors.PhotoAttachment.InvalidImageEnvelope.Code,
+                    CareTaskErrors.PhotoAttachment.DecodeFailed.Code,
+                    CareTaskErrors.PhotoAttachment.DecodeTimeout.Code,
+                    CareTaskErrors.PhotoAttachment.StagingQuotaExceeded.Code);
+                mapping.AddOperationErrors(
+                    StatusCodes.Status404NotFound,
+                    ErrorPayloadLocation.ErrorCode,
+                    MemberOrchardErrors.NotFoundCode,
+                    FindingErrors.NotFoundCode);
+                mapping.AddOperationErrors(
+                    StatusCodes.Status409Conflict,
+                    ErrorPayloadLocation.ErrorCode,
+                    FindingErrors.AlreadyResolved.Code,
+                    CareTaskErrors.PhotoAttachment.UploadInProgress.Code,
+                    CareTaskErrors.PhotoAttachment.LeaseFencedOut.Code);
+                mapping.AddOperationError(
+                    StatusCodes.Status410Gone,
+                    CareTaskErrors.PhotoAttachment.LeaseExpired.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The upload reservation lease or idempotency window has expired.");
+                mapping.AddOperationError(
+                    StatusCodes.Status413PayloadTooLarge,
+                    ApiErrorCodes.InvalidInput,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The multipart upload request exceeds the 12 MiB maximum allowed envelope size.");
+                mapping.AddOperationError(
+                    StatusCodes.Status422UnprocessableEntity,
+                    CareTaskErrors.PhotoAttachment.IdempotencyKeyPayloadMismatch.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The replayed idempotency key payload SHA-256 hash does not match the committed upload.");
+                mapping.AddOperationError(
+                    StatusCodes.Status429TooManyRequests,
+                    StorageErrors.DailyIngestionCeilingExceeded.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Admitting the upload would exceed the 2 GiB UTC daily storage ingestion ceiling.");
+                mapping.AddOperationError(
+                    StatusCodes.Status500InternalServerError,
+                    StorageErrors.LockFailed.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Acquiring a distributed storage accounting lock failed unexpectedly.");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status503ServiceUnavailable,
+                    ErrorPayloadLocation.ErrorCode,
+                    StorageErrors.IngressBusy.Code,
+                    StorageErrors.DecoderBusy.Code,
+                    StorageErrors.BlobUnavailable.Code,
+                    StorageErrors.CapacityUnknownOrExceeded.Code,
+                    StorageErrors.LockTimeout.Code,
+                    StorageErrors.LockCancelled.Code,
+                    StorageErrors.DatabaseUnavailable.Code,
+                    StorageErrors.CommitAmbiguous.Code);
+                mapping.AddOperationError(
+                    StatusCodes.Status507InsufficientStorage,
+                    StorageErrors.CapacityUnknownOrExceeded.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Logical storage volume capacity ceiling has been exceeded.");
+            });
+
+        // Findings_GetPhoto (UC-064 / Issue #68)
+        ForAction<FindingsController>(
+            nameof(FindingsController.GetPhotoAsync),
+            expectedOperationId: "Findings_GetPhoto",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    FindingValidationCodes.OrchardIdRequired,
+                    FindingValidationCodes.FindingIdRequired,
+                    FindingValidationCodes.PhotoIdRequired);
+                mapping.AddOperationErrors(
+                    StatusCodes.Status404NotFound,
+                    ErrorPayloadLocation.ErrorCode,
+                    MemberOrchardErrors.NotFoundCode,
+                    FindingErrors.NotFoundCode,
+                    FindingErrors.PhotoNotFoundCode);
+                mapping.AddOperationError(
+                    StatusCodes.Status503ServiceUnavailable,
+                    StorageErrors.BlobUnavailable.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Physical blob storage encountered an I/O fault or temporary outage while opening the finding photo stream.");
             });
     }
 

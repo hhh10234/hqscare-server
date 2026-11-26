@@ -1,11 +1,17 @@
+using Azure.Identity;
+using Azure.ResourceManager;
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Features.CareSchedule;
 using HQSCare.Application.Features.CareTasks;
 using HQSCare.Application.Features.CropSeasons;
 using HQSCare.Application.Features.Dashboards.Common;
 using HQSCare.Application.Features.Dashboards.CooperativeCoordination;
 using HQSCare.Application.Features.Dashboards.OrchardOperational;
+using HQSCare.Application.Features.Findings;
 using HQSCare.Application.Features.FruitTypes;
+using HQSCare.Application.Features.InputCoordination;
 using HQSCare.Application.Features.InputProducts;
+using HQSCare.Application.Features.Inspections;
 using HQSCare.Application.Features.InventoryItems;
 using HQSCare.Application.Features.MaterialConsumption;
 using HQSCare.Application.Features.MemberOrchards;
@@ -23,6 +29,8 @@ using HQSCare.Application.Features.Varieties;
 using HQSCare.Application.Features.VarietyLifecycles;
 using HQSCare.Domain.Repositories;
 using HQSCare.Infrastructure.Authentication;
+using HQSCare.Infrastructure.BackgroundJobs;
+using HQSCare.Infrastructure.Options;
 using HQSCare.Infrastructure.Persistence;
 using HQSCare.Infrastructure.Persistence.Interceptors;
 using HQSCare.Infrastructure.Persistence.Repositories;
@@ -36,7 +44,6 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using StackExchange.Redis;
-using HQSCare.Application.Features.InputCoordination;
 
 namespace HQSCare.Infrastructure;
 
@@ -76,6 +83,9 @@ public static class DependencyInjection
             .AddInterceptors(auditableInterceptor, domainEventsInterceptor, softDeleteGuardInterceptor, sp.GetRequiredService<InputCoordinationAuditInterceptor>())
             .AddInterceptors(extraInterceptors);
         });
+
+        services.AddScoped<IDbContextFactory<ApplicationDbContext>>(sp =>
+            new ScopedApplicationDbContextFactory(sp.GetRequiredService<DbContextOptions<ApplicationDbContext>>()));
 
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<ISecurityOperationStore, SecurityOperationStore>();
@@ -129,6 +139,7 @@ public static class DependencyInjection
         services.AddScoped<IOrchardQueries, OrchardQueries>();
         services.AddScoped<ISpatialTransactionManager, SpatialTransactionManager>();
         services.AddScoped<IPublicationTransactionManager, PublicationTransactionManager>();
+        services.AddScoped<IStageLockTransactionManager, StageLockTransactionManager>();
         services.AddScoped<IOperationalExpenseRepository, OperationalExpenseRepository>();
         services.AddScoped<IOperationalExpenseQueries, OperationalExpenseQueries>();
         services.AddScoped<IOperationalCostSummaryQueries, OperationalCostSummaryQueries>();
@@ -137,12 +148,19 @@ public static class DependencyInjection
         services.AddScoped<IVarietyLifecycleQueries, VarietyLifecycleQueries>();
         services.AddScoped<ICropSeasonRepository, CropSeasonRepository>();
         services.AddScoped<ICropSeasonQueries, CropSeasonQueries>();
+        services.AddScoped<IAdjustCarePlanContextLoader, AdjustCarePlanContextLoader>();
+        services.AddScoped<ISeasonalCarePlanQueries, SeasonalCarePlanQueries>();
         services.AddScoped<IPasswordResetRepository, PasswordResetRepository>();
         services.AddScoped<IWorkerRepository, WorkerRepository>();
         services.AddScoped<ICareTaskRepository, CareTaskRepository>();
         services.AddScoped<ICareTaskQueries, CareTaskQueries>();
+        services.AddScoped<ICareScheduleQueries, CareScheduleQueries>();
+        services.AddScoped<IAttachmentRepository, AttachmentRepository>();
         services.AddScoped<IInspectionResultRepository, InspectionResultRepository>();
         services.AddScoped<IFindingRepository, FindingRepository>();
+        services.AddScoped<ICareActionRepository, CareActionRepository>();
+        services.AddScoped<IInspectionQueries, InspectionQueries>();
+        services.AddScoped<IFindingQueries, FindingQueries>();
         services.AddScoped<IHarvestGradeRepository, HarvestGradeRepository>();
         services.AddScoped<IHarvestRecordRepository, HarvestRecordRepository>();
         services.AddScoped<IRevenueTransactionRepository, RevenueTransactionRepository>();
@@ -221,9 +239,157 @@ public static class DependencyInjection
         services.AddScoped<IPasswordResetCodeService, RedisPasswordResetCodeService>();
         services.AddScoped<IRecoveryEmailChangeService, RedisRecoveryEmailChangeService>();
         services.AddScoped<IPasswordChangeGateService, RedisPasswordChangeGateService>();
+
+        services.AddDataProtection();
+        HQSCare.Infrastructure.Authentication.WorkerPortalAuthenticationExtensions.AddWorkerPortalAuthentication(services, configuration);
+
+        services.AddScoped<HQSCare.Domain.Repositories.IWorkerSecurityRepository, HQSCare.Infrastructure.Persistence.Repositories.WorkerSecurityRepository>();
+        services.AddScoped<HQSCare.Application.Features.WorkerPortal.IWorkerPortalQueries, HQSCare.Infrastructure.Persistence.Repositories.WorkerPortalQueries>();
+        services.AddScoped<HQSCare.Infrastructure.Persistence.Repositories.WorkerPortalTaskAndProjectionQueries>();
+        services.AddScoped<HQSCare.Application.Features.WorkerPortal.Projection.IWorkerPortalTaskQueries>(
+            sp => sp.GetRequiredService<HQSCare.Infrastructure.Persistence.Repositories.WorkerPortalTaskAndProjectionQueries>());
+        services.AddScoped<HQSCare.Application.Features.WorkerPortal.Projection.IWorkerCompletionProjectionQueries>(
+            sp => sp.GetRequiredService<HQSCare.Infrastructure.Persistence.Repositories.WorkerPortalTaskAndProjectionQueries>());
+        services.AddScoped<HQSCare.Application.Common.Interfaces.IWorkerPortalDeferredEffectsBuffer, HQSCare.Infrastructure.Persistence.Services.WorkerPortalDeferredEffectsBuffer>();
+        services.AddScoped<HQSCare.Infrastructure.Persistence.Services.WorkerCompletionProjectionCoordinators>();
+        services.AddScoped<HQSCare.Application.Features.WorkerPortal.Projection.IWorkerCompletionPublicationCoordinator>(
+            sp => sp.GetRequiredService<HQSCare.Infrastructure.Persistence.Services.WorkerCompletionProjectionCoordinators>());
+        services.AddScoped<HQSCare.Application.Features.WorkerPortal.Projection.IWorkerCompletionCleanupCoordinator>(
+            sp => sp.GetRequiredService<HQSCare.Infrastructure.Persistence.Services.WorkerCompletionProjectionCoordinators>());
+        services.AddScoped<HQSCare.Application.Features.WorkerPortal.Projection.IWorkerCompletionStagingCoordinator>(
+            sp => sp.GetRequiredService<HQSCare.Infrastructure.Persistence.Services.WorkerCompletionProjectionCoordinators>());
+        services.AddScoped<HQSCare.Application.Common.Interfaces.IWorkerPortalTransactionFactory, HQSCare.Infrastructure.Persistence.Services.WorkerPortalTransactionFactory>();
+        services.AddScoped<HQSCare.Infrastructure.Persistence.Services.WorkerPortalLockCoordinator>();
+        services.AddScoped<HQSCare.Application.Common.Interfaces.IWorkerPortalCoordinator, HQSCare.Infrastructure.Persistence.Services.WorkerPortalCoordinator>();
+
+        services.AddSingleton<HQSCare.Application.Common.Interfaces.IWorkerInvitationProtector, HQSCare.Infrastructure.Security.WorkerInvitationProtector>();
+        services.AddSingleton<HQSCare.Infrastructure.Security.WorkerTokenService>();
+        services.AddSingleton<HQSCare.Application.Common.Interfaces.IWorkerTokenIssuer>(
+            sp => sp.GetRequiredService<HQSCare.Infrastructure.Security.WorkerTokenService>());
+        services.AddSingleton<HQSCare.Application.Common.Interfaces.IWorkerPortalRateLimiter, HQSCare.Infrastructure.Security.RedisWorkerPortalRateLimiter>();
+
+        services.AddScoped<HQSCare.Application.Common.Interfaces.IWorkerPiiRetentionStore, HQSCare.Infrastructure.Persistence.Repositories.WorkerPiiRetentionStore>();
+        services.AddScoped<HQSCare.Infrastructure.Services.WorkerPiiRetentionCoordinator>();
+        services.AddScoped<HQSCare.Infrastructure.Services.WorkerRestoreFenceCoordinator>();
+        services.AddHostedService<HQSCare.Infrastructure.Services.WorkerPiiRetentionWorker>();
+
+        services.AddOptions<DecoderWorkerOptions>()
+            .Bind(configuration.GetSection(DecoderWorkerOptions.SectionName))
+            .PostConfigure(opt =>
+            {
+                opt.MaxConcurrentWorkers = Math.Clamp(opt.MaxConcurrentWorkers, 1, 5);
+                opt.MaxQueueLength = Math.Clamp(opt.MaxQueueLength, 1, 10);
+                if (opt.HardTimeout <= TimeSpan.Zero || opt.HardTimeout > TimeSpan.FromSeconds(2.0))
+                {
+                    opt.HardTimeout = TimeSpan.FromSeconds(2.0);
+                }
+
+                if (opt.ExitReaperTimeout <= TimeSpan.Zero || opt.ExitReaperTimeout > TimeSpan.FromMilliseconds(500))
+                {
+                    opt.ExitReaperTimeout = TimeSpan.FromMilliseconds(500);
+                }
+
+                if (opt.QueueTimeout <= TimeSpan.Zero || opt.QueueTimeout > TimeSpan.FromSeconds(1.0))
+                {
+                    opt.QueueTimeout = TimeSpan.FromSeconds(1.0);
+                }
+            });
+
+        services.AddSingleton<IProcessLauncher, DefaultProcessLauncher>();
+        if (OperatingSystem.IsWindows())
+        {
+            services.AddSingleton<IJobObjectService, WindowsJobObjectService>();
+        }
+        else
+        {
+            services.AddSingleton<IJobObjectService, PosixProcessContainmentService>();
+        }
+
+        services.AddSingleton<IWorkerTransportFactory, DefaultWorkerTransportFactory>();
+        services.AddSingleton<DecoderWorkerPool>();
+        services.AddSingleton<IImageValidator, OutOfProcessImageValidator>();
+        services.AddSingleton<IIngressUploadConcurrencyGate, IngressUploadConcurrencyGate>();
+
+        services.Configure<PhotoStorageOptions>(configuration.GetSection(PhotoStorageOptions.SectionName));
+        services.Configure<AzureBlobStorageOptions>(configuration.GetSection(AzureBlobStorageOptions.SectionName));
+        services.Configure<AzureStorageTelemetryOptions>(configuration.GetSection(AzureStorageTelemetryOptions.SectionName));
+        services.TryAddSingleton(_ => new ArmClient(new DefaultAzureCredential()));
+        services.AddSingleton<AzureStorageTelemetryService>();
+        services.AddSingleton(sp => new AzureBlobStorage(sp.GetRequiredService<IOptions<AzureBlobStorageOptions>>()));
+        services.AddScoped<ITaskPhotoUploadLeaseService, TaskPhotoUploadLeaseService>();
+        services.AddScoped<IFindingPhotoUploadLeaseService, FindingPhotoUploadLeaseService>();
+
+        // Environment gate: LocalFileStorage is registered only in Development and Testing environments (ADR-018, SF-04)
+        // when Azure Blob Storage URI/container is not explicitly configured.
+        // Production fail-closed: In production, no fallback to LocalFileStorage is permitted.
+        var azureBlobUri = configuration[$"{AzureBlobStorageOptions.SectionName}:ServiceUri"];
+        var azureBlobContainer = configuration[$"{AzureBlobStorageOptions.SectionName}:ContainerName"];
+        if (!string.IsNullOrWhiteSpace(azureBlobUri) && !string.IsNullOrWhiteSpace(azureBlobContainer))
+        {
+            services.AddSingleton<IFileStorage>(sp => sp.GetRequiredService<AzureBlobStorage>());
+        }
+        else if (environment is not null && (environment.IsDevelopment() || environment.IsEnvironment("Testing")))
+        {
+            services.Configure<LocalFileStorageOptions>(options =>
+            {
+                configuration.GetSection(LocalFileStorageOptions.SectionName).Bind(options);
+
+                var webHostEnv = environment as Microsoft.AspNetCore.Hosting.IWebHostEnvironment;
+                var hostWebRoot = webHostEnv?.WebRootPath;
+                if (string.IsNullOrWhiteSpace(hostWebRoot) && !string.IsNullOrWhiteSpace(environment.ContentRootPath))
+                {
+                    hostWebRoot = Path.Combine(environment.ContentRootPath, "wwwroot");
+                }
+
+                if (!string.IsNullOrWhiteSpace(hostWebRoot))
+                {
+                    options.WebRootPath = hostWebRoot;
+                }
+            });
+            services.AddSingleton<IFileStorage, LocalFileStorage>();
+        }
+
+        services.AddScoped<WorkerPhotoUploadAndCompleteCoordinators>();
+        services.AddScoped<IWorkerPhotoUploadCoordinator>(
+            sp => sp.GetRequiredService<WorkerPhotoUploadAndCompleteCoordinators>());
+        services.AddScoped<IWorkerTaskCompletionCoordinator>(
+            sp => sp.GetRequiredService<WorkerPhotoUploadAndCompleteCoordinators>());
+        services.AddScoped<IWorkerPhotoReadAuthorizer>(
+            sp => sp.GetRequiredService<WorkerPhotoUploadAndCompleteCoordinators>());
+
         services.AddScoped<ISmtpEmailSender, SmtpEmailSender>();
         services.AddHostedService<PasswordResetDeliveryWorker>();
+        services.AddScoped<ISeasonalCarePlanAdjustmentCoordinationLock, RedisSeasonalCarePlanAdjustmentCoordinationLock>();
+        services.AddScoped<ISeasonalCarePlanAdjustmentCycleExecutor, SeasonalCarePlanAdjustmentCycleExecutor>();
+        services.AddHostedService<SeasonalCarePlanEffectiveAdjustmentProcessor>();
+
+        services.Configure<ReminderJobsOptions>(configuration.GetSection(ReminderJobsOptions.SectionName));
+        services.AddSingleton<IValidateOptions<ReminderJobsOptions>, ReminderJobsOptionsValidator>();
+        services.AddOptions<ReminderJobsOptions>().ValidateOnStart();
+
+        services.AddScoped<ICareDueReminderStore, EfCareDueReminderStore>();
+        services.AddScoped<IStageReviewReminderStore, EfStageReviewReminderStore>();
+        services.AddScoped<ICareDueReminderCycleExecutor, CareDueReminderCycleExecutor>();
+        services.AddScoped<IStageReviewReminderCycleExecutor, StageReviewReminderCycleExecutor>();
+
+        services.AddSingleton<ICareDueReminderCoordinationLock, RedisCareDueReminderCoordinationLock>();
+        services.AddSingleton<IStageReviewReminderCoordinationLock, RedisStageReviewReminderCoordinationLock>();
+
+        services.AddHostedService<CareDueReminderJob>();
+        services.AddHostedService<StageReviewReminderJob>();
 
         return services;
+    }
+
+    private sealed class ScopedApplicationDbContextFactory(DbContextOptions<ApplicationDbContext> options)
+        : IDbContextFactory<ApplicationDbContext>
+    {
+        public ApplicationDbContext CreateDbContext() => new(options);
+
+        public Task<ApplicationDbContext> CreateDbContextAsync(CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return Task.FromResult(CreateDbContext());
+        }
     }
 }

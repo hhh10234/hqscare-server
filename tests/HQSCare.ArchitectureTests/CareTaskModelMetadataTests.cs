@@ -256,6 +256,7 @@ public class CareTaskModelMetadataTests
             .Where(e => !batch6EntityTypes.Contains(e.ClrType))
             .SelectMany(e => e.GetForeignKeys())
             .Where(fk => !SecurityOperationForeignKeyScope.IsG6Relationship(fk))
+            .Where(fk => !WorkerPortalForeignKeyScope.IsWorkerPortalSecurityRelationship(fk))
             .ToList();
 
         var cascadeFks = allForeignKeys.Where(fk => fk.DeleteBehavior == DeleteBehavior.Cascade).ToList();
@@ -264,10 +265,10 @@ public class CareTaskModelMetadataTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(allForeignKeys, Has.Count.EqualTo(68), "System must declare exactly 68 Foreign Keys for Batch 1-5.");
+            Assert.That(allForeignKeys, Has.Count.EqualTo(69), "System must declare exactly 69 Foreign Keys for Batch 1-5.");
             Assert.That(cascadeFks, Has.Count.EqualTo(17), "System must declare exactly 17 CASCADE Foreign Keys for Batch 1-5.");
             Assert.That(setNullFks, Has.Count.EqualTo(10), "System must declare exactly 10 SET_NULL Foreign Keys for Batch 1-5.");
-            Assert.That(restrictFks, Has.Count.EqualTo(41), "System must declare exactly 41 non-cascading (Restrict) Foreign Keys for Batch 1-5.");
+            Assert.That(restrictFks, Has.Count.EqualTo(42), "System must declare exactly 42 non-cascading (Restrict) Foreign Keys for Batch 1-5.");
         });
     }
 

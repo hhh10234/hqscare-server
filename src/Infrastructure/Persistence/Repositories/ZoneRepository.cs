@@ -197,14 +197,15 @@ internal sealed class ZoneRepository(ApplicationDbContext context) : IZoneReposi
     public async Task<MapSearchItemsDto> SearchAsync(Guid orchardId, OrchardSearchCriteria criteria, CancellationToken ct = default)
     {
         // A criterion that does not describe an object type excludes that type, so the type is not queried at all.
-        var hasPlantOnlyCriteria = criteria.VarietyId.HasValue || criteria.LifecycleStatuses.Count > 0;
+        var hasPlantOnlyCriteria = criteria.VarietyId.HasValue || criteria.LifecycleStatuses.Count > 0 || criteria.FruitType is not null;
+        var hasPositionOnlyCriteria = criteria.IsEmptyPosition.HasValue;
         int? positionCode = int.TryParse(criteria.SearchTerm, NumberStyles.None, CultureInfo.InvariantCulture, out var parsedCode)
             ? parsedCode
             : null;
         var truncated = new List<OrchardObjectType>();
 
         var (zones, zonesTruncated) =
-            criteria.ObjectTypes.Contains(OrchardObjectType.Zone) && !criteria.RowId.HasValue && !hasPlantOnlyCriteria
+            criteria.ObjectTypes.Contains(OrchardObjectType.Zone) && !criteria.RowId.HasValue && !hasPlantOnlyCriteria && !hasPositionOnlyCriteria
                 ? await SearchZonesAsync(orchardId, criteria, ct)
                 : ([], false);
         if (zonesTruncated)
@@ -212,7 +213,7 @@ internal sealed class ZoneRepository(ApplicationDbContext context) : IZoneReposi
             truncated.Add(OrchardObjectType.Zone);
         }
 
-        var (rows, rowsTruncated) = criteria.ObjectTypes.Contains(OrchardObjectType.Row) && !hasPlantOnlyCriteria
+        var (rows, rowsTruncated) = criteria.ObjectTypes.Contains(OrchardObjectType.Row) && !hasPlantOnlyCriteria && !hasPositionOnlyCriteria
             ? await SearchRowsAsync(orchardId, criteria, ct)
             : ([], false);
         if (rowsTruncated)
@@ -231,7 +232,7 @@ internal sealed class ZoneRepository(ApplicationDbContext context) : IZoneReposi
             truncated.Add(OrchardObjectType.Position);
         }
 
-        var (plants, plantsTruncated) = criteria.ObjectTypes.Contains(OrchardObjectType.Plant)
+        var (plants, plantsTruncated) = criteria.ObjectTypes.Contains(OrchardObjectType.Plant) && !hasPositionOnlyCriteria
             ? await SearchPlantsAsync(orchardId, criteria, ct)
             : ([], false);
         if (plantsTruncated)
@@ -353,6 +354,15 @@ internal sealed class ZoneRepository(ApplicationDbContext context) : IZoneReposi
             query = query.Where(p => p.PositionCode == code);
         }
 
+        if (criteria.IsEmptyPosition is true)
+        {
+            query = query.Where(p => !p.Plants.Any(pl => pl.LifecycleStatus == PlantLifecycleStatus.Active));
+        }
+        else if (criteria.IsEmptyPosition is false)
+        {
+            query = query.Where(p => p.Plants.Any(pl => pl.LifecycleStatus == PlantLifecycleStatus.Active));
+        }
+
         var rawPositions = await query
             .OrderBy(p => p.PlantingRow!.Zone!.ZoneCode)
             .ThenBy(p => p.PlantingRow!.RowCode)
@@ -433,6 +443,11 @@ internal sealed class ZoneRepository(ApplicationDbContext context) : IZoneReposi
         {
             var statuses = criteria.LifecycleStatuses.ToArray();
             query = query.Where(pl => statuses.Contains(pl.LifecycleStatus));
+        }
+
+        if (criteria.FruitType is { } fruitType)
+        {
+            query = query.Where(pl => pl.Variety!.FruitType!.Code == fruitType);
         }
 
         if (criteria.SearchTerm is { } term)

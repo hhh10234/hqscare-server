@@ -1161,8 +1161,11 @@ public class Phase6HarvestPersistenceIntegrationTests
         foreach (var fk in allForeignKeys)
         {
             var indexes = fk.DeclaringEntityType.GetIndexes().ToList();
+            var keys = fk.DeclaringEntityType.GetKeys().ToList();
             var isIndexed = indexes.Any(idx =>
-                idx.Properties.Take(fk.Properties.Count).SequenceEqual(fk.Properties));
+                                idx.Properties.Take(fk.Properties.Count).SequenceEqual(fk.Properties)) ||
+                            keys.Any(key =>
+                                key.Properties.Take(fk.Properties.Count).SequenceEqual(fk.Properties));
 
             Assert.That(isIndexed, Is.True,
                 $"Foreign key '{fk.GetConstraintName()}' on entity '{fk.DeclaringEntityType.ClrType.Name}' ({string.Join(", ", fk.Properties.Select(p => p.Name))}) must have a covering index where FK columns are leading.");

@@ -20,7 +20,7 @@ Không chắc về kiến trúc/nghiệp vụ → hỏi, không giả định. T
 | EF Core | 10.x | provider: SqlServer |
 | Database | SQL Server | dev: `localhost` qua `appsettings.Development.json`; test: DB riêng `*_IntegrationTests` do factory đặt; production: biến môi trường `ConnectionStrings__DefaultConnection`. **Không có giá trị dự phòng trong code** — thiếu thì dừng khởi động |
 | Mediator | MediatR 12.4.1 | Apache 2.0; KHÔNG tự nâng major — xem `CLAUDE.md` ADR-002 |
-| Mapping | AutoMapper 15.1.3 | License Community (Lucky Penny), key ở cấu hình `AutoMapper:LicenseKey` — xem ADR-002; chỉ `Entity → DTO` qua `ProjectTo` — xem ADR-006 |
+| Mapping | AutoMapper 15.1.4 | License Community (Lucky Penny), key ở cấu hình `AutoMapper:LicenseKey` — xem ADR-002; chỉ `Entity → DTO` qua `ProjectTo` — xem ADR-006 |
 | Validation | FluentValidation 11.x | qua pipeline behavior |
 | Cache / TTL store | Redis qua `IConnectionMultiplexer` singleton dùng chung | **Bắt buộc mọi môi trường** (ADR-018) — cài: `docs/redis-setup.md`. Application chỉ biết abstraction bảo mật riêng và `ICacheService` (ADR-012; chỉ tạo cùng tính năng đầu tiên cần cache) |
 | Logging | Serilog 9.x | structured, `CA2254` = error (ADR-011) |

@@ -7,6 +7,7 @@ using HQSCare.Application.Common.Models;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.Users.Services;
 using HQSCare.Domain.Common;
+using HQSCare.Application.Features.CareTasks.Commands.CompleteCareTask;
 using HQSCare.Application.Features.InputCoordination;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
@@ -37,6 +38,7 @@ public static class DependencyInjection
         services.AddScoped<ISecurityLogCollector, SecurityLogCollector>();
         services.AddScoped<InputCoordinationCommandService>();
         services.AddScoped<InputCoordinationOperationContext>();
+        services.AddScoped<CareTaskPhotoCompletionContext>();
         services.AddScoped<ISecurityOperationCoordinator, SecurityOperationCoordinator>();
 
         services.AddMediatR(cfg =>

@@ -299,4 +299,132 @@ public static class CareTaskValidationCodes
         DefaultHttpStatus = 400,
         Location = ErrorPayloadLocation.ValidationErrorItem)]
     public const string ToDateOutOfRange = "CareTask.ToDate.OutOfRange";
+
+    [ValidationCodeMetadata(
+        Description = "Rework reason is required.",
+        Conditions = "Rework reason is missing, null, empty, or whitespace when requesting rework on a care task.",
+        Distinctions = "Field-level validation error for mandatory rework reason per SPEC §3.1 ACT-03.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string ReworkReasonRequired = "CareTask.ReworkReason.Required";
+
+    [ValidationCodeMetadata(
+        Description = "Rework reason cannot exceed 500 characters.",
+        Conditions = "Rework reason string length exceeds maximum limit of 500 characters.",
+        Distinctions = "Field-level validation error for rework reason length per SPEC §3.1 ACT-03, ERR-06.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string ReworkReasonMaxLength = "CareTask.ReworkReason.MaxLength";
+
+    [ValidationCodeMetadata(
+        Description = "Resource verification item has invalid quantities or scale.",
+        Conditions = "Material quantity is negative or exceeds 4 decimal places, or tool quantities are negative or not whole numbers.",
+        Distinctions = "Field-level validation error for resource verification items per SPEC §3.1 ACT-05, ERR-07.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string ResourceVerificationsItemInvalid = "CareTask.ResourceVerifications.ItemInvalid";
+
+    [ValidationCodeMetadata(
+        Description = "Actual verified date cannot be in the future.",
+        Conditions = "Actual verified date is later than today according to Vietnam time zone (UTC+7).",
+        Distinctions = "Field-level validation error for actual verified date per SPEC §3.1 ACT-05, ERR-09.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string ActualVerifiedDateFutureDate = "CareTask.ActualVerifiedDate.FutureDate";
+
+    [ValidationCodeMetadata(
+        Description = "Total labor cost is invalid.",
+        Conditions = "Total labor cost is negative, exceeds maximum allowed limit, or has more than two decimal places.",
+        Distinctions = "Field-level validation error for total labor cost per SPEC §3.1 ACT-05, ERR-09.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string TotalLaborCostInvalid = "CareTask.TotalLaborCost.Invalid";
+
+    [ValidationCodeMetadata(
+        Description = "Photo attachment IDs are required.",
+        Conditions = "Photo attachment IDs list is null, empty, or contains an empty GUID when reporting care task completion.",
+        Distinctions = "Field-level validation error for mandatory photo attachments per SPEC §3.1 ACT-02, ERR-04.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string PhotoAttachmentIdsRequired = "CareTask.PhotoAttachmentIds.Required";
+
+    [ValidationCodeMetadata(
+        Description = "Photo attachment IDs exceed maximum limit.",
+        Conditions = "Photo attachment IDs list contains more than 10 photo GUIDs when reporting care task completion.",
+        Distinctions = "Field-level validation error for photo attachment count limit per SPEC §3.1 ACT-02, ERR-04.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string PhotoAttachmentIdsExceedsLimit = "CareTask.PhotoAttachmentIds.ExceedsLimit";
+
+    [ValidationCodeMetadata(
+        Description = "Completion notes exceed maximum length.",
+        Conditions = "Completion notes string length exceeds maximum limit of 500 characters when reporting care task completion.",
+        Distinctions = "Field-level validation error for completion notes length per SPEC §3.1 ACT-02, ERR-05.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string CompletionNotesMaxLength = "CareTask.CompletionNotes.MaxLength";
+
+    [ValidationCodeMetadata(
+        Description = "Care task identifier is required.",
+        Conditions = "Care task identifier is missing, null, or empty GUID in task photo queries.",
+        Distinctions = "Field-level validation error for care task identifier in photo streaming query.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string TaskIdRequired = "CareTask.TaskId.Required";
+
+    [ValidationCodeMetadata(
+        Description = "Photo identifier is required.",
+        Conditions = "Photo identifier is missing, null, or empty GUID in task photo queries.",
+        Distinctions = "Field-level validation error for photo identifier in photo streaming query.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string PhotoIdRequired = "CareTask.PhotoId.Required";
+
+    [ValidationCodeMetadata(
+        Description = "Photo file source is required.",
+        Conditions = "UploadCareTaskPhotoCommand FileSource is null.",
+        Distinctions = "Field-level validation error for mandatory multipart photo stream source.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string FileSourceRequired = "CareTask.FileSource.Required";
+
+    [ValidationCodeMetadata(
+        Description = "Execution date cannot be in the past.",
+        Conditions = "executionDate is earlier than today's business date in Vietnam timezone.",
+        Distinctions = "Field-level date bound guard for corrective care task creation.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string ExecutionDatePastDateNotAllowed = "CareTask.ExecutionDate.PastDateNotAllowed";
+
+    [ValidationCodeMetadata(
+        Description = "Chosen treatment is required.",
+        Conditions = "chosenTreatment is null, empty, or consists only of whitespace.",
+        Distinctions = "Field-level requirement guard for corrective care task treatment.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string TreatmentRequired = "CareTask.Treatment.Required";
+
+    [ValidationCodeMetadata(
+        Description = "Chosen treatment cannot exceed 500 characters.",
+        Conditions = "chosenTreatment exceeds 500 characters after trimming.",
+        Distinctions = "Field-level maximum length guard for corrective care task treatment.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string TreatmentTooLong = "CareTask.Treatment.TooLong";
+
+    [ValidationCodeMetadata(
+        Description = "Finding row version concurrency token is required.",
+        Conditions = "findingRowVersion is missing, null, empty, or whitespace.",
+        Distinctions = "Field-level presence guard for parent finding concurrency token on corrective care task creation.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string FindingRowVersionRequired = "CareTask.FindingRowVersion.Required";
+
+    [ValidationCodeMetadata(
+        Description = "Finding row version concurrency token has an invalid format.",
+        Conditions = "findingRowVersion is not valid base64 or does not decode to exactly 8 bytes.",
+        Distinctions = "Field-level format guard for parent finding concurrency token.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string FindingRowVersionInvalidFormat = "CareTask.FindingRowVersion.InvalidFormat";
 }

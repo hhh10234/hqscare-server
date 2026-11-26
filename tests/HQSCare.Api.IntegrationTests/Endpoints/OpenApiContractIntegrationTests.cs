@@ -50,6 +50,8 @@ public class OpenApiContractIntegrationTests
         ["get /api/orchards/{orchardId}/zones/{zoneId}"] = "Orchards_GetZone",
         ["put /api/orchards/{orchardId}/zones/{zoneId}"] = "Orchards_UpdateZone",
         ["delete /api/orchards/{orchardId}/zones/{zoneId}"] = "Orchards_DeleteZone",
+        ["get /api/orchards/{orchardId}/spatial-summary"] = "Orchards_GetSpatialSummary",
+        ["get /api/orchards/{orchardId}/care-schedule"] = "Orchards_GetCareSchedule",
         ["get /api/orchards/{orchardId}/zones/{zoneId}/rows"] = "PlantingRows_GetRows",
         ["post /api/orchards/{orchardId}/zones/{zoneId}/rows"] = "PlantingRows_CreateRow",
         ["get /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}"] = "PlantingRows_GetRow",
@@ -134,6 +136,11 @@ public class OpenApiContractIntegrationTests
         ["get /api/crop-seasons/{cropSeasonId}/production-summary"] = "CropSeasons_GetPublishedSeasonProductionSummary",
         ["post /api/crop-seasons"] = "CropSeasons_Create",
         ["post /api/crop-seasons/{id}/care-plan"] = "CropSeasons_ApplyCarePlan",
+        ["post /api/crop-seasons/{id}/care-plan/adjustments"] = "CropSeasons_AdjustCarePlan",
+        ["get /api/crop-seasons/{id}/care-plan"] = "CropSeasons_GetSeasonalCarePlan",
+        ["get /api/crop-seasons/{id}/care-plan/adjustments"] = "CropSeasons_GetCarePlanAdjustments",
+        ["post /api/crop-seasons/{id}/stages/{stageId}/reviews"] = "CropSeasons_ReviewStage",
+        ["get /api/crop-seasons/{cropSeasonId}/care-schedule"] = "CropSeasons_GetCareSchedule",
         ["get /api/crop-seasons/{id}"] = "CropSeasons_GetById",
         ["get /api/crop-seasons"] = "CropSeasons_GetPaged",
         ["get /api/dashboards/orchard-operational"] = "Dashboards_GetOrchardOperationalDashboard",
@@ -156,7 +163,50 @@ public class OpenApiContractIntegrationTests
         ["put /api/care-tasks/{id}/details"] = "CareTasks_UpdateDetails",
         ["patch /api/care-tasks/{id}/notes"] = "CareTasks_UpdateNotes",
         ["patch /api/care-tasks/{id}/reschedule"] = "CareTasks_Reschedule",
-        ["post /api/care-tasks/{id}/cancel"] = "CareTasks_Cancel"
+        ["post /api/care-tasks/{id}/cancel"] = "CareTasks_Cancel",
+        ["get /api/care-tasks/{id}/photos/{photoId}"] = "CareTasks_GetPhoto",
+        ["post /api/care-tasks/{id}/start"] = "CareTasks_Start",
+        ["post /api/care-tasks/{id}/photos"] = "CareTasks_UploadPhoto",
+        ["post /api/care-tasks/{id}/complete"] = "CareTasks_Complete",
+        ["post /api/care-tasks/{id}/rework"] = "CareTasks_Rework",
+        ["post /api/care-tasks/{id}/verify"] = "CareTasks_Verify",
+        ["post /api/care-tasks/{id}/worker-invitation"] = "CareTasks_CreateOrReturnWorkerInvitation",
+        ["get /api/care-tasks/{id}/worker-invitation"] = "CareTasks_GetWorkerInvitation",
+        ["post /api/care-tasks/{id}/worker-invitation/revoke"] = "CareTasks_RevokeWorkerInvitation",
+        ["get /api/care-tasks/{id}/worker-rejoin-requests"] = "CareTasks_GetWorkerRejoinRequests",
+        ["post /api/care-tasks/{id}/worker-rejoin-requests/{requestId}/approve"] = "CareTasks_ApproveWorkerRejoinRequest",
+        ["post /api/care-tasks/{id}/worker-rejoin-requests/{requestId}/deny"] = "CareTasks_DenyWorkerRejoinRequest",
+        ["post /api/care-tasks/{id}/worker-rejoin-admission-reservations"] = "CareTasks_ReserveWorkerRejoinAdmission",
+        ["post /api/worker-portal/bootstrap"] = "WorkerPortal_Bootstrap",
+        ["post /api/worker-portal/tasks/{id}/join"] = "WorkerPortal_JoinTask",
+        ["post /api/worker-portal/tasks/{id}/rejoin-requests"] = "WorkerPortal_CreateRejoinRequest",
+        ["get /api/worker-portal/tasks/{id}/rejoin-requests/{requestId}"] = "WorkerPortal_GetRejoinRequestStatus",
+        ["post /api/worker-portal/tasks/{id}/rejoin-requests/{requestId}/redeem"] = "WorkerPortal_RedeemRejoinRequest",
+        ["get /api/worker-portal/tasks/{id}"] = "WorkerPortal_GetTaskDetail",
+        ["get /api/worker-portal/tasks/{id}/progress-updates"] = "WorkerPortal_GetProgressUpdates",
+        ["post /api/worker-portal/tasks/{id}/progress-updates"] = "WorkerPortal_CreateProgressUpdate",
+        ["get /api/worker-portal/tasks/{id}/resources"] = "WorkerPortal_GetResources",
+        ["get /api/worker-portal/tasks/{id}/target-plants"] = "WorkerPortal_GetTargetPlants",
+        ["post /api/worker-portal/tasks/{id}/photos"] = "WorkerPortal_UploadPhoto",
+        ["get /api/worker-portal/tasks/{id}/photos/{photoId}"] = "WorkerPortal_GetPhoto",
+        ["post /api/worker-portal/tasks/{id}/complete"] = "WorkerPortal_CompleteTask",
+        ["get /api/worker-portal/tasks/{id}/completion-history"] = "WorkerPortal_GetCompletionHistory",
+        ["get /api/worker-portal/tasks/{id}/current-completion"] = "WorkerPortal_GetCurrentCompletion",
+        ["get /api/worker-portal/tasks/{id}/current-completion/photos"] = "WorkerPortal_GetCurrentCompletionPhotos",
+        ["get /api/worker-portal/tasks/{id}/current-completion/text-chunks"] = "WorkerPortal_GetCurrentCompletionTextChunks",
+        ["get /api/worker-portal/tasks/{id}/completion-history/{historyOrdinal}/photos"] = "WorkerPortal_GetHistoryCompletionPhotos",
+        ["get /api/worker-portal/tasks/{id}/completion-history/{historyOrdinal}/text-chunks"] = "WorkerPortal_GetHistoryCompletionTextChunks",
+        ["post /api/orchards/{orchardId}/inspections"] = "Inspections_Create",
+        ["get /api/orchards/{orchardId}/inspections"] = "Inspections_GetPaged",
+        ["get /api/orchards/{orchardId}/inspections/{inspectionId}"] = "Inspections_GetById",
+        ["post /api/orchards/{orchardId}/findings"] = "Findings_Create",
+        ["get /api/orchards/{orchardId}/findings"] = "Findings_GetPaged",
+        ["get /api/orchards/{orchardId}/findings/{findingId}"] = "Findings_GetById",
+        ["post /api/orchards/{orchardId}/findings/{findingId}/observations"] = "Findings_AddObservation",
+        ["post /api/orchards/{orchardId}/findings/{findingId}/resolve"] = "Findings_Resolve",
+        ["post /api/orchards/{orchardId}/findings/{findingId}/corrective-tasks"] = "Findings_CreateCorrectiveTask",
+        ["post /api/orchards/{orchardId}/findings/{findingId}/photos"] = "Findings_UploadPhoto",
+        ["get /api/orchards/{orchardId}/findings/{findingId}/photos/{photoId}"] = "Findings_GetPhoto"
     };
 
     private CustomWebApplicationFactory _factory = null!;
@@ -429,6 +479,58 @@ public class OpenApiContractIntegrationTests
             Assert.That(requiredFields, Does.Not.Contain("zoneCode"),
                 "CreateZoneRequest.zoneCode must not be in required array in openapi.json.");
         }
+    }
+
+    [Test]
+    public async Task WorkerPortalOpenApiContract_ShouldExposeHistoryRowVersionHeadersAndMultipartBinaryContracts()
+    {
+        using var doc = await GetOpenApiDocumentAsync();
+        var paths = doc.RootElement.GetProperty("paths");
+
+        string[] projectionRoutes =
+        [
+            "/api/worker-portal/tasks/{id}/completion-history",
+            "/api/worker-portal/tasks/{id}/current-completion",
+            "/api/worker-portal/tasks/{id}/current-completion/photos",
+            "/api/worker-portal/tasks/{id}/current-completion/text-chunks",
+            "/api/worker-portal/tasks/{id}/completion-history/{historyOrdinal}/photos",
+            "/api/worker-portal/tasks/{id}/completion-history/{historyOrdinal}/text-chunks"
+        ];
+
+        Assert.Multiple(() =>
+        {
+            foreach (var route in projectionRoutes)
+            {
+                var headers = paths.GetProperty(route)
+                    .GetProperty("get")
+                    .GetProperty("responses")
+                    .GetProperty("200")
+                    .GetProperty("headers");
+
+                Assert.That(headers.TryGetProperty("X-History-RowVersion", out var hdr), Is.True,
+                    $"{route} must declare X-History-RowVersion response header.");
+                Assert.That(hdr.GetProperty("required").GetBoolean(), Is.True);
+                Assert.That(hdr.GetProperty("schema").GetProperty("type").GetString(), Is.EqualTo("string"));
+                Assert.That(hdr.GetProperty("schema").GetProperty("format").GetString(), Is.EqualTo("byte"));
+            }
+
+            var uploadSchema = paths.GetProperty("/api/worker-portal/tasks/{id}/photos")
+                .GetProperty("post")
+                .GetProperty("requestBody")
+                .GetProperty("content")
+                .GetProperty("multipart/form-data")
+                .GetProperty("schema");
+            Assert.That(uploadSchema.GetProperty("properties").GetProperty("file").GetProperty("format").GetString(), Is.EqualTo("binary"));
+
+            var downloadContent = paths.GetProperty("/api/worker-portal/tasks/{id}/photos/{photoId}")
+                .GetProperty("get")
+                .GetProperty("responses")
+                .GetProperty("200")
+                .GetProperty("content");
+            Assert.That(downloadContent.TryGetProperty("image/jpeg", out _), Is.True);
+            Assert.That(downloadContent.TryGetProperty("image/png", out _), Is.True);
+            Assert.That(downloadContent.TryGetProperty("image/webp", out _), Is.True);
+        });
     }
 
     [Test]

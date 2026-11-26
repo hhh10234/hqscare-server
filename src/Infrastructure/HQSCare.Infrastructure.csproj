@@ -17,10 +17,15 @@
     <PackageReference Include="StackExchange.Redis" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
     <PackageReference Include="GeographicLib.NET" />
+    <PackageReference Include="Azure.Storage.Blobs" />
+    <PackageReference Include="Azure.ResourceManager.Monitor" />
+    <PackageReference Include="Azure.ResourceManager" />
+    <PackageReference Include="Azure.Identity" />
   </ItemGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="HQSCare.Api.IntegrationTests" />
     <InternalsVisibleTo Include="HQSCare.ArchitectureTests" />
+    <InternalsVisibleTo Include="HQSCare.Infrastructure.UnitTests" />
   </ItemGroup>
 </Project>

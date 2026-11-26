@@ -1,4 +1,5 @@
 using HQSCare.Domain.Entities;
+using HQSCare.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -11,6 +12,9 @@ internal sealed class CarePlanAdjustmentConfiguration : IEntityTypeConfiguration
         builder.ToTable("CarePlanAdjustments", t =>
         {
             t.HasCheckConstraint("CK_CarePlanAdjustments_Reason", "LEN(TRIM([Reason])) > 0");
+            t.HasCheckConstraint("CK_CarePlanAdjustments_Status", "[Status] IN ('Pending', 'Applied', 'Superseded', 'Failed')");
+            t.HasCheckConstraint("CK_CarePlanAdjustments_AppliedIntegrity", "([Status] != 'Applied') OR ([AppliedAt] IS NOT NULL AND [AppliedExpectedDate] IS NOT NULL)");
+            t.HasCheckConstraint("CK_CarePlanAdjustments_ActionPayload", "([NewCycleIntervalDays] IS NOT NULL AND [NewOneTimeDate] IS NULL) OR ([NewCycleIntervalDays] IS NULL AND [NewOneTimeDate] IS NOT NULL) OR ([NewCycleIntervalDays] IS NULL AND [NewOneTimeDate] IS NULL)");
         });
 
         builder.HasKey(x => x.Id);
@@ -19,6 +23,9 @@ internal sealed class CarePlanAdjustmentConfiguration : IEntityTypeConfiguration
             .IsRequired();
 
         builder.Property(x => x.CareActionId)
+            .IsRequired();
+
+        builder.Property(x => x.TargetCropSeasonStageId)
             .IsRequired();
 
         builder.Property(x => x.OriginalRule)
@@ -38,13 +45,57 @@ internal sealed class CarePlanAdjustmentConfiguration : IEntityTypeConfiguration
         builder.Property(x => x.NewCycleIntervalDays)
             .IsRequired(false);
 
+        builder.Property(x => x.NewOneTimeDate)
+            .HasColumnType("date")
+            .IsRequired(false);
+
         builder.Property(x => x.LastTaskVerifiedDate)
             .HasColumnType("date")
             .IsRequired(false);
 
+        builder.Property(x => x.Status)
+            .HasConversion<string>()
+            .HasMaxLength(20)
+            .IsUnicode(false)
+            .HasDefaultValue(CarePlanAdjustmentStatus.Pending)
+            .IsRequired();
+
+        builder.Property(x => x.AppliedAt)
+            .HasColumnType("datetimeoffset")
+            .IsRequired(false);
+
+        builder.Property(x => x.AppliedExpectedDate)
+            .HasColumnType("date")
+            .IsRequired(false);
+
+        builder.Property(x => x.AnchorVerifiedDate)
+            .HasColumnType("date")
+            .IsRequired(false);
+
+        builder.Property(x => x.FailureCount)
+            .HasDefaultValue(0)
+            .IsRequired();
+
+        builder.Property(x => x.NextAttemptAt)
+            .HasColumnType("datetimeoffset")
+            .IsRequired(false);
+
+        builder.Property(x => x.ErrorMessage)
+            .HasMaxLength(CarePlanAdjustment.MaxErrorMessageLength)
+            .IsRequired(false);
+
+        builder.Property<DateTimeOffset>("CreatedAt")
+            .HasColumnType("datetimeoffset")
+            .HasDefaultValueSql("SYSDATETIMEOFFSET()")
+            .IsRequired();
+
         builder.HasIndex(x => x.SeasonalCarePlanId);
         builder.HasIndex(x => x.CareActionId);
         builder.HasIndex(x => x.EffectiveDate);
+        builder.HasIndex(x => x.TargetCropSeasonStageId);
+        builder.HasIndex(x => new { x.TargetCropSeasonStageId, x.CareActionId, x.EffectiveDate })
+            .HasDatabaseName("IX_CarePlanAdjustments_Target_Pending")
+            .HasFilter("[Status] = 'Pending'");
 
         builder.HasOne(x => x.SeasonalCarePlan)
             .WithMany(x => x.Adjustments)
@@ -54,6 +105,11 @@ internal sealed class CarePlanAdjustmentConfiguration : IEntityTypeConfiguration
         builder.HasOne(x => x.CareAction)
             .WithMany()
             .HasForeignKey(x => x.CareActionId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne<CropSeasonStage>()
+            .WithMany()
+            .HasForeignKey(x => x.TargetCropSeasonStageId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

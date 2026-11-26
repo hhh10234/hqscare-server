@@ -6,6 +6,26 @@ namespace HQSCare.Api.OpenApi;
 
 internal sealed class OpenApiContractDocumentTransformer : IOpenApiDocumentTransformer
 {
+    private static readonly string[] PhotoResponseMediaTypes = ["image/jpeg", "image/png", "image/webp"];
+
+    private static readonly HashSet<string> HistoryRowVersionHeaderOperationIds = new(StringComparer.Ordinal)
+    {
+        "WorkerPortal_GetCompletionHistory",
+        "WorkerPortal_GetCurrentCompletion",
+        "WorkerPortal_GetCurrentCompletionPhotos",
+        "WorkerPortal_GetCurrentCompletionTextChunks",
+        "WorkerPortal_GetHistoryCompletionPhotos",
+        "WorkerPortal_GetHistoryCompletionTextChunks"
+    };
+
+    private static readonly HashSet<string> TaskRowVersionHeaderOperationIds = new(StringComparer.Ordinal)
+    {
+        "CareTasks_GetWorkerRejoinRequests",
+        "WorkerPortal_GetTaskDetail",
+        "WorkerPortal_CreateProgressUpdate",
+        "WorkerPortal_CompleteTask"
+    };
+
     public Task TransformAsync(
         OpenApiDocument document,
         OpenApiDocumentTransformerContext context,
@@ -74,6 +94,48 @@ internal sealed class OpenApiContractDocumentTransformer : IOpenApiDocumentTrans
 
             SetRequiredProperties(document.Components.Schemas, "PlannedResourceInputDto",
                 "inventoryItemId", "plannedQuantity");
+
+            SetRequiredProperties(document.Components.Schemas, "AdjustCarePlanRequestDto",
+                "careActionId", "adjustedRule", "reason", "effectiveDate", "rowVersion");
+
+            SetRequiredProperties(document.Components.Schemas, "StartCareTaskRequestDto",
+                "rowVersion");
+
+            SetRequiredProperties(document.Components.Schemas, "CompleteCareTaskRequestDto",
+                "photoAttachmentIds", "rowVersion");
+
+            SetRequiredProperties(document.Components.Schemas, "RequestCareTaskReworkRequestDto",
+                "reworkReason", "rowVersion");
+
+            SetRequiredProperties(document.Components.Schemas, "VerifyCareTaskRequestDto",
+                "rowVersion");
+
+            SetRequiredProperties(document.Components.Schemas, "ResourceVerificationItemDto",
+                "inventoryItemId");
+
+            SetRequiredProperties(document.Components.Schemas, "WorkerInvitationActionRequest",
+                "rowVersion");
+
+            SetRequiredProperties(document.Components.Schemas, "BootstrapWorkerPortalRequestDto",
+                "invitationToken");
+
+            SetRequiredProperties(document.Components.Schemas, "JoinWorkerTaskRequestDto",
+                "name", "phoneNumber");
+
+            SetRequiredProperties(document.Components.Schemas, "ApproveWorkerRejoinRequestDto",
+                "requestRowVersion", "taskRowVersion", "selectedWorkerId");
+
+            SetRequiredProperties(document.Components.Schemas, "DenyWorkerRejoinRequestDto",
+                "requestRowVersion", "taskRowVersion");
+
+            SetRequiredProperties(document.Components.Schemas, "ReserveWorkerRejoinAdmissionRequestDto",
+                "admissionReceiptId", "taskRowVersion");
+
+            SetRequiredProperties(document.Components.Schemas, "CreateWorkerProgressUpdateRequestDto",
+                "note", "issueFlag", "rowVersion");
+
+            SetRequiredProperties(document.Components.Schemas, "CompleteWorkerTaskRequestDto",
+                "photoAttachmentIds", "rowVersion");
         }
 
         if (document.Paths != null)
@@ -105,6 +167,53 @@ internal sealed class OpenApiContractDocumentTransformer : IOpenApiDocumentTrans
                         }
                     }
 
+                    if (string.Equals(operation.OperationId, "CareTasks_UploadPhoto", StringComparison.Ordinal) ||
+                        string.Equals(operation.OperationId, "WorkerPortal_UploadPhoto", StringComparison.Ordinal) ||
+                        string.Equals(operation.OperationId, "Findings_UploadPhoto", StringComparison.Ordinal))
+                    {
+                        operation.RequestBody = new OpenApiRequestBody
+                        {
+                            Required = true,
+                            Content = new Dictionary<string, OpenApiMediaType>
+                            {
+                                ["multipart/form-data"] = new OpenApiMediaType
+                                {
+                                    Schema = new OpenApiSchema
+                                    {
+                                        Type = JsonSchemaType.Object,
+                                        Required = new HashSet<string> { "file" },
+                                        Properties = new Dictionary<string, IOpenApiSchema>
+                                        {
+                                            ["file"] = new OpenApiSchema
+                                            {
+                                                Type = JsonSchemaType.String,
+                                                Format = "binary"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        };
+
+                        operation.Parameters ??= [];
+                        if (!operation.Parameters.OfType<OpenApiParameter>().Any(p =>
+                                string.Equals(p.Name, "Idempotency-Key", StringComparison.OrdinalIgnoreCase) &&
+                                p.In == ParameterLocation.Header))
+                        {
+                            operation.Parameters.Add(new OpenApiParameter
+                            {
+                                Name = "Idempotency-Key",
+                                In = ParameterLocation.Header,
+                                Required = false,
+                                Schema = new OpenApiSchema
+                                {
+                                    Type = JsonSchemaType.String,
+                                    MaxLength = 64
+                                }
+                            });
+                        }
+                    }
+
                     if (operation.RequestBody?.Content != null && operation.RequestBody.Content.Count > 0)
                     {
                         if (operation.RequestBody.Content.TryGetValue("application/json", out var jsonBodyMedia))
@@ -123,13 +232,55 @@ internal sealed class OpenApiContractDocumentTransformer : IOpenApiDocumentTrans
                     {
                         if (statusCode.StartsWith('2'))
                         {
-                            if (response.Content != null && response.Content.Count > 0)
+                            if ((string.Equals(operation.OperationId, "CareTasks_GetPhoto", StringComparison.Ordinal) ||
+                                 string.Equals(operation.OperationId, "WorkerPortal_GetPhoto", StringComparison.Ordinal) ||
+                                 string.Equals(operation.OperationId, "Findings_GetPhoto", StringComparison.Ordinal)) &&
+                                string.Equals(statusCode, "200", StringComparison.Ordinal))
+                            {
+                                if (response is OpenApiResponse concretePhotoResponse)
+                                {
+                                    concretePhotoResponse.Content ??= new Dictionary<string, OpenApiMediaType>();
+                                    concretePhotoResponse.Content.Clear();
+                                    foreach (var mediaType in PhotoResponseMediaTypes)
+                                    {
+                                        concretePhotoResponse.Content[mediaType] = new OpenApiMediaType
+                                        {
+                                            Schema = new OpenApiSchema
+                                            {
+                                                Type = JsonSchemaType.String,
+                                                Format = "binary"
+                                            }
+                                        };
+                                    }
+                                }
+                            }
+                            else if (response.Content != null && response.Content.Count > 0)
                             {
                                 if (response.Content.TryGetValue("application/json", out var jsonResponseMedia))
                                 {
                                     response.Content.Clear();
                                     response.Content["application/json"] = jsonResponseMedia;
                                 }
+                            }
+
+                            if (!string.IsNullOrEmpty(operation.OperationId) &&
+                                HistoryRowVersionHeaderOperationIds.Contains(operation.OperationId) &&
+                                response is OpenApiResponse concreteHistoryResponse)
+                            {
+                                AddRequiredByteHeader(
+                                    concreteHistoryResponse,
+                                    "X-History-RowVersion",
+                                    "Base64-encoded 8-byte completion projection head concurrency token.");
+                            }
+
+                            if (!string.IsNullOrEmpty(operation.OperationId) &&
+                                TaskRowVersionHeaderOperationIds.Contains(operation.OperationId) &&
+                                response is OpenApiResponse concreteTaskResponse)
+                            {
+                                AddRequiredByteHeader(
+                                    concreteTaskResponse,
+                                    "X-Task-RowVersion",
+                                    "Base64-encoded 8-byte care task concurrency token.");
                             }
                         }
                         else if (statusCode.StartsWith('4') || statusCode.StartsWith('5'))
@@ -149,6 +300,24 @@ internal sealed class OpenApiContractDocumentTransformer : IOpenApiDocumentTrans
         }
 
         return Task.CompletedTask;
+    }
+
+    private static void AddRequiredByteHeader(
+        OpenApiResponse response,
+        string headerName,
+        string description)
+    {
+        response.Headers ??= new Dictionary<string, IOpenApiHeader>();
+        response.Headers[headerName] = new OpenApiHeader
+        {
+            Description = description,
+            Required = true,
+            Schema = new OpenApiSchema
+            {
+                Type = JsonSchemaType.String,
+                Format = "byte"
+            }
+        };
     }
 
     private static void SetRequiredProperties(

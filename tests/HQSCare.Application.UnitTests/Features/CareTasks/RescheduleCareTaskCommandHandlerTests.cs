@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text.Json;
 using HQSCare.Application.Features.CareTasks.Commands.RescheduleCareTask;
 using HQSCare.Application.Features.Orchards.Common;
 using HQSCare.Application.UnitTests.Common;
@@ -190,6 +192,42 @@ public class RescheduleCareTaskCommandHandlerTests
             var committedRowVersion = new byte[] { 8, 7, 6, 5, 4, 3, 2, 1 };
             FakeCareTaskRepository.SetRowVersion(_task, committedRowVersion);
             Assert.That(result.Value.RowVersion, Is.EqualTo(RowVersionHelper.ToBase64(committedRowVersion)));
+        });
+    }
+
+    [Test]
+    public async Task WhenReschedulingSuccessfully_ShouldRecordOldAndNewExecutionDateInChangeHistory()
+    {
+        var handler = CreateHandler();
+        var originalExecutionDate = _task.ExecutionDate;
+        var newDate = _today.AddDays(10);
+
+        var command = new RescheduleCareTaskCommand(_task.Id, newDate, "Weather delay", InitialRowVersionBase64);
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(_historyRepo.Histories, Has.Count.EqualTo(1));
+
+        var history = _historyRepo.Histories[0];
+        Assert.Multiple(() =>
+        {
+            Assert.That(history.OldValues, Is.Not.Null.And.Not.Empty,
+                "ChangeHistory.OldValues must record previous ExecutionDate JSON before reschedule.");
+            Assert.That(history.NewValues, Is.Not.Null.And.Not.Empty,
+                "ChangeHistory.NewValues must record updated ExecutionDate JSON after reschedule.");
+            Assert.That(history.OldValues, Does.Not.Contain("192.168.1.100"),
+                "ClientIp must stay in dedicated ClientIp column and never leak into OldValues.");
+        });
+
+        using var oldDoc = JsonDocument.Parse(history.OldValues!);
+        using var newDoc = JsonDocument.Parse(history.NewValues!);
+        Assert.Multiple(() =>
+        {
+            Assert.That(oldDoc.RootElement.GetProperty("ExecutionDate").GetString(),
+                Is.EqualTo(originalExecutionDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)));
+            Assert.That(newDoc.RootElement.GetProperty("ExecutionDate").GetString(),
+                Is.EqualTo(newDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)));
         });
     }
 }

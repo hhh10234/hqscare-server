@@ -18,7 +18,9 @@ internal sealed class UpdateCareTaskDetailsCommandHandler(
     IChangeHistoryRepository changeHistoryRepository,
     ICurrentUser currentUser,
     TimeProvider timeProvider,
-    IClientIpProvider clientIpProvider)
+    IClientIpProvider clientIpProvider,
+    IWorkerSecurityRepository? workerSecurityRepository = null,
+    IWorkerPortalCoordinator? workerPortalCoordinator = null)
     : IRequestHandler<UpdateCareTaskDetailsCommand, Result<UpdateCareTaskDetailsResponseDto>>
 {
     public async Task<Result<UpdateCareTaskDetailsResponseDto>> Handle(
@@ -29,6 +31,23 @@ internal sealed class UpdateCareTaskDetailsCommandHandler(
         {
             return Result.Failure<UpdateCareTaskDetailsResponseDto>(CommonErrors.ConcurrencyConflict);
         }
+
+        if (workerSecurityRepository is not null && workerPortalCoordinator is not null)
+        {
+            return await workerPortalCoordinator.ExecuteAsync(
+                [new WorkerPortalLockRequest(WorkerPortalLockResourceKind.CareTaskSecurity, request.Id)],
+                ct => ExecuteUpdateAsync(request, originalRowVersion, ct),
+                cancellationToken);
+        }
+
+        return await ExecuteUpdateAsync(request, originalRowVersion, cancellationToken);
+    }
+
+    private async Task<Result<UpdateCareTaskDetailsResponseDto>> ExecuteUpdateAsync(
+        UpdateCareTaskDetailsCommand request,
+        byte[] originalRowVersion,
+        CancellationToken cancellationToken)
+    {
 
         var task = await careTaskRepository.GetWithDetailsByIdAsync(request.Id, cancellationToken);
         if (task is null)
@@ -53,6 +72,7 @@ internal sealed class UpdateCareTaskDetailsCommandHandler(
         }
 
         var now = timeProvider.GetUtcNow();
+        var wasWorkerExecution = task.ExecutionMethod == CareTaskExecutionMethod.Worker;
         var updateDetailsResult = task.UpdateDetails(request.WorkInstructions, request.Notes, request.ExecutionMethod);
         if (updateDetailsResult.IsFailure)
         {
@@ -173,6 +193,24 @@ internal sealed class UpdateCareTaskDetailsCommandHandler(
             clientIp: clientIpProvider.ClientIp);
 
         await changeHistoryRepository.AddAsync(history, cancellationToken);
+
+        if (workerSecurityRepository is not null
+            && wasWorkerExecution
+            && request.ExecutionMethod == CareTaskExecutionMethod.Personal)
+        {
+            task.DeactivateInvitation();
+            var taskSecurityState = await workerSecurityRepository.GetTaskSecurityStateAsync(task.Id, cancellationToken);
+            if (taskSecurityState is not null)
+            {
+                taskSecurityState.CloseGeneration(now);
+                await workerSecurityRepository.InvalidateGenerationCredentialsAsync(
+                    task.Id,
+                    taskSecurityState.InvitationGeneration,
+                    now,
+                    "SwitchedToPersonal",
+                    cancellationToken);
+            }
+        }
 
         return Result.Success(new UpdateCareTaskDetailsResponseDto(() => RowVersionHelper.ToBase64(task.RowVersion))
         {

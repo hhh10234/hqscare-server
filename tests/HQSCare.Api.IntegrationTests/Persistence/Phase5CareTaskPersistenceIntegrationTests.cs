@@ -1052,15 +1052,27 @@ public class Phase5CareTaskPersistenceIntegrationTests
 
         // SQL Server query to verify all foreign key columns have covering indexes
         var unindexedFks = await db.Database.SqlQueryRaw<string>(@"
-            SELECT fk.name AS FkName
+            SELECT DISTINCT fk.name AS FkName
             FROM sys.foreign_keys fk
-            JOIN sys.foreign_key_columns fkc ON fk.object_id = fkc.constraint_object_id
             WHERE NOT EXISTS (
                 SELECT 1
-                FROM sys.index_columns ic
-                WHERE ic.object_id = fkc.parent_object_id
-                  AND ic.column_id = fkc.parent_column_id
-                  AND ic.index_column_id = 1
+                FROM sys.indexes i
+                WHERE i.object_id = fk.parent_object_id
+                  AND i.is_disabled = 0
+                  AND i.is_hypothetical = 0
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM sys.foreign_key_columns fkc
+                      WHERE fkc.constraint_object_id = fk.object_id
+                        AND NOT EXISTS (
+                            SELECT 1
+                            FROM sys.index_columns ic
+                            WHERE ic.object_id = i.object_id
+                              AND ic.index_id = i.index_id
+                              AND ic.column_id = fkc.parent_column_id
+                              AND ic.key_ordinal = fkc.constraint_column_id
+                        )
+                  )
             )").ToListAsync();
 
         Assert.That(unindexedFks, Is.Empty,

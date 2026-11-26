@@ -6,6 +6,10 @@
 > Phạm vi được người dùng chọn: **UC-005–UC-009 đầy đủ cùng UC-010 tối thiểu**; SRS là chuẩn khi khác spec auth v0.9 hoặc scaffold mới.
 
 
+## Delta được duyệt — email đã xác minh, UC-007/008/009 (2026-11-25)
+
+[DELTA-UC007-009-VERIFIED-EMAIL-SMTP.md](DELTA-UC007-009-VERIFIED-EMAIL-SMTP.md) v1.0.0 được người dùng duyệt ngày 2026-11-25 ("Duyệt đề xuất", "Cho phép ghi SPEC"). Delta quay UC-007 (HTX đổi email phải qua xác minh), UC-008 (lý do bắt buộc cả hai chiều) và UC-009 (reset-access gửi link SMTP, bỏ mật khẩu tạm) về §3.3–§3.5 bên dưới, và thêm trạng thái email đã xác minh. Delta ưu tiên hơn hợp đồng đang ghi ở `API-CHANGELOG.md` cho các điểm đó. Phê duyệt thiết kế, không phải nghiệm thu implementation.
+
 ## Delta flow được người dùng duyệt — 2026-11-24
 
 Người dùng yêu cầu “bắt đầu sửa theo flow mới” và cho phép “sửa SPEC và ghi bằng chứng” trong chat ngày 2026-11-24. Delta này thay thế các mô tả mâu thuẫn về thứ tự UC-006/UC-010 bên dưới; các yêu cầu khác giữ nguyên. Đây là phê duyệt thiết kế, không phải nghiệm thu implementation.

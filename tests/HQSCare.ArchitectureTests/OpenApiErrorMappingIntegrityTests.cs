@@ -2127,6 +2127,38 @@ public class OpenApiErrorMappingIntegrityTests
                 ]
             }
         },
+        ["Auth_ConfirmAccessReset"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(AuthController),
+            ActionMethodName = nameof(AuthController.ConfirmAccessResetAsync),
+            OperationId = "Auth_ConfirmAccessReset",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-rate-limiting", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Auth.AccessResetToken.Required", "validationErrorItem"),
+                    ("Auth.AccessResetToken.InvalidFormat", "validationErrorItem"),
+                    ("User.NewPassword.Required", "validationErrorItem"),
+                    ("User.NewPassword.TooShort", "validationErrorItem"),
+                    ("User.NewPassword.MissingUppercase", "validationErrorItem"),
+                    ("User.NewPassword.MissingLowercase", "validationErrorItem"),
+                    ("User.NewPassword.MissingDigit", "validationErrorItem"),
+                    ("User.NewPassword.MissingSpecialChar", "validationErrorItem"),
+                    ("User.NewPassword.SameAsCurrent", "validationErrorItem"),
+                    ("User.InvalidAccessResetToken", "both")
+                ],
+                [409] = [("Common.ConcurrencyConflict", "errorCode")],
+                [415] = [("Common.UnsupportedMediaType", "errorCode")],
+                [429] = [("Common.TooManyRequests", "errorCode")]
+            }
+        },
         ["Auth_ConfirmPasswordReset"] = new ExpectedOperationSpec
         {
             ControllerType = typeof(AuthController),
@@ -2299,6 +2331,61 @@ public class OpenApiErrorMappingIntegrityTests
                 [429] = [("Common.TooManyRequests", "errorCode")]
             }
         },
+        ["Account_RequestEmailVerification"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(AccountController),
+            ActionMethodName = nameof(AccountController.RequestEmailVerificationAsync),
+            OperationId = "Account_RequestEmailVerification",
+            HasRequestBody = true,
+            Profiles = ["common-rate-limiting", "common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("User.RowVersion.Required", "validationErrorItem")
+                ],
+                [401] = [("Auth.Unauthorized", "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [("User.NotFound", "errorCode")],
+                [409] = [("Common.ConcurrencyConflict", "errorCode"), ("User.EmailAlreadyVerified", "errorCode"), ("User.EmailVerificationCooldown", "errorCode")],
+                [415] = [("Common.UnsupportedMediaType", "errorCode")],
+                [429] = [("Common.TooManyRequests", "errorCode")]
+            }
+        },
+        ["Account_ConfirmEmailVerification"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(AccountController),
+            ActionMethodName = nameof(AccountController.ConfirmEmailVerificationAsync),
+            OperationId = "Account_ConfirmEmailVerification",
+            HasRequestBody = true,
+            Profiles = ["common-rate-limiting", "common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("User.RowVersion.Required", "validationErrorItem"),
+                    ("User.Code.Required", "validationErrorItem"),
+                    ("User.Code.InvalidFormat", "validationErrorItem"),
+                    ("User.InvalidEmailVerificationCode", "both")
+                ],
+                [401] = [("Auth.Unauthorized", "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [("User.NotFound", "errorCode")],
+                [409] = [("Common.ConcurrencyConflict", "errorCode"), ("User.EmailAlreadyVerified", "errorCode")],
+                [415] = [("Common.UnsupportedMediaType", "errorCode")],
+                [429] = [("Common.TooManyRequests", "errorCode")]
+            }
+        },
         ["Account_ChangePassword"] = new ExpectedOperationSpec
         {
             ControllerType = typeof(AccountController),
@@ -2400,6 +2487,44 @@ public class OpenApiErrorMappingIntegrityTests
                 ]
             }
         },
+        ["Users_RequestOrchardOwnerEmailChange"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(UsersController),
+            ActionMethodName = nameof(UsersController.RequestOrchardOwnerEmailChangeAsync),
+            OperationId = "Users_RequestOrchardOwnerEmailChange",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("User.Id.Required", "validationErrorItem"),
+                    ("User.Email.Required", "validationErrorItem"),
+                    ("User.Email.InvalidFormat", "validationErrorItem"),
+                    ("User.Email.TooLong", "validationErrorItem"),
+                    ("User.Reason.Required", "validationErrorItem"),
+                    ("User.Reason.TooLong", "validationErrorItem"),
+                    ("User.RowVersion.Required", "validationErrorItem")
+                ],
+                [401] = [("Auth.Unauthorized", "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode"), ("User.CannotModifyNonOrchardOwner", "errorCode")],
+                [404] = [("User.NotFound", "errorCode")],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    ("User.AccountInactive", "errorCode"),
+                    ("User.EmailUnchanged", "errorCode"),
+                    ("User.EmailAlreadyExists", "errorCode"),
+                    ("User.EmailChangeCooldown", "errorCode")
+                ],
+                [415] = [("Common.UnsupportedMediaType", "errorCode")]
+            }
+        },
         ["Users_ToggleOrchardOwnerStatus"] = new ExpectedOperationSpec
         {
             ControllerType = typeof(UsersController),
@@ -2463,9 +2588,6 @@ public class OpenApiErrorMappingIntegrityTests
                     ("Common.InvalidInput", "validationErrorItem"),
                     ("Common.Validation", "validationErrorItem"),
                     ("User.Id.Required", "validationErrorItem"),
-                    ("User.Email.Required", "validationErrorItem"),
-                    ("User.Email.InvalidFormat", "validationErrorItem"),
-                    ("User.Email.TooLong", "validationErrorItem"),
                     ("User.FullName.Required", "validationErrorItem"),
                     ("User.FullName.TooLong", "validationErrorItem"),
                     ("User.PhoneNumber.Required", "validationErrorItem"),
@@ -2480,7 +2602,6 @@ public class OpenApiErrorMappingIntegrityTests
                 [
                     ("Common.ConcurrencyConflict", "errorCode"),
                     ("Common.UniqueConstraintViolation", "errorCode"),
-                    ("User.EmailAlreadyExists", "errorCode"),
                     ("User.PhoneNumberAlreadyExists", "errorCode")
                 ],
                 [415] = [("Common.UnsupportedMediaType", "errorCode")]
@@ -2511,8 +2632,9 @@ public class OpenApiErrorMappingIntegrityTests
                 [401] = [("Auth.Unauthorized", "errorCode")],
                 [403] = [("Auth.Forbidden", "errorCode"), ("User.CannotModifyNonOrchardOwner", "errorCode")],
                 [404] = [("User.NotFound", "errorCode")],
-                [409] = [("Common.ConcurrencyConflict", "errorCode"), ("User.AccountInactive", "errorCode")],
-                [415] = [("Common.UnsupportedMediaType", "errorCode")]
+                [409] = [("Common.ConcurrencyConflict", "errorCode"), ("User.AccountInactive", "errorCode"), ("User.ContactEmailNotVerified", "errorCode")],
+                [415] = [("Common.UnsupportedMediaType", "errorCode")],
+                [503] = [("User.AccessResetDeliveryFailed", "errorCode")]
             }
         },
         ["Users_UnlockOrchardOwner"] = new ExpectedOperationSpec
@@ -5926,7 +6048,7 @@ public class OpenApiErrorMappingIntegrityTests
     {
         var registry = OpenApiErrorMappingRegistry.Instance;
 
-        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(140), "The reviewed oracle must contain exactly 140 operations.");
+        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(144), "The reviewed oracle must contain exactly 144 operations.");
         Assert.That(registry.Mappings, Has.Count.EqualTo(_authoritativeExpectedErrorMatrix.Count),
             "Registry operation count must match the reviewed oracle.");
 
@@ -5990,7 +6112,7 @@ public class OpenApiErrorMappingIntegrityTests
             .Where(x => x.Value.HasRequestBody)
             .ToList();
 
-        Assert.That(bodyOps, Has.Count.EqualTo(71), "Exactly 71 operations must have a request body.");
+        Assert.That(bodyOps, Has.Count.EqualTo(75), "Exactly 75 operations must have a request body.");
 
         foreach (var (opId, spec) in bodyOps)
         {

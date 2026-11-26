@@ -34,10 +34,10 @@ public class OpenApiErrorCatalogIntegrityTests
             // The merged contract is the union of develop UC-067..077 and QuocAnh FE-01.
             // FE-01 adds 7 Domain and 90 Application identities to develop; shared catalog codes count once.
             // Only the four explicitly reviewed Domain G6 identities are excluded from historical counts.
-            Assert.That(fullCatalog, Has.Count.EqualTo(843), "Error catalog must contain exactly 843 unique codes.");
-            Assert.That(catalog, Has.Count.EqualTo(839), "Non-G6 error catalog must contain exactly 839 unique codes.");
-            Assert.That(domainCount, Is.EqualTo(373), "Non-G6 Domain layer must declare exactly 373 error codes.");
-            Assert.That(appCount, Is.EqualTo(456), "Application layer must declare exactly 456 validation codes.");
+            Assert.That(fullCatalog, Has.Count.EqualTo(852), "Error catalog must contain exactly 852 unique codes.");
+            Assert.That(catalog, Has.Count.EqualTo(848), "Non-G6 error catalog must contain exactly 848 unique codes.");
+            Assert.That(domainCount, Is.EqualTo(380), "Non-G6 Domain layer must declare exactly 380 error codes.");
+            Assert.That(appCount, Is.EqualTo(458), "Application layer must declare exactly 458 validation codes.");
             Assert.That(apiCount, Is.EqualTo(10), "Api layer must declare exactly 10 error codes.");
         });
     }
@@ -227,7 +227,9 @@ public class OpenApiErrorCatalogIntegrityTests
         [
             "User.AccountInactive", "User.AccountLocked", "User.AccountLockedTemporarily",
             "User.AccountNotLocked", "User.CannotDeactivateSelf", "User.CannotDeleteSelf",
-            "User.CannotModifyNonOrchardOwner", "User.EmailAlreadyExists", "User.InvalidCredentials",
+            "User.CannotModifyNonOrchardOwner", "User.EmailAlreadyExists", "User.EmailAlreadyVerified", "User.EmailVerificationCooldown", "User.EmailUnchanged",
+            "User.ContactEmailNotVerified", "User.AccessResetDeliveryFailed", "User.InvalidAccessResetToken",
+            "User.InvalidEmailVerificationCode", "User.InvalidCredentials",
             "User.InvalidCurrentPassword", "User.NotFound", "User.PhoneNumberAlreadyExists",
             "User.StatusAlreadySet", "User.UsernameAlreadyExists",
             "User.InvalidEmailChangeCode", "User.EmailChangeCooldown"

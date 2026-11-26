@@ -39,9 +39,8 @@ internal sealed class UpdateOrchardOwnerCommandHandler(
 
         var isFullNameChanged = user.FullName != request.FullName;
         var isPhoneChanged = user.PhoneNumber != request.PhoneNumber;
-        var isEmailChanged = user.Email != request.Email;
 
-        if (!isFullNameChanged && !isPhoneChanged && !isEmailChanged)
+        if (!isFullNameChanged && !isPhoneChanged)
         {
             // Valid no-op: no audit log, no version increment
             return Result.Success();
@@ -52,14 +51,9 @@ internal sealed class UpdateOrchardOwnerCommandHandler(
             return Result.Failure(UserErrors.PhoneNumberAlreadyExists);
         }
 
-        if (isEmailChanged && await userRepository.ExistsByEmailAsync(request.Email, targetUserId, cancellationToken))
-        {
-            return Result.Failure(UserErrors.EmailAlreadyExists);
-        }
-
-        var changedFieldsList = new List<string>(3);
-        var oldDict = new Dictionary<string, object?>(3);
-        var newDict = new Dictionary<string, object?>(3);
+        var changedFieldsList = new List<string>(2);
+        var oldDict = new Dictionary<string, object?>(2);
+        var newDict = new Dictionary<string, object?>(2);
 
         if (isFullNameChanged)
         {
@@ -75,18 +69,12 @@ internal sealed class UpdateOrchardOwnerCommandHandler(
             newDict["PhoneNumber"] = request.PhoneNumber;
         }
 
-        if (isEmailChanged)
-        {
-            changedFieldsList.Add("Email");
-            oldDict["Email"] = user.Email;
-            newDict["Email"] = request.Email;
-        }
-
         var changedFields = string.Join(",", changedFieldsList);
         var oldValues = JsonSerializer.Serialize(oldDict);
         var newValues = JsonSerializer.Serialize(newDict);
 
-        user.UpdateDetails(request.FullName, request.Email, request.PhoneNumber);
+        // Email is changed only through the verified email-change flow (DELTA-UC007-009 §3).
+        user.UpdateProfile(request.FullName, request.PhoneNumber);
 
         var now = timeProvider.GetUtcNow();
         var changeHistory = ChangeHistory.Create(

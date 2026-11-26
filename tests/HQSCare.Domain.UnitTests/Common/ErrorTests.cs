@@ -44,4 +44,16 @@ public class ErrorTests
             Assert.That(error.Type, Is.EqualTo(ErrorType.Conflict));
         });
     }
+
+    [Test]
+    public void Unavailable_CreatesUnavailableTypedError()
+    {
+        var error = Error.Unavailable("Test.Unavailable", "Downstream delivery is unavailable.");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(error.Code, Is.EqualTo("Test.Unavailable"));
+            Assert.That(error.Type, Is.EqualTo(ErrorType.Unavailable));
+        });
+    }
 }

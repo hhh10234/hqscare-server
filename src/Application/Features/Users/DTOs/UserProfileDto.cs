@@ -11,4 +11,5 @@ public sealed record UserProfileDto(
     bool MustChangePassword = false,
     Guid? OrchardId = null,
     string? OrchardName = null,
-    string? OrchardAddress = null);
+    string? OrchardAddress = null,
+    bool EmailVerified = false);

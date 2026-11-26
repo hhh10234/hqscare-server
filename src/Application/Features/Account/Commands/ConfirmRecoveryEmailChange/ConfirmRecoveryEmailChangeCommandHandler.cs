@@ -34,7 +34,8 @@ internal sealed class ConfirmRecoveryEmailChangeCommandHandler(
             return Result.Failure(UserErrors.EmailAlreadyExists);
         }
 
-        if (!await emailChanges.VerifyAndConsumeAsync(user.Id, request.Email, request.RowVersion, request.Code, cancellationToken))
+        var verification = await emailChanges.VerifyAndConsumeAsync(user.Id, request.Email, request.RowVersion, request.Code, cancellationToken);
+        if (!verification.IsValid)
         {
             return Result.Failure(UserErrors.InvalidEmailChangeCode);
         }
@@ -44,13 +45,19 @@ internal sealed class ConfirmRecoveryEmailChangeCommandHandler(
             return Result.Success();
         }
 
-        var oldValues = JsonSerializer.Serialize(new { user.Email });
-        user.UpdateDetails(user.FullName, request.Email, user.PhoneNumber);
+        var oldValues = JsonSerializer.Serialize(new { user.Email, user.EmailVerifiedAt });
+        var verifiedAt = clock.GetUtcNow();
+        user.ChangeEmailVerified(request.Email, verifiedAt);
         await history.AddAsync(ChangeHistory.Create(
-            entityType: "User", entityId: user.Id, action: "Update", changedFields: "Email",
-            oldValues: oldValues, newValues: JsonSerializer.Serialize(new { user.Email }),
-            reason: "Recovery email changed after new mailbox verification",
-            changedBy: currentUser.Id, actorType: ActorType.User, changedAt: clock.GetUtcNow()), cancellationToken);
+            entityType: "User", entityId: user.Id, action: "Update", changedFields: "Email,EmailVerifiedAt",
+            oldValues: oldValues,
+            newValues: verification.InitiatedBy is { } initiatedBy
+                ? JsonSerializer.Serialize(new { user.Email, user.EmailVerifiedAt, InitiatedBy = initiatedBy })
+                : JsonSerializer.Serialize(new { user.Email, user.EmailVerifiedAt }),
+            reason: verification.InitiatedBy is null
+                ? "Recovery email changed after new mailbox verification"
+                : "Email change initiated by a cooperative representative confirmed by the account holder",
+            changedBy: currentUser.Id, actorType: ActorType.User, changedAt: verifiedAt), cancellationToken);
         return Result.Success();
     }
 }

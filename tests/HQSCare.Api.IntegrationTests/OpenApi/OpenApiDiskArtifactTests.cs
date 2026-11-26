@@ -765,9 +765,6 @@ public class OpenApiDiskArtifactTests
                 ("Common.InvalidInput", "validationErrorItem", "profile", null),
                 ("Common.Validation", "validationErrorItem", "profile", null),
                 ("User.Id.Required", "validationErrorItem", "operation", null),
-                ("User.Email.Required", "validationErrorItem", "operation", null),
-                ("User.Email.InvalidFormat", "validationErrorItem", "operation", null),
-                ("User.Email.TooLong", "validationErrorItem", "operation", null),
                 ("User.FullName.Required", "validationErrorItem", "operation", null),
                 ("User.FullName.TooLong", "validationErrorItem", "operation", null),
                 ("User.PhoneNumber.Required", "validationErrorItem", "operation", null),
@@ -792,7 +789,6 @@ public class OpenApiDiskArtifactTests
             [
                 ("Common.ConcurrencyConflict", "errorCode", "profile", null),
                 ("Common.UniqueConstraintViolation", "errorCode", "profile", null),
-                ("User.EmailAlreadyExists", "errorCode", "operation", "The requested email belongs to another account."),
                 ("User.PhoneNumberAlreadyExists", "errorCode", "operation", "A user with this phone number already exists.")
             ],
             [415] =

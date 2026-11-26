@@ -15,6 +15,9 @@ public sealed record OutputContractDetailDto
     public OutputContractStatus Status { get; init; }
     public DateOnly? HandoverDate { get; init; }
     public string? FinalHandoverDocumentRef { get; init; }
+    public DateTimeOffset? CompletedAt { get; init; }
+    public Guid? PrimaryAttachmentId { get; init; }
+    public IReadOnlyList<Guid> FinalAttachmentIds { get; init; } = [];
     public string? Notes { get; init; }
     public IReadOnlyList<OutputContractItemDto> Items { get; init; } = [];
     public string RowVersion

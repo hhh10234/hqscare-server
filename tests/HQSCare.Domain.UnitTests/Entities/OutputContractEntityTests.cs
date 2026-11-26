@@ -140,7 +140,9 @@ public class OutputContractEntityTests
             "BBBG-HD001.pdf",
             deliveries,
             acceptedTotals,
-            hasPendingLots: false);
+            hasPendingLots: false,
+            primaryFinalAttachmentId: Guid.NewGuid(),
+            completedAt: DateTimeOffset.UnixEpoch);
 
         Assert.That(completeResult.IsFailure, Is.True);
         Assert.That(completeResult.Error.Code, Is.EqualTo(OutputContractErrors.ContractCompletionConditionsNotMetCode));
@@ -172,7 +174,9 @@ public class OutputContractEntityTests
             "BBBG-HD001.pdf",
             deliveries,
             acceptedTotals,
-            hasPendingLots: false);
+            hasPendingLots: false,
+            primaryFinalAttachmentId: Guid.NewGuid(),
+            completedAt: DateTimeOffset.UnixEpoch);
 
         Assert.That(completeResult.IsSuccess, Is.True);
         Assert.Multiple(() =>
@@ -194,7 +198,7 @@ public class OutputContractEntityTests
         var deliveries = new Dictionary<Guid, decimal> { [item1.Id] = 100m, [item2.Id] = 100m };
         var acceptedTotals = new Dictionary<Guid, decimal> { [item1.Id] = 100m, [item2.Id] = 100m };
 
-        var result = contract.Complete(new DateOnly(2026, 12, 5), "BBBG.pdf", deliveries, acceptedTotals, false);
+        var result = contract.Complete(new DateOnly(2026, 12, 5), "BBBG.pdf", deliveries, acceptedTotals, false, Guid.NewGuid(), DateTimeOffset.UnixEpoch);
 
         Assert.That(result.IsFailure, Is.True);
         Assert.Multiple(() =>
@@ -213,7 +217,7 @@ public class OutputContractEntityTests
 
         var deliveries = new Dictionary<Guid, decimal> { [item.Id] = 100m };
         var acceptedTotals = new Dictionary<Guid, decimal> { [item.Id] = 100m };
-        contract.Complete(new DateOnly(2026, 12, 5), "BBBG.pdf", deliveries, acceptedTotals, false);
+        contract.Complete(new DateOnly(2026, 12, 5), "BBBG.pdf", deliveries, acceptedTotals, false, Guid.NewGuid(), DateTimeOffset.UnixEpoch);
 
         Assert.That(contract.Status, Is.EqualTo(OutputContractStatus.Completed));
         Assert.That(item.QuantityDeliveredToBuyer, Is.EqualTo(100m));
@@ -252,7 +256,7 @@ public class OutputContractEntityTests
 
         var deliveries = new Dictionary<Guid, decimal> { [contractItem.Id] = 1000m };
         var acceptedTotals = new Dictionary<Guid, decimal> { [contractItem.Id] = 1000m };
-        contract.Complete(new DateOnly(2026, 12, 5), "BBBG.pdf", deliveries, acceptedTotals, false);
+        contract.Complete(new DateOnly(2026, 12, 5), "BBBG.pdf", deliveries, acceptedTotals, false, Guid.NewGuid(), DateTimeOffset.UnixEpoch);
 
         var lotResult = DeliveryLot.Create(
             "LOT-COMPLETED-01",

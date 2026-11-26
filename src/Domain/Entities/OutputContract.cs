@@ -51,6 +51,10 @@ public sealed class OutputContract : BaseAuditableEntity
 
     public string? FinalHandoverDocumentRef { get; private set; }
 
+    public Guid? PrimaryFinalAttachmentId { get; private set; }
+
+    public DateTimeOffset? CompletedAt { get; private set; }
+
     public string? Notes { get; private set; }
 
     public IReadOnlyCollection<ContractItem> ContractItems => _contractItems.AsReadOnly();
@@ -128,14 +132,16 @@ public sealed class OutputContract : BaseAuditableEntity
         string? finalHandoverDocumentRef,
         IDictionary<Guid, decimal> buyerDeliveries,
         IDictionary<Guid, decimal> itemAcceptedTotals,
-        bool hasPendingLots)
+        bool hasPendingLots,
+        Guid primaryFinalAttachmentId,
+        DateTimeOffset completedAt)
     {
         if (Status != OutputContractStatus.Open)
         {
             return Result.Failure(OutputContractErrors.ContractAlreadyCompleted);
         }
 
-        if (string.IsNullOrWhiteSpace(finalHandoverDocumentRef))
+        if (string.IsNullOrWhiteSpace(finalHandoverDocumentRef) || primaryFinalAttachmentId == Guid.Empty)
         {
             return Result.Failure(OutputContractErrors.FinalHandoverDocumentRequired);
         }
@@ -173,6 +179,8 @@ public sealed class OutputContract : BaseAuditableEntity
         Status = OutputContractStatus.Completed;
         HandoverDate = handoverDate;
         FinalHandoverDocumentRef = finalHandoverDocumentRef.Trim();
+        PrimaryFinalAttachmentId = primaryFinalAttachmentId;
+        CompletedAt = completedAt;
 
         return Result.Success();
     }

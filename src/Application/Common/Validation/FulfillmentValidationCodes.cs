@@ -19,4 +19,12 @@ public static class FulfillmentValidationCodes
         DefaultHttpStatus = 400,
         Location = ErrorPayloadLocation.ValidationErrorItem)]
     public const string ItemIdRequired = "ContractItem.Id.Required";
+
+    [ValidationCodeMetadata(
+        Description = "Attachment identifier is required.",
+        Conditions = "The route attachment identifier is empty.",
+        Distinctions = "Validates the attachment target inside the contract route.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string AttachmentIdRequired = "Attachment.Id.Required";
 }

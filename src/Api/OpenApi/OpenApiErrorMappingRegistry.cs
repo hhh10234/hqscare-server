@@ -281,6 +281,46 @@ public sealed partial class OpenApiErrorMappingRegistry
             mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, FulfillmentValidationCodes.ContractIdRequired);
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OutputContractErrors.NotFoundCode);
         });
+        ForAction<OutputContractsController>(nameof(OutputContractsController.CompleteAsync), "OutputContracts_Complete", mapping =>
+        {
+            mapping.ApplyProfile("common-content-negotiation");
+            mapping.ApplyProfile("common-model-binding-body");
+            mapping.ApplyProfile("common-validation-behaviour");
+            mapping.ApplyProfile("common-auth-challenge");
+            mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem,
+                OutputContractValidationCodes.RowVersionRequired, OutputContractValidationCodes.HandoverDateRequired,
+                OutputContractValidationCodes.HandoverDateInFuture, OutputContractValidationCodes.BuyerDeliveriesRequired,
+                OutputContractValidationCodes.BuyerDeliveriesInvalidValue, OutputContractValidationCodes.FinalUploadIdsRequired,
+                OutputContractValidationCodes.FinalUploadIdsInvalidValue, OutputContractValidationCodes.PrimaryFinalUploadIdNotInFinalUploads,
+                OutputContractValidationCodes.UploadRowVersionsInvalidValue);
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractCompletionConditionsNotMetCode,
+                OutputContractErrors.BuyerDeliveryExceedsAcceptedQuantityCode, OutputContractErrors.FinalHandoverDocumentRequiredCode,
+                AttachmentErrors.InvalidUploadPurposeCode, AttachmentErrors.UploadExpiredCode, AttachmentErrors.InvalidFileContentCode);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OutputContractErrors.NotFoundCode, AttachmentErrors.UploadNotFoundCode);
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode,
+                CommonErrors.ConcurrencyConflict.Code, AttachmentErrors.UploadConflictCode);
+        });
+        ForAction<OutputContractsController>(nameof(OutputContractsController.GetAttachmentsAsync), "OutputContracts_GetAttachments", mapping =>
+        {
+            mapping.ApplyProfile("common-model-binding-query");
+            mapping.ApplyProfile("common-validation-behaviour");
+            mapping.ApplyProfile("common-auth-challenge");
+            mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, FulfillmentValidationCodes.ContractIdRequired,
+                CommonValidationCodes.PageNumberOutOfRange, CommonValidationCodes.PageSizeOutOfRange);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OutputContractErrors.NotFoundCode);
+        });
+        ForAction<OutputContractsController>(nameof(OutputContractsController.GetAttachmentContentAsync), "OutputContracts_GetAttachmentContent", mapping =>
+        {
+            mapping.ApplyProfile("common-model-binding-query");
+            mapping.ApplyProfile("common-validation-behaviour");
+            mapping.ApplyProfile("common-auth-challenge");
+            mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, FulfillmentValidationCodes.ContractIdRequired,
+                FulfillmentValidationCodes.AttachmentIdRequired);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, AttachmentErrors.NotFoundCode, AttachmentErrors.ContentNotFoundCode);
+        });
         ForAction<OrchardSupplyContributionsController>(nameof(OrchardSupplyContributionsController.GetPagedAsync), "OrchardSupplyContributions_GetPaged", mapping =>
         {
             mapping.ApplyProfile("common-model-binding-query");

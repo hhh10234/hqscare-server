@@ -12,7 +12,7 @@ namespace HQSCare.Application.Features.OutputContracts.Commands.CreateOutputCont
 
 internal sealed class CreateOutputContractCommandHandler(IOutputContractRepository repository,
     IOutputContractQueries queries, IChangeHistoryRepository historyRepository, ICurrentUser currentUser,
-    IClientIpProvider clientIpProvider, TimeProvider clock, ICommercialContractUploadClaims claims)
+    IClientIpProvider clientIpProvider, TimeProvider clock, IContractUploadClaims claims)
     : IRequestHandler<CreateOutputContractCommand, Result<OutputContractDetailDto>>
 {
     public async Task<Result<OutputContractDetailDto>> Handle(CreateOutputContractCommand request, CancellationToken ct)
@@ -51,7 +51,8 @@ internal sealed class CreateOutputContractCommandHandler(IOutputContractReposito
                 return Result.Failure<OutputContractDetailDto>(added.Error);
             }
         }
-        var claimed = await claims.StageClaimsAsync(contract.Id, request.CommercialUploadIds, request.UploadRowVersions, ct);
+        var claimed = await claims.StageClaimsAsync(contract.Id, ContractDocumentPurpose.Commercial, request.CommercialUploadIds,
+            request.UploadRowVersions, ct);
         if (claimed.IsFailure) { return Result.Failure<OutputContractDetailDto>(claimed.Error); }
         await repository.AddAsync(contract, ct);
         var history = ChangeHistory.Create("OutputContract", contract.Id, "Create",

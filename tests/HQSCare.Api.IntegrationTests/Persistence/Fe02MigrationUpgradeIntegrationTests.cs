@@ -49,7 +49,8 @@ public class Fe02MigrationUpgradeIntegrationTests
             var contract = created.Value;
             var item = contract.AddItem(fruit.Id, unit.Id, "Grade A", 100m, 1000m, day.AddDays(10));
             Assert.That(item.IsSuccess, Is.True);
-            await db.AddRangeAsync(fruit, unit, orchard, contract);
+            await db.AddRangeAsync(fruit, unit, orchard);
+            await Phase7SupplyChainPersistenceIntegrationTests.InsertLegacyContractAsync(db, contract, now);
             await db.SaveChangesAsync();
             await db.Database.ExecuteSqlInterpolatedAsync($"""
                 INSERT INTO SupplementaryRequests
@@ -146,7 +147,9 @@ public class Fe02MigrationUpgradeIntegrationTests
 
             using var read = factory.Services.CreateScope();
             var readDb = read.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var contract = await readDb.OutputContracts.AsNoTracking().SingleAsync(x => x.Id == contractId);
+            // Project legacy columns only: this schema predates the completion columns of the current model.
+            var contract = await readDb.OutputContracts.AsNoTracking().Where(x => x.Id == contractId)
+                .Select(x => new { x.BuyerName, x.Notes, x.SigningDate, x.RowVersion }).SingleAsync();
             var item = await readDb.ContractItems.AsNoTracking().SingleAsync(x => x.Id == itemId);
             var request = await readDb.OrchardSupplyRequests.AsNoTracking().SingleAsync(x => x.Id == requestId);
             var commitment = await readDb.OutputCommitments.AsNoTracking().SingleAsync(x => x.Id == commitmentId);

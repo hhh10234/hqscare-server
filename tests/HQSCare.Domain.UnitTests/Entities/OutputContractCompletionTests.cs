@@ -40,7 +40,7 @@ public class OutputContractCompletionTests
         var (contract, first, second) = CreateContract();
         var result = contract.Complete(_handover, reference,
             new Dictionary<Guid, decimal> { [first.Id] = 80m, [second.Id] = 40m },
-            new Dictionary<Guid, decimal> { [first.Id] = 100m, [second.Id] = 50m }, false);
+            new Dictionary<Guid, decimal> { [first.Id] = 100m, [second.Id] = 50m }, false, Guid.NewGuid(), DateTimeOffset.UnixEpoch);
         Assert.That(result.Error, Is.EqualTo(OutputContractErrors.FinalHandoverDocumentRequired));
         AssertUnchanged(contract);
     }
@@ -51,7 +51,7 @@ public class OutputContractCompletionTests
         var (contract, first, second) = CreateContract();
         var result = contract.Complete(_handover, "receipt-1",
             new Dictionary<Guid, decimal> { [first.Id] = 80m, [second.Id] = 51m },
-            new Dictionary<Guid, decimal> { [first.Id] = 100m, [second.Id] = 50m }, false);
+            new Dictionary<Guid, decimal> { [first.Id] = 100m, [second.Id] = 50m }, false, Guid.NewGuid(), DateTimeOffset.UnixEpoch);
         Assert.That(result.Error, Is.EqualTo(OutputContractErrors.BuyerDeliveryExceedsAcceptedQuantity));
         AssertUnchanged(contract);
     }
@@ -62,7 +62,7 @@ public class OutputContractCompletionTests
         var (contract, first, second) = CreateContract();
         var result = contract.Complete(_handover, "receipt-1",
             new Dictionary<Guid, decimal> { [first.Id] = 80m },
-            new Dictionary<Guid, decimal> { [first.Id] = 100m, [second.Id] = 50m }, false);
+            new Dictionary<Guid, decimal> { [first.Id] = 100m, [second.Id] = 50m }, false, Guid.NewGuid(), DateTimeOffset.UnixEpoch);
         Assert.That(result.Error, Is.EqualTo(OutputContractErrors.ContractCompletionConditionsNotMet));
         AssertUnchanged(contract);
     }
@@ -73,7 +73,8 @@ public class OutputContractCompletionTests
         var created = OutputContract.Create("EMPTY", "Test Buyer", _signing, _signing.AddMonths(1));
         Assert.That(created.IsSuccess, Is.True);
         var contract = created.Value;
-        var result = contract.Complete(_handover, "receipt-1", new Dictionary<Guid, decimal>(), new Dictionary<Guid, decimal>(), false);
+        var result = contract.Complete(_handover, "receipt-1", new Dictionary<Guid, decimal>(), new Dictionary<Guid, decimal>(), false,
+            Guid.NewGuid(), DateTimeOffset.UnixEpoch);
         Assert.That(result.Error, Is.EqualTo(OutputContractErrors.ContractCompletionConditionsNotMet));
         AssertUnchanged(contract);
     }
@@ -84,7 +85,7 @@ public class OutputContractCompletionTests
         var (contract, first, second) = CreateContract();
         var result = contract.Complete(_handover, "receipt-1",
             new Dictionary<Guid, decimal> { [first.Id] = 80m, [second.Id] = 40m, [Guid.NewGuid()] = 0m },
-            new Dictionary<Guid, decimal> { [first.Id] = 100m, [second.Id] = 50m }, false);
+            new Dictionary<Guid, decimal> { [first.Id] = 100m, [second.Id] = 50m }, false, Guid.NewGuid(), DateTimeOffset.UnixEpoch);
         Assert.That(result.Error, Is.EqualTo(OutputContractErrors.ContractCompletionConditionsNotMet));
         AssertUnchanged(contract);
     }
@@ -95,7 +96,7 @@ public class OutputContractCompletionTests
         var (contract, first, second) = CreateContract();
         var result = contract.Complete(_handover, "receipt-1",
             new Dictionary<Guid, decimal> { [first.Id] = 80m, [second.Id] = -1m },
-            new Dictionary<Guid, decimal> { [first.Id] = 100m, [second.Id] = 50m }, false);
+            new Dictionary<Guid, decimal> { [first.Id] = 100m, [second.Id] = 50m }, false, Guid.NewGuid(), DateTimeOffset.UnixEpoch);
         Assert.That(result.Error, Is.EqualTo(OutputContractErrors.ContractCompletionConditionsNotMet));
         AssertUnchanged(contract);
     }
@@ -106,7 +107,7 @@ public class OutputContractCompletionTests
         var (contract, first, second) = CreateContract();
         var result = contract.Complete(_handover, "receipt-1",
             new Dictionary<Guid, decimal> { [first.Id] = 80m, [second.Id] = 40.00001m },
-            new Dictionary<Guid, decimal> { [first.Id] = 100m, [second.Id] = 50m }, false);
+            new Dictionary<Guid, decimal> { [first.Id] = 100m, [second.Id] = 50m }, false, Guid.NewGuid(), DateTimeOffset.UnixEpoch);
         Assert.That(result.Error, Is.EqualTo(OutputContractErrors.ContractCompletionConditionsNotMet));
         AssertUnchanged(contract);
     }
@@ -117,7 +118,7 @@ public class OutputContractCompletionTests
         var (contract, first, second) = CreateContract();
         var result = contract.Complete(_handover, "receipt-1",
             new Dictionary<Guid, decimal> { [first.Id] = 80m, [second.Id] = 40m },
-            new Dictionary<Guid, decimal> { [first.Id] = 100m, [second.Id] = 50m }, true);
+            new Dictionary<Guid, decimal> { [first.Id] = 100m, [second.Id] = 50m }, true, Guid.NewGuid(), DateTimeOffset.UnixEpoch);
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.EqualTo(OutputContractErrors.ContractCompletionConditionsNotMet));
         AssertUnchanged(contract);
@@ -129,7 +130,7 @@ public class OutputContractCompletionTests
         var (contract, first, second) = CreateContract();
         var result = contract.Complete(_handover, "receipt-1",
             new Dictionary<Guid, decimal> { [first.Id] = 80m, [second.Id] = 40m },
-            new Dictionary<Guid, decimal> { [first.Id] = 100m, [second.Id] = 49m }, false);
+            new Dictionary<Guid, decimal> { [first.Id] = 100m, [second.Id] = 49m }, false, Guid.NewGuid(), DateTimeOffset.UnixEpoch);
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.EqualTo(OutputContractErrors.ContractCompletionConditionsNotMet));
         AssertUnchanged(contract);
@@ -141,7 +142,7 @@ public class OutputContractCompletionTests
         var (contract, first, second) = CreateContract();
         var result = contract.Complete(_handover, "receipt-1",
             new Dictionary<Guid, decimal> { [first.Id] = 80m, [Guid.NewGuid()] = 40m },
-            new Dictionary<Guid, decimal> { [first.Id] = 100m, [second.Id] = 50m }, false);
+            new Dictionary<Guid, decimal> { [first.Id] = 100m, [second.Id] = 50m }, false, Guid.NewGuid(), DateTimeOffset.UnixEpoch);
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.EqualTo(OutputContractErrors.ContractCompletionConditionsNotMet));
         AssertUnchanged(contract);
@@ -153,7 +154,7 @@ public class OutputContractCompletionTests
         var (contract, first, second) = CreateContract();
         var result = contract.Complete(_handover, "receipt-1",
             new Dictionary<Guid, decimal> { [first.Id] = 80m, [second.Id] = 100_000_000_000_000m },
-            new Dictionary<Guid, decimal> { [first.Id] = 100m, [second.Id] = 50m }, false);
+            new Dictionary<Guid, decimal> { [first.Id] = 100m, [second.Id] = 50m }, false, Guid.NewGuid(), DateTimeOffset.UnixEpoch);
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.EqualTo(OutputContractErrors.ContractCompletionConditionsNotMet));
         AssertUnchanged(contract);
@@ -165,9 +166,9 @@ public class OutputContractCompletionTests
         var (contract, first, second) = CreateContract();
         var accepted = new Dictionary<Guid, decimal> { [first.Id] = 100m, [second.Id] = 50m };
         Assert.That(contract.Complete(_handover, "receipt-1",
-            new Dictionary<Guid, decimal> { [first.Id] = 80m, [second.Id] = 40m }, accepted, false).IsSuccess, Is.True);
+            new Dictionary<Guid, decimal> { [first.Id] = 80m, [second.Id] = 40m }, accepted, false, Guid.NewGuid(), DateTimeOffset.UnixEpoch).IsSuccess, Is.True);
         var repeated = contract.Complete(_handover.AddDays(1), "receipt-2",
-            new Dictionary<Guid, decimal> { [first.Id] = 100m, [second.Id] = 50m }, accepted, false);
+            new Dictionary<Guid, decimal> { [first.Id] = 100m, [second.Id] = 50m }, accepted, false, Guid.NewGuid(), DateTimeOffset.UnixEpoch);
         Assert.That(repeated.IsFailure, Is.True);
         Assert.That(repeated.Error, Is.EqualTo(OutputContractErrors.ContractAlreadyCompleted));
         Assert.That(repeated.Error.Type, Is.EqualTo(HQSCare.Domain.Common.ErrorType.Conflict));
@@ -186,7 +187,7 @@ public class OutputContractCompletionTests
         var (contract, first, second) = CreateContract();
         var result = contract.Complete(_handover, " receipt-1 ",
             new Dictionary<Guid, decimal> { [first.Id] = 80m, [second.Id] = 40m },
-            new Dictionary<Guid, decimal> { [first.Id] = 100m, [second.Id] = 50m }, false);
+            new Dictionary<Guid, decimal> { [first.Id] = 100m, [second.Id] = 50m }, false, Guid.NewGuid(), DateTimeOffset.UnixEpoch);
         Assert.That(result.IsSuccess, Is.True);
         Assert.Multiple(() =>
         {

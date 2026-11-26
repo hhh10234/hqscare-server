@@ -74,7 +74,8 @@ public class GetOrchardOwnerByIdQueryTests
             Guid.NewGuid(),
             "Orchard Name",
             "Orchard Address",
-            "Active");
+            "Active",
+            true);
 
         _userQueries.Owners[targetId] = expectedDto;
 

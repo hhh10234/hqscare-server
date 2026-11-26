@@ -167,6 +167,43 @@ public class ProfileOpenApiContractIntegrationTests
     }
 
     [Test]
+    public async Task OpenApiContract_EmailVerificationActions_RequireBoundInputsAndExposeFlag()
+    {
+        using var doc = await GetOpenApiDocumentAsync();
+        var schemas = doc.RootElement.GetProperty("components").GetProperty("schemas");
+        (string SchemaName, string Route, string OperationId, string[] Fields)[] cases =
+        [
+            ("RequestEmailVerificationCommand", "/api/account/email-verification/request", "Account_RequestEmailVerification", ["rowVersion"]),
+            ("ConfirmEmailVerificationCommand", "/api/account/email-verification/confirm", "Account_ConfirmEmailVerification", ["code", "rowVersion"])
+        ];
+        foreach (var (schemaName, route, operationId, fields) in cases)
+        {
+            var schema = schemas.GetProperty(schemaName);
+            var properties = schema.GetProperty("properties");
+            Assert.That(properties.EnumerateObject().Select(p => p.Name), Is.EquivalentTo(fields));
+            Assert.That(schema.GetProperty("required").EnumerateArray().Select(p => p.GetString()), Is.EquivalentTo(fields));
+            Assert.That(properties.GetProperty("rowVersion").GetProperty("format").GetString(), Is.EqualTo("byte"));
+            var operation = doc.RootElement.GetProperty("paths").GetProperty(route).GetProperty("post");
+            Assert.That(operation.GetProperty("operationId").GetString(), Is.EqualTo(operationId));
+            var responses = operation.GetProperty("responses");
+            Assert.That(responses.GetProperty("200").TryGetProperty("content", out _), Is.False);
+            foreach (var status in new[] { "400", "401", "403", "404", "409", "415", "429" })
+            {
+                Assert.That(responses.GetProperty(status).GetProperty("content").TryGetProperty("application/problem+json", out _), Is.True, status);
+            }
+        }
+
+        var code = schemas.GetProperty("ConfirmEmailVerificationCommand").GetProperty("properties").GetProperty("code");
+        Assert.That(code.GetProperty("pattern").GetString(), Is.EqualTo("^[0-9]{6}$"));
+        Assert.That(code.GetProperty("writeOnly").GetBoolean(), Is.True);
+        var profile = schemas.GetProperty("UserProfileDto");
+        Assert.That(profile.GetProperty("properties").GetProperty("emailVerified").GetProperty("type").GetString(), Is.EqualTo("boolean"));
+        Assert.That(profile.GetProperty("required").EnumerateArray().Select(p => p.GetString()), Does.Contain("emailVerified"));
+        var owner = schemas.GetProperty("OrchardOwnerDto");
+        Assert.That(owner.GetProperty("properties").GetProperty("emailVerified").GetProperty("type").GetString(), Is.EqualTo("boolean"));
+    }
+
+    [Test]
     public async Task OpenApiContract_ProfileArtifact_MatchesRuntimeSchemasAndOperations()
     {
         using var runtime = await GetOpenApiDocumentAsync();

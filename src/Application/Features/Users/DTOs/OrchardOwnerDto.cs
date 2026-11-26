@@ -13,4 +13,5 @@ public sealed record OrchardOwnerDto(
     Guid? OrchardId,
     string? OrchardName,
     string? OrchardAddress,
-    string EffectiveStatus);
+    string EffectiveStatus,
+    bool EmailVerified);

@@ -14,6 +14,14 @@
 
 ## [Chưa phát hành]
 
+### 2026-11-26 — Công bố Snapshot Hợp đồng API (develop)
+
+- **Publication (develop snapshot):** Hợp nhất các PR #59 (FE07), PR #64 (UC007–009 email verified / reset link qua SMTP) và PR #65 + PR #66 (FE-02 nền hợp đồng đầu ra, nhu cầu, cam kết, phân bổ, giao nhận và tệp đính kèm UC023–032) tại merge commit [`822c472e3895e7c2f6dffcc17188225574044ae4`](https://github.com/hhh10234/hqscare-server/commit/822c472e3895e7c2f6dffcc17188225574044ae4), source commit [`2a4a45db7a8d2af473dbab3039a4008a27dbf9a6`](https://github.com/hhh10234/hqscare-server/commit/2a4a45db7a8d2af473dbab3039a4008a27dbf9a6).
+- **Schema hợp nhất (`src/Api/openapi.json`):** **2697685 raw bytes**, SHA-256 `96644F657BD1E351B36AE7841150840671A01BCF075AB8F1281C3A02F409E78D`; [schema source bất biến](https://github.com/hhh10234/hqscare-server/blob/2a4a45db7a8d2af473dbab3039a4008a27dbf9a6/src/Api/openapi.json), [raw schema source](https://raw.githubusercontent.com/hhh10234/hqscare-server/2a4a45db7a8d2af473dbab3039a4008a27dbf9a6/src/Api/openapi.json).
+- **Các snapshot trung gian (lịch sử merge PR):**
+  - PR #64 (UC007–009): merge commit [`50180a635479e19c06b295c560c060a117106139`](https://github.com/hhh10234/hqscare-server/commit/50180a635479e19c06b295c560c060a117106139), source commit [`07855b5eb72fd987049fe074291a330e9307a7e9`](https://github.com/hhh10234/hqscare-server/commit/07855b5eb72fd987049fe074291a330e9307a7e9) — **2303550 raw bytes**, SHA-256 `665CB20477439982052DCE622A9FBB4F859C7FBDEBE3678D594997F3C4CECB8F`.
+  - PR #59 (FE07): merge commit [`b0cfcd63bb50948801a50a522a914802acb35db3`](https://github.com/hhh10234/hqscare-server/commit/b0cfcd63bb50948801a50a522a914802acb35db3), source commit [`17d2a98dff2dd3d82bf50c1021becc90f77602d4`](https://github.com/hhh10234/hqscare-server/commit/17d2a98dff2dd3d82bf50c1021becc90f77602d4) — **2250142 raw bytes**, SHA-256 `65B22453FC987746172EC6F3D766275E713C1060B3E4579A50DA8C80EB345A12`.
+
 ### 2026-11-26 — ADDED: hoàn tất hợp đồng đầu ra (UC-031)
 
 - ➕ **ADDED** `POST /api/output-contracts/{id}/complete` (`OutputContracts_Complete`), chỉ HTX. Body:
@@ -167,8 +175,9 @@
 - ➕ **ADDED — catalog:** `OutputContract.FinalHandoverDocumentRequired` (400) khi Domain completion thiếu/null/blank chứng từ cuối; `OutputContract.BuyerDeliveryExceedsAcceptedQuantity` (400) khi một item bàn giao cho buyer vượt QC accepted của chính item đó. Guards kiểm hết trước mutation; không bù chéo quantities giữa items.
 - **Chưa công bố endpoint:** đây là delta Domain theo SPEC API amendment v0.3/D08; UC031 request/response, Azure claim và endpoint chưa triển khai. Không suy OpenAPI catalog entry là API đã dùng được hoặc FE đã sync. Không đổi mã/status hiện hữu `OutputContract.ContractAlreadyCompleted` trong bước này.
 
-### 2026-11-26 — BREAKING: UC009 reset-access gửi link một lần qua SMTP, bỏ mật khẩu tạm
+### 2026-11-26 — BREAKING: UC009 reset-access gửi link một lần qua SMTP, bỏ mật khẩu tạm (PR #64)
 
+- **Publication:** PR #64 đã merge vào `develop` tại merge commit [`50180a635479e19c06b295c560c060a117106139`](https://github.com/hhh10234/hqscare-server/commit/50180a635479e19c06b295c560c060a117106139), source commit [`07855b5eb72fd987049fe074291a330e9307a7e9`](https://github.com/hhh10234/hqscare-server/commit/07855b5eb72fd987049fe074291a330e9307a7e9). Schema intermediate: **2303550 raw bytes**, SHA-256 `665CB20477439982052DCE622A9FBB4F859C7FBDEBE3678D594997F3C4CECB8F`.
 - 💥 **BREAKING** `POST /api/orchard-owners/{id}/reset-access` (`Users_ResetOrchardOwnerAccess`): response **200 body rỗng** (bỏ `ResetOrchardOwnerAccessResponseDto.temporaryPassword`).
   Request giữ `{ identityVerified=true, reason, rowVersion }`. Hệ thống gửi link một lần tới **email đã xác minh** của chủ vườn; HTX không nhận link, token hay mật khẩu.
   Gửi thành công: bật `MustChangePassword`, thu hồi phiên cũ, xóa khóa/bộ đếm đăng nhập; mật khẩu hiện tại **không** đổi. Link chỉ dùng được sau khi reset commit.
@@ -227,12 +236,13 @@
 - FE: dialog kích hoạt phải bắt buộc nhập lý do và luôn gửi `reason` (đúng FE SPEC `feat-orchard-owners-fe` FE-OWNER-005).
 - Nguồn: `.sdd/specs/feat-srs-account-onboarding/DELTA-UC007-009-VERIFIED-EMAIL-SMTP.md` §4.
 
-### 2026-11-25 — FE07: sửa yield-by-grade và bổ sung dữ liệu drilldown
+### 2026-11-25 — FE07: sửa yield-by-grade và bổ sung dữ liệu drilldown (PR #59)
 
 - 💥 **BREAKING** Response so sánh mùa vụ bỏ `yieldMetrics.totalGradeAKg`, `totalGradeBKg`, `totalGradeCKg`, `totalRejectedKg`: tên grade do chủ vườn cấu hình, không phải category A/B/C hoặc kết quả QC. FE dùng `gradeDistributions` theo `gradeId`/`gradeName`, `totalKg` và `percentage`; `totalActualYieldKg` vẫn bao gồm toàn bộ harvest, không trừ QC rejected.
 - 💥 **BREAKING** Task detail bổ sung `workInstructions`, `targetScope`, các target ID, `targetPlantsCount`, `targetPlantIds`, `materials` và `detailCollectionLimit`. Materials gồm planned/reserved/actual và returned/damaged/lost; actual nullable không được hiển thị thành zero đã xác nhận. Hai collection giới hạn 100, tổng số giữ ở `targetPlantsCount`/`materialsCount`; không suy collection đã đầy đủ nếu count lớn hơn số phần tử. Ownership và HTX không được đọc private task giữ nguyên.
 - 💥 **BREAKING** Overview HTX `outputContracts.items` thêm `deliveryDeadline` từ ngày hết hạn hợp đồng; `contractDate` vẫn là ngày ký và accepted fulfillment giữ nguồn QC.
-- Source đang sửa local, chưa phát hành/deploy. FE chỉ sync client từ OpenAPI được regenerate và kiểm chứng ở revision bàn giao; không nhận entry này là bằng chứng runtime đã đạt.
+- **Publication:** PR #59 đã merge vào `develop` tại merge commit [`b0cfcd63bb50948801a50a522a914802acb35db3`](https://github.com/hhh10234/hqscare-server/commit/b0cfcd63bb50948801a50a522a914802acb35db3), source commit [`17d2a98dff2dd3d82bf50c1021becc90f77602d4`](https://github.com/hhh10234/hqscare-server/commit/17d2a98dff2dd3d82bf50c1021becc90f77602d4). Bổ sung metadata ngày 2026-11-26, không đổi schema; lấy `src/Api/openapi.json` và changelog tại cùng publication ref bất biến do Navigator bàn giao. Đây là công bố contract, **không** xác nhận deployment/runtime hoặc FE E2E.
+- **Schema snapshot (`src/Api/openapi.json`):** **2250142 raw bytes**, SHA-256 `65B22453FC987746172EC6F3D766275E713C1060B3E4579A50DA8C80EB345A12`; [schema source bất biến](https://github.com/hhh10234/hqscare-server/blob/17d2a98dff2dd3d82bf50c1021becc90f77602d4/src/Api/openapi.json), [raw schema source](https://raw.githubusercontent.com/hhh10234/hqscare-server/17d2a98dff2dd3d82bf50c1021becc90f77602d4/src/Api/openapi.json).
 
 
 ### 2026-11-24 — BREAKING: tạo tài khoản chủ trước, tạo vườn chọn chủ có sẵn

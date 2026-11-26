@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Common.Validation;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Errors;
@@ -194,6 +195,44 @@ public class OrchardOwnerStatusAndUnlockIntegrationTests
             Assert.That(audit!.Reason, Is.EqualTo(reactivationReason));
             Assert.That(audit.NewValues, Does.Contain("\"IsActive\":\"Active\""));
         });
+    }
+
+    [TestCase("absent")]
+    [TestCase(null)]
+    [TestCase("")]
+    [TestCase("   ")]
+    public async Task ToggleStatus_WhenActivatingWithoutReason_Returns400WithoutChanges(string? reason)
+    {
+        var (user, _) = await SeedOrchardOwnerUserAsync(isActive: false);
+        var adminToken = await _client.GetAdminTokenAsync(_factory);
+        var rowVersion = Convert.ToBase64String(user.RowVersion);
+        var body = reason == "absent"
+            ? JsonSerializer.Serialize(new { isActive = true, rowVersion })
+            : JsonSerializer.Serialize(new { isActive = true, reason, rowVersion });
+
+        using var request = new HttpRequestMessage(HttpMethod.Put, $"/api/orchard-owners/{user.Id}/status")
+        {
+            Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json")
+        };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
+        using var response = await _client.SendAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.That(problem.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo("Common.ValidationFailed"));
+        var errors = problem.RootElement.GetProperty("validationErrors").EnumerateArray();
+        Assert.That(errors.Any(error => error.GetProperty("field").GetString() == "reason" &&
+            error.GetProperty("code").GetString() == UserValidationCodes.ReasonRequired), Is.True);
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var unchanged = await db.Users.AsNoTracking().FirstAsync(u => u.Id == user.Id);
+        Assert.Multiple(() =>
+        {
+            Assert.That(unchanged.IsActive, Is.False);
+            Assert.That(unchanged.RowVersion, Is.EqualTo(user.RowVersion));
+        });
+        Assert.That(await db.ChangeHistories.AnyAsync(h => h.EntityId == user.Id), Is.False);
     }
 
     [Test]

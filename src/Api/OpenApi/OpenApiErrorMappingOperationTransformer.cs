@@ -257,6 +257,7 @@ public sealed class OpenApiErrorMappingOperationTransformer : IOpenApiOperationT
         415 => "Unsupported Media Type. Request body content type not supported.",
         429 => "Too Many Requests. Rate limit exceeded.",
         500 => "Internal Server Error. An unexpected error occurred.",
+        503 => "Service Unavailable. A required downstream channel could not complete the request; nothing was changed.",
         _ => $"Error response with HTTP status {statusCode}."
     };
 }

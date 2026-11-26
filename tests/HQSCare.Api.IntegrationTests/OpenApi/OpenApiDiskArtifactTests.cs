@@ -186,8 +186,7 @@ public class OpenApiDiskArtifactTests
             [400] = ["common-model-binding-body", "common-validation-behaviour"],
             [401] = ["common-auth-challenge"],
             [403] = ["common-authz-forbid"],
-            [404] = [],
-            [409] = ["common-uow-concurrency", "common-uow-unique-constraint"],
+            [409] = ["common-uow-unique-constraint"],
             [415] = ["common-content-negotiation"]
         },
         ["Auth_Login"] = new()
@@ -374,8 +373,7 @@ public class OpenApiDiskArtifactTests
                 ("User.FullName.TooLong", "validationErrorItem", "operation", null),
                 ("User.PhoneNumber.Required", "validationErrorItem", "operation", null),
                 ("User.PhoneNumber.TooLong", "validationErrorItem", "operation", null),
-                ("User.PhoneNumber.InvalidFormat", "validationErrorItem", "operation", null),
-                ("User.OrchardId.Required", "validationErrorItem", "operation", null)
+                ("User.PhoneNumber.InvalidFormat", "validationErrorItem", "operation", null)
             ],
             [401] =
             [
@@ -385,16 +383,9 @@ public class OpenApiDiskArtifactTests
             [
                 ("Auth.Forbidden", "errorCode", "profile", null)
             ],
-            [404] =
-            [
-                ("MemberOrchard.NotFound", "errorCode", "operation", "The member orchard was not found.")
-            ],
             [409] =
             [
-                ("Common.ConcurrencyConflict", "errorCode", "profile", null),
                 ("Common.UniqueConstraintViolation", "errorCode", "profile", null),
-                ("MemberOrchard.AlreadyHasOwner", "errorCode", "operation", "The orchard already has an assigned owner."),
-                ("MemberOrchard.AlreadyInactive", "errorCode", "operation", "The member orchard is not in active status."),
                 ("User.PhoneNumberAlreadyExists", "errorCode", "operation", "A user with this phone number already exists."),
                 ("User.UsernameAlreadyExists", "errorCode", "operation", "A user with this username already exists."),
                 ("User.EmailAlreadyExists", "errorCode", "operation", "A user with this email address already exists.")
@@ -774,9 +765,6 @@ public class OpenApiDiskArtifactTests
                 ("Common.InvalidInput", "validationErrorItem", "profile", null),
                 ("Common.Validation", "validationErrorItem", "profile", null),
                 ("User.Id.Required", "validationErrorItem", "operation", null),
-                ("User.Email.Required", "validationErrorItem", "operation", null),
-                ("User.Email.InvalidFormat", "validationErrorItem", "operation", null),
-                ("User.Email.TooLong", "validationErrorItem", "operation", null),
                 ("User.FullName.Required", "validationErrorItem", "operation", null),
                 ("User.FullName.TooLong", "validationErrorItem", "operation", null),
                 ("User.PhoneNumber.Required", "validationErrorItem", "operation", null),
@@ -801,7 +789,6 @@ public class OpenApiDiskArtifactTests
             [
                 ("Common.ConcurrencyConflict", "errorCode", "profile", null),
                 ("Common.UniqueConstraintViolation", "errorCode", "profile", null),
-                ("User.EmailAlreadyExists", "errorCode", "operation", "The requested email belongs to another account."),
                 ("User.PhoneNumberAlreadyExists", "errorCode", "operation", "A user with this phone number already exists.")
             ],
             [415] =
@@ -1260,6 +1247,12 @@ public class OpenApiDiskArtifactTests
                 $"OperationId for '{spec.Method} {spec.Path}' must be '{opId}'.");
 
             var responses = operation.GetProperty("responses");
+
+            if (opId == "Users_CreateOrchardOwner")
+            {
+                Assert.That(responses.TryGetProperty("404", out _), Is.False,
+                    "Creating an independent owner account must not declare an orchard lookup response.");
+            }
 
             if (spec.HasBody)
             {

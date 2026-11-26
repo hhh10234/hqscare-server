@@ -1719,6 +1719,7 @@ public sealed partial class OpenApiErrorMappingRegistry
                 mapping.AddOperationErrors(
                     StatusCodes.Status400BadRequest,
                     ErrorPayloadLocation.ValidationErrorItem,
+                    MemberOrchardValidationCodes.TargetOwnerIdRequired,
                     MemberOrchardValidationCodes.OrchardCodeRequired,
                     MemberOrchardValidationCodes.OrchardCodeTooLong,
                     MemberOrchardValidationCodes.OrchardNameRequired,
@@ -1727,6 +1728,12 @@ public sealed partial class OpenApiErrorMappingRegistry
                     MemberOrchardValidationCodes.AddressTooLong,
                     MemberOrchardValidationCodes.ApproximateAreaOutOfRange,
                     MemberOrchardValidationCodes.ContactInformationTooLong);
+                mapping.AddOperationError(StatusCodes.Status404NotFound, UserErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode, "The selected orchard owner was not found.");
+                mapping.AddOperationError(StatusCodes.Status409Conflict, MemberOrchardErrors.OwnerInactive.Code,
+                    ErrorPayloadLocation.ErrorCode, "The selected orchard owner is inactive.");
+                mapping.AddOperationError(StatusCodes.Status409Conflict, MemberOrchardErrors.OwnerAlreadyAssigned.Code,
+                    ErrorPayloadLocation.ErrorCode, "The selected owner already has an orchard.");
                 mapping.AddOperationError(
                     StatusCodes.Status409Conflict,
                     MemberOrchardErrors.CodeAlreadyExistsCode,
@@ -1744,7 +1751,6 @@ public sealed partial class OpenApiErrorMappingRegistry
                 mapping.ApplyProfile("common-validation-behaviour");
                 mapping.ApplyProfile("common-auth-challenge");
                 mapping.ApplyProfile("common-authz-forbid");
-                mapping.ApplyProfile("common-uow-concurrency");
                 mapping.ApplyProfile("common-uow-unique-constraint");
                 mapping.ApplyProfile("common-content-negotiation");
                 mapping.AddOperationErrors(
@@ -1767,23 +1773,7 @@ public sealed partial class OpenApiErrorMappingRegistry
                     UserValidationCodes.PasswordMissingUppercase,
                     UserValidationCodes.PasswordMissingLowercase,
                     UserValidationCodes.PasswordMissingDigit,
-                    UserValidationCodes.PasswordMissingSpecialChar,
-                    UserValidationCodes.OrchardIdRequired);
-                mapping.AddOperationError(
-                    StatusCodes.Status404NotFound,
-                    MemberOrchardErrors.NotFoundCode,
-                    ErrorPayloadLocation.ErrorCode,
-                    "The member orchard was not found.");
-                mapping.AddOperationError(
-                    StatusCodes.Status409Conflict,
-                    MemberOrchardErrors.AlreadyHasOwner.Code,
-                    ErrorPayloadLocation.ErrorCode,
-                    "The orchard already has an assigned owner.");
-                mapping.AddOperationError(
-                    StatusCodes.Status409Conflict,
-                    MemberOrchardErrors.AlreadyInactive.Code,
-                    ErrorPayloadLocation.ErrorCode,
-                    "The member orchard is not in active status.");
+                    UserValidationCodes.PasswordMissingSpecialChar);
                 mapping.AddOperationError(
                     StatusCodes.Status409Conflict,
                     UserErrors.PhoneNumberAlreadyExists.Code,
@@ -1910,6 +1900,35 @@ public sealed partial class OpenApiErrorMappingRegistry
 
         // 4c. Auth_ConfirmPasswordReset
         ForAction<AuthController>(
+            nameof(AuthController.ConfirmAccessResetAsync),
+            expectedOperationId: "Auth_ConfirmAccessReset",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-rate-limiting");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    AuthValidationCodes.AccessResetTokenRequired,
+                    AuthValidationCodes.AccessResetTokenInvalidFormat,
+                    UserValidationCodes.NewPasswordRequired,
+                    UserValidationCodes.NewPasswordTooShort,
+                    UserValidationCodes.NewPasswordMissingUppercase,
+                    UserValidationCodes.NewPasswordMissingLowercase,
+                    UserValidationCodes.NewPasswordMissingDigit,
+                    UserValidationCodes.NewPasswordMissingSpecialChar,
+                    UserValidationCodes.NewPasswordSameAsCurrent);
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest,
+                    UserErrors.InvalidAccessResetToken.Code,
+                    ErrorPayloadLocation.Both,
+                    "The link is unknown, expired, already used, replaced, no longer matches the password, or the account is inactive.");
+            });
+
+        ForAction<AuthController>(
             nameof(AuthController.ConfirmPasswordResetAsync),
             expectedOperationId: "Auth_ConfirmPasswordReset",
             configure: mapping =>
@@ -2031,6 +2050,48 @@ public sealed partial class OpenApiErrorMappingRegistry
                     ErrorPayloadLocation.ErrorCode, "The authenticated user no longer exists.");
                 mapping.AddOperationError(StatusCodes.Status409Conflict, UserErrors.EmailAlreadyExists.Code,
                     ErrorPayloadLocation.ErrorCode, "The requested email belongs to another account.");
+            });
+
+        ForAction<AccountController>(
+            nameof(AccountController.RequestEmailVerificationAsync),
+            expectedOperationId: "Account_RequestEmailVerification",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-rate-limiting");
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    UserValidationCodes.RowVersionRequired);
+                mapping.AddOperationError(StatusCodes.Status404NotFound, UserErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode, "The authenticated user no longer exists.");
+                mapping.AddOperationErrors(StatusCodes.Status409Conflict, ErrorPayloadLocation.ErrorCode,
+                    UserErrors.EmailAlreadyVerified.Code, UserErrors.EmailVerificationCooldown.Code);
+            });
+
+        ForAction<AccountController>(
+            nameof(AccountController.ConfirmEmailVerificationAsync),
+            expectedOperationId: "Account_ConfirmEmailVerification",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-rate-limiting");
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    UserValidationCodes.RowVersionRequired, UserValidationCodes.CodeRequired, UserValidationCodes.CodeInvalidFormat);
+                mapping.AddOperationError(StatusCodes.Status400BadRequest, UserErrors.InvalidEmailVerificationCode.Code,
+                    ErrorPayloadLocation.Both, "The code does not match an active challenge bound to this account, its current email and version.");
+                mapping.AddOperationError(StatusCodes.Status404NotFound, UserErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode, "The authenticated user no longer exists.");
+                mapping.AddOperationError(StatusCodes.Status409Conflict, UserErrors.EmailAlreadyVerified.Code,
+                    ErrorPayloadLocation.ErrorCode, "The current email is already verified.");
             });
 
         // 7. Account_ChangePassword
@@ -2166,6 +2227,12 @@ public sealed partial class OpenApiErrorMappingRegistry
                 mapping.AddOperationError(
                     StatusCodes.Status409Conflict, UserErrors.AccountInactive.Code,
                     ErrorPayloadLocation.ErrorCode, "The account must be activated before access can be reset.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, UserErrors.ContactEmailNotVerified.Code,
+                    ErrorPayloadLocation.ErrorCode, "The owner's email is not verified, so no reset link can be sent.");
+                mapping.AddOperationError(
+                    StatusCodes.Status503ServiceUnavailable, UserErrors.AccessResetDeliveryFailed.Code,
+                    ErrorPayloadLocation.ErrorCode, "SMTP could not accept the reset email; nothing was changed.");
             });
 
         ForAction<UsersController>(
@@ -2208,6 +2275,35 @@ public sealed partial class OpenApiErrorMappingRegistry
             });
 
         ForAction<UsersController>(
+            nameof(UsersController.RequestOrchardOwnerEmailChangeAsync),
+            expectedOperationId: "Users_RequestOrchardOwnerEmailChange",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    UserValidationCodes.IdRequired, UserValidationCodes.EmailRequired, UserValidationCodes.EmailInvalidFormat,
+                    UserValidationCodes.EmailTooLong, UserValidationCodes.ReasonRequired, UserValidationCodes.ReasonTooLong,
+                    UserValidationCodes.RowVersionRequired);
+                mapping.AddOperationError(StatusCodes.Status403Forbidden, UserErrors.CannotModifyNonOrchardOwner.Code,
+                    ErrorPayloadLocation.ErrorCode, "Only orchard owner accounts can be managed via this endpoint.");
+                mapping.AddOperationError(StatusCodes.Status404NotFound, UserErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode, "The target orchard owner was not found.");
+                mapping.AddOperationError(StatusCodes.Status409Conflict, UserErrors.AccountInactive.Code,
+                    ErrorPayloadLocation.ErrorCode, "The orchard owner account is inactive.");
+                mapping.AddOperationError(StatusCodes.Status409Conflict, UserErrors.EmailUnchanged.Code,
+                    ErrorPayloadLocation.ErrorCode, "The requested email is already the owner's email.");
+                mapping.AddOperationError(StatusCodes.Status409Conflict, UserErrors.EmailAlreadyExists.Code,
+                    ErrorPayloadLocation.ErrorCode, "The requested email belongs to another account.");
+                mapping.AddOperationError(StatusCodes.Status409Conflict, UserErrors.EmailChangeCooldown.Code,
+                    ErrorPayloadLocation.ErrorCode, "A code was sent for this owner within the cooldown period.");
+            });
+
+        ForAction<UsersController>(
             nameof(UsersController.UpdateOrchardOwnerAsync),
             expectedOperationId: "Users_UpdateOrchardOwner",
             configure: mapping =>
@@ -2223,9 +2319,6 @@ public sealed partial class OpenApiErrorMappingRegistry
                     StatusCodes.Status400BadRequest,
                     ErrorPayloadLocation.ValidationErrorItem,
                     UserValidationCodes.IdRequired,
-                    UserValidationCodes.EmailRequired,
-                    UserValidationCodes.EmailInvalidFormat,
-                    UserValidationCodes.EmailTooLong,
                     UserValidationCodes.FullNameRequired,
                     UserValidationCodes.FullNameTooLong,
                     UserValidationCodes.PhoneNumberRequired,
@@ -2242,8 +2335,6 @@ public sealed partial class OpenApiErrorMappingRegistry
                     UserErrors.NotFoundCode,
                     ErrorPayloadLocation.ErrorCode,
                     "The target user ID to update was not found.");
-                mapping.AddOperationError(StatusCodes.Status409Conflict, UserErrors.EmailAlreadyExists.Code,
-                    ErrorPayloadLocation.ErrorCode, "The requested email belongs to another account.");
                 mapping.AddOperationError(
                     StatusCodes.Status409Conflict,
                     UserErrors.PhoneNumberAlreadyExists.Code,

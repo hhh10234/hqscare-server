@@ -48,7 +48,7 @@ public class UpdateOrchardOwnerIntegrationTests
         "09" + RandomNumberGenerator.GetInt32(1_000_000_000).ToString("D9", CultureInfo.InvariantCulture)
         + RandomNumberGenerator.GetInt32(1_000).ToString("D3", CultureInfo.InvariantCulture);
 
-    private async Task<(User User, MemberOrchard Orchard)> SeedOrchardOwnerAsync()
+    private async Task<(User User, MemberOrchard Orchard)> SeedOrchardOwnerAsync(bool emailVerified = false)
     {
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -61,6 +61,10 @@ public class UpdateOrchardOwnerIntegrationTests
             $"Owner {suffix}",
             CreatePhoneNumber(),
             Roles.OrchardOwner);
+        if (emailVerified)
+        {
+            user.MarkEmailVerified(DateTimeOffset.UtcNow);
+        }
 
         db.Users.Add(user);
         await db.SaveChangesAsync();
@@ -84,7 +88,7 @@ public class UpdateOrchardOwnerIntegrationTests
     {
         // Arrange
         var adminToken = await _client.GetAdminTokenAsync(_factory);
-        var (user, orchard) = await SeedOrchardOwnerAsync();
+        var (user, orchard) = await SeedOrchardOwnerAsync(emailVerified: true);
 
         var newFullName = "Updated Full Name";
         var newPhoneNumber = CreatePhoneNumber();
@@ -119,6 +123,8 @@ public class UpdateOrchardOwnerIntegrationTests
         {
             Assert.That(updatedUser!.FullName, Is.EqualTo(newFullName));
             Assert.That(updatedUser.PhoneNumber, Is.EqualTo(newPhoneNumber));
+            Assert.That(updatedUser.EmailVerifiedAt, Is.EqualTo(user.EmailVerifiedAt).Within(TimeSpan.FromMilliseconds(1)),
+                "Keeping the same email must keep its verification.");
         });
 
         // Verify Orchard still belongs to this user (GBR-12)
@@ -143,18 +149,18 @@ public class UpdateOrchardOwnerIntegrationTests
     }
 
     [Test]
-    public async Task UpdateOrchardOwner_WhenEmailChanges_UpdatesDirectlyWithAuditAndPreservesOrchard()
+    public async Task UpdateOrchardOwner_WhenClientStillSendsNewEmail_IgnoresEmailAndKeepsVerification()
     {
         var adminToken = await _client.GetAdminTokenAsync(_factory);
-        var (user, orchard) = await SeedOrchardOwnerAsync();
-        var newEmail = $"updated_{Guid.NewGuid():N}@example.com";
+        var (user, orchard) = await SeedOrchardOwnerAsync(emailVerified: true);
+        var newEmail = $"ignored_{Guid.NewGuid():N}@example.com";
         using var request = new HttpRequestMessage(HttpMethod.Put, $"/api/orchard-owners/{user.Id}")
         {
             Content = JsonContent.Create(new
             {
-                user.FullName,
+                FullName = "Renamed Without Email",
                 user.PhoneNumber,
-                Email = "  " + newEmail.ToUpperInvariant() + "  ",
+                Email = newEmail,
                 user.RowVersion
             })
         };
@@ -169,28 +175,29 @@ public class UpdateOrchardOwnerIntegrationTests
         var audit = await db.ChangeHistories.AsNoTracking().SingleAsync(h => h.EntityId == user.Id);
         Assert.Multiple(() =>
         {
-            Assert.That(persisted.Email, Is.EqualTo(newEmail));
-            Assert.That(persisted.RowVersion, Is.Not.EqualTo(user.RowVersion));
-            Assert.That(audit.ChangedFields, Is.EqualTo("Email"));
-            Assert.That(audit.OldValues, Does.Contain(user.Email));
-            Assert.That(audit.NewValues, Does.Contain(newEmail));
+            Assert.That(persisted.Email, Is.EqualTo(user.Email), "PUT must not apply an email sent by an old client.");
+            Assert.That(persisted.EmailVerifiedAt, Is.Not.Null);
+            Assert.That(persisted.FullName, Is.EqualTo("Renamed Without Email"));
+            Assert.That(audit.ChangedFields, Is.EqualTo("FullName"));
+            Assert.That(audit.NewValues, Does.Not.Contain(newEmail));
         });
         Assert.That(await db.MemberOrchards.Where(o => o.Id == orchard.Id).Select(o => o.OwnerId).SingleAsync(),
             Is.EqualTo(user.Id));
     }
 
     [Test]
-    public async Task UpdateOrchardOwner_WhenDuplicateEmail_DoesNotPersistOtherChangesOrAudit()
+    public async Task UpdateOrchardOwner_WhenClientSendsAnotherUsersEmail_IgnoresEmailAndSavesDetails()
     {
         var adminToken = await _client.GetAdminTokenAsync(_factory);
         var (user, _) = await SeedOrchardOwnerAsync();
         var (other, _) = await SeedOrchardOwnerAsync();
+        var newPhone = CreatePhoneNumber();
         using var request = new HttpRequestMessage(HttpMethod.Put, $"/api/orchard-owners/{user.Id}")
         {
             Content = JsonContent.Create(new
             {
-                FullName = "Must Not Persist",
-                PhoneNumber = CreatePhoneNumber(),
+                FullName = "Saved Despite Ignored Email",
+                PhoneNumber = newPhone,
                 other.Email,
                 user.RowVersion
             })
@@ -199,20 +206,16 @@ public class UpdateOrchardOwnerIntegrationTests
 
         using var response = await _client.SendAsync(request);
 
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
-        using var problem = await response.Content.ReadFromJsonAsync<JsonDocument>();
-        Assert.That(problem!.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo("User.EmailAlreadyExists"));
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var persisted = await db.Users.AsNoTracking().SingleAsync(u => u.Id == user.Id);
         Assert.Multiple(() =>
         {
             Assert.That(persisted.Email, Is.EqualTo(user.Email));
-            Assert.That(persisted.FullName, Is.EqualTo(user.FullName));
-            Assert.That(persisted.PhoneNumber, Is.EqualTo(user.PhoneNumber));
-            Assert.That(persisted.RowVersion, Is.EqualTo(user.RowVersion));
+            Assert.That(persisted.FullName, Is.EqualTo("Saved Despite Ignored Email"));
+            Assert.That(persisted.PhoneNumber, Is.EqualTo(newPhone));
         });
-        Assert.That(await db.ChangeHistories.AnyAsync(h => h.EntityId == user.Id), Is.False);
     }
 
     [Test]

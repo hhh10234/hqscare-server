@@ -13,6 +13,7 @@ public sealed class UserMappingProfile : Profile
             .ForCtorParam(nameof(UserProfileDto.MustChangePassword), opt => opt.MapFrom(_ => false))
             .ForCtorParam(nameof(UserProfileDto.OrchardId), opt => opt.MapFrom(_ => (Guid?)null))
             .ForCtorParam(nameof(UserProfileDto.OrchardName), opt => opt.MapFrom(_ => (string?)null))
-            .ForCtorParam(nameof(UserProfileDto.OrchardAddress), opt => opt.MapFrom(_ => (string?)null));
+            .ForCtorParam(nameof(UserProfileDto.OrchardAddress), opt => opt.MapFrom(_ => (string?)null))
+            .ForCtorParam(nameof(UserProfileDto.EmailVerified), opt => opt.MapFrom(u => u.EmailVerifiedAt != null));
     }
 }

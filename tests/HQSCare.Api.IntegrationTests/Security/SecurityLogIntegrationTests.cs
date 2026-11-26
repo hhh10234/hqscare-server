@@ -407,7 +407,7 @@ public class SecurityLogIntegrationTests
             Email = $"fail_{Guid.NewGuid():N}@hqscare.com",
             FullName = "Fail User",
             PhoneNumber = "0987333444",
-            InitialPassword = "StrongPassword123!",
+            InitialPassword = "",
             OrchardId = Guid.NewGuid() // Non-existent
         };
 
@@ -418,7 +418,7 @@ public class SecurityLogIntegrationTests
         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
 
         var response = await _client.SendAsync(req);
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
 
         var registeredEvents = _sink.Events
             .Where(e => GetEventId(e) == 9007 || e.MessageTemplate.Text.Contains("registered", StringComparison.OrdinalIgnoreCase))
@@ -441,42 +441,24 @@ public class SecurityLogIntegrationTests
                 services.AddSingleton<ILogEventSink>(sink);
                 services.AddSingleton<IStartupFilter>(new RemoteIpStartupFilter(IPAddress.Parse("198.51.100.25")));
 
-                var descriptor = services.FirstOrDefault(s => s.ServiceType == typeof(IMemberOrchardRepository));
-                if (descriptor is not null)
+                var descriptor = services.Single(s => s.ServiceType == typeof(IUserRepository));
+                services.Remove(descriptor);
+                services.AddScoped<IUserRepository>(sp =>
                 {
-                    services.Remove(descriptor);
-                    services.AddScoped<IMemberOrchardRepository>(sp =>
-                    {
-                        var inner = (IMemberOrchardRepository)ActivatorUtilities.GetServiceOrCreateInstance(sp, descriptor.ImplementationType!);
-                        return new CreateOrchardOwnerIntegrationTests.ConcurrencyBarrierMemberOrchardRepository(inner, barrierState);
-                    });
-                }
+                    var inner = (IUserRepository)(descriptor.ImplementationFactory?.Invoke(sp)
+                        ?? ActivatorUtilities.GetServiceOrCreateInstance(sp, descriptor.ImplementationType
+                            ?? throw new InvalidOperationException("The user repository registration must provide a factory or implementation type.")));
+                    return new CreateOrchardOwnerIntegrationTests.ConcurrencyBarrierUserRepository(inner, barrierState);
+                });
             });
         });
 
         using var client1 = factory.CreateClient();
         using var client2 = factory.CreateClient();
 
-        Guid orchard1Id;
-        Guid orchard2Id;
-        using (var scope = factory.Services.CreateScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var suffix1 = Guid.NewGuid().ToString("N")[..8];
-            var suffix2 = Guid.NewGuid().ToString("N")[..8];
-
-            var orchard1 = MemberOrchard.Create($"LOG_UOW1_{suffix1}", $"Log UoW Orchard 1 {suffix1}", "Ben Tre", 5000m, ownerId: null);
-            var orchard2 = MemberOrchard.Create($"LOG_UOW2_{suffix2}", $"Log UoW Orchard 2 {suffix2}", "Ben Tre", 6000m, ownerId: null);
-            await db.MemberOrchards.AddRangeAsync(orchard1, orchard2);
-            await db.SaveChangesAsync();
-
-            orchard1Id = orchard1.Id;
-            orchard2Id = orchard2.Id;
-        }
-
         var adminToken = await client1.GetAdminTokenAsync(baseFactory);
 
-        // 2 requests with the EXACT SAME USERNAME targeting 2 DIFFERENT orchards.
+        // Both account-creation requests use the same username to force a database uniqueness conflict.
         // Both pass handler pre-checks and both enqueue UserRegisteredEvent,
         // but exactly one fails at Unit of Work SaveChangesAsync (DB unique constraint on IX_Users_Username).
         var sharedUsername = $"race_log_{Guid.NewGuid():N}"[..15];
@@ -486,8 +468,7 @@ public class SecurityLogIntegrationTests
             Email = $"uow1_{Guid.NewGuid():N}@hqscare.com",
             PhoneNumber = "09" + Random.Shared.NextInt64(1_000_000_000_000).ToString("D12", CultureInfo.InvariantCulture),
             FullName = "UoW Race User 1",
-            InitialPassword = "StrongPassword123!",
-            OrchardId = orchard1Id
+            InitialPassword = "StrongPassword123!"
         };
 
         var payload2 = new
@@ -496,8 +477,7 @@ public class SecurityLogIntegrationTests
             Email = $"uow2_{Guid.NewGuid():N}@hqscare.com",
             PhoneNumber = "08" + Random.Shared.NextInt64(1_000_000_000_000).ToString("D12", CultureInfo.InvariantCulture),
             FullName = "UoW Race User 2",
-            InitialPassword = "StrongPassword123!",
-            OrchardId = orchard2Id
+            InitialPassword = "StrongPassword123!"
         };
 
         using var req1 = new HttpRequestMessage(HttpMethod.Post, "/api/orchard-owners")
@@ -516,6 +496,8 @@ public class SecurityLogIntegrationTests
         var task2 = client2.SendAsync(req2);
 
         var responses = await Task.WhenAll(task1, task2);
+        using var response1 = responses[0];
+        using var response2 = responses[1];
 
         Assert.That(barrierState.ArrivedBeforeRelease, Is.EqualTo(2),
             "Barrier must confirm both requests passed pre-checks and arrived before release.");

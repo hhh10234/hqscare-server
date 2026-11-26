@@ -36,10 +36,11 @@ public class OpenApiErrorCatalogIntegrityTests
             // Only the four explicitly reviewed Domain G6 identities are excluded from historical counts.
             // UC-078 adds 2 Domain codes (HarvestGrade.AlreadyRetired, HarvestGrade.LimitExceeded) and 11 HarvestGrade validation codes.
             // UC-079 adds 2 Domain codes (HarvestRecord.HarvestDateBeforeSeasonStart, HarvestRecord.MeasurementUnitInactive) and 14 HarvestRecord validation codes.
-            Assert.That(fullCatalog, Has.Count.EqualTo(869), "Error catalog must contain exactly 869 unique codes.");
-            Assert.That(catalog, Has.Count.EqualTo(865), "Non-G6 error catalog must contain exactly 865 unique codes.");
-            Assert.That(domainCount, Is.EqualTo(375), "Non-G6 Domain layer must declare exactly 375 error codes.");
-            Assert.That(appCount, Is.EqualTo(480), "Application layer must declare exactly 480 validation codes.");
+            // develop (UC007-009 verified email/SMTP, UC008 reason) adds 9 Domain and 3 Application codes.
+            Assert.That(fullCatalog, Has.Count.EqualTo(881), "Error catalog must contain exactly 881 unique codes.");
+            Assert.That(catalog, Has.Count.EqualTo(877), "Non-G6 error catalog must contain exactly 877 unique codes.");
+            Assert.That(domainCount, Is.EqualTo(384), "Non-G6 Domain layer must declare exactly 384 error codes.");
+            Assert.That(appCount, Is.EqualTo(483), "Application layer must declare exactly 483 validation codes.");
             Assert.That(apiCount, Is.EqualTo(10), "Api layer must declare exactly 10 error codes.");
         });
     }
@@ -127,6 +128,8 @@ public class OpenApiErrorCatalogIntegrityTests
             ],
             [("Domain", "MemberOrchard")] =
             [
+                "MemberOrchard.OwnerInactive",
+                "MemberOrchard.OwnerAlreadyAssigned",
                 "MemberOrchard.CodeAlreadyExists",
                 "MemberOrchard.NotFound",
                 "MemberOrchard.AlreadyHasOwner",
@@ -183,6 +186,7 @@ public class OpenApiErrorCatalogIntegrityTests
             ],
             [("Application", "MemberOrchard")] =
             [
+                "MemberOrchard.TargetOwnerId.Required",
                 "MemberOrchard.Status.InvalidValue",
                 "MemberOrchard.Reason.Required",
                 "MemberOrchard.OrchardId.Required",
@@ -226,7 +230,9 @@ public class OpenApiErrorCatalogIntegrityTests
         [
             "User.AccountInactive", "User.AccountLocked", "User.AccountLockedTemporarily",
             "User.AccountNotLocked", "User.CannotDeactivateSelf", "User.CannotDeleteSelf",
-            "User.CannotModifyNonOrchardOwner", "User.EmailAlreadyExists", "User.InvalidCredentials",
+            "User.CannotModifyNonOrchardOwner", "User.EmailAlreadyExists", "User.EmailAlreadyVerified", "User.EmailVerificationCooldown", "User.EmailUnchanged",
+            "User.ContactEmailNotVerified", "User.AccessResetDeliveryFailed", "User.InvalidAccessResetToken",
+            "User.InvalidEmailVerificationCode", "User.InvalidCredentials",
             "User.InvalidCurrentPassword", "User.NotFound", "User.PhoneNumberAlreadyExists",
             "User.StatusAlreadySet", "User.UsernameAlreadyExists",
             "User.InvalidEmailChangeCode", "User.EmailChangeCooldown"

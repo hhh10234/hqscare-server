@@ -14,6 +14,48 @@
 
 ## [Chưa phát hành]
 
+### 2026-11-26 — `feat/fe06-harvest` hợp nhất `develop` (UC-078/UC-079 + UC007–009, FE07)
+
+> Endpoint FE-06 vẫn **chưa có trên `develop`** cho tới khi PR của nhánh `feat/fe06-harvest` được merge.
+> **`openapi.json` SHA-256:** `942BDA9EBD9AD19D70ECB36DB54D932CF5B52C6466623261BCB86EC898177658` (2,459,173 byte, 154 operation) — FE chỉ `api:sync` khi hash file nguồn trùng giá trị này. Thay thế hash ở mục UC-079 bên dưới cho nhánh này.
+
+- 🔧 **CHANGED — không có thay đổi hợp đồng mới:** `openapi.json` là hợp của 150 operation nhánh FE-06 (đến UC-079) và 4 operation mới của `develop` `50180a6` (PR #52, #59, #64). Các mục UC009, UC007, email đã xác minh, UC008, FE07 và tạo chủ vườn trước (2026-11-24 → 2026-11-26) bên dưới giữ nguyên nội dung, gồm các thay đổi 💥 **BREAKING** của `develop`.
+- **Schema dùng chung:** không schema, enum hay operation nào bị sửa khi hợp nhất; Git tự gộp `openapi.json` và bản sinh lại lúc build trùng từng byte với bản gộp. Catalog lỗi gồm 881 mã (Domain 384 ngoài 4 mã G6, Application 483, Api 10).
+
+### 2026-11-26 — BREAKING: UC009 reset-access gửi link một lần qua SMTP, bỏ mật khẩu tạm
+
+- 💥 **BREAKING** `POST /api/orchard-owners/{id}/reset-access` (`Users_ResetOrchardOwnerAccess`): response **200 body rỗng** (bỏ `ResetOrchardOwnerAccessResponseDto.temporaryPassword`).
+  Request giữ `{ identityVerified=true, reason, rowVersion }`. Hệ thống gửi link một lần tới **email đã xác minh** của chủ vườn; HTX không nhận link, token hay mật khẩu.
+  Gửi thành công: bật `MustChangePassword`, thu hồi phiên cũ, xóa khóa/bộ đếm đăng nhập; mật khẩu hiện tại **không** đổi. Link chỉ dùng được sau khi reset commit.
+  Lỗi mới: 409 **`User.ContactEmailNotVerified`** (email chưa xác minh); **503 `User.AccessResetDeliveryFailed`** (SMTP không nhận — không thu hồi phiên, không đổi cờ, không audit, link bị hủy).
+- ➕ **ADDED** `POST /api/auth/access-reset/confirm` (`Auth_ConfirmAccessReset`), anonymous, rate limit IP policy mới `AccessResetConfirm` (mặc định 10/60 s):
+  body `{ token, newPassword }` (`token` lấy từ link `{Frontend:BaseUrl}/auth/reset-access?token=…`). 200 body rỗng: lưu mật khẩu mới, tắt `MustChangePassword`, thu hồi phiên, xóa khóa.
+  Lỗi: 400 `Auth.AccessResetToken.Required`/`Auth.AccessResetToken.InvalidFormat`, mã policy `User.NewPassword.*`, `User.NewPassword.SameAsCurrent` (link vẫn dùng lại được);
+  400 **`User.InvalidAccessResetToken`** cho mọi link không dùng được (sai/hết hạn 30 phút/đã dùng/bị reset mới thay/mật khẩu đã đổi đường khác/tài khoản Inactive); 409; 429.
+- ➕ **ADDED** mã HTTP **503** trong hợp đồng lỗi (`ErrorType.Unavailable`, ProblemDetails như mọi lỗi).
+- ⚙️ **Cấu hình bắt buộc mới** `Frontend:BaseUrl` (biến môi trường `Frontend__BaseUrl`): URL tuyệt đối, **HTTPS** trừ host loopback; thiếu/sai → app dừng khởi động nêu tên khóa.
+  Dev đặt trong `appsettings.Development.json` hoặc User Secrets, ví dụ `http://localhost:4200`.
+- Tài khoản còn mật khẩu tạm cũ: không phát thêm; đăng nhập vẫn từ chối mật khẩu tạm đã dùng (R4a).
+- FE: trang `/auth/reset-access?token=` gọi endpoint confirm; màn reset của HTX không còn hiển thị mật khẩu.
+- Nguồn: `.sdd/specs/feat-srs-account-onboarding/DELTA-UC007-009-VERIFIED-EMAIL-SMTP.md` §5; R1–R4 (a) duyệt 2026-11-26.
+
+### 2026-11-26 — BREAKING: UC007 HTX không đổi email trực tiếp; đổi email qua xác minh của chủ vườn
+
+- 💥 **BREAKING** `PUT /api/orchard-owners/{id}` (`Users_UpdateOrchardOwner`): bỏ `email` khỏi `UpdateOrchardOwnerRequest` (chỉ còn `fullName`, `phoneNumber`,
+  `rowVersion`). Client cũ vẫn gửi `email` thì **bị bỏ qua** (không lỗi, không áp dụng). Không còn lỗi `User.Email.*` và `User.EmailAlreadyExists` ở endpoint này;
+  audit chỉ còn `FullName`/`PhoneNumber`.
+- ➕ **ADDED** `POST /api/orchard-owners/{id}/email-change` (`Users_RequestOrchardOwnerEmailChange`), role `CooperativeRepresentative`: body `{ email, reason, rowVersion }`
+  (`rowVersion` của chủ vườn). 200 body rỗng; mã 6 số gửi tới **email mới**; email hiện tại vẫn dùng được tới khi chủ vườn xác nhận. Thay mã đổi email đang chờ của
+  chủ vườn. Lỗi: 400 `User.Email.*`, `User.Reason.Required`/`User.Reason.TooLong` (≤500), `User.RowVersion.Required`, `User.Id.Required`; 403 `User.CannotModifyNonOrchardOwner`;
+  404 `User.NotFound`; 409 `Common.ConcurrencyConflict`, `User.AccountInactive` (chủ vườn Inactive), **`User.EmailUnchanged`** (mã mới: email mới trùng email hiện tại),
+  `User.EmailAlreadyExists`, `User.EmailChangeCooldown` (60 s/chủ vườn). SMTP lỗi → 500, mã không dùng được, không audit.
+- 🔧 **CHANGED** chủ vườn xác nhận bằng `POST /api/account/recovery-email/confirm` hiện có `{ email, code, rowVersion }` (`rowVersion` hiện tại từ `/me`). Mã do HTX khởi tạo
+  bind theo tài khoản + email mới (không theo `rowVersion`, vì đăng nhập làm đổi `rowVersion`); mã chủ vườn tự yêu cầu vẫn bind thêm `rowVersion`. Thành công: email đổi,
+  `emailVerified=true`; audit actor = chủ vườn, `newValues` có `InitiatedBy` (ID HTX).
+- 🔧 **CHANGED** mô tả `User.AccountInactive` thành chung "tài khoản phải Active cho thao tác này" (áp dụng unlock và email-change; mã và HTTP không đổi).
+- FE: form sửa chủ vườn phải bỏ ô email và thêm thao tác "Đổi email" (lý do bắt buộc) gọi endpoint mới; màn hồ sơ chủ vườn dùng luồng xác nhận recovery-email hiện có.
+- Nguồn: `.sdd/specs/feat-srs-account-onboarding/DELTA-UC007-009-VERIFIED-EMAIL-SMTP.md` §3.
+
 ### 2026-11-25 — UC-079 Record Harvest: ghi nhận thu hoạch và hiệu chỉnh
 
 > Endpoint này **chưa có trên `develop`** (nhánh `feat/fe06-harvest`, FE-06 Harvest & Results).
@@ -40,6 +82,40 @@
 - **Schema dùng chung:** không schema, enum hay operation có sẵn nào đổi (so `openapi.json` với `86c539d`: chỉ thêm 4 operation, 7 schema `CorrectHarvestRecordRequest`, `HarvestGradeQuantityRequest`, `HarvestRecordDto`, `HarvestRecordGradeQuantityDto`, `PaginatedListOfHarvestRecordDto`, `RecordHarvestRequest`, `RecordHarvestResponseDto`, tag `HarvestRecords`, 16 mã mới trong `x-error-catalog` và đổi `defaultHttpStatus` của `HarvestRecord.SeasonClosed`). Request cũ không bị ảnh hưởng.
 - **Lệch SDS (Report-4 Figure 4.103/4.104):** route theo mùa vụ thay cho `POST/PUT /api/harvests` có `seasonId`/`zoneId` trong body; thêm GET danh sách/chi tiết; cân bằng sản lượng do Domain trả `HarvestRecord.ExceedsTotalHarvested` (SDS kiểm ở validator); hiệu chỉnh nhận thêm đơn vị. SDS sẽ cập nhật theo code.
 - **FE:** chạy `npm run api:sync` khi hash khớp; thêm bản dịch 16 mã mới; MSG-64 ứng với `HarvestRecord.CorrectionReason.Required`.
+
+### 2026-11-25 — ADDED: trạng thái email đã xác minh
+
+- ➕ **ADDED** `POST /api/account/email-verification/request` (`Account_RequestEmailVerification`): body `{ rowVersion }`. Gửi mã 6 số tới **email hiện tại**
+  của tài khoản (client không chọn email). 200 body rỗng. Lỗi: 400 `User.RowVersion.Required`; 404 `User.NotFound`; 409 `Common.ConcurrencyConflict`,
+  `User.EmailAlreadyVerified`, `User.EmailVerificationCooldown` (60 s/tài khoản); 429 (chung policy `RecoveryEmailRequest` theo IP). SMTP lỗi → 500, mã không dùng được.
+- ➕ **ADDED** `POST /api/account/email-verification/confirm` (`Account_ConfirmEmailVerification`): body `{ code, rowVersion }` (`code` 6 chữ số). 200 body rỗng,
+  `rowVersion` đổi (đọc lại `/me`). Lỗi: 400 `User.Code.Required`/`User.Code.InvalidFormat`/`User.RowVersion.Required`, `User.InvalidEmailVerificationCode`
+  (sai/hết hạn 10 phút/quá 5 lần/sai binding tài khoản-email-version); 404; 409 `Common.ConcurrencyConflict`, `User.EmailAlreadyVerified`; 429 (policy `RecoveryEmailConfirm`).
+  Cả hai endpoint bị chặn 403 khi tài khoản đang phải đổi mật khẩu. Mã xác minh tách biệt với mã đổi email UC-005.
+- ➕ **ADDED** trường `emailVerified` (boolean, bắt buộc) trong `UserProfileDto` (`GET /api/account/me`) và `OrchardOwnerDto` (`GET /api/orchard-owners`, `GET /api/orchard-owners/{id}`).
+  Dữ liệu cũ = `false`. Email đổi bằng bất kỳ đường nào → `false`; UC-005 đổi email bằng mã → `true`. Không trả thời điểm xác minh.
+- 🔧 **CHANGED** `POST /api/account/recovery-email/confirm`: thành công nay đánh dấu email mới đã xác minh; audit `changedFields` = `Email,EmailVerifiedAt`.
+- 🔧 **CHANGED** `PUT /api/orchard-owners/{id}`: đổi email xóa trạng thái xác minh (endpoint sẽ bỏ trường `email` ở thay đổi UC-007 sau).
+- DB: migration `AddUserEmailVerifiedAt` thêm cột `Users.EmailVerifiedAt` (datetimeoffset, null), không cập nhật dữ liệu.
+- Nguồn: `.sdd/specs/feat-srs-account-onboarding/DELTA-UC007-009-VERIFIED-EMAIL-SMTP.md` §2.
+
+### 2026-11-25 — BREAKING: UC008 bắt buộc lý do cả khi kích hoạt lại
+
+- 💥 **BREAKING** `PUT /api/orchard-owners/{id}/status` (`Users_ToggleOrchardOwnerStatus`): `reason` nay **bắt buộc cho cả `isActive=true` và `isActive=false`**
+  (thay quy tắc ngày 2026-11-09 chỉ bắt buộc khi vô hiệu hóa). Vắng/null/rỗng/chỉ khoảng trắng → 400 `Common.ValidationFailed`, mục `validationErrors`
+  `reason` = `User.Reason.Required`; > 500 ký tự → `User.Reason.TooLong`. Không đổi trạng thái, không audit, không bump `rowVersion`.
+- Schema `ToggleOrchardOwnerStatusRequest`: `reason` thuộc `required`, kiểu `string` (không còn nullable), `minLength 1`, `maxLength 500`.
+- Các quy tắc khác giữ nguyên (stale 409 trước no-op, `User.StatusAlreadySet`, 403 non-owner, vô hiệu hóa thu hồi phiên).
+- FE: dialog kích hoạt phải bắt buộc nhập lý do và luôn gửi `reason` (đúng FE SPEC `feat-orchard-owners-fe` FE-OWNER-005).
+- Nguồn: `.sdd/specs/feat-srs-account-onboarding/DELTA-UC007-009-VERIFIED-EMAIL-SMTP.md` §4.
+
+### 2026-11-25 — FE07: sửa yield-by-grade và bổ sung dữ liệu drilldown
+
+- 💥 **BREAKING** Response so sánh mùa vụ bỏ `yieldMetrics.totalGradeAKg`, `totalGradeBKg`, `totalGradeCKg`, `totalRejectedKg`: tên grade do chủ vườn cấu hình, không phải category A/B/C hoặc kết quả QC. FE dùng `gradeDistributions` theo `gradeId`/`gradeName`, `totalKg` và `percentage`; `totalActualYieldKg` vẫn bao gồm toàn bộ harvest, không trừ QC rejected.
+- 💥 **BREAKING** Task detail bổ sung `workInstructions`, `targetScope`, các target ID, `targetPlantsCount`, `targetPlantIds`, `materials` và `detailCollectionLimit`. Materials gồm planned/reserved/actual và returned/damaged/lost; actual nullable không được hiển thị thành zero đã xác nhận. Hai collection giới hạn 100, tổng số giữ ở `targetPlantsCount`/`materialsCount`; không suy collection đã đầy đủ nếu count lớn hơn số phần tử. Ownership và HTX không được đọc private task giữ nguyên.
+- 💥 **BREAKING** Overview HTX `outputContracts.items` thêm `deliveryDeadline` từ ngày hết hạn hợp đồng; `contractDate` vẫn là ngày ký và accepted fulfillment giữ nguồn QC.
+- Source đang sửa local, chưa phát hành/deploy. FE chỉ sync client từ OpenAPI được regenerate và kiểm chứng ở revision bàn giao; không nhận entry này là bằng chứng runtime đã đạt.
+
 
 ### 2026-11-24 — UC-078 Configure Harvest Grades for Variety: cấu hình hạng thu hoạch theo giống
 
@@ -68,6 +144,12 @@
 - **Schema dùng chung:** không schema, enum hay operation có sẵn nào đổi (so `openapi.json` với `e1de5c3`: chỉ thêm 6 operation, 6 schema `CreateHarvestGradeRequest`, `CreateHarvestGradeResponseDto`, `HarvestGradeDto`, `HarvestGradeStatus`, `RetireHarvestGradeRequest`, `UpdateHarvestGradeRequest`, 13 mã trong `x-error-catalog` và tag `HarvestGrades`). Request cũ không bị ảnh hưởng.
 - **Lệch SDS (Report-4 Figure 4.101/4.102):** mỗi thao tác một endpoint theo vườn + giống thay cho batch `PUT /api/harvestgrades`; mã đã dùng là `HarvestGrade.CannotDeleteReferenced` (SDS ghi `InUse`); trùng tên trả 409 (SDS ghi 400). SDS sẽ cập nhật theo code.
 - **FE:** chạy `npm run api:sync` khi hash khớp; thêm bản dịch 13 mã mới và nhãn `HarvestGradeStatus`.
+### 2026-11-24 — BREAKING: tạo tài khoản chủ trước, tạo vườn chọn chủ có sẵn
+
+- `POST /api/orchard-owners` bỏ `orchardId` khỏi request, tạo tài khoản độc lập; response `orchardId` nullable và trả null khi tạo. Giữ 201 + Location, validation tài khoản và yêu cầu đổi mật khẩu ban đầu. Không còn các lỗi kiểm tra vườn tại operation này.
+- `POST /api/member-orchards-register` bắt buộc `targetOwnerId` của tài khoản OrchardOwner Active chưa có vườn; tạo vườn và audit atomic, giữ response shape. Thêm 400 `MemberOrchard.TargetOwnerId.Required`, 404 `User.NotFound`, 409 `MemberOrchard.OwnerInactive`/`MemberOrchard.OwnerAlreadyAssigned`; unique race giữ `Common.UniqueConstraintViolation`.
+- `GET /api/orchard-owners` thêm `availableOnly` boolean mặc định false; true lọc Active/chưa xóa/chưa gắn bất kỳ vườn nào tại SQL trước phân trang. Quyền HTX và actor từ JWT giữ nguyên; không thay schema/migration hoặc dữ liệu cũ.
+- Hướng dẫn FE: `docs/owner-first-orchard-fe-handoff.md`. Đây là thay đổi source local; kết quả kiểm chứng trong hồ sơ task, không thông báo deploy hoặc FE end-to-end.
 
 ### 2026-11-17 — QuocAnh sau merge develop: hợp nhất InputProducts UC-067 và FE-01
 

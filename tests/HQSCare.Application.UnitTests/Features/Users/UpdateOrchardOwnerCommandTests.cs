@@ -42,7 +42,7 @@ public class UpdateOrchardOwnerCommandTests
     public async Task Handle_WhenUserNotFound_ReturnsNotFound()
     {
         var targetId = Guid.NewGuid();
-        var command = new UpdateOrchardOwnerCommand(targetId, "New Name", "0901234567", "owner@example.com", [1, 2, 3, 4]);
+        var command = new UpdateOrchardOwnerCommand(targetId, "New Name", "0901234567", [1, 2, 3, 4]);
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -56,7 +56,7 @@ public class UpdateOrchardOwnerCommandTests
         var admin = User.Create("admin", "admin@hqscare.com", "hash", "Admin User", role: Roles.CooperativeRepresentative);
         await _userRepository.AddAsync(admin);
 
-        var command = new UpdateOrchardOwnerCommand(admin.Id, "New Name", "0901234567", admin.Email, admin.RowVersion);
+        var command = new UpdateOrchardOwnerCommand(admin.Id, "New Name", "0901234567", admin.RowVersion);
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -75,7 +75,6 @@ public class UpdateOrchardOwnerCommandTests
             owner.Id,
             "Updated Full Name",
             "0909999999",
-            owner.Email,
             staleRowVersion);
 
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -99,7 +98,6 @@ public class UpdateOrchardOwnerCommandTests
             owner.Id,
             owner.FullName,
             owner.PhoneNumber!,
-            owner.Email,
             staleRowVersion);
 
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -120,7 +118,7 @@ public class UpdateOrchardOwnerCommandTests
         await _userRepository.AddAsync(owner);
         await _userRepository.AddAsync(other);
 
-        var command = new UpdateOrchardOwnerCommand(owner.Id, "Owner One", "0902222222", owner.Email, owner.RowVersion);
+        var command = new UpdateOrchardOwnerCommand(owner.Id, "Owner One", "0902222222", owner.RowVersion);
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -134,7 +132,7 @@ public class UpdateOrchardOwnerCommandTests
         var owner = User.Create("owner1", "owner1@hqscare.com", "hash", "Owner One", phoneNumber: "0901111111", role: Roles.OrchardOwner);
         await _userRepository.AddAsync(owner);
 
-        var command = new UpdateOrchardOwnerCommand(owner.Id, "Owner One Renamed", "0901111111", owner.Email, owner.RowVersion);
+        var command = new UpdateOrchardOwnerCommand(owner.Id, "Owner One Renamed", "0901111111", owner.RowVersion);
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -154,7 +152,7 @@ public class UpdateOrchardOwnerCommandTests
         var owner = User.Create("owner1", "owner1@hqscare.com", "hash", "Owner One", phoneNumber: "0901111111", role: Roles.OrchardOwner);
         await _userRepository.AddAsync(owner);
 
-        var command = new UpdateOrchardOwnerCommand(owner.Id, "Owner One", "0901111111", owner.Email, owner.RowVersion);
+        var command = new UpdateOrchardOwnerCommand(owner.Id, "Owner One", "0901111111", owner.RowVersion);
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -174,7 +172,7 @@ public class UpdateOrchardOwnerCommandTests
         await _userRepository.AddAsync(owner);
 
         _userRepository.ExistsByPhoneNumberCallCount = 0;
-        var command = new UpdateOrchardOwnerCommand(owner.Id, "Owner One Renamed", "0901111111", owner.Email, owner.RowVersion);
+        var command = new UpdateOrchardOwnerCommand(owner.Id, "Owner One Renamed", "0901111111", owner.RowVersion);
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -194,7 +192,7 @@ public class UpdateOrchardOwnerCommandTests
         await _userRepository.AddAsync(owner);
 
         _userRepository.ExistsByPhoneNumberCallCount = 0;
-        var command = new UpdateOrchardOwnerCommand(owner.Id, "Owner One", "0909999999", owner.Email, owner.RowVersion);
+        var command = new UpdateOrchardOwnerCommand(owner.Id, "Owner One", "0909999999", owner.RowVersion);
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -213,7 +211,7 @@ public class UpdateOrchardOwnerCommandTests
         var owner = User.Create("owner1", "owner1@hqscare.com", "hash", "Owner One", phoneNumber: "0901111111", role: Roles.OrchardOwner);
         await _userRepository.AddAsync(owner);
 
-        var command = new UpdateOrchardOwnerCommand(owner.Id, "   Owner One Trimmed   ", "   0908888888   ", owner.Email, owner.RowVersion);
+        var command = new UpdateOrchardOwnerCommand(owner.Id, "   Owner One Trimmed   ", "   0908888888   ", owner.RowVersion);
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -233,7 +231,7 @@ public class UpdateOrchardOwnerCommandTests
         var owner = User.Create("owner1", "owner1@hqscare.com", "hash", "Owner One", phoneNumber: "0901111111", role: Roles.OrchardOwner);
         await _userRepository.AddAsync(owner);
 
-        var command = new UpdateOrchardOwnerCommand(owner.Id, "Owner One Updated", "0901111111", owner.Email, owner.RowVersion);
+        var command = new UpdateOrchardOwnerCommand(owner.Id, "Owner One Updated", "0901111111", owner.RowVersion);
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -260,7 +258,7 @@ public class UpdateOrchardOwnerCommandTests
         var owner = User.Create("owner1", "owner1@hqscare.com", "hash", "Owner One", phoneNumber: "0901111111", role: Roles.OrchardOwner);
         await _userRepository.AddAsync(owner);
 
-        var command = new UpdateOrchardOwnerCommand(owner.Id, "Owner One", "0909999999", owner.Email, owner.RowVersion);
+        var command = new UpdateOrchardOwnerCommand(owner.Id, "Owner One", "0909999999", owner.RowVersion);
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -282,60 +280,12 @@ public class UpdateOrchardOwnerCommandTests
     }
 
     [Test]
-    public async Task Handle_WhenRecoveryEmailChangesForInactiveOwner_UpdatesDirectlyAndAuditsActor()
-    {
-        var owner = User.Create("owner1", "old@example.com", "hash", "Owner One",
-            phoneNumber: "0901111111", role: Roles.OrchardOwner);
-        owner.Deactivate(_timeProvider.GetUtcNow());
-        await _userRepository.AddAsync(owner);
-        var command = new UpdateOrchardOwnerCommand(owner.Id, owner.FullName, owner.PhoneNumber!,
-            "  NEW@EXAMPLE.COM  ", owner.RowVersion);
-
-        var result = await _handler.Handle(command, CancellationToken.None);
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(result.IsSuccess, Is.True);
-            Assert.That(owner.Email, Is.EqualTo("new@example.com"));
-            Assert.That(owner.IsActive, Is.False);
-            Assert.That(_changeHistoryRepository.ChangeHistories, Has.Count.EqualTo(1));
-            var audit = _changeHistoryRepository.ChangeHistories.Single();
-            Assert.That(audit.ChangedFields, Is.EqualTo("Email"));
-            Assert.That(audit.ChangedBy, Is.EqualTo(_currentUser.Id));
-            Assert.That(audit.OldValues, Does.Contain("old@example.com"));
-            Assert.That(audit.NewValues, Does.Contain("new@example.com"));
-        });
-    }
-
-    [Test]
-    public async Task Handle_WhenRecoveryEmailBelongsToAnotherUser_DoesNotChangeAnyDetails()
-    {
-        var owner = User.Create("owner1", "old@example.com", "hash", "Owner One",
-            phoneNumber: "0901111111", role: Roles.OrchardOwner);
-        await _userRepository.AddAsync(owner);
-        await _userRepository.AddAsync(User.Create("owner2", "taken@example.com", "hash", "Other"));
-        var command = new UpdateOrchardOwnerCommand(owner.Id, "Changed Name", "0902222222",
-            "taken@example.com", owner.RowVersion);
-
-        var result = await _handler.Handle(command, CancellationToken.None);
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(result.Error, Is.EqualTo(UserErrors.EmailAlreadyExists));
-            Assert.That(owner.Email, Is.EqualTo("old@example.com"));
-            Assert.That(owner.FullName, Is.EqualTo("Owner One"));
-            Assert.That(owner.PhoneNumber, Is.EqualTo("0901111111"));
-            Assert.That(_changeHistoryRepository.ChangeHistories, Is.Empty);
-        });
-    }
-
-    [Test]
     public async Task Handle_WhenBothFieldsChanged_UpdatesBothAndAuditsBoth()
     {
         var owner = User.Create("owner1", "owner1@hqscare.com", "hash", "Owner One", phoneNumber: "0901111111", role: Roles.OrchardOwner);
         await _userRepository.AddAsync(owner);
 
-        var command = new UpdateOrchardOwnerCommand(owner.Id, "Owner One Updated", "0909999999", owner.Email, owner.RowVersion);
+        var command = new UpdateOrchardOwnerCommand(owner.Id, "Owner One Updated", "0909999999", owner.RowVersion);
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -352,6 +302,25 @@ public class UpdateOrchardOwnerCommandTests
             Assert.That(newValues, Is.Not.Null);
             Assert.That(newValues!["FullName"], Is.EqualTo("Owner One Updated"));
             Assert.That(newValues["PhoneNumber"], Is.EqualTo("0909999999"));
+        });
+    }
+
+    [Test]
+    public async Task Handle_WhenDetailsChange_NeverTouchesEmailOrVerification()
+    {
+        var owner = User.Create("owner1", "kept@example.com", "hash", "Owner One", phoneNumber: "0901111111", role: Roles.OrchardOwner);
+        owner.MarkEmailVerified(_timeProvider.GetUtcNow());
+        await _userRepository.AddAsync(owner);
+        var command = new UpdateOrchardOwnerCommand(owner.Id, "Owner One Renamed", "0907777777", owner.RowVersion);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(owner.Email, Is.EqualTo("kept@example.com"));
+            Assert.That(owner.EmailVerifiedAt, Is.Not.Null);
+            Assert.That(_changeHistoryRepository.ChangeHistories.Single().ChangedFields, Is.EqualTo("FullName,PhoneNumber"));
         });
     }
 }

@@ -76,10 +76,31 @@ public class ToggleOrchardOwnerStatusCommandValidatorTests
     [TestCase(null)]
     [TestCase("")]
     [TestCase("   ")]
-    public void Validate_WhenActivatingWithoutReason_ShouldNotHaveAnyValidationErrors(string? reason)
+    public void Validate_WhenActivatingWithoutReason_ShouldHaveReasonRequiredError(string? reason)
     {
         var command = new ToggleOrchardOwnerStatusCommand(
             Guid.NewGuid(), true, reason, [1, 2, 3, 4, 5, 6, 7, 8]);
+
+        _validator.TestValidate(command)
+            .ShouldHaveValidationErrorFor(x => x.Reason)
+            .WithErrorCode(UserValidationCodes.ReasonRequired);
+    }
+
+    [Test]
+    public void Validate_WhenActivatingWithReason_ShouldNotHaveAnyValidationErrors()
+    {
+        var command = new ToggleOrchardOwnerStatusCommand(
+            Guid.NewGuid(), true, "Audit passed and suspension lifted", [1, 2, 3, 4, 5, 6, 7, 8]);
+
+        _validator.TestValidate(command).ShouldNotHaveAnyValidationErrors();
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void Validate_WhenReasonIsExactly500Chars_ShouldNotHaveAnyValidationErrors(bool isActive)
+    {
+        var command = new ToggleOrchardOwnerStatusCommand(
+            Guid.NewGuid(), isActive, new string('A', 500), [1, 2, 3, 4, 5, 6, 7, 8]);
 
         _validator.TestValidate(command).ShouldNotHaveAnyValidationErrors();
     }

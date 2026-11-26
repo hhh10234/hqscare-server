@@ -1,4 +1,5 @@
 using HQSCare.Api.RateLimiting;
+using HQSCare.Application.Features.Auth.Commands.ConfirmAccessReset;
 using HQSCare.Application.Features.Auth.Commands.ConfirmPasswordReset;
 using HQSCare.Application.Features.Auth.Commands.Login;
 using HQSCare.Application.Features.Auth.Commands.Logout;
@@ -71,6 +72,21 @@ public sealed class AuthController : ApiControllerBase
     {
         var result = await Sender.Send(command, cancellationToken);
         return HandleAcceptedResult(result);
+    }
+
+    [HttpPost("access-reset/confirm")]
+    [EnableRateLimiting(RateLimitPolicyNames.AccessResetConfirm)]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
+    public async Task<IActionResult> ConfirmAccessResetAsync(
+        [FromBody] ConfirmAccessResetCommand command,
+        CancellationToken cancellationToken)
+    {
+        var result = await Sender.Send(command, cancellationToken);
+        return HandleResult(result);
     }
 
     [HttpPost("password-reset/confirm")]

@@ -989,10 +989,11 @@ public class Phase1PersistenceIntegrationTests
             "Id", "Username", "Email", "PasswordHash", "FullName", "PhoneNumber",
             "Role", "IsActive", "IsDeleted", "DeletedAt", "DeletedBy",
             "CreatedAt", "CreatedBy", "ModifiedAt", "ModifiedBy", "RowVersion",
-            "MustChangePassword", "HasTemporaryPassword", "TemporaryPasswordConsumed", "LastAuthenticatedSessionId"
+            "MustChangePassword", "HasTemporaryPassword", "TemporaryPasswordConsumed", "LastAuthenticatedSessionId",
+            "EmailVerifiedAt"
         };
 
-        Assert.That(userProperties, Is.EquivalentTo(expectedUserColumns), "User properties must match the baseline plus UC009 credential state.");
+        Assert.That(userProperties, Is.EquivalentTo(expectedUserColumns), "User properties must match the baseline plus UC009 credential state and email verification.");
 
         // 4. Verify RefreshTokens table schema matches original baseline columns
         var refreshTokenEntityType = context.Model.FindEntityType(typeof(RefreshToken));

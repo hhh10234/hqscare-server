@@ -56,27 +56,31 @@ public class GetOrchardOwnersPagedQueryTests
     }
 
     [Test]
-    public async Task Handle_WhenValidQuery_ReturnsPaginatedList()
+    public async Task Handle_WhenAvailableOnlyRequested_ForwardsFilterAndReturnsPaginatedList()
     {
         var pagedResult = new PaginatedList<OrchardOwnerDto>([], 0, 1, 10);
         _userQueries.PagedResult = pagedResult;
 
-        var query = new GetOrchardOwnersPagedQuery { PageNumber = 1, PageSize = 10 };
+        var query = new GetOrchardOwnersPagedQuery { PageNumber = 1, PageSize = 10, AvailableOnly = true };
         var result = await _handler.Handle(query, CancellationToken.None);
 
         Assert.Multiple(() =>
         {
             Assert.That(result.IsSuccess, Is.True);
             Assert.That(result.Value, Is.EqualTo(pagedResult));
+            Assert.That(_userQueries.AvailableOnly, Is.True);
         });
     }
 
     private sealed class FakeUserQueries : IUserQueries
     {
+        public bool AvailableOnly { get; private set; }
+
         public PaginatedList<OrchardOwnerDto> PagedResult { get; set; } = new([], 0, 1, 10);
 
-        public Task<PaginatedList<OrchardOwnerDto>> GetOrchardOwnersPagedAsync(int pageNumber, int pageSize, CancellationToken ct = default)
+        public Task<PaginatedList<OrchardOwnerDto>> GetOrchardOwnersPagedAsync(int pageNumber, int pageSize, bool availableOnly = false, CancellationToken ct = default)
         {
+            AvailableOnly = availableOnly;
             return Task.FromResult(PagedResult);
         }
 

@@ -74,7 +74,8 @@ public class GetOrchardOwnerByIdQueryTests
             Guid.NewGuid(),
             "Orchard Name",
             "Orchard Address",
-            "Active");
+            "Active",
+            true);
 
         _userQueries.Owners[targetId] = expectedDto;
 
@@ -98,7 +99,7 @@ public class GetOrchardOwnerByIdQueryTests
             return Task.FromResult(owner);
         }
 
-        public Task<PaginatedList<OrchardOwnerDto>> GetOrchardOwnersPagedAsync(int pageNumber, int pageSize, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<PaginatedList<OrchardOwnerDto>> GetOrchardOwnersPagedAsync(int pageNumber, int pageSize, bool availableOnly = false, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<UserProfileDto?> GetProfileAsync(Guid userId, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<UserDto?> GetByIdAsync(Guid id, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<PaginatedList<UserDto>> GetPagedListAsync(int pageNumber, int pageSize, string? searchTerm = null, CancellationToken ct = default) => throw new NotImplementedException();

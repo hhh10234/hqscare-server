@@ -5,6 +5,12 @@ namespace HQSCare.Application.Common.Validation;
 public static class MemberOrchardValidationCodes
 {
     [ValidationCodeMetadata(
+        Description = "Target orchard owner identifier is required.",
+        Conditions = "Target owner ID is missing or an empty GUID when registering an orchard.",
+        Distinctions = "Identifies the recipient of ownership; the actor comes from the authenticated JWT.")]
+    public const string TargetOwnerIdRequired = "MemberOrchard.TargetOwnerId.Required";
+
+    [ValidationCodeMetadata(
         Description = "Orchard status is invalid.",
         Conditions = "The supplied status is not Active or Inactive.",
         Distinctions = "Applies to the optional orchard list status filter.")]

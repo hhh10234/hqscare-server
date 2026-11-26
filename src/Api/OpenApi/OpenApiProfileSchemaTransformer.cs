@@ -67,6 +67,34 @@ internal sealed class OpenApiProfileSchemaTransformer : IOpenApiDocumentTransfor
             }
         }
 
+        foreach (var schemaName in new[] { "RequestEmailVerificationCommand", "ConfirmEmailVerificationCommand" })
+        {
+            if (document.Components.Schemas.TryGetValue(schemaName, out var schemaObj) && schemaObj is OpenApiSchema schema)
+            {
+                schema.Properties ??= new Dictionary<string, IOpenApiSchema>();
+                schema.Properties["rowVersion"] = new OpenApiSchema
+                {
+                    Type = JsonSchemaType.String,
+                    Format = "byte",
+                    Description = "Base64-encoded concurrency token from the current profile; request a new code after the profile changes."
+                };
+                schema.Required ??= new HashSet<string>();
+                schema.Required.Add("rowVersion");
+                if (schemaName == "ConfirmEmailVerificationCommand")
+                {
+                    schema.Properties["code"] = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        Pattern = "^[0-9]{6}$",
+                        MinLength = 6,
+                        MaxLength = 6,
+                        WriteOnly = true
+                    };
+                    schema.Required.Add("code");
+                }
+            }
+        }
+
         if (document.Components.Schemas.TryGetValue("UpdateOrchardOwnerRequest", out var orchardOwnerSchemaObj) &&
             orchardOwnerSchemaObj is OpenApiSchema orchardOwnerSchema)
         {
@@ -82,14 +110,36 @@ internal sealed class OpenApiProfileSchemaTransformer : IOpenApiDocumentTransfor
             orchardOwnerSchema.Required ??= new HashSet<string>();
             orchardOwnerSchema.Required.Add("fullName");
             orchardOwnerSchema.Required.Add("phoneNumber");
-            orchardOwnerSchema.Required.Add("email");
-            orchardOwnerSchema.Properties["email"] = new OpenApiSchema
+            orchardOwnerSchema.Required.Remove("email");
+            orchardOwnerSchema.Properties.Remove("email");
+            orchardOwnerSchema.Required.Add("rowVersion");
+        }
+
+        if (document.Components.Schemas.TryGetValue("RequestOrchardOwnerEmailChangeRequest", out var emailChangeSchemaObj) &&
+            emailChangeSchemaObj is OpenApiSchema emailChangeSchema)
+        {
+            emailChangeSchema.Properties ??= new Dictionary<string, IOpenApiSchema>();
+            emailChangeSchema.Properties["email"] = new OpenApiSchema
             {
                 Type = JsonSchemaType.String,
                 Format = "email",
-                MaxLength = HQSCare.Domain.Entities.User.MaxEmailLength
+                MaxLength = HQSCare.Domain.Entities.User.MaxEmailLength,
+                Description = "New email; a code is sent here and the owner must confirm it via /api/account/recovery-email/confirm."
             };
-            orchardOwnerSchema.Required.Add("rowVersion");
+            emailChangeSchema.Properties["reason"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.String,
+                MinLength = 1,
+                MaxLength = 500
+            };
+            emailChangeSchema.Properties["rowVersion"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.String,
+                Format = "byte",
+                Description = "Base64-encoded concurrency token of the orchard owner"
+            };
+            emailChangeSchema.Required ??= new HashSet<string>();
+            emailChangeSchema.Required.UnionWith(["email", "reason", "rowVersion"]);
         }
 
         if (document.Components.Schemas.TryGetValue("ToggleOrchardOwnerStatusRequest", out var statusSchemaObj) &&
@@ -105,13 +155,14 @@ internal sealed class OpenApiProfileSchemaTransformer : IOpenApiDocumentTransfor
             };
             statusSchema.Required ??= new HashSet<string>();
             statusSchema.Required.Add("isActive");
-            statusSchema.Required.Remove("reason");
             statusSchema.Properties["reason"] = new OpenApiSchema
             {
-                Type = JsonSchemaType.String | JsonSchemaType.Null,
+                Type = JsonSchemaType.String,
+                MinLength = 1,
                 MaxLength = 500,
-                Description = "Required when isActive is false; optional when activating an account."
+                Description = "Required for both activation and deactivation; must not be blank."
             };
+            statusSchema.Required.Add("reason");
             statusSchema.Required.Add("rowVersion");
         }
 
@@ -159,6 +210,13 @@ internal sealed class OpenApiProfileSchemaTransformer : IOpenApiDocumentTransfor
                 Description = "Indicates whether the user must change password before accessing restricted resources."
             };
 
+            dtoSchema.Properties["emailVerified"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Boolean,
+                ReadOnly = true,
+                Description = "True when the current email has been proven by a mailbox code; cleared whenever the email changes."
+            };
+
             dtoSchema.Properties["orchardId"] = new OpenApiSchema
             {
                 ReadOnly = true,
@@ -186,6 +244,7 @@ internal sealed class OpenApiProfileSchemaTransformer : IOpenApiDocumentTransfor
             dtoSchema.Required.Add("fullName");
             dtoSchema.Required.Add("role");
             dtoSchema.Required.Add("rowVersion");
+            dtoSchema.Required.Add("emailVerified");
         }
 
         return Task.CompletedTask;

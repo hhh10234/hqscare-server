@@ -20,8 +20,7 @@ public sealed class ToggleOrchardOwnerStatusCommandValidator : AbstractValidator
         RuleFor(x => x.Reason)
             .NotEmpty()
                 .WithErrorCode(UserValidationCodes.ReasonRequired)
-                .WithMessage("Reason is required when deactivating an account.")
-                .When(x => x.IsActive == false)
+                .WithMessage("Reason is required when changing account status.")
             .MaximumLength(500)
                 .WithErrorCode(UserValidationCodes.ReasonTooLong)
                 .WithMessage("Reason must not exceed 500 characters.");

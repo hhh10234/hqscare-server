@@ -15,6 +15,7 @@ internal sealed class GetOrchardOwnersPagedQueryHandler(IUserQueries userQueries
         var result = await userQueries.GetOrchardOwnersPagedAsync(
             request.PageNumber,
             request.PageSize,
+            request.AvailableOnly,
             cancellationToken);
 
         return Result.Success(result);

@@ -34,6 +34,7 @@ public static class OpenApiErrorCatalogDiscovery
                             ErrorType.Unauthorized => 401,
                             ErrorType.Forbidden => 403,
                             ErrorType.Validation => 400,
+                            ErrorType.Unavailable => 503,
                             _ => 500
                         }),
                         DefaultLocation = FormatLocation(attr?.Location ?? ErrorPayloadLocation.ErrorCode),

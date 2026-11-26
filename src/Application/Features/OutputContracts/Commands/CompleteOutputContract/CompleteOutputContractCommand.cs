@@ -1,0 +1,15 @@
+using HQSCare.Application.Common.Messaging;
+using HQSCare.Application.Features.OutputContracts.DTOs;
+using HQSCare.Domain.Common;
+
+namespace HQSCare.Application.Features.OutputContracts.Commands.CompleteOutputContract;
+
+public sealed record CompleteOutputContractCommand(Guid Id, byte[] RowVersion, DateOnly? HandoverDate,
+    IReadOnlyList<BuyerDeliveryInput> BuyerDeliveries, IReadOnlyList<Guid> FinalUploadIds, Guid? PrimaryFinalUploadId,
+    IReadOnlyDictionary<string, string> UploadRowVersions)
+    : ICommand<Result<OutputContractDetailDto>>, IContractMutationCommand
+{
+    public Guid OutputContractId => Id;
+}
+
+public sealed record BuyerDeliveryInput(Guid ContractItemId, decimal? Quantity);

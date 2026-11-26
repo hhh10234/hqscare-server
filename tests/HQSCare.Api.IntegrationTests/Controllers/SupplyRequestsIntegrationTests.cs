@@ -568,7 +568,7 @@ public class SupplyRequestsIntegrationTests
     private async Task<(JsonElement Detail, JsonElement Page, string Body)> ReadItemAsync(Guid requestId)
     {
         var detailBody = await _client.GetStringAsync($"/api/supply-requests/{requestId}");
-        var detail = JsonDocument.Parse(detailBody).RootElement.GetProperty("items")[0].Clone();
+        var detail = JsonElement.Parse(detailBody).GetProperty("items")[0].Clone();
         for (var page = 1; ; page++)
         {
             var pageBody = await _client.GetStringAsync($"/api/supply-requests?pageNumber={page}&pageSize=100");

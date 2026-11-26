@@ -124,7 +124,8 @@ internal sealed class UserRepository(
                           false,
                           o != null ? (Guid?)o.Id : null,
                           o != null ? o.OrchardName : null,
-                          o != null ? o.Address : null))
+                          o != null ? o.Address : null,
+                          u.EmailVerifiedAt != null))
             .FirstOrDefaultAsync(ct);
     }
 
@@ -199,6 +200,7 @@ internal sealed class UserRepository(
                              u.IsActive,
                              u.CreatedAt,
                              u.RowVersion,
+                             EmailVerified = u.EmailVerifiedAt != null,
                              OrchardId = (Guid?)o.Id,
                              OrchardName = o.OrchardName,
                              OrchardAddress = o.Address
@@ -234,12 +236,14 @@ internal sealed class UserRepository(
             raw.OrchardId,
             raw.OrchardName,
             raw.OrchardAddress,
-            effectiveStatus);
+            effectiveStatus,
+            raw.EmailVerified);
     }
 
     public async Task<PaginatedList<OrchardOwnerDto>> GetOrchardOwnersPagedAsync(
         int pageNumber,
         int pageSize,
+        bool availableOnly = false,
         CancellationToken ct = default)
     {
         if (pageNumber < 1)
@@ -264,6 +268,12 @@ internal sealed class UserRepository(
                         where u.Role == Roles.OrchardOwner && !u.IsDeleted
                         select u;
 
+        if (availableOnly)
+        {
+            baseQuery = baseQuery.Where(u => u.IsActive
+                && !context.MemberOrchards.Any(o => o.OwnerId == u.Id));
+        }
+
         var totalCount = await baseQuery.CountAsync(ct);
 
         var rawList = await (from u in baseQuery
@@ -280,6 +290,7 @@ internal sealed class UserRepository(
                                  u.IsActive,
                                  u.CreatedAt,
                                  u.RowVersion,
+                                 EmailVerified = u.EmailVerifiedAt != null,
                                  OrchardId = (Guid?)o.Id,
                                  OrchardName = o.OrchardName,
                                  OrchardAddress = o.Address
@@ -315,7 +326,8 @@ internal sealed class UserRepository(
                 raw.OrchardId,
                 raw.OrchardName,
                 raw.OrchardAddress,
-                effectiveStatus));
+                effectiveStatus,
+                raw.EmailVerified));
         }
 
         return new PaginatedList<OrchardOwnerDto>(dtos, totalCount, pageNumber, pageSize);

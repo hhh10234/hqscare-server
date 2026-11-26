@@ -32,7 +32,27 @@ public sealed record SafeCareTaskDetailDto(
     string Status,
     string? Priority,
     decimal? TotalLaborCost,
-    int MaterialsCount);
+    int MaterialsCount,
+    string? WorkInstructions,
+    string TargetScope,
+    Guid? TargetZoneId,
+    Guid? TargetRowId,
+    Guid? TargetPlantId,
+    int TargetPlantsCount,
+    IReadOnlyList<Guid> TargetPlantIds,
+    IReadOnlyList<SafeTaskResourceDetailDto> Materials,
+    int DetailCollectionLimit);
+
+public sealed record SafeTaskResourceDetailDto(
+    Guid Id,
+    Guid InventoryItemId,
+    string ItemName,
+    decimal PlannedQuantity,
+    decimal ReservedQuantity,
+    decimal? ActualQuantityUsed,
+    decimal? ReturnedQuantity,
+    decimal? DamagedQuantity,
+    decimal? LostQuantity);
 
 public sealed record SafeCropSeasonDetailDto(
     Guid Id,

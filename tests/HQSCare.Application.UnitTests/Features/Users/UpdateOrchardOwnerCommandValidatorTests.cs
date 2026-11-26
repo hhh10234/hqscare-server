@@ -24,7 +24,6 @@ public class UpdateOrchardOwnerCommandValidatorTests
             Guid.NewGuid(),
             "Valid Full Name",
             "0912345678",
-            "owner@example.com",
             [1, 2, 3, 4]);
 
         var result = _validator.TestValidate(command);
@@ -39,7 +38,6 @@ public class UpdateOrchardOwnerCommandValidatorTests
             Guid.Empty,
             "Valid Full Name",
             "0912345678",
-            "owner@example.com",
             [1, 2, 3, 4]);
 
         var result = _validator.TestValidate(command);
@@ -57,7 +55,6 @@ public class UpdateOrchardOwnerCommandValidatorTests
             Guid.NewGuid(),
             fullName!,
             "0912345678",
-            "owner@example.com",
             [1, 2, 3, 4]);
 
         var result = _validator.TestValidate(command);
@@ -74,7 +71,6 @@ public class UpdateOrchardOwnerCommandValidatorTests
             Guid.NewGuid(),
             longFullName,
             "0912345678",
-            "owner@example.com",
             [1, 2, 3, 4]);
 
         var result = _validator.TestValidate(command);
@@ -92,7 +88,6 @@ public class UpdateOrchardOwnerCommandValidatorTests
             Guid.NewGuid(),
             "Valid Full Name",
             phoneNumber!,
-            "owner@example.com",
             [1, 2, 3, 4]);
 
         var result = _validator.TestValidate(command);
@@ -110,7 +105,6 @@ public class UpdateOrchardOwnerCommandValidatorTests
             Guid.NewGuid(),
             "Valid Full Name",
             phoneNumber,
-            "owner@example.com",
             [1, 2, 3, 4]);
 
         var result = _validator.TestValidate(command);
@@ -126,7 +120,6 @@ public class UpdateOrchardOwnerCommandValidatorTests
             Guid.NewGuid(),
             "Valid Full Name",
             "0912345678",
-            "owner@example.com",
             null!);
 
         var result = _validator.TestValidate(command);
@@ -142,34 +135,12 @@ public class UpdateOrchardOwnerCommandValidatorTests
             Guid.NewGuid(),
             "Valid Full Name",
             "0912345678",
-            "owner@example.com",
             []);
 
         var result = _validator.TestValidate(command);
 
         result.ShouldHaveValidationErrorFor(x => x.RowVersion)
             .WithErrorCode(UserValidationCodes.RowVersionRequired);
-    }
-
-    [TestCase(null, UserValidationCodes.EmailRequired)]
-    [TestCase("", UserValidationCodes.EmailRequired)]
-    [TestCase("   ", UserValidationCodes.EmailRequired)]
-    [TestCase("invalid", UserValidationCodes.EmailInvalidFormat)]
-    public void Validate_WhenEmailInvalid_ReturnsCatalogCode(string? email, string code)
-    {
-        var command = new UpdateOrchardOwnerCommand(Guid.NewGuid(), "Owner", "0912345678", email!, [1]);
-
-        _validator.TestValidate(command).ShouldHaveValidationErrorFor(x => x.Email).WithErrorCode(code);
-    }
-
-    [Test]
-    public void Validate_WhenEmailTooLong_ReturnsLengthCode()
-    {
-        var command = new UpdateOrchardOwnerCommand(Guid.NewGuid(), "Owner", "0912345678",
-            new string('a', User.MaxEmailLength) + "@example.com", [1]);
-
-        _validator.TestValidate(command).ShouldHaveValidationErrorFor(x => x.Email)
-            .WithErrorCode(UserValidationCodes.EmailTooLong);
     }
 
     [Test]
@@ -179,7 +150,6 @@ public class UpdateOrchardOwnerCommandValidatorTests
             Guid.NewGuid(),
             "   Valid Full Name   ",
             "   0912345678   ",
-            "owner@example.com",
             [1, 2, 3, 4]);
 
         var result = _validator.TestValidate(command);

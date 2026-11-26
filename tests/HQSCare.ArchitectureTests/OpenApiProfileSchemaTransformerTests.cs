@@ -8,7 +8,9 @@ namespace HQSCare.ArchitectureTests;
 public class OpenApiProfileSchemaTransformerTests
 {
     private static readonly string[] _resetRequired = ["identityVerified", "reason", "rowVersion"];
-    private static readonly string[] _statusRequired = ["isActive", "rowVersion"];
+    private static readonly string[] _statusRequired = ["isActive", "reason", "rowVersion"];
+    private static readonly string[] _updateOwnerRequired = ["fullName", "phoneNumber", "rowVersion"];
+    private static readonly string[] _emailChangeRequired = ["email", "reason", "rowVersion"];
 
     private static IOpenApiDocumentTransformer CreateTransformer()
     {
@@ -46,9 +48,9 @@ public class OpenApiProfileSchemaTransformerTests
     }
 
     [Test]
-    public async Task Transform_StatusRequest_KeepsReasonOptionalAndNullableForActivation()
+    public async Task Transform_StatusRequest_RequiresReasonForBothDirections()
     {
-        var request = new OpenApiSchema { Required = new HashSet<string> { "reason" } };
+        var request = new OpenApiSchema();
         var document = new OpenApiDocument
         {
             Components = new OpenApiComponents
@@ -65,8 +67,66 @@ public class OpenApiProfileSchemaTransformerTests
         Assert.Multiple(() =>
         {
             Assert.That(request.Required, Is.EquivalentTo(_statusRequired));
-            Assert.That(request.Properties!["reason"].Type, Is.EqualTo(JsonSchemaType.String | JsonSchemaType.Null));
+            Assert.That(request.Properties!["reason"].Type, Is.EqualTo(JsonSchemaType.String));
+            Assert.That(request.Properties["reason"].MinLength, Is.EqualTo(1));
             Assert.That(request.Properties["reason"].MaxLength, Is.EqualTo(500));
+        });
+    }
+
+    [Test]
+    public async Task Transform_UserProfileDto_ExposesRequiredReadOnlyEmailVerified()
+    {
+        var profile = new OpenApiSchema();
+        var document = new OpenApiDocument
+        {
+            Components = new OpenApiComponents
+            {
+                Schemas = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["UserProfileDto"] = profile
+                }
+            }
+        };
+
+        await CreateTransformer().TransformAsync(document, null!, CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(profile.Required, Does.Contain("emailVerified"));
+            Assert.That(profile.Properties!["emailVerified"].Type, Is.EqualTo(JsonSchemaType.Boolean));
+            Assert.That(profile.Properties["emailVerified"].ReadOnly, Is.True);
+        });
+    }
+
+    [Test]
+    public async Task Transform_OrchardOwnerRequests_KeepEmailOutOfUpdateAndRequireReasonForEmailChange()
+    {
+        var update = new OpenApiSchema { Required = new HashSet<string> { "email" } };
+        var change = new OpenApiSchema();
+        var document = new OpenApiDocument
+        {
+            Components = new OpenApiComponents
+            {
+                Schemas = new Dictionary<string, IOpenApiSchema>
+                {
+                    ["UpdateOrchardOwnerRequest"] = update,
+                    ["RequestOrchardOwnerEmailChangeRequest"] = change
+                }
+            }
+        };
+
+        await CreateTransformer().TransformAsync(document, null!, CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(update.Required, Is.EquivalentTo(_updateOwnerRequired));
+            Assert.That(update.Properties!.ContainsKey("email"), Is.False);
+            Assert.That(change.Required, Is.EquivalentTo(_emailChangeRequired));
+            Assert.That(change.Properties!["email"].Format, Is.EqualTo("email"));
+            Assert.That(change.Properties["reason"].Type, Is.EqualTo(JsonSchemaType.String));
+            Assert.That(change.Properties["reason"].MinLength, Is.EqualTo(1));
+            Assert.That(change.Properties["reason"].MaxLength, Is.EqualTo(500));
+            Assert.That(change.Properties["rowVersion"].Format, Is.EqualTo("byte"));
         });
     }
 }

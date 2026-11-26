@@ -7,4 +7,5 @@ namespace HQSCare.Application.Features.Users.Queries.GetOrchardOwnersPaged;
 
 public sealed record GetOrchardOwnersPagedQuery(
     int PageNumber = 1,
-    int PageSize = 10) : IQuery<Result<PaginatedList<OrchardOwnerDto>>>;
+    int PageSize = 10,
+    bool AvailableOnly = false) : IQuery<Result<PaginatedList<OrchardOwnerDto>>>;

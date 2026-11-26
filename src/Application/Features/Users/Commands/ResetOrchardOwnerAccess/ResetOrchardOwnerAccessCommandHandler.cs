@@ -1,7 +1,5 @@
-using System.Security.Cryptography;
 using HQSCare.Application.Common.Interfaces;
-using HQSCare.Application.Common.Logging;
-using HQSCare.Application.Features.Users.DTOs;
+using HQSCare.Application.Common.Security;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
@@ -10,67 +8,76 @@ using HQSCare.Domain.Errors;
 using HQSCare.Domain.Events;
 using HQSCare.Domain.Repositories;
 using MediatR;
-using Microsoft.Extensions.Logging;
 
 namespace HQSCare.Application.Features.Users.Commands.ResetOrchardOwnerAccess;
 
 internal sealed class ResetOrchardOwnerAccessCommandHandler(
     IUserRepository userRepository,
     IChangeHistoryRepository changeHistoryRepository,
-    IPasswordHasher passwordHasher,
     ITokenRevocationService tokenRevocationService,
+    IAccessResetTokenService accessResetTokens,
+    IAccessResetMail accessResetMail,
     ICurrentUser currentUser,
-    TimeProvider timeProvider,
-    IClientIpProvider clientIpProvider,
-    ISecurityLogCollector securityLogCollector,
-    ILogger<ResetOrchardOwnerAccessCommandHandler> logger)
-    : IRequestHandler<ResetOrchardOwnerAccessCommand, Result<ResetOrchardOwnerAccessResponseDto>>
+    TimeProvider timeProvider)
+    : IRequestHandler<ResetOrchardOwnerAccessCommand, Result>
 {
-    public async Task<Result<ResetOrchardOwnerAccessResponseDto>> Handle(
-        ResetOrchardOwnerAccessCommand request, CancellationToken cancellationToken)
+    public async Task<Result> Handle(ResetOrchardOwnerAccessCommand request, CancellationToken cancellationToken)
     {
         var user = await userRepository.GetByIdAsync(request.TargetUserId, request.RowVersion, cancellationToken);
         if (user is null)
         {
-            return Result.Failure<ResetOrchardOwnerAccessResponseDto>(UserErrors.NotFound(request.TargetUserId));
+            return Result.Failure(UserErrors.NotFound(request.TargetUserId));
         }
 
         if (user.Role != Roles.OrchardOwner)
         {
-            return Result.Failure<ResetOrchardOwnerAccessResponseDto>(UserErrors.CannotModifyNonOrchardOwner);
+            return Result.Failure(UserErrors.CannotModifyNonOrchardOwner);
         }
 
         if (!user.RowVersion.SequenceEqual(request.RowVersion))
         {
-            return Result.Failure<ResetOrchardOwnerAccessResponseDto>(CommonErrors.ConcurrencyConflict);
+            return Result.Failure(CommonErrors.ConcurrencyConflict);
         }
 
         if (!user.IsActive)
         {
-            return Result.Failure<ResetOrchardOwnerAccessResponseDto>(UserErrors.AccountInactive);
+            return Result.Failure(UserErrors.AccountInactive);
         }
 
-        var temporaryPassword = "Aa1!" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(24));
+        if (user.EmailVerifiedAt is null)
+        {
+            return Result.Failure(UserErrors.ContactEmailNotVerified);
+        }
+
+        // The link goes only to the verified mailbox; the representative never sees a token, link or credential.
+        var token = AccessResetToken.Create(user.Id);
+        var tokenHash = AccessResetToken.Hash(token);
+        await accessResetTokens.IssueAsync(user.Id, tokenHash, AccessResetToken.Binding(user.PasswordHash), cancellationToken);
+        if (!await accessResetMail.TrySendLinkAsync(user.Email, token, cancellationToken))
+        {
+            await accessResetTokens.DiscardAsync(user.Id, tokenHash, cancellationToken);
+            return Result.Failure(UserErrors.AccessResetDeliveryFailed);
+        }
+
         var now = timeProvider.GetUtcNow();
-        user.SetTemporaryPassword(passwordHasher.HashPassword(temporaryPassword), now);
+        user.RequirePasswordChange();
+        user.RevokeAllRefreshTokens(now);
         await tokenRevocationService.RevokeAllAsync(user.Id, now, cancellationToken);
-        user.AddDomainEvent(new OrchardOwnerAccessResetDomainEvent(user.Username, now));
+        // The link becomes usable only after this reset commits (activation runs in the post-commit event handler).
+        user.AddDomainEvent(new OrchardOwnerAccessResetDomainEvent(user.Id, user.Username, tokenHash, now));
 
         await changeHistoryRepository.AddAsync(ChangeHistory.Create(
             entityType: "User",
             entityId: user.Id,
             action: "Update",
-            changedFields: "Password,MustChangePassword,LockoutStatus",
-            oldValues: null,
-            newValues: "{\"MustChangePassword\":true,\"IdentityVerified\":true}",
+            changedFields: "MustChangePassword,Sessions",
+            oldValues: "{\"MustChangePassword\":false}",
+            newValues: "{\"MustChangePassword\":true,\"IdentityVerified\":true,\"ResetLinkSent\":true}",
             reason: request.Reason.Trim(),
             changedBy: currentUser.Id,
             actorType: ActorType.User,
             changedAt: now), cancellationToken);
 
-        var userId = user.Id;
-        var clientIp = clientIpProvider.ClientIp;
-        securityLogCollector.Enqueue(() => SecurityLogMessages.PasswordChanged(logger, userId, clientIp));
-        return Result.Success(new ResetOrchardOwnerAccessResponseDto(temporaryPassword));
+        return Result.Success();
     }
 }

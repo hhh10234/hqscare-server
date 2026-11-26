@@ -5,6 +5,22 @@
 > Nguồn nghiệp vụ: `Report-3_Software Requirement Specification.docx.md`, UC-005–UC-010, UC-059, GBR-01–05, GBR-08–13. Base code hiện tại chỉ là prototype kỹ thuật; logic SRS là chuẩn.
 > Phạm vi được người dùng chọn: **UC-005–UC-009 đầy đủ cùng UC-010 tối thiểu**; SRS là chuẩn khi khác spec auth v0.9 hoặc scaffold mới.
 
+
+## Delta được duyệt — email đã xác minh, UC-007/008/009 (2026-11-25)
+
+[DELTA-UC007-009-VERIFIED-EMAIL-SMTP.md](DELTA-UC007-009-VERIFIED-EMAIL-SMTP.md) v1.0.0 được người dùng duyệt ngày 2026-11-25 ("Duyệt đề xuất", "Cho phép ghi SPEC"). Delta quay UC-007 (HTX đổi email phải qua xác minh), UC-008 (lý do bắt buộc cả hai chiều) và UC-009 (reset-access gửi link SMTP, bỏ mật khẩu tạm) về §3.3–§3.5 bên dưới, và thêm trạng thái email đã xác minh. Delta ưu tiên hơn hợp đồng đang ghi ở `API-CHANGELOG.md` cho các điểm đó. Phê duyệt thiết kế, không phải nghiệm thu implementation.
+
+## Delta flow được người dùng duyệt — 2026-11-24
+
+Người dùng yêu cầu “bắt đầu sửa theo flow mới” và cho phép “sửa SPEC và ghi bằng chứng” trong chat ngày 2026-11-24. Delta này thay thế các mô tả mâu thuẫn về thứ tự UC-006/UC-010 bên dưới; các yêu cầu khác giữ nguyên. Đây là phê duyệt thiết kế, không phải nghiệm thu implementation.
+
+- HTX tạo tài khoản `OrchardOwner` trước, không gửi ID vườn. Tài khoản Active, chưa có vườn, giữ yêu cầu đổi mật khẩu ban đầu. Response tạo tài khoản có `orchardId: null`.
+- HTX lấy danh sách chủ bằng `GET /api/orchard-owners?availableOnly=true`; bộ lọc tại SQL chỉ lấy tài khoản Active, chưa xóa và chưa gắn bất kỳ vườn nào (kể cả vườn Inactive). Khóa đăng nhập tạm Redis không thay đổi quan hệ sở hữu.
+- Khi tạo vườn, request bắt buộc `targetOwnerId` của tài khoản có sẵn. ID này là người nhận liên kết, không phải actor. Actor/audit vẫn chỉ lấy từ JWT. Tạo vườn Active và liên kết chủ trong cùng lần commit với audit.
+- Target không tồn tại/đã xóa/không phải OrchardOwner → 404 `User.NotFound`; target Inactive → 409 `MemberOrchard.OwnerInactive`; target đã có vườn → 409 `MemberOrchard.OwnerAlreadyAssigned`. Thiếu/rỗng target → 400 `MemberOrchard.TargetOwnerId.Required`. Unique index SQL hiện hữu bảo vệ một chủ–một vườn khi tạo đồng thời; xung đột tại commit dùng 409 `Common.UniqueConstraintViolation` theo UoW hiện có.
+- Giữ liên kết của dữ liệu cũ; không tự gán lại, không thêm API đổi chủ hoặc migration. `GET /api/member-orchards/available` giữ tương thích nhưng không dùng trong flow tạo tài khoản mới.
+- Kiểm chứng: tạo tài khoản khi chưa có vườn; tạo vườn chọn tài khoản đó; filter và pagination; lỗi target thiếu/sai role/xóa/Inactive/đã gắn; caller anonymous/sai role; audit đúng actor; hai request tranh cùng target chỉ một thành công và không audit/vườn mồ côi; uniqueness tài khoản; login/đổi mật khẩu không suy giảm.
+
 ## Delta được duyệt — UC-005 cơ bản (2026-11-02)
 
 [DELTA-UC005-BASIC-PROFILE.md](DELTA-UC005-BASIC-PROFILE.md) v1.0.0 đã được người dùng duyệt qua chat ngày 2026-11-02. Delta ưu tiên hơn các đoạn mâu thuẫn tại §1, §3.3, §4–7 **chỉ cho đợt nghiệm thu UC-005 cơ bản và thời điểm bỏ gate trong `/api/account/change-password`**:

@@ -13,7 +13,28 @@ internal sealed class SmtpEmailSender(
     ILogger<SmtpEmailSender> logger)
     : ISmtpEmailSender
 {
-    public async Task SendRecoveryEmailChangeEmailAsync(string toEmail, string code, CancellationToken ct = default)
+    public Task SendRecoveryEmailChangeEmailAsync(string toEmail, string code, CancellationToken ct = default)
+        => SendPlainTextAsync(
+            toEmail,
+            "HQSCare Recovery Email Change Verification",
+            $"Your recovery email change verification code is {code}. It expires in 10 minutes. If you did not request this change, ignore this email.",
+            ct);
+
+    public Task SendEmailVerificationEmailAsync(string toEmail, string code, CancellationToken ct = default)
+        => SendPlainTextAsync(
+            toEmail,
+            "HQSCare Email Verification",
+            $"Your email verification code is {code}. It expires in 10 minutes. If you did not request this verification, ignore this email.",
+            ct);
+
+    public Task SendAccessResetLinkEmailAsync(string toEmail, string link, CancellationToken ct = default)
+        => SendPlainTextAsync(
+            toEmail,
+            "HQSCare Account Access Reset",
+            $"A cooperative representative started an access reset for your HQSCare account. Set a new password within 30 minutes using this one-time link: {link} . If you did not ask for this, contact your cooperative.",
+            ct);
+
+    private async Task SendPlainTextAsync(string toEmail, string subject, string body, CancellationToken ct)
     {
         var settings = options.Value;
         using var client = new SmtpClient(settings.Host, settings.Port) { EnableSsl = settings.EnableSsl };
@@ -25,8 +46,8 @@ internal sealed class SmtpEmailSender(
         using var message = new MailMessage
         {
             From = new MailAddress(settings.SenderEmail, settings.SenderName),
-            Subject = "HQSCare Recovery Email Change Verification",
-            Body = $"Your recovery email change verification code is {code}. It expires in 10 minutes. If you did not request this change, ignore this email.",
+            Subject = subject,
+            Body = body,
             IsBodyHtml = false
         };
         message.To.Add(toEmail);

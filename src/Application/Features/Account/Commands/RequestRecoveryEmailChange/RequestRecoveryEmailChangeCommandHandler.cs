@@ -29,7 +29,7 @@ internal sealed class RequestRecoveryEmailChangeCommandHandler(
             return Result.Failure(UserErrors.EmailAlreadyExists);
         }
 
-        return await emailChanges.TrySendCodeAsync(user.Id, request.Email, request.RowVersion, cancellationToken)
+        return await emailChanges.TrySendCodeAsync(user.Id, request.Email, request.RowVersion, initiatedBy: null, cancellationToken)
             ? Result.Success()
             : Result.Failure(UserErrors.EmailChangeCooldown);
     }

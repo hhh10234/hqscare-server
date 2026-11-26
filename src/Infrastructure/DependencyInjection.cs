@@ -271,14 +271,22 @@ public static class DependencyInjection
         services.AddSingleton<IValidateOptions<SmtpOptions>, SmtpOptionsValidator>();
         services.AddOptions<SmtpOptions>().ValidateOnStart();
 
+        services.Configure<FrontendOptions>(configuration.GetSection(FrontendOptions.SectionName));
+        services.AddSingleton<IValidateOptions<FrontendOptions>, FrontendOptionsValidator>();
+        services.AddOptions<FrontendOptions>().ValidateOnStart();
+
         services.Configure<SeedAdminOptions>(configuration.GetSection(SeedAdminOptions.SectionName));
 
         services.AddScoped<ILoginAttemptService, RedisLoginAttemptService>();
         services.AddScoped<ITokenRevocationService, RedisTokenRevocationService>();
         services.AddScoped<IPasswordResetCodeService, RedisPasswordResetCodeService>();
+        services.AddSingleton<RedisEmailCodeChallengeStore>();
         services.AddScoped<IRecoveryEmailChangeService, RedisRecoveryEmailChangeService>();
+        services.AddScoped<IEmailVerificationService, RedisEmailVerificationService>();
         services.AddScoped<IPasswordChangeGateService, RedisPasswordChangeGateService>();
         services.AddScoped<ISmtpEmailSender, SmtpEmailSender>();
+        services.AddScoped<IAccessResetTokenService, RedisAccessResetTokenService>();
+        services.AddScoped<IAccessResetMail, AccessResetMail>();
         services.AddHostedService<PasswordResetDeliveryWorker>();
 
         return services;

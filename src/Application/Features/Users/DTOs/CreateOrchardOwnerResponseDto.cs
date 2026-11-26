@@ -7,4 +7,4 @@ public sealed record CreateOrchardOwnerResponseDto(
     string FullName,
     string? PhoneNumber,
     string Role,
-    Guid OrchardId);
+    Guid? OrchardId);

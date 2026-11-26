@@ -39,6 +39,7 @@ public class CustomWebApplicationFactory(
 
     public string JwtKey { get; } = jwtKey ?? Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
     public FakeSmtpEmailSender FakeSmtpSender { get; } = new();
+    public const string FrontendBaseUrl = "https://app.hqscare.test";
     public PublicationTestInterceptor PublicationInterceptor { get; } = new();
     public SafePlanUniqueFailureObserver PlanUniqueObserver { get; } = new();
     public bool EnablePasswordResetWorker { get; set; } = enablePasswordResetWorker;
@@ -96,12 +97,14 @@ public class CustomWebApplicationFactory(
         builder.UseSetting("ConnectionStrings:Redis", _redisConnectionString);
         builder.UseSetting("Jwt:Key", JwtKey);
         builder.UseSetting("Redis:KeyPrefix", _redisKeyPrefix);
+        builder.UseSetting("Frontend:BaseUrl", FrontendBaseUrl);
         builder.UseSetting("RateLimiting:Policies:Login:PermitLimit", _permitLimit.ToString(CultureInfo.InvariantCulture));
         builder.UseSetting("RateLimiting:Policies:RefreshToken:PermitLimit", _permitLimit.ToString(CultureInfo.InvariantCulture));
         builder.UseSetting("RateLimiting:Policies:PasswordResetRequest:PermitLimit", _permitLimit.ToString(CultureInfo.InvariantCulture));
         builder.UseSetting("RateLimiting:Policies:PasswordResetConfirm:PermitLimit", _permitLimit.ToString(CultureInfo.InvariantCulture));
         builder.UseSetting("RateLimiting:Policies:RecoveryEmailRequest:PermitLimit", _permitLimit.ToString(CultureInfo.InvariantCulture));
         builder.UseSetting("RateLimiting:Policies:RecoveryEmailConfirm:PermitLimit", _permitLimit.ToString(CultureInfo.InvariantCulture));
+        builder.UseSetting("RateLimiting:Policies:AccessResetConfirm:PermitLimit", _permitLimit.ToString(CultureInfo.InvariantCulture));
         builder.UseSetting("SeedAdmin:Username", SeedAdminUsername ?? string.Empty);
         builder.UseSetting("SeedAdmin:Email", SeedAdminEmail ?? string.Empty);
         builder.UseSetting("SeedAdmin:Password", SeedAdminPassword ?? string.Empty);

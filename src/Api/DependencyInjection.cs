@@ -70,6 +70,7 @@ public static class DependencyInjection
                 AddIpFixedWindowPolicy(options, RateLimitPolicyNames.AuthPasswordResetConfirm, settings.Policies.PasswordResetConfirm.PermitLimit, settings.Policies.PasswordResetConfirm.WindowSeconds);
                 AddIpFixedWindowPolicy(options, RateLimitPolicyNames.RecoveryEmailRequest, settings.Policies.RecoveryEmailRequest.PermitLimit, settings.Policies.RecoveryEmailRequest.WindowSeconds);
                 AddIpFixedWindowPolicy(options, RateLimitPolicyNames.RecoveryEmailConfirm, settings.Policies.RecoveryEmailConfirm.PermitLimit, settings.Policies.RecoveryEmailConfirm.WindowSeconds);
+                AddIpFixedWindowPolicy(options, RateLimitPolicyNames.AccessResetConfirm, settings.Policies.AccessResetConfirm.PermitLimit, settings.Policies.AccessResetConfirm.WindowSeconds);
             });
 
         services.AddControllers(options =>

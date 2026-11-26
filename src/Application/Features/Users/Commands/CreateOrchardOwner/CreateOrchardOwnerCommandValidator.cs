@@ -42,9 +42,5 @@ public sealed class CreateOrchardOwnerCommandValidator : AbstractValidator<Creat
         RuleFor(x => x.InitialPassword)
             .ApplyPasswordRules();
 
-        RuleFor(x => x.OrchardId)
-            .NotEmpty()
-                .WithErrorCode(UserValidationCodes.OrchardIdRequired)
-                .WithMessage("Orchard ID is required.");
     }
 }

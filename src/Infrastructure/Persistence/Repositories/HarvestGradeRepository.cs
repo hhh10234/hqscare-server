@@ -33,6 +33,19 @@ internal sealed class HarvestGradeRepository(ApplicationDbContext context)
         return grade;
     }
 
+    public async Task<IReadOnlyList<HarvestGrade>> GetByIdsAsync(
+        IReadOnlyCollection<Guid> ids, CancellationToken ct = default)
+    {
+        if (ids.Count == 0)
+        {
+            return [];
+        }
+
+        return await context.HarvestGrades
+            .Where(x => ids.Contains(x.Id))
+            .ToListAsync(ct);
+    }
+
     public async Task<int> CountByOrchardAndVarietyAsync(
         Guid memberOrchardId,
         Guid varietyId,

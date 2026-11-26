@@ -8815,6 +8815,1070 @@
         ]
       }
     },
+    "/api/crop-seasons/{cropSeasonId}/harvests": {
+      "get": {
+        "tags": [
+          "HarvestRecords"
+        ],
+        "operationId": "HarvestRecords_GetList",
+        "parameters": [
+          {
+            "name": "cropSeasonId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "pageNumber",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedListOfHarvestRecordDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.PageNumber.OutOfRange` (location: `validationErrorItem`): Page number must be greater than or equal to 1 and offset must not overflow. Conditions: Query parameter pageNumber is less than 1 or causes integer overflow when calculating offset.\n- `Common.PageSize.OutOfRange` (location: `validationErrorItem`): Page size must be between 1 and 100. Conditions: Query parameter pageSize is less than 1 or greater than 100.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `HarvestRecord.CropSeasonId.Required` (location: `validationErrorItem`): Crop season identifier is required. Conditions: The route crop season identifier is missing or an empty GUID.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.PageNumber.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Query parameter pageNumber is less than 1 or causes integer overflow when calculating offset."
+              },
+              {
+                "code": "Common.PageSize.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Query parameter pageSize is less than 1 or greater than 100."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "HarvestRecord.CropSeasonId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The route crop season identifier is missing or an empty GUID."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-query",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `CropSeason.NotFound` (location: `errorCode`): The crop season was not found. Conditions: The crop season was not found or does not belong to the authenticated owner.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "CropSeason.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The crop season was not found or does not belong to the authenticated owner."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "HarvestRecords"
+        ],
+        "operationId": "HarvestRecords_Create",
+        "parameters": [
+          {
+            "name": "cropSeasonId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordHarvestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordHarvestResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `HarvestRecord.AccumulationOverflow` (location: `errorCode`): Accumulation arithmetic overflow during quantity summation. Conditions: Summation of grade breakdown quantities and discarded quantity exceeds decimal capacity.\n- `HarvestRecord.CropSeasonId.Required` (location: `validationErrorItem`): Crop season identifier is required. Conditions: The route crop season identifier is missing or an empty GUID.\n- `HarvestRecord.DiscardedQuantityExceedsAllowedRange` (location: `errorCode`): Estimated discarded quantity exceeds allowed range. Conditions: Estimated discarded harvest quantity exceeds 99,999,999,999,999.9999.\n- `HarvestRecord.DiscardedQuantityMustBeNonNegative` (location: `errorCode`): Estimated discarded quantity must be non-negative. Conditions: Estimated discarded harvest quantity is strictly less than zero.\n- `HarvestRecord.DiscardedQuantityScaleExceeded` (location: `errorCode`): Estimated discarded quantity scale exceeded. Conditions: Estimated discarded harvest quantity has more than 4 significant decimal places.\n- `HarvestRecord.EnteredQuantity.Required` (location: `validationErrorItem`): Entered harvest quantity is required. Conditions: Entered quantity is missing or null.\n- `HarvestRecord.EnteredQuantityExceedsAllowedRange` (location: `errorCode`): Entered quantity exceeds maximum allowed range. Conditions: Entered harvest quantity exceeds 99,999,999,999,999.9999.\n- `HarvestRecord.EnteredQuantityMustBePositive` (location: `errorCode`): Entered quantity must be greater than zero. Conditions: Entered harvest quantity is less than or equal to zero.\n- `HarvestRecord.EnteredQuantityScaleExceeded` (location: `errorCode`): Entered quantity scale exceeded maximum precision. Conditions: Entered harvest quantity has more than 4 significant decimal places.\n- `HarvestRecord.ExceedsTotalHarvested` (location: `errorCode`): Sum of graded and discarded quantities exceeds total harvested. Conditions: Sum of all grade breakdown quantities plus discarded quantity is strictly greater than normalized total harvested quantity.\n- `HarvestRecord.GradeQuantities.TooMany` (location: `validationErrorItem`): Too many grade quantity lines. Conditions: The request contains more than 50 grade quantity lines.\n- `HarvestRecord.GradeQuantitiesHarvestGradeId.Duplicate` (location: `validationErrorItem`): A harvest grade appears in more than one grade line. Conditions: Two or more grade lines in the same request use the same harvest grade identifier.\n- `HarvestRecord.GradeQuantitiesHarvestGradeId.Required` (location: `validationErrorItem`): Harvest grade identifier of a grade line is required. Conditions: A grade line is null, or its harvest grade identifier is missing, null, or an empty GUID.\n- `HarvestRecord.GradeQuantitiesQuantityKg.Required` (location: `validationErrorItem`): Quantity in kilograms of a grade line is required. Conditions: A grade line has a missing or null quantity in kilograms.\n- `HarvestRecord.GradeQuantityExceedsAllowedRange` (location: `errorCode`): Grade breakdown quantity exceeds allowed range. Conditions: A harvest grade breakdown quantity exceeds 99,999,999,999,999.9999.\n- `HarvestRecord.GradeQuantityMustBePositive` (location: `errorCode`): Grade breakdown quantity must be positive. Conditions: A harvest grade breakdown quantity is less than or equal to zero.\n- `HarvestRecord.GradeQuantityScaleExceeded` (location: `errorCode`): Grade breakdown quantity scale exceeded. Conditions: A harvest grade breakdown quantity has more than 4 significant decimal places.\n- `HarvestRecord.GradeVarietyMismatch` (location: `errorCode`): Grade variety does not match season variety. Conditions: Selected harvest grade is configured for a different crop variety than the season variety.\n- `HarvestRecord.HarvestDate.InFuture` (location: `validationErrorItem`): Harvest date cannot be in the future. Conditions: Harvest date is later than today in Vietnam time (UTC+7).\n- `HarvestRecord.HarvestDate.Required` (location: `validationErrorItem`): Harvest date is required. Conditions: Harvest date is missing or null.\n- `HarvestRecord.HarvestDateBeforeSeasonStart` (location: `errorCode`): Harvest date is earlier than the crop season start date. Conditions: The harvest date of a new harvest record is before CropSeason.StartDate.\n- `HarvestRecord.InvalidMassUnit` (location: `errorCode`): Invalid mass measurement unit for harvest record. Conditions: The specified measurement unit does not belong to the allowed mass unit codes (KG, TA, TAN).\n- `HarvestRecord.MeasurementUnitId.Required` (location: `validationErrorItem`): Measurement unit identifier is required. Conditions: Measurement unit identifier is missing, null, or an empty GUID.\n- `HarvestRecord.NormalizedQuantityOverflow` (location: `errorCode`): Normalized quantity overflow after unit conversion. Conditions: Entered quantity multiplied by unit conversion factor exceeds 99,999,999,999,999.9999 kg.\n- `HarvestRecord.RetiredGradeNotAllowedForNewSelection` (location: `errorCode`): Retired grade not allowed for new selection. Conditions: Attempting to select a retired harvest grade when creating a record or adding a new grade line during correction.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.InvalidJsonFormat",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body cannot be parsed as valid JSON."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "HarvestRecord.AccumulationOverflow",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Summation of grade breakdown quantities and discarded quantity exceeds decimal capacity."
+              },
+              {
+                "code": "HarvestRecord.CropSeasonId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The route crop season identifier is missing or an empty GUID."
+              },
+              {
+                "code": "HarvestRecord.DiscardedQuantityExceedsAllowedRange",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Estimated discarded harvest quantity exceeds 99,999,999,999,999.9999."
+              },
+              {
+                "code": "HarvestRecord.DiscardedQuantityMustBeNonNegative",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Estimated discarded harvest quantity is strictly less than zero."
+              },
+              {
+                "code": "HarvestRecord.DiscardedQuantityScaleExceeded",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Estimated discarded harvest quantity has more than 4 significant decimal places."
+              },
+              {
+                "code": "HarvestRecord.EnteredQuantity.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Entered quantity is missing or null."
+              },
+              {
+                "code": "HarvestRecord.EnteredQuantityExceedsAllowedRange",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Entered harvest quantity exceeds 99,999,999,999,999.9999."
+              },
+              {
+                "code": "HarvestRecord.EnteredQuantityMustBePositive",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Entered harvest quantity is less than or equal to zero."
+              },
+              {
+                "code": "HarvestRecord.EnteredQuantityScaleExceeded",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Entered harvest quantity has more than 4 significant decimal places."
+              },
+              {
+                "code": "HarvestRecord.ExceedsTotalHarvested",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Sum of all grade breakdown quantities plus discarded quantity is strictly greater than normalized total harvested quantity."
+              },
+              {
+                "code": "HarvestRecord.GradeQuantities.TooMany",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The request contains more than 50 grade quantity lines."
+              },
+              {
+                "code": "HarvestRecord.GradeQuantitiesHarvestGradeId.Duplicate",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Two or more grade lines in the same request use the same harvest grade identifier."
+              },
+              {
+                "code": "HarvestRecord.GradeQuantitiesHarvestGradeId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "A grade line is null, or its harvest grade identifier is missing, null, or an empty GUID."
+              },
+              {
+                "code": "HarvestRecord.GradeQuantitiesQuantityKg.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "A grade line has a missing or null quantity in kilograms."
+              },
+              {
+                "code": "HarvestRecord.GradeQuantityExceedsAllowedRange",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "A harvest grade breakdown quantity exceeds 99,999,999,999,999.9999."
+              },
+              {
+                "code": "HarvestRecord.GradeQuantityMustBePositive",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "A harvest grade breakdown quantity is less than or equal to zero."
+              },
+              {
+                "code": "HarvestRecord.GradeQuantityScaleExceeded",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "A harvest grade breakdown quantity has more than 4 significant decimal places."
+              },
+              {
+                "code": "HarvestRecord.GradeVarietyMismatch",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Selected harvest grade is configured for a different crop variety than the season variety."
+              },
+              {
+                "code": "HarvestRecord.HarvestDate.InFuture",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Harvest date is later than today in Vietnam time (UTC+7)."
+              },
+              {
+                "code": "HarvestRecord.HarvestDate.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Harvest date is missing or null."
+              },
+              {
+                "code": "HarvestRecord.HarvestDateBeforeSeasonStart",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The harvest date of a new harvest record is before CropSeason.StartDate."
+              },
+              {
+                "code": "HarvestRecord.InvalidMassUnit",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The specified measurement unit does not belong to the allowed mass unit codes (KG, TA, TAN)."
+              },
+              {
+                "code": "HarvestRecord.MeasurementUnitId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Measurement unit identifier is missing, null, or an empty GUID."
+              },
+              {
+                "code": "HarvestRecord.NormalizedQuantityOverflow",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Entered quantity multiplied by unit conversion factor exceeds 99,999,999,999,999.9999 kg."
+              },
+              {
+                "code": "HarvestRecord.RetiredGradeNotAllowedForNewSelection",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to select a retired harvest grade when creating a record or adding a new grade line during correction."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-body",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `CropSeason.NotFound` (location: `errorCode`): The crop season was not found. Conditions: The crop season was not found or does not belong to the authenticated owner.\n- `HarvestGrade.NotFound` (location: `errorCode`): The harvest grade was not found. Conditions: A harvest grade was not found or does not belong to the orchard of the crop season.\n- `Unit.NotFound` (location: `errorCode`): The unit was not found. Conditions: The measurement unit does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "CropSeason.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The crop season was not found or does not belong to the authenticated owner."
+              },
+              {
+                "code": "HarvestGrade.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "A harvest grade was not found or does not belong to the orchard of the crop season."
+              },
+              {
+                "code": "Unit.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The measurement unit does not exist."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `HarvestRecord.MeasurementUnitInactive` (location: `errorCode`): Measurement unit is inactive. Conditions: The measurement unit is inactive and cannot be selected for new harvest data.\n- `HarvestRecord.SeasonClosed` (location: `errorCode`): Cannot create harvest record in a closed crop season. Conditions: The crop season is closed; only corrections of existing harvest records are allowed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "HarvestRecord.MeasurementUnitInactive",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The measurement unit is inactive and cannot be selected for new harvest data."
+              },
+              {
+                "code": "HarvestRecord.SeasonClosed",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The crop season is closed; only corrections of existing harvest records are allowed."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "415": {
+            "description": "Unsupported Media Type. Request body content type not supported.\n\n**Possible Error Codes:**\n- `Common.UnsupportedMediaType` (location: `errorCode`): Request Content-Type is not supported by the endpoint. Conditions: Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.UnsupportedMediaType",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-content-negotiation"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/crop-seasons/{cropSeasonId}/harvests/{harvestRecordId}": {
+      "get": {
+        "tags": [
+          "HarvestRecords"
+        ],
+        "operationId": "HarvestRecords_GetById",
+        "parameters": [
+          {
+            "name": "cropSeasonId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "harvestRecordId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HarvestRecordDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `HarvestRecord.CropSeasonId.Required` (location: `validationErrorItem`): Crop season identifier is required. Conditions: The route crop season identifier is missing or an empty GUID.\n- `HarvestRecord.Id.Required` (location: `validationErrorItem`): Harvest record identifier is required. Conditions: The route harvest record identifier is missing or an empty GUID.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "HarvestRecord.CropSeasonId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The route crop season identifier is missing or an empty GUID."
+              },
+              {
+                "code": "HarvestRecord.Id.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The route harvest record identifier is missing or an empty GUID."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `CropSeason.NotFound` (location: `errorCode`): The crop season was not found. Conditions: The crop season was not found or does not belong to the authenticated owner.\n- `HarvestRecord.NotFound` (location: `errorCode`): The harvest record was not found. Conditions: The harvest record was not found or does not belong to the crop season.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "CropSeason.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The crop season was not found or does not belong to the authenticated owner."
+              },
+              {
+                "code": "HarvestRecord.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The harvest record was not found or does not belong to the crop season."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "HarvestRecords"
+        ],
+        "operationId": "HarvestRecords_Correct",
+        "parameters": [
+          {
+            "name": "cropSeasonId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "harvestRecordId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrectHarvestRecordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `HarvestRecord.AccumulationOverflow` (location: `errorCode`): Accumulation arithmetic overflow during quantity summation. Conditions: Summation of grade breakdown quantities and discarded quantity exceeds decimal capacity.\n- `HarvestRecord.CorrectionReason.Required` (location: `validationErrorItem`): Correction reason is required. Conditions: Correction reason is missing, null, empty, or whitespace only.\n- `HarvestRecord.CorrectionReason.TooLong` (location: `validationErrorItem`): Correction reason exceeds maximum length. Conditions: Trimmed correction reason is longer than 500 characters.\n- `HarvestRecord.CropSeasonId.Required` (location: `validationErrorItem`): Crop season identifier is required. Conditions: The route crop season identifier is missing or an empty GUID.\n- `HarvestRecord.DiscardedQuantityExceedsAllowedRange` (location: `errorCode`): Estimated discarded quantity exceeds allowed range. Conditions: Estimated discarded harvest quantity exceeds 99,999,999,999,999.9999.\n- `HarvestRecord.DiscardedQuantityMustBeNonNegative` (location: `errorCode`): Estimated discarded quantity must be non-negative. Conditions: Estimated discarded harvest quantity is strictly less than zero.\n- `HarvestRecord.DiscardedQuantityScaleExceeded` (location: `errorCode`): Estimated discarded quantity scale exceeded. Conditions: Estimated discarded harvest quantity has more than 4 significant decimal places.\n- `HarvestRecord.EnteredQuantity.Required` (location: `validationErrorItem`): Entered harvest quantity is required. Conditions: Entered quantity is missing or null.\n- `HarvestRecord.EnteredQuantityExceedsAllowedRange` (location: `errorCode`): Entered quantity exceeds maximum allowed range. Conditions: Entered harvest quantity exceeds 99,999,999,999,999.9999.\n- `HarvestRecord.EnteredQuantityMustBePositive` (location: `errorCode`): Entered quantity must be greater than zero. Conditions: Entered harvest quantity is less than or equal to zero.\n- `HarvestRecord.EnteredQuantityScaleExceeded` (location: `errorCode`): Entered quantity scale exceeded maximum precision. Conditions: Entered harvest quantity has more than 4 significant decimal places.\n- `HarvestRecord.ExceedsTotalHarvested` (location: `errorCode`): Sum of graded and discarded quantities exceeds total harvested. Conditions: Sum of all grade breakdown quantities plus discarded quantity is strictly greater than normalized total harvested quantity.\n- `HarvestRecord.GradeQuantities.TooMany` (location: `validationErrorItem`): Too many grade quantity lines. Conditions: The request contains more than 50 grade quantity lines.\n- `HarvestRecord.GradeQuantitiesHarvestGradeId.Duplicate` (location: `validationErrorItem`): A harvest grade appears in more than one grade line. Conditions: Two or more grade lines in the same request use the same harvest grade identifier.\n- `HarvestRecord.GradeQuantitiesHarvestGradeId.Required` (location: `validationErrorItem`): Harvest grade identifier of a grade line is required. Conditions: A grade line is null, or its harvest grade identifier is missing, null, or an empty GUID.\n- `HarvestRecord.GradeQuantitiesQuantityKg.Required` (location: `validationErrorItem`): Quantity in kilograms of a grade line is required. Conditions: A grade line has a missing or null quantity in kilograms.\n- `HarvestRecord.GradeQuantityExceedsAllowedRange` (location: `errorCode`): Grade breakdown quantity exceeds allowed range. Conditions: A harvest grade breakdown quantity exceeds 99,999,999,999,999.9999.\n- `HarvestRecord.GradeQuantityMustBePositive` (location: `errorCode`): Grade breakdown quantity must be positive. Conditions: A harvest grade breakdown quantity is less than or equal to zero.\n- `HarvestRecord.GradeQuantityScaleExceeded` (location: `errorCode`): Grade breakdown quantity scale exceeded. Conditions: A harvest grade breakdown quantity has more than 4 significant decimal places.\n- `HarvestRecord.GradeVarietyMismatch` (location: `errorCode`): Grade variety does not match season variety. Conditions: Selected harvest grade is configured for a different crop variety than the season variety.\n- `HarvestRecord.Id.Required` (location: `validationErrorItem`): Harvest record identifier is required. Conditions: The route harvest record identifier is missing or an empty GUID.\n- `HarvestRecord.InvalidMassUnit` (location: `errorCode`): Invalid mass measurement unit for harvest record. Conditions: The specified measurement unit does not belong to the allowed mass unit codes (KG, TA, TAN).\n- `HarvestRecord.MeasurementUnitId.Required` (location: `validationErrorItem`): Measurement unit identifier is required. Conditions: Measurement unit identifier is missing, null, or an empty GUID.\n- `HarvestRecord.NormalizedQuantityOverflow` (location: `errorCode`): Normalized quantity overflow after unit conversion. Conditions: Entered quantity multiplied by unit conversion factor exceeds 99,999,999,999,999.9999 kg.\n- `HarvestRecord.RetiredGradeNotAllowedForNewSelection` (location: `errorCode`): Retired grade not allowed for new selection. Conditions: Attempting to select a retired harvest grade when creating a record or adding a new grade line during correction.\n- `HarvestRecord.RowVersion.InvalidFormat` (location: `validationErrorItem`): Row version format is invalid. Conditions: Row version does not contain exactly eight bytes.\n- `HarvestRecord.RowVersion.Required` (location: `validationErrorItem`): Row version is required. Conditions: Row version is missing, null, or empty.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.InvalidJsonFormat",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body cannot be parsed as valid JSON."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "HarvestRecord.AccumulationOverflow",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Summation of grade breakdown quantities and discarded quantity exceeds decimal capacity."
+              },
+              {
+                "code": "HarvestRecord.CorrectionReason.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Correction reason is missing, null, empty, or whitespace only."
+              },
+              {
+                "code": "HarvestRecord.CorrectionReason.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Trimmed correction reason is longer than 500 characters."
+              },
+              {
+                "code": "HarvestRecord.CropSeasonId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The route crop season identifier is missing or an empty GUID."
+              },
+              {
+                "code": "HarvestRecord.DiscardedQuantityExceedsAllowedRange",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Estimated discarded harvest quantity exceeds 99,999,999,999,999.9999."
+              },
+              {
+                "code": "HarvestRecord.DiscardedQuantityMustBeNonNegative",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Estimated discarded harvest quantity is strictly less than zero."
+              },
+              {
+                "code": "HarvestRecord.DiscardedQuantityScaleExceeded",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Estimated discarded harvest quantity has more than 4 significant decimal places."
+              },
+              {
+                "code": "HarvestRecord.EnteredQuantity.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Entered quantity is missing or null."
+              },
+              {
+                "code": "HarvestRecord.EnteredQuantityExceedsAllowedRange",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Entered harvest quantity exceeds 99,999,999,999,999.9999."
+              },
+              {
+                "code": "HarvestRecord.EnteredQuantityMustBePositive",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Entered harvest quantity is less than or equal to zero."
+              },
+              {
+                "code": "HarvestRecord.EnteredQuantityScaleExceeded",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Entered harvest quantity has more than 4 significant decimal places."
+              },
+              {
+                "code": "HarvestRecord.ExceedsTotalHarvested",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Sum of all grade breakdown quantities plus discarded quantity is strictly greater than normalized total harvested quantity."
+              },
+              {
+                "code": "HarvestRecord.GradeQuantities.TooMany",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The request contains more than 50 grade quantity lines."
+              },
+              {
+                "code": "HarvestRecord.GradeQuantitiesHarvestGradeId.Duplicate",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Two or more grade lines in the same request use the same harvest grade identifier."
+              },
+              {
+                "code": "HarvestRecord.GradeQuantitiesHarvestGradeId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "A grade line is null, or its harvest grade identifier is missing, null, or an empty GUID."
+              },
+              {
+                "code": "HarvestRecord.GradeQuantitiesQuantityKg.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "A grade line has a missing or null quantity in kilograms."
+              },
+              {
+                "code": "HarvestRecord.GradeQuantityExceedsAllowedRange",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "A harvest grade breakdown quantity exceeds 99,999,999,999,999.9999."
+              },
+              {
+                "code": "HarvestRecord.GradeQuantityMustBePositive",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "A harvest grade breakdown quantity is less than or equal to zero."
+              },
+              {
+                "code": "HarvestRecord.GradeQuantityScaleExceeded",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "A harvest grade breakdown quantity has more than 4 significant decimal places."
+              },
+              {
+                "code": "HarvestRecord.GradeVarietyMismatch",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Selected harvest grade is configured for a different crop variety than the season variety."
+              },
+              {
+                "code": "HarvestRecord.Id.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The route harvest record identifier is missing or an empty GUID."
+              },
+              {
+                "code": "HarvestRecord.InvalidMassUnit",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The specified measurement unit does not belong to the allowed mass unit codes (KG, TA, TAN)."
+              },
+              {
+                "code": "HarvestRecord.MeasurementUnitId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Measurement unit identifier is missing, null, or an empty GUID."
+              },
+              {
+                "code": "HarvestRecord.NormalizedQuantityOverflow",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Entered quantity multiplied by unit conversion factor exceeds 99,999,999,999,999.9999 kg."
+              },
+              {
+                "code": "HarvestRecord.RetiredGradeNotAllowedForNewSelection",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to select a retired harvest grade when creating a record or adding a new grade line during correction."
+              },
+              {
+                "code": "HarvestRecord.RowVersion.InvalidFormat",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Row version does not contain exactly eight bytes."
+              },
+              {
+                "code": "HarvestRecord.RowVersion.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Row version is missing, null, or empty."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-body",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `CropSeason.NotFound` (location: `errorCode`): The crop season was not found. Conditions: The crop season was not found or does not belong to the authenticated owner.\n- `HarvestGrade.NotFound` (location: `errorCode`): The harvest grade was not found. Conditions: A harvest grade was not found or does not belong to the orchard of the crop season.\n- `HarvestRecord.NotFound` (location: `errorCode`): The harvest record was not found. Conditions: The harvest record was not found or does not belong to the crop season.\n- `Unit.NotFound` (location: `errorCode`): The unit was not found. Conditions: The measurement unit does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "CropSeason.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The crop season was not found or does not belong to the authenticated owner."
+              },
+              {
+                "code": "HarvestGrade.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "A harvest grade was not found or does not belong to the orchard of the crop season."
+              },
+              {
+                "code": "HarvestRecord.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The harvest record was not found or does not belong to the crop season."
+              },
+              {
+                "code": "Unit.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The measurement unit does not exist."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `HarvestRecord.MeasurementUnitInactive` (location: `errorCode`): Measurement unit is inactive. Conditions: The measurement unit is inactive and cannot replace the unit of the harvest record.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.ConcurrencyConflict",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              },
+              {
+                "code": "HarvestRecord.MeasurementUnitInactive",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The measurement unit is inactive and cannot replace the unit of the harvest record."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-uow-concurrency"
+            ]
+          },
+          "415": {
+            "description": "Unsupported Media Type. Request body content type not supported.\n\n**Possible Error Codes:**\n- `Common.UnsupportedMediaType` (location: `errorCode`): Request Content-Type is not supported by the endpoint. Conditions: Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.UnsupportedMediaType",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-content-negotiation"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/input-campaigns": {
       "get": {
         "tags": [
@@ -34133,6 +35197,62 @@
           }
         }
       },
+      "CorrectHarvestRecordRequest": {
+        "required": [
+          "measurementUnitId",
+          "enteredQuantity",
+          "estimatedDiscardedQuantityKg",
+          "gradeQuantities",
+          "correctionReason",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "measurementUnitId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "enteredQuantity": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "estimatedDiscardedQuantityKg": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "gradeQuantities": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/HarvestGradeQuantityRequest"
+            }
+          },
+          "correctionReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rowVersion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "byte"
+          }
+        }
+      },
       "CorrectPlantPositionCoordinatesRequest": {
         "required": [
           "coordinates",
@@ -36270,11 +37390,150 @@
           }
         }
       },
+      "HarvestGradeQuantityRequest": {
+        "required": [
+          "harvestGradeId",
+          "quantityKg"
+        ],
+        "type": "object",
+        "properties": {
+          "harvestGradeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "quantityKg": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
       "HarvestGradeStatus": {
         "enum": [
           "Active",
           "Retired"
         ]
+      },
+      "HarvestRecordDto": {
+        "required": [
+          "id",
+          "cropSeasonId",
+          "zoneId",
+          "harvestDate",
+          "measurementUnitId",
+          "measurementUnitCode",
+          "measurementUnitName",
+          "enteredQuantity",
+          "totalHarvestedQuantityKg",
+          "estimatedDiscardedQuantityKg",
+          "gradedQuantityKg",
+          "correctionReason",
+          "isCorrected",
+          "rowVersion",
+          "gradeQuantities"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "cropSeasonId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "zoneId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "harvestDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "measurementUnitId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "measurementUnitCode": {
+            "type": "string"
+          },
+          "measurementUnitName": {
+            "type": "string"
+          },
+          "enteredQuantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalHarvestedQuantityKg": {
+            "type": "number",
+            "format": "double"
+          },
+          "estimatedDiscardedQuantityKg": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "gradedQuantityKg": {
+            "type": "number",
+            "format": "double"
+          },
+          "correctionReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isCorrected": {
+            "type": "boolean"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          },
+          "gradeQuantities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HarvestRecordGradeQuantityDto"
+            }
+          }
+        }
+      },
+      "HarvestRecordGradeQuantityDto": {
+        "required": [
+          "harvestGradeId",
+          "gradeName",
+          "gradeOrder",
+          "gradeStatus",
+          "quantityKg"
+        ],
+        "type": "object",
+        "properties": {
+          "harvestGradeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "gradeName": {
+            "type": "string"
+          },
+          "gradeOrder": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "gradeStatus": {
+            "$ref": "#/components/schemas/HarvestGradeStatus"
+          },
+          "quantityKg": {
+            "type": "number",
+            "format": "double"
+          }
+        }
       },
       "InputCampaignMode": {
         "enum": [
@@ -38475,6 +39734,24 @@
           }
         }
       },
+      "PaginatedListOfHarvestRecordDto": {
+        "required": [
+          "items",
+          "metadata"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HarvestRecordDto"
+            }
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/PaginationMetadata"
+          }
+        }
+      },
       "PaginatedListOfInputDemandDto": {
         "required": [
           "items",
@@ -39802,6 +41079,67 @@
               "string"
             ],
             "format": "date"
+          }
+        }
+      },
+      "RecordHarvestRequest": {
+        "required": [
+          "harvestDate",
+          "measurementUnitId",
+          "enteredQuantity",
+          "estimatedDiscardedQuantityKg",
+          "gradeQuantities"
+        ],
+        "type": "object",
+        "properties": {
+          "harvestDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "measurementUnitId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "enteredQuantity": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "estimatedDiscardedQuantityKg": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "gradeQuantities": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/HarvestGradeQuantityRequest"
+            }
+          }
+        }
+      },
+      "RecordHarvestResponseDto": {
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },
@@ -42662,6 +44000,9 @@
       "name": "HarvestGrades"
     },
     {
+      "name": "HarvestRecords"
+    },
+    {
       "name": "InputCampaigns"
     },
     {
@@ -43781,11 +45122,11 @@
       "HarvestRecord.SeasonClosed": {
         "code": "HarvestRecord.SeasonClosed",
         "layer": "Domain",
-        "defaultHttpStatus": 400,
+        "defaultHttpStatus": 409,
         "defaultLocation": "errorCode",
         "description": "Cannot create harvest record in a closed crop season.",
         "conditions": "Attempting to create a new harvest record for a season that is already closed.",
-        "distinctions": "Enforces season lifecycle closure per UC-079 AF4.4."
+        "distinctions": "Enforces season lifecycle closure per UC-079 AF4.4; corrections of existing records stay allowed."
       },
       "HarvestRecord.CropSeasonIdRequired": {
         "code": "HarvestRecord.CropSeasonIdRequired",
@@ -43849,6 +45190,24 @@
         "description": "Correction reason exceeds maximum allowed length.",
         "conditions": "Correction reason exceeds 500 characters.",
         "distinctions": "Enforces string column length limit on correction reason."
+      },
+      "HarvestRecord.HarvestDateBeforeSeasonStart": {
+        "code": "HarvestRecord.HarvestDateBeforeSeasonStart",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Harvest date is earlier than the crop season start date.",
+        "conditions": "The harvest date of a new harvest record is before CropSeason.StartDate.",
+        "distinctions": "Distinct from the validation code HarvestRecord.HarvestDate.InFuture (date after today in Vietnam time)."
+      },
+      "HarvestRecord.MeasurementUnitInactive": {
+        "code": "HarvestRecord.MeasurementUnitInactive",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "Measurement unit is inactive.",
+        "conditions": "Recording a harvest with an inactive measurement unit, or correcting a harvest record to a different inactive unit.",
+        "distinctions": "Distinct from HarvestRecord.InvalidMassUnit (unit code is not KG, TA or TAN); keeping the unit already on the record is allowed."
       },
       "HarvestRecord.NotFound": {
         "code": "HarvestRecord.NotFound",
@@ -47107,6 +48466,132 @@
         "description": "Status filter value is invalid.",
         "conditions": "Status filter value is not a valid HarvestGradeStatus enum value (Active or Retired).",
         "distinctions": "Field-level validation error for unsupported status filter in harvest grade list queries."
+      },
+      "HarvestRecord.CropSeasonId.Required": {
+        "code": "HarvestRecord.CropSeasonId.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Crop season identifier is required.",
+        "conditions": "The route crop season identifier is missing or an empty GUID.",
+        "distinctions": "Field-level validation error for route crop season identifier in harvest record commands and queries; identifies the target crop season, not the actor."
+      },
+      "HarvestRecord.Id.Required": {
+        "code": "HarvestRecord.Id.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Harvest record identifier is required.",
+        "conditions": "The route harvest record identifier is missing or an empty GUID.",
+        "distinctions": "Field-level validation error for route harvest record identifier in harvest record commands and queries; identifies the target harvest record, not the actor."
+      },
+      "HarvestRecord.HarvestDate.Required": {
+        "code": "HarvestRecord.HarvestDate.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Harvest date is required.",
+        "conditions": "Harvest date is missing or null.",
+        "distinctions": "Field-level validation error for missing harvest date in record harvest commands."
+      },
+      "HarvestRecord.HarvestDate.InFuture": {
+        "code": "HarvestRecord.HarvestDate.InFuture",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Harvest date cannot be in the future.",
+        "conditions": "Harvest date is later than today in Vietnam time (UTC+7).",
+        "distinctions": "Field-level validation error for future harvest date; differs from domain rule HarvestRecord.HarvestDateBeforeSeasonStart which validates against season start date."
+      },
+      "HarvestRecord.MeasurementUnitId.Required": {
+        "code": "HarvestRecord.MeasurementUnitId.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Measurement unit identifier is required.",
+        "conditions": "Measurement unit identifier is missing, null, or an empty GUID.",
+        "distinctions": "Field-level validation error for missing measurement unit identifier in harvest record commands."
+      },
+      "HarvestRecord.EnteredQuantity.Required": {
+        "code": "HarvestRecord.EnteredQuantity.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Entered harvest quantity is required.",
+        "conditions": "Entered quantity is missing or null.",
+        "distinctions": "Field-level validation error for missing entered quantity in harvest record commands."
+      },
+      "HarvestRecord.GradeQuantities.TooMany": {
+        "code": "HarvestRecord.GradeQuantities.TooMany",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Too many grade quantity lines.",
+        "conditions": "The request contains more than 50 grade quantity lines.",
+        "distinctions": "Field-level validation error for exceeding the maximum allowed number of grade quantity lines in harvest record commands."
+      },
+      "HarvestRecord.GradeQuantitiesHarvestGradeId.Required": {
+        "code": "HarvestRecord.GradeQuantitiesHarvestGradeId.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Harvest grade identifier of a grade line is required.",
+        "conditions": "A grade line is null, or its harvest grade identifier is missing, null, or an empty GUID.",
+        "distinctions": "Field-level validation error for missing harvest grade identifier within a grade quantity line in harvest record commands."
+      },
+      "HarvestRecord.GradeQuantitiesHarvestGradeId.Duplicate": {
+        "code": "HarvestRecord.GradeQuantitiesHarvestGradeId.Duplicate",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "A harvest grade appears in more than one grade line.",
+        "conditions": "Two or more grade lines in the same request use the same harvest grade identifier.",
+        "distinctions": "Field-level validation error for duplicate harvest grade identifier across grade quantity lines in harvest record commands."
+      },
+      "HarvestRecord.GradeQuantitiesQuantityKg.Required": {
+        "code": "HarvestRecord.GradeQuantitiesQuantityKg.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Quantity in kilograms of a grade line is required.",
+        "conditions": "A grade line has a missing or null quantity in kilograms.",
+        "distinctions": "Field-level validation error for missing quantity in kilograms within a grade quantity line in harvest record commands."
+      },
+      "HarvestRecord.CorrectionReason.Required": {
+        "code": "HarvestRecord.CorrectionReason.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Correction reason is required.",
+        "conditions": "Correction reason is missing, null, empty, or whitespace only.",
+        "distinctions": "Field-level validation error for missing correction reason in correct harvest record commands; differs from domain rule HarvestRecord.CorrectionReasonRequired."
+      },
+      "HarvestRecord.CorrectionReason.TooLong": {
+        "code": "HarvestRecord.CorrectionReason.TooLong",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Correction reason exceeds maximum length.",
+        "conditions": "Trimmed correction reason is longer than 500 characters.",
+        "distinctions": "Field-level validation error for correction reason exceeding 500 characters in correct harvest record commands; differs from domain rule HarvestRecord.CorrectionReasonExceedsLength."
+      },
+      "HarvestRecord.RowVersion.Required": {
+        "code": "HarvestRecord.RowVersion.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Row version is required.",
+        "conditions": "Row version is missing, null, or empty.",
+        "distinctions": "Field-level validation error for missing row version in correct harvest record commands; differs from Common.ConcurrencyConflict."
+      },
+      "HarvestRecord.RowVersion.InvalidFormat": {
+        "code": "HarvestRecord.RowVersion.InvalidFormat",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Row version format is invalid.",
+        "conditions": "Row version does not contain exactly eight bytes.",
+        "distinctions": "Field-level validation error for malformed row version byte length in correct harvest record commands; differs from Common.ConcurrencyConflict."
       },
       "InputCampaign.InputProductId.Required": {
         "code": "InputCampaign.InputProductId.Required",

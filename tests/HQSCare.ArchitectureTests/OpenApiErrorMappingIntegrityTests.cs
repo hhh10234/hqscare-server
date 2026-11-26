@@ -6167,6 +6167,207 @@ public class OpenApiErrorMappingIntegrityTests
                 ]
             }
         },
+        ["HarvestRecords_GetList"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(HarvestRecordsController),
+            ActionMethodName = nameof(HarvestRecordsController.GetListAsync),
+            OperationId = "HarvestRecords_GetList",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("HarvestRecord.CropSeasonId.Required", "validationErrorItem"),
+                    ("Common.PageNumber.OutOfRange", "validationErrorItem"),
+                    ("Common.PageSize.OutOfRange", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("CropSeason.NotFound", "errorCode")
+                ]
+            }
+        },
+        ["HarvestRecords_GetById"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(HarvestRecordsController),
+            ActionMethodName = nameof(HarvestRecordsController.GetByIdAsync),
+            OperationId = "HarvestRecords_GetById",
+            HasRequestBody = false,
+            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("HarvestRecord.CropSeasonId.Required", "validationErrorItem"),
+                    ("HarvestRecord.Id.Required", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("CropSeason.NotFound", "errorCode"),
+                    ("HarvestRecord.NotFound", "errorCode")
+                ]
+            }
+        },
+        ["HarvestRecords_Create"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(HarvestRecordsController),
+            ActionMethodName = nameof(HarvestRecordsController.CreateAsync),
+            OperationId = "HarvestRecords_Create",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("HarvestRecord.CropSeasonId.Required", "validationErrorItem"),
+                    ("HarvestRecord.HarvestDate.Required", "validationErrorItem"),
+                    ("HarvestRecord.HarvestDate.InFuture", "validationErrorItem"),
+                    ("HarvestRecord.MeasurementUnitId.Required", "validationErrorItem"),
+                    ("HarvestRecord.EnteredQuantity.Required", "validationErrorItem"),
+                    ("HarvestRecord.GradeQuantities.TooMany", "validationErrorItem"),
+                    ("HarvestRecord.GradeQuantitiesHarvestGradeId.Required", "validationErrorItem"),
+                    ("HarvestRecord.GradeQuantitiesHarvestGradeId.Duplicate", "validationErrorItem"),
+                    ("HarvestRecord.GradeQuantitiesQuantityKg.Required", "validationErrorItem"),
+                    ("HarvestRecord.HarvestDateBeforeSeasonStart", "errorCode"),
+                    ("HarvestRecord.InvalidMassUnit", "errorCode"),
+                    ("HarvestRecord.EnteredQuantityMustBePositive", "errorCode"),
+                    ("HarvestRecord.EnteredQuantityScaleExceeded", "errorCode"),
+                    ("HarvestRecord.EnteredQuantityExceedsAllowedRange", "errorCode"),
+                    ("HarvestRecord.NormalizedQuantityOverflow", "errorCode"),
+                    ("HarvestRecord.GradeQuantityMustBePositive", "errorCode"),
+                    ("HarvestRecord.GradeQuantityScaleExceeded", "errorCode"),
+                    ("HarvestRecord.GradeQuantityExceedsAllowedRange", "errorCode"),
+                    ("HarvestRecord.DiscardedQuantityMustBeNonNegative", "errorCode"),
+                    ("HarvestRecord.DiscardedQuantityScaleExceeded", "errorCode"),
+                    ("HarvestRecord.DiscardedQuantityExceedsAllowedRange", "errorCode"),
+                    ("HarvestRecord.AccumulationOverflow", "errorCode"),
+                    ("HarvestRecord.ExceedsTotalHarvested", "errorCode"),
+                    ("HarvestRecord.GradeVarietyMismatch", "errorCode"),
+                    ("HarvestRecord.RetiredGradeNotAllowedForNewSelection", "errorCode")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("CropSeason.NotFound", "errorCode"),
+                    ("Unit.NotFound", "errorCode"),
+                    ("HarvestGrade.NotFound", "errorCode")
+                ],
+                [409] =
+                [
+                    ("HarvestRecord.SeasonClosed", "errorCode"),
+                    ("HarvestRecord.MeasurementUnitInactive", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ]
+            }
+        },
+        ["HarvestRecords_Correct"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(HarvestRecordsController),
+            ActionMethodName = nameof(HarvestRecordsController.CorrectAsync),
+            OperationId = "HarvestRecords_Correct",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("HarvestRecord.CropSeasonId.Required", "validationErrorItem"),
+                    ("HarvestRecord.Id.Required", "validationErrorItem"),
+                    ("HarvestRecord.MeasurementUnitId.Required", "validationErrorItem"),
+                    ("HarvestRecord.EnteredQuantity.Required", "validationErrorItem"),
+                    ("HarvestRecord.GradeQuantities.TooMany", "validationErrorItem"),
+                    ("HarvestRecord.GradeQuantitiesHarvestGradeId.Required", "validationErrorItem"),
+                    ("HarvestRecord.GradeQuantitiesHarvestGradeId.Duplicate", "validationErrorItem"),
+                    ("HarvestRecord.GradeQuantitiesQuantityKg.Required", "validationErrorItem"),
+                    ("HarvestRecord.CorrectionReason.Required", "validationErrorItem"),
+                    ("HarvestRecord.CorrectionReason.TooLong", "validationErrorItem"),
+                    ("HarvestRecord.RowVersion.Required", "validationErrorItem"),
+                    ("HarvestRecord.RowVersion.InvalidFormat", "validationErrorItem"),
+                    ("HarvestRecord.InvalidMassUnit", "errorCode"),
+                    ("HarvestRecord.EnteredQuantityMustBePositive", "errorCode"),
+                    ("HarvestRecord.EnteredQuantityScaleExceeded", "errorCode"),
+                    ("HarvestRecord.EnteredQuantityExceedsAllowedRange", "errorCode"),
+                    ("HarvestRecord.NormalizedQuantityOverflow", "errorCode"),
+                    ("HarvestRecord.GradeQuantityMustBePositive", "errorCode"),
+                    ("HarvestRecord.GradeQuantityScaleExceeded", "errorCode"),
+                    ("HarvestRecord.GradeQuantityExceedsAllowedRange", "errorCode"),
+                    ("HarvestRecord.DiscardedQuantityMustBeNonNegative", "errorCode"),
+                    ("HarvestRecord.DiscardedQuantityScaleExceeded", "errorCode"),
+                    ("HarvestRecord.DiscardedQuantityExceedsAllowedRange", "errorCode"),
+                    ("HarvestRecord.AccumulationOverflow", "errorCode"),
+                    ("HarvestRecord.ExceedsTotalHarvested", "errorCode"),
+                    ("HarvestRecord.GradeVarietyMismatch", "errorCode"),
+                    ("HarvestRecord.RetiredGradeNotAllowedForNewSelection", "errorCode")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("CropSeason.NotFound", "errorCode"),
+                    ("HarvestRecord.NotFound", "errorCode"),
+                    ("Unit.NotFound", "errorCode"),
+                    ("HarvestGrade.NotFound", "errorCode")
+                ],
+                [409] =
+                [
+                    ("Common.ConcurrencyConflict", "errorCode"),
+                    ("HarvestRecord.MeasurementUnitInactive", "errorCode")
+                ],
+                [415] =
+                [
+                    ("Common.UnsupportedMediaType", "errorCode")
+                ]
+            }
+        },
     };
 
     [Test]
@@ -6184,7 +6385,7 @@ public class OpenApiErrorMappingIntegrityTests
     {
         var registry = OpenApiErrorMappingRegistry.Instance;
 
-        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(146), "The reviewed oracle must contain exactly 146 operations.");
+        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(150), "The reviewed oracle must contain exactly 150 operations.");
         Assert.That(registry.Mappings, Has.Count.EqualTo(_authoritativeExpectedErrorMatrix.Count),
             "Registry operation count must match the reviewed oracle.");
 
@@ -6248,7 +6449,7 @@ public class OpenApiErrorMappingIntegrityTests
             .Where(x => x.Value.HasRequestBody)
             .ToList();
 
-        Assert.That(bodyOps, Has.Count.EqualTo(74), "Exactly 74 operations must have a request body.");
+        Assert.That(bodyOps, Has.Count.EqualTo(76), "Exactly 76 operations must have a request body.");
 
         foreach (var (opId, spec) in bodyOps)
         {

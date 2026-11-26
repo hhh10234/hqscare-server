@@ -32,6 +32,12 @@ public sealed class FakeHarvestGradeRepository : IHarvestGradeRepository
         return Task.FromResult(Grades.FirstOrDefault(g => g.Id == id));
     }
 
+    public Task<IReadOnlyList<HarvestGrade>> GetByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct = default)
+    {
+        IReadOnlyList<HarvestGrade> result = Grades.Where(g => ids.Contains(g.Id)).ToList();
+        return Task.FromResult(result);
+    }
+
     public Task<int> CountByOrchardAndVarietyAsync(Guid memberOrchardId, Guid varietyId, CancellationToken ct = default)
     {
         return Task.FromResult(Grades.Count(g => g.MemberOrchardId == memberOrchardId && g.VarietyId == varietyId));

@@ -20,6 +20,7 @@ public sealed class SupplementaryRequest : BaseAuditableEntity
         DateOnly requestDate,
         DateOnly deliveryDeadline,
         SupplementaryRequestStatus status,
+        string responseInformation,
         string? notes)
         : base(id)
     {
@@ -29,6 +30,7 @@ public sealed class SupplementaryRequest : BaseAuditableEntity
         RequestDate = requestDate;
         DeliveryDeadline = deliveryDeadline;
         Status = status;
+        ResponseInformation = responseInformation;
         Notes = notes;
     }
 
@@ -43,6 +45,8 @@ public sealed class SupplementaryRequest : BaseAuditableEntity
     public DateOnly DeliveryDeadline { get; private set; }
 
     public SupplementaryRequestStatus Status { get; private set; }
+
+    public string ResponseInformation { get; private set; } = string.Empty;
 
     public string? Notes { get; private set; }
 
@@ -60,9 +64,20 @@ public sealed class SupplementaryRequest : BaseAuditableEntity
         DateOnly deliveryDeadline,
         decimal acceptedQuantitySoFar,
         decimal requiredQuantity,
+        string responseInformation,
         string? notes = null,
         Guid? id = null)
     {
+        if (string.IsNullOrWhiteSpace(responseInformation))
+        {
+            return Result.Failure<SupplementaryRequest>(SupplementaryRequestErrors.ResponseInformationRequired);
+        }
+
+        if (responseInformation.Length > 500)
+        {
+            return Result.Failure<SupplementaryRequest>(SupplementaryRequestErrors.ResponseInformationTooLong);
+        }
+
         if (additionalQuantity <= 0)
         {
             return Result.Failure<SupplementaryRequest>(SupplementaryRequestErrors.AdditionalQuantityMustBePositive);
@@ -81,6 +96,7 @@ public sealed class SupplementaryRequest : BaseAuditableEntity
             requestDate,
             deliveryDeadline,
             SupplementaryRequestStatus.Open,
+            responseInformation.Trim(),
             string.IsNullOrWhiteSpace(notes) ? null : notes.Trim());
 
         return Result.Success(request);

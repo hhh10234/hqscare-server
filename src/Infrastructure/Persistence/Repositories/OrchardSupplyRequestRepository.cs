@@ -25,6 +25,9 @@ internal sealed class OrchardSupplyRequestRepository(ApplicationDbContext contex
             .FirstOrDefaultAsync(x => x.Id == id, ct);
     }
 
+    public void MarkUpdated(OrchardSupplyRequest request) =>
+        context.Entry(request).Property(x => x.Notes).IsModified = true;
+
     public async Task AddAsync(OrchardSupplyRequest request, CancellationToken ct = default)
     {
         await context.OrchardSupplyRequests.AddAsync(request, ct);

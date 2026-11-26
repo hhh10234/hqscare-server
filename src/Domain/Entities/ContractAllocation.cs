@@ -25,6 +25,8 @@ public sealed class ContractAllocation : BaseAuditableEntity
         Notes = notes;
     }
 
+    public byte[] RowVersion { get; private set; } = [];
+
     public Guid MemberOrchardId { get; private set; }
 
     public Guid SupplyRequestItemId { get; private set; }
@@ -38,6 +40,17 @@ public sealed class ContractAllocation : BaseAuditableEntity
     public MemberOrchard? MemberOrchard { get; private set; }
 
     public SupplyRequestItem? SupplyRequestItem { get; private set; }
+
+    public Result Revise(decimal quantity, DateOnly allocationDate)
+    {
+        if (quantity < 0)
+        {
+            return Result.Failure(ContractAllocationErrors.NegativeAllocatedQuantity);
+        }
+        AllocatedQuantity = quantity;
+        AllocationDate = allocationDate;
+        return Result.Success();
+    }
 
     public static Result<ContractAllocation> Create(
         Guid memberOrchardId,

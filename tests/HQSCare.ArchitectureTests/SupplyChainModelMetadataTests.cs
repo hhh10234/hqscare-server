@@ -24,6 +24,38 @@ public class SupplyChainModelMetadataTests
     }
 
     [Test]
+    public void DeliveryInformation_IsRequiredBoundedAndHasNoDefault()
+    {
+        var property = _model.FindEntityType(typeof(DeliveryLot))!.FindProperty(nameof(DeliveryLot.DeliveryInformation));
+        Assert.That(property, Is.Not.Null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(property!.IsNullable, Is.False);
+            Assert.That(property.GetColumnType(), Is.EqualTo("nvarchar(1000)"));
+            Assert.That(property.GetMaxLength(), Is.EqualTo(1000));
+            Assert.That(property.FindAnnotation(RelationalAnnotationNames.DefaultValue), Is.Null);
+            Assert.That(property.GetDefaultValueSql(), Is.Null);
+        });
+    }
+
+    [Test]
+    public void SupplementaryResponseInformation_IsRequiredBoundedAndHasNoDefault()
+    {
+        var property = _model.FindEntityType(typeof(SupplementaryRequest))!
+            .FindProperty(nameof(SupplementaryRequest.ResponseInformation));
+
+        Assert.That(property, Is.Not.Null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(property!.IsNullable, Is.False);
+            Assert.That(property.GetMaxLength(), Is.EqualTo(500));
+            Assert.That(property.GetColumnType(), Is.EqualTo("nvarchar(500)"));
+            Assert.That(property.FindAnnotation(RelationalAnnotationNames.DefaultValue), Is.Null);
+            Assert.That(property.GetDefaultValueSql(), Is.Null);
+        });
+    }
+
+    [Test]
     public void ModelMetadata_Batch7Entities_MustHaveValueGeneratedNeverOnPrimaryKey()
     {
         Type[] batch7EntityTypes =
@@ -64,7 +96,7 @@ public class SupplyChainModelMetadataTests
     {
         var allForeignKeys = _model.GetEntityTypes()
             .SelectMany(e => e.GetForeignKeys())
-            .Where(fk => !SecurityOperationForeignKeyScope.IsG6Relationship(fk))
+            .Where(fk => !SecurityOperationForeignKeyScope.IsG6Relationship(fk) && !Fe02ForeignKeyScope.IsFe02Relationship(fk))
             .ToList();
 
         var cascadeFks = allForeignKeys.Where(fk => fk.DeleteBehavior == DeleteBehavior.Cascade).ToList();

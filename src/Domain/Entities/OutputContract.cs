@@ -35,6 +35,8 @@ public sealed class OutputContract : BaseAuditableEntity
         Notes = notes;
     }
 
+    public byte[] RowVersion { get; private set; } = [];
+
     public string ContractCode { get; private set; } = string.Empty;
 
     public string BuyerName { get; private set; } = string.Empty;
@@ -133,7 +135,12 @@ public sealed class OutputContract : BaseAuditableEntity
             return Result.Failure(OutputContractErrors.ContractAlreadyCompleted);
         }
 
-        if (hasPendingLots)
+        if (string.IsNullOrWhiteSpace(finalHandoverDocumentRef))
+        {
+            return Result.Failure(OutputContractErrors.FinalHandoverDocumentRequired);
+        }
+
+        if (hasPendingLots || _contractItems.Count == 0 || buyerDeliveries.Count != _contractItems.Count)
         {
             return Result.Failure(OutputContractErrors.ContractCompletionConditionsNotMet);
         }
@@ -145,9 +152,15 @@ public sealed class OutputContract : BaseAuditableEntity
                 return Result.Failure(OutputContractErrors.ContractCompletionConditionsNotMet);
             }
 
-            if (!buyerDeliveries.TryGetValue(item.Id, out var delivered) || delivered < 0)
+            if (!buyerDeliveries.TryGetValue(item.Id, out var delivered) || delivered < 0 ||
+                delivered > 99_999_999_999_999.9999m || decimal.Round(delivered, 4) != delivered)
             {
                 return Result.Failure(OutputContractErrors.ContractCompletionConditionsNotMet);
+            }
+
+            if (delivered > accepted)
+            {
+                return Result.Failure(OutputContractErrors.BuyerDeliveryExceedsAcceptedQuantity);
             }
         }
 
@@ -159,7 +172,7 @@ public sealed class OutputContract : BaseAuditableEntity
 
         Status = OutputContractStatus.Completed;
         HandoverDate = handoverDate;
-        FinalHandoverDocumentRef = string.IsNullOrWhiteSpace(finalHandoverDocumentRef) ? null : finalHandoverDocumentRef.Trim();
+        FinalHandoverDocumentRef = finalHandoverDocumentRef.Trim();
 
         return Result.Success();
     }

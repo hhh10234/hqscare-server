@@ -4,6 +4,14 @@ namespace HQSCare.Domain.Errors;
 
 public static class ContractAllocationErrors
 {
+    public const string SnapshotStaleCode = "ContractAllocation.SnapshotStale";
+    [ErrorMetadata(Description = "The allocation preview snapshot is stale or invalid.", Conditions = "Protected snapshot differs from current relevant state or cannot be authenticated.",
+        Distinctions = "Re-preview and confirm the current allocation state.", DefaultHttpStatus = 409, Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error SnapshotStale = Error.Conflict(SnapshotStaleCode, "The allocation preview snapshot is stale or invalid.");
+    public const string ConfirmationRequiredCode = "ContractAllocation.ConfirmationRequired";
+    [ErrorMetadata(Description = "Allocation warnings require explicit confirmation.", Conditions = "Below-target or above-commitment warning is not confirmed.",
+        Distinctions = "No allocation, audit or notification is saved without the required confirmation.", DefaultHttpStatus = 409, Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error ConfirmationRequired = Error.Conflict(ConfirmationRequiredCode, "Allocation warnings require explicit confirmation.");
     public const string NotFoundCode = "ContractAllocation.NotFound";
     public const string NegativeAllocatedQuantityCode = "ContractAllocation.NegativeAllocatedQuantity";
 

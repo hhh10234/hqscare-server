@@ -11,6 +11,7 @@ internal sealed class DeliveryLotConfiguration : IEntityTypeConfiguration<Delive
         builder.ToTable("DeliveryLots");
 
         builder.HasKey(x => x.Id);
+        builder.Property(x => x.RowVersion).IsRowVersion();
 
         builder.Property(x => x.Id)
             .ValueGeneratedNever();
@@ -26,6 +27,10 @@ internal sealed class DeliveryLotConfiguration : IEntityTypeConfiguration<Delive
 
         builder.Property(x => x.DeliveredQuantity)
             .HasPrecision(18, 4)
+            .IsRequired();
+
+        builder.Property(x => x.DeliveryInformation)
+            .HasMaxLength(1000)
             .IsRequired();
 
         builder.Property(x => x.DeliveredAt)

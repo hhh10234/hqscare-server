@@ -11,6 +11,8 @@ internal sealed class OutputCommitmentConfiguration : IEntityTypeConfiguration<O
         builder.ToTable("OutputCommitments");
 
         builder.HasKey(x => x.Id);
+        builder.Property(x => x.RowVersion).IsRowVersion();
+        builder.Property(x => x.DeletedAt).HasColumnType("datetimeoffset");
 
         builder.Property(x => x.Id)
             .ValueGeneratedNever();
@@ -41,7 +43,8 @@ internal sealed class OutputCommitmentConfiguration : IEntityTypeConfiguration<O
 
         builder.HasIndex(x => new { x.MemberOrchardId, x.SupplyRequestItemId })
             .IsUnique()
-            .HasDatabaseName("UX_OutputCommitments_MemberOrchardId_SupplyRequestItemId");
+            .HasFilter("[DeletedAt] IS NULL")
+            .HasDatabaseName("UX_OutputCommitments_ActivePair");
 
         builder.HasIndex(x => x.MemberOrchardId)
             .HasDatabaseName("IX_OutputCommitments_MemberOrchardId");

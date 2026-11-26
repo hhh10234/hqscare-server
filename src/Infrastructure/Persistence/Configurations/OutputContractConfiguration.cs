@@ -11,6 +11,7 @@ internal sealed class OutputContractConfiguration : IEntityTypeConfiguration<Out
         builder.ToTable("OutputContracts");
 
         builder.HasKey(x => x.Id);
+        builder.Property(x => x.RowVersion).IsRowVersion();
 
         builder.Property(x => x.Id)
             .ValueGeneratedNever();

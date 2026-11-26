@@ -470,6 +470,7 @@ public class Phase7SupplyChainPersistenceIntegrationTests
             _today.AddDays(15),
             acceptedQuantitySoFar: 0m,
             requiredQuantity: 500m,
+            responseInformation: "Arrange replacement delivery",
             notes: "Can them hang").Value;
 
         // 15. DeliveryLot with QC mass conservation inspect
@@ -487,6 +488,7 @@ public class Phase7SupplyChainPersistenceIntegrationTests
             contract,
             requestItem,
             contractItem,
+            "Orchard collection point",
             allocation).Value;
 
         var inspectResult = deliveryLot.Inspect(180m, 20m, "Dat chuan xuat khau 90%", _now, Guid.NewGuid(), "Loai 1", "Dap nat 20kg");

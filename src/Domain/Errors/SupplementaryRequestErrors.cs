@@ -4,6 +4,30 @@ namespace HQSCare.Domain.Errors;
 
 public static class SupplementaryRequestErrors
 {
+    public const string QuantityExceedsRemainingCode = "SupplementaryRequest.QuantityExceedsRemaining";
+    [ErrorMetadata(Description = "Supplementary quantity exceeds the available remaining quantity.", Conditions = "Batch quantity exceeds required minus accepted and per-request reservations.", Distinctions = "Pending QC remains reserved even after deadline; contract required quantity does not increase.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error QuantityExceedsRemaining = Error.Validation(QuantityExceedsRemainingCode, "Supplementary quantity exceeds the available remaining quantity.");
+    public const string ResponseInformationRequiredCode = "SupplementaryRequest.ResponseInformationRequired";
+    public const string ResponseInformationTooLongCode = "SupplementaryRequest.ResponseInformationTooLong";
+
+    [ErrorMetadata(
+        Description = "Response information is required.",
+        Conditions = "Response information is null, empty, or whitespace.",
+        Distinctions = "New supplementary requests require explicit response information; the legacy migration marker is not a default.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error ResponseInformationRequired =
+        Error.Validation(ResponseInformationRequiredCode, "Response information is required.");
+
+    [ErrorMetadata(
+        Description = "Response information must not exceed 500 characters.",
+        Conditions = "Response information exceeds the nvarchar(500) storage limit.",
+        Distinctions = "Input is rejected before trimming or persistence rather than silently truncated.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error ResponseInformationTooLong =
+        Error.Validation(ResponseInformationTooLongCode, "Response information must not exceed 500 characters.");
+
     public const string NotFoundCode = "SupplementaryRequest.NotFound";
     public const string ShortageConditionNotMetCode = "SupplementaryRequest.ShortageConditionNotMet";
     public const string AdditionalQuantityMustBePositiveCode = "SupplementaryRequest.AdditionalQuantityMustBePositive";

@@ -52,6 +52,55 @@ public class OutputContractEntityTests
         return (zone, season, contract, contractItem, supplyRequestItem, allocation);
     }
 
+    [TestCase(null, "DeliveryLot.DeliveryInformationRequired")]
+    [TestCase("", "DeliveryLot.DeliveryInformationRequired")]
+    [TestCase("   ", "DeliveryLot.DeliveryInformationRequired")]
+    public void DeliveryLot_MissingDeliveryInformation_ReturnsFailure(string? information, string code)
+    {
+        var result = CreateWithDeliveryInformation(information!);
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error.Code, Is.EqualTo(code));
+    }
+
+    [Test]
+    public void DeliveryLot_DeliveryInformationAtLimit_PreservesFullContent()
+    {
+        var information = new string('a', 1000);
+        var result = CreateWithDeliveryInformation(information);
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(result.Value.DeliveryInformation, Is.EqualTo(information));
+    }
+
+    [Test]
+    public void DeliveryLot_DeliveryInformationOverLimit_ReturnsFailure()
+    {
+        var result = CreateWithDeliveryInformation(new string('a', 1001));
+        Assert.That(result.IsFailure, Is.True);
+        Assert.That(result.Error, Is.EqualTo(DeliveryLotErrors.DeliveryInformationTooLong));
+    }
+
+    [Test]
+    public void DeliveryLot_DeliveryInformation_TrimsWithoutChangingQuality()
+    {
+        var result = CreateWithDeliveryInformation("  Orchard collection point  ");
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Value.DeliveryInformation, Is.EqualTo("Orchard collection point"));
+            Assert.That(result.Value.Status, Is.EqualTo(DeliveryLotStatus.Delivered));
+            Assert.That(result.Value.AcceptedQuantity, Is.Null);
+            Assert.That(result.Value.DeliveredQuantity, Is.EqualTo(10m));
+        });
+    }
+
+    private static HQSCare.Domain.Common.Result<DeliveryLot> CreateWithDeliveryInformation(string information)
+    {
+        var (zone, season, contract, item, supply, allocation) = CreateFullContext(_orchardId);
+        return DeliveryLot.Create("INFO-LOT", _orchardId, supply.Id, season.Id, zone.Id,
+            new DateOnly(2026, 11, 16), 10m, new DateTimeOffset(2026, 11, 16, 8, 0, 0, TimeSpan.Zero),
+            season, zone, contract, supply, item, information, allocation);
+    }
+
     [Test]
     public void Create_ExpiryBeforeSigning_ShouldFail()
     {
@@ -219,6 +268,7 @@ public class OutputContractEntityTests
             contract,
             requestItem,
             contractItem,
+            "Orchard collection point",
             allocation);
 
         Assert.That(lotResult.IsFailure, Is.True);
@@ -245,6 +295,7 @@ public class OutputContractEntityTests
             contract,
             requestItem,
             contractItem,
+            "Orchard collection point",
             allocation);
 
         Assert.That(lotResult.IsFailure, Is.True);
@@ -269,6 +320,7 @@ public class OutputContractEntityTests
             contract,
             requestItem,
             contractItem,
+            "Orchard collection point",
             allocation).Value;
 
         // Inspecting with 10^14 = 100_000_000_000_000m exceeds 14 integer digits bound
@@ -301,6 +353,7 @@ public class OutputContractEntityTests
             outputContract: contract,
             supplyRequestItem: requestItem,
             contractItem: contractItem,
+            deliveryInformation: "Orchard collection point",
             contractAllocation: allocation).Value;
 
         // Accepted 80 + Rejected 15 = 95 != 100
@@ -335,6 +388,7 @@ public class OutputContractEntityTests
             outputContract: contract,
             supplyRequestItem: requestItem,
             contractItem: contractItem,
+            deliveryInformation: "Orchard collection point",
             contractAllocation: allocation).Value;
 
         var inspectResult = lot.Inspect(
@@ -366,6 +420,7 @@ public class OutputContractEntityTests
             outputContract: contract,
             supplyRequestItem: requestItem,
             contractItem: contractItem,
+            deliveryInformation: "Orchard collection point",
             contractAllocation: allocation).Value;
 
         var inspectorId = Guid.NewGuid();
@@ -408,6 +463,7 @@ public class OutputContractEntityTests
             outputContract: contract,
             supplyRequestItem: requestItem,
             contractItem: contractItem,
+            deliveryInformation: "Orchard collection point",
             contractAllocation: allocation).Value;
 
         var firstInspectorId = Guid.NewGuid();
@@ -467,6 +523,7 @@ public class OutputContractEntityTests
             outputContract: contract,
             supplyRequestItem: requestItem,
             contractItem: contractItem,
+            deliveryInformation: "Orchard collection point",
             contractAllocation: allocation).Value;
 
         // Whitespace qualityResult
@@ -643,7 +700,8 @@ public class OutputContractEntityTests
             requestDate: new DateOnly(2026, 11, 1),
             deliveryDeadline: new DateOnly(2026, 11, 15),
             acceptedQuantitySoFar: 50m,
-            requiredQuantity: 100m);
+            requiredQuantity: 100m,
+            responseInformation: "Arrange replacement delivery");
 
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.EqualTo(SupplementaryRequestErrors.AdditionalQuantityMustBePositive));
@@ -659,7 +717,8 @@ public class OutputContractEntityTests
             requestDate: new DateOnly(2026, 11, 1),
             deliveryDeadline: new DateOnly(2026, 11, 15),
             acceptedQuantitySoFar: 100m,
-            requiredQuantity: 100m);
+            requiredQuantity: 100m,
+            responseInformation: "Arrange replacement delivery");
 
         Assert.That(result.IsFailure, Is.True);
         Assert.That(result.Error, Is.EqualTo(SupplementaryRequestErrors.ShortageConditionNotMet));
@@ -680,6 +739,7 @@ public class OutputContractEntityTests
             deadline,
             acceptedQuantitySoFar: 60m,
             requiredQuantity: 100m,
+            responseInformation: "Arrange replacement delivery",
             notes: "  Yeu cau bo sung dot 1  ");
 
         Assert.That(result.IsSuccess, Is.True);
@@ -716,6 +776,7 @@ public class OutputContractEntityTests
             contract,
             requestItem,
             contractItem,
+            "Orchard collection point",
             contractAllocation: allocation,
             harvestRecordId: Guid.NewGuid(),
             harvestRecord: null);
@@ -767,6 +828,7 @@ public class OutputContractEntityTests
             outputContract: contract,
             supplyRequestItem: requestItem,
             contractItem: contractItem,
+            deliveryInformation: "Orchard collection point",
             contractAllocation: allocation,
             harvestRecordId: harvestRecord.Id,
             harvestRecord: harvestRecord);
@@ -788,7 +850,8 @@ public class OutputContractEntityTests
             new DateOnly(2026, 11, 1),
             new DateOnly(2026, 11, 25),
             acceptedQuantitySoFar: 0m,
-            requiredQuantity: 100m).Value;
+            requiredQuantity: 100m,
+            responseInformation: "Arrange replacement delivery").Value;
 
         var result = DeliveryLot.Create(
             "LOT-SUPP-MISMATCH",
@@ -804,6 +867,7 @@ public class OutputContractEntityTests
             contract,
             requestItem,
             contractItem,
+            "Orchard collection point",
             contractAllocation: null,
             supplementaryRequestId: suppRequest.Id,
             supplementaryRequest: suppRequest);
@@ -831,6 +895,7 @@ public class OutputContractEntityTests
             contract,
             requestItem,
             contractItem,
+            "Orchard collection point",
             contractAllocation: null,
             supplementaryRequestId: null,
             supplementaryRequest: null);
@@ -857,6 +922,7 @@ public class OutputContractEntityTests
             contract,
             requestItem,
             contractItem,
+            "Orchard collection point",
             allocation).Value;
 
         var inspectResult = lot.Inspect(
@@ -883,7 +949,8 @@ public class OutputContractEntityTests
             new DateOnly(2026, 11, 1),
             new DateOnly(2026, 11, 25),
             acceptedQuantitySoFar: 0m,
-            requiredQuantity: 100m).Value;
+            requiredQuantity: 100m,
+            responseInformation: "Arrange replacement delivery").Value;
 
         // Case A: supplementaryRequestId specified, supplementaryRequest object is null
         var nullReqResult = DeliveryLot.Create(
@@ -900,6 +967,7 @@ public class OutputContractEntityTests
             contract,
             requestItem,
             contractItem,
+            "Orchard collection point",
             contractAllocation: allocation,
             supplementaryRequestId: Guid.NewGuid(),
             supplementaryRequest: null);
@@ -922,6 +990,7 @@ public class OutputContractEntityTests
             contract,
             requestItem,
             contractItem,
+            "Orchard collection point",
             contractAllocation: allocation,
             supplementaryRequestId: Guid.NewGuid(),
             supplementaryRequest: suppRequest);
@@ -941,7 +1010,8 @@ public class OutputContractEntityTests
             new DateOnly(2026, 11, 1),
             new DateOnly(2026, 11, 25),
             acceptedQuantitySoFar: 0m,
-            requiredQuantity: 100m).Value;
+            requiredQuantity: 100m,
+            responseInformation: "Arrange replacement delivery").Value;
 
         var result = DeliveryLot.Create(
             "LOT-SUPP-VALID",
@@ -957,6 +1027,7 @@ public class OutputContractEntityTests
             contract,
             requestItem,
             contractItem,
+            "Orchard collection point",
             contractAllocation: null,
             supplementaryRequestId: suppRequest.Id,
             supplementaryRequest: suppRequest);
@@ -987,6 +1058,7 @@ public class OutputContractEntityTests
             contract,
             requestItem,
             contractItem,
+            "Orchard collection point",
             allocation).Value;
 
         // Case A: acceptedQuantity has 5 decimal places

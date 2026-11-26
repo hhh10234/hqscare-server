@@ -31,6 +31,10 @@ internal sealed class SupplementaryRequestConfiguration : IEntityTypeConfigurati
             .HasConversion<int>()
             .IsRequired();
 
+        builder.Property(x => x.ResponseInformation)
+            .HasMaxLength(500)
+            .IsRequired();
+
         builder.Property(x => x.Notes)
             .HasMaxLength(500);
 

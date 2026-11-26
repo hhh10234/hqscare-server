@@ -1,4 +1,5 @@
 using HQSCare.Domain.Entities;
+using HQSCare.Infrastructure.Persistence.Models;
 using Microsoft.EntityFrameworkCore;
 
 namespace HQSCare.Infrastructure.Persistence;
@@ -127,6 +128,12 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<SupplementaryRequest> SupplementaryRequests => Set<SupplementaryRequest>();
 
     public DbSet<DeliveryLot> DeliveryLots => Set<DeliveryLot>();
+
+    internal DbSet<StagedUpload> StagedUploads => Set<StagedUpload>();
+
+    internal DbSet<Fe02NotificationJob> Fe02NotificationJobs => Set<Fe02NotificationJob>();
+
+    internal DbSet<Fe02NotificationRecipient> Fe02NotificationRecipients => Set<Fe02NotificationRecipient>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

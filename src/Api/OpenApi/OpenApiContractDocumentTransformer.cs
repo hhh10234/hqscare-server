@@ -80,6 +80,33 @@ internal sealed class OpenApiContractDocumentTransformer : IOpenApiDocumentTrans
         {
             var problemDetailsRef = new OpenApiSchemaReference("ProblemDetails", document);
 
+            if (document.Paths.TryGetValue("/api/contract-document-uploads", out var uploadPath) &&
+                uploadPath.Operations is not null && uploadPath.Operations.TryGetValue(HttpMethod.Post, out var upload))
+            {
+                upload.RequestBody = new OpenApiRequestBody
+                {
+                    Required = true,
+                    Content = new Dictionary<string, OpenApiMediaType>
+                    {
+                        ["multipart/form-data"] = new()
+                        {
+                            Schema = new OpenApiSchema
+                            {
+                                Type = JsonSchemaType.Object,
+                                Required = new HashSet<string> { "file", "purpose" },
+                                Properties = new Dictionary<string, IOpenApiSchema>
+                                {
+                                    ["file"] = new OpenApiSchema { Type = JsonSchemaType.String, Format = "binary" },
+                                    ["purpose"] = new OpenApiSchema { Type = JsonSchemaType.String, Description = "Commercial or FinalDeliveryReceipt." },
+                                    ["targetContractId"] = new OpenApiSchema { Type = JsonSchemaType.String, Format = "uuid", Description = "Required for FinalDeliveryReceipt; absent for Commercial." }
+                                },
+                                AdditionalPropertiesAllowed = false
+                            }
+                        }
+                    }
+                };
+            }
+
             foreach (var (_, pathItem) in document.Paths)
             {
                 if (pathItem.Operations == null)

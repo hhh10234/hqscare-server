@@ -10,7 +10,8 @@ public sealed record ExpectedOperationContract(
     bool HasRequestBody,
     int ExpectedSuccessStatusCode,
     bool SuccessHasBody,
-    int[]? AllowedSuccessStatusCodes = null
+    int[]? AllowedSuccessStatusCodes = null,
+    string SuccessMediaType = "application/json"
 );
 
 internal static class OpenApiContractValidator
@@ -23,6 +24,34 @@ internal static class OpenApiContractValidator
     public static readonly IReadOnlyDictionary<string, ExpectedOperationContract> ContractMatrix =
         new Dictionary<string, ExpectedOperationContract>(StringComparer.OrdinalIgnoreCase)
         {
+            ["post /api/contract-document-uploads"] = new("post", "/api/contract-document-uploads", true, 201, true),
+            ["get /api/contract-document-uploads/{id}"] = new("get", "/api/contract-document-uploads/{id}", false, 200, true),
+            ["post /api/output-contracts/{id}/supply-requests"] = new("post", "/api/output-contracts/{id}/supply-requests", true, 201, true),
+            ["put /api/supply-requests/{id}"] = new("put", "/api/supply-requests/{id}", true, 200, true),
+            ["post /api/supply-requests/{id}/publish"] = new("post", "/api/supply-requests/{id}/publish", true, 200, true),
+            ["post /api/output-contracts/{id}/items/{itemId}/supplementary-requests"] = new("post", "/api/output-contracts/{id}/items/{itemId}/supplementary-requests", true, 201, true),
+            ["get /api/supplementary-requests"] = new("get", "/api/supplementary-requests", false, 200, true),
+            ["get /api/supplementary-requests/{id}"] = new("get", "/api/supplementary-requests/{id}", false, 200, true),
+            ["post /api/orchards/{orchardId}/delivery-lots"] = new("post", "/api/orchards/{orchardId}/delivery-lots", true, 201, true),
+            ["get /api/delivery-lots/{id}"] = new("get", "/api/delivery-lots/{id}", false, 200, true),
+            ["get /api/delivery-lots"] = new("get", "/api/delivery-lots", false, 200, true),
+            ["post /api/delivery-lots/{id}/inspect"] = new("post", "/api/delivery-lots/{id}/inspect", true, 200, true),
+            ["put /api/output-contracts/{id}/allocations"] = new("put", "/api/output-contracts/{id}/allocations", true, 200, true),
+            ["post /api/output-contracts/{id}/allocations/preview"] = new("post", "/api/output-contracts/{id}/allocations/preview", true, 200, true),
+            ["get /api/output-contracts/{id}/commitments"] = new("get", "/api/output-contracts/{id}/commitments", false, 200, true),
+            ["get /api/output-contracts/{id}/commitments/summary"] = new("get", "/api/output-contracts/{id}/commitments/summary", false, 200, true),
+            ["put /api/orchards/{orchardId}/output-commitments/{id}"] = new("put", "/api/orchards/{orchardId}/output-commitments/{id}", true, 200, true),
+            ["post /api/orchards/{orchardId}/output-commitments/{id}/withdraw"] = new("post", "/api/orchards/{orchardId}/output-commitments/{id}/withdraw", true, 200, true),
+            ["post /api/orchards/{orchardId}/output-commitments"] = new("post", "/api/orchards/{orchardId}/output-commitments", true, 201, true),
+            ["get /api/orchards/{orchardId}/output-commitments"] = new("get", "/api/orchards/{orchardId}/output-commitments", false, 200, true),
+            ["get /api/orchards/{orchardId}/output-commitments/{id}"] = new("get", "/api/orchards/{orchardId}/output-commitments/{id}", false, 200, true),
+            ["get /api/supply-requests"] = new("get", "/api/supply-requests", false, 200, true),
+            ["get /api/supply-requests/{id}"] = new("get", "/api/supply-requests/{id}", false, 200, true),
+            ["post /api/output-contracts"] = new("post", "/api/output-contracts", true, 201, true),
+            ["get /api/output-contracts/{id}"] = new("get", "/api/output-contracts/{id}", false, 200, true),
+            ["get /api/orchards/{orchardId}/supply-contributions"] = new("get", "/api/orchards/{orchardId}/supply-contributions", false, 200, true),
+            ["get /api/output-contracts/{id}/fulfillment"] = new("get", "/api/output-contracts/{id}/fulfillment", false, 200, true),
+            ["get /api/output-contracts/{id}/fulfillment/summary"] = new("get", "/api/output-contracts/{id}/fulfillment/summary", false, 200, true),
             ["get /api/account/me"] = new("get", "/api/account/me", false, 200, true),
             ["put /api/account/me"] = new("put", "/api/account/me", true, 200, false),
             ["post /api/account/change-password"] = new("post", "/api/account/change-password", true, 200, false),
@@ -366,6 +395,8 @@ internal static class OpenApiContractValidator
                 targetMatrix.TryGetValue(operationKey, out var contract);
 
                 var hasRequestBodyProp = operation.Value.TryGetProperty("requestBody", out var requestBody);
+                var expectedMedia = operation.Name == "post" && path.Name == "/api/contract-document-uploads"
+                    ? "multipart/form-data" : "application/json";
 
                 if (contract is not null && !contract.HasRequestBody)
                 {
@@ -400,13 +431,13 @@ internal static class OpenApiContractValidator
                     {
                         violations.Add($"{path.Name} {operation.Name} requestBody must declare exactly 1 media type");
                     }
-                    else if (mediaTypes[0] != "application/json")
+                    else if (mediaTypes[0] != expectedMedia)
                     {
-                        violations.Add($"{path.Name} {operation.Name} requestBody media type must be application/json");
+                        violations.Add($"{path.Name} {operation.Name} requestBody media type must be {expectedMedia}");
                     }
                     else
                     {
-                        var mediaTypeObj = content.GetProperty("application/json");
+                        var mediaTypeObj = content.GetProperty(expectedMedia);
                         if (!mediaTypeObj.TryGetProperty("schema", out _))
                         {
                             violations.Add($"{path.Name} {operation.Name} requestBody must declare schema");
@@ -426,13 +457,13 @@ internal static class OpenApiContractValidator
                     {
                         violations.Add($"{path.Name} {operation.Name} requestBody must declare exactly 1 media type");
                     }
-                    else if (mediaTypes[0] != "application/json")
+                    else if (mediaTypes[0] != expectedMedia)
                     {
-                        violations.Add($"{path.Name} {operation.Name} requestBody media type must be application/json");
+                        violations.Add($"{path.Name} {operation.Name} requestBody media type must be {expectedMedia}");
                     }
                     else
                     {
-                        var mediaTypeObj = content.GetProperty("application/json");
+                        var mediaTypeObj = content.GetProperty(expectedMedia);
                         if (!mediaTypeObj.TryGetProperty("schema", out _))
                         {
                             violations.Add($"{path.Name} {operation.Name} requestBody must declare schema");
@@ -495,13 +526,13 @@ internal static class OpenApiContractValidator
                                     {
                                         violations.Add($"{path.Name} {operation.Name} response {expectedCodeStr} must declare exactly 1 media type");
                                     }
-                                    else if (mediaTypes[0] != "application/json")
+                                    else if (mediaTypes[0] != contract.SuccessMediaType)
                                     {
-                                        violations.Add($"{path.Name} {operation.Name} response {expectedCodeStr} media type must be application/json");
+                                        violations.Add($"{path.Name} {operation.Name} response {expectedCodeStr} media type must be {contract.SuccessMediaType}");
                                     }
                                     else
                                     {
-                                        var mediaTypeObj = content.GetProperty("application/json");
+                                        var mediaTypeObj = content.GetProperty(contract.SuccessMediaType);
                                         if (!mediaTypeObj.TryGetProperty("schema", out _))
                                         {
                                             violations.Add($"{path.Name} {operation.Name} response {expectedCodeStr} must declare schema");

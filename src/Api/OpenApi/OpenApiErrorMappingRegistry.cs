@@ -25,6 +25,298 @@ public sealed partial class OpenApiErrorMappingRegistry
     private void RegisterAll()
     {
         RegisterInputCoordination();
+        ForAction<ContractDocumentUploadsController>(nameof(ContractDocumentUploadsController.UploadAsync), "ContractDocumentUploads_Upload", mapping =>
+        {
+            mapping.ApplyProfile("common-auth-challenge"); mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, ValidationErrorCodes.ValidationFailed,
+                AttachmentErrors.InvalidUploadPurposeCode, AttachmentErrors.InvalidFileContentCode, AttachmentErrors.UnsupportedFileTypeCode);
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, HQSCare.Api.Errors.ApiErrorCodes.InvalidInput);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, AttachmentErrors.UploadNotFoundCode);
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode, AttachmentErrors.UploadConflictCode);
+            mapping.AddOperationErrors(413, ErrorPayloadLocation.ErrorCode, HQSCare.Api.Errors.ApiErrorCodes.PayloadTooLarge);
+            mapping.AddOperationErrors(415, ErrorPayloadLocation.ErrorCode, HQSCare.Api.Errors.ApiErrorCodes.UnsupportedMediaType);
+        });
+        ForAction<ContractDocumentUploadsController>(nameof(ContractDocumentUploadsController.GetReceiptAsync), "ContractDocumentUploads_GetReceipt", mapping =>
+        {
+            mapping.ApplyProfile("common-auth-challenge"); mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, AttachmentErrors.UploadNotFoundCode);
+        });
+        ForAction<SupplementaryRequestsController>(nameof(SupplementaryRequestsController.CreateAsync), "SupplementaryRequests_Create", mapping =>
+        {
+            mapping.ApplyProfile("common-content-negotiation"); mapping.ApplyProfile("common-model-binding-body"); mapping.ApplyProfile("common-validation-behaviour");
+            mapping.ApplyProfile("common-auth-challenge"); mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, FulfillmentValidationCodes.ContractIdRequired,
+                FulfillmentValidationCodes.ItemIdRequired, SupplementaryRequestValidationCodes.FieldRequired, SupplementaryRequestValidationCodes.FieldInvalidValue);
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, SupplementaryRequestErrors.QuantityExceedsRemainingCode);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OutputContractErrors.NotFoundCode, MemberOrchardErrors.NotFoundCode);
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode, CommonErrors.ConcurrencyConflict.Code);
+        });
+        ForAction<SupplementaryRequestsController>(nameof(SupplementaryRequestsController.GetByIdAsync), "SupplementaryRequests_GetById", mapping =>
+        {
+            mapping.ApplyProfile("common-model-binding-query"); mapping.ApplyProfile("common-validation-behaviour"); mapping.ApplyProfile("common-auth-challenge"); mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, SupplementaryRequestValidationCodes.FieldRequired);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, SupplementaryRequestErrors.NotFoundCode);
+        });
+        ForAction<SupplementaryRequestsController>(nameof(SupplementaryRequestsController.GetPagedAsync), "SupplementaryRequests_GetPaged", mapping =>
+        {
+            mapping.ApplyProfile("common-model-binding-query"); mapping.ApplyProfile("common-validation-behaviour"); mapping.ApplyProfile("common-auth-challenge"); mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, CommonValidationCodes.PageNumberOutOfRange, CommonValidationCodes.PageSizeOutOfRange);
+        });
+        ForAction<DeliveryLotsController>(nameof(DeliveryLotsController.InspectAsync), "DeliveryLots_Inspect", mapping =>
+        {
+            mapping.ApplyProfile("common-content-negotiation"); mapping.ApplyProfile("common-model-binding-body");
+            mapping.ApplyProfile("common-validation-behaviour"); mapping.ApplyProfile("common-auth-challenge"); mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, DeliveryLotValidationCodes.FieldRequired, DeliveryLotValidationCodes.FieldInvalidValue);
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, DeliveryLotErrors.InvalidStatusForInspectionCode,
+                DeliveryLotErrors.QualityResultRequiredCode, DeliveryLotErrors.MassConservationViolationCode, DeliveryLotErrors.RejectionReasonRequiredCode);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, DeliveryLotErrors.NotFoundCode);
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode, CommonErrors.ConcurrencyConflict.Code);
+        });
+        ForAction<DeliveryLotsController>(nameof(DeliveryLotsController.GetPagedAsync), "DeliveryLots_GetPaged", mapping =>
+        {
+            mapping.ApplyProfile("common-model-binding-query"); mapping.ApplyProfile("common-validation-behaviour");
+            mapping.ApplyProfile("common-auth-challenge"); mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, DeliveryLotValidationCodes.FieldInvalidValue,
+                MemberOrchardValidationCodes.OrchardIdRequired, CommonValidationCodes.PageNumberOutOfRange, CommonValidationCodes.PageSizeOutOfRange);
+        });
+        ForAction<DeliveryLotsController>(nameof(DeliveryLotsController.CreateAsync), "DeliveryLots_Create", mapping =>
+        {
+            mapping.ApplyProfile("common-content-negotiation"); mapping.ApplyProfile("common-model-binding-body");
+            mapping.ApplyProfile("common-validation-behaviour"); mapping.ApplyProfile("common-auth-challenge"); mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, MemberOrchardValidationCodes.OrchardIdRequired,
+                DeliveryLotValidationCodes.FieldRequired, DeliveryLotValidationCodes.FieldInvalidValue);
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, DeliveryLotErrors.CropSeasonVarietyMismatchCode,
+                DeliveryLotErrors.DeliveredQuantityExceedsSupplementaryQuotaCode, DeliveryLotErrors.OrchardNotEligibleForDeliveryCode,
+                DeliveryLotErrors.SupplementaryRequestMismatchCode);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, MemberOrchardErrors.NotFoundCode, DeliveryLotErrors.NotFoundCode);
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode, CommonErrors.ConcurrencyConflict.Code);
+        });
+        ForAction<DeliveryLotsController>(nameof(DeliveryLotsController.GetByIdAsync), "DeliveryLots_GetById", mapping =>
+        {
+            mapping.ApplyProfile("common-model-binding-query"); mapping.ApplyProfile("common-validation-behaviour");
+            mapping.ApplyProfile("common-auth-challenge"); mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, DeliveryLotValidationCodes.FieldRequired);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, DeliveryLotErrors.NotFoundCode);
+        });
+        ForAction<AllocationsController>(nameof(AllocationsController.ApplyAsync), "Allocations_Apply", mapping =>
+        {
+            mapping.ApplyProfile("common-content-negotiation"); mapping.ApplyProfile("common-model-binding-body");
+            mapping.ApplyProfile("common-validation-behaviour"); mapping.ApplyProfile("common-auth-challenge"); mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, FulfillmentValidationCodes.ContractIdRequired,
+                AllocationValidationCodes.PairsRequired, AllocationValidationCodes.PairsInvalidValue, AllocationValidationCodes.ApplyInvalidValue);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OutputContractErrors.NotFoundCode, ContractAllocationErrors.NotFoundCode);
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode,
+                CommonErrors.ConcurrencyConflict.Code, ContractAllocationErrors.SnapshotStaleCode, ContractAllocationErrors.ConfirmationRequiredCode);
+        });
+        ForAction<AllocationsController>(nameof(AllocationsController.PreviewAsync), "Allocations_Preview", mapping =>
+        {
+            mapping.ApplyProfile("common-content-negotiation"); mapping.ApplyProfile("common-model-binding-body");
+            mapping.ApplyProfile("common-validation-behaviour"); mapping.ApplyProfile("common-auth-challenge"); mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, FulfillmentValidationCodes.ContractIdRequired,
+                AllocationValidationCodes.PairsRequired, AllocationValidationCodes.PairsInvalidValue);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OutputContractErrors.NotFoundCode, ContractAllocationErrors.NotFoundCode);
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode);
+        });
+        ForAction<ContractCommitmentsController>(nameof(ContractCommitmentsController.GetPagedAsync), "ContractCommitments_GetPaged", mapping =>
+        {
+            mapping.ApplyProfile("common-model-binding-query"); mapping.ApplyProfile("common-validation-behaviour");
+            mapping.ApplyProfile("common-auth-challenge"); mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, FulfillmentValidationCodes.ContractIdRequired,
+                FulfillmentValidationCodes.ItemIdRequired, MemberOrchardValidationCodes.OrchardIdRequired, CommonValidationCodes.PageNumberOutOfRange, CommonValidationCodes.PageSizeOutOfRange);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OutputContractErrors.NotFoundCode);
+        });
+        ForAction<ContractCommitmentsController>(nameof(ContractCommitmentsController.GetSummaryAsync), "ContractCommitments_GetSummary", mapping =>
+        {
+            mapping.ApplyProfile("common-model-binding-query"); mapping.ApplyProfile("common-validation-behaviour");
+            mapping.ApplyProfile("common-auth-challenge"); mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, FulfillmentValidationCodes.ContractIdRequired, FulfillmentValidationCodes.ItemIdRequired);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OutputContractErrors.NotFoundCode);
+        });
+        ForAction<CommitmentsController>(nameof(CommitmentsController.ReviseAsync), "Commitments_Revise", mapping =>
+        {
+            mapping.ApplyProfile("common-content-negotiation"); mapping.ApplyProfile("common-model-binding-body");
+            mapping.ApplyProfile("common-validation-behaviour"); mapping.ApplyProfile("common-auth-challenge"); mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, MemberOrchardValidationCodes.OrchardIdRequired,
+                CommitmentValidationCodes.IdRequired, CommitmentValidationCodes.RowVersionRequired, CommitmentValidationCodes.UpdateInvalidValue);
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, OutputCommitmentErrors.AlreadyWithdrawnCode, OutputCommitmentErrors.ResponseDeadlineExpiredCode);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, MemberOrchardErrors.NotFoundCode, OutputCommitmentErrors.NotFoundCode);
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, CommonErrors.ConcurrencyConflict.Code, OutputContractErrors.ContractAlreadyCompletedCode);
+        });
+        ForAction<CommitmentsController>(nameof(CommitmentsController.WithdrawAsync), "Commitments_Withdraw", mapping =>
+        {
+            mapping.ApplyProfile("common-content-negotiation"); mapping.ApplyProfile("common-model-binding-body");
+            mapping.ApplyProfile("common-validation-behaviour"); mapping.ApplyProfile("common-auth-challenge"); mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, MemberOrchardValidationCodes.OrchardIdRequired,
+                CommitmentValidationCodes.IdRequired, CommitmentValidationCodes.RowVersionRequired, CommitmentValidationCodes.UpdateInvalidValue);
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, OutputCommitmentErrors.AlreadyWithdrawnCode, OutputCommitmentErrors.ResponseDeadlineExpiredCode);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, MemberOrchardErrors.NotFoundCode, OutputCommitmentErrors.NotFoundCode);
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, CommonErrors.ConcurrencyConflict.Code, OutputContractErrors.ContractAlreadyCompletedCode);
+        });
+        ForAction<CommitmentsController>(nameof(CommitmentsController.SubmitAsync), "Commitments_Submit", mapping =>
+        {
+            mapping.ApplyProfile("common-content-negotiation");
+            mapping.ApplyProfile("common-model-binding-body");
+            mapping.ApplyProfile("common-validation-behaviour");
+            mapping.ApplyProfile("common-auth-challenge");
+            mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, MemberOrchardValidationCodes.OrchardIdRequired,
+                CommitmentValidationCodes.ItemsRequired, CommitmentValidationCodes.ItemsInvalidValue);
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, OutputCommitmentErrors.ResponseDeadlineExpiredCode);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, MemberOrchardErrors.NotFoundCode,
+                OutputCommitmentErrors.NotFoundCode, OutputContractErrors.NotFoundCode);
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputCommitmentErrors.AlreadyCommittedCode,
+                OutputContractErrors.ContractAlreadyCompletedCode, CommonErrors.ConcurrencyConflict.Code);
+        });
+        ForAction<CommitmentsController>(nameof(CommitmentsController.GetByIdAsync), "Commitments_GetById", mapping =>
+        {
+            mapping.ApplyProfile("common-model-binding-query");
+            mapping.ApplyProfile("common-validation-behaviour");
+            mapping.ApplyProfile("common-auth-challenge");
+            mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, MemberOrchardValidationCodes.OrchardIdRequired, CommitmentValidationCodes.IdRequired);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, MemberOrchardErrors.NotFoundCode, OutputCommitmentErrors.NotFoundCode);
+        });
+        ForAction<CommitmentsController>(nameof(CommitmentsController.GetPagedAsync), "Commitments_GetPaged", mapping =>
+        {
+            mapping.ApplyProfile("common-model-binding-query");
+            mapping.ApplyProfile("common-validation-behaviour");
+            mapping.ApplyProfile("common-auth-challenge");
+            mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, MemberOrchardValidationCodes.OrchardIdRequired,
+                CommitmentValidationCodes.SupplyRequestItemIdRequired, CommonValidationCodes.PageNumberOutOfRange, CommonValidationCodes.PageSizeOutOfRange);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, MemberOrchardErrors.NotFoundCode);
+        });
+        ForAction<SupplyRequestsController>(nameof(SupplyRequestsController.UpdateAsync), "SupplyRequests_Update", mapping =>
+        {
+            mapping.ApplyProfile("common-content-negotiation");
+            mapping.ApplyProfile("common-model-binding-body");
+            mapping.ApplyProfile("common-validation-behaviour");
+            mapping.ApplyProfile("common-auth-challenge");
+            mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, SupplyRequestValidationCodes.IdRequired,
+                SupplyRequestValidationCodes.RowVersionRequired, SupplyRequestValidationCodes.RowVersionInvalidValue,
+                SupplyRequestValidationCodes.NotesTooLong, SupplyRequestValidationCodes.ItemsRequired,
+                SupplyRequestValidationCodes.ItemsInvalidValue, SupplyRequestValidationCodes.ResponseDeadlineExceedsDelivery);
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, OrchardSupplyRequestErrors.InvalidStatusTransitionCode);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OrchardSupplyRequestErrors.NotFoundCode);
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode,
+                CommonErrors.ConcurrencyConflict.Code);
+        });
+        ForAction<SupplyRequestsController>(nameof(SupplyRequestsController.PublishAsync), "SupplyRequests_Publish", mapping =>
+        {
+            mapping.ApplyProfile("common-content-negotiation");
+            mapping.ApplyProfile("common-model-binding-body");
+            mapping.ApplyProfile("common-validation-behaviour");
+            mapping.ApplyProfile("common-auth-challenge");
+            mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, SupplyRequestValidationCodes.IdRequired,
+                SupplyRequestValidationCodes.RowVersionRequired, SupplyRequestValidationCodes.RowVersionInvalidValue);
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, OrchardSupplyRequestErrors.InvalidStatusTransitionCode,
+                OrchardSupplyRequestErrors.ResponseDeadlineExpiredCode);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OrchardSupplyRequestErrors.NotFoundCode);
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode,
+                CommonErrors.ConcurrencyConflict.Code);
+        });
+        ForAction<SupplyRequestsController>(nameof(SupplyRequestsController.CreateAsync), "SupplyRequests_Create", mapping =>
+        {
+            mapping.ApplyProfile("common-content-negotiation");
+            mapping.ApplyProfile("common-model-binding-body");
+            mapping.ApplyProfile("common-validation-behaviour");
+            mapping.ApplyProfile("common-auth-challenge");
+            mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, FulfillmentValidationCodes.ContractIdRequired,
+                SupplyRequestValidationCodes.RequestCodeRequired, SupplyRequestValidationCodes.RequestCodeTooLong,
+                SupplyRequestValidationCodes.NotesTooLong, SupplyRequestValidationCodes.ItemsRequired,
+                SupplyRequestValidationCodes.ItemsInvalidValue, SupplyRequestValidationCodes.ResponseDeadlineExceedsDelivery);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OutputContractErrors.NotFoundCode);
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode,
+                CommonErrors.ConcurrencyConflict.Code, CommonErrors.UniqueConstraintViolation.Code);
+        });
+        ForAction<SupplyRequestsController>(nameof(SupplyRequestsController.GetByIdAsync), "SupplyRequests_GetById", mapping =>
+        {
+            mapping.ApplyProfile("common-model-binding-query");
+            mapping.ApplyProfile("common-validation-behaviour");
+            mapping.ApplyProfile("common-auth-challenge");
+            mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, SupplyRequestValidationCodes.IdRequired);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OrchardSupplyRequestErrors.NotFoundCode);
+        });
+        ForAction<SupplyRequestsController>(nameof(SupplyRequestsController.GetPagedAsync), "SupplyRequests_GetPaged", mapping =>
+        {
+            mapping.ApplyProfile("common-model-binding-query");
+            mapping.ApplyProfile("common-validation-behaviour");
+            mapping.ApplyProfile("common-auth-challenge");
+            mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, SupplyRequestValidationCodes.StatusInvalidValue,
+                CommonValidationCodes.PageNumberOutOfRange, CommonValidationCodes.PageSizeOutOfRange);
+        });
+        ForAction<OutputContractsController>(nameof(OutputContractsController.CreateAsync), "OutputContracts_Create", mapping =>
+        {
+            mapping.ApplyProfile("common-content-negotiation");
+            mapping.ApplyProfile("common-model-binding-body");
+            mapping.ApplyProfile("common-validation-behaviour");
+            mapping.ApplyProfile("common-auth-challenge");
+            mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem,
+                OutputContractValidationCodes.ContractCodeRequired, OutputContractValidationCodes.ContractCodeTooLong,
+                OutputContractValidationCodes.BuyerNameRequired, OutputContractValidationCodes.BuyerNameTooLong,
+                OutputContractValidationCodes.SigningDateRequired, OutputContractValidationCodes.ExpiryDateRequired,
+                OutputContractValidationCodes.ExpiryDatePrecedesSigning, OutputContractValidationCodes.ItemsRequired,
+                OutputContractValidationCodes.NotesTooLong, OutputContractValidationCodes.ItemsRequiredField,
+                OutputContractValidationCodes.ItemsInvalidValue, OutputContractValidationCodes.DeliveryDeadlineInPast,
+                OutputContractValidationCodes.UploadRowVersionsInvalidValue);
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, AttachmentErrors.InvalidUploadPurposeCode,
+                AttachmentErrors.UploadExpiredCode, AttachmentErrors.InvalidFileContentCode);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode,
+                FruitTypeErrors.NotFoundCode, UnitErrors.NotFoundCode, VarietyErrors.NotFoundCode, AttachmentErrors.UploadNotFoundCode);
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.CodeAlreadyExistsCode,
+                CommonErrors.ConcurrencyConflict.Code, AttachmentErrors.UploadConflictCode);
+        });
+        ForAction<OutputContractsController>(nameof(OutputContractsController.GetByIdAsync), "OutputContracts_GetById", mapping =>
+        {
+            mapping.ApplyProfile("common-model-binding-query");
+            mapping.ApplyProfile("common-validation-behaviour");
+            mapping.ApplyProfile("common-auth-challenge");
+            mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, FulfillmentValidationCodes.ContractIdRequired);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OutputContractErrors.NotFoundCode);
+        });
+        ForAction<OrchardSupplyContributionsController>(nameof(OrchardSupplyContributionsController.GetPagedAsync), "OrchardSupplyContributions_GetPaged", mapping =>
+        {
+            mapping.ApplyProfile("common-model-binding-query");
+            mapping.ApplyProfile("common-validation-behaviour");
+            mapping.ApplyProfile("common-auth-challenge");
+            mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                FulfillmentValidationCodes.ItemIdRequired, MemberOrchardValidationCodes.OrchardIdRequired,
+                CommonValidationCodes.PageNumberOutOfRange, CommonValidationCodes.PageSizeOutOfRange);
+            mapping.AddOperationError(StatusCodes.Status404NotFound, MemberOrchardErrors.NotFoundCode,
+                ErrorPayloadLocation.ErrorCode, "The orchard does not exist or is not owned by the authenticated actor.");
+        });
+        ForAction<FulfillmentController>(nameof(FulfillmentController.GetContributionsAsync), "Fulfillment_GetContributions", mapping =>
+        {
+            mapping.ApplyProfile("common-model-binding-query");
+            mapping.ApplyProfile("common-validation-behaviour");
+            mapping.ApplyProfile("common-auth-challenge");
+            mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                FulfillmentValidationCodes.ContractIdRequired, FulfillmentValidationCodes.ItemIdRequired,
+                MemberOrchardValidationCodes.OrchardIdRequired, CommonValidationCodes.PageNumberOutOfRange,
+                CommonValidationCodes.PageSizeOutOfRange);
+            mapping.AddOperationError(StatusCodes.Status404NotFound, OutputContractErrors.NotFoundCode,
+                ErrorPayloadLocation.ErrorCode, "The output contract or filtered item does not exist.");
+        });
+        ForAction<FulfillmentController>(nameof(FulfillmentController.GetSummaryAsync), "Fulfillment_GetSummary", mapping =>
+        {
+            mapping.ApplyProfile("common-model-binding-query");
+            mapping.ApplyProfile("common-validation-behaviour");
+            mapping.ApplyProfile("common-auth-challenge");
+            mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                FulfillmentValidationCodes.ContractIdRequired, FulfillmentValidationCodes.ItemIdRequired);
+            mapping.AddOperationError(StatusCodes.Status404NotFound, OutputContractErrors.NotFoundCode,
+                ErrorPayloadLocation.ErrorCode, "The output contract or filtered item does not exist.");
+        });
         ForAction<MemberOrchardsController>(
             nameof(MemberOrchardsController.GetPagedAsync),
             expectedOperationId: "MemberOrchards_GetPaged",

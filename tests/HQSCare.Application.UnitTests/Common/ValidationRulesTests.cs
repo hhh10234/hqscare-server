@@ -45,6 +45,22 @@ public class ValidationRulesTests
 
     public sealed record NoValidatorCommandFixture(string RequiredField) : ICommand;
 
+    private static IValidator CreateValidator(Type type)
+    {
+        var constructor = type.GetConstructor(Type.EmptyTypes) ?? type.GetConstructor([typeof(TimeProvider)])
+            ?? throw new InvalidOperationException($"Validator {type.Name} requires an explicit test dependency registration.");
+        var parameters = constructor.GetParameters();
+        if (parameters.Length == 0)
+        {
+            return (IValidator)constructor.Invoke(null);
+        }
+        if (parameters.Length == 1 && parameters[0].ParameterType == typeof(TimeProvider))
+        {
+            return (IValidator)constructor.Invoke([TimeProvider.System]);
+        }
+        throw new InvalidOperationException($"Validator {type.Name} requires an explicit test dependency registration.");
+    }
+
     public static List<string> ScanViolations(IEnumerable<Type> requestTypes, IEnumerable<Type> validatorTypes)
     {
         var nullabilityContext = new NullabilityInfoContext();
@@ -80,7 +96,7 @@ public class ValidationRulesTests
                 continue;
             }
 
-            var validator = (IValidator)Activator.CreateInstance(validatorType)!;
+            var validator = CreateValidator(validatorType);
             var descriptor = validator.CreateDescriptor();
 
             foreach (var prop in nonNullableRefProps)
@@ -113,7 +129,7 @@ public class ValidationRulesTests
 
         foreach (var validatorType in validatorTypes)
         {
-            var validator = (IValidator)Activator.CreateInstance(validatorType)!;
+            var validator = CreateValidator(validatorType);
             var descriptor = validator.CreateDescriptor();
 
             foreach (var rule in descriptor.Rules)

@@ -22,6 +22,69 @@ public static class UserErrors
     public static readonly Error EmailChangeCooldown =
         Error.Conflict("User.EmailChangeCooldown", "Please wait before requesting another recovery email change code.");
 
+    [ErrorMetadata(
+        Description = "The email verification code is invalid or expired.",
+        Conditions = "The challenge is missing, expired, exhausted, already consumed, or does not match the account, its current email and version.",
+        Distinctions = "Verification of the current email, not a recovery email change or password reset code.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.Both)]
+    public static readonly Error InvalidEmailVerificationCode =
+        Error.Validation("User.InvalidEmailVerificationCode", "The email verification code is invalid or expired.");
+
+    [ErrorMetadata(
+        Description = "Please wait before requesting another email verification code.",
+        Conditions = "The account has requested a verification code within the cooldown period.",
+        Distinctions = "Account-level verification cooldown, not an IP rate limit.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error EmailVerificationCooldown =
+        Error.Conflict("User.EmailVerificationCooldown", "Please wait before requesting another email verification code.");
+
+    [ErrorMetadata(
+        Description = "The current email is already verified.",
+        Conditions = "The account email has a recorded verification and has not changed since.",
+        Distinctions = "Reported before any code is sent or consumed.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error EmailAlreadyVerified =
+        Error.Conflict("User.EmailAlreadyVerified", "The current email is already verified.");
+
+    [ErrorMetadata(
+        Description = "The requested email is already the account email.",
+        Conditions = "A representative initiated an email change to the email the orchard owner already uses (case-insensitive).",
+        Distinctions = "Distinct from User.EmailAlreadyExists, which means another account uses the email.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error EmailUnchanged =
+        Error.Conflict("User.EmailUnchanged", "The requested email is already the account email.");
+
+    [ErrorMetadata(
+        Description = "The account email has not been verified.",
+        Conditions = "A representative requested an access reset for an orchard owner whose current email was never verified.",
+        Distinctions = "Reset links are sent only to a verified mailbox; the owner must verify the email first.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error ContactEmailNotVerified =
+        Error.Conflict("User.ContactEmailNotVerified", "The account email has not been verified.");
+
+    [ErrorMetadata(
+        Description = "The access reset link could not be delivered.",
+        Conditions = "The SMTP server rejected or could not accept the reset email; the link was discarded and nothing changed.",
+        Distinctions = "Transient delivery failure; retrying later may succeed.",
+        DefaultHttpStatus = 503,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error AccessResetDeliveryFailed =
+        Error.Unavailable("User.AccessResetDeliveryFailed", "The access reset link could not be delivered.");
+
+    [ErrorMetadata(
+        Description = "The access reset link is invalid or expired.",
+        Conditions = "The link is unknown, expired, already used, replaced by a newer reset, no longer matches the account password, or the account is inactive.",
+        Distinctions = "One generic code for every unusable link so the response reveals nothing about the account.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.Both)]
+    public static readonly Error InvalidAccessResetToken =
+        Error.Validation("User.InvalidAccessResetToken", "The access reset link is invalid or expired.");
+
     public const string NotFoundCode = "User.NotFound";
     public const string AccountLockedTemporarilyCode = "User.AccountLockedTemporarily";
 
@@ -125,13 +188,13 @@ public static class UserErrors
         Error.Conflict("User.AccountNotLocked", "The account is not currently locked.");
 
     [ErrorMetadata(
-        Description = "The account must be activated before it can be unlocked.",
-        Conditions = "Administrative unlock attempt on an inactive orchard owner account.",
+        Description = "The account must be active for this operation.",
+        Conditions = "Administrative unlock or email change initiated for an inactive orchard owner account.",
         Distinctions = "Distinct from User.AccountNotLocked, which applies to active accounts without a temporary lockout.",
         DefaultHttpStatus = 409,
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error AccountInactive =
-        Error.Conflict("User.AccountInactive", "The account must be activated before it can be unlocked.");
+        Error.Conflict("User.AccountInactive", "The account must be active for this operation.");
 
     [ErrorMetadata(
         Description = "The account already has the requested status.",

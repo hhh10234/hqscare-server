@@ -46,6 +46,12 @@ try
         builder.Configuration["WorkerJwt:WorkerTask:Keys:0:Key"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
     }
 
+    // Document generation never sends mail; a placeholder keeps the required-origin validator satisfied for that run only.
+    if (isDocumentGenerationRun && string.IsNullOrWhiteSpace(builder.Configuration["Frontend:BaseUrl"]))
+    {
+        builder.Configuration["Frontend:BaseUrl"] = "https://localhost";
+    }
+
     builder.Host.UseSerilog((context, services, configuration) => configuration
         .ReadFrom.Configuration(context.Configuration)
         .ReadFrom.Services(services)

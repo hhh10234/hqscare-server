@@ -4,6 +4,8 @@ namespace HQSCare.Api.Errors;
 
 public static class ApiErrorCodes
 {
+    [ApiErrorMetadata(Description = "The upload payload exceeds the allowed size.", Conditions = "File exceeds 10000000 bytes or request exceeds 10100000 bytes.", Distinctions = "Upload-only size boundary; rejected before streaming response.", DefaultHttpStatus = 413, Location = ErrorPayloadLocation.ErrorCode)]
+    public const string PayloadTooLarge = "Storage.PayloadTooLarge";
     [ApiErrorMetadata(
         Description = "Malformed JSON syntax in request body.",
         Conditions = "Request body cannot be parsed as valid JSON.",

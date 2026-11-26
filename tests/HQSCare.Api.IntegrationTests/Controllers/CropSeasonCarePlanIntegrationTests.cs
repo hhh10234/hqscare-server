@@ -1351,24 +1351,64 @@ public sealed class CropSeasonCarePlanIntegrationTests
         var connStr = db.Database.GetConnectionString()!;
         CustomWebApplicationFactory.AssertSafeIntegrationTestDatabase(connStr);
         var migrator = db.GetService<IMigrator>();
-
-        var orchardOwnerId = await TestAuthHelpers.SeedUserAsync(
-            migrationFactory,
-            $"mig_{Guid.NewGuid():N}"[..16],
-            $"mig_{Guid.NewGuid():N}@hqscare.com",
-            "StrongPassword123!");
-
-        var seeded = await SeedSeasonWithCarePlanAsync(
-            migrationFactory.Services,
-            orchardOwnerId,
-            TimeProvider.System.GetVietnamToday().AddDays(-5),
-            TimeProvider.System.GetVietnamToday().AddDays(30),
-            7);
+        var today = TimeProvider.System.GetVietnamToday();
+        var startDate = today.AddDays(-5);
+        var endDate = today.AddDays(30);
+        var suffix = Guid.NewGuid().ToString("N")[..7];
 
         try
         {
-            await db.Database.ExecuteSqlRawAsync("DELETE FROM [CarePlanAdjustments];");
-            await migrator.MigrateAsync("20261110233025_AddCareTaskLaborCostNote");
+            await HQSCare.Api.IntegrationTests.Persistence.Phase7SupplyChainPersistenceIntegrationTests
+                .ResetAndMigrateToAsync(db, "20261116154227_AddDeliveryInformation");
+
+            var fruitType = FruitType.Create($"MF_{suffix}", "Migration Test Fruit");
+            var variety = Variety.Create(fruitType.Id, $"MV_{suffix}", "Migration Test Variety");
+            var orchard = MemberOrchard.Create($"MO_{suffix}", "Migration Test Orchard", "Test Address");
+            var polygon = new NetTopologySuite.Geometries.GeometryFactory(
+                new NetTopologySuite.Geometries.PrecisionModel(), 4326).CreatePolygon(
+                [
+                    new NetTopologySuite.Geometries.Coordinate(106.1, 10.1),
+                    new NetTopologySuite.Geometries.Coordinate(106.2, 10.1),
+                    new NetTopologySuite.Geometries.Coordinate(106.2, 10.2),
+                    new NetTopologySuite.Geometries.Coordinate(106.1, 10.2),
+                    new NetTopologySuite.Geometries.Coordinate(106.1, 10.1)
+                ]);
+            var zone = Zone.Create(orchard.Id, $"MZ_{suffix}", "Migration Test Zone", polygon);
+            var lifecycle = VarietyLifecycle.Create(orchard.Id, variety.Id, new DateOnly(2026, 1, 1), 1).Value;
+            var stage = lifecycle.AddLifecycleStage(1, "Vegetative", "Standard care guidance").Value;
+            var seasonalStage1 = stage.AddSeasonalStage(1, "Dry season").Value;
+            var seasonalStage2 = stage.AddSeasonalStage(2, "Rainy season").Value;
+            var recurringAction = seasonalStage1.AddCareAction("Watering", CareActionRecurrence.Recurring, 7, null, "Routine irrigation").Value;
+            var oneTimeAction = seasonalStage1.AddCareAction("Fertilizing", CareActionRecurrence.OneTime, null, "Stage start", "Basal fertilizer").Value;
+
+            await db.AddRangeAsync(fruitType, variety, orchard, zone, lifecycle);
+            await db.SaveChangesAsync();
+
+            var season = CropSeason.Create(
+                zone.Id,
+                variety.Id,
+                stage.Id,
+                lifecycle.Id,
+                seasonalStage1.Id,
+                $"Season_{suffix}",
+                startDate,
+                endDate,
+                lifecycle,
+                zone).Value;
+
+            var applyResult = season.ApplyCarePlan(
+                lifecycle,
+                startDate,
+                new Dictionary<Guid, DateOnly> { [oneTimeAction.Id] = startDate.AddDays(3) },
+                new Dictionary<Guid, DateOnly>
+                {
+                    [seasonalStage1.Id] = startDate.AddDays(15),
+                    [seasonalStage2.Id] = startDate.AddDays(30)
+                });
+            Assert.That(applyResult.IsSuccess, Is.True);
+
+            await db.CropSeasons.AddAsync(season);
+            await db.SaveChangesAsync();
 
             var legacyAdjustmentId = Guid.NewGuid();
             await db.Database.ExecuteSqlRawAsync(
@@ -1376,11 +1416,11 @@ public sealed class CropSeasonCarePlanIntegrationTests
                   VALUES ({0}, {1}, {2}, {3}, {4}, {5}, {6});",
                 legacyAdjustmentId,
                 "Every 5 days",
-                seeded.RecurringActionId,
-                TimeProvider.System.GetVietnamToday(),
+                recurringAction.Id,
+                today,
                 "Every 7 days",
                 "Legacy non-receipt row",
-                seeded.CarePlanId);
+                season.CarePlan!.Id);
 
             SqlException? caught = null;
             try
@@ -1401,8 +1441,9 @@ public sealed class CropSeasonCarePlanIntegrationTests
         }
         finally
         {
-            await db.Database.ExecuteSqlRawAsync("DELETE FROM [CarePlanAdjustments];");
-            await db.Database.MigrateAsync();
+            db.ChangeTracker.Clear();
+            await HQSCare.Api.IntegrationTests.Persistence.Phase7SupplyChainPersistenceIntegrationTests
+                .ResetAndMigrateToAsync(db);
             var initialiser = scope.ServiceProvider.GetRequiredService<ApplicationDbContextInitialiser>();
             await initialiser.SeedAsync();
         }

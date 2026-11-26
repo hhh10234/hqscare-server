@@ -587,6 +587,22 @@ public class Phase1PersistenceIntegrationTests
         }
     }
 
+    private static readonly (string Name, string ChildTable, string ChildColumn, string PrincipalTable, string PrincipalColumn, string Action)[] _expectedFe02ForeignKeys =
+    [
+        ("FK_StagedUploads_Users_UploadedBy", "StagedUploads", "UploadedBy", "Users", "Id", "NO_ACTION"),
+        ("FK_StagedUploads_OutputContracts_TargetContractId", "StagedUploads", "TargetContractId", "OutputContracts", "Id", "NO_ACTION"),
+        ("FK_StagedUploads_Attachments_AttachmentId", "StagedUploads", "AttachmentId", "Attachments", "Id", "NO_ACTION"),
+        ("FK_Fe02NotificationJobs_Users_OriginalActorId", "Fe02NotificationJobs", "OriginalActorId", "Users", "Id", "NO_ACTION"),
+        ("FK_Fe02NotificationRecipients_Fe02NotificationJobs_EventId", "Fe02NotificationRecipients", "EventId", "Fe02NotificationJobs", "EventId", "NO_ACTION"),
+        ("FK_Fe02NotificationRecipients_Users_RecipientId", "Fe02NotificationRecipients", "RecipientId", "Users", "Id", "NO_ACTION"),
+        ("FK_Fe02NotificationRecipients_Notifications_NotificationId", "Fe02NotificationRecipients", "NotificationId", "Notifications", "Id", "NO_ACTION"),
+        ("FK_OutputContracts_Attachments_PrimaryFinalAttachmentId", "OutputContracts", "PrimaryFinalAttachmentId", "Attachments", "Id", "NO_ACTION")
+    ];
+
+    private static bool IsFe02ForeignKey(
+        (string Name, string ChildTable, string ChildColumn, string PrincipalTable, string PrincipalColumn, string Action) definition)
+        => _expectedFe02ForeignKeys.Contains(definition);
+
     private static bool IsSecurityOperationForeignKey(
         (string Name, string ChildTable, string ChildColumn, string PrincipalTable, string PrincipalColumn, string Action) definition)
         => _expectedSecurityOperationForeignKeys.Contains(definition);
@@ -639,6 +655,34 @@ public class Phase1PersistenceIntegrationTests
             Assert.That(IsSecurityOperationForeignKey(definition), Is.True);
             Assert.That(IsSecurityOperationForeignKey(changed), Is.False,
                 "Only a complete approved identity may leave the historical partition.");
+        }
+    }
+
+    [TestCase(0)]
+    [TestCase(1)]
+    [TestCase(2)]
+    [TestCase(3)]
+    [TestCase(4)]
+    [TestCase(5)]
+    public void Fe02ForeignKeyPartition_ChangedIdentity_IsNotExcluded(int component)
+    {
+        foreach (var definition in _expectedFe02ForeignKeys)
+        {
+            var changed = definition;
+            switch (component)
+            {
+                case 0: changed.Name += "_Unexpected"; break;
+                case 1: changed.ChildTable += "_Unexpected"; break;
+                case 2: changed.ChildColumn += "_Unexpected"; break;
+                case 3: changed.PrincipalTable += "_Unexpected"; break;
+                case 4: changed.PrincipalColumn += "_Unexpected"; break;
+                case 5: changed.Action = "CASCADE"; break;
+            }
+            Assert.Multiple(() =>
+            {
+                Assert.That(IsFe02ForeignKey(definition), Is.True);
+                Assert.That(IsFe02ForeignKey(changed), Is.False);
+            });
         }
     }
 
@@ -808,16 +852,24 @@ public class Phase1PersistenceIntegrationTests
         var modelForeignKeys = allModelForeignKeys.Where(fk =>
         {
             var def = GetForeignKeyDefinition(fk);
-            return !IsSecurityOperationForeignKey(def) && !IsWorkerPortalModelForeignKey(def);
+            return !IsSecurityOperationForeignKey(def) && !IsFe02ForeignKey(def) && !IsWorkerPortalModelForeignKey(def);
         }).ToList();
         var securityOperationModelForeignKeys = allModelForeignKeys.Where(fk => IsSecurityOperationForeignKey(GetForeignKeyDefinition(fk))).ToList();
         var workerPortalModelForeignKeys = allModelForeignKeys.Where(fk => IsWorkerPortalModelForeignKey(GetForeignKeyDefinition(fk))).ToList();
-        var historicalForeignKeys = foreignKeys.Where(fk => !IsSecurityOperationForeignKey(fk) && !IsWorkerPortalSqlForeignKey(fk)).ToList();
+        var historicalForeignKeys = foreignKeys.Where(fk =>
+            !IsSecurityOperationForeignKey(fk) && !IsFe02ForeignKey(fk) && !IsWorkerPortalSqlForeignKey(fk)).ToList();
 
         Assert.Multiple(() =>
         {
             // The historical contract stays fixed; independently approved deltas are checked in full, not ignored.
             Assert.That(expectedForeignKeys, Has.Count.EqualTo(115));
+            Assert.That(foreignKeys.Where(IsFe02ForeignKey), Is.EquivalentTo(_expectedFe02ForeignKeys));
+            var fe02ModelForeignKeys = allModelForeignKeys.Where(fk => IsFe02ForeignKey(GetForeignKeyDefinition(fk))).ToList();
+            Assert.That(fe02ModelForeignKeys.Select(GetForeignKeyDefinition), Is.EquivalentTo(_expectedFe02ForeignKeys));
+            foreach (var foreignKey in fe02ModelForeignKeys)
+            {
+                Assert.That(foreignKey.DeleteBehavior, Is.EqualTo(DeleteBehavior.Restrict));
+            }
             Assert.That(foreignKeys.Where(IsSecurityOperationForeignKey), Is.EquivalentTo(_expectedSecurityOperationForeignKeys));
             Assert.That(securityOperationModelForeignKeys.Select(GetForeignKeyDefinition), Is.EquivalentTo(_expectedSecurityOperationForeignKeys));
             foreach (var foreignKey in securityOperationModelForeignKeys)
@@ -1063,10 +1115,11 @@ public class Phase1PersistenceIntegrationTests
             "Id", "Username", "Email", "PasswordHash", "FullName", "PhoneNumber",
             "Role", "IsActive", "IsDeleted", "DeletedAt", "DeletedBy",
             "CreatedAt", "CreatedBy", "ModifiedAt", "ModifiedBy", "RowVersion",
-            "MustChangePassword", "HasTemporaryPassword", "TemporaryPasswordConsumed", "LastAuthenticatedSessionId"
+            "MustChangePassword", "HasTemporaryPassword", "TemporaryPasswordConsumed", "LastAuthenticatedSessionId",
+            "EmailVerifiedAt"
         };
 
-        Assert.That(userProperties, Is.EquivalentTo(expectedUserColumns), "User properties must match the baseline plus UC009 credential state.");
+        Assert.That(userProperties, Is.EquivalentTo(expectedUserColumns), "User properties must match the baseline plus UC009 credential state and email verification.");
 
         // 4. Verify RefreshTokens table schema matches original baseline columns
         var refreshTokenEntityType = context.Model.FindEntityType(typeof(RefreshToken));

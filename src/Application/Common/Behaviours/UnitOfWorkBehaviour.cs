@@ -37,7 +37,11 @@ internal sealed class UnitOfWorkBehaviour<TRequest, TResponse>(
                 return failureFactory.Create(saveResult.Error);
             }
 
-            securityLogCollector.Execute();
+            // Contract mutations have an outer transaction; its owner emits success logs after commit.
+            if (request is not IContractMutationCommand)
+            {
+                securityLogCollector.Execute();
+            }
             executed = true;
 
             return response;

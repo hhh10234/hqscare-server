@@ -107,6 +107,7 @@ internal sealed class CooperativeDashboardQueries(ApplicationDbContext context) 
             oc.BuyerName,
             oc.Status.ToString(),
             oc.SigningDate,
+            oc.ExpiryDate,
             oc.ContractItems.Sum(ci => ci.RequiredQuantity),
             acceptedMap.GetValueOrDefault(oc.Id, 0m)))
             .ToList();

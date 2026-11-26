@@ -1,0 +1,25 @@
+using FluentValidation;
+using HQSCare.Application.Common.Validation;
+
+namespace HQSCare.Application.Features.DeliveryLots.Commands.CreateDeliveryLot;
+
+public sealed class CreateDeliveryLotCommandValidator : AbstractValidator<CreateDeliveryLotCommand>
+{
+    public CreateDeliveryLotCommandValidator()
+    {
+        RuleFor(x => x.OrchardId).NotEmpty().WithErrorCode(MemberOrchardValidationCodes.OrchardIdRequired);
+        RuleFor(x => x.LotCode).NotEmpty().WithErrorCode(DeliveryLotValidationCodes.FieldRequired);
+        RuleFor(x => x.LotCode).MaximumLength(50).WithErrorCode(DeliveryLotValidationCodes.FieldInvalidValue);
+        RuleFor(x => x.SupplyRequestItemId).NotEmpty().WithErrorCode(DeliveryLotValidationCodes.FieldRequired);
+        RuleFor(x => x.CropSeasonId).NotEmpty().WithErrorCode(DeliveryLotValidationCodes.FieldRequired);
+        RuleFor(x => x.ZoneId).NotEmpty().WithErrorCode(DeliveryLotValidationCodes.FieldRequired);
+        RuleFor(x => x.HarvestRecordId).Must(id => id is null || id != Guid.Empty).WithErrorCode(DeliveryLotValidationCodes.FieldInvalidValue);
+        RuleFor(x => x.SupplementaryRequestId).Must(id => id is null || id != Guid.Empty).WithErrorCode(DeliveryLotValidationCodes.FieldInvalidValue);
+        RuleFor(x => x.DeliveryDate).NotNull().WithErrorCode(DeliveryLotValidationCodes.FieldRequired);
+        RuleFor(x => x.DeliveredQuantity).NotNull().WithErrorCode(DeliveryLotValidationCodes.FieldRequired);
+        RuleFor(x => x.DeliveredQuantity).Must(q => q is null || q > 0 && q <= 99_999_999_999_999.9999m && decimal.Round(q.Value, 4) == q)
+            .WithErrorCode(DeliveryLotValidationCodes.FieldInvalidValue);
+        RuleFor(x => x.DeliveryInformation).NotEmpty().WithErrorCode(DeliveryLotValidationCodes.FieldRequired);
+        RuleFor(x => x.DeliveryInformation).MaximumLength(1000).WithErrorCode(DeliveryLotValidationCodes.FieldInvalidValue);
+    }
+}

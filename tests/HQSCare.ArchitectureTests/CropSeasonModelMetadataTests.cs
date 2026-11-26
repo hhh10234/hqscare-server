@@ -189,8 +189,9 @@ public class CropSeasonModelMetadataTests
             .Where(e => !laterBatchEntityTypes.Contains(e.ClrType))
             .SelectMany(e => e.GetForeignKeys())
             .Where(fk => fk.PrincipalEntityType.ClrType != typeof(CareTask))
-            .Where(fk => !SecurityOperationForeignKeyScope.IsG6Relationship(fk))
-            .Where(fk => !WorkerPortalForeignKeyScope.IsWorkerPortalSecurityRelationship(fk))
+            .Where(fk => !SecurityOperationForeignKeyScope.IsG6Relationship(fk)
+                && !Fe02ForeignKeyScope.IsFe02Relationship(fk)
+                && !WorkerPortalForeignKeyScope.IsWorkerPortalSecurityRelationship(fk))
             .ToList();
 
         var cascadeFks = allForeignKeys.Where(fk => fk.DeleteBehavior == DeleteBehavior.Cascade).ToList();

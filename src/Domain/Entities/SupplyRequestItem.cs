@@ -53,6 +53,16 @@ public sealed class SupplyRequestItem : BaseAuditableEntity
 
     public IReadOnlyCollection<DeliveryLot> DeliveryLots => _deliveryLots.AsReadOnly();
 
+    internal void ApplyDraftUpdate(Guid contractItemId, decimal quantityNeeded, string qualityCriteria,
+        DateOnly responseDeadline, DateOnly deliveryDeadline)
+    {
+        ContractItemId = contractItemId;
+        QuantityNeeded = quantityNeeded;
+        QualityCriteria = qualityCriteria.Trim();
+        ResponseDeadline = responseDeadline;
+        DeliveryDeadline = deliveryDeadline;
+    }
+
     public static Result<SupplyRequestItem> Create(
         Guid orchardSupplyRequestId,
         Guid contractItemId,

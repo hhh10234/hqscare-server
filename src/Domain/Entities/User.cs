@@ -42,6 +42,9 @@ public sealed class User : BaseAuditableEntity, ISoftDeletable
 
     public string Email { get; private set; } = string.Empty;
 
+    // Null means the current mailbox has never been proven; it is cleared whenever the email changes.
+    public DateTimeOffset? EmailVerifiedAt { get; private set; }
+
     public string PasswordHash { get; private set; } = string.Empty;
 
     public string FullName { get; private set; } = string.Empty;
@@ -104,8 +107,26 @@ public sealed class User : BaseAuditableEntity, ISoftDeletable
     public void UpdateDetails(string fullName, string email, string? phoneNumber)
     {
         FullName = fullName.Trim();
-        Email = NormalizeEmail(email);
+        SetEmail(email);
         PhoneNumber = NormalizePhoneNumber(phoneNumber);
+    }
+
+    public void MarkEmailVerified(DateTimeOffset verifiedAt) => EmailVerifiedAt = verifiedAt;
+
+    public void ChangeEmailVerified(string email, DateTimeOffset verifiedAt)
+    {
+        SetEmail(email);
+        EmailVerifiedAt = verifiedAt;
+    }
+
+    private void SetEmail(string email)
+    {
+        var normalized = NormalizeEmail(email);
+        if (!string.Equals(Email, normalized, StringComparison.Ordinal))
+        {
+            Email = normalized;
+            EmailVerifiedAt = null;
+        }
     }
 
     public void RequirePasswordChange()
@@ -113,6 +134,7 @@ public sealed class User : BaseAuditableEntity, ISoftDeletable
         MustChangePassword = true;
     }
 
+    // Legacy state only: no flow issues temporary passwords since DELTA-UC007-009 §5; login still enforces one-time use for old rows.
     public void SetTemporaryPassword(string passwordHash, DateTimeOffset utcNow)
     {
         PasswordHash = passwordHash;

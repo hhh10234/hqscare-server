@@ -4,10 +4,20 @@ namespace HQSCare.Domain.Errors;
 
 public static class OutputContractErrors
 {
+    public const string CodeAlreadyExistsCode = "OutputContract.CodeAlreadyExists";
+
+    [ErrorMetadata(Description = "The output contract code already exists.",
+        Conditions = "SQL unique contract-code constraint rejects a duplicate code.",
+        Distinctions = "Only the identified output contract code unique index maps to this conflict.",
+        DefaultHttpStatus = 409, Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error CodeAlreadyExists =
+        Error.Conflict(CodeAlreadyExistsCode, "The output contract code already exists.");
     public const string NotFoundCode = "OutputContract.NotFound";
     public const string ExpiryDatePrecedesSigningCode = "OutputContract.ExpiryDatePrecedesSigning";
     public const string ContractAlreadyCompletedCode = "OutputContract.ContractAlreadyCompleted";
     public const string ContractCompletionConditionsNotMetCode = "OutputContract.ContractCompletionConditionsNotMet";
+    public const string FinalHandoverDocumentRequiredCode = "OutputContract.FinalHandoverDocumentRequired";
+    public const string BuyerDeliveryExceedsAcceptedQuantityCode = "OutputContract.BuyerDeliveryExceedsAcceptedQuantity";
 
     [ErrorMetadata(NotFoundCode,
         Description = "The output contract was not found.",
@@ -30,11 +40,29 @@ public static class OutputContractErrors
     [ErrorMetadata(
         Description = "The output contract has already been completed.",
         Conditions = "Attempting to create delivery lots, modify items, or issue requests on a completed contract.",
-        Distinctions = "Enforces contract terminal immutability per SPEC FE-02:164.",
-        DefaultHttpStatus = 400,
+        Distinctions = "Enforces contract terminal immutability and the approved FE-02 API conflict contract.",
+        DefaultHttpStatus = 409,
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error ContractAlreadyCompleted =
-        Error.Validation(ContractAlreadyCompletedCode, "The output contract has already been completed and is immutable.");
+        Error.Conflict(ContractAlreadyCompletedCode, "The output contract has already been completed and is immutable.");
+
+    [ErrorMetadata(
+        Description = "A final handover document is required.",
+        Conditions = "Completion is attempted with a null, empty, or whitespace final document reference.",
+        Distinctions = "Distinct from insufficient accepted quantity and pending quality inspection.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error FinalHandoverDocumentRequired =
+        Error.Validation(FinalHandoverDocumentRequiredCode, "A final handover document is required.");
+
+    [ErrorMetadata(
+        Description = "Buyer delivery quantity cannot exceed the accepted quantity.",
+        Conditions = "A buyer delivery quantity is greater than the QC accepted total of its contract item.",
+        Distinctions = "Checks each item independently without offsetting a shortage against another item.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error BuyerDeliveryExceedsAcceptedQuantity =
+        Error.Validation(BuyerDeliveryExceedsAcceptedQuantityCode, "Buyer delivery quantity cannot exceed the accepted quantity.");
 
     [ErrorMetadata(
         Description = "Contract completion conditions have not been met.",

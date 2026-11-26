@@ -27,4 +27,20 @@ public static class AuthValidationCodes
         DefaultHttpStatus = 400,
         Location = ErrorPayloadLocation.ValidationErrorItem)]
     public const string PasswordResetCodeInvalidFormat = "Auth.PasswordResetCode.InvalidFormat";
+
+    [ValidationCodeMetadata(
+        Description = "Access reset token is required.",
+        Conditions = "Body parameter token is missing, null, or empty.",
+        Distinctions = "Field-level validation error for confirming an access reset link.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string AccessResetTokenRequired = "Auth.AccessResetToken.Required";
+
+    [ValidationCodeMetadata(
+        Description = "Access reset token format is invalid.",
+        Conditions = "Token is not an account id and a 43-character base64url secret separated by a dot.",
+        Distinctions = "Format check only; a well-formed but unusable link returns User.InvalidAccessResetToken.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string AccessResetTokenInvalidFormat = "Auth.AccessResetToken.InvalidFormat";
 }

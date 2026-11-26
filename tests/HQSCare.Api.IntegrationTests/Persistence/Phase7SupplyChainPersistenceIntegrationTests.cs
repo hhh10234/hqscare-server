@@ -51,6 +51,21 @@ public class Phase7SupplyChainPersistenceIntegrationTests
         await _factory.DisposeAsync();
     }
 
+    // The current model maps columns that older migrations do not have yet; seed a legacy contract with its legacy columns only
+    // and let EF insert its items.
+    public static async Task InsertLegacyContractAsync(ApplicationDbContext db, OutputContract contract, DateTimeOffset createdAt)
+    {
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO OutputContracts (Id,ContractCode,BuyerName,SigningDate,ExpiryDate,Status,Notes,CreatedAt)
+            VALUES ({contract.Id},{contract.ContractCode},{contract.BuyerName},{contract.SigningDate},{contract.ExpiryDate},{(int)contract.Status},{contract.Notes},{createdAt});
+            """);
+        db.Attach(contract);
+        foreach (var item in contract.ContractItems)
+        {
+            db.Entry(item).State = EntityState.Added;
+        }
+    }
+
     public static async Task ResetAndMigrateToAsync(ApplicationDbContext db, string? targetMigration = null)
     {
         CustomWebApplicationFactory.AssertSafeIntegrationTestDatabase(db.Database.GetConnectionString()!);
@@ -473,6 +488,7 @@ public class Phase7SupplyChainPersistenceIntegrationTests
             _today.AddDays(15),
             acceptedQuantitySoFar: 0m,
             requiredQuantity: 500m,
+            responseInformation: "Arrange replacement delivery",
             notes: "Can them hang").Value;
 
         // 15. DeliveryLot with QC mass conservation inspect
@@ -490,6 +506,7 @@ public class Phase7SupplyChainPersistenceIntegrationTests
             contract,
             requestItem,
             contractItem,
+            "Orchard collection point",
             allocation).Value;
 
         var inspectResult = deliveryLot.Inspect(180m, 20m, "Dat chuan xuat khau 90%", _now, Guid.NewGuid(), "Loai 1", "Dap nat 20kg");

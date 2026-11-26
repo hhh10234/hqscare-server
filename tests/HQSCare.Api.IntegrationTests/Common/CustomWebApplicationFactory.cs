@@ -32,7 +32,7 @@ public class CustomWebApplicationFactory(
     : WebApplicationFactory<Program>
 {
     public const string DefaultIntegrationConnectionString =
-        "Server=localhost;Database=HQSCareDb_IntegrationTests;Trusted_Connection=True;MultipleActiveResultSets=true;TrustServerCertificate=True";
+        "Server=localhost\\SQLEXPRESS;Database=HQSCareDb_IntegrationTests;Trusted_Connection=True;MultipleActiveResultSets=true;TrustServerCertificate=True";
 
     public const string DefaultTestAdminUsername = "test_admin";
     public const string DefaultTestAdminEmail = "test_admin@hqscare.com";
@@ -44,6 +44,7 @@ public class CustomWebApplicationFactory(
 
     public string JwtKey { get; } = jwtKey ?? Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
     public FakeSmtpEmailSender FakeSmtpSender { get; } = new();
+    public const string FrontendBaseUrl = "https://app.hqscare.test";
     public PublicationTestInterceptor PublicationInterceptor { get; } = new();
     public SafePlanUniqueFailureObserver PlanUniqueObserver { get; } = new();
     public bool EnablePasswordResetWorker { get; set; } = enablePasswordResetWorker;
@@ -86,12 +87,14 @@ public class CustomWebApplicationFactory(
     public static void AssertSafeIntegrationTestDatabase(string connectionString)
     {
         var builder = new SqlConnectionStringBuilder(connectionString);
-        if (!string.Equals(builder.DataSource, "localhost", StringComparison.OrdinalIgnoreCase) ||
+        var isApprovedEndpoint = string.Equals(builder.DataSource, "localhost", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(builder.DataSource, "localhost\\SQLEXPRESS", StringComparison.OrdinalIgnoreCase);
+        if (!isApprovedEndpoint ||
             !string.IsNullOrEmpty(builder.FailoverPartner) ||
             !string.Equals(builder.InitialCatalog, "HQSCareDb_IntegrationTests", StringComparison.OrdinalIgnoreCase))
         {
             throw new InvalidOperationException(
-                "Refusing execution: DataSource must be exactly 'localhost' and InitialCatalog must be exactly 'HQSCareDb_IntegrationTests'.");
+                "Refusing execution: DataSource must be exactly 'localhost' or 'localhost\\SQLEXPRESS', InitialCatalog must be exactly 'HQSCareDb_IntegrationTests', and FailoverPartner must be empty.");
         }
     }
 
@@ -102,12 +105,14 @@ public class CustomWebApplicationFactory(
         builder.UseSetting("ConnectionStrings:Redis", _redisConnectionString);
         builder.UseSetting("Jwt:Key", JwtKey);
         builder.UseSetting("Redis:KeyPrefix", _redisKeyPrefix);
+        builder.UseSetting("Frontend:BaseUrl", FrontendBaseUrl);
         builder.UseSetting("RateLimiting:Policies:Login:PermitLimit", _permitLimit.ToString(CultureInfo.InvariantCulture));
         builder.UseSetting("RateLimiting:Policies:RefreshToken:PermitLimit", _permitLimit.ToString(CultureInfo.InvariantCulture));
         builder.UseSetting("RateLimiting:Policies:PasswordResetRequest:PermitLimit", _permitLimit.ToString(CultureInfo.InvariantCulture));
         builder.UseSetting("RateLimiting:Policies:PasswordResetConfirm:PermitLimit", _permitLimit.ToString(CultureInfo.InvariantCulture));
         builder.UseSetting("RateLimiting:Policies:RecoveryEmailRequest:PermitLimit", _permitLimit.ToString(CultureInfo.InvariantCulture));
         builder.UseSetting("RateLimiting:Policies:RecoveryEmailConfirm:PermitLimit", _permitLimit.ToString(CultureInfo.InvariantCulture));
+        builder.UseSetting("RateLimiting:Policies:AccessResetConfirm:PermitLimit", _permitLimit.ToString(CultureInfo.InvariantCulture));
         builder.UseSetting("SeedAdmin:Username", SeedAdminUsername ?? string.Empty);
         builder.UseSetting("SeedAdmin:Email", SeedAdminEmail ?? string.Empty);
         builder.UseSetting("SeedAdmin:Password", SeedAdminPassword ?? string.Empty);
@@ -137,6 +142,13 @@ public class CustomWebApplicationFactory(
 
         builder.ConfigureServices(services =>
         {
+            // Ledger/dispatcher tests drive real batches explicitly; avoid background races in unrelated fixtures.
+            var fe02Worker = services.FirstOrDefault(d => d.ServiceType == typeof(Microsoft.Extensions.Hosting.IHostedService) &&
+                d.ImplementationType?.Name == "Fe02NotificationWorker");
+            if (fe02Worker is not null) { services.Remove(fe02Worker); }
+            var storageWorker = services.FirstOrDefault(d => d.ServiceType == typeof(Microsoft.Extensions.Hosting.IHostedService) &&
+                d.ImplementationType?.Name == "StagedUploadMaintenanceWorker");
+            if (storageWorker is not null) { services.Remove(storageWorker); }
             if (_timeProvider is not null)
             {
                 services.RemoveAll<TimeProvider>();

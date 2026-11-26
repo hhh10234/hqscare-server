@@ -287,7 +287,7 @@ public sealed class RecoveryEmailChangeIntegrationTests
         Assert.That(await freshDb.ChangeHistories.CountAsync(h => h.EntityId == _profile.Id), Is.Zero);
         var service = verification.ServiceProvider.GetRequiredService<IRecoveryEmailChangeService>();
         _beforeConsume = null;
-        Assert.That(await service.VerifyAndConsumeAsync(_profile.Id, _newEmail, _profile.RowVersion, code), Is.False);
+        Assert.That((await service.VerifyAndConsumeAsync(_profile.Id, _newEmail, _profile.RowVersion, code)).IsValid, Is.False);
     }
 
     [Test]
@@ -316,7 +316,7 @@ public sealed class RecoveryEmailChangeIntegrationTests
         await AssertEmailAsync(_profile.Email, false);
         using var scope = _host.Services.CreateScope();
         var changes = scope.ServiceProvider.GetRequiredService<IRecoveryEmailChangeService>();
-        Assert.That(await changes.VerifyAndConsumeAsync(_profile.Id, _newEmail, _profile.RowVersion, code), Is.True,
+        Assert.That((await changes.VerifyAndConsumeAsync(_profile.Id, _newEmail, _profile.RowVersion, code)).IsValid, Is.True,
             "Duplicate-email rejection must happen before consuming the valid challenge.");
     }
 
@@ -625,12 +625,13 @@ public sealed class RecoveryEmailChangeIntegrationTests
         using var representative = _host.CreateClient();
         var (token, _, _, _, representativeId) = await representative.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
         representative.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        var directEmail = $"representative_changed_{Guid.NewGuid():N}@example.com";
+        // Since DELTA-UC007-009 §3 a representative can no longer set the email directly; any representative edit
+        // (here the phone) still changes the version and must invalidate the owner's pending self-service code.
+        var directPhone = "09" + RandomNumberGenerator.GetInt32(100_000_000).ToString("D8", System.Globalization.CultureInfo.InvariantCulture);
         using var update = await representative.PutAsJsonAsync($"/api/orchard-owners/{_profile.Id}", new
         {
             _profile.FullName,
-            _profile.PhoneNumber,
-            Email = directEmail,
+            PhoneNumber = directPhone,
             _profile.RowVersion
         });
         Assert.That(update.StatusCode, Is.EqualTo(HttpStatusCode.OK));
@@ -647,11 +648,11 @@ public sealed class RecoveryEmailChangeIntegrationTests
         await AssertInvalidCodeAsync(forgedVersion);
         using var verification = _host.Services.CreateScope();
         var freshDb = verification.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        Assert.That(await freshDb.Users.Where(u => u.Id == _profile.Id).Select(u => u.Email).SingleAsync(), Is.EqualTo(directEmail));
+        Assert.That(await freshDb.Users.Where(u => u.Id == _profile.Id).Select(u => u.Email).SingleAsync(), Is.EqualTo(_profile.Email));
         var history = await freshDb.ChangeHistories.AsNoTracking().Where(h => h.EntityId == _profile.Id).ToListAsync();
         Assert.That(history, Has.Count.EqualTo(1));
         Assert.That(history[0].ChangedBy, Is.EqualTo(representativeId));
-        Assert.That(history[0].ChangedFields, Is.EqualTo("Email"));
+        Assert.That(history[0].ChangedFields, Is.EqualTo("PhoneNumber"));
     }
 
     [Test]
@@ -693,13 +694,13 @@ public sealed class RecoveryEmailChangeIntegrationTests
         IRecoveryEmailChangeService inner, Func<Task> beforeConsume, Func<bool> redisUnavailable)
         : IRecoveryEmailChangeService
     {
-        public Task<bool> TrySendCodeAsync(Guid actorId, string email, byte[] rowVersion, CancellationToken ct = default)
+        public Task<bool> TrySendCodeAsync(Guid actorId, string email, byte[] rowVersion, Guid? initiatedBy, CancellationToken ct = default)
         {
             ThrowIfRedisUnavailable();
-            return inner.TrySendCodeAsync(actorId, email, rowVersion, ct);
+            return inner.TrySendCodeAsync(actorId, email, rowVersion, initiatedBy, ct);
         }
 
-        public async Task<bool> VerifyAndConsumeAsync(Guid actorId, string email, byte[] rowVersion, string code, CancellationToken ct = default)
+        public async Task<EmailChangeVerification> VerifyAndConsumeAsync(Guid actorId, string email, byte[] rowVersion, string code, CancellationToken ct = default)
         {
             ThrowIfRedisUnavailable();
             await beforeConsume();
@@ -776,6 +777,7 @@ public sealed class RecoveryEmailChangeIntegrationTests
         Assert.Multiple(() =>
         {
             Assert.That(user.Email, Is.EqualTo(expected));
+            Assert.That(user.EmailVerifiedAt.HasValue, Is.EqualTo(auditExpected));
             Assert.That(user.FullName, Is.EqualTo(_profile.FullName));
             Assert.That(user.PhoneNumber, Is.EqualTo(_profile.PhoneNumber));
             Assert.That(audit.Count, Is.EqualTo(auditExpected ? 1 : 0));
@@ -784,7 +786,7 @@ public sealed class RecoveryEmailChangeIntegrationTests
         {
             Assert.Multiple(() =>
             {
-                Assert.That(audit[0].ChangedFields, Is.EqualTo("Email"));
+                Assert.That(audit[0].ChangedFields, Is.EqualTo("Email,EmailVerifiedAt"));
                 Assert.That(audit[0].ChangedBy, Is.EqualTo(_profile.Id));
             });
         }

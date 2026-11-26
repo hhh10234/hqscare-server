@@ -1472,6 +1472,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
                 contract,
                 requestItem,
                 contractItem,
+                "Orchard collection point",
                 allocation).Value;
             db.DeliveryLots.Add(deliveryLot);
 

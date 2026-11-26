@@ -11,7 +11,7 @@ Result/Error nội bộ của ADR-007 và làm rõ phạm vi sử dụng cùng c
 
 ```csharp
 // Domain/Common/Error.cs
-public enum ErrorType { None, Validation, Unauthorized, NotFound, Conflict, Forbidden, Failure }
+public enum ErrorType { None, Validation, Unauthorized, NotFound, Conflict, Forbidden, Failure, Unavailable }
 
 public sealed record Error(string Code, string Description, ErrorType Type)
 {
@@ -59,6 +59,11 @@ public class Result<TValue> : Result
 }
 ```
 
+> **Addendum 2026-11-26 (người dùng duyệt R3a, plan `2026-11-26-uc009-reset-access-smtp`):** thêm `ErrorType.Unavailable`
+> và `Error.Unavailable(code, desc)`, ánh xạ **503** ở `ResultExtensions` và `OpenApiErrorCatalogDiscovery`. Chỉ dùng khi adapter
+> đã bắt lỗi kênh ngoài tại biên, handler đã hủy phần việc đã làm (ví dụ hủy token reset) và không có thay đổi nào được commit;
+> lỗi bất thường khác vẫn là exception → 500. Lần dùng đầu: `User.AccessResetDeliveryFailed` (DELTA-UC007-009 §5).
+
 ## Result hay Exception — ranh giới
 
 | Tình huống | Dùng gì |
@@ -68,6 +73,7 @@ public class Result<TValue> : Result
 | Sai thông tin xác thực (mật khẩu, refresh token) | `Result.Failure(Error.Unauthorized(...))` → 401 (ADR-018) |
 | Vi phạm quy tắc nghiệp vụ (đơn đã giao, không huỷ được) | `Result.Failure(Error.Conflict(...))` |
 | Không đủ quyền | `Result.Failure(Error.Forbidden(...))` |
+| Kênh bắt buộc bên ngoài (SMTP) không nhận yêu cầu, **đã hoàn tác mọi side effect**, thử lại sau có thể được | `Result.Failure(Error.Unavailable(...))` → 503 (addendum 2026-11-26) |
 | Mất kết nối DB, timeout, bug lập trình | **exception** — để bay lên `IExceptionHandler` |
 | Vi phạm invariant nội bộ (lẽ ra không bao giờ xảy ra) | **exception** |
 

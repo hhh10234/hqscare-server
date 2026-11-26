@@ -35,6 +35,7 @@ public static class DependencyInjection
         services.AddSingleton<IValidateOptions<TokenOptions>, TokenOptionsValidator>();
         services.AddOptions<TokenOptions>().ValidateOnStart();
 
+        services.AddScoped<HQSCare.Application.Features.Commitments.CommitmentMutationGuard>();
         services.AddScoped<ISecurityLogCollector, SecurityLogCollector>();
         services.AddScoped<InputCoordinationCommandService>();
         services.AddScoped<InputCoordinationOperationContext>();
@@ -51,6 +52,7 @@ public static class DependencyInjection
             cfg.AddBehavior(typeof(IPipelineBehavior<,>), typeof(SpatialTransactionBehaviour<,>));
             cfg.AddBehavior(typeof(IPipelineBehavior<,>), typeof(PublicationTransactionBehaviour<,>));
             cfg.AddBehavior(typeof(IPipelineBehavior<,>), typeof(InputCoordinationTransactionBehaviour<,>));
+            cfg.AddBehavior(typeof(IPipelineBehavior<,>), typeof(ContractTransactionBehaviour<,>));
             cfg.AddBehavior(typeof(IPipelineBehavior<,>), typeof(UnitOfWorkBehaviour<,>));
         });
 

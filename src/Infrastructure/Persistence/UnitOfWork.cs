@@ -356,6 +356,15 @@ internal sealed class UnitOfWork(
     private async Task<Error> ResolveUniqueConflictAsync(DbUpdateException exception, CancellationToken ct)
     {
         var sqlException = (SqlException)exception.InnerException!;
+        if (sqlException.Message.Contains("'UX_OutputCommitments_ActivePair'", StringComparison.Ordinal))
+        {
+            return OutputCommitmentErrors.AlreadyCommitted;
+        }
+        if (sqlException.Message.Contains("'UX_OutputContracts_ContractCode'", StringComparison.Ordinal))
+        {
+            return OutputContractErrors.CodeAlreadyExists;
+        }
+
         if (sqlException.Message.Contains("'IX_FruitTypes_Code'", StringComparison.Ordinal))
         {
             var candidate = exception.Entries.Select(e => e.Entity).OfType<FruitType>().FirstOrDefault();

@@ -3,6 +3,9 @@ using Azure.ResourceManager;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Features.CareSchedule;
 using HQSCare.Application.Features.CareTasks;
+using HQSCare.Application.Features.Allocations;
+using HQSCare.Application.Features.Commitments;
+using HQSCare.Application.Features.DeliveryLots;
 using HQSCare.Application.Features.CropSeasons;
 using HQSCare.Application.Features.Dashboards.Common;
 using HQSCare.Application.Features.Dashboards.CooperativeCoordination;
@@ -10,6 +13,7 @@ using HQSCare.Application.Features.Dashboards.OrchardOperational;
 using HQSCare.Application.Features.Findings;
 using HQSCare.Application.Features.FruitTypes;
 using HQSCare.Application.Features.InputCoordination;
+using HQSCare.Application.Features.Fulfillment;
 using HQSCare.Application.Features.InputProducts;
 using HQSCare.Application.Features.Inspections;
 using HQSCare.Application.Features.InventoryItems;
@@ -18,11 +22,14 @@ using HQSCare.Application.Features.MemberOrchards;
 using HQSCare.Application.Features.Notifications;
 using HQSCare.Application.Features.OperationalCostSummaries;
 using HQSCare.Application.Features.OperationalExpenses;
+using HQSCare.Application.Features.OutputContracts;
 using HQSCare.Application.Features.OrchardMap;
 using HQSCare.Application.Features.Orchards;
 using HQSCare.Application.Features.Orchards.Common;
 using HQSCare.Application.Features.Plants;
 using HQSCare.Application.Features.SeasonProductionSummaries;
+using HQSCare.Application.Features.SupplyRequests;
+using HQSCare.Application.Features.SupplementaryRequests;
 using HQSCare.Application.Features.Units;
 using HQSCare.Application.Features.Users;
 using HQSCare.Application.Features.Varieties;
@@ -54,7 +61,34 @@ public static class DependencyInjection
         IConfiguration configuration,
         IHostEnvironment? environment = null)
     {
+        services.AddScoped<IContractUploadClaims, HQSCare.Infrastructure.Storage.ContractUploadClaims>();
+        services.AddScoped<IStagedContractUploads, HQSCare.Infrastructure.Storage.StagedContractUploads>();
+        services.AddScoped<IStagedContractUploadCleanup, HQSCare.Infrastructure.Storage.StagedContractUploadCleanup>();
+        services.AddHostedService<HQSCare.Infrastructure.Storage.StagedUploadMaintenanceWorker>();
+        services.AddSingleton<HQSCare.Infrastructure.Storage.StagedUploadMaintenanceCursor>();
+        services.AddScoped<IStagedUploadMaintenance, HQSCare.Infrastructure.Storage.StagedUploadMaintenance>();
+        services.AddScoped<IStagedContractUploadReconciliation, HQSCare.Infrastructure.Storage.StagedContractUploadReconciliation>();
         services.TryAddSingleton(TimeProvider.System);
+        services.AddSingleton(sp =>
+        {
+            var options = sp.GetRequiredService<IConfiguration>().GetSection("ContractStorage").Get<HQSCare.Infrastructure.Storage.ContractStorageOptions>()
+                ?? throw new InvalidOperationException("ContractStorage configuration is required for real attachment operations.");
+            options.Validate();
+            Azure.Core.TokenCredential credential = options.CredentialMode == "AzureCli"
+                ? new Azure.Identity.AzureCliCredential() : new Azure.Identity.ManagedIdentityCredential(Azure.Identity.ManagedIdentityId.SystemAssigned);
+            return new Azure.Storage.Blobs.BlobServiceClient(new Uri(options.ServiceUri), credential);
+        });
+        services.AddSingleton<IContractFileInventory>(sp => sp.GetRequiredService<HQSCare.Infrastructure.Storage.AzureContractFileStorage>());
+        services.AddSingleton<IContractFileMetadataReader>(sp => sp.GetRequiredService<HQSCare.Infrastructure.Storage.AzureContractFileStorage>());
+        services.AddSingleton<IContractFileStorage>(sp => sp.GetRequiredService<HQSCare.Infrastructure.Storage.AzureContractFileStorage>());
+        services.AddSingleton<HQSCare.Infrastructure.Storage.AzureContractFileStorage>(sp =>
+        {
+            var options = sp.GetRequiredService<IConfiguration>().GetSection("ContractStorage").Get<HQSCare.Infrastructure.Storage.ContractStorageOptions>()
+                ?? throw new InvalidOperationException("ContractStorage configuration is required for real attachment operations.");
+            options.Validate();
+            return new HQSCare.Infrastructure.Storage.AzureContractFileStorage(
+                sp.GetRequiredService<Azure.Storage.Blobs.BlobServiceClient>().GetBlobContainerClient(options.Container), options.OwnedPrefix);
+        });
 
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUser, CurrentUser>();
@@ -87,6 +121,28 @@ public static class DependencyInjection
         services.AddScoped<IDbContextFactory<ApplicationDbContext>>(sp =>
             new ScopedApplicationDbContextFactory(sp.GetRequiredService<DbContextOptions<ApplicationDbContext>>()));
 
+        services.AddScoped<SupplementaryRequestContext>();
+        services.AddScoped<ISupplementaryRequestContext>(sp => sp.GetRequiredService<SupplementaryRequestContext>());
+        services.AddScoped<ISupplementaryRequestRepository>(sp => sp.GetRequiredService<SupplementaryRequestContext>());
+        services.AddScoped<ISupplementaryRequestQueries, SupplementaryRequestQueries>();
+        services.AddScoped<IInspectionMutationContext, InspectionMutationContext>();
+        services.AddScoped<IDeliveryLotQueries, DeliveryLotQueries>();
+        services.AddScoped<IDeliveryMutationContext, DeliveryMutationContext>();
+        services.AddScoped<IContractAllocationRepository, ContractAllocationRepository>();
+        services.AddScoped<IAllocationPreviewService, AllocationPreviewService>();
+        services.AddScoped<IContractCommitmentQueries, ContractCommitmentQueries>();
+        services.AddScoped<CommitmentMutationContext>();
+        services.AddScoped<ICommitmentMutationContext>(sp => sp.GetRequiredService<CommitmentMutationContext>());
+        services.AddScoped<IOutputCommitmentRepository>(sp => sp.GetRequiredService<CommitmentMutationContext>());
+        services.AddScoped<ICommitmentQueries, CommitmentQueries>();
+        services.AddScoped<ISupplyRequestMutationStore, SupplyRequestMutationStore>();
+        services.AddScoped<ISupplyRequestQueries, SupplyRequestQueries>();
+        services.AddScoped<ISupplyRequestItemCatalog, SupplyRequestQueries>();
+        services.AddScoped<IOutputContractQueries, OutputContractQueries>();
+        services.AddScoped<IOutputContractAttachmentQueries, OutputContractAttachmentQueries>();
+        services.AddScoped<IOutputContractCompletionReads, OutputContractCompletionReads>();
+        services.AddScoped<IFe02NotificationDispatcher, Fe02NotificationDispatcher>();
+        services.AddHostedService<Fe02NotificationWorker>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<ISecurityOperationStore, SecurityOperationStore>();
         services.AddScoped<ISecurityOperationDispatcher, SecurityOperationDispatcher>();
@@ -140,6 +196,7 @@ public static class DependencyInjection
         services.AddScoped<ISpatialTransactionManager, SpatialTransactionManager>();
         services.AddScoped<IPublicationTransactionManager, PublicationTransactionManager>();
         services.AddScoped<IStageLockTransactionManager, StageLockTransactionManager>();
+        services.AddScoped<IContractTransactionManager, ContractTransactionManager>();
         services.AddScoped<IOperationalExpenseRepository, OperationalExpenseRepository>();
         services.AddScoped<IOperationalExpenseQueries, OperationalExpenseQueries>();
         services.AddScoped<IOperationalCostSummaryQueries, OperationalCostSummaryQueries>();
@@ -169,6 +226,7 @@ public static class DependencyInjection
         services.AddScoped<ISupplierDeliveryRepository, SupplierDeliveryRepository>();
         services.AddScoped<IInputHandoverRepository, InputHandoverRepository>();
         services.AddScoped<IOutputContractRepository, OutputContractRepository>();
+        services.AddScoped<IFulfillmentQueries, FulfillmentQueries>();
         services.AddScoped<IOrchardSupplyRequestRepository, OrchardSupplyRequestRepository>();
         services.AddScoped<IDeliveryLotRepository, DeliveryLotRepository>();
         services.AddScoped<INotificationRepository, NotificationRepository>();
@@ -232,12 +290,18 @@ public static class DependencyInjection
         services.AddSingleton<IValidateOptions<SmtpOptions>, SmtpOptionsValidator>();
         services.AddOptions<SmtpOptions>().ValidateOnStart();
 
+        services.Configure<FrontendOptions>(configuration.GetSection(FrontendOptions.SectionName));
+        services.AddSingleton<IValidateOptions<FrontendOptions>, FrontendOptionsValidator>();
+        services.AddOptions<FrontendOptions>().ValidateOnStart();
+
         services.Configure<SeedAdminOptions>(configuration.GetSection(SeedAdminOptions.SectionName));
 
         services.AddScoped<ILoginAttemptService, RedisLoginAttemptService>();
         services.AddScoped<ITokenRevocationService, RedisTokenRevocationService>();
         services.AddScoped<IPasswordResetCodeService, RedisPasswordResetCodeService>();
+        services.AddSingleton<RedisEmailCodeChallengeStore>();
         services.AddScoped<IRecoveryEmailChangeService, RedisRecoveryEmailChangeService>();
+        services.AddScoped<IEmailVerificationService, RedisEmailVerificationService>();
         services.AddScoped<IPasswordChangeGateService, RedisPasswordChangeGateService>();
 
         services.AddDataProtection();
@@ -358,6 +422,8 @@ public static class DependencyInjection
             sp => sp.GetRequiredService<WorkerPhotoUploadAndCompleteCoordinators>());
 
         services.AddScoped<ISmtpEmailSender, SmtpEmailSender>();
+        services.AddScoped<IAccessResetTokenService, RedisAccessResetTokenService>();
+        services.AddScoped<IAccessResetMail, AccessResetMail>();
         services.AddHostedService<PasswordResetDeliveryWorker>();
         services.AddScoped<ISeasonalCarePlanAdjustmentCoordinationLock, RedisSeasonalCarePlanAdjustmentCoordinationLock>();
         services.AddScoped<ISeasonalCarePlanAdjustmentCycleExecutor, SeasonalCarePlanAdjustmentCycleExecutor>();

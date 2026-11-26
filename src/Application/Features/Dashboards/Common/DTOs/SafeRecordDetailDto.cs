@@ -13,7 +13,17 @@ public sealed record SafeRecordDetailDto(
     SafeInputCampaignDetailDto? InputCampaign = null,
     SafeOutputContractDetailDto? OutputContract = null,
     SafeSupplementaryRequestDetailDto? SupplementaryRequest = null,
-    SafeSeasonProductionSummaryDetailDto? SeasonProductionSummary = null);
+    SafeSeasonProductionSummaryDetailDto? SeasonProductionSummary = null,
+    SafeContractAllocationDetailDto? ContractAllocation = null,
+    SafeSupplyRequestDetailDto? OrchardSupplyRequest = null,
+    SafeDeliveryLotDetailDto? DeliveryLot = null);
+
+public sealed record SafeSupplyRequestDetailDto(Guid Id, string RequestCode, string Status, DateOnly? PublishedDate);
+public sealed record SafeDeliveryLotDetailDto(Guid Id, Guid MemberOrchardId, Guid SupplyRequestItemId, string LotCode,
+    decimal DeliveredQuantity, decimal? AcceptedQuantity, decimal? RejectedQuantity, string Status);
+
+public sealed record SafeContractAllocationDetailDto(Guid Id, Guid MemberOrchardId, Guid SupplyRequestItemId,
+    decimal AllocatedQuantity, DateOnly AllocationDate);
 
 public sealed record SafeCareTaskDetailDto(
     Guid Id,
@@ -22,7 +32,27 @@ public sealed record SafeCareTaskDetailDto(
     string Status,
     string? Priority,
     decimal? TotalLaborCost,
-    int MaterialsCount);
+    int MaterialsCount,
+    string? WorkInstructions,
+    string TargetScope,
+    Guid? TargetZoneId,
+    Guid? TargetRowId,
+    Guid? TargetPlantId,
+    int TargetPlantsCount,
+    IReadOnlyList<Guid> TargetPlantIds,
+    IReadOnlyList<SafeTaskResourceDetailDto> Materials,
+    int DetailCollectionLimit);
+
+public sealed record SafeTaskResourceDetailDto(
+    Guid Id,
+    Guid InventoryItemId,
+    string ItemName,
+    decimal PlannedQuantity,
+    decimal ReservedQuantity,
+    decimal? ActualQuantityUsed,
+    decimal? ReturnedQuantity,
+    decimal? DamagedQuantity,
+    decimal? LostQuantity);
 
 public sealed record SafeCropSeasonDetailDto(
     Guid Id,

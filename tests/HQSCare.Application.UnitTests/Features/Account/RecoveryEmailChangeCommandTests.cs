@@ -100,15 +100,54 @@ public sealed class RecoveryEmailChangeCommandTests
             Assert.That(_actor.Email, Is.EqualTo(confirm ? "new@example.com" : "original@example.com"));
             Assert.That(_actor.FullName, Is.EqualTo("Original Name"));
             Assert.That(_history.Histories, Has.Count.EqualTo(confirm ? 1 : 0));
+            Assert.That(_actor.EmailVerifiedAt.HasValue, Is.EqualTo(confirm));
         });
         if (confirm)
         {
             Assert.Multiple(() =>
             {
                 Assert.That(_history.Histories[0].ChangedBy, Is.EqualTo(_actor.Id));
-                Assert.That(_history.Histories[0].ChangedFields, Is.EqualTo("Email"));
+                Assert.That(_history.Histories[0].ChangedFields, Is.EqualTo("Email,EmailVerifiedAt"));
+                Assert.That(_history.Histories[0].NewValues, Does.Contain("EmailVerifiedAt"));
             });
         }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Confirm_WhenChallengeCarriesInitiator_AuditsActorAndInitiator(bool initiatedByRepresentative)
+    {
+        var representativeId = Guid.NewGuid();
+        _changes.InitiatedBy = initiatedByRepresentative ? representativeId : null;
+
+        var result = await HandleAsync(true, "new@example.com", _actor.RowVersion);
+
+        Assert.That(result.IsSuccess, Is.True);
+        var audit = _history.Histories.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(audit.ChangedBy, Is.EqualTo(_actor.Id));
+            Assert.That(audit.NewValues, initiatedByRepresentative
+                ? Does.Contain(representativeId.ToString())
+                : Does.Not.Contain("InitiatedBy"));
+            Assert.That(audit.Reason, initiatedByRepresentative
+                ? Does.Contain("representative")
+                : Does.Not.Contain("representative"));
+        });
+    }
+
+    [Test]
+    public async Task Request_WhenOwnerRequestsOwnChange_RecordsNoInitiator()
+    {
+        _changes.InitiatorSeen = Guid.NewGuid();
+
+        var result = await HandleAsync(false, "new@example.com", _actor.RowVersion);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(_changes.InitiatorSeen, Is.Null);
+        });
     }
 
     [Test]
@@ -120,6 +159,7 @@ public sealed class RecoveryEmailChangeCommandTests
             Assert.That(result.IsSuccess, Is.True);
             Assert.That(_changes.Calls, Is.EqualTo(1));
             Assert.That(_history.Histories, Is.Empty);
+            Assert.That(_actor.EmailVerifiedAt, Is.Null);
         });
     }
 
@@ -182,7 +222,19 @@ public sealed class RecoveryEmailChangeCommandTests
         public byte[]? Version { get; private set; }
         public CancellationToken Token { get; private set; }
 
-        public Task<bool> TrySendCodeAsync(Guid actorId, string email, byte[] rowVersion, CancellationToken ct = default)
+        public Guid? InitiatedBy { get; set; }
+        public Guid? InitiatorSeen { get; set; }
+
+        public Task<bool> TrySendCodeAsync(Guid actorId, string email, byte[] rowVersion, Guid? initiatedBy, CancellationToken ct = default)
+        {
+            InitiatorSeen = initiatedBy;
+            return RecordAsync(actorId, email, rowVersion, ct);
+        }
+
+        public async Task<EmailChangeVerification> VerifyAndConsumeAsync(Guid actorId, string email, byte[] rowVersion, string code, CancellationToken ct = default)
+            => new(await RecordAsync(actorId, email, rowVersion, ct), InitiatedBy);
+
+        private Task<bool> RecordAsync(Guid actorId, string email, byte[] rowVersion, CancellationToken ct)
         {
             Calls++;
             ActorId = actorId;
@@ -191,8 +243,5 @@ public sealed class RecoveryEmailChangeCommandTests
             Token = ct;
             return Task.FromResult(Accept);
         }
-
-        public Task<bool> VerifyAndConsumeAsync(Guid actorId, string email, byte[] rowVersion, string code, CancellationToken ct = default)
-            => TrySendCodeAsync(actorId, email, rowVersion, ct);
     }
 }

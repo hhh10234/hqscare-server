@@ -2,6 +2,9 @@ namespace HQSCare.Application.Features.Dashboards.Common;
 
 public static class RecordTypeWhitelist
 {
+    public const string OrchardSupplyRequest = "OrchardSupplyRequest";
+    public const string DeliveryLot = "DeliveryLot";
+    public const string ContractAllocation = "ContractAllocation";
     public const string CareTask = "CareTask";
     public const string CropSeason = "CropSeason";
     public const string Finding = "Finding";
@@ -14,6 +17,9 @@ public static class RecordTypeWhitelist
 
     private static readonly HashSet<string> _allowed = new(StringComparer.OrdinalIgnoreCase)
     {
+        OrchardSupplyRequest,
+        DeliveryLot,
+        ContractAllocation,
         CareTask,
         CropSeason,
         Finding,

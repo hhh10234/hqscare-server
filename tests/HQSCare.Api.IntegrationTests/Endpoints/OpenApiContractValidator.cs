@@ -12,13 +12,12 @@ public sealed record ExpectedOperationContract(
     bool SuccessHasBody,
     int[]? AllowedSuccessStatusCodes = null,
     string RequestBodyMediaType = "application/json",
-    string[]? AllowedSuccessMediaTypes = null
+    string[]? AllowedSuccessMediaTypes = null,
+    string SuccessMediaType = "application/json"
 );
 
 internal static class OpenApiContractValidator
 {
-    private static readonly string[] DefaultJsonMediaTypes = ["application/json"];
-
     public static readonly HashSet<string> HttpMethods = new(StringComparer.OrdinalIgnoreCase)
     {
         "get", "put", "post", "delete", "patch", "head", "options", "trace"
@@ -27,12 +26,46 @@ internal static class OpenApiContractValidator
     public static readonly IReadOnlyDictionary<string, ExpectedOperationContract> ContractMatrix =
         new Dictionary<string, ExpectedOperationContract>(StringComparer.OrdinalIgnoreCase)
         {
+            ["post /api/contract-document-uploads"] = new("post", "/api/contract-document-uploads", true, 201, true, RequestBodyMediaType: "multipart/form-data"),
+            ["get /api/contract-document-uploads/{id}"] = new("get", "/api/contract-document-uploads/{id}", false, 200, true),
+            ["post /api/output-contracts/{id}/supply-requests"] = new("post", "/api/output-contracts/{id}/supply-requests", true, 201, true),
+            ["put /api/supply-requests/{id}"] = new("put", "/api/supply-requests/{id}", true, 200, true),
+            ["post /api/supply-requests/{id}/publish"] = new("post", "/api/supply-requests/{id}/publish", true, 200, true),
+            ["post /api/output-contracts/{id}/items/{itemId}/supplementary-requests"] = new("post", "/api/output-contracts/{id}/items/{itemId}/supplementary-requests", true, 201, true),
+            ["get /api/supplementary-requests"] = new("get", "/api/supplementary-requests", false, 200, true),
+            ["get /api/supplementary-requests/{id}"] = new("get", "/api/supplementary-requests/{id}", false, 200, true),
+            ["post /api/orchards/{orchardId}/delivery-lots"] = new("post", "/api/orchards/{orchardId}/delivery-lots", true, 201, true),
+            ["get /api/delivery-lots/{id}"] = new("get", "/api/delivery-lots/{id}", false, 200, true),
+            ["get /api/delivery-lots"] = new("get", "/api/delivery-lots", false, 200, true),
+            ["post /api/delivery-lots/{id}/inspect"] = new("post", "/api/delivery-lots/{id}/inspect", true, 200, true),
+            ["put /api/output-contracts/{id}/allocations"] = new("put", "/api/output-contracts/{id}/allocations", true, 200, true),
+            ["post /api/output-contracts/{id}/allocations/preview"] = new("post", "/api/output-contracts/{id}/allocations/preview", true, 200, true),
+            ["get /api/output-contracts/{id}/commitments"] = new("get", "/api/output-contracts/{id}/commitments", false, 200, true),
+            ["get /api/output-contracts/{id}/commitments/summary"] = new("get", "/api/output-contracts/{id}/commitments/summary", false, 200, true),
+            ["put /api/orchards/{orchardId}/output-commitments/{id}"] = new("put", "/api/orchards/{orchardId}/output-commitments/{id}", true, 200, true),
+            ["post /api/orchards/{orchardId}/output-commitments/{id}/withdraw"] = new("post", "/api/orchards/{orchardId}/output-commitments/{id}/withdraw", true, 200, true),
+            ["post /api/orchards/{orchardId}/output-commitments"] = new("post", "/api/orchards/{orchardId}/output-commitments", true, 201, true),
+            ["get /api/orchards/{orchardId}/output-commitments"] = new("get", "/api/orchards/{orchardId}/output-commitments", false, 200, true),
+            ["get /api/orchards/{orchardId}/output-commitments/{id}"] = new("get", "/api/orchards/{orchardId}/output-commitments/{id}", false, 200, true),
+            ["get /api/supply-requests"] = new("get", "/api/supply-requests", false, 200, true),
+            ["get /api/supply-requests/{id}"] = new("get", "/api/supply-requests/{id}", false, 200, true),
+            ["post /api/output-contracts"] = new("post", "/api/output-contracts", true, 201, true),
+            ["get /api/output-contracts/{id}"] = new("get", "/api/output-contracts/{id}", false, 200, true),
+            ["post /api/output-contracts/{id}/complete"] = new("post", "/api/output-contracts/{id}/complete", true, 200, true),
+            ["get /api/output-contracts/{id}/attachments"] = new("get", "/api/output-contracts/{id}/attachments", false, 200, true),
+            ["get /api/output-contracts/{id}/attachments/{attachmentId}/content"] = new("get", "/api/output-contracts/{id}/attachments/{attachmentId}/content", false, 200, true, SuccessMediaType: "application/octet-stream"),
+            ["get /api/orchards/{orchardId}/supply-contributions"] = new("get", "/api/orchards/{orchardId}/supply-contributions", false, 200, true),
+            ["get /api/output-contracts/{id}/fulfillment"] = new("get", "/api/output-contracts/{id}/fulfillment", false, 200, true),
+            ["get /api/output-contracts/{id}/fulfillment/summary"] = new("get", "/api/output-contracts/{id}/fulfillment/summary", false, 200, true),
             ["get /api/account/me"] = new("get", "/api/account/me", false, 200, true),
             ["put /api/account/me"] = new("put", "/api/account/me", true, 200, false),
             ["post /api/account/change-password"] = new("post", "/api/account/change-password", true, 200, false),
             ["post /api/account/recovery-email/request"] = new("post", "/api/account/recovery-email/request", true, 200, false),
             ["post /api/account/recovery-email/confirm"] = new("post", "/api/account/recovery-email/confirm", true, 200, false),
-            ["post /api/orchard-owners/{id}/reset-access"] = new("post", "/api/orchard-owners/{id}/reset-access", true, 200, true),
+            ["post /api/account/email-verification/request"] = new("post", "/api/account/email-verification/request", true, 200, false),
+            ["post /api/account/email-verification/confirm"] = new("post", "/api/account/email-verification/confirm", true, 200, false),
+            ["post /api/orchard-owners/{id}/reset-access"] = new("post", "/api/orchard-owners/{id}/reset-access", true, 200, false),
+            ["post /api/auth/access-reset/confirm"] = new("post", "/api/auth/access-reset/confirm", true, 200, false),
             ["post /api/orchard-owners"] = new("post", "/api/orchard-owners", true, 201, true),
             ["post /api/auth/login"] = new("post", "/api/auth/login", true, 200, true),
             ["post /api/auth/refresh-token"] = new("post", "/api/auth/refresh-token", true, 200, true),
@@ -42,6 +75,7 @@ internal static class OpenApiContractValidator
             ["get /api/orchard-owners"] = new("get", "/api/orchard-owners", false, 200, true),
             ["get /api/orchard-owners/{id}"] = new("get", "/api/orchard-owners/{id}", false, 200, true),
             ["put /api/orchard-owners/{id}"] = new("put", "/api/orchard-owners/{id}", true, 200, false),
+            ["post /api/orchard-owners/{id}/email-change"] = new("post", "/api/orchard-owners/{id}/email-change", true, 200, false),
             ["put /api/orchard-owners/{id}/status"] = new("put", "/api/orchard-owners/{id}/status", true, 200, false),
             ["post /api/orchard-owners/{id}/unlock"] = new("post", "/api/orchard-owners/{id}/unlock", true, 200, false),
             ["get /api/member-orchards/available"] = new("get", "/api/member-orchards/available", false, 200, true),
@@ -548,7 +582,7 @@ internal static class OpenApiContractValidator
                                 else
                                 {
                                     var mediaTypes = content.EnumerateObject().Select(c => c.Name).ToList();
-                                    var expectedMediaTypes = contract.AllowedSuccessMediaTypes ?? DefaultJsonMediaTypes;
+                                    var expectedMediaTypes = contract.AllowedSuccessMediaTypes ?? [contract.SuccessMediaType];
                                     if (mediaTypes.Count != expectedMediaTypes.Length)
                                     {
                                         violations.Add(expectedMediaTypes.Length == 1

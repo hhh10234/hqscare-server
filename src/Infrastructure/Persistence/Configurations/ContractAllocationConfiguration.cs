@@ -11,6 +11,7 @@ internal sealed class ContractAllocationConfiguration : IEntityTypeConfiguration
         builder.ToTable("ContractAllocations");
 
         builder.HasKey(x => x.Id);
+        builder.Property(x => x.RowVersion).IsRowVersion();
 
         builder.Property(x => x.Id)
             .ValueGeneratedNever();

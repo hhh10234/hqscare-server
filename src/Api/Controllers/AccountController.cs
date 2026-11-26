@@ -1,6 +1,8 @@
 using HQSCare.Api.RateLimiting;
 using HQSCare.Application.Features.Account.Commands.ChangePassword;
+using HQSCare.Application.Features.Account.Commands.ConfirmEmailVerification;
 using HQSCare.Application.Features.Account.Commands.ConfirmRecoveryEmailChange;
+using HQSCare.Application.Features.Account.Commands.RequestEmailVerification;
 using HQSCare.Application.Features.Account.Commands.RequestRecoveryEmailChange;
 using HQSCare.Application.Features.Account.Commands.UpdateProfile;
 using HQSCare.Application.Features.Account.Queries.GetMyProfile;
@@ -63,6 +65,32 @@ public sealed class AccountController : ApiControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> ConfirmRecoveryEmailChangeAsync(
         [FromBody] ConfirmRecoveryEmailChangeCommand command, CancellationToken cancellationToken)
+        => HandleResult(await Sender.Send(command, cancellationToken));
+
+    [HttpPost("email-verification/request")]
+    [EnableRateLimiting(RateLimitPolicyNames.RecoveryEmailRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> RequestEmailVerificationAsync(
+        [FromBody] RequestEmailVerificationCommand command, CancellationToken cancellationToken)
+        => HandleResult(await Sender.Send(command, cancellationToken));
+
+    [HttpPost("email-verification/confirm")]
+    [EnableRateLimiting(RateLimitPolicyNames.RecoveryEmailConfirm)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ConfirmEmailVerificationAsync(
+        [FromBody] ConfirmEmailVerificationCommand command, CancellationToken cancellationToken)
         => HandleResult(await Sender.Send(command, cancellationToken));
 
     [HttpPost("change-password")]

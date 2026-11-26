@@ -4,6 +4,20 @@ namespace HQSCare.Domain.Errors;
 
 public static class OutputCommitmentErrors
 {
+    public const string QuantityPrecisionInvalidCode = "OutputCommitment.QuantityPrecisionInvalid";
+    [ErrorMetadata(Description = "Committed quantity exceeds decimal(18,4) precision or range.", Conditions = "Quantity exceeds 99999999999999.9999 or has more than four fractional digits.",
+        Distinctions = "No rounding or partial mutation; nonpositive quantities use QuantityMustBePositive.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error QuantityPrecisionInvalid = Error.Validation(QuantityPrecisionInvalidCode, "Committed quantity exceeds decimal(18,4) precision or range.");
+    public const string AlreadyCommittedCode = "OutputCommitment.AlreadyCommitted";
+    [ErrorMetadata(Description = "An active commitment already exists for this orchard and supply item.", Conditions = "The filtered active-pair unique index rejects a duplicate.",
+        Distinctions = "Withdrawn records do not block a new submission.", DefaultHttpStatus = 409, Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error AlreadyCommitted = Error.Conflict(AlreadyCommittedCode, "An active commitment already exists for this orchard and supply item.");
+
+    public const string AlreadyWithdrawnCode = "OutputCommitment.AlreadyWithdrawn";
+    [ErrorMetadata(Description = "The commitment has already been withdrawn.", Conditions = "Revising or withdrawing a historical withdrawn commitment.",
+        Distinctions = "A new submission creates a new record; historical IDs are never reactivated.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error AlreadyWithdrawn = Error.Validation(AlreadyWithdrawnCode, "The commitment has already been withdrawn.");
+
     public const string NotFoundCode = "OutputCommitment.NotFound";
     public const string ResponseDeadlineExpiredCode = "OutputCommitment.ResponseDeadlineExpired";
     public const string QuantityMustBePositiveCode = "OutputCommitment.QuantityMustBePositive";

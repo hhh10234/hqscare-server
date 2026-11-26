@@ -35,6 +35,8 @@ public sealed class OutputContract : BaseAuditableEntity
         Notes = notes;
     }
 
+    public byte[] RowVersion { get; private set; } = [];
+
     public string ContractCode { get; private set; } = string.Empty;
 
     public string BuyerName { get; private set; } = string.Empty;
@@ -48,6 +50,10 @@ public sealed class OutputContract : BaseAuditableEntity
     public DateOnly? HandoverDate { get; private set; }
 
     public string? FinalHandoverDocumentRef { get; private set; }
+
+    public Guid? PrimaryFinalAttachmentId { get; private set; }
+
+    public DateTimeOffset? CompletedAt { get; private set; }
 
     public string? Notes { get; private set; }
 
@@ -126,14 +132,21 @@ public sealed class OutputContract : BaseAuditableEntity
         string? finalHandoverDocumentRef,
         IDictionary<Guid, decimal> buyerDeliveries,
         IDictionary<Guid, decimal> itemAcceptedTotals,
-        bool hasPendingLots)
+        bool hasPendingLots,
+        Guid primaryFinalAttachmentId,
+        DateTimeOffset completedAt)
     {
         if (Status != OutputContractStatus.Open)
         {
             return Result.Failure(OutputContractErrors.ContractAlreadyCompleted);
         }
 
-        if (hasPendingLots)
+        if (string.IsNullOrWhiteSpace(finalHandoverDocumentRef) || primaryFinalAttachmentId == Guid.Empty)
+        {
+            return Result.Failure(OutputContractErrors.FinalHandoverDocumentRequired);
+        }
+
+        if (hasPendingLots || _contractItems.Count == 0 || buyerDeliveries.Count != _contractItems.Count)
         {
             return Result.Failure(OutputContractErrors.ContractCompletionConditionsNotMet);
         }
@@ -145,9 +158,15 @@ public sealed class OutputContract : BaseAuditableEntity
                 return Result.Failure(OutputContractErrors.ContractCompletionConditionsNotMet);
             }
 
-            if (!buyerDeliveries.TryGetValue(item.Id, out var delivered) || delivered < 0)
+            if (!buyerDeliveries.TryGetValue(item.Id, out var delivered) || delivered < 0 ||
+                delivered > 99_999_999_999_999.9999m || decimal.Round(delivered, 4) != delivered)
             {
                 return Result.Failure(OutputContractErrors.ContractCompletionConditionsNotMet);
+            }
+
+            if (delivered > accepted)
+            {
+                return Result.Failure(OutputContractErrors.BuyerDeliveryExceedsAcceptedQuantity);
             }
         }
 
@@ -159,7 +178,9 @@ public sealed class OutputContract : BaseAuditableEntity
 
         Status = OutputContractStatus.Completed;
         HandoverDate = handoverDate;
-        FinalHandoverDocumentRef = string.IsNullOrWhiteSpace(finalHandoverDocumentRef) ? null : finalHandoverDocumentRef.Trim();
+        FinalHandoverDocumentRef = finalHandoverDocumentRef.Trim();
+        PrimaryFinalAttachmentId = primaryFinalAttachmentId;
+        CompletedAt = completedAt;
 
         return Result.Success();
     }

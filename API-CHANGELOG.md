@@ -14,6 +14,13 @@
 
 ## [Chưa phát hành]
 
+### 2026-11-26 — INTEGRATED (Unified Delivery): Sync `origin/develop` (`5fd99b21` — `PR #59/#64/#65/#66/#69`) + `FE-03/FE-04` + `UC-064` + `SkiaSharp 3.119.1`
+
+- ➕ **ADDED / 🔧 CHANGED — Hợp nhất hoàn chỉnh hai nhánh:** Tích hợp đầy đủ `FE-03/FE-04` (8 lát + `UC-064` Finding Photos + `DecoderWorker` `SkiaSharp 3.119.1`) cùng toàn bộ các thay đổi từ `origin/develop` (`5fd99b21`: `PR #59` FE-07, `PR #64` UC-007–009 email verified / SMTP reset link & `ToggleOrchardOwnerStatusRequest.Reason` bắt buộc, `PR #65` + `PR #66` + `PR #69` FE-02 hợp đồng đầu ra, chứng từ bàn giao, phân bổ, cam kết, giao nhận và thông báo).
+- 📦 **Hợp đồng hợp nhất:** **`225` operations**, **`113` request-body operations** (`112` `[FromBody]` + `POST /api/contract-document-uploads` `multipart/form-data`), **`1,094` catalog codes** (`1,083` non-G6/non-staging: `448` Domain, `623` Application, `12` Api; `4` G6; `7` FE-02 staging).
+
+> **`openapi.json` SHA-256:** `693E4ABB678D9B175DD02F1EB783E7FEBDAC9E00EFC547D265D76933211B315E` (3,574,419 byte, UTF-8 no-BOM LF, 225 operations, 113 request-body operations, 1,094 catalog codes) — sinh chính thức qua MSBuild `GenerateOpenApiDocuments` / `CopyOpenApiDocumentToContract` hậu sync `origin/develop`.
+
 ### 2026-11-26 — ADDED (Issue #68 / UC-064): Finding Photos & Cross-Platform `DecoderWorker` Hardening
 
 - ➕ **ADDED** 2 endpoints trên `FindingsController` (`[Authorize(Roles = Roles.OrchardOwner)]`, không dùng `:guid` route constraints; nâng tổng số lên **190 operations** / **95** request-body operations, **1013** mã catalog):
@@ -161,6 +168,236 @@
   - Tổng catalog sau integration: 869 unique codes, 865 non-G6 (Domain 388, Application 467, Api 10) (phần thêm từ UC-049 giữ nguyên 26 mã lỗi: 15 Domain + 11 Application; PR #52 từ `origin/develop` thêm 2 Domain + 1 Application; snapshot ban đầu trước integration là 765 mã non-G6).
 - **Schema dùng chung:** Không có breaking change trên các endpoint hoặc schema hiện có từ UC-049; hợp nhất hoàn chỉnh 143 operations (117 base + 23 develop FE-01 + 3 UC-049, đã gồm cập nhật PR #52), 72 request body operations, 7 DTO schemas của UC-049 và catalog 869 mã trong `x-error-catalog`.
 - **FE:** chạy `npm run api:sync` khi hash khớp; thêm bản dịch 26 mã lỗi mới.
+
+### 2026-11-26 — Công bố Snapshot Hợp đồng API (develop)
+
+- **Publication (develop snapshot):** Hợp nhất các PR #59 (FE07), PR #64 (UC007–009 email verified / reset link qua SMTP) và PR #65 + PR #66 (FE-02 nền hợp đồng đầu ra, nhu cầu, cam kết, phân bổ, giao nhận và tệp đính kèm UC023–032) tại merge commit [`822c472e3895e7c2f6dffcc17188225574044ae4`](https://github.com/hhh10234/hqscare-server/commit/822c472e3895e7c2f6dffcc17188225574044ae4), source commit [`2a4a45db7a8d2af473dbab3039a4008a27dbf9a6`](https://github.com/hhh10234/hqscare-server/commit/2a4a45db7a8d2af473dbab3039a4008a27dbf9a6).
+- **Schema hợp nhất (`src/Api/openapi.json`):** **2697685 raw bytes**, SHA-256 `96644F657BD1E351B36AE7841150840671A01BCF075AB8F1281C3A02F409E78D`; [schema source bất biến](https://github.com/hhh10234/hqscare-server/blob/2a4a45db7a8d2af473dbab3039a4008a27dbf9a6/src/Api/openapi.json), [raw schema source](https://raw.githubusercontent.com/hhh10234/hqscare-server/2a4a45db7a8d2af473dbab3039a4008a27dbf9a6/src/Api/openapi.json).
+- **Các snapshot trung gian (lịch sử merge PR):**
+  - PR #64 (UC007–009): merge commit [`50180a635479e19c06b295c560c060a117106139`](https://github.com/hhh10234/hqscare-server/commit/50180a635479e19c06b295c560c060a117106139), source commit [`07855b5eb72fd987049fe074291a330e9307a7e9`](https://github.com/hhh10234/hqscare-server/commit/07855b5eb72fd987049fe074291a330e9307a7e9) — **2303550 raw bytes**, SHA-256 `665CB20477439982052DCE622A9FBB4F859C7FBDEBE3678D594997F3C4CECB8F`.
+  - PR #59 (FE07): merge commit [`b0cfcd63bb50948801a50a522a914802acb35db3`](https://github.com/hhh10234/hqscare-server/commit/b0cfcd63bb50948801a50a522a914802acb35db3), source commit [`17d2a98dff2dd3d82bf50c1021becc90f77602d4`](https://github.com/hhh10234/hqscare-server/commit/17d2a98dff2dd3d82bf50c1021becc90f77602d4) — **2250142 raw bytes**, SHA-256 `65B22453FC987746172EC6F3D766275E713C1060B3E4579A50DA8C80EB345A12`.
+
+### 2026-11-26 — ADDED: hoàn tất hợp đồng đầu ra (UC-031)
+
+- ➕ **ADDED** `POST /api/output-contracts/{id}/complete` (`OutputContracts_Complete`), chỉ HTX. Body:
+  `rowVersion`, `handoverDate`, `buyerDeliveries[{contractItemId, quantity}]` (đủ mọi mặt hàng), `finalUploadIds[]` (upload `FinalDeliveryReceipt` có `targetContractId` = hợp đồng),
+  `primaryFinalUploadId` (thuộc `finalUploadIds`), `uploadRowVersions{uploadId: rowVersion}`. 200 → `OutputContractDetailDto`.
+  Lỗi: 400 validation (8 mã mới bên dưới, `OutputContract.UploadRowVersions.InvalidValue`), 400 `OutputContract.ContractCompletionConditionsNotMet` (thiếu accepted / còn lô chờ QC / thiếu mặt hàng),
+  `OutputContract.BuyerDeliveryExceedsAcceptedQuantity`, `Attachment.InvalidUploadPurpose`, `Attachment.UploadExpired`; 404 `OutputContract.NotFound`, `Attachment.UploadNotFound`;
+  409 `OutputContract.ContractAlreadyCompleted`, `Common.ConcurrencyConflict`, `Attachment.UploadConflict`. Không chặn `handoverDate` trước ngày ký.
+- ➕ **ADDED** `OutputContractDetailDto` (cả `GET /api/output-contracts/{id}` và response tạo/hoàn tất): `completedAt` (date-time?), `primaryAttachmentId` (uuid?), `finalAttachmentIds` (uuid[]).
+  Hợp đồng Open: null / null / []. `GET` sắp `finalAttachmentIds` theo `uploadedAt` rồi `id`; response hoàn tất giữ thứ tự `finalUploadIds` của request.
+- 🔧 **CHANGED** `AttachmentMetadataDto.isPrimary` (phần 6) nay `true` cho chứng từ bàn giao chính của hợp đồng đã hoàn tất.
+- Mã validation mới: `OutputContract.RowVersion.Required`, `OutputContract.HandoverDate.Required`, `OutputContract.HandoverDate.InFuture`, `OutputContract.BuyerDeliveries.Required`,
+  `OutputContract.BuyerDeliveries.InvalidValue`, `OutputContract.FinalUploadIds.Required`, `OutputContract.FinalUploadIds.InvalidValue`, `OutputContract.PrimaryFinalUploadId.NotInFinalUploads`.
+- Migration mới `AddOutputContractCompletion` (cột `CompletedAt`, `PrimaryFinalAttachmentId` + FK `Attachments`, CHECK hợp đồng Open không có hai cột này). Additive, FE cũ không hỏng.
+
+### 2026-11-26 — ADDED: danh sách và tải tệp đính kèm hợp đồng đầu ra
+
+- ➕ **ADDED** `GET /api/output-contracts/{id}/attachments` (`OutputContracts_GetAttachments`), chỉ HTX: phân trang `pageNumber` (mặc định 1), `pageSize` (mặc định 20, tối đa 100) → `PaginatedListOfAttachmentMetadataDto`.
+  `AttachmentMetadataDto`: `id`, `documentKind` (`Commercial` | `FinalDeliveryReceipt`), `fileName`, `contentType`, `fileSize`, `uploadedAt`, `isPrimary`.
+  Chỉ tệp hợp đồng thương mại và biên bản bàn giao cuối; sắp theo `uploadedAt` rồi `id`. `isPrimary` hiện luôn `false` (phần UC-031 sẽ đặt giá trị thật).
+  Hợp đồng không có → 404 `OutputContract.NotFound`.
+- ➕ **ADDED** `GET /api/output-contracts/{id}/attachments/{attachmentId}/content` (`OutputContracts_GetAttachmentContent`), chỉ HTX: 200 `application/octet-stream`,
+  `Content-Disposition: attachment` (tên tệp gốc, UTF-8), `Content-Length`, `X-Content-Type-Options: nosniff`, `Cache-Control: no-store, private`.
+  Tệp không thuộc hợp đồng hoặc không có → 404 `Attachment.NotFound` (không đọc storage); object trong storage mất → 404 `Attachment.ContentNotFound`; lỗi storage khác → 500 `Common.UnexpectedError`.
+  Không trả URL/SAS/khóa storage.
+- Mã lỗi mới: `Attachment.NotFound`, `Attachment.ContentNotFound` (Domain), `Attachment.Id.Required` (validation). Additive, FE cũ không hỏng.
+
+### 2026-11-26 — ADDED: mặt hàng thông báo nhu cầu có loại quả / giống / đơn vị / hạng
+
+- ➕ **ADDED** `SupplyRequestItemDto` (trong `GET /api/supply-requests`, `GET /api/supply-requests/{id}` cho HTX và chủ vườn, và trong response create/update/publish):
+  `fruitTypeId` (uuid), `fruitTypeName`, `varietyId` (uuid, nullable), `varietyName` (nullable), `unitId` (uuid), `unitName`, `unitCode`, `grade` (nullable).
+  Tên lấy theo **danh mục hiện tại** (đổi tên danh mục thì response đổi theo). Không thêm đơn giá, `requiredQuantity` hay người mua.
+- Additive, FE cũ không hỏng. Nguồn: `.sdd/specs/feat-contract-fulfillment-api/AMENDMENT-v0.4.md` §1 (F1 tên hiện tại, F2 không trả `requiredQuantity`).
+
+### 2026-11-24 — UC023 commercial claim (unpublished candidate)
+
+- Existing POST `/api/output-contracts` accepts approved commercialUploadIds/uploadRowVersions workflow instead of throwing unsupported-claim500. Claim validates actor/scope, Commercial purpose, Staged status, expiry and original rowVersion; creates internal-key Attachment and tracked Claimed transition with audit in the same command UoW SQL save as contract/items/history. No cross-container copy, public Blob URL/SAS or standalone download endpoint. Existing response DTO unchanged.
+- Expected upload failures documented as Attachment.UploadNotFound404, InvalidUploadPurpose/UploadExpired/InvalidFileContent400, UploadConflict409; SQL concurrency409 preserved. No-document creation remains supported. SQL43620Passed, unit43221Passed, Architecture434319Passed; realAzure4392Passed includes HTTPupload/recovery→contractcreate→Attachment/Claimed persistence with BlobETag unchanged. These are partial candidate proofs, not full UC023 acceptance: deterministic claim-cleanup barrier, all required negative/fault cases and final frozen regression remain pending. No FE sync/publication/commit.
+
+### 2026-11-23 — Staged contract document upload (unpublished candidate)
+
+- POST `/api/contract-document-uploads` (`ContractDocumentUploads_Upload`): representative-only bounded multipart `file`, `purpose`, optional `targetContractId`; 201 safe staging receipt and Location. GET `/api/contract-document-uploads/{id}` (`ContractDocumentUploads_GetReceipt`): actor-scoped receipt, foreign/missing404. Receipt includes rowVersion, never storage key/URI/ETag/SAS. Limits/purpose/content validation follow amendment v0.3 §5–6.
+- Route-local MVC form-value binding is disabled so the bounded reader receives the unconsumed request. Evidence369/371 preserve valid multipart400 failure;372 parser HTTP11Passed;373 real JWT HTTP + SQL ledger/audit + owned Azure byte roundtrip Passed. Losing staging CAS does not authorize Blob deletion. Lifecycle reconciliation/cleanup race/fault completeness remains pending; no commercial claim, UC031 completion or publication/FE sync implied.
+- Exact staging catalog delta: six Attachment codes (UploadNotFound404, InvalidUploadPurpose400, UploadExpired400, UploadConflict409, InvalidFileContent400, UnsupportedFileType400), Api Storage.PayloadTooLarge413. Multipart metadata only for exact POST path; JSON endpoints unchanged. Architecture376304Passed after independent exact route/error oracle migration; old failure374/375 retained.
+
+### 2026-11-23 — Real Azure storage adapter foundation (candidate)
+
+- ApprovedInfrastructure SDKsAzure.Storage.Blobs12.30.2/Azure.Identity1.21.0 installed; separatelyapprovedAutoMappersecuritypatch15.1.4 restoredwithoutauditbypass. NewApplicationIContractFileStorage/InfrastructureAzureContractFileStorage, explicitAzureCliorManagedIdentityDIconfig andownedprefixguard, createonlyupload/conditionalETagdelete/privatebackendstream. NoHTTPattachmentroutes/claims/completionimplementedbythisentry.
+- LiveAzure3592Passed inbothapprovedprivateQAcontainers, byteexactupload/read/deleteonlyuniqueownedtestblobs; no existingdata/IAM/resourceschanged. Contentvalidator3655Passed boundedOOXML/signature/filenamefoundation, morelimits/securitytestsneeded. UC023commercialclaim/UC031remainunimplementedpendingstagingCAS/APIintegration, notexternalpermissionblockedforapprovedscope. No FEsync/publication.
+
+### 2026-11-22 — Durable FE02 notification dispatcher (candidate)
+
+- AddedSQLdispatcher andhostedworker forcommittedSupplyRequestPublished/DeliveryRecordedledgerjobs: conditionalclaim, monotonicLeaseGeneration/owner/expiry fencing, bounded100recipientbatches, notification+recipientprogress+jobstatussingleSQLtransaction. Failedprocessing retainsdurableleaseintentforrecovery, noemail/SMS/newchannel. Eventagemetricstructuredlogs added, noSLAacceptanceclaim.
+- AddedsafeUC086OrchardSupplyRequest/DeliveryLottargetDTOandwhitelist entries, currentpermissionchecks, nocommercialfields. SupplypublishHTTP→actualadapterProcess→ownerOpen200/foreign404verified343/346/348. DispatcherSQLfencing/reclaim/retry/twoprocessors andinactive-recipientskip/noaddedusersverified. Backgroundhostedscheduling/precommitfault/restart/multibatch/loadSLAstillpending;UC024PARTIAL.
+- Existingtestfactorydisablesonlynewworkerforisolateddeterministictests; adaptersdrivenexplicitly, notproductionfake. No migration/newpackage/Frontend sync/publication.
+
+### 2026-11-22 — UC030 supplementary request APIs (candidate)
+
+- POST `/api/output-contracts/{id}/items/{itemId}/supplementary-requests` (SupplementaryRequests_Create,201batch+Locationcollection), GET `/api/supplementary-requests` (GetPaged) and `/{id}` (GetById), safe technicalDTO. HTXcreate/scopedownerreads, contractlock, existingD02calculator withper-requestDs/Ps, independentResponseInformation/Notes. Requiredquantityunchanged; audit+ownerNotificationatomic. No Azuredependency/newmigration/FEsync.
+- NewSupplementaryRequest.QuantityExceedsRemaining400 andvalidationField.Required/InvalidValue. HTTP3032Passed;30916PassedinclOpenAPI14, injectedrollbackandconcurrentbatchesone201one400capcheck, no deterministicbarrierclaim. Build3080warnings/errors, Architecture307292Passed, App3101386Passed. Handler/validatorunitandpendingQCSQLvectorcoverageincomplete, UC030PARTIAL.
+- ExistingCommitment/SupplyRequestfixturesnowderivebusinessdatesfromsamecurrentfrozenclock; previousfixedpastclockattempt298causedJWT401 andwasretained. Retest30044Passed, no productionsecurity/deadlinerulechange.
+
+### 2026-11-22 — UC028 Delivery and UC029 QC (candidate)
+
+- Added POST `/api/orchards/{orchardId}/delivery-lots` (DeliveryLots_Create,201+Location), GET `/api/delivery-lots` (DeliveryLots_GetPaged), GET `/api/delivery-lots/{id}` (DeliveryLots_GetById), POST `/api/delivery-lots/{id}/inspect` (DeliveryLots_Inspect,200). Owner create, representative inspect, scoped safe reads for both. TechnicalDTO excludes buyer/price/documents; rowVersion base64. No FEsync/publication.
+- Create trusted seasonal/orchard/harvest/supplementary context, fruit/variety compatibility and cumulative supplementary quota; no ordinary allocation cap or harvest deduction. Contracttransaction parentlock, audit and DeliveryRecorded SQLjob/recipientintent atomic. QC mass/state guards and stale409beforeInspected400, trustedinspector/time, ownerNotification samecommit. Worker delivery/UC086Delivery target not impliedcomplete.
+- NewDomaincodes DeliveryLot.CropSeasonVarietyMismatch400 and DeliveryLot.DeliveredQuantityExceedsSupplementaryQuota400; validation DeliveryLot.Field.Required/InvalidValue. Exact111operation/candidateguards updated; no migration. Builds282+0warnings/errors, validator2849Passed, HTTP29216Passed inclOpenAPI, Architecture291292Passed, App2931386Passed, HTTP295concurrentscope2Passedcompoundscenarios. Negative/fault/barrier/supplementquota coverage and fullregression pending; UC028/029PARTIAL.
+
+### 2026-11-18 — Allocation Apply QA retest and safe target (candidate)
+
+- RestoredapprovedSQL/RedisQA: HTTP2702Passed,27316PassedinclOpenAPI,2752Passed extendedscenario confirmation/stale/tampered/rowVersion/no-op/precommitrollback/concurrentApply one200one409; atomicallocation/audit/Notification persistenceverified. Compoundscenario counts are not exhaustivecases.
+- Added ContractAllocation recordtarget whitelist and typed SafeContractAllocationDetailDto in SafeRecordDetailDto; rechecks currentorchardowner, foreignquerynull, commercialfieldsabsent. ActualUC086notificationopenHTTP stillpending. No frontend sync/publication. Snapshotexpiry/completeness/concurrencyreview/fullregression remain,UC027PARTIAL.
+
+### 2026-11-18 — UC027 allocation apply (local unverified candidate)
+
+- PUT `/api/output-contracts/{id}/allocations` (Allocations_Apply),200AllocationBatchResultDto. Serverprotected snapshot/currentstate+contractrowVersion checkundercontractlock; confirmation409 whenrequired, stale/tampered409SnapshotStale. Patchpreservesomittedpairs; no-op avoidsaudit/notification; changedallocation/history/Notificationrows sameUoW. SafeUC086notificationtarget/expiry/fullsnapshotconcurrencyreview pending.
+- Apply HTTP NOT VERIFIED:266assemblysetupfailedSQLQAconnection, MSSQL$SQLEXPRESS stopped; OSrefusedauthorizedservice-start. NoApplysuccessclaim.267build0warnings/errors,268Architecture292Passed,269Application1377Passed. NewcatalogSnapshotStale/ConfirmationRequired409 andContractAllocation.Apply.InvalidValuefield. No newmigration/FEsync/publication,UC027PARTIAL.
+
+### 2026-11-17 — UC027 allocation preview (candidate)
+
+- POST `/api/output-contracts/{id}/allocations/preview` (Allocations_Preview), representativeonly,200typedAllocationPreviewDto(contractId,rowVersion,snapshotToken,pairs,warnings). Inputpairs patch preservesomittedallocations, activecommitments used forwarnings, zerosallowed. SerializableSQLread transaction, purpose-scopedDataProtectiontokenprotectsserverstatesnapshot/patch, no clienthash trust. HTTP2602Passed pluscalculator2563Passed; Apply notimplemented, expiry/keyrotation/multi-instanceoperationalverificationpending. No allocation/auditwrite frompreview; noFEsync/publication, UC027PARTIAL.
+
+### 2026-11-17 — Completed contract status correction (candidate)
+
+- BREAKING runtime correction per approved FE02SPEC: OutputContract.ContractAlreadyCompleted now ErrorType.Conflict/HTTP409 rather than erroneous400Validation. Errorcode unchanged, metadata regenerated. Reproducer247expected409failedactual400; fixedcatalog248, retest249all38HTTP/OpenAPIpassed, Architecture250292Passed. No businessguard/constraint loosened; no publication/FEsync implied.
+
+### 2026-11-17 — Commitment critical guards (candidate)
+
+- Domain OutputCommitment.QuantityPrecisionInvalid400 rejects decimal(18,4) overflow/scale without mutation; positive guard unchanged. Mutation context pins acquired contract identity and refuses a different post-lock resolved parent with Common.ConcurrencyConflict409. No route/schema migration changes.
+- HTTP24018Passed includes deterministic pre-lock submitbarrier one201/one409 and revise/withdrawprecommitrollback preservingquantity/token/history. Domain2383Passed,validator2378Passed; remaininghandler/aggregate/lifecycleverification not impliedcomplete. Candidate only.
+
+### 2026-11-17 — UC026 HTX commitment reads (candidate)
+
+- GET `/api/output-contracts/{id}/commitments` (ContractCommitments_GetPaged), GET same`/summary` (ContractCommitments_GetSummary), CooperativeRepresentativeonly, owner403. Active-only SQL projections, filtersitem/orchard,paging; per-item/unit required/committed/shortage/surplus/provisional, withdrawnexcluded, nojoinmultiplication. Missingparent/foreignitem404OutputContract.NotFound. No newcatalogcode, no migration, no FEsync/publication.
+- HTTP22614Passed includescurrentcommitmentmutations/ownerreads and HTXpositiveaggregate/role/filter checks; additionalmulti-item/provisional/concurrency/fault/unitcoveragepending, UC025/026PARTIAL.
+
+### 2026-11-17 — UC025 commitment mutations (candidate)
+
+- POST `/api/orchards/{orchardId}/output-commitments` (Commitments_Submit,201batch+Locationcollection), PUT `/api/orchards/{orchardId}/output-commitments/{id}` (Commitments_Revise,200token/detail), POST samepath`/withdraw` (Commitments_Withdraw,200token/deletedAt). Owneronly, JWTownership/Activeorchard/Published/Open/deadline checked under parentcontracttransaction; batchsinglecontract. No FE sync/publication.
+- FilteredactivepairSQLindex maps409OutputCommitment.AlreadyCommitted; withdrawalpreservesID/quantity/history, historicaldetail200/activecollectionexcluded; stale409 beforewithdrawn400. Newvalidationitemsrequired/invalidvalue,rowversionrequired/updateinvalidvalue. ExactcandidateOpenAPI mappingsadded. HTTP21510Passed,21726Passed inclOpenAPI,22113Passed includesrevise/stale/withdraw/history; fault/barrier/handlerunit/HTXsummaryverification stillpending. No migration; UC025/026PARTIAL.
+
+### 2026-11-17 — UC025 owner commitment reads (candidate)
+
+- Added GET `/api/orchards/{orchardId}/output-commitments` (Commitments_GetPaged) and GET `/api/orchards/{orchardId}/output-commitments/{id}` (Commitments_GetById), OrchardOwner only. Actor fromJWT, ownership404; active-only list with optional supplyRequestItemId and standardpaging, historicalwithdrawn detail retains quantity/deletedAt/token. No commercial fields inDTO.
+- Added Domain catalog OutputCommitment.AlreadyWithdrawn400; Domain Withdraw retains quantity/history and prevents revise/reactivation of withdrawn ID (not yet a mutation endpoint). Added validation OutputCommitment.Id.Required and OutputCommitment.SupplyRequestItemId.Required. No schema/migration change; no submit/revise/withdraw API implied. HTTP2056Passed; candidate notpublished/FE synced, UC025PARTIAL.
+
+### 2026-11-17 — UC024 Draft mutations and publish snapshot (candidate)
+
+- Added POST `/api/output-contracts/{id}/supply-requests` (SupplyRequests_Create,201+Location), PUT `/api/supply-requests/{id}` (SupplyRequests_Update,200detail/token), POST `/api/supply-requests/{id}/publish` (SupplyRequests_Publish,200detail/token), representative only. Child parent resolved before transaction without tracking then reloaded under contract lock; Open/token/Draft guards. No frontend sync/publication.
+- User-approved narrow amendment: update item optional id preserves existing identity, omitted rows remain, nullid adds, no deletion. Updates force root rowversion progression even when only items change. Snapshot job and distinct active nondeleted owner recipients of Active orchards persisted in same transaction as publish/history; worker delivery/SLA remains unimplemented/unverified.
+- New validation8 codes in SupplyRequestValidationCodes (code/notes/items/deadline/token), Domain OrchardSupplyRequest.ResponseDeadlineExpired400. HTTP create/publish167 and update170 passed targeted, full mutated-source regression and fault/recipient race coverage still pending; UC024 PARTIAL. SQL eligibility uses mapped string Active, audit uses supported StatusChange action; failed attempts retained.
+
+### 2026-11-17 — UC024 safe supply request reads (local candidate)
+
+- ➕ **ADDED:** `GET /api/supply-requests` (`SupplyRequests_GetPaged`) and `GET /api/supply-requests/{id}` (`SupplyRequests_GetById`), typed safe technical DTO with base64 rowVersion/items and standard items/metadata page. Representative reads Draft/Published; owner reads Published only while currently owning an Active orchard. Missing/ineligible detail404 `OrchardSupplyRequest.NotFound`; anonymous401; role protection enforced. DTO excludes buyer/price/documents structurally.
+- ➕ **ADDED:** validation `OrchardSupplyRequest.Id.Required`, `OrchardSupplyRequest.Status.InvalidValue`; existing paging codes reused. Stable SQL paging/projection. HTTP and exact OpenAPI targeted retest147 passed; Architecture148 passed. No publish/create/update endpoint or recipient worker is implied; UC024 PARTIAL. Candidate only, no frontend sync/publication.
+
+### 2026-11-16 — UC023 create/detail and delivery information (local candidate)
+
+- ➕ **ADDED:** `POST /api/output-contracts` (`OutputContracts_Create`, 201 typed `OutputContractDetailDto` + resolvable Location) and `GET /api/output-contracts/{id}` (`OutputContracts_GetById`, 200 detail). Both require CooperativeRepresentative; owner receives403, anonymous401; missing detail404. No FE sync/publication implied.
+- POST supports the approved no-commercial-document branch. Commercial upload claim/storage is **not implemented**: nonempty upload IDs fail before any business write via sanitized global500; they are never ignored or treated as linked files. UC023 remains PARTIAL until storage and runtime verification complete.
+- Request includes code/buyer/calendar dates/notes/items and commercialUploadIds/uploadRowVersions. Response includes contract/item fields and post-save base64 rowVersion; no actor accepted from request. Reference checks batched; contract/items/ChangeHistory saved atomically through existing UoW; exact SQL unique index maps409 `OutputContract.CodeAlreadyExists`. Existing endpoints unchanged.
+- ➕ **ADDED:** thirteen `OutputContractValidationCodes` field codes, Domain duplicate code above; generated OpenAPI and exact mappings are candidate only. HTTP/SQL creation tests and acceptance status must be read from evidence, not inferred from schema.
+- Delivery foundation: explicit required DeliveryInformation max1000, two Domain errors DeliveryLot.DeliveryInformationRequired/TooLong. New migration20261116154227 backfills legacy marker, removes temporary default and refuses destructive downgrade; standalone seeded SQL test passed. No UC028 API implied.
+
+### 2026-11-16 — FE02 supplementary required information (local candidate)
+
+- ➕ **ADDED — Domain catalog only:** `SupplementaryRequest.ResponseInformationRequired` and `SupplementaryRequest.ResponseInformationTooLong` (400). New Domain factory calls require explicit nonblank response information, at most 500 characters. No UC030 endpoint is exposed by this foundation slice.
+- Persistence mapping requires `ResponseInformation` nvarchar(500), without an insert default. New migration `20261116143512_AddSupplementaryResponseInformation` backfills legacy rows with `N/A - Migrated Baseline`, drops the temporary database default and refuses destructive downgrade. Applied only to the explicitly authorized disposable SQL integration database; seeded upgrade, real-text round-trip, absent-default and missing-column insert rejection passed twice (evidence102/103) after correcting a migration SQL syntax defect (evidence100 preserved). No dev/shared database application, frontend publication or acceptance is implied.
+
+### 2026-11-16 — UC032 owner supply contributions (candidate, chờ review)
+
+- ➕ **ADDED:** `GET /api/orchards/{orchardId}/supply-contributions`, operationId `OrchardSupplyContributions_GetPaged`, chỉ `OrchardOwner`; actor từ JWT, query kiểm `OwnerId` hiện tại. Missing/foreign orchard cùng404 `MemberOrchard.NotFound`; representative không được tự dùng owner endpoint (403).
+- Optional `itemId`, `pageNumber`1, `pageSize`20(max100); trả `PaginatedList<OrchardSupplyContributionDto>` với safe technical IDs/unit/deadline và independent commitment/allocation/delivered/accepted/rejected/pending của đúng orchard, không buyer/price/value/files hoặc item-global remaining. Filter item không tham gia200empty; stable SQL paging theo itemId; summary/HTX endpoints giữ nguyên.
+- Không thêm mã lỗi catalog; reuse orchard/item/paging validation, ProblemDetails cho lỗi. Candidate chưa nghiệm thu toàn FE02, chưa producer mutation/Azure/FE acceptance; cần review/source publication trước FE sync.
+
+### 2026-11-16 — UC032 paginated contract contributions (candidate, chờ review)
+
+- ➕ **ADDED:** `GET /api/output-contracts/{id}/fulfillment`, operationId `Fulfillment_GetContributions`, chỉ `CooperativeRepresentative`; optional `itemId`, `orchardId`, `pageNumber` (default1), `pageSize` (default20,max100). Trả `PaginatedList<ContractFulfillmentContributionDto>` chỉ items/metadata, mỗi cặp contract item/vườn một row, sort hai IDs ổn định; aggregate independent commitment/allocation/delivery/QC qua các supply items, không nhân do joins. Withdrawn-only không còn đóng góp active không sinh row; allocation0 vẫn có row.
+- Không gán item-wide remaining thành nghĩa vụ riêng từng vườn; DTO không có buyer/price/commercial files. Missing contract/foreignitem404 OutputContract.NotFound; filter vườn không tham gia200empty; malformed/empty filters/paging400,401/403 như summary. Không thêm mã lỗi catalog; tái dùng validation codes hiện hữu.
+- **Candidate:** read-only endpoint chưa là nghiệm thu toàn UC032/FE02; owner contribution/mutations/Azure và FE acceptance vẫn riêng. Changelog này không thay source/schema review hoặc deployment.
+
+### 2026-11-16 — UC032 fulfillment summary (candidate, chờ review)
+
+- ➕ **ADDED:** `GET /api/output-contracts/{id}/fulfillment/summary?itemId=...`, operationId `Fulfillment_GetSummary`, chỉ `CooperativeRepresentative`. Trả typed `FulfillmentSummaryDto` (contractId/status/rowVersion/items), số lượng độc lập theo contract item/unit, accepted/rejected chỉ từ Inspected, pending từ Delivered, remaining không âm và overdue theo ngày VN. Không trả một tổng gộp khác đơn vị.
+- ➕ **ADDED — validation:** `OutputContract.Id.Required`, `ContractItem.Id.Required`; missing contract/foreign item trả404 `OutputContract.NotFound`, thiếuJWT401, sairole403, lỗiProblemDetails. GET không thay đổi dữ liệu.
+- **Candidate:** chưa công bố FE/deployment hoặc nghiệm thu toàn UC032; collection đóng góp/owner endpoint và mutation UC023–031 chưa được thêm bởi entry này. FE sync từ OpenAPI sau reviewer chấp nhận đúng source/schema; không tự coi seeded integration là producer E2E.
+
+### 2026-11-15 — FE-02 Domain completion guards (candidate, chưa có API UC031)
+
+- ➕ **ADDED — catalog:** `OutputContract.FinalHandoverDocumentRequired` (400) khi Domain completion thiếu/null/blank chứng từ cuối; `OutputContract.BuyerDeliveryExceedsAcceptedQuantity` (400) khi một item bàn giao cho buyer vượt QC accepted của chính item đó. Guards kiểm hết trước mutation; không bù chéo quantities giữa items.
+- **Chưa công bố endpoint:** đây là delta Domain theo SPEC API amendment v0.3/D08; UC031 request/response, Azure claim và endpoint chưa triển khai. Không suy OpenAPI catalog entry là API đã dùng được hoặc FE đã sync. Không đổi mã/status hiện hữu `OutputContract.ContractAlreadyCompleted` trong bước này.
+
+### 2026-11-26 — BREAKING: UC009 reset-access gửi link một lần qua SMTP, bỏ mật khẩu tạm (PR #64)
+
+- **Publication:** PR #64 đã merge vào `develop` tại merge commit [`50180a635479e19c06b295c560c060a117106139`](https://github.com/hhh10234/hqscare-server/commit/50180a635479e19c06b295c560c060a117106139), source commit [`07855b5eb72fd987049fe074291a330e9307a7e9`](https://github.com/hhh10234/hqscare-server/commit/07855b5eb72fd987049fe074291a330e9307a7e9). Schema intermediate: **2303550 raw bytes**, SHA-256 `665CB20477439982052DCE622A9FBB4F859C7FBDEBE3678D594997F3C4CECB8F`.
+- 💥 **BREAKING** `POST /api/orchard-owners/{id}/reset-access` (`Users_ResetOrchardOwnerAccess`): response **200 body rỗng** (bỏ `ResetOrchardOwnerAccessResponseDto.temporaryPassword`).
+  Request giữ `{ identityVerified=true, reason, rowVersion }`. Hệ thống gửi link một lần tới **email đã xác minh** của chủ vườn; HTX không nhận link, token hay mật khẩu.
+  Gửi thành công: bật `MustChangePassword`, thu hồi phiên cũ, xóa khóa/bộ đếm đăng nhập; mật khẩu hiện tại **không** đổi. Link chỉ dùng được sau khi reset commit.
+  Lỗi mới: 409 **`User.ContactEmailNotVerified`** (email chưa xác minh); **503 `User.AccessResetDeliveryFailed`** (SMTP không nhận — không thu hồi phiên, không đổi cờ, không audit, link bị hủy).
+- ➕ **ADDED** `POST /api/auth/access-reset/confirm` (`Auth_ConfirmAccessReset`), anonymous, rate limit IP policy mới `AccessResetConfirm` (mặc định 10/60 s):
+  body `{ token, newPassword }` (`token` lấy từ link `{Frontend:BaseUrl}/auth/reset-access?token=…`). 200 body rỗng: lưu mật khẩu mới, tắt `MustChangePassword`, thu hồi phiên, xóa khóa.
+  Lỗi: 400 `Auth.AccessResetToken.Required`/`Auth.AccessResetToken.InvalidFormat`, mã policy `User.NewPassword.*`, `User.NewPassword.SameAsCurrent` (link vẫn dùng lại được);
+  400 **`User.InvalidAccessResetToken`** cho mọi link không dùng được (sai/hết hạn 30 phút/đã dùng/bị reset mới thay/mật khẩu đã đổi đường khác/tài khoản Inactive); 409; 429.
+- ➕ **ADDED** mã HTTP **503** trong hợp đồng lỗi (`ErrorType.Unavailable`, ProblemDetails như mọi lỗi).
+- ⚙️ **Cấu hình bắt buộc mới** `Frontend:BaseUrl` (biến môi trường `Frontend__BaseUrl`): URL tuyệt đối, **HTTPS** trừ host loopback; thiếu/sai → app dừng khởi động nêu tên khóa.
+  Dev đặt trong `appsettings.Development.json` hoặc User Secrets, ví dụ `http://localhost:4200`.
+- Tài khoản còn mật khẩu tạm cũ: không phát thêm; đăng nhập vẫn từ chối mật khẩu tạm đã dùng (R4a).
+- FE: trang `/auth/reset-access?token=` gọi endpoint confirm; màn reset của HTX không còn hiển thị mật khẩu.
+- Nguồn: `.sdd/specs/feat-srs-account-onboarding/DELTA-UC007-009-VERIFIED-EMAIL-SMTP.md` §5; R1–R4 (a) duyệt 2026-11-26.
+
+### 2026-11-26 — BREAKING: UC007 HTX không đổi email trực tiếp; đổi email qua xác minh của chủ vườn
+
+- 💥 **BREAKING** `PUT /api/orchard-owners/{id}` (`Users_UpdateOrchardOwner`): bỏ `email` khỏi `UpdateOrchardOwnerRequest` (chỉ còn `fullName`, `phoneNumber`,
+  `rowVersion`). Client cũ vẫn gửi `email` thì **bị bỏ qua** (không lỗi, không áp dụng). Không còn lỗi `User.Email.*` và `User.EmailAlreadyExists` ở endpoint này;
+  audit chỉ còn `FullName`/`PhoneNumber`.
+- ➕ **ADDED** `POST /api/orchard-owners/{id}/email-change` (`Users_RequestOrchardOwnerEmailChange`), role `CooperativeRepresentative`: body `{ email, reason, rowVersion }`
+  (`rowVersion` của chủ vườn). 200 body rỗng; mã 6 số gửi tới **email mới**; email hiện tại vẫn dùng được tới khi chủ vườn xác nhận. Thay mã đổi email đang chờ của
+  chủ vườn. Lỗi: 400 `User.Email.*`, `User.Reason.Required`/`User.Reason.TooLong` (≤500), `User.RowVersion.Required`, `User.Id.Required`; 403 `User.CannotModifyNonOrchardOwner`;
+  404 `User.NotFound`; 409 `Common.ConcurrencyConflict`, `User.AccountInactive` (chủ vườn Inactive), **`User.EmailUnchanged`** (mã mới: email mới trùng email hiện tại),
+  `User.EmailAlreadyExists`, `User.EmailChangeCooldown` (60 s/chủ vườn). SMTP lỗi → 500, mã không dùng được, không audit.
+- 🔧 **CHANGED** chủ vườn xác nhận bằng `POST /api/account/recovery-email/confirm` hiện có `{ email, code, rowVersion }` (`rowVersion` hiện tại từ `/me`). Mã do HTX khởi tạo
+  bind theo tài khoản + email mới (không theo `rowVersion`, vì đăng nhập làm đổi `rowVersion`); mã chủ vườn tự yêu cầu vẫn bind thêm `rowVersion`. Thành công: email đổi,
+  `emailVerified=true`; audit actor = chủ vườn, `newValues` có `InitiatedBy` (ID HTX).
+- 🔧 **CHANGED** mô tả `User.AccountInactive` thành chung "tài khoản phải Active cho thao tác này" (áp dụng unlock và email-change; mã và HTTP không đổi).
+- FE: form sửa chủ vườn phải bỏ ô email và thêm thao tác "Đổi email" (lý do bắt buộc) gọi endpoint mới; màn hồ sơ chủ vườn dùng luồng xác nhận recovery-email hiện có.
+- Nguồn: `.sdd/specs/feat-srs-account-onboarding/DELTA-UC007-009-VERIFIED-EMAIL-SMTP.md` §3.
+
+### 2026-11-25 — ADDED: trạng thái email đã xác minh
+
+- ➕ **ADDED** `POST /api/account/email-verification/request` (`Account_RequestEmailVerification`): body `{ rowVersion }`. Gửi mã 6 số tới **email hiện tại**
+  của tài khoản (client không chọn email). 200 body rỗng. Lỗi: 400 `User.RowVersion.Required`; 404 `User.NotFound`; 409 `Common.ConcurrencyConflict`,
+  `User.EmailAlreadyVerified`, `User.EmailVerificationCooldown` (60 s/tài khoản); 429 (chung policy `RecoveryEmailRequest` theo IP). SMTP lỗi → 500, mã không dùng được.
+- ➕ **ADDED** `POST /api/account/email-verification/confirm` (`Account_ConfirmEmailVerification`): body `{ code, rowVersion }` (`code` 6 chữ số). 200 body rỗng,
+  `rowVersion` đổi (đọc lại `/me`). Lỗi: 400 `User.Code.Required`/`User.Code.InvalidFormat`/`User.RowVersion.Required`, `User.InvalidEmailVerificationCode`
+  (sai/hết hạn 10 phút/quá 5 lần/sai binding tài khoản-email-version); 404; 409 `Common.ConcurrencyConflict`, `User.EmailAlreadyVerified`; 429 (policy `RecoveryEmailConfirm`).
+  Cả hai endpoint bị chặn 403 khi tài khoản đang phải đổi mật khẩu. Mã xác minh tách biệt với mã đổi email UC-005.
+- ➕ **ADDED** trường `emailVerified` (boolean, bắt buộc) trong `UserProfileDto` (`GET /api/account/me`) và `OrchardOwnerDto` (`GET /api/orchard-owners`, `GET /api/orchard-owners/{id}`).
+  Dữ liệu cũ = `false`. Email đổi bằng bất kỳ đường nào → `false`; UC-005 đổi email bằng mã → `true`. Không trả thời điểm xác minh.
+- 🔧 **CHANGED** `POST /api/account/recovery-email/confirm`: thành công nay đánh dấu email mới đã xác minh; audit `changedFields` = `Email,EmailVerifiedAt`.
+- 🔧 **CHANGED** `PUT /api/orchard-owners/{id}`: đổi email xóa trạng thái xác minh (endpoint sẽ bỏ trường `email` ở thay đổi UC-007 sau).
+- DB: migration `AddUserEmailVerifiedAt` thêm cột `Users.EmailVerifiedAt` (datetimeoffset, null), không cập nhật dữ liệu.
+- Nguồn: `.sdd/specs/feat-srs-account-onboarding/DELTA-UC007-009-VERIFIED-EMAIL-SMTP.md` §2.
+
+### 2026-11-25 — BREAKING: UC008 bắt buộc lý do cả khi kích hoạt lại
+
+- 💥 **BREAKING** `PUT /api/orchard-owners/{id}/status` (`Users_ToggleOrchardOwnerStatus`): `reason` nay **bắt buộc cho cả `isActive=true` và `isActive=false`**
+  (thay quy tắc ngày 2026-11-09 chỉ bắt buộc khi vô hiệu hóa). Vắng/null/rỗng/chỉ khoảng trắng → 400 `Common.ValidationFailed`, mục `validationErrors`
+  `reason` = `User.Reason.Required`; > 500 ký tự → `User.Reason.TooLong`. Không đổi trạng thái, không audit, không bump `rowVersion`.
+- Schema `ToggleOrchardOwnerStatusRequest`: `reason` thuộc `required`, kiểu `string` (không còn nullable), `minLength 1`, `maxLength 500`.
+- Các quy tắc khác giữ nguyên (stale 409 trước no-op, `User.StatusAlreadySet`, 403 non-owner, vô hiệu hóa thu hồi phiên).
+- FE: dialog kích hoạt phải bắt buộc nhập lý do và luôn gửi `reason` (đúng FE SPEC `feat-orchard-owners-fe` FE-OWNER-005).
+- Nguồn: `.sdd/specs/feat-srs-account-onboarding/DELTA-UC007-009-VERIFIED-EMAIL-SMTP.md` §4.
+
+### 2026-11-25 — FE07: sửa yield-by-grade và bổ sung dữ liệu drilldown (PR #59)
+
+- 💥 **BREAKING** Response so sánh mùa vụ bỏ `yieldMetrics.totalGradeAKg`, `totalGradeBKg`, `totalGradeCKg`, `totalRejectedKg`: tên grade do chủ vườn cấu hình, không phải category A/B/C hoặc kết quả QC. FE dùng `gradeDistributions` theo `gradeId`/`gradeName`, `totalKg` và `percentage`; `totalActualYieldKg` vẫn bao gồm toàn bộ harvest, không trừ QC rejected.
+- 💥 **BREAKING** Task detail bổ sung `workInstructions`, `targetScope`, các target ID, `targetPlantsCount`, `targetPlantIds`, `materials` và `detailCollectionLimit`. Materials gồm planned/reserved/actual và returned/damaged/lost; actual nullable không được hiển thị thành zero đã xác nhận. Hai collection giới hạn 100, tổng số giữ ở `targetPlantsCount`/`materialsCount`; không suy collection đã đầy đủ nếu count lớn hơn số phần tử. Ownership và HTX không được đọc private task giữ nguyên.
+- 💥 **BREAKING** Overview HTX `outputContracts.items` thêm `deliveryDeadline` từ ngày hết hạn hợp đồng; `contractDate` vẫn là ngày ký và accepted fulfillment giữ nguồn QC.
+- **Publication:** PR #59 đã merge vào `develop` tại merge commit [`b0cfcd63bb50948801a50a522a914802acb35db3`](https://github.com/hhh10234/hqscare-server/commit/b0cfcd63bb50948801a50a522a914802acb35db3), source commit [`17d2a98dff2dd3d82bf50c1021becc90f77602d4`](https://github.com/hhh10234/hqscare-server/commit/17d2a98dff2dd3d82bf50c1021becc90f77602d4). Bổ sung metadata ngày 2026-11-26, không đổi schema; lấy `src/Api/openapi.json` và changelog tại cùng publication ref bất biến do Navigator bàn giao. Đây là công bố contract, **không** xác nhận deployment/runtime hoặc FE E2E.
+- **Schema snapshot (`src/Api/openapi.json`):** **2250142 raw bytes**, SHA-256 `65B22453FC987746172EC6F3D766275E713C1060B3E4579A50DA8C80EB345A12`; [schema source bất biến](https://github.com/hhh10234/hqscare-server/blob/17d2a98dff2dd3d82bf50c1021becc90f77602d4/src/Api/openapi.json), [raw schema source](https://raw.githubusercontent.com/hhh10234/hqscare-server/17d2a98dff2dd3d82bf50c1021becc90f77602d4/src/Api/openapi.json).
 
 ### 2026-11-24 — BREAKING: tạo tài khoản chủ trước, tạo vườn chọn chủ có sẵn
 

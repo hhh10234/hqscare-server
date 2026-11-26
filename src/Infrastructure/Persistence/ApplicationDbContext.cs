@@ -1,4 +1,5 @@
 using HQSCare.Domain.Entities;
+using HQSCare.Infrastructure.Persistence.Models;
 using Microsoft.EntityFrameworkCore;
 
 namespace HQSCare.Infrastructure.Persistence;
@@ -164,6 +165,12 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
 
     public DbSet<WorkerPhotoBinding> WorkerPhotoBindings =>
         Set<WorkerPhotoBinding>();
+
+    internal DbSet<StagedUpload> StagedUploads => Set<StagedUpload>();
+
+    internal DbSet<Fe02NotificationJob> Fe02NotificationJobs => Set<Fe02NotificationJob>();
+
+    internal DbSet<Fe02NotificationRecipient> Fe02NotificationRecipients => Set<Fe02NotificationRecipient>();
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {

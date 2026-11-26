@@ -8,5 +8,7 @@ public enum ErrorType
     Conflict,
     Forbidden,
     Failure,
-    Unauthorized
+    Unauthorized,
+    // A required downstream channel (e.g. SMTP) was unavailable; maps to 503 (DELTA-UC007-009 §5).
+    Unavailable
 }

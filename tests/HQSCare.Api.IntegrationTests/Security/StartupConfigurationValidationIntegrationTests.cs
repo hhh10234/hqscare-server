@@ -23,6 +23,10 @@ public class StartupConfigurationValidationIntegrationTests
     [TestCase("Security:Lockout:LockoutMinutes", "-1")]
     [TestCase("RequestLogging:SlowRequestThresholdMilliseconds", "0")]
     [TestCase("RequestLogging:SlowRequestThresholdMilliseconds", "-100")]
+    [TestCase("Frontend:BaseUrl", "")]
+    [TestCase("Frontend:BaseUrl", "not-a-url")]
+    [TestCase("Frontend:BaseUrl", "http://app.example.com")]
+    [TestCase("Frontend:BaseUrl", "ftp://localhost")]
     public void Startup_WhenConfigurationIsInvalid_StopsStartupAndMessageExplicitlyNamesKey(string configKey, string invalidValue)
     {
         // Arrange

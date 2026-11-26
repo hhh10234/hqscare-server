@@ -79,24 +79,15 @@ internal sealed class CropSeasonComparisonQueries(ApplicationDbContext context) 
                 })
                 .ToList();
 
-            var gradeDistributions = gradeGroups.Select(g => new CropSeasonGradeDistributionDto(
+            var gradeDistributions = gradeGroups.OrderBy(g => g.HarvestGradeId).Select(g => new CropSeasonGradeDistributionDto(
                 g.HarvestGradeId,
                 g.GradeName,
                 g.TotalKg,
                 totalActualYield > 0 ? Math.Round((g.TotalKg / totalActualYield) * 100m, 2) : 0m))
                 .ToList();
 
-            decimal gradeAKg = gradeGroups.Where(g => g.GradeName.Contains('A', StringComparison.OrdinalIgnoreCase)).Sum(g => g.TotalKg);
-            decimal gradeBKg = gradeGroups.Where(g => g.GradeName.Contains('B', StringComparison.OrdinalIgnoreCase)).Sum(g => g.TotalKg);
-            decimal gradeCKg = gradeGroups.Where(g => g.GradeName.Contains('C', StringComparison.OrdinalIgnoreCase)).Sum(g => g.TotalKg);
-            decimal rejectedKg = gradeGroups.Where(g => g.GradeName.Contains("Reject", StringComparison.OrdinalIgnoreCase)).Sum(g => g.TotalKg);
-
             var yieldMetrics = new CropSeasonYieldComparisonDto(
                 totalActualYield,
-                gradeAKg,
-                gradeBKg,
-                gradeCKg,
-                rejectedKg,
                 gradeDistributions);
 
             // 2. Financial Metrics

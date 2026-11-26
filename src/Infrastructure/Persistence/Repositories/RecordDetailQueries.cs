@@ -37,25 +37,37 @@ internal sealed class RecordDetailQueries(ApplicationDbContext context) : IRecor
             return null;
         }
 
+        const int detailCollectionLimit = 100;
         var task = await context.CareTasks.AsNoTracking()
-            .Include(x => x.MemberOrchard)
-            .FirstOrDefaultAsync(x => x.Id == recordId, ct);
+            .Where(x => x.Id == recordId && x.MemberOrchard!.OwnerId == userId)
+            .Select(x => new
+            {
+                x.Id,
+                x.TaskType,
+                x.ExecutionDate,
+                x.Status,
+                x.TotalLaborCost,
+                x.WorkInstructions,
+                x.TargetScope,
+                x.TargetZoneId,
+                x.TargetRowId,
+                x.TargetPlantId,
+                MaterialsCount = x.Resources.Count,
+                TargetPlantsCount = x.TargetPlants.Count,
+                TargetPlantIds = x.TargetPlants.OrderBy(p => p.PlantId)
+                    .Take(detailCollectionLimit).Select(p => p.PlantId).ToList(),
+                Materials = x.Resources.OrderBy(r => r.Id).Take(detailCollectionLimit)
+                    .Select(r => new SafeTaskResourceDetailDto(
+                        r.Id, r.InventoryItemId, r.InventoryItem!.ItemName,
+                        r.PlannedQuantity, r.ReservedQuantity, r.ActualQuantityUsed,
+                        r.ReturnedQuantity, r.DamagedQuantity, r.LostQuantity)).ToList()
+            })
+            .FirstOrDefaultAsync(ct);
 
         if (task is null)
         {
             return null;
         }
-
-        var isOwner = task.MemberOrchard?.OwnerId == userId
-            || await context.MemberOrchards.AsNoTracking().AnyAsync(o => o.Id == task.MemberOrchardId && o.OwnerId == userId, ct);
-
-        if (!isOwner)
-        {
-            return null;
-        }
-
-        var materialsCount = await context.TaskResources.AsNoTracking()
-            .CountAsync(tr => tr.CareTaskId == recordId, ct);
 
         var taskName = task.TaskType.ToString();
         return new SafeRecordDetailDto(
@@ -70,7 +82,16 @@ internal sealed class RecordDetailQueries(ApplicationDbContext context) : IRecor
                 task.Status.ToString(),
                 null,
                 task.TotalLaborCost,
-                materialsCount));
+                task.MaterialsCount,
+                task.WorkInstructions,
+                task.TargetScope.ToString(),
+                task.TargetZoneId,
+                task.TargetRowId,
+                task.TargetPlantId,
+                task.TargetPlantsCount,
+                task.TargetPlantIds,
+                task.Materials,
+                detailCollectionLimit));
     }
 
     private async Task<SafeRecordDetailDto?> GetCropSeasonDetailAsync(

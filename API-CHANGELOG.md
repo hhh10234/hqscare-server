@@ -74,6 +74,13 @@
 - FE: dialog kích hoạt phải bắt buộc nhập lý do và luôn gửi `reason` (đúng FE SPEC `feat-orchard-owners-fe` FE-OWNER-005).
 - Nguồn: `.sdd/specs/feat-srs-account-onboarding/DELTA-UC007-009-VERIFIED-EMAIL-SMTP.md` §4.
 
+### 2026-11-25 — FE07: sửa yield-by-grade và bổ sung dữ liệu drilldown
+
+- 💥 **BREAKING** Response so sánh mùa vụ bỏ `yieldMetrics.totalGradeAKg`, `totalGradeBKg`, `totalGradeCKg`, `totalRejectedKg`: tên grade do chủ vườn cấu hình, không phải category A/B/C hoặc kết quả QC. FE dùng `gradeDistributions` theo `gradeId`/`gradeName`, `totalKg` và `percentage`; `totalActualYieldKg` vẫn bao gồm toàn bộ harvest, không trừ QC rejected.
+- 💥 **BREAKING** Task detail bổ sung `workInstructions`, `targetScope`, các target ID, `targetPlantsCount`, `targetPlantIds`, `materials` và `detailCollectionLimit`. Materials gồm planned/reserved/actual và returned/damaged/lost; actual nullable không được hiển thị thành zero đã xác nhận. Hai collection giới hạn 100, tổng số giữ ở `targetPlantsCount`/`materialsCount`; không suy collection đã đầy đủ nếu count lớn hơn số phần tử. Ownership và HTX không được đọc private task giữ nguyên.
+- 💥 **BREAKING** Overview HTX `outputContracts.items` thêm `deliveryDeadline` từ ngày hết hạn hợp đồng; `contractDate` vẫn là ngày ký và accepted fulfillment giữ nguồn QC.
+- Source đang sửa local, chưa phát hành/deploy. FE chỉ sync client từ OpenAPI được regenerate và kiểm chứng ở revision bàn giao; không nhận entry này là bằng chứng runtime đã đạt.
+
 
 ### 2026-11-24 — BREAKING: tạo tài khoản chủ trước, tạo vườn chọn chủ có sẵn
 

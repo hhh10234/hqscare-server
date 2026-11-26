@@ -46,6 +46,7 @@ public sealed record CooperativeContractSummaryDto(
     string BuyerName,
     string Status,
     DateOnly ContractDate,
+    DateOnly DeliveryDeadline,
     decimal TotalContractedQuantity,
     decimal TotalAcceptedQuantity);
 

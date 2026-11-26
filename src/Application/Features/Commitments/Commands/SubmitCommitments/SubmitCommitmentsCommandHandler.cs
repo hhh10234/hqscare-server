@@ -1,0 +1,65 @@
+using System.Text.Json;
+using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Common.Time;
+using HQSCare.Application.Features.Commitments.DTOs;
+using HQSCare.Domain.Common;
+using HQSCare.Domain.Entities;
+using HQSCare.Domain.Enums;
+using HQSCare.Domain.Errors;
+using HQSCare.Domain.Repositories;
+using MediatR;
+
+namespace HQSCare.Application.Features.Commitments.Commands.SubmitCommitments;
+
+internal sealed class SubmitCommitmentsCommandHandler(ICommitmentMutationContext context, IOutputCommitmentRepository commitments,
+    IOutputContractRepository contracts, IChangeHistoryRepository histories, ICurrentUser actor, IClientIpProvider ip, TimeProvider clock)
+    : IRequestHandler<SubmitCommitmentsCommand, Result<CommitmentBatchResultDto>>
+{
+    public async Task<Result<CommitmentBatchResultDto>> Handle(SubmitCommitmentsCommand command, CancellationToken ct)
+    {
+        // Reauthorize/reload after the parent contract lock; the pre-lock lookup is not trusted state.
+        var parent = await context.ResolveContractAsync(command.OrchardId, ((HQSCare.Application.Common.Messaging.ICommitmentMutationCommand)command).SupplyRequestItemIds, actor.Id, ct);
+        if (parent.IsFailure)
+        {
+            return Result.Failure<CommitmentBatchResultDto>(parent.Error);
+        }
+        if (context.LockedContractId != parent.Value)
+        {
+            return Result.Failure<CommitmentBatchResultDto>(CommonErrors.ConcurrencyConflict);
+        }
+        var contract = await contracts.GetByIdAsync(parent.Value, ct);
+        if (contract is null)
+        {
+            return Result.Failure<CommitmentBatchResultDto>(OutputContractErrors.NotFound(parent.Value));
+        }
+        if (contract.Status != OutputContractStatus.Open)
+        {
+            return Result.Failure<CommitmentBatchResultDto>(OutputContractErrors.ContractAlreadyCompleted);
+        }
+        var items = await context.LoadItemsAsync(((HQSCare.Application.Common.Messaging.ICommitmentMutationCommand)command).SupplyRequestItemIds, ct);
+        var today = clock.GetVietnamToday();
+        var now = clock.GetUtcNow();
+        var added = new List<OutputCommitment>();
+        foreach (var input in command.Items)
+        {
+            var item = items.SingleOrDefault(i => i.Id == input.SupplyRequestItemId && i.OrchardSupplyRequest!.OutputContractId == parent.Value &&
+                i.OrchardSupplyRequest.Status == SupplyRequestStatus.Published);
+            if (item is null)
+            {
+                return Result.Failure<CommitmentBatchResultDto>(OutputCommitmentErrors.NotFound(Guid.Empty));
+            }
+            var created = OutputCommitment.Create(command.OrchardId, item.Id, input.Quantity!.Value, today, now, item.ResponseDeadline, input.Notes);
+            if (created.IsFailure)
+            {
+                return Result.Failure<CommitmentBatchResultDto>(created.Error);
+            }
+            added.Add(created.Value);
+        }
+        await commitments.AddRangeAsync(added, ct);
+        await histories.AddRangeAsync(added.Select(commitment => ChangeHistory.Create("OutputCommitment", commitment.Id, "Create", "MemberOrchardId,SupplyRequestItemId,CommittedQuantity,Notes",
+            null, JsonSerializer.Serialize(new { commitment.MemberOrchardId, commitment.SupplyRequestItemId, commitment.CommittedQuantity, commitment.Notes }),
+            null, actor.Id, ActorType.User, now, clientIp: ip.ClientIp)), ct);
+        return Result.Success(new CommitmentBatchResultDto(added.Select(c => new CommitmentMutationDto(c.Id, c.SupplyRequestItemId,
+            c.CommittedQuantity, c.DeletedAt, () => c.RowVersion)).ToArray()));
+    }
+}

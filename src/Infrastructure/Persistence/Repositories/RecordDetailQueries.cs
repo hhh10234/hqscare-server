@@ -16,6 +16,9 @@ internal sealed class RecordDetailQueries(ApplicationDbContext context) : IRecor
     {
         return recordType switch
         {
+            RecordTypeWhitelist.OrchardSupplyRequest => await GetSupplyRequestTargetAsync(recordId, userId, isCooperativeRepresentative, ct),
+            RecordTypeWhitelist.DeliveryLot => await GetDeliveryLotTargetAsync(recordId, userId, isCooperativeRepresentative, ct),
+            RecordTypeWhitelist.ContractAllocation => await GetAllocationDetailAsync(recordId, userId, ct),
             RecordTypeWhitelist.CareTask => await GetCareTaskDetailAsync(recordId, userId, isCooperativeRepresentative, ct),
             RecordTypeWhitelist.CropSeason => await GetCropSeasonDetailAsync(recordId, userId, isCooperativeRepresentative, ct),
             RecordTypeWhitelist.Finding => await GetFindingDetailAsync(recordId, userId, isCooperativeRepresentative, ct),
@@ -387,6 +390,27 @@ internal sealed class RecordDetailQueries(ApplicationDbContext context) : IRecor
                 totalQty,
                 acceptedQty));
     }
+
+    private Task<SafeRecordDetailDto?> GetSupplyRequestTargetAsync(Guid id, Guid actorId, bool isHtx, CancellationToken ct) =>
+        context.OrchardSupplyRequests.AsNoTracking().Where(r => r.Id == id && (isHtx ||
+            r.Status == HQSCare.Domain.Enums.SupplyRequestStatus.Published && context.MemberOrchards.Any(o => o.OwnerId == actorId && o.Status == HQSCare.Domain.Enums.OrchardStatus.Active)))
+            .Select(r => new SafeRecordDetailDto(RecordTypeWhitelist.OrchardSupplyRequest, r.Id, r.RequestCode, r.Status.ToString(),
+                null, null, null, null, null, null, null, null, null, null,
+                new SafeSupplyRequestDetailDto(r.Id, r.RequestCode, r.Status.ToString(), r.PublishedDate), null)).SingleOrDefaultAsync(ct);
+
+    private Task<SafeRecordDetailDto?> GetDeliveryLotTargetAsync(Guid id, Guid actorId, bool isHtx, CancellationToken ct) =>
+        context.DeliveryLots.AsNoTracking().Where(l => l.Id == id && (isHtx || l.MemberOrchard!.OwnerId == actorId))
+            .Select(l => new SafeRecordDetailDto(RecordTypeWhitelist.DeliveryLot, l.Id, l.LotCode, l.Status.ToString(),
+                null, null, null, null, null, null, null, null, null, null, null,
+                new SafeDeliveryLotDetailDto(l.Id, l.MemberOrchardId, l.SupplyRequestItemId, l.LotCode,
+                    l.DeliveredQuantity, l.AcceptedQuantity, l.RejectedQuantity, l.Status.ToString()))).SingleOrDefaultAsync(ct);
+
+    private Task<SafeRecordDetailDto?> GetAllocationDetailAsync(Guid id, Guid actorId, CancellationToken ct) =>
+        context.ContractAllocations.AsNoTracking().Where(a => a.Id == id && a.MemberOrchard!.OwnerId == actorId)
+            .Select(a => new SafeRecordDetailDto(RecordTypeWhitelist.ContractAllocation, a.Id, "Supply Allocation", "Allocated",
+                null, null, null, null, null, null, null, null, null,
+                new SafeContractAllocationDetailDto(a.Id, a.MemberOrchardId, a.SupplyRequestItemId, a.AllocatedQuantity, a.AllocationDate)))
+            .SingleOrDefaultAsync(ct);
 
     private async Task<SafeRecordDetailDto?> GetSupplementaryRequestDetailAsync(
         Guid recordId, Guid userId, bool isHtx, CancellationToken ct)

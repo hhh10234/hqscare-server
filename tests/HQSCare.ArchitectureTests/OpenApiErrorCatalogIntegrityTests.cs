@@ -34,10 +34,10 @@ public class OpenApiErrorCatalogIntegrityTests
         {
             // Union of develop (840 codes incl. G6), FE-02 (+54 non-staging, +7 reviewed staging codes) and UC007-009 (+12 codes).
             // G6 and staging identities are pinned by their own exact-set tests below; shared codes count once.
-            Assert.That(fullCatalog, Has.Count.EqualTo(913), "Error catalog must contain exactly 913 unique codes.");
-            Assert.That(catalog, Has.Count.EqualTo(902), "Non-G6, non-staging error catalog must contain exactly 902 unique codes.");
-            Assert.That(domainCount, Is.EqualTo(396), "Non-G6, non-staging Domain layer must declare exactly 396 error codes.");
-            Assert.That(appCount, Is.EqualTo(496), "Application layer must declare exactly 496 validation codes.");
+            Assert.That(fullCatalog, Has.Count.EqualTo(924), "Error catalog must contain exactly 924 unique codes.");
+            Assert.That(catalog, Has.Count.EqualTo(913), "Non-G6, non-staging error catalog must contain exactly 913 unique codes.");
+            Assert.That(domainCount, Is.EqualTo(398), "Non-G6, non-staging Domain layer must declare exactly 398 error codes.");
+            Assert.That(appCount, Is.EqualTo(505), "Application layer must declare exactly 505 validation codes.");
             Assert.That(apiCount, Is.EqualTo(10), "Api layer must declare exactly 10 error codes.");
         });
     }
@@ -167,7 +167,7 @@ public class OpenApiErrorCatalogIntegrityTests
     public void ErrorCatalog_FulfillmentValidation_MatchesExactApprovedCodes()
     {
         var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
-        string[] codes = ["OutputContract.Id.Required", "ContractItem.Id.Required"];
+        string[] codes = ["OutputContract.Id.Required", "ContractItem.Id.Required", "Attachment.Id.Required"];
         var actualCodes = typeof(FulfillmentValidationCodes).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
             .Where(field => field.IsLiteral).Select(field => field.GetRawConstantValue() as string);
         Assert.That(actualCodes, Is.EquivalentTo(codes));

@@ -7090,6 +7090,136 @@
         ]
       }
     },
+    "/api/crop-seasons/{cropSeasonId}/results": {
+      "get": {
+        "tags": [
+          "CropSeasonResults"
+        ],
+        "operationId": "CropSeasonResults_Get",
+        "parameters": [
+          {
+            "name": "cropSeasonId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CropSeasonProductionResultsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `CropSeason.Id.Required` (location: `validationErrorItem`): Crop season identifier is required. Conditions: Crop season identifier is missing, null, or empty GUID.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "CropSeason.Id.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Crop season identifier is missing, null, or empty GUID."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `CropSeason.NotFound` (location: `errorCode`): The crop season was not found. Conditions: The crop season was not found or does not belong to the authenticated owner.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "CropSeason.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The crop season was not found or does not belong to the authenticated owner."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/crop-seasons": {
       "post": {
         "tags": [
@@ -44646,6 +44776,72 @@
           }
         }
       },
+      "CropSeasonFinancialResultsDto": {
+        "required": [
+          "recordedRevenue",
+          "revenueTransactionCount",
+          "verifiedConsumableCost",
+          "hasUnknownConsumableCost",
+          "recordedLaborCost",
+          "unrecordedLaborTaskCount",
+          "hasUnrecordedLaborCost",
+          "directExpenses",
+          "hasInconsistentCostAttribution",
+          "estimatedOperationalCost",
+          "estimatedMargin"
+        ],
+        "type": "object",
+        "properties": {
+          "recordedRevenue": {
+            "type": "number",
+            "format": "double"
+          },
+          "revenueTransactionCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "verifiedConsumableCost": {
+            "type": "number",
+            "format": "double"
+          },
+          "hasUnknownConsumableCost": {
+            "type": "boolean"
+          },
+          "recordedLaborCost": {
+            "type": "number",
+            "format": "double"
+          },
+          "unrecordedLaborTaskCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hasUnrecordedLaborCost": {
+            "type": "boolean"
+          },
+          "directExpenses": {
+            "type": "number",
+            "format": "double"
+          },
+          "hasInconsistentCostAttribution": {
+            "type": "boolean"
+          },
+          "estimatedOperationalCost": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "estimatedMargin": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        },
+        "description": "EstimatedMargin = RecordedRevenue − EstimatedOperationalCost; an operational estimate, not accounting profit; both null while some cost is unknown."
+      },
       "CropSeasonGradeDistributionDto": {
         "required": [
           "gradeId",
@@ -44671,6 +44867,118 @@
             "format": "double"
           }
         }
+      },
+      "CropSeasonGradeYieldDto": {
+        "required": [
+          "harvestGradeId",
+          "gradeName",
+          "gradeOrder",
+          "gradeStatus",
+          "quantityKg",
+          "percentageOfTotalYield"
+        ],
+        "type": "object",
+        "properties": {
+          "harvestGradeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "gradeName": {
+            "type": "string"
+          },
+          "gradeOrder": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "gradeStatus": {
+            "$ref": "#/components/schemas/HarvestGradeStatus"
+          },
+          "quantityKg": {
+            "type": "number",
+            "format": "double"
+          },
+          "percentageOfTotalYield": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "CropSeasonProductionResultsDto": {
+        "required": [
+          "cropSeasonId",
+          "seasonName",
+          "zoneId",
+          "zoneName",
+          "varietyId",
+          "varietyName",
+          "status",
+          "startDate",
+          "endDate",
+          "asOfDate",
+          "isProvisional",
+          "hasHarvest",
+          "yield",
+          "financials",
+          "toolPurchaseSpending"
+        ],
+        "type": "object",
+        "properties": {
+          "cropSeasonId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "seasonName": {
+            "type": "string"
+          },
+          "zoneId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "zoneName": {
+            "type": "string"
+          },
+          "varietyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "varietyName": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CropSeasonStatus"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "endDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "asOfDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "isProvisional": {
+            "type": "boolean"
+          },
+          "hasHarvest": {
+            "type": "boolean"
+          },
+          "yield": {
+            "$ref": "#/components/schemas/CropSeasonYieldResultsDto"
+          },
+          "financials": {
+            "$ref": "#/components/schemas/CropSeasonFinancialResultsDto"
+          },
+          "toolPurchaseSpending": {
+            "$ref": "#/components/schemas/ToolPurchaseSpendingDto"
+          }
+        },
+        "description": "Internal production results of one crop season; private to the orchard owner, provisional until the season is closed."
       },
       "CropSeasonStageDto": {
         "type": "object",
@@ -44711,8 +45019,7 @@
       "CropSeasonStatus": {
         "enum": [
           "Active",
-          "Closed",
-          null
+          "Closed"
         ]
       },
       "CropSeasonSummaryDto": {
@@ -44778,6 +45085,45 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/CropSeasonGradeDistributionDto"
+            }
+          }
+        }
+      },
+      "CropSeasonYieldResultsDto": {
+        "required": [
+          "harvestRecordCount",
+          "totalYieldKg",
+          "gradedQuantityKg",
+          "estimatedDiscardedQuantityKg",
+          "ungradedQuantityKg",
+          "grades"
+        ],
+        "type": "object",
+        "properties": {
+          "harvestRecordCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalYieldKg": {
+            "type": "number",
+            "format": "double"
+          },
+          "gradedQuantityKg": {
+            "type": "number",
+            "format": "double"
+          },
+          "estimatedDiscardedQuantityKg": {
+            "type": "number",
+            "format": "double"
+          },
+          "ungradedQuantityKg": {
+            "type": "number",
+            "format": "double"
+          },
+          "grades": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CropSeasonGradeYieldDto"
             }
           }
         }
@@ -52321,6 +52667,41 @@
           }
         }
       },
+      "ToolPurchaseSpendingDto": {
+        "required": [
+          "periodFrom",
+          "periodTo",
+          "purchaseCount",
+          "amount",
+          "hasUnknownAmount"
+        ],
+        "type": "object",
+        "properties": {
+          "periodFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "periodTo": {
+            "type": "string",
+            "format": "date"
+          },
+          "purchaseCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "amount": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "hasUnknownAmount": {
+            "type": "boolean"
+          }
+        },
+        "description": "Orchard tool purchases in the period, shown separately and never added to the operational cost."
+      },
       "ToolStatus": {
         "enum": [
           "Available",
@@ -53480,6 +53861,9 @@
     },
     {
       "name": "ContractDocumentUploads"
+    },
+    {
+      "name": "CropSeasonResults"
     },
     {
       "name": "CropSeasons"

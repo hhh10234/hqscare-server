@@ -129,6 +129,7 @@ public class OpenApiContractIntegrationTests
         ["get /api/crop-seasons/{cropSeasonId}/harvests/{harvestRecordId}"] = "HarvestRecords_GetById",
         ["post /api/crop-seasons/{cropSeasonId}/harvests"] = "HarvestRecords_Create",
         ["put /api/crop-seasons/{cropSeasonId}/harvests/{harvestRecordId}"] = "HarvestRecords_Correct",
+        ["get /api/crop-seasons/{cropSeasonId}/results"] = "CropSeasonResults_Get",
         ["get /api/input-campaigns"] = "InputCampaigns_GetPaged",
         ["get /api/input-campaigns/{id}"] = "InputCampaigns_GetById",
         ["get /api/input-campaigns/{campaignId}/items"] = "InputCampaigns_GetItemsPaged",

@@ -14,6 +14,45 @@
 
 ## [Chưa phát hành]
 
+### 2026-11-27 — UC-082 View Season Production Results: xem kết quả sản xuất mùa vụ
+
+> Endpoint này **chưa có trên `develop`** (nhánh `feat/fe06-harvest`, FE-06 Harvest & Results).
+> **`openapi.json` SHA-256:** `B8425CB5C649F8D2BA40581E552DAD02947DD78C77883667C9DAADE29E4212F6` (2,865,790 byte, 186 operation) — FE chỉ `api:sync` khi hash file nguồn trùng giá trị này. Thay thế hash của mục 2026-11-26 bên dưới.
+
+- ➕ **ADDED** 1 endpoint (SPEC feat-harvest §12):
+
+  | Method + route | operationId | Thành công |
+  | --- | --- | --- |
+  | `GET /api/crop-seasons/{cropSeasonId}/results` | `CropSeasonResults_Get` | 200 `CropSeasonProductionResultsDto` |
+
+  Chỉ `OrchardOwner`, chỉ mùa vụ thuộc vườn của chính mình: mùa vụ không tồn tại hoặc của chủ khác → 404 `CropSeason.NotFound` (không phân biệt); HTX/Admin → 403;
+  `cropSeasonId` rỗng → 400 `Common.ValidationFailed` với `validationErrors[].code = CropSeason.Id.Required`. Chỉ đọc, không ghi dữ liệu.
+  - `CropSeasonProductionResultsDto { cropSeasonId, seasonName, zoneId, zoneName, varietyId, varietyName, status (CropSeasonStatus), startDate, endDate, asOfDate,
+    isProvisional, hasHarvest, yield, financials, toolPurchaseSpending }`.
+  - `yield` (`CropSeasonYieldResultsDto`): `{ harvestRecordCount, totalYieldKg, gradedQuantityKg, estimatedDiscardedQuantityKg, ungradedQuantityKg, grades }`;
+    `grades[]` (`CropSeasonGradeYieldDto`): `{ harvestGradeId, gradeName, gradeOrder, gradeStatus (HarvestGradeStatus), quantityKg, percentageOfTotalYield }` — chỉ hạng
+    có sản lượng, **gồm hạng `Retired`** (FE ghi chú theo `gradeStatus`), sắp `gradeOrder` → `gradeName` → `harvestGradeId`; phần trăm trên tổng sản lượng, 2 chữ số.
+    `ungradedQuantityKg = totalYieldKg − gradedQuantityKg − estimatedDiscardedQuantityKg`. Khối lượng tính bằng kg, 4 chữ số thập phân.
+  - `financials` (`CropSeasonFinancialResultsDto`): `{ recordedRevenue, revenueTransactionCount, verifiedConsumableCost, hasUnknownConsumableCost, recordedLaborCost,
+    unrecordedLaborTaskCount, hasUnrecordedLaborCost, directExpenses, hasInconsistentCostAttribution, estimatedOperationalCost, estimatedMargin }`. Cách tính chi phí giống
+    UC-085 (`CropSeasons_CompareCropSeasons`); `estimatedOperationalCost`/`estimatedMargin` = `null` khi có vật tư chưa có giá vốn hoặc chi phí gắn mâu thuẫn (FE hiển
+    thị "chưa đủ dữ liệu chi phí" theo hai cờ); `hasUnrecordedLaborCost` chỉ là cảnh báo. Tiền 2 chữ số: `verifiedConsumableCost` làm tròn ToEven, chi phí = vật tư +
+    nhân công + chi trực tiếp, margin = doanh thu − chi phí (số hiển thị luôn cộng khớp). **Estimated Margin là chỉ số ước tính, không phải lợi nhuận kế toán** (GBR-114).
+  - `toolPurchaseSpending` (`ToolPurchaseSpendingDto`): `{ periodFrom, periodTo, purchaseCount, amount, hasUnknownAmount }` — chi mua công cụ **của cả vườn** trong kỳ
+    `startDate`…`endDate` (mùa vụ đã đóng) hoặc `startDate`…`asOfDate` (hôm nay giờ VN), hiển thị riêng, **không** cộng vào chi phí hay margin (GBR-99/103);
+    `amount = null` khi có lần mua chưa có số tiền. Hai mùa vụ chồng thời gian thấy cùng số — FE đặt nhãn "Chi mua công cụ của vườn trong kỳ".
+  - `isProvisional = true` khi mùa vụ chưa `Closed` (FE hiện thông báo "kết quả tạm tính"); `hasHarvest = false` khi chưa ghi thu hoạch (vẫn 200, FE hiện thông báo
+    "chưa ghi nhận thu hoạch").
+- **Mã lỗi:** không có mã mới.
+- 🔧 **CHANGED — schema dùng chung:** enum `CropSeasonStatus` đổi từ `["Active", "Closed", null]` thành `["Active", "Closed"]` (bộ sinh bỏ phần tử `null` thừa khi
+  enum có thêm tham chiếu không nullable). `CostSummaryRowDto.cropSeasonStatus` vẫn nullable qua `oneOf: [{ type: null }, { $ref: CropSeasonStatus }]`; kiểu sinh ở FE
+  không đổi ý nghĩa.
+- **Schema dùng chung:** so `openapi.json` với `ca7d6ce`: thêm 1 operation, 5 schema (`CropSeasonProductionResultsDto`, `CropSeasonYieldResultsDto`, `CropSeasonGradeYieldDto`,
+  `CropSeasonFinancialResultsDto`, `ToolPurchaseSpendingDto`), tag `CropSeasonResults`; không operation/schema nào bị xoá; schema có sẵn chỉ đổi enum `CropSeasonStatus` như trên.
+  Hợp đồng UC-085 không đổi (bộ tính chi phí được tách dùng chung ở backend).
+- **Lệch SDS (Report-4 Figure 4.107):** route `/api/crop-seasons/{cropSeasonId}/results` trên controller riêng thay cho `/api/cropseasons/{id}/results` của `CropSeasonsController`.
+- **FE:** chạy `npm run api:sync` khi hash khớp; màn hình 8.1.3 dùng `isProvisional`, `hasHarvest`, hai cờ chi phí và `toolPurchaseSpending` riêng.
+
 ### 2026-11-26 — `feat/fe06-harvest` hợp nhất `develop` `5fd99b2` (FE-02, UC-031, công bố snapshot develop)
 
 > Endpoint FE-06 (UC-078, UC-079) vẫn **chưa có trên `develop`** cho tới khi PR của nhánh `feat/fe06-harvest` được merge.

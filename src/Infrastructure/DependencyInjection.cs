@@ -221,7 +221,9 @@ public static class DependencyInjection
         services.AddScoped<IRecordDetailQueries, RecordDetailQueries>();
         services.AddScoped<IOrchardDashboardQueries, OrchardDashboardQueries>();
         services.AddScoped<ICooperativeDashboardQueries, CooperativeDashboardQueries>();
+        services.AddScoped<CropSeasonFinancialCalculator>();
         services.AddScoped<ICropSeasonComparisonQueries, CropSeasonComparisonQueries>();
+        services.AddScoped<ICropSeasonResultQueries, CropSeasonResultQueries>();
         services.AddScoped<ISeasonProductionSummaryQueries, SeasonProductionSummaryQueries>();
         services.AddScoped<ISeasonProductionSummaryPublisher, SeasonProductionSummaryPublisher>();
 

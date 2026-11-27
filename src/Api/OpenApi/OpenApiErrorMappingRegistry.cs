@@ -1941,6 +1941,25 @@ public sealed partial class OpenApiErrorMappingRegistry
                     "The measurement unit is inactive and cannot replace the unit of the harvest record.");
             });
 
+        ForAction<CropSeasonResultsController>(
+            nameof(CropSeasonResultsController.GetAsync),
+            expectedOperationId: "CropSeasonResults_Get",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    CropSeasonValidationCodes.IdRequired);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    CropSeasonErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The crop season was not found or does not belong to the authenticated owner.");
+            });
+
         ForAction<MemberOrchardsController>(
             nameof(MemberOrchardsController.GetMemberOrchardByIdAsync),
             expectedOperationId: "MemberOrchards_GetMemberOrchardById",

@@ -1,9 +1,10 @@
 # SPEC — Quản Lý Thu Hoạch, Doanh Thu Vườn & Báo Cáo Tổng Kết Công Bố (Harvest, Orchard Revenue & Published Season Results - feat-harvest)
 
-> Version: 1.2.0 | Owner: Backend Team | Ngày: 2026-10-26 (v1.1.0: 2026-11-24; v1.2.0: 2026-11-25)  
+> Version: 1.3.0 | Owner: Backend Team | Ngày: 2026-10-26 (v1.1.0: 2026-11-24; v1.2.0: 2026-11-25; v1.3.0: 2026-11-27)  
 > Status: APPROVED — Đặc tả kỹ thuật cấp phân hệ (SPEC) cho Đợt 6 (Thu Hoạch, Doanh Thu & Báo Cáo Tổng Kết Công Bố) đã được Navigator phê duyệt chính thức tại Duyệt Navigator 2026-10-26 19:11:28 +07:00 (kế thừa Duyệt 17:59:42 +07:00, nghiệm thu nội dung BE-domain-batch6-spec-acceptance-2026-10-26.md, các đính chính F1–F4 và F4-b; đồng bộ hợp đồng mã lỗi nghiệp vụ Domain sang chuẩn 2 đoạn theo ADR-017 tại Duyệt Navigator 2026-10-26 20:28:25 +07:00) trong kế hoạch tổng thể `T-20261020-domain-model-persistence`. Thao tác git commit được hoãn lại do chính sách cấm lệnh Git tự động. Bản đặc tả kế thừa toàn bộ đề xuất kỹ thuật tại §15.42 của plan tổng, cùng kết quả thẩm định và nghiệm thu hồ sơ đối với các blocker R1 (nguồn quy đổi thực tế), R1-b (bảo vệ miền số decimal(18,4), scale và overflow), R2 (explicit ChangeHistory cùng transaction theo ADR-021), và R3 (xác thực actor currentUser.Id, ownership fail-closed và khóa quan hệ vườn, giống, zone-season). Bản đặc tả đồng bộ đầy đủ các quyết định thiết kế đã được Người dùng chốt: (1) Snapshot cả `TotalYield` và sản lượng theo hạng tại thời điểm công bố bằng bảng con `SeasonProductionSummaryGrades`; (2) Giữ cột `ZoneId NOT NULL` trên `HarvestRecords` và `RevenueTransactions` với invariant bắt buộc bằng `CropSeason.ZoneId`; (3) Chuẩn hóa đơn vị khối lượng qua Domain mapping `Unit.Code` (KG, TA, TAN $\rightarrow$ kg), giữ nguyên foundation `Unit.cs`; (4) Giữ lưu trữ `EnteredQuantity` + `MeasurementUnitId` + `TotalHarvestedQuantity` (kg); (5) `RevenueTransaction.Amount > 0` bám sát UC-080; (6) `TransactionDate` là ngày thực tế bắt buộc; (7) `HarvestGrade` thuộc sở hữu riêng của Vườn thành viên và Giống; (8) Ranh giới tài chính nội bộ: tuyệt đối không CRM, không khách hàng, không công nợ và không kho xuất nhập tồn trái cây.
 > Sửa đổi v1.1.0 (2026-11-24): thêm §10 — Application/API UC-078 (người dùng duyệt 2026-11-24 15:54 +07:00, phản hồi "chốt" cho plan `.sdd/plans/2026-11-24-uc078-harvest-grades.md`); §8 thêm ghi chú ⛔ mở phạm vi API cho riêng UC-078. §1–§9 không đổi nội dung.
 > Sửa đổi v1.2.0 (2026-11-25): thêm §11 — Application/API UC-079 (người dùng duyệt 2026-11-25 17:08 +07:00, phản hồi "chốt" cho plan `.sdd/plans/2026-11-25-uc079-record-harvest.md`); §8 thêm ghi chú ⛔ mở phạm vi API cho riêng UC-079. §1–§10 không đổi nội dung.
+> Sửa đổi v1.3.0 (2026-11-27): thêm §12 — Application/API UC-082 (chỉ đọc) (người dùng duyệt 2026-11-27 09:06 +07:00, phản hồi "chốt" cho plan `.sdd/plans/2026-11-27-uc082-season-production-results.md`); §8 thêm ghi chú ⛔ mở phạm vi API cho riêng UC-082. §1–§11 không đổi nội dung.
 
 ---
 
@@ -512,6 +513,7 @@ CREATE INDEX [IX_SeasonProductionSummaryGrades_HarvestGradeId] ON [SeasonProduct
 - **KHÔNG mở writer cho Application Handlers, API Controllers, hay Frontend trong Đợt 6 này:** Phạm vi đợt này được giới hạn nghiêm ngặt ở tầng Domain Entities, Value Objects, Domain Errors, Repository Interfaces và EF Core Persistence Configurations.
   > ⛔ (v1.1.0) Điều khoản này được §10 mở cho riêng UC-078 (Application + API của `HarvestGrade`). Vẫn áp dụng cho UC-079…082 cho tới khi có mục bổ sung riêng.
   > ⛔ (v1.2.0) §11 mở thêm cho riêng UC-079 (Application + API của `HarvestRecord`). Vẫn áp dụng cho UC-080…082.
+  > ⛔ (v1.3.0) §12 mở thêm cho riêng UC-082 (Application + API chỉ đọc kết quả mùa vụ). Vẫn áp dụng cho UC-080, UC-081.
 
 ---
 
@@ -738,6 +740,120 @@ Gốc: `/api/crop-seasons/{cropSeasonId}/harvests` — controller `HarvestRecord
 - SDS lấy mùa vụ bằng `CropSeasonRepository.GetByIdAsync` không kiểm chủ; code kiểm chủ (404), kiểm đơn vị, hạng thuộc vườn, ngày, `rowVersion`
   và ghi audit cả lần ghi mới. Hiệu chỉnh SDS chỉ nhận "total, gradeQuantities, discarded, reason"; code nhận thêm đơn vị.
 - SDS trả 409 cho mùa vụ Closed — khớp code sau khi đổi kiểu `SeasonClosed` (§11.5).
+
+---
+
+## 12. Bổ sung tầng Application/API — UC-082 View Season Production Results (v1.3.0)
+
+> **Trạng thái:** APPROVED — người dùng duyệt 2026-11-27 09:06 +07:00 (phản hồi "chốt" cho plan và §12). Claude soạn 2026-11-27 theo quyết định FE-06 D1/D4/D11 người dùng chốt 2026-11-24, yêu cầu task UC-082
+> (2026-11-27: làm UC-082 trước UC-080/081) và các D-decision của plan `.sdd/plans/2026-11-27-uc082-season-production-results.md`.
+> Nguồn: SRS 1.82, màn hình 8.1.3 (View Season Production Results, Tool Purchase Spending, Provisional Results Notice), GBR-02, GBR-04,
+> GBR-99, GBR-102, GBR-103, GBR-110, GBR-114; code UC-085 `CropSeasonComparisonQueries`, UC-076 `OperationalCostSummaryQueries`
+> (chi mua công cụ theo kỳ), UC-087 `SeasonProductionSummaryQueries`. §1–§11 giữ nguyên.
+
+### 12.1. Phạm vi
+
+- Mở Application (query, validator, handler, DTO, query service) và API **chỉ đọc** cho kết quả sản xuất của một mùa vụ: sản lượng
+  tổng, sản lượng theo hạng, doanh thu đã ghi, chi phí vận hành ước tính, Estimated Margin, chi mua công cụ hiển thị riêng, cờ tạm tính.
+  Không ghi dữ liệu, không audit, không đổi schema, không migration, không package, không mã lỗi mới.
+- Tách phép tính tài chính mùa vụ của UC-085 thành một bộ tính dùng chung ở Infrastructure; UC-085 và UC-082 cùng gọi. Hành vi và hợp
+  đồng UC-085 không đổi. UC-081 (bản tóm tắt khi đóng mùa vụ, FE-06 D11) sẽ gọi lại query service của mục này.
+- Ngoài phạm vi: ghi doanh thu (UC-080), đóng mùa vụ (UC-081), doanh thu theo hạng, chi tiết từng giao dịch/chi phí (đã có ở UC-076,
+  UC-077 và các danh sách riêng), bản công bố HTX (UC-087, không đổi), gộp các bản tính tài chính của FE07 (việc sau), giao diện FE.
+
+### 12.2. Quyền
+
+- JWT + role `OrchardOwner`. Chưa đăng nhập → 401; role khác (kể cả `CooperativeRepresentative`) → 403 (GBR-02, GBR-102, §2).
+- Mùa vụ trong route phải thuộc chủ đang đăng nhập qua `CropSeason → Zone → MemberOrchard.OwnerId == currentUser.Id` (§1.6). Không
+  tồn tại hoặc của chủ khác → **404 `CropSeason.NotFound`**, cùng shape, không lộ tồn tại (GBR-04). Actor chỉ từ `ICurrentUser`.
+- Số liệu tài chính là riêng của vườn (§1.5, §4): endpoint này không bao giờ mở cho HTX; bản công bố HTX vẫn chỉ có sản lượng (UC-087).
+
+### 12.3. Hợp đồng endpoint
+
+`GET /api/crop-seasons/{cropSeasonId}/results` — controller `CropSeasonResultsController`, operationId `CropSeasonResults_Get`,
+200 `CropSeasonProductionResultsDto`. Lỗi: 400 (`cropSeasonId` rỗng), 401, 403, 404.
+
+```
+CropSeasonProductionResultsDto {
+  cropSeasonId, seasonName, zoneId, zoneName, varietyId, varietyName,
+  status (CropSeasonStatus), startDate, endDate (null khi chưa đóng),
+  asOfDate,            // ngày (giờ VN) dùng làm mốc cuối kỳ khi mùa vụ chưa đóng
+  isProvisional,       // status != Closed (SRS 1.82 AF 2.1)
+  hasHarvest,          // harvestRecordCount > 0 (SRS 1.82 AF 2)
+  yield: {
+    harvestRecordCount, totalYieldKg, gradedQuantityKg, estimatedDiscardedQuantityKg, ungradedQuantityKg,
+    grades: [{ harvestGradeId, gradeName, gradeOrder, gradeStatus (HarvestGradeStatus), quantityKg, percentageOfTotalYield }]
+  },
+  financials: {
+    recordedRevenue, revenueTransactionCount,
+    verifiedConsumableCost, hasUnknownConsumableCost,
+    recordedLaborCost, unrecordedLaborTaskCount, hasUnrecordedLaborCost,
+    directExpenses, hasInconsistentCostAttribution,
+    estimatedOperationalCost (null khi chưa biết đủ), estimatedMargin (null khi chưa biết đủ)
+  },
+  toolPurchaseSpending: { periodFrom, periodTo, purchaseCount, amount (null khi có lần mua chưa có tiền), hasUnknownAmount }
+}
+```
+
+### 12.4. Quy tắc nghiệp vụ
+
+1. **Sản lượng** (GBR-110, §3): `totalYieldKg = Σ HarvestRecords.TotalHarvestedQuantity` của mùa vụ (gồm trái bị HTX từ chối, gồm phần ước
+   tính bỏ đi). `gradedQuantityKg = Σ HarvestGradeQuantities.Quantity`; `estimatedDiscardedQuantityKg = Σ EstimatedDiscardedQuantity` (null tính 0);
+   `ungradedQuantityKg = totalYieldKg − gradedQuantityKg − estimatedDiscardedQuantityKg` (≥ 0 nhờ bất biến cân bằng §3). Khối lượng giữ 4 chữ số
+   thập phân, không làm tròn thêm (ADR-019).
+2. **Theo hạng:** mỗi hạng có ít nhất một dòng sản lượng trong mùa vụ là một phần tử, gồm cả hạng đã `Retired` (kèm `gradeStatus` để FE ghi
+   chú); hạng không có sản lượng không xuất hiện. Tên/thứ tự hiện tại của hạng (§10.4.5). `percentageOfTotalYield = round(quantityKg /
+   totalYieldKg × 100, 2)` (như UC-085), 0 khi tổng bằng 0. Sắp `gradeOrder`, rồi `gradeName`, rồi `harvestGradeId`.
+3. **Chưa có thu hoạch** (SRS 1.82 AF 2): vẫn 200, `hasHarvest = false`, sản lượng = 0, `grades` rỗng; tài chính và chi mua công cụ vẫn tính.
+4. **Tài chính — đúng cách tính của UC-085** (GBR-103, GBR-114), cùng một bộ tính dùng chung:
+   - `recordedRevenue = Σ RevenueTransactions.Amount` của mùa vụ;
+   - vật tư: các `TaskResources` có `ActualQuantityUsed > 0` của công việc thuộc mùa vụ ở trạng thái `Verified`; dòng có `CostBasisAtPosting`
+     → cộng `ActualQuantityUsed × CostBasisAtPosting`; có dòng thiếu `CostBasisAtPosting` → `hasUnknownConsumableCost = true`;
+   - nhân công: công việc thuộc mùa vụ ở trạng thái `Completed` hoặc `Verified`; cộng `TotalLaborCost` đã ghi; đếm việc chưa ghi →
+     `unrecordedLaborTaskCount`, `hasUnrecordedLaborCost` (chỉ là cảnh báo, không làm chi phí thành null — như UC-085);
+   - chi trực tiếp: chi phí của vườn có `RelatedCropSeasonId` hoặc công việc liên kết thuộc mùa vụ; chi phí có hai liên kết mùa vụ mâu thuẫn bị
+     loại khỏi tổng và bật `hasInconsistentCostAttribution` nếu một trong hai là mùa vụ này; chi phí chỉ gắn Zone không tính (như UC-085);
+   - `estimatedOperationalCost = null` khi `hasUnknownConsumableCost` hoặc `hasInconsistentCostAttribution`; ngược lại = vật tư + nhân công + chi
+     trực tiếp. `estimatedMargin = recordedRevenue − estimatedOperationalCost`, null khi chi phí null. Margin là chỉ số ước tính vận hành, **không**
+     phải lợi nhuận kế toán (§1.4, GBR-114).
+5. **Làm tròn tiền** (ADR-019, `decimal(18,2)`): `verifiedConsumableCost = round(Σ vật tư, 2, ToEven)` — chỉ khoản này có thể dài hơn 2 chữ số;
+   `estimatedOperationalCost` cộng từ các khoản đã hiển thị, `estimatedMargin = recordedRevenue − estimatedOperationalCost`, nên các số trên
+   màn hình luôn cộng khớp. Bộ tính dùng chung trả số chưa làm tròn; UC-085 giữ nguyên số chưa làm tròn của mình.
+6. **Chi mua công cụ** (GBR-99, GBR-103, FE-06 D11): hiển thị riêng, **không** cộng vào chi phí vận hành hay margin. Phạm vi: phiếu
+   `InventoryMovement` loại `ToolPurchase` của vật tư thuộc vườn của mùa vụ (công cụ dùng chung giữa các khu và mùa vụ), `MovementDate` trong
+   `[periodFrom 00:00, periodTo + 1 ngày 00:00)` giờ Việt Nam. `periodFrom = startDate`; `periodTo = endDate` khi đã đóng, ngược lại
+   `asOfDate` (hôm nay giờ VN). `periodTo < periodFrom` (mùa vụ bắt đầu sau hôm nay) → không có phiếu, `amount = 0`. Có phiếu chưa có tiền →
+   `amount = null`, `hasUnknownAmount = true` (như UC-076).
+7. **Tạm tính** (SRS 1.82 AF 2.1): `isProvisional = status != Closed`. Số liệu luôn là số hiện tại tại lúc xem; hiệu chỉnh sau khi đóng (§11) làm
+   số thay đổi. Bản công bố HTX (UC-087) là snapshot riêng, không ảnh hưởng và không bị ảnh hưởng.
+8. **Thứ tự kiểm trong handler:** validator (400) → mùa vụ của chủ (404) → đọc kết quả (null → 404). Không ghi, không qua UoW.
+
+### 12.5. Mã lỗi
+
+- Không có mã mới. **Validation dùng lại:** `CropSeason.Id.Required` (`CropSeasonValidationCodes.IdRequired`). **Domain dùng lại:**
+  `CropSeason.NotFound`.
+
+### 12.6. Tiêu chí nghiệm thu bổ sung
+
+- Unit Application: validator (`Guid.Empty` lỗi, id hợp lệ qua); handler: mùa vụ không có / của chủ khác → 404 và không đọc kết quả; kết quả null
+  → 404; thành công truyền `asOfDate` = hôm nay giờ VN (mốc 17:00 UTC sang ngày mới).
+- Integration (SQL Server thật): mùa vụ Active chưa thu hoạch → 200, `hasHarvest = false`, `isProvisional = true`; mùa vụ có thu hoạch KG/TA,
+  hai hạng (một hạng Retired), phần bỏ đi và phần chưa phân hạng → sản lượng, phần trăm, thứ tự đúng; doanh thu, vật tư (giá vốn tạo số lẻ quá 2
+  chữ số → làm tròn), nhân công, chi trực tiếp, chi phí, margin đúng; chi mua công cụ trong kỳ được tính, ngoài kỳ không, và không làm đổi chi phí;
+  mùa vụ Closed → `isProvisional = false`, kỳ công cụ dừng ở `endDate`; vật tư thiếu giá vốn / chi phí gắn mâu thuẫn → chi phí và margin null kèm cờ;
+  phiếu công cụ chưa có tiền → `amount = null`; **so khớp với UC-085** trên cùng mùa vụ (sản lượng, theo hạng, doanh thu, vật tư sau làm tròn, nhân
+  công, chi trực tiếp, chi phí, margin theo quy tắc 12.4.5); 401, 403 (HTX), 404 (mùa vụ chủ khác, không tồn tại), 400 (`Guid.Empty`); gọi
+  endpoint không thêm bản ghi nào (ví dụ `ChangeHistories` giữ nguyên số dòng).
+- Hồi quy UC-085: mọi test `CropSeasonComparison` hiện có vẫn xanh sau khi tách bộ tính.
+
+### 12.7. Lệch SDS (Report-4 Figure 4.107) — SDS sẽ cập nhật theo code
+
+- SDS: `GET /api/cropseasons/{id}/results` trên `CropSeasonsController`, `GetSeasonResultsQuery`. Code: route `/api/crop-seasons/{cropSeasonId}/results`
+  (FE-06 D4) trên controller riêng `CropSeasonResultsController`, query `GetCropSeasonResultsQuery`.
+- SDS đọc qua `CropSeasonRepository.GetSeasonResultsAsync` và `OperationalExpenseRepository.GetCostSummaryAsync/GetToolPurchaseSpendingAsync` (đường
+  ghi); code đọc qua query service `ICropSeasonResultQueries` (ADR-001b), chi phí dùng bộ tính UC-085, chi mua công cụ theo cách của UC-076.
+- SDS tính margin trong handler (`computeEstimatedMargin`); code tính ở bộ tính dùng chung để UC-082, UC-085 và UC-081 không lệch số.
+- SDS không vẽ kiểm chủ mùa vụ; code kiểm (404).
 
 ---
 

@@ -17,8 +17,9 @@ public class OperationalCostSummaryValidationAccessIntegrationTests
     private const string SummaryPath = "/api/orchards/{orchardId}/operational-cost-summary";
 
     private static readonly string[] ExpectedScopeValues = ["Task", "Zone", "CropSeason"];
-    // The schema generator adds null to an enum first emitted from a nullable property (same as ToolStatus from UC-073).
-    private static readonly string?[] ExpectedCropSeasonStatusValues = ["Active", "Closed", null];
+    // Since UC-082 references CropSeasonStatus from a non-nullable property, the shared enum no longer carries null;
+    // cropSeasonStatus stays nullable through its oneOf [null, $ref] wrapper.
+    private static readonly string[] ExpectedCropSeasonStatusValues = ["Active", "Closed"];
     private static readonly string[] ExpectedQueryParameters = ["scope", "fromDate", "toDate", "targetId", "pageNumber", "pageSize"];
 
     private static readonly string[] ExpectedSummaryProperties =

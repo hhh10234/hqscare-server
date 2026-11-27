@@ -181,6 +181,7 @@ internal static class OpenApiContractValidator
             ["get /api/crop-seasons/{cropSeasonId}/harvests/{harvestRecordId}"] = new("get", "/api/crop-seasons/{cropSeasonId}/harvests/{harvestRecordId}", false, 200, true),
             ["post /api/crop-seasons/{cropSeasonId}/harvests"] = new("post", "/api/crop-seasons/{cropSeasonId}/harvests", true, 201, true),
             ["put /api/crop-seasons/{cropSeasonId}/harvests/{harvestRecordId}"] = new("put", "/api/crop-seasons/{cropSeasonId}/harvests/{harvestRecordId}", true, 200, false),
+            ["get /api/crop-seasons/{cropSeasonId}/results"] = new("get", "/api/crop-seasons/{cropSeasonId}/results", false, 200, true),
             ["get /api/zones/{zoneId}/crop-seasons/compare"] = new("get", "/api/zones/{zoneId}/crop-seasons/compare", false, 200, true),
             ["get /api/crop-seasons/{cropSeasonId}/production-summary/preview"] = new("get", "/api/crop-seasons/{cropSeasonId}/production-summary/preview", false, 200, true),
             ["post /api/crop-seasons/{cropSeasonId}/production-summary/publish"] = new("post", "/api/crop-seasons/{cropSeasonId}/production-summary/publish", false, 201, true),

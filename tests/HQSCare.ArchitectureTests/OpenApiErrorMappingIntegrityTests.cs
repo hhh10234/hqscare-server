@@ -6489,6 +6489,35 @@ public class OpenApiErrorMappingIntegrityTests
                 ]
             }
         },
+        ["CropSeasonResults_Get"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(CropSeasonResultsController),
+            ActionMethodName = nameof(CropSeasonResultsController.GetAsync),
+            OperationId = "CropSeasonResults_Get",
+            HasRequestBody = false,
+            Profiles = ["common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("CropSeason.Id.Required", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("CropSeason.NotFound", "errorCode")
+                ]
+            }
+        },
         ["ContractDocumentUploads_Upload"] = new ExpectedOperationSpec
         {
             ControllerType = typeof(ContractDocumentUploadsController), ActionMethodName = nameof(ContractDocumentUploadsController.UploadAsync), OperationId = "ContractDocumentUploads_Upload", HasRequestBody = false,
@@ -6965,7 +6994,7 @@ public class OpenApiErrorMappingIntegrityTests
     {
         var registry = OpenApiErrorMappingRegistry.Instance;
 
-        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(185), "The reviewed oracle must contain exactly 185 operations (140 develop + 4 UC007-009 + 31 FE-02 + 10 FE-06).");
+        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(186), "The reviewed oracle must contain exactly 186 operations (140 develop + 4 UC007-009 + 31 FE-02 + 11 FE-06).");
         Assert.That(registry.Mappings, Has.Count.EqualTo(_authoritativeExpectedErrorMatrix.Count),
             "Registry operation count must match the reviewed oracle.");
 

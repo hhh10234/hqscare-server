@@ -253,6 +253,15 @@ internal static class OpenApiContractValidator
             ["post /api/orchards/{orchardId}/findings/{findingId}/corrective-tasks"] = new("post", "/api/orchards/{orchardId}/findings/{findingId}/corrective-tasks", true, 201, true),
             ["post /api/orchards/{orchardId}/findings/{findingId}/photos"] = new("post", "/api/orchards/{orchardId}/findings/{findingId}/photos", true, 201, true, AllowedSuccessStatusCodes: [200, 201], RequestBodyMediaType: "multipart/form-data"),
             ["get /api/orchards/{orchardId}/findings/{findingId}/photos/{photoId}"] = new("get", "/api/orchards/{orchardId}/findings/{findingId}/photos/{photoId}", false, 200, true, AllowedSuccessMediaTypes: ["image/jpeg", "image/png", "image/webp"]),
+            ["post /api/fruit-types/by-name"] = new("post", "/api/fruit-types/by-name", true, 201, true),
+            ["get /api/fruit-types/name-options"] = new("get", "/api/fruit-types/name-options", false, 200, true),
+            ["get /api/orchards/{orchardId}/zones/name-options"] = new("get", "/api/orchards/{orchardId}/zones/name-options", false, 200, true),
+            ["post /api/orchards/{orchardId}/zones/{zoneId}/rows/by-name"] = new("post", "/api/orchards/{orchardId}/zones/{zoneId}/rows/by-name", true, 201, true),
+            ["get /api/orchards/{orchardId}/zones/{zoneId}/rows/name-options"] = new("get", "/api/orchards/{orchardId}/zones/{zoneId}/rows/name-options", false, 200, true),
+            ["post /api/units/by-name"] = new("post", "/api/units/by-name", true, 201, true),
+            ["get /api/units/name-options"] = new("get", "/api/units/name-options", false, 200, true),
+            ["post /api/varieties/by-name"] = new("post", "/api/varieties/by-name", true, 201, true),
+            ["get /api/varieties/name-options"] = new("get", "/api/varieties/name-options", false, 200, true),
         };
 
     // --- Detector v1 Implementation ---

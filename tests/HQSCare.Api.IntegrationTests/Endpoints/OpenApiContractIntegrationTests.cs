@@ -241,7 +241,16 @@ public class OpenApiContractIntegrationTests
         ["post /api/orchards/{orchardId}/findings/{findingId}/resolve"] = "Findings_Resolve",
         ["post /api/orchards/{orchardId}/findings/{findingId}/corrective-tasks"] = "Findings_CreateCorrectiveTask",
         ["post /api/orchards/{orchardId}/findings/{findingId}/photos"] = "Findings_UploadPhoto",
-        ["get /api/orchards/{orchardId}/findings/{findingId}/photos/{photoId}"] = "Findings_GetPhoto"
+        ["get /api/orchards/{orchardId}/findings/{findingId}/photos/{photoId}"] = "Findings_GetPhoto",
+        ["post /api/fruit-types/by-name"] = "FruitTypes_CreateByName",
+        ["get /api/fruit-types/name-options"] = "FruitTypes_GetNameOptions",
+        ["get /api/orchards/{orchardId}/zones/name-options"] = "Orchards_GetZoneNameOptions",
+        ["post /api/orchards/{orchardId}/zones/{zoneId}/rows/by-name"] = "PlantingRows_CreateByName",
+        ["get /api/orchards/{orchardId}/zones/{zoneId}/rows/name-options"] = "PlantingRows_GetNameOptions",
+        ["post /api/units/by-name"] = "Units_CreateByName",
+        ["get /api/units/name-options"] = "Units_GetNameOptions",
+        ["post /api/varieties/by-name"] = "Varieties_CreateByName",
+        ["get /api/varieties/name-options"] = "Varieties_GetNameOptions"
     };
 
     private CustomWebApplicationFactory _factory = null!;

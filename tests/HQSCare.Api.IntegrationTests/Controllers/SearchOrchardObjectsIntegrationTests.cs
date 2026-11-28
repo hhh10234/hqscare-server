@@ -66,8 +66,10 @@ public class SearchOrchardObjectsIntegrationTests
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var suffix = Guid.NewGuid().ToString("N")[..8];
-        var orchard = MemberOrchard.Create($"ORC_{suffix}", $"Orchard {suffix}", $"Address {suffix}", ownerId: ownerId);
+        var orchardLegacyCode = $"ORC_{suffix}".Trim().ToUpperInvariant();
+        var orchard = MemberOrchard.Create($"Orchard {suffix}", $"Address {suffix}", ownerId: ownerId);
         db.MemberOrchards.Add(orchard);
+        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
         await db.SaveChangesAsync();
         return orchard.Id;
     }

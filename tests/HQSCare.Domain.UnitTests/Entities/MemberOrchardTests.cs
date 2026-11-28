@@ -17,7 +17,6 @@ public class MemberOrchardTests
     {
         // Act
         var orchard = MemberOrchard.Create(
-            "  vo-001  ",
             "  Vườn Cam Ông Ba  ",
             "  Ấp 1, Xã Quới Sơn, Huyện Châu Thành, Bến Tre  ",
             approximateArea: 15000.5000m,
@@ -27,7 +26,6 @@ public class MemberOrchardTests
         Assert.Multiple(() =>
         {
             Assert.That(orchard.Id, Is.Not.EqualTo(Guid.Empty));
-            Assert.That(orchard.OrchardCode, Is.EqualTo("VO-001"));
             Assert.That(orchard.OrchardName, Is.EqualTo("Vườn Cam Ông Ba"));
             Assert.That(orchard.Address, Is.EqualTo("Ấp 1, Xã Quới Sơn, Huyện Châu Thành, Bến Tre"));
             Assert.That(orchard.ApproximateArea, Is.EqualTo(15000.5000m));
@@ -42,7 +40,7 @@ public class MemberOrchardTests
     public void MemberOrchard_AssignOwner_OnceAssigned_CannotReassignOrRemoveOwner()
     {
         // Arrange
-        var orchard = MemberOrchard.Create("VO-002", "Vườn Bưởi", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn Bưởi", "Bến Tre");
         var owner1 = Guid.NewGuid();
         var owner2 = Guid.NewGuid();
 
@@ -71,7 +69,7 @@ public class MemberOrchardTests
     [Test]
     public void MemberOrchard_AssignOwner_WithEmptyGuid_ShouldReturnFailure()
     {
-        var orchard = MemberOrchard.Create("VO-003", "Vườn Xoài", "Tiền Giang");
+        var orchard = MemberOrchard.Create("Vườn Xoài", "Tiền Giang");
         var result = orchard.AssignOwner(Guid.Empty);
 
         Assert.Multiple(() =>
@@ -84,7 +82,7 @@ public class MemberOrchardTests
     [Test]
     public void MemberOrchard_UpdateBoundary_WithValidPolygon_ShouldSucceed()
     {
-        var orchard = MemberOrchard.Create("VO-004", "Vườn Sầu Riêng", "Vĩnh Long");
+        var orchard = MemberOrchard.Create("Vườn Sầu Riêng", "Vĩnh Long");
         var coordinates = new[]
         {
             new Coordinate(105.78, 10.03),
@@ -107,7 +105,7 @@ public class MemberOrchardTests
     [Test]
     public void MemberOrchard_UpdateBoundary_WithWrongSrid_ShouldReturnFailure()
     {
-        var orchard = MemberOrchard.Create("VO-005", "Vườn Mít", "Hậu Giang");
+        var orchard = MemberOrchard.Create("Vườn Mít", "Hậu Giang");
         var coordinates = new[]
         {
             new Coordinate(105.78, 10.03),
@@ -131,7 +129,7 @@ public class MemberOrchardTests
     [Test]
     public void MemberOrchard_StatusLifecycle_DeactivateWithReasonAndActivateWithoutReason_ValidatesState()
     {
-        var orchard = MemberOrchard.Create("VO-006", "Vườn Chanh", "Long An");
+        var orchard = MemberOrchard.Create("Vườn Chanh", "Long An");
 
         // Reason required
         var emptyReasonResult = orchard.Deactivate("   ");
@@ -179,7 +177,7 @@ public class MemberOrchardTests
     public void MemberOrchard_Create_WithNegativeArea_ShouldThrowArgumentOutOfRangeException()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            MemberOrchard.Create("VO-007", "Vườn Chôm Chôm", "Đồng Tháp", approximateArea: -10m));
+            MemberOrchard.Create("Vườn Chôm Chôm", "Đồng Tháp", approximateArea: -10m));
     }
 
     [TestCase(null)]
@@ -187,7 +185,7 @@ public class MemberOrchardTests
     [TestCase("   ")]
     public void Deactivate_WhenReasonMissing_ReturnsFailureAndPreservesStatus(string? reason)
     {
-        var orchard = MemberOrchard.Create("REASON", "Orchard", "Address");
+        var orchard = MemberOrchard.Create("Orchard", "Address");
 
         var result = orchard.Deactivate(reason);
 
@@ -199,7 +197,7 @@ public class MemberOrchardTests
     [Test]
     public void MemberOrchard_UpdateBoundary_WhenInactive_ShouldReturnBoundaryRequiresActiveOrchard()
     {
-        var orchard = MemberOrchard.Create("VO-008", "Vườn Cam", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn Cam", "Bến Tre");
         orchard.Deactivate("Temporarily closed");
 
         var coords = new[]

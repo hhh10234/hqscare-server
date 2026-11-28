@@ -1,22 +1,24 @@
+using HQSCare.Application.Features.FruitTypes;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Repositories;
+using HQSCare.Infrastructure.Persistence.Configurations;
 using Microsoft.EntityFrameworkCore;
 
 namespace HQSCare.Infrastructure.Persistence.Repositories;
 
-internal sealed class FruitTypeRepository(ApplicationDbContext context) : IFruitTypeRepository
+internal sealed class FruitTypeRepository(ApplicationDbContext context) : IFruitTypeRepository, IFruitTypeLegacyCodes
 {
-    public async Task<FruitType?> GetByCodeAsync(string code, CancellationToken ct = default)
-    {
-        return await context.FruitTypes.AsNoTracking().FirstOrDefaultAsync(f => f.Code == code, ct);
-    }
+    public Task<string?> FindNameByCodeAsync(string code, CancellationToken ct) =>
+        context.FruitTypes.AsNoTracking()
+            .Where(f => EF.Property<string>(f, LegacyCatalogCodeConfiguration.Code) == code)
+            .Select(f => f.Name)
+            .FirstOrDefaultAsync(ct);
 
-    public async Task<FruitType?> GetByNameAsync(
-        string name, Guid? excludedId = null, CancellationToken ct = default)
-    {
-        return await context.FruitTypes.AsNoTracking()
-            .FirstOrDefaultAsync(f => f.Name == name && (!excludedId.HasValue || f.Id != excludedId.Value), ct);
-    }
+    public Task<FruitTypeNameMatch?> FindByNameAsync(string name, Guid? excludedId, CancellationToken ct) =>
+        context.FruitTypes.AsNoTracking()
+            .Where(f => f.Name == name && (!excludedId.HasValue || f.Id != excludedId.Value))
+            .Select(f => new FruitTypeNameMatch(f.Name, EF.Property<string>(f, LegacyCatalogCodeConfiguration.Code)))
+            .FirstOrDefaultAsync(ct);
 
     public async Task<FruitType?> GetForUpdateAsync(
         Guid id, byte[] originalRowVersion, CancellationToken ct = default)
@@ -30,8 +32,13 @@ internal sealed class FruitTypeRepository(ApplicationDbContext context) : IFruit
         return fruitType;
     }
 
-    public async Task AddAsync(FruitType fruitType, CancellationToken ct = default)
+    public async Task AddAsync(FruitType fruitType, string code, bool discloseCodeOnNameConflict, CancellationToken ct)
     {
-        await context.FruitTypes.AddAsync(fruitType, ct);
+        var entry = await context.FruitTypes.AddAsync(fruitType, ct);
+        entry.Property<string>(LegacyCatalogCodeConfiguration.Code).CurrentValue = code;
+        if (!discloseCodeOnNameConflict)
+        {
+            context.FruitTypeInsertsWithoutCodeDisclosure.Add(fruitType.Id);
+        }
     }
 }

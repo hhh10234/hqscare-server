@@ -48,7 +48,7 @@ public class DeletePlantingRowTests
         var rowRepo = new FakePlantingRowRepository();
         var historyRepo = new FakeChangeHistoryRepository();
         var currentUser = new FakeCurrentUser(Guid.NewGuid());
-        var handler = new DeletePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, historyRepo, currentUser, TimeProvider.System);
+        var handler = new DeletePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, rowRepo, historyRepo, currentUser, TimeProvider.System);
 
         var command = new DeletePlantingRowCommand(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), ValidRowVersion);
         var result = await handler.Handle(command, CancellationToken.None);
@@ -65,7 +65,7 @@ public class DeletePlantingRowTests
     {
         var actualOwnerId = Guid.NewGuid();
         var callerUserId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(actualOwnerId);
 
         var zoneCoords = new[]
@@ -77,26 +77,26 @@ public class DeletePlantingRowTests
             new Coordinate(105.70, 10.00)
         };
         var zonePolygon = GeometryFactory.CreatePolygon(zoneCoords);
-        var zone = Zone.Create(orchard.Id, "ZN-01", "Khu A", zonePolygon);
+        var zone = Zone.Create(orchard.Id, "Khu A", zonePolygon);
 
         var rowLine = GeometryFactory.CreateLineString([
             new Coordinate(105.72, 10.02),
             new Coordinate(105.74, 10.04)
         ]);
-        var row = PlantingRow.Create(zone.Id, "ROW-01", "Hàng 1", rowLine);
+        var row = PlantingRow.Create(zone.Id, "Hàng 1", rowLine);
 
         var orchardRepo = new FakeMemberOrchardRepository();
         orchardRepo.Orchards.Add(orchard);
 
         var zoneRepo = new FakeZoneRepository();
-        zoneRepo.Zones.Add(zone);
+        zoneRepo.Seed(zone, "ZN-01");
 
         var rowRepo = new FakePlantingRowRepository();
-        rowRepo.PlantingRows.Add(row);
+        rowRepo.Seed(row, "ROW-01");
 
         var historyRepo = new FakeChangeHistoryRepository();
         var currentUser = new FakeCurrentUser(callerUserId);
-        var handler = new DeletePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, historyRepo, currentUser, TimeProvider.System);
+        var handler = new DeletePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, rowRepo, historyRepo, currentUser, TimeProvider.System);
 
         var command = new DeletePlantingRowCommand(orchard.Id, zone.Id, row.Id, ValidRowVersion);
         var result = await handler.Handle(command, CancellationToken.None);
@@ -114,10 +114,10 @@ public class DeletePlantingRowTests
     public async Task Handler_WhenZoneExistsInDifferentOrchard_ShouldReturnNotFound()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
-        var otherOrchard = MemberOrchard.Create("VO-02", "Vườn 2", "Tiền Giang");
+        var otherOrchard = MemberOrchard.Create("Vườn 2", "Tiền Giang");
         otherOrchard.AssignOwner(ownerId);
 
         var zoneCoords = new[]
@@ -129,27 +129,27 @@ public class DeletePlantingRowTests
             new Coordinate(105.70, 10.00)
         };
         var zonePolygon = GeometryFactory.CreatePolygon(zoneCoords);
-        var zoneInOtherOrchard = Zone.Create(otherOrchard.Id, "ZN-01", "Khu A", zonePolygon);
+        var zoneInOtherOrchard = Zone.Create(otherOrchard.Id, "Khu A", zonePolygon);
 
         var rowLine = GeometryFactory.CreateLineString([
             new Coordinate(105.72, 10.02),
             new Coordinate(105.74, 10.04)
         ]);
-        var row = PlantingRow.Create(zoneInOtherOrchard.Id, "ROW-01", "Hàng 1", rowLine);
+        var row = PlantingRow.Create(zoneInOtherOrchard.Id, "Hàng 1", rowLine);
 
         var orchardRepo = new FakeMemberOrchardRepository();
         orchardRepo.Orchards.Add(orchard);
         orchardRepo.Orchards.Add(otherOrchard);
 
         var zoneRepo = new FakeZoneRepository();
-        zoneRepo.Zones.Add(zoneInOtherOrchard);
+        zoneRepo.Seed(zoneInOtherOrchard, "ZN-01");
 
         var rowRepo = new FakePlantingRowRepository();
-        rowRepo.PlantingRows.Add(row);
+        rowRepo.Seed(row, "ROW-01");
 
         var historyRepo = new FakeChangeHistoryRepository();
         var currentUser = new FakeCurrentUser(ownerId);
-        var handler = new DeletePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, historyRepo, currentUser, TimeProvider.System);
+        var handler = new DeletePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, rowRepo, historyRepo, currentUser, TimeProvider.System);
 
         var command = new DeletePlantingRowCommand(orchard.Id, zoneInOtherOrchard.Id, row.Id, ValidRowVersion);
         var result = await handler.Handle(command, CancellationToken.None);
@@ -167,7 +167,7 @@ public class DeletePlantingRowTests
     public async Task Handler_WhenRowExistsInDifferentZone_ShouldReturnNotFound()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
         var zoneCoords = new[]
@@ -180,28 +180,28 @@ public class DeletePlantingRowTests
         };
         var zonePolygon1 = GeometryFactory.CreatePolygon(zoneCoords);
         var zonePolygon2 = GeometryFactory.CreatePolygon(zoneCoords);
-        var zone1 = Zone.Create(orchard.Id, "ZN-01", "Khu A", zonePolygon1);
-        var zone2 = Zone.Create(orchard.Id, "ZN-02", "Khu B", zonePolygon2);
+        var zone1 = Zone.Create(orchard.Id, "Khu A", zonePolygon1);
+        var zone2 = Zone.Create(orchard.Id, "Khu B", zonePolygon2);
 
         var rowLine = GeometryFactory.CreateLineString([
             new Coordinate(105.72, 10.02),
             new Coordinate(105.74, 10.04)
         ]);
-        var rowInOtherZone = PlantingRow.Create(zone2.Id, "ROW-01", "Hàng 1", rowLine);
+        var rowInOtherZone = PlantingRow.Create(zone2.Id, "Hàng 1", rowLine);
 
         var orchardRepo = new FakeMemberOrchardRepository();
         orchardRepo.Orchards.Add(orchard);
 
         var zoneRepo = new FakeZoneRepository();
-        zoneRepo.Zones.Add(zone1);
-        zoneRepo.Zones.Add(zone2);
+        zoneRepo.Seed(zone1, "ZN-01");
+        zoneRepo.Seed(zone2, "ZN-02");
 
         var rowRepo = new FakePlantingRowRepository();
-        rowRepo.PlantingRows.Add(rowInOtherZone);
+        rowRepo.Seed(rowInOtherZone, "ROW-01");
 
         var historyRepo = new FakeChangeHistoryRepository();
         var currentUser = new FakeCurrentUser(ownerId);
-        var handler = new DeletePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, historyRepo, currentUser, TimeProvider.System);
+        var handler = new DeletePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, rowRepo, historyRepo, currentUser, TimeProvider.System);
 
         var command = new DeletePlantingRowCommand(orchard.Id, zone1.Id, rowInOtherZone.Id, ValidRowVersion);
         var result = await handler.Handle(command, CancellationToken.None);
@@ -219,7 +219,7 @@ public class DeletePlantingRowTests
     public async Task Handler_WhenRowContainsPositions_ShouldReturnCannotDeleteWithPositions()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
         var zoneCoords = new[]
@@ -231,13 +231,13 @@ public class DeletePlantingRowTests
             new Coordinate(105.70, 10.00)
         };
         var zonePolygon = GeometryFactory.CreatePolygon(zoneCoords);
-        var zone = Zone.Create(orchard.Id, "ZN-01", "Khu A", zonePolygon);
+        var zone = Zone.Create(orchard.Id, "Khu A", zonePolygon);
 
         var rowLine = GeometryFactory.CreateLineString([
             new Coordinate(105.72, 10.02),
             new Coordinate(105.74, 10.04)
         ]);
-        var row = PlantingRow.Create(zone.Id, "ROW-01", "Hàng 1", rowLine);
+        var row = PlantingRow.Create(zone.Id, "Hàng 1", rowLine);
         var point = GeometryFactory.CreatePoint(new Coordinate(105.73, 10.03));
         row.AddPosition(PlantPosition.Create(row.Id, 1, point));
 
@@ -245,14 +245,14 @@ public class DeletePlantingRowTests
         orchardRepo.Orchards.Add(orchard);
 
         var zoneRepo = new FakeZoneRepository();
-        zoneRepo.Zones.Add(zone);
+        zoneRepo.Seed(zone, "ZN-01");
 
         var rowRepo = new FakePlantingRowRepository();
-        rowRepo.PlantingRows.Add(row);
+        rowRepo.Seed(row, "ROW-01");
 
         var historyRepo = new FakeChangeHistoryRepository();
         var currentUser = new FakeCurrentUser(ownerId);
-        var handler = new DeletePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, historyRepo, currentUser, TimeProvider.System);
+        var handler = new DeletePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, rowRepo, historyRepo, currentUser, TimeProvider.System);
 
         var command = new DeletePlantingRowCommand(orchard.Id, zone.Id, row.Id, ValidRowVersion);
         var result = await handler.Handle(command, CancellationToken.None);
@@ -268,7 +268,7 @@ public class DeletePlantingRowTests
     public async Task Handler_WhenRowHasAssociatedHistory_ShouldReturnCannotDeleteWithHistory()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
         var zoneCoords = new[]
@@ -280,29 +280,29 @@ public class DeletePlantingRowTests
             new Coordinate(105.70, 10.00)
         };
         var zonePolygon = GeometryFactory.CreatePolygon(zoneCoords);
-        var zone = Zone.Create(orchard.Id, "ZN-01", "Khu A", zonePolygon);
+        var zone = Zone.Create(orchard.Id, "Khu A", zonePolygon);
 
         var rowLine = GeometryFactory.CreateLineString([
             new Coordinate(105.72, 10.02),
             new Coordinate(105.74, 10.04)
         ]);
-        var row = PlantingRow.Create(zone.Id, "ROW-01", "Hàng 1", rowLine);
+        var row = PlantingRow.Create(zone.Id, "Hàng 1", rowLine);
 
         var orchardRepo = new FakeMemberOrchardRepository();
         orchardRepo.Orchards.Add(orchard);
 
         var zoneRepo = new FakeZoneRepository();
-        zoneRepo.Zones.Add(zone);
+        zoneRepo.Seed(zone, "ZN-01");
 
         var rowRepo = new FakePlantingRowRepository
         {
             HasHistoryResponse = true
         };
-        rowRepo.PlantingRows.Add(row);
+        rowRepo.Seed(row, "ROW-01");
 
         var historyRepo = new FakeChangeHistoryRepository();
         var currentUser = new FakeCurrentUser(ownerId);
-        var handler = new DeletePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, historyRepo, currentUser, TimeProvider.System);
+        var handler = new DeletePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, rowRepo, historyRepo, currentUser, TimeProvider.System);
 
         var command = new DeletePlantingRowCommand(orchard.Id, zone.Id, row.Id, ValidRowVersion);
         var result = await handler.Handle(command, CancellationToken.None);
@@ -318,7 +318,7 @@ public class DeletePlantingRowTests
     public async Task Handler_WhenValid_ShouldRemoveRowAndRecordDeleteAudit()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
         var zoneCoords = new[]
@@ -330,26 +330,26 @@ public class DeletePlantingRowTests
             new Coordinate(105.70, 10.00)
         };
         var zonePolygon = GeometryFactory.CreatePolygon(zoneCoords);
-        var zone = Zone.Create(orchard.Id, "ZN-01", "Khu A", zonePolygon);
+        var zone = Zone.Create(orchard.Id, "Khu A", zonePolygon);
 
         var rowLine = GeometryFactory.CreateLineString([
             new Coordinate(105.72, 10.02),
             new Coordinate(105.74, 10.04)
         ]);
-        var row = PlantingRow.Create(zone.Id, "ROW-01", "Hàng 1", rowLine);
+        var row = PlantingRow.Create(zone.Id, "Hàng 1", rowLine);
 
         var orchardRepo = new FakeMemberOrchardRepository();
         orchardRepo.Orchards.Add(orchard);
 
         var zoneRepo = new FakeZoneRepository();
-        zoneRepo.Zones.Add(zone);
+        zoneRepo.Seed(zone, "ZN-01");
 
         var rowRepo = new FakePlantingRowRepository();
-        rowRepo.PlantingRows.Add(row);
+        rowRepo.Seed(row, "ROW-01");
 
         var historyRepo = new FakeChangeHistoryRepository();
         var currentUser = new FakeCurrentUser(ownerId);
-        var handler = new DeletePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, historyRepo, currentUser, TimeProvider.System);
+        var handler = new DeletePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, rowRepo, historyRepo, currentUser, TimeProvider.System);
 
         var command = new DeletePlantingRowCommand(orchard.Id, zone.Id, row.Id, ValidRowVersion);
         var result = await handler.Handle(command, CancellationToken.None);
@@ -381,7 +381,7 @@ public class DeletePlantingRowTests
     public async Task Handler_WhenRowVersionInvalidFormat_ShouldReturnRowVersionInvalidFormat()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
         var zoneCoords = new[]
@@ -393,26 +393,26 @@ public class DeletePlantingRowTests
             new Coordinate(105.70, 10.00)
         };
         var zonePolygon = GeometryFactory.CreatePolygon(zoneCoords);
-        var zone = Zone.Create(orchard.Id, "ZN-01", "Khu A", zonePolygon);
+        var zone = Zone.Create(orchard.Id, "Khu A", zonePolygon);
 
         var rowLine = GeometryFactory.CreateLineString([
             new Coordinate(105.72, 10.02),
             new Coordinate(105.74, 10.04)
         ]);
-        var row = PlantingRow.Create(zone.Id, "ROW-01", "Hàng 1", rowLine);
+        var row = PlantingRow.Create(zone.Id, "Hàng 1", rowLine);
 
         var orchardRepo = new FakeMemberOrchardRepository();
         orchardRepo.Orchards.Add(orchard);
 
         var zoneRepo = new FakeZoneRepository();
-        zoneRepo.Zones.Add(zone);
+        zoneRepo.Seed(zone, "ZN-01");
 
         var rowRepo = new FakePlantingRowRepository();
-        rowRepo.PlantingRows.Add(row);
+        rowRepo.Seed(row, "ROW-01");
 
         var historyRepo = new FakeChangeHistoryRepository();
         var currentUser = new FakeCurrentUser(ownerId);
-        var handler = new DeletePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, historyRepo, currentUser, TimeProvider.System);
+        var handler = new DeletePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, rowRepo, historyRepo, currentUser, TimeProvider.System);
 
         var command = new DeletePlantingRowCommand(orchard.Id, zone.Id, row.Id, "invalid-base64!!!");
         var result = await handler.Handle(command, CancellationToken.None);
@@ -430,7 +430,7 @@ public class DeletePlantingRowTests
     public async Task Handler_WhenLegacyRowWithoutPriorAudit_ShouldDeleteAndRecordPreDeleteSnapshot()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
         var zoneCoords = new[]
@@ -442,29 +442,29 @@ public class DeletePlantingRowTests
             new Coordinate(105.70, 10.00)
         };
         var zonePolygon = GeometryFactory.CreatePolygon(zoneCoords);
-        var zone = Zone.Create(orchard.Id, "ZN-01", "Khu A", zonePolygon);
+        var zone = Zone.Create(orchard.Id, "Khu A", zonePolygon);
 
         var rowLine = GeometryFactory.CreateLineString([
             new Coordinate(105.72, 10.02),
             new Coordinate(105.74, 10.04)
         ]);
-        var legacyRow = PlantingRow.Create(zone.Id, "LEGACY-01", "Luống cổ", rowLine);
+        var legacyRow = PlantingRow.Create(zone.Id, "Luống cổ", rowLine);
 
         var orchardRepo = new FakeMemberOrchardRepository();
         orchardRepo.Orchards.Add(orchard);
 
         var zoneRepo = new FakeZoneRepository();
-        zoneRepo.Zones.Add(zone);
+        zoneRepo.Seed(zone, "ZN-01");
 
         var rowRepo = new FakePlantingRowRepository();
-        rowRepo.PlantingRows.Add(legacyRow);
+        rowRepo.Seed(legacyRow, "LEGACY-01");
 
         var historyRepo = new FakeChangeHistoryRepository();
         // Assert no prior audit records exist
         Assert.That(historyRepo.Histories, Is.Empty);
 
         var currentUser = new FakeCurrentUser(ownerId);
-        var handler = new DeletePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, historyRepo, currentUser, TimeProvider.System);
+        var handler = new DeletePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, rowRepo, historyRepo, currentUser, TimeProvider.System);
 
         var command = new DeletePlantingRowCommand(orchard.Id, zone.Id, legacyRow.Id, ValidRowVersion);
         var result = await handler.Handle(command, CancellationToken.None);
@@ -492,7 +492,7 @@ public class DeletePlantingRowTests
     public async Task Handler_WhenRowHasPriorCreateOrUpdateAudit_ShouldPreservePriorAuditAndAppendDeleteSnapshot()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
         var zoneCoords = new[]
@@ -504,22 +504,22 @@ public class DeletePlantingRowTests
             new Coordinate(105.70, 10.00)
         };
         var zonePolygon = GeometryFactory.CreatePolygon(zoneCoords);
-        var zone = Zone.Create(orchard.Id, "ZN-01", "Khu A", zonePolygon);
+        var zone = Zone.Create(orchard.Id, "Khu A", zonePolygon);
 
         var rowLine = GeometryFactory.CreateLineString([
             new Coordinate(105.72, 10.02),
             new Coordinate(105.74, 10.04)
         ]);
-        var row = PlantingRow.Create(zone.Id, "ROW-02", "Hàng 2", rowLine);
+        var row = PlantingRow.Create(zone.Id, "Hàng 2", rowLine);
 
         var orchardRepo = new FakeMemberOrchardRepository();
         orchardRepo.Orchards.Add(orchard);
 
         var zoneRepo = new FakeZoneRepository();
-        zoneRepo.Zones.Add(zone);
+        zoneRepo.Seed(zone, "ZN-01");
 
         var rowRepo = new FakePlantingRowRepository();
-        rowRepo.PlantingRows.Add(row);
+        rowRepo.Seed(row, "ROW-02");
 
         var historyRepo = new FakeChangeHistoryRepository();
         // Add prior Create and Update audit records
@@ -531,7 +531,7 @@ public class DeletePlantingRowTests
         historyRepo.Histories.Add(updateHistory);
 
         var currentUser = new FakeCurrentUser(ownerId);
-        var handler = new DeletePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, historyRepo, currentUser, TimeProvider.System);
+        var handler = new DeletePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, rowRepo, historyRepo, currentUser, TimeProvider.System);
 
         var command = new DeletePlantingRowCommand(orchard.Id, zone.Id, row.Id, ValidRowVersion);
         var result = await handler.Handle(command, CancellationToken.None);

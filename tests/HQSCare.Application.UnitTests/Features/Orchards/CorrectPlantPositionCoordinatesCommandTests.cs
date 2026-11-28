@@ -105,11 +105,11 @@ public class CorrectPlantPositionCoordinatesCommandTests
     public async Task Handler_WhenRowVersionMismatch_ShouldReturnConcurrencyConflict()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
-        var zone = Zone.Create(orchard.Id, "ZONE-01", "Khu 1", CreateStandardZonePolygon());
-        var row = PlantingRow.Create(zone.Id, "ROW-01", "Hàng 1", CreateStandardRowLine());
+        var zone = Zone.Create(orchard.Id, "Khu 1", CreateStandardZonePolygon());
+        var row = PlantingRow.Create(zone.Id, "Hàng 1", CreateStandardRowLine());
         var position = PlantPosition.Create(row.Id, 1, Factory.CreatePoint(new Coordinate(105.2, 10.2)));
         typeof(PlantPosition).GetProperty(nameof(PlantPosition.RowVersion))!
             .SetValue(position, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
@@ -143,11 +143,11 @@ public class CorrectPlantPositionCoordinatesCommandTests
     public async Task Handler_WhenPointOutsideZonePolygon_ShouldReturnNotWithinZonePolygon()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
-        var zone = Zone.Create(orchard.Id, "ZONE-01", "Khu 1", CreateStandardZonePolygon());
-        var row = PlantingRow.Create(zone.Id, "ROW-01", "Hàng 1", CreateStandardRowLine());
+        var zone = Zone.Create(orchard.Id, "Khu 1", CreateStandardZonePolygon());
+        var row = PlantingRow.Create(zone.Id, "Hàng 1", CreateStandardRowLine());
         var position = PlantPosition.Create(row.Id, 1, Factory.CreatePoint(new Coordinate(105.2, 10.2)));
         typeof(PlantPosition).GetProperty(nameof(PlantPosition.RowVersion))!
             .SetValue(position, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
@@ -182,11 +182,11 @@ public class CorrectPlantPositionCoordinatesCommandTests
     public async Task Handler_WhenExactCoordinateEquality_ShouldReturnNoOpWithoutAudit()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
-        var zone = Zone.Create(orchard.Id, "ZONE-01", "Khu 1", CreateStandardZonePolygon());
-        var row = PlantingRow.Create(zone.Id, "ROW-01", "Hàng 1", CreateStandardRowLine());
+        var zone = Zone.Create(orchard.Id, "Khu 1", CreateStandardZonePolygon());
+        var row = PlantingRow.Create(zone.Id, "Hàng 1", CreateStandardRowLine());
         var position = PlantPosition.Create(row.Id, 1, Factory.CreatePoint(new Coordinate(105.2, 10.2)));
         typeof(PlantPosition).GetProperty(nameof(PlantPosition.RowVersion))!
             .SetValue(position, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
@@ -222,11 +222,11 @@ public class CorrectPlantPositionCoordinatesCommandTests
     public async Task Handler_WhenValidCorrection_ShouldUpdateCoordinatesAndRecordAudit()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
-        var zone = Zone.Create(orchard.Id, "ZONE-01", "Khu 1", CreateStandardZonePolygon());
-        var row = PlantingRow.Create(zone.Id, "ROW-01", "Hàng 1", CreateStandardRowLine());
+        var zone = Zone.Create(orchard.Id, "Khu 1", CreateStandardZonePolygon());
+        var row = PlantingRow.Create(zone.Id, "Hàng 1", CreateStandardRowLine());
         var position = PlantPosition.Create(row.Id, 1, Factory.CreatePoint(new Coordinate(105.2, 10.2)));
         typeof(PlantPosition).GetProperty(nameof(PlantPosition.RowVersion))!
             .SetValue(position, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
@@ -269,12 +269,12 @@ public class CorrectPlantPositionCoordinatesCommandTests
     public async Task Handler_WhenRowBelongsToDifferentZone_ShouldReturnRowNotFoundWithoutHydratingRowOrPosition()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
-        var zone = Zone.Create(orchard.Id, "ZONE-01", "Khu 1", CreateStandardZonePolygon());
-        var foreignZone = Zone.Create(orchard.Id, "ZONE-02", "Khu 2", CreateStandardZonePolygon());
-        var foreignRow = PlantingRow.Create(foreignZone.Id, "ROW-01", "Hàng 1", CreateStandardRowLine());
+        var zone = Zone.Create(orchard.Id, "Khu 1", CreateStandardZonePolygon());
+        var foreignZone = Zone.Create(orchard.Id, "Khu 2", CreateStandardZonePolygon());
+        var foreignRow = PlantingRow.Create(foreignZone.Id, "Hàng 1", CreateStandardRowLine());
         var position = PlantPosition.Create(foreignRow.Id, 1, Factory.CreatePoint(new Coordinate(105.2, 10.2)));
         typeof(PlantPosition).GetProperty(nameof(PlantPosition.RowVersion))!
             .SetValue(position, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
@@ -317,11 +317,11 @@ public class CorrectPlantPositionCoordinatesCommandTests
     public async Task Handler_WhenZoneVerticesExceed500_ReturnsResourceBudgetExceeded()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
-        var zone = Zone.Create(orchard.Id, "ZONE-01", "Khu 1", CreateStandardZonePolygon());
-        var row = PlantingRow.Create(zone.Id, "ROW-01", "Hàng 1", CreateStandardRowLine());
+        var zone = Zone.Create(orchard.Id, "Khu 1", CreateStandardZonePolygon());
+        var row = PlantingRow.Create(zone.Id, "Hàng 1", CreateStandardRowLine());
         var position = PlantPosition.Create(row.Id, 1, Factory.CreatePoint(new Coordinate(105.2, 10.2)));
 
         var orchardRepo = new FakeMemberOrchardRepository();
@@ -356,11 +356,11 @@ public class CorrectPlantPositionCoordinatesCommandTests
     public async Task Handler_WhenPositionHasEndedPlant_ResponseHasPlantIsTrue()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
-        var zone = Zone.Create(orchard.Id, "ZONE-01", "Khu 1", CreateStandardZonePolygon());
-        var row = PlantingRow.Create(zone.Id, "ROW-01", "Hàng 1", CreateStandardRowLine());
+        var zone = Zone.Create(orchard.Id, "Khu 1", CreateStandardZonePolygon());
+        var row = PlantingRow.Create(zone.Id, "Hàng 1", CreateStandardRowLine());
         var position = PlantPosition.Create(row.Id, 1, Factory.CreatePoint(new Coordinate(105.2, 10.2)));
         typeof(PlantPosition).GetProperty(nameof(PlantPosition.RowVersion))!
             .SetValue(position, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
@@ -402,11 +402,11 @@ public class CorrectPlantPositionCoordinatesCommandTests
     public void Handler_WhenCancellationRequested_ThrowsOperationCanceledException()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
-        var zone = Zone.Create(orchard.Id, "ZONE-01", "Khu 1", CreateStandardZonePolygon());
-        var row = PlantingRow.Create(zone.Id, "ROW-01", "Hàng 1", CreateStandardRowLine());
+        var zone = Zone.Create(orchard.Id, "Khu 1", CreateStandardZonePolygon());
+        var row = PlantingRow.Create(zone.Id, "Hàng 1", CreateStandardRowLine());
         var position = PlantPosition.Create(row.Id, 1, Factory.CreatePoint(new Coordinate(105.2, 10.2)));
 
         var orchardRepo = new FakeMemberOrchardRepository();

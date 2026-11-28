@@ -269,11 +269,13 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
             db.Plants.Add(pomeloPlant);
 
             // Active Mango plant placed into ZoneSouth (Zone 2) instead of ZoneNorth (Zone 1)
-            var rowZone2 = PlantingRow.Create(envWrongZone.SecondaryZoneId, $"R2_{Guid.NewGuid().ToString("N")[..6]}", "Row Zone 2",
+            var rowZone2LegacyCode = ($"R2_{Guid.NewGuid().ToString("N")[..6]}").Trim().ToUpperInvariant();
+            var rowZone2 = PlantingRow.Create(envWrongZone.SecondaryZoneId, "Row Zone 2",
                 _geometryFactory.CreateLineString([new Coordinate(106.021, 10.021), new Coordinate(106.025, 10.025)]));
             var posZone2 = PlantPosition.Create(rowZone2.Id, 1, _geometryFactory.CreatePoint(new Coordinate(106.022, 10.022)));
             var plantZone2 = Plant.Create(posZone2.Id, envWrongZone.VarietyId, today.AddDays(-5), today).Value;
             db.PlantingRows.Add(rowZone2);
+            db.Entry(rowZone2).Property<string>("RowCode").CurrentValue = rowZone2LegacyCode;
             db.PlantPositions.Add(posZone2);
             db.Plants.Add(plantZone2);
 
@@ -1247,12 +1249,14 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
                 .SingleAsync(l => l.Id == envA.LifecycleId);
 
             // Seed Pomelo lifecycle + active plant in Zone 2 for filter separation
-            var rowZone2 = PlantingRow.Create(zone2.Id, $"R2_{Guid.NewGuid().ToString("N")[..6]}", "Row 2",
+            var rowZone2LegacyCode = ($"R2_{Guid.NewGuid().ToString("N")[..6]}").Trim().ToUpperInvariant();
+            var rowZone2 = PlantingRow.Create(zone2.Id, "Row 2",
                 _geometryFactory.CreateLineString([new Coordinate(106.021, 10.021), new Coordinate(106.025, 10.025)]));
             var posZone2 = PlantPosition.Create(rowZone2.Id, 1, _geometryFactory.CreatePoint(new Coordinate(106.022, 10.022)));
             var today = TimeProvider.System.GetVietnamToday();
             var pomeloPlant = Plant.Create(posZone2.Id, envA.SecondaryVarietyId, today.AddDays(-5), today).Value;
             db.PlantingRows.Add(rowZone2);
+            db.Entry(rowZone2).Property<string>("RowCode").CurrentValue = rowZone2LegacyCode;
             db.PlantPositions.Add(posZone2);
             db.Plants.Add(pomeloPlant);
 
@@ -2263,11 +2267,13 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var rowSouth = PlantingRow.Create(env.SecondaryZoneId, $"RS_{Guid.NewGuid().ToString("N")[..6]}", "Row South",
+            var rowSouthLegacyCode = ($"RS_{Guid.NewGuid().ToString("N")[..6]}").Trim().ToUpperInvariant();
+            var rowSouth = PlantingRow.Create(env.SecondaryZoneId, "Row South",
                 _geometryFactory.CreateLineString([new Coordinate(106.021, 10.021), new Coordinate(106.025, 10.025)]));
             var posSouth = PlantPosition.Create(rowSouth.Id, 1, _geometryFactory.CreatePoint(new Coordinate(106.022, 10.022)));
             var southPlant = Plant.Create(posSouth.Id, env.VarietyId, new DateOnly(2026, 1, 1), TimeProvider.System.GetVietnamToday()).Value;
             db.PlantingRows.Add(rowSouth);
+            db.Entry(rowSouth).Property<string>("RowCode").CurrentValue = rowSouthLegacyCode;
             db.PlantPositions.Add(posSouth);
             db.Plants.Add(southPlant);
             await db.SaveChangesAsync();
@@ -3968,18 +3974,22 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
         var vnToday = tp.GetVietnamToday();
         var now = tp.GetUtcNow();
 
-        var orchard = MemberOrchard.Create($"ORC_{suffix}", $"Orchard {suffix}", "An Giang", 5m, "0912345678", ownerId);
-        var zone1 = Zone.Create(orchard.Id, $"ZN_{suffix}", "Zone North", _geometryFactory.CreatePolygon(
+        var orchardLegacyCode = $"ORC_{suffix}".Trim().ToUpperInvariant();
+        var orchard = MemberOrchard.Create($"Orchard {suffix}", "An Giang", 5m, "0912345678", ownerId);
+        var zone1LegacyCode = ($"ZN_{suffix}").Trim().ToUpperInvariant();
+        var zone1 = Zone.Create(orchard.Id, "Zone North", _geometryFactory.CreatePolygon(
             [new Coordinate(106.0, 10.0), new Coordinate(106.01, 10.0), new Coordinate(106.01, 10.01), new Coordinate(106.0, 10.01), new Coordinate(106.0, 10.0)]));
-        var zone2 = Zone.Create(orchard.Id, $"ZS_{suffix}", "Zone South", _geometryFactory.CreatePolygon(
+        var zone2LegacyCode = ($"ZS_{suffix}").Trim().ToUpperInvariant();
+        var zone2 = Zone.Create(orchard.Id, "Zone South", _geometryFactory.CreatePolygon(
             [new Coordinate(106.02, 10.02), new Coordinate(106.03, 10.02), new Coordinate(106.03, 10.03), new Coordinate(106.02, 10.03), new Coordinate(106.02, 10.02)]));
-        var row = PlantingRow.Create(zone1.Id, $"RW_{suffix}", "Row A",
+        var rowLegacyCode = ($"RW_{suffix}").Trim().ToUpperInvariant();
+        var row = PlantingRow.Create(zone1.Id, "Row A",
             _geometryFactory.CreateLineString([new Coordinate(106.001, 10.001), new Coordinate(106.005, 10.005)]));
         var pos1 = PlantPosition.Create(row.Id, 1, _geometryFactory.CreatePoint(new Coordinate(106.002, 10.002)));
 
-        var fruit = FruitType.Create($"FT_{suffix}", $"Mango {suffix}");
-        var variety1 = Variety.Create(fruit.Id, $"V1_{suffix}", $"Cat Chu {suffix}");
-        var variety2 = Variety.Create(fruit.Id, $"V2_{suffix}", $"Pomelo {suffix}");
+        var fruit = FruitType.Create($"Mango {suffix}");
+        var variety1 = Variety.Create(fruit.Id, $"Cat Chu {suffix}");
+        var variety2 = Variety.Create(fruit.Id, $"Pomelo {suffix}");
 
         var unitPiece = Unit.Create($"PC_{suffix}", "Piece");
         var unitKg = Unit.Create($"KG_{suffix}", "Kilogram");
@@ -4021,11 +4031,18 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
         }
 
         db.MemberOrchards.Add(orchard);
+        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
         await db.Zones.AddRangeAsync(zone1, zone2);
+        db.Entry(zone1).Property<string>("ZoneCode").CurrentValue = zone1LegacyCode;
+        db.Entry(zone2).Property<string>("ZoneCode").CurrentValue = zone2LegacyCode;
         db.PlantingRows.Add(row);
+        db.Entry(row).Property<string>("RowCode").CurrentValue = rowLegacyCode;
         db.PlantPositions.Add(pos1);
         db.FruitTypes.Add(fruit);
+        db.Entry(fruit).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT_{suffix}");
         await db.Varieties.AddRangeAsync(variety1, variety2);
+        db.Entry(variety1).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"V1_{suffix}");
+        db.Entry(variety2).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"V2_{suffix}");
         await db.Units.AddRangeAsync(unitPiece, unitKg);
         await db.InventoryItems.AddRangeAsync(toolItem, matItem);
         db.VarietyLifecycles.Add(lifecycle);

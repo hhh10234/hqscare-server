@@ -1,5 +1,6 @@
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Models;
+using HQSCare.Application.Features.MemberOrchards;
 using HQSCare.Application.Features.Orchards;
 using HQSCare.Application.Features.Orchards.DTOs;
 using HQSCare.Application.Features.Orchards.Queries.GetOrchardSpatialSummary;
@@ -69,9 +70,10 @@ public sealed class FakeUserRepository : IUserRepository
     }
 }
 
-public sealed class FakeMemberOrchardRepository : IMemberOrchardRepository
+public sealed class FakeMemberOrchardRepository : IMemberOrchardRepository, IMemberOrchardLegacyCodes
 {
     public List<MemberOrchard> Orchards { get; } = [];
+    public Dictionary<Guid, string> LegacyCodes { get; } = [];
     public Dictionary<Guid, byte[]> OriginalRowVersions { get; } = [];
 
     public Dictionary<Guid, MemberOrchard> OrchardsByPlantId { get; } = [];
@@ -88,16 +90,17 @@ public sealed class FakeMemberOrchardRepository : IMemberOrchardRepository
 
     public byte[]? LastOriginalRowVersion { get; private set; }
 
-    public Task<MemberOrchard?> GetByCodeAsync(string normalizedCode, CancellationToken ct = default)
+    public Task<string?> FindNameByCodeAsync(string code, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        return Task.FromResult(Orchards.FirstOrDefault(o => o.OrchardCode == normalizedCode));
+        return Task.FromResult(Orchards.FirstOrDefault(o => LegacyCodes.GetValueOrDefault(o.Id) == code)?.OrchardName);
     }
 
-    public Task AddAsync(MemberOrchard orchard, CancellationToken ct = default)
+    public Task AddAsync(MemberOrchard orchard, string code, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         Orchards.Add(orchard);
+        LegacyCodes.Add(orchard.Id, code);
         return Task.CompletedTask;
     }
 
@@ -127,9 +130,10 @@ public sealed class FakeMemberOrchardRepository : IMemberOrchardRepository
     }
 }
 
-public sealed class FakeZoneRepository : IZoneRepository
+public sealed class FakeZoneRepository : IZoneRepository, IZoneLegacyCodes
 {
     public List<Zone> Zones { get; } = [];
+    public Dictionary<Guid, string> LegacyCodes { get; } = [];
     public Dictionary<Guid, byte[]> OriginalRowVersions { get; } = [];
     public bool HasHistoryResponse { get; set; }
     public int? CustomVertexCount { get; set; }
@@ -154,7 +158,7 @@ public sealed class FakeZoneRepository : IZoneRepository
     {
         var exists = Zones.Any(z =>
             z.MemberOrchardId == memberOrchardId &&
-            z.ZoneCode == normalizedCode);
+            LegacyCodes.GetValueOrDefault(z.Id) == normalizedCode);
         return Task.FromResult(exists);
     }
 
@@ -174,15 +178,24 @@ public sealed class FakeZoneRepository : IZoneRepository
         return Task.FromResult(zone?.ZonePolygon?.NumPoints);
     }
 
-    public Task AddAsync(Zone zone, CancellationToken ct = default)
+    public Task AddAsync(Zone zone, string code, CancellationToken ct)
     {
-        Zones.Add(zone);
+        Seed(zone, code);
         return Task.CompletedTask;
     }
+
+    public void Seed(Zone zone, string code)
+    {
+        Zones.Add(zone);
+        LegacyCodes.Add(zone.Id, code);
+    }
+
+    public string GetTrackedCode(Zone zone) => LegacyCodes[zone.Id];
 
     public void Remove(Zone zone)
     {
         Zones.Remove(zone);
+        LegacyCodes.Remove(zone.Id);
     }
 
     public void SetOriginalRowVersion(Zone zone, byte[] rowVersion)
@@ -215,6 +228,8 @@ public sealed class FakeOrchardQueries : IOrchardQueries
     public BoundaryDto? BoundaryResponse { get; set; }
     public ZoneDto? ZoneResponse { get; set; }
     public PaginatedList<ZoneDto>? ZonesPagedResponse { get; set; }
+    public PaginatedList<ZoneNameOptionDto>? ZoneNameOptionsResponse { get; set; }
+    public (Guid OrchardId, Guid OwnerId, string? SearchTerm, int PageNumber, int PageSize, CancellationToken Ct)? LastZoneNameOptionsRequest { get; private set; }
     public Result<ZoneMapListDto>? AllZonesResponse { get; set; }
     public Guid LastRequestedOrchardId { get; private set; }
     public Guid LastRequestedOwnerId { get; private set; }
@@ -225,6 +240,8 @@ public sealed class FakeOrchardQueries : IOrchardQueries
     public Guid? LastZoneCheckZoneId { get; private set; }
     public PlantingRowDto? PlantingRowResponse { get; set; }
     public PaginatedList<PlantingRowDto>? PlantingRowsPagedResponse { get; set; }
+    public PaginatedList<PlantingRowNameOptionDto>? PlantingRowNameOptionsResponse { get; set; }
+    public (Guid OrchardId, Guid ZoneId, Guid OwnerId, string? SearchTerm, int PageNumber, int PageSize, CancellationToken Ct)? LastPlantingRowNameOptionsRequest { get; private set; }
     public bool ZoneBelongsToOrchardResult { get; set; } = true;
     public Result<OrchardSpatialSummaryDto>? SpatialSummaryResponse { get; set; }
     public int SpatialSummaryCallCount { get; private set; }
@@ -249,6 +266,13 @@ public sealed class FakeOrchardQueries : IOrchardQueries
     public Task<PaginatedList<ZoneDto>> GetZonesPagedAsync(Guid orchardId, Guid ownerId, int pageNumber, int pageSize, CancellationToken ct = default)
     {
         return Task.FromResult(ZonesPagedResponse ?? new PaginatedList<ZoneDto>([], 0, pageNumber, pageSize));
+    }
+
+    public Task<PaginatedList<ZoneNameOptionDto>> GetZoneNameOptionsAsync(
+        Guid orchardId, Guid ownerId, string? searchTerm, int pageNumber, int pageSize, CancellationToken ct = default)
+    {
+        LastZoneNameOptionsRequest = (orchardId, ownerId, searchTerm, pageNumber, pageSize, ct);
+        return Task.FromResult(ZoneNameOptionsResponse ?? new PaginatedList<ZoneNameOptionDto>([], 0, pageNumber, pageSize));
     }
 
     public Task<Result<ZoneMapListDto>> GetAllZonesAsync(
@@ -283,6 +307,13 @@ public sealed class FakeOrchardQueries : IOrchardQueries
         return Task.FromResult(PlantingRowsPagedResponse ?? new PaginatedList<PlantingRowDto>([], 0, pageNumber, pageSize));
     }
 
+    public Task<PaginatedList<PlantingRowNameOptionDto>> GetPlantingRowNameOptionsAsync(
+        Guid orchardId, Guid zoneId, Guid ownerId, string? searchTerm, int pageNumber, int pageSize, CancellationToken ct = default)
+    {
+        LastPlantingRowNameOptionsRequest = (orchardId, zoneId, ownerId, searchTerm, pageNumber, pageSize, ct);
+        return Task.FromResult(PlantingRowNameOptionsResponse ?? new PaginatedList<PlantingRowNameOptionDto>([], 0, pageNumber, pageSize));
+    }
+
     public Task<bool> ZoneBelongsToOrchardAsync(Guid orchardId, Guid zoneId, CancellationToken ct = default)
     {
         ZoneCheckCount++;
@@ -297,6 +328,7 @@ public sealed class FakeOrchardQueries : IOrchardQueries
         Guid? varietyId,
         string? fruitType,
         bool includeRowBreakdown,
+        Guid? fruitTypeId,
         CancellationToken ct = default)
     {
         SpatialSummaryCallCount++;
@@ -322,7 +354,8 @@ public sealed class FakeOrchardQueries : IOrchardQueries
                 "Test Orchard",
                 zoneId,
                 varietyId,
-                OrchardSpatialSummaryCalculator.NormalizeFruitType(fruitType))));
+                OrchardSpatialSummaryCalculator.NormalizeFruitType(fruitType),
+                fruitTypeId)));
     }
 }
 
@@ -340,9 +373,10 @@ public sealed class FakeZoneMapPayloadBudgetGuard : IZoneMapPayloadBudgetGuard
     }
 }
 
-public sealed class FakePlantingRowRepository : IPlantingRowRepository
+public sealed class FakePlantingRowRepository : IPlantingRowRepository, IPlantingRowLegacyCodes
 {
     public List<PlantingRow> PlantingRows { get; } = [];
+    public Dictionary<Guid, string> LegacyCodes { get; } = [];
     public Dictionary<Guid, byte[]> OriginalRowVersions { get; } = [];
     public bool HasHistoryResponse { get; set; }
     public int? CustomVertexCount { get; set; }
@@ -370,7 +404,7 @@ public sealed class FakePlantingRowRepository : IPlantingRowRepository
 
     public Task<bool> ExistsByCodeAsync(Guid zoneId, string normalizedCode, CancellationToken ct = default)
     {
-        var exists = PlantingRows.Any(r => r.ZoneId == zoneId && r.RowCode == normalizedCode);
+        var exists = PlantingRows.Any(r => r.ZoneId == zoneId && LegacyCodes.GetValueOrDefault(r.Id) == normalizedCode);
         return Task.FromResult(exists);
     }
 
@@ -390,15 +424,24 @@ public sealed class FakePlantingRowRepository : IPlantingRowRepository
         return Task.FromResult(row?.RowLineGeometry?.NumPoints);
     }
 
-    public Task AddAsync(PlantingRow plantingRow, CancellationToken ct = default)
+    public Task AddAsync(PlantingRow plantingRow, string code, CancellationToken ct)
     {
-        PlantingRows.Add(plantingRow);
+        Seed(plantingRow, code);
         return Task.CompletedTask;
     }
+
+    public void Seed(PlantingRow plantingRow, string code)
+    {
+        PlantingRows.Add(plantingRow);
+        LegacyCodes.Add(plantingRow.Id, code);
+    }
+
+    public string GetTrackedCode(PlantingRow plantingRow) => LegacyCodes[plantingRow.Id];
 
     public void Remove(PlantingRow plantingRow)
     {
         PlantingRows.Remove(plantingRow);
+        LegacyCodes.Remove(plantingRow.Id);
     }
 
     public void SetOriginalRowVersion(PlantingRow plantingRow, byte[] rowVersion)

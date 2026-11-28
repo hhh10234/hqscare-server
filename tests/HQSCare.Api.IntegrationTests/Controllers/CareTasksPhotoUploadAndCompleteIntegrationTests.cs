@@ -9,6 +9,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.CareTasks.DTOs;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Constants;
@@ -1309,10 +1310,12 @@ public class CareTasksPhotoUploadAndCompleteIntegrationTests
             {
                 orchardId = existingOrchard.Id;
                 var extraSuffix = Guid.NewGuid().ToString("N")[..8];
-                var fruitType = FruitType.Create($"FT{extraSuffix}", $"Fruit {Guid.NewGuid():N}");
-                var variety = Variety.Create(fruitType.Id, $"VR{extraSuffix}", "Cam Sanh");
+                var fruitType = FruitType.Create($"Fruit {Guid.NewGuid():N}");
+                var variety = Variety.Create(fruitType.Id, "Cam Sanh");
                 lookupDb.FruitTypes.Add(fruitType);
+                lookupDb.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT{extraSuffix}");
                 lookupDb.Varieties.Add(variety);
+                lookupDb.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR{extraSuffix}");
                 await lookupDb.SaveChangesAsync();
                 varietyId = variety.Id;
             }

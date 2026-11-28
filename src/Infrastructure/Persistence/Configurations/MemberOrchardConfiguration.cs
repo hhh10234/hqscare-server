@@ -15,12 +15,9 @@ internal sealed class MemberOrchardConfiguration : IEntityTypeConfiguration<Memb
 
         builder.HasKey(x => x.Id);
 
-        builder.Property(x => x.OrchardCode)
-            .HasMaxLength(MemberOrchard.MaxOrchardCodeLength)
-            .IsUnicode(false)
-            .IsRequired();
+        LegacyCatalogCodeConfiguration.Configure(builder, LegacyCatalogCodeConfiguration.OrchardCode);
 
-        builder.HasIndex(x => x.OrchardCode)
+        builder.HasIndex(LegacyCatalogCodeConfiguration.OrchardCode)
             .IsUnique();
 
         builder.Property(x => x.OrchardName)

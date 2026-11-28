@@ -1,15 +1,17 @@
 using System.Globalization;
 using HQSCare.Application.Features.OrchardMap;
 using HQSCare.Application.Features.OrchardMap.DTOs;
+using HQSCare.Application.Features.Orchards;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Repositories;
+using HQSCare.Infrastructure.Persistence.Configurations;
 using Microsoft.EntityFrameworkCore;
 using NetTopologySuite.Geometries;
 
 namespace HQSCare.Infrastructure.Persistence.Repositories;
 
-internal sealed class ZoneRepository(ApplicationDbContext context) : IZoneRepository, IOrchardMapQueries
+internal sealed class ZoneRepository(ApplicationDbContext context) : IZoneRepository, IZoneLegacyCodes, IOrchardMapQueries
 {
     // Map layers are returned whole, so each layer has a fixed cap instead of paging per .rules/cqrs.md.
     private const int _maxZones = 500;
@@ -59,11 +61,9 @@ internal sealed class ZoneRepository(ApplicationDbContext context) : IZoneReposi
             .ToListAsync(ct);
     }
 
-    public async Task<bool> ExistsByCodeAsync(Guid memberOrchardId, string normalizedCode, CancellationToken ct = default)
-    {
-        return await context.Zones
-            .AnyAsync(z => z.MemberOrchardId == memberOrchardId && z.ZoneCode == normalizedCode, ct);
-    }
+    public Task<bool> ExistsByCodeAsync(Guid memberOrchardId, string normalizedCode, CancellationToken ct) =>
+        context.Zones.AnyAsync(z => z.MemberOrchardId == memberOrchardId &&
+            EF.Property<string>(z, LegacyCatalogCodeConfiguration.ZoneCode) == normalizedCode, ct);
 
     public async Task<bool> HasAssociatedHistoryAsync(Guid zoneId, CancellationToken ct = default)
     {
@@ -115,10 +115,14 @@ internal sealed class ZoneRepository(ApplicationDbContext context) : IZoneReposi
         return false;
     }
 
-    public async Task AddAsync(Zone zone, CancellationToken ct = default)
+    public async Task AddAsync(Zone zone, string code, CancellationToken ct)
     {
-        await context.Zones.AddAsync(zone, ct);
+        var entry = await context.Zones.AddAsync(zone, ct);
+        entry.Property<string>(LegacyCatalogCodeConfiguration.ZoneCode).CurrentValue = code;
     }
+
+    public string GetTrackedCode(Zone zone) =>
+        context.Entry(zone).Property<string>(LegacyCatalogCodeConfiguration.ZoneCode).CurrentValue;
 
     public void Remove(Zone zone)
     {
@@ -137,7 +141,14 @@ internal sealed class ZoneRepository(ApplicationDbContext context) : IZoneReposi
         var orchard = await context.MemberOrchards
             .AsNoTracking()
             .Where(o => o.OwnerId == ownerId)
-            .Select(o => new { o.Id, o.OrchardCode, o.OrchardName, o.Status, o.Boundary })
+            .Select(o => new
+            {
+                o.Id,
+                OrchardCode = EF.Property<string>(o, LegacyCatalogCodeConfiguration.OrchardCode),
+                o.OrchardName,
+                o.Status,
+                o.Boundary
+            })
             .FirstOrDefaultAsync(ct);
 
         if (orchard is null)
@@ -197,7 +208,8 @@ internal sealed class ZoneRepository(ApplicationDbContext context) : IZoneReposi
     public async Task<MapSearchItemsDto> SearchAsync(Guid orchardId, OrchardSearchCriteria criteria, CancellationToken ct = default)
     {
         // A criterion that does not describe an object type excludes that type, so the type is not queried at all.
-        var hasPlantOnlyCriteria = criteria.VarietyId.HasValue || criteria.LifecycleStatuses.Count > 0 || criteria.FruitType is not null;
+        var hasPlantOnlyCriteria = criteria.VarietyId.HasValue || criteria.LifecycleStatuses.Count > 0
+            || criteria.FruitType is not null || criteria.FruitTypeId.HasValue;
         var hasPositionOnlyCriteria = criteria.IsEmptyPosition.HasValue;
         int? positionCode = int.TryParse(criteria.SearchTerm, NumberStyles.None, CultureInfo.InvariantCulture, out var parsedCode)
             ? parsedCode
@@ -261,15 +273,15 @@ internal sealed class ZoneRepository(ApplicationDbContext context) : IZoneReposi
         {
             var upperTerm = term.ToUpperInvariant();
             query = query.Where(z =>
-                z.ZoneCode.Contains(upperTerm) ||
+                EF.Property<string>(z, LegacyCatalogCodeConfiguration.ZoneCode).Contains(upperTerm) ||
                 EF.Functions.Collate(z.ZoneName, _accentInsensitiveCollation).Contains(term));
         }
 
         var rawZones = await query
-            .OrderBy(z => z.ZoneCode)
+            .OrderBy(z => EF.Property<string>(z, LegacyCatalogCodeConfiguration.ZoneCode))
             .ThenBy(z => z.Id)
             .Take(_maxSearchResultsPerType + 1)
-            .Select(z => new { z.Id, z.ZoneCode, z.ZoneName, z.ZonePolygon })
+            .Select(z => new { z.Id, ZoneCode = EF.Property<string>(z, LegacyCatalogCodeConfiguration.ZoneCode), z.ZoneName, z.ZonePolygon })
             .ToListAsync(ct);
 
         var items = rawZones
@@ -303,16 +315,24 @@ internal sealed class ZoneRepository(ApplicationDbContext context) : IZoneReposi
         {
             var upperTerm = term.ToUpperInvariant();
             query = query.Where(r =>
-                r.RowCode.Contains(upperTerm) ||
+                EF.Property<string>(r, LegacyCatalogCodeConfiguration.RowCode).Contains(upperTerm) ||
                 EF.Functions.Collate(r.RowName, _accentInsensitiveCollation).Contains(term));
         }
 
         var rawRows = await query
-            .OrderBy(r => r.Zone!.ZoneCode)
-            .ThenBy(r => r.RowCode)
+            .OrderBy(r => EF.Property<string>(r.Zone!, LegacyCatalogCodeConfiguration.ZoneCode))
+            .ThenBy(r => EF.Property<string>(r, LegacyCatalogCodeConfiguration.RowCode))
             .ThenBy(r => r.Id)
             .Take(_maxSearchResultsPerType + 1)
-            .Select(r => new { r.Id, r.ZoneId, r.Zone!.ZoneCode, r.RowCode, r.RowName, r.RowLineGeometry })
+            .Select(r => new
+            {
+                r.Id,
+                r.ZoneId,
+                ZoneCode = EF.Property<string>(r.Zone!, LegacyCatalogCodeConfiguration.ZoneCode),
+                RowCode = EF.Property<string>(r, LegacyCatalogCodeConfiguration.RowCode),
+                r.RowName,
+                r.RowLineGeometry
+            })
             .ToListAsync(ct);
 
         var items = rawRows
@@ -364,8 +384,8 @@ internal sealed class ZoneRepository(ApplicationDbContext context) : IZoneReposi
         }
 
         var rawPositions = await query
-            .OrderBy(p => p.PlantingRow!.Zone!.ZoneCode)
-            .ThenBy(p => p.PlantingRow!.RowCode)
+            .OrderBy(p => EF.Property<string>(p.PlantingRow!.Zone!, LegacyCatalogCodeConfiguration.ZoneCode))
+            .ThenBy(p => EF.Property<string>(p.PlantingRow!, LegacyCatalogCodeConfiguration.RowCode))
             .ThenBy(p => p.PositionCode)
             .ThenBy(p => p.Id)
             .Take(_maxSearchResultsPerType + 1)
@@ -373,9 +393,9 @@ internal sealed class ZoneRepository(ApplicationDbContext context) : IZoneReposi
             {
                 p.Id,
                 p.PlantingRow!.ZoneId,
-                p.PlantingRow.Zone!.ZoneCode,
+                ZoneCode = EF.Property<string>(p.PlantingRow.Zone!, LegacyCatalogCodeConfiguration.ZoneCode),
                 p.PlantingRowId,
-                p.PlantingRow.RowCode,
+                RowCode = EF.Property<string>(p.PlantingRow, LegacyCatalogCodeConfiguration.RowCode),
                 p.PositionCode,
                 p.Coordinates,
                 CurrentPlant = p.Plants
@@ -447,21 +467,26 @@ internal sealed class ZoneRepository(ApplicationDbContext context) : IZoneReposi
 
         if (criteria.FruitType is { } fruitType)
         {
-            query = query.Where(pl => pl.Variety!.FruitType!.Code == fruitType);
+            query = query.Where(pl => EF.Property<string>(pl.Variety!.FruitType!, LegacyCatalogCodeConfiguration.Code) == fruitType);
+        }
+
+        if (criteria.FruitTypeId is { } fruitTypeId)
+        {
+            query = query.Where(pl => pl.Variety!.FruitTypeId == fruitTypeId);
         }
 
         if (criteria.SearchTerm is { } term)
         {
             var upperTerm = term.ToUpperInvariant();
             query = query.Where(pl =>
-                pl.Variety!.Code.Contains(upperTerm) ||
+                EF.Property<string>(pl.Variety!, LegacyCatalogCodeConfiguration.Code).Contains(upperTerm) ||
                 EF.Functions.Collate(pl.Variety!.Name, _accentInsensitiveCollation).Contains(term));
         }
 
         // Plants of one position (replacement history) list the current plant first, then the newest.
         var rawPlants = await query
-            .OrderBy(pl => pl.PlantPosition!.PlantingRow!.Zone!.ZoneCode)
-            .ThenBy(pl => pl.PlantPosition!.PlantingRow!.RowCode)
+            .OrderBy(pl => EF.Property<string>(pl.PlantPosition!.PlantingRow!.Zone!, LegacyCatalogCodeConfiguration.ZoneCode))
+            .ThenBy(pl => EF.Property<string>(pl.PlantPosition!.PlantingRow!, LegacyCatalogCodeConfiguration.RowCode))
             .ThenBy(pl => pl.PlantPosition!.PositionCode)
             .ThenBy(pl => pl.LifecycleStatus == PlantLifecycleStatus.Active ? 0 : 1)
             .ThenByDescending(pl => pl.PlantingDate)
@@ -471,14 +496,14 @@ internal sealed class ZoneRepository(ApplicationDbContext context) : IZoneReposi
             {
                 pl.Id,
                 pl.PlantPosition!.PlantingRow!.ZoneId,
-                pl.PlantPosition.PlantingRow.Zone!.ZoneCode,
+                ZoneCode = EF.Property<string>(pl.PlantPosition.PlantingRow.Zone!, LegacyCatalogCodeConfiguration.ZoneCode),
                 pl.PlantPosition.PlantingRowId,
-                pl.PlantPosition.PlantingRow.RowCode,
+                RowCode = EF.Property<string>(pl.PlantPosition.PlantingRow, LegacyCatalogCodeConfiguration.RowCode),
                 pl.PlantPositionId,
                 pl.PlantPosition.PositionCode,
                 pl.VarietyId,
-                VarietyCode = pl.Variety!.Code,
-                VarietyName = pl.Variety.Name,
+                VarietyCode = EF.Property<string>(pl.Variety!, LegacyCatalogCodeConfiguration.Code),
+                VarietyName = pl.Variety!.Name,
                 pl.LifecycleStatus,
                 pl.PlantingDate,
                 pl.StatusEffectiveDate,
@@ -524,13 +549,13 @@ internal sealed class ZoneRepository(ApplicationDbContext context) : IZoneReposi
         }
 
         var rawZones = await query
-            .OrderBy(z => z.ZoneCode)
+            .OrderBy(z => EF.Property<string>(z, LegacyCatalogCodeConfiguration.ZoneCode))
             .ThenBy(z => z.Id)
             .Take(_maxZones + 1)
             .Select(z => new
             {
                 z.Id,
-                z.ZoneCode,
+                ZoneCode = EF.Property<string>(z, LegacyCatalogCodeConfiguration.ZoneCode),
                 z.ZoneName,
                 z.ZonePolygon,
                 CareAttentionCount = context.CareTasks.Count(t =>
@@ -576,15 +601,15 @@ internal sealed class ZoneRepository(ApplicationDbContext context) : IZoneReposi
         }
 
         var rawRows = await query
-            .OrderBy(r => r.Zone!.ZoneCode)
-            .ThenBy(r => r.RowCode)
+            .OrderBy(r => EF.Property<string>(r.Zone!, LegacyCatalogCodeConfiguration.ZoneCode))
+            .ThenBy(r => EF.Property<string>(r, LegacyCatalogCodeConfiguration.RowCode))
             .ThenBy(r => r.Id)
             .Take(_maxRows + 1)
             .Select(r => new
             {
                 r.Id,
                 r.ZoneId,
-                r.RowCode,
+                RowCode = EF.Property<string>(r, LegacyCatalogCodeConfiguration.RowCode),
                 r.RowName,
                 r.RowLineGeometry,
                 CareAttentionCount = context.CareTasks.Count(t =>
@@ -631,8 +656,8 @@ internal sealed class ZoneRepository(ApplicationDbContext context) : IZoneReposi
         }
 
         var rawPositions = await query
-            .OrderBy(p => p.PlantingRow!.Zone!.ZoneCode)
-            .ThenBy(p => p.PlantingRow!.RowCode)
+            .OrderBy(p => EF.Property<string>(p.PlantingRow!.Zone!, LegacyCatalogCodeConfiguration.ZoneCode))
+            .ThenBy(p => EF.Property<string>(p.PlantingRow!, LegacyCatalogCodeConfiguration.RowCode))
             .ThenBy(p => p.PositionCode)
             .ThenBy(p => p.Id)
             .Take(_maxPositions + 1)

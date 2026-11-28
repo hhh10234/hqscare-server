@@ -6,6 +6,7 @@ using Azure.Identity;
 using Azure.Storage.Blobs;
 using Azure.Storage.Blobs.Models;
 using HQSCare.Api.IntegrationTests.Common;
+using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.OutputContracts.Commands.CreateOutputContract;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
@@ -68,9 +69,10 @@ public sealed class ContractAttachmentDownloadLiveTests
             using (var scope = factory.Services.CreateScope())
             {
                 var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-                var fruit = FruitType.Create("LD-" + Guid.NewGuid().ToString("N")[..12], "Live fruit " + Guid.NewGuid().ToString("N"));
+                var fruit = FruitType.Create("Live fruit " + Guid.NewGuid().ToString("N"));
                 var unit = Unit.Create("LD-" + Guid.NewGuid().ToString("N")[..12], "Live unit " + Guid.NewGuid().ToString("N"));
                 await db.AddRangeAsync(fruit, unit);
+                db.Entry(fruit).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize("LD-" + Guid.NewGuid().ToString("N")[..12]);
                 await db.SaveChangesAsync();
                 fruitId = fruit.Id;
                 unitId = unit.Id;

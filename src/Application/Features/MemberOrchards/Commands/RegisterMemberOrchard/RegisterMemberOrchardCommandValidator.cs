@@ -1,4 +1,5 @@
 using FluentValidation;
+using HQSCare.Application.Common.Models;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Domain.Entities;
 
@@ -17,12 +18,13 @@ internal sealed class RegisterMemberOrchardCommandValidator
         RuleFor(x => x.OrchardCode)
             .NotEmpty()
             .WithErrorCode(MemberOrchardValidationCodes.OrchardCodeRequired)
-            .WithMessage("Orchard code is required.");
+            .WithMessage("Orchard code is required.")
+            .When(x => x.OrchardCode is not null);
 
         RuleFor(x => x.OrchardCode)
-            .Must(value => value is null || value.Trim().Length <= MemberOrchard.MaxOrchardCodeLength)
+            .Must(value => value is null || value.Trim().Length <= LegacyCatalogCode.MaxLength)
             .WithErrorCode(MemberOrchardValidationCodes.OrchardCodeTooLong)
-            .WithMessage($"Orchard code must not exceed {MemberOrchard.MaxOrchardCodeLength} characters.");
+            .WithMessage($"Orchard code must not exceed {LegacyCatalogCode.MaxLength} characters.");
 
         RuleFor(x => x.OrchardName)
             .NotEmpty()

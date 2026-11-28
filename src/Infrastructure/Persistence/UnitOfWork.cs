@@ -7,6 +7,7 @@ using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
+using HQSCare.Infrastructure.Persistence.Configurations;
 using HQSCare.Infrastructure.Persistence.Services;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -367,14 +368,20 @@ internal sealed class UnitOfWork(
 
         if (sqlException.Message.Contains("'IX_FruitTypes_Code'", StringComparison.Ordinal))
         {
-            var candidate = exception.Entries.Select(e => e.Entity).OfType<FruitType>().FirstOrDefault();
-            if (candidate is not null)
+            var entry = exception.Entries.FirstOrDefault(e => e.Entity is FruitType);
+            if (entry?.Entity is FruitType candidate && context.FruitTypeInsertsWithoutCodeDisclosure.Contains(candidate.Id))
+            {
+                return CommonErrors.UniqueConstraintViolation;
+            }
+
+            if (entry?.Property(LegacyCatalogCodeConfiguration.Code).CurrentValue is string code)
             {
                 var name = await context.FruitTypes.AsNoTracking()
-                    .Where(f => f.Code == candidate.Code).Select(f => f.Name).FirstOrDefaultAsync(ct);
+                    .Where(f => EF.Property<string>(f, LegacyCatalogCodeConfiguration.Code) == code)
+                    .Select(f => f.Name).FirstOrDefaultAsync(ct);
                 if (name is not null)
                 {
-                    return FruitTypeErrors.CodeAlreadyExists(candidate.Code, name);
+                    return FruitTypeErrors.CodeAlreadyExists(code, name);
                 }
             }
         }
@@ -386,25 +393,27 @@ internal sealed class UnitOfWork(
             {
                 var existing = await context.FruitTypes.AsNoTracking()
                     .Where(f => f.Name == candidate.Name)
-                    .Select(f => new { f.Name, f.Code }).FirstOrDefaultAsync(ct);
+                    .Select(f => new { f.Name, Code = EF.Property<string>(f, LegacyCatalogCodeConfiguration.Code) })
+                    .FirstOrDefaultAsync(ct);
                 if (existing is not null)
                 {
-                    return FruitTypeErrors.NameAlreadyExists(existing.Name, existing.Code);
+                    var discloseCode = !context.FruitTypeInsertsWithoutCodeDisclosure.Contains(candidate.Id);
+                    return FruitTypeErrors.NameAlreadyExists(existing.Name, discloseCode ? existing.Code : null);
                 }
             }
         }
 
         if (sqlException.Message.Contains("'IX_MemberOrchards_OrchardCode'", StringComparison.Ordinal))
         {
-            var candidate = exception.Entries.Select(e => e.Entity).OfType<MemberOrchard>().FirstOrDefault();
-            if (candidate is not null)
+            var entry = exception.Entries.FirstOrDefault(e => e.Entity is MemberOrchard);
+            if (entry?.Property(LegacyCatalogCodeConfiguration.OrchardCode).CurrentValue is string code)
             {
                 var name = await context.MemberOrchards.AsNoTracking()
-                    .Where(o => o.OrchardCode == candidate.OrchardCode)
+                    .Where(o => EF.Property<string>(o, LegacyCatalogCodeConfiguration.OrchardCode) == code)
                     .Select(o => o.OrchardName).FirstOrDefaultAsync(ct);
                 if (name is not null)
                 {
-                    return MemberOrchardErrors.CodeAlreadyExists(candidate.OrchardCode, name);
+                    return MemberOrchardErrors.CodeAlreadyExists(code, name);
                 }
             }
         }
@@ -425,15 +434,22 @@ internal sealed class UnitOfWork(
 
         if (sqlException.Message.Contains("'UQ_Varieties_FruitType_Code'", StringComparison.Ordinal))
         {
-            var candidate = exception.Entries.Select(e => e.Entity).OfType<Variety>().FirstOrDefault();
-            if (candidate is not null)
+            var entry = exception.Entries.FirstOrDefault(e => e.Entity is Variety);
+            if (entry?.Entity is Variety candidate &&
+                entry.Property(LegacyCatalogCodeConfiguration.Code).CurrentValue is string code)
             {
+                if (context.VarietyInsertsWithoutCodeDisclosure.Contains(candidate.Id))
+                {
+                    return CommonErrors.UniqueConstraintViolation;
+                }
+
                 var name = await context.Varieties.AsNoTracking()
-                    .Where(v => v.FruitTypeId == candidate.FruitTypeId && v.Code == candidate.Code)
+                    .Where(v => v.FruitTypeId == candidate.FruitTypeId &&
+                        EF.Property<string>(v, LegacyCatalogCodeConfiguration.Code) == code)
                     .Select(v => v.Name).FirstOrDefaultAsync(ct);
                 if (name is not null)
                 {
-                    return VarietyErrors.CodeAlreadyExists(candidate.Code, name);
+                    return VarietyErrors.CodeAlreadyExists(code, name);
                 }
             }
         }

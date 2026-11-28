@@ -1,4 +1,5 @@
 using System.Text.Json;
+using HQSCare.Application.Features.FruitTypes;
 using HQSCare.Application.Features.FruitTypes.Commands.CreateFruitType;
 using HQSCare.Application.Features.FruitTypes.Commands.UpdateFruitType;
 using HQSCare.Application.Features.FruitTypes.Commands.UpdateFruitTypeStatus;
@@ -31,13 +32,13 @@ public class FruitTypeCommandTests
         _history = new RecordingHistoryRepository();
         _clock = new FakeTimeProvider(new DateTimeOffset(2026, 10, 28, 7, 0, 0, TimeSpan.Zero));
         _actor = Guid.NewGuid();
-        _existing = FruitType.Create("EXISTING", "Existing", "Old description");
+        _existing = FruitType.Create("Existing", "Old description");
         typeof(FruitType).GetProperty(nameof(FruitType.RowVersion))!
             .SetValue(_existing, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
-        _repository.Items.Add(_existing);
+        _repository.Seed(_existing, "EXISTING");
         var currentUser = new FakeCurrentUser(_actor);
         _create = new(_repository, _history, currentUser, _clock);
-        _update = new(_repository, _history, currentUser, _clock);
+        _update = new(_repository, _repository, _history, currentUser, _clock);
         _status = new(_repository, _history, currentUser, _clock);
     }
 
@@ -52,7 +53,8 @@ public class FruitTypeCommandTests
         var history = _history.Entries.Single();
         Assert.Multiple(() =>
         {
-            Assert.That(entity.Code, Is.EqualTo("ORANGE"));
+            Assert.That(_repository.Codes[entity.Id], Is.EqualTo("ORANGE"));
+            Assert.That(_repository.DiscloseCodeOnNameConflict, Is.True);
             Assert.That(entity.Name, Is.EqualTo("Orange"));
             Assert.That(entity.Description, Is.Null);
             Assert.That(entity.Status, Is.EqualTo(MasterDataStatus.Active));
@@ -61,6 +63,38 @@ public class FruitTypeCommandTests
             Assert.That(history.Action, Is.EqualTo("Create"));
             Assert.That(history.ChangedBy, Is.EqualTo(_actor));
             Assert.That(history.ChangedAt, Is.EqualTo(_clock.GetUtcNow()));
+        });
+    }
+
+    [Test]
+    public async Task CreateByName_WhenNameIsNew_GeneratesCodeAndRecordsActor()
+    {
+        var result = await _create.Handle(new CreateFruitTypeByNameCommand(" Orange ", null), CancellationToken.None);
+
+        Assert.That(result.IsSuccess, Is.True);
+        var entity = _repository.Items.Single(f => f.Id == result.Value.Id);
+        Assert.Multiple(() =>
+        {
+            Assert.That(entity.Name, Is.EqualTo("Orange"));
+            Assert.That(_repository.Codes[entity.Id], Does.Match("^FRUIT_[0-9A-F]{32}$"));
+            Assert.That(_repository.DiscloseCodeOnNameConflict, Is.False);
+            Assert.That(_history.Entries.Single().ChangedBy, Is.EqualTo(_actor));
+        });
+    }
+
+    [Test]
+    public async Task CreateByName_WhenInactiveNameIsAlreadyUsed_RejectsWithoutWriting()
+    {
+        Assert.That(_existing.Retire().IsSuccess, Is.True);
+        var result = await _create.Handle(new CreateFruitTypeByNameCommand(" Existing ", null), CancellationToken.None);
+
+        Assert.That(result.IsFailure, Is.True);
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Error.Code, Is.EqualTo(FruitTypeErrors.NameAlreadyExistsCode));
+            Assert.That(result.Error.Description, Does.Not.Contain("EXISTING"));
+            Assert.That(_repository.Items, Has.Count.EqualTo(1));
+            Assert.That(_history.Entries, Is.Empty);
         });
     }
 
@@ -100,7 +134,7 @@ public class FruitTypeCommandTests
         {
             Assert.That(_existing.Name, Is.EqualTo("Updated"));
             Assert.That(_existing.Description, Is.Null);
-            Assert.That(_existing.Code, Is.EqualTo("EXISTING"));
+            Assert.That(_repository.Codes[_existing.Id], Is.EqualTo("EXISTING"));
             Assert.That(_existing.Status, Is.EqualTo(MasterDataStatus.Active));
             Assert.That(history.Action, Is.EqualTo("Update"));
             Assert.That(history.ChangedFields, Is.EqualTo("Name,Description"));
@@ -122,7 +156,7 @@ public class FruitTypeCommandTests
     [Test]
     public async Task Update_WhenNameBelongsToAnotherType_ReportsWhichType()
     {
-        _repository.Items.Add(FruitType.Create("OTHER", "Other"));
+        _repository.Seed(FruitType.Create("Other"), "OTHER");
         var result = await _update.Handle(new UpdateFruitTypeCommand(
             _existing.Id, "Other", null, _existing.RowVersion), CancellationToken.None);
 
@@ -210,21 +244,30 @@ public class FruitTypeCommandTests
         Assert.That(_repository.Items, Has.Count.EqualTo(1));
     }
 
-    private sealed class FakeFruitTypeRepository : IFruitTypeRepository
+    private sealed class FakeFruitTypeRepository : IFruitTypeRepository, IFruitTypeLegacyCodes
     {
         public List<FruitType> Items { get; } = [];
+        public Dictionary<Guid, string> Codes { get; } = [];
+        public bool? DiscloseCodeOnNameConflict { get; private set; }
         public byte[]? LastVersion { get; private set; }
 
-        public Task<FruitType?> GetByCodeAsync(string code, CancellationToken ct = default)
+        public void Seed(FruitType fruitType, string code)
         {
-            ct.ThrowIfCancellationRequested();
-            return Task.FromResult(Items.FirstOrDefault(f => f.Code == code));
+            Items.Add(fruitType);
+            Codes.Add(fruitType.Id, code);
         }
 
-        public Task<FruitType?> GetByNameAsync(string name, Guid? excludedId = null, CancellationToken ct = default)
+        public Task<string?> FindNameByCodeAsync(string code, CancellationToken ct)
         {
             ct.ThrowIfCancellationRequested();
-            return Task.FromResult(Items.FirstOrDefault(f => f.Name == name && f.Id != excludedId));
+            return Task.FromResult(Items.FirstOrDefault(f => Codes[f.Id] == code)?.Name);
+        }
+
+        public Task<FruitTypeNameMatch?> FindByNameAsync(string name, Guid? excludedId, CancellationToken ct)
+        {
+            ct.ThrowIfCancellationRequested();
+            var fruitType = Items.FirstOrDefault(f => f.Name == name && f.Id != excludedId);
+            return Task.FromResult(fruitType is null ? null : new FruitTypeNameMatch(fruitType.Name, Codes[fruitType.Id]));
         }
 
         public Task<FruitType?> GetForUpdateAsync(Guid id, byte[] originalRowVersion, CancellationToken ct = default)
@@ -234,10 +277,11 @@ public class FruitTypeCommandTests
             return Task.FromResult(Items.FirstOrDefault(f => f.Id == id));
         }
 
-        public Task AddAsync(FruitType fruitType, CancellationToken ct = default)
+        public Task AddAsync(FruitType fruitType, string code, bool discloseCodeOnNameConflict, CancellationToken ct)
         {
             ct.ThrowIfCancellationRequested();
-            Items.Add(fruitType);
+            Seed(fruitType, code);
+            DiscloseCodeOnNameConflict = discloseCodeOnNameConflict;
             return Task.CompletedTask;
         }
     }

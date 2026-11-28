@@ -9,6 +9,7 @@ using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
+using HQSCare.Infrastructure.Persistence.Configurations;
 using Microsoft.EntityFrameworkCore;
 
 namespace HQSCare.Infrastructure.Persistence.Repositories;
@@ -45,13 +46,13 @@ internal sealed class InputCoordinationQueries(ApplicationDbContext context, ICu
         return Result.Success(await PageAsync(query, page, ct));
     }
     private Expression<Func<InputDemand, InputDemandDto>> DemandProjection => d =>
-        new InputDemandDto(d.Id, d.CampaignItemId, d.MemberOrchardId, d.MemberOrchard!.OrchardCode,
-            d.MemberOrchard.OrchardName, d.RequestedQuantity, d.AllocatedQuantity, d.RegistrationDate, InputCoordinationVersion.Create(d.Id, context.ChangeHistories.Count(a => a.EntityType == "InputDemand" && a.EntityId == d.Id), d.CreatedAt, d.ModifiedAt));
+        new InputDemandDto(d.Id, d.CampaignItemId, d.MemberOrchardId, EF.Property<string>(d.MemberOrchard!, LegacyCatalogCodeConfiguration.OrchardCode),
+            d.MemberOrchard!.OrchardName, d.RequestedQuantity, d.AllocatedQuantity, d.RegistrationDate, InputCoordinationVersion.Create(d.Id, context.ChangeHistories.Count(a => a.EntityType == "InputDemand" && a.EntityId == d.Id), d.CreatedAt, d.ModifiedAt));
     private static readonly Expression<Func<SupplierDelivery, SupplierDeliveryDto>> DeliveryProjection = d =>
         new SupplierDeliveryDto(d.Id, d.InputCampaignId, d.DeliveryReference, d.DeliveryDate, d.Note, d.SupplierDeliveryLines.Count);
     private Expression<Func<InputHandover, InputHandoverDto>> HandoverProjection => h =>
-        new InputHandoverDto(h.Id, h.InputCampaignId, h.MemberOrchardId, h.MemberOrchard!.OrchardCode,
-            h.MemberOrchard.OrchardName, h.HandoverCode, h.HandoverDate, h.Notes, h.Status,
+        new InputHandoverDto(h.Id, h.InputCampaignId, h.MemberOrchardId, EF.Property<string>(h.MemberOrchard!, LegacyCatalogCodeConfiguration.OrchardCode),
+            h.MemberOrchard!.OrchardName, h.HandoverCode, h.HandoverDate, h.Notes, h.Status,
             h.ConfirmedBy, h.ConfirmedAt, InputCoordinationVersion.Create(h.Id, context.ChangeHistories.Count(a => a.EntityType == "InputHandover" && a.EntityId == h.Id), h.CreatedAt, h.ModifiedAt), h.InputHandoverLines.Count);
 
     public async Task<Result<PaginatedList<CampaignSummaryDto>>> GetCampaignsAsync(InputCoordinationPage page, CancellationToken ct)

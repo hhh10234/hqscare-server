@@ -350,8 +350,10 @@ public class SecurityLogIntegrationTests
         using (var scope = _customFactory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var orchard = MemberOrchard.Create($"LOG_{suffix}", $"Log Orchard {suffix}", "Ben Tre", 5000m, ownerId: null);
+            var orchardLegacyCode = $"LOG_{suffix}".Trim().ToUpperInvariant();
+            var orchard = MemberOrchard.Create($"Log Orchard {suffix}", "Ben Tre", 5000m, ownerId: null);
             db.MemberOrchards.Add(orchard);
+            db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
             await db.SaveChangesAsync();
             orchardId = orchard.Id;
         }

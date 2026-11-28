@@ -241,8 +241,10 @@ public partial class MaterialStockReceiptsIntegrationTests
 
                 // 2. Zone & Finding
                 var polygon = CreatePolygon(106, 10, 106.1, 10.1);
-                var zone = Zone.Create(orchardId, $"Z_{Guid.NewGuid():N}"[..10], "Task Zone", polygon);
+                var zoneLegacyCode = ($"Z_{Guid.NewGuid():N}"[..10]).Trim().ToUpperInvariant();
+                var zone = Zone.Create(orchardId, "Task Zone", polygon);
                 await db.Zones.AddAsync(zone);
+                db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
 
                 var findingRes = Finding.Create(
                     orchardId,

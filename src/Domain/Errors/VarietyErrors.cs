@@ -23,9 +23,10 @@ public static class VarietyErrors
         Distinctions = "Names under different fruit types are allowed; comparison follows the current database collation.",
         DefaultHttpStatus = 409,
         Location = ErrorPayloadLocation.ErrorCode)]
-    public static Error NameAlreadyExists(string name, string existingCode) =>
-        Error.Conflict(NameAlreadyExistsCode,
-            $"Variety name '{name}' is already used by variety with code '{existingCode}' in this fruit type. Please enter a different name.");
+    public static Error NameAlreadyExists(string name, string? existingCode) =>
+        Error.Conflict(NameAlreadyExistsCode, existingCode is null
+            ? $"Variety name '{name}' is already used in this fruit type. Please enter a different name."
+            : $"Variety name '{name}' is already used by variety with code '{existingCode}' in this fruit type. Please enter a different name.");
 
     public const string NotFoundCode = "Variety.NotFound";
 

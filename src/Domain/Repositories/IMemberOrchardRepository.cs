@@ -11,10 +11,6 @@ public interface IMemberOrchardRepository
     Task<MemberOrchard?> GetForUpdateAsync(
         Guid id, byte[] originalRowVersion, CancellationToken ct = default);
 
-    Task<MemberOrchard?> GetByCodeAsync(string normalizedCode, CancellationToken ct = default);
-
-    Task AddAsync(MemberOrchard orchard, CancellationToken ct = default);
-
     void SetOriginalRowVersion(MemberOrchard orchard, byte[] rowVersion);
 
     Task<MemberOrchard?> GetByPlantIdAsync(Guid plantId, CancellationToken ct = default);

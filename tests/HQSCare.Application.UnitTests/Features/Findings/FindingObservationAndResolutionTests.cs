@@ -51,16 +51,16 @@ public sealed class FindingObservationAndResolutionTests
         _findingRepo = new TrackingFindingRepository();
         _historyRepo = new FakeChangeHistoryRepository();
 
-        _primaryOrchard = MemberOrchard.Create("ORC-A", "Primary Orchard", "Ben Tre");
+        _primaryOrchard = MemberOrchard.Create("Primary Orchard", "Ben Tre");
         _primaryOrchard.AssignOwner(_ownerAId);
         _orchardRepo.Orchards.Add(_primaryOrchard);
 
-        _foreignOrchard = MemberOrchard.Create("ORC-B", "Foreign Orchard", "Tien Giang");
+        _foreignOrchard = MemberOrchard.Create("Foreign Orchard", "Tien Giang");
         _foreignOrchard.AssignOwner(_ownerBId);
         _orchardRepo.Orchards.Add(_foreignOrchard);
 
-        _zoneNorth = Zone.Create(_primaryOrchard.Id, "ZN-01", "Zone North", CreatePolygon(106.0, 10.0, 106.1, 10.1));
-        _foreignZone = Zone.Create(_foreignOrchard.Id, "ZN-F1", "Foreign Zone", CreatePolygon(106.2, 10.2, 106.3, 10.3));
+        _zoneNorth = Zone.Create(_primaryOrchard.Id, "Zone North", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        _foreignZone = Zone.Create(_foreignOrchard.Id, "Foreign Zone", CreatePolygon(106.2, 10.2, 106.3, 10.3));
     }
 
     [Test]

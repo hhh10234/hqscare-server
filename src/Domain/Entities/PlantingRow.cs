@@ -15,24 +15,19 @@ public sealed class PlantingRow : BaseEntity
     private PlantingRow(
         Guid id,
         Guid zoneId,
-        string rowCode,
         string rowName,
         LineString rowLineGeometry)
         : base(id)
     {
         ZoneId = zoneId;
-        RowCode = NormalizeCode(rowCode);
         RowName = rowName.Trim();
         RowLineGeometry = rowLineGeometry;
     }
 
-    public const int MaxRowCodeLength = 50;
     public const int MaxRowNameLength = 100;
     public const int SridWgs84 = 4326;
 
     public Guid ZoneId { get; private set; }
-
-    public string RowCode { get; private set; } = string.Empty;
 
     public string RowName { get; private set; } = string.Empty;
 
@@ -44,11 +39,8 @@ public sealed class PlantingRow : BaseEntity
 
     public IReadOnlyCollection<PlantPosition> Positions => _positions.AsReadOnly();
 
-    public static string NormalizeCode(string code) => code.Trim().ToUpperInvariant();
-
     public static PlantingRow Create(
         Guid zoneId,
-        string rowCode,
         string rowName,
         LineString rowLineGeometry)
     {
@@ -57,14 +49,8 @@ public sealed class PlantingRow : BaseEntity
             throw new ArgumentException("Zone identifier cannot be empty Guid.", nameof(zoneId));
         }
 
-        ArgumentException.ThrowIfNullOrWhiteSpace(rowCode);
         ArgumentException.ThrowIfNullOrWhiteSpace(rowName);
         ArgumentNullException.ThrowIfNull(rowLineGeometry);
-
-        if (rowCode.Trim().Length > MaxRowCodeLength)
-        {
-            throw new ArgumentException($"Row code cannot exceed {MaxRowCodeLength} characters.", nameof(rowCode));
-        }
 
         if (rowName.Trim().Length > MaxRowNameLength)
         {
@@ -89,7 +75,6 @@ public sealed class PlantingRow : BaseEntity
         return new PlantingRow(
             Guid.NewGuid(),
             zoneId,
-            rowCode,
             rowName,
             rowLineGeometry);
     }

@@ -1,4 +1,5 @@
 using FluentValidation;
+using HQSCare.Application.Common.Models;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Domain.Entities;
 
@@ -12,9 +13,9 @@ internal sealed class CreateFruitTypeCommandValidator : AbstractValidator<Create
             .WithErrorCode(FruitTypeValidationCodes.CodeRequired)
             .WithMessage("Code is required.");
         RuleFor(x => x.Code)
-            .Must(value => value is null || value.Trim().Length <= FruitType.MaxCodeLength)
+            .Must(value => value is null || value.Trim().Length <= LegacyCatalogCode.MaxLength)
             .WithErrorCode(FruitTypeValidationCodes.CodeTooLong)
-            .WithMessage($"Code must not exceed {FruitType.MaxCodeLength} characters.");
+            .WithMessage($"Code must not exceed {LegacyCatalogCode.MaxLength} characters.");
 
         RuleFor(x => x.Name).NotEmpty()
             .WithErrorCode(FruitTypeValidationCodes.NameRequired)

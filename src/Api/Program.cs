@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Reflection;
 using System.Security.Cryptography;
 using HQSCare.Api;
 using HQSCare.Api.ForwardedHeaders;
@@ -16,8 +17,8 @@ Log.Logger = new LoggerConfiguration()
 
 try
 {
-    var isDocumentGenerationRun = AppDomain.CurrentDomain.FriendlyName.Contains("getdocument", StringComparison.OrdinalIgnoreCase)
-        || Environment.GetCommandLineArgs().Any(arg => arg.Contains("getdocument", StringComparison.OrdinalIgnoreCase));
+    // Use the generator's entry assembly, not application arguments or runtime configuration.
+    var isDocumentGenerationRun = Assembly.GetEntryAssembly()?.GetName().Name is "GetDocument.Insider" or "dotnet-getdocument";
 
     var builder = WebApplication.CreateBuilder(args);
 
@@ -58,7 +59,7 @@ try
         .Enrich.FromLogContext());
 
     builder.Services.AddApplication();
-    builder.Services.AddInfrastructure(builder.Configuration, builder.Environment);
+    builder.Services.AddInfrastructure(builder.Configuration, builder.Environment, isDocumentGenerationRun);
     builder.Services.AddPresentation(builder.Configuration);
 
     var app = builder.Build();

@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using HQSCare.Api.IntegrationTests.Common;
+using HQSCare.Application.Common.Models;
 using HQSCare.Application.Common.Time;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
@@ -59,13 +60,16 @@ public class SupplementaryRequestsIntegrationTests
             var db = setup.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var suffix = Guid.NewGuid().ToString("N");
             var day = TimeProvider.System.GetVietnamToday();
-            var orchard = MemberOrchard.Create($"SUP-{suffix}", "Supplement Orchard", "Test Address");
+            var orchardLegacyCode = $"SUP-{suffix}".Trim().ToUpperInvariant();
+            var orchard = MemberOrchard.Create("Supplement Orchard", "Test Address");
             orchard.AssignOwner(owner);
-            var fruit = FruitType.Create($"SF-{suffix}", $"Supplement Fruit {suffix}");
+            var fruit = FruitType.Create($"Supplement Fruit {suffix}");
             var unit = Unit.Create($"SU-{suffix}", $"Supplement Unit {suffix}");
             var contract = OutputContract.Create($"SC-{suffix}", "Private Buyer", day, day.AddMonths(1)).Value;
             var item = contract.AddItem(fruit.Id, unit.Id, "Grade A", 100m, 1000m, day.AddDays(10)).Value;
             await db.AddRangeAsync(orchard, fruit, unit, contract);
+            db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
+            db.Entry(fruit).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"SF-{suffix}");
             await db.SaveChangesAsync();
             orchardId = orchard.Id; contractId = contract.Id; itemId = item.Id;
         }

@@ -1,4 +1,5 @@
 using HQSCare.Api.IntegrationTests.Common;
+using HQSCare.Application.Common.Models;
 using HQSCare.Domain.Entities;
 using HQSCare.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
@@ -41,15 +42,18 @@ public class Fe02MigrationUpgradeIntegrationTests
         {
             await Phase7SupplyChainPersistenceIntegrationTests.ResetAndMigrateToAsync(
                 db, "20261116022135_AddFe02TechnicalLedgers");
-            var fruit = FruitType.Create("INFO-FRUIT", "Information Test Fruit");
+            var fruit = FruitType.Create("Information Test Fruit");
             var unit = Unit.Create("INFO-UNIT", "Information Test Unit");
-            var orchard = MemberOrchard.Create("INFO-ORCHARD", "Information Test Orchard", "Test Address");
+            var orchardLegacyCode = "INFO-ORCHARD".Trim().ToUpperInvariant();
+            var orchard = MemberOrchard.Create("Information Test Orchard", "Test Address");
             var created = OutputContract.Create("INFO-CONTRACT", "Legacy Buyer", day, day.AddMonths(1));
             Assert.That(created.IsSuccess, Is.True);
             var contract = created.Value;
             var item = contract.AddItem(fruit.Id, unit.Id, "Grade A", 100m, 1000m, day.AddDays(10));
             Assert.That(item.IsSuccess, Is.True);
             await db.AddRangeAsync(fruit, unit, orchard);
+            db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
+            db.Entry(fruit).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize("INFO-FRUIT");
             await Phase7SupplyChainPersistenceIntegrationTests.InsertLegacyContractAsync(db, contract, now);
             await db.SaveChangesAsync();
             await db.Database.ExecuteSqlInterpolatedAsync($"""
@@ -121,10 +125,13 @@ public class Fe02MigrationUpgradeIntegrationTests
             // Rebuild only the allowlisted test database: no downgrade through the new migration's Down.
             await Phase7SupplyChainPersistenceIntegrationTests.ResetAndMigrateToAsync(
                 db, "20261109102616_AddDurableSecurityOperationAudit");
-            var fruit = FruitType.Create("UPGRADE-FRUIT", "Upgrade Test Fruit");
+            var fruit = FruitType.Create("Upgrade Test Fruit");
             var unit = Unit.Create("UPGRADE-UNIT", "Upgrade Test Unit");
-            var orchard = MemberOrchard.Create("UPGRADE-ORCHARD", "Upgrade Test Orchard", "Test Address");
+            var orchardLegacyCode = "UPGRADE-ORCHARD".Trim().ToUpperInvariant();
+            var orchard = MemberOrchard.Create("Upgrade Test Orchard", "Test Address");
             await db.AddRangeAsync(fruit, unit, orchard);
+            db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
+            db.Entry(fruit).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize("UPGRADE-FRUIT");
             await db.SaveChangesAsync();
             await db.Database.ExecuteSqlInterpolatedAsync($"""
                 INSERT INTO OutputContracts (Id,ContractCode,BuyerName,SigningDate,ExpiryDate,Status,Notes,CreatedAt)

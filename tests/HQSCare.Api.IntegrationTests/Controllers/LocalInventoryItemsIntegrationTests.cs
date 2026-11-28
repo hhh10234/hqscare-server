@@ -79,9 +79,11 @@ public class LocalInventoryItemsIntegrationTests
         using var scope = _factory.Services.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-        var orchard = MemberOrchard.Create(orchardCode, "Test Orchard", "Ben Tre");
+        var orchardLegacyCode = orchardCode.Trim().ToUpperInvariant();
+        var orchard = MemberOrchard.Create("Test Orchard", "Ben Tre");
         orchard.AssignOwner(auth.UserId);
         context.MemberOrchards.Add(orchard);
+        context.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
 
         var unit = Unit.Create(unitCode, "Bag 50kg");
         if (unitInactive)

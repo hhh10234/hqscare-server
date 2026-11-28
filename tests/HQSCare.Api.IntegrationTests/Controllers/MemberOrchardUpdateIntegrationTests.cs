@@ -50,8 +50,10 @@ public class MemberOrchardUpdateIntegrationTests
     {
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var orchard = MemberOrchard.Create($"UPDATE_{Guid.NewGuid():N}", "Original", "Address", 100m, "Contact");
+        var orchardLegacyCode = $"UPDATE_{Guid.NewGuid():N}".Trim().ToUpperInvariant();
+        var orchard = MemberOrchard.Create("Original", "Address", 100m, "Contact");
         db.MemberOrchards.Add(orchard);
+        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
         await db.SaveChangesAsync();
         return orchard;
     }
@@ -83,6 +85,10 @@ public class MemberOrchardUpdateIntegrationTests
         var updated = await GetDetailAsync(orchard.Id);
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var persistedCode = await db.MemberOrchards.AsNoTracking()
+            .Where(o => o.Id == orchard.Id)
+            .Select(o => EF.Property<string>(o, "OrchardCode"))
+            .SingleAsync();
         var history = await db.ChangeHistories.AsNoTracking()
             .SingleAsync(h => h.EntityId == orchard.Id && h.Action == "Update");
         var actor = await db.Users.AsNoTracking()
@@ -94,6 +100,7 @@ public class MemberOrchardUpdateIntegrationTests
             Assert.That(updated.ApproximateArea, Is.EqualTo(250.1234m));
             Assert.That(updated.ContactInformation, Is.Null);
             Assert.That(updated.OrchardCode, Is.EqualTo(original.OrchardCode));
+            Assert.That(persistedCode, Is.EqualTo(original.OrchardCode));
             Assert.That(updated.Status, Is.EqualTo(original.Status));
             Assert.That(updated.RowVersion, Is.Not.EqualTo(original.RowVersion));
             Assert.That(history.ChangedBy, Is.EqualTo(actor.Id));
@@ -161,15 +168,30 @@ public class MemberOrchardUpdateIntegrationTests
 
         Assert.That(deactivated.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var inactive = await GetDetailAsync(orchard.Id);
-        Assert.That(inactive.Status, Is.EqualTo(OrchardStatus.Inactive));
+        Assert.Multiple(() =>
+        {
+            Assert.That(inactive.Status, Is.EqualTo(OrchardStatus.Inactive));
+            Assert.That(inactive.OrchardCode, Is.EqualTo(original.OrchardCode));
+        });
         using var activated = await _client.PutAsJsonAsync(
             $"/api/member-orchards/{orchard.Id}/status",
             new UpdateMemberOrchardStatusRequest(true, inactive.RowVersion));
         Assert.That(activated.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        Assert.That((await GetDetailAsync(orchard.Id)).Status, Is.EqualTo(OrchardStatus.Active));
+        var active = await GetDetailAsync(orchard.Id);
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var persisted = await db.MemberOrchards.AsNoTracking()
+            .Where(o => o.Id == orchard.Id)
+            .Select(o => new { o.Status, OrchardCode = EF.Property<string>(o, "OrchardCode") })
+            .SingleAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(active.Status, Is.EqualTo(OrchardStatus.Active));
+            Assert.That(active.OrchardCode, Is.EqualTo(original.OrchardCode));
+            Assert.That(persisted.Status, Is.EqualTo(OrchardStatus.Active));
+            Assert.That(persisted.OrchardCode, Is.EqualTo(original.OrchardCode));
+        });
         var history = await db.ChangeHistories.AsNoTracking()
             .Where(h => h.EntityId == orchard.Id).ToListAsync();
         Assert.That(history, Has.Count.EqualTo(2));
@@ -479,12 +501,6 @@ public class MemberOrchardUpdateIntegrationTests
 
         public Task<MemberOrchard?> GetByIdAsync(Guid id, CancellationToken ct = default)
             => inner.GetByIdAsync(id, ct);
-
-        public Task<MemberOrchard?> GetByCodeAsync(string normalizedCode, CancellationToken ct = default)
-            => inner.GetByCodeAsync(normalizedCode, ct);
-
-        public Task AddAsync(MemberOrchard orchard, CancellationToken ct = default)
-            => inner.AddAsync(orchard, ct);
     }
 
     private static async Task AssertProblemAsync(

@@ -1,6 +1,7 @@
 # SPEC — Danh mục Dùng chung & Quản lý Vườn Thành viên (Master Data & Member Orchards)
 
-> Version: 1.2 | Owner: Hoàng Huy Hoàng | Ngày: 2026-11-05 (§9 — API UC-067 Manage Shared Input Product Catalog)
+> Version: 1.3 | Owner: Hoàng Huy Hoàng | Ngày: 2026-11-27 (Issue #48 — API loại quả và giống theo tên; §3, §7, §8)
+> Delta 1.3: người dùng duyệt cập nhật đặc tả; Navigator ghi duyệt thiết kế, chưa nghiệm thu triển khai.
 > Status: **APPROVED** — Bản v1.0 được người dùng phê duyệt 2026-10-20 (theo Phụ lục 15.2 kế hoạch T-20261020-domain-model-persistence); Delta v1.1 được Navigator phê duyệt ngày 2026-10-21 theo Mục 15.8 kế hoạch T-20261020-domain-model-persistence.
 
 
@@ -57,6 +58,12 @@ Cung cấp nền tảng quản lý danh mục nông nghiệp chuẩn hóa cấp 
 - THE hệ thống SHALL ràng buộc `OwnerId` trên `MemberOrchards` là khoá ngoại (FK) nullable trỏ tới `Users(Id)` kèm Filtered Unique Index `WHERE [OwnerId] IS NOT NULL`, đảm bảo mỗi Chủ vườn chỉ sở hữu tối đa 1 vườn (GBR-12).
 - THE hệ thống SHALL quản lý Tệp đính kèm (`Attachments`) và Thông báo (`Notifications`) thông qua các bảng quan hệ tường minh, có khoá ngoại chặt chẽ.
 - THE hệ thống SHALL ghi nhận chủ động Lịch sử Biến động Dữ liệu (`ChangeHistories`) trong cùng database transaction của Unit of Work đối với các biến động trạng thái vườn và danh mục (ADR-021).
+
+### 3.1. API danh mục theo tên — FruitType/Variety, Issue #48 (thiết kế APPROVED)
+
+- Đại diện HTX tạo theo tên qua `POST /api/fruit-types/by-name` và `POST /api/varieties/by-name`. Không yêu cầu mã; tạo giống phải gửi `fruitTypeId` hợp lệ. Thành công trả 201, ID và Location. Khi sửa tên, xác định bản ghi bằng ID và kiểm `rowVersion`; không cần mã, không đổi ID, liên kết hay mã kỹ thuật cũ. Giữ validation tên/mô tả, quyền (§2), concurrency và audit cùng giao dịch. Các POST/PUT cũ và hợp đồng phản hồi hiện có vẫn tương thích.
+- `GET /api/fruit-types/name-options` và `GET /api/varieties/name-options` phục vụ HTX và chủ vườn: tìm theo tên, phân trang và sắp theo tên rồi ID; khi chọn giống theo `fruitTypeId` chỉ trả giống thuộc đúng loại. Trả ID/tên và thông tin cần cho chọn/sửa (gồm rowVersion cho sửa), không trả mã trên các danh sách mới. Mã khớp nhưng tên không khớp không được tính là kết quả. Luồng spatial/map nhận ID theo SPEC `feat-orchard-spatial`, không dùng tên làm khóa.
+- Tên sau chuẩn hóa NFC, chữ thường invariant, trim và gộp khoảng trắng, giữ dấu: không trùng toàn danh mục loại quả hoặc trong cùng loại đối với giống. Không tái dùng tên inactive/đã xóa mềm; khi đổi tên loại trừ chính ID. Hai loại khác nhau có thể có giống cùng tên. Lỗi validation 400, trùng tên 409; không lưu bản ghi hay audit khi thất bại. Cột/index mã cũ chỉ là tương thích nội bộ, không chứng minh uniqueness tên; bảo đảm cạnh tranh ở DB còn cần gate schema/dữ liệu riêng trước nghiệm thu cuối.
 
 ### Theo sự kiện (Event-driven)
 - WHEN Đại diện HTX đăng ký Vườn mới (UC-010), THE hệ thống SHALL kiểm tra Mã vườn (`OrchardCode`) không trùng lặp toàn hệ thống, gán trạng thái khởi tạo `Active`, chỉ tiếp nhận thông tin hành chính cơ sở và khởi tạo ranh giới không gian `Boundary` mang giá trị `NULL`; không tiếp nhận dữ liệu không gian ranh giới tại bước đăng ký này (GBR-03).
@@ -197,8 +204,9 @@ Cung cấp nền tảng quản lý danh mục nông nghiệp chuẩn hóa cấp 
 
 ## 7. Tiêu chí nghiệm thu
 
-- [ ] `FruitType Entity & Configuration`: Tạo loại quả thành công, mã/tên không trùng lặp, ánh xạ đúng kiểu nvarchar, rowversion.
-- [ ] `Variety Invariants & FK`: Giống cây bắt buộc thuộc một Loại quả hợp lệ; Mã giống duy nhất toàn hệ thống.
+- [ ] `FruitType`: Đại diện HTX tạo không gửi mã, sửa tên theo ID/rowVersion; giữ ID, audit, ràng buộc tên toàn danh mục và cấu hình nvarchar. Token cũ không ghi đè. Client cũ giữ hành vi hiện tại.
+- [ ] `Variety`: tạo không gửi mã, bắt buộc loại quả hợp lệ; sửa tên giữ ID/FK và tham chiếu hiện hữu. Tên chuẩn hóa trùng trong cùng loại (kể cả tên inactive) bị từ chối; khác loại được dùng cùng tên. Index mã kỹ thuật legacy không thay cho kiểm tên khi ghi đồng thời.
+- [ ] `Lookup và liên kết`: tìm theo tên, phân trang theo tên/ID, không khớp chỉ vì trùng mã; chọn bằng GUID và lọc giống đúng loại. HTX ghi, chủ vườn chỉ đọc, không token bị từ chối. Kiểm cả luồng mới và contract cũ; không suy từ unit test thành đã kiểm HTTP/DB.
 - [ ] `Unit Invariants`: Tên đơn vị duy nhất, ký hiệu bắt buộc.
 - [ ] `InputProduct Schema & Unfiltered Unique`: Quản lý vật tư với ProductName, Category, PurchasePackage, Brand, Manufacturer, ActiveIngredient, Status (Active/Inactive), RowVersion; ràng buộc `UQ_InputProducts_Name_Manufacturer` unfiltered enforce cấm trùng tên khi Manufacturer null.
 - [ ] `MemberOrchard Unique Code`: Mã vườn sinh theo UC-010 duy nhất; trùng mã trả 409.
@@ -217,7 +225,7 @@ Cung cấp nền tảng quản lý danh mục nông nghiệp chuẩn hóa cấp 
 
 - KHÔNG triển khai use case `UC-014` (Tạo chiến dịch gom mua vật tư) trong phân hệ này (thuộc Đợt 8 FE-01).
 - KHÔNG quản lý Dụng cụ làm vườn (Tool) trong `InputProducts` (dụng cụ thuộc quản lý kho vườn `InventoryItems` theo UC-068).
-- KHÔNG xây dựng API endpoint hay Controller trong đợt này (lượt này chỉ tập trung Domain entities và Persistence SQL Server).
+- Giới hạn Domain/Persistence của đợt nền không cấp API chung cho mọi danh mục. Ngoại lệ đã duyệt: InputProducts (§9), và riêng Issue #48: quản lý FruitType/Variety theo tên, chọn theo ID (§3.1 và §7). Không mở rộng quyền ghi của owner, không mở VarietyLifecycle, migration hay xóa dữ liệu.
 - KHÔNG sửa đổi thực thể `User` hay `RefreshToken` ở lượt này.
 
 ---

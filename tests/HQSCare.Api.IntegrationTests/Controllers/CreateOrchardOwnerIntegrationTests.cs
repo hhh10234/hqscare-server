@@ -58,16 +58,24 @@ public class CreateOrchardOwnerIntegrationTests
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var suffix = Guid.NewGuid().ToString("N")[..8];
         var sharedName = $"Available Orchard {suffix}";
-        var first = MemberOrchard.Create($"AV1_{suffix}", sharedName, "First address", 0m, "First contact");
-        var second = MemberOrchard.Create($"AV2_{suffix}", sharedName, "Second address", null, null);
-        var inactive = MemberOrchard.Create($"AVI_{suffix}", sharedName, "Inactive address");
+        var firstLegacyCode = $"AV1_{suffix}".Trim().ToUpperInvariant();
+        var first = MemberOrchard.Create(sharedName, "First address", 0m, "First contact");
+        var secondLegacyCode = $"AV2_{suffix}".Trim().ToUpperInvariant();
+        var second = MemberOrchard.Create(sharedName, "Second address", null, null);
+        var inactiveLegacyCode = $"AVI_{suffix}".Trim().ToUpperInvariant();
+        var inactive = MemberOrchard.Create(sharedName, "Inactive address");
         Assert.That(inactive.Deactivate("Unavailable for onboarding").IsSuccess, Is.True);
         var (_, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory);
-        var assigned = MemberOrchard.Create($"AVA_{suffix}", sharedName, "Assigned address", ownerId: ownerId);
+        var assignedLegacyCode = $"AVA_{suffix}".Trim().ToUpperInvariant();
+        var assigned = MemberOrchard.Create(sharedName, "Assigned address", ownerId: ownerId);
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             await db.MemberOrchards.AddRangeAsync(first, second, inactive, assigned);
+            db.Entry(first).Property<string>("OrchardCode").CurrentValue = firstLegacyCode;
+            db.Entry(second).Property<string>("OrchardCode").CurrentValue = secondLegacyCode;
+            db.Entry(inactive).Property<string>("OrchardCode").CurrentValue = inactiveLegacyCode;
+            db.Entry(assigned).Property<string>("OrchardCode").CurrentValue = assignedLegacyCode;
             await db.SaveChangesAsync();
         }
 
@@ -77,7 +85,7 @@ public class CreateOrchardOwnerIntegrationTests
         var expected = await freshDb.MemberOrchards.AsNoTracking()
             .Where(o => o.Status == HQSCare.Domain.Enums.OrchardStatus.Active && o.OwnerId == null)
             .OrderBy(o => o.OrchardName).ThenBy(o => o.Id)
-            .Select(o => new { o.Id, o.OrchardCode, o.OrchardName, o.Address, o.ApproximateArea, o.ContactInformation, o.RowVersion })
+            .Select(o => new { o.Id, OrchardCode = EF.Property<string>(o, "OrchardCode"), o.OrchardName, o.Address, o.ApproximateArea, o.ContactInformation, o.RowVersion })
             .ToListAsync();
         const int pageSize = 100;
         var actual = new List<MemberOrchardDto>();
@@ -249,9 +257,11 @@ public class CreateOrchardOwnerIntegrationTests
             inactive.Deactivate(DateTimeOffset.UnixEpoch);
             var assigned = User.Create($"used_{suffix}", $"used_{suffix}@example.com", "hash", "Assigned", UniquePhone(), Roles.OrchardOwner);
             await db.Users.AddRangeAsync(eligible, inactive, assigned);
-            var orchard = MemberOrchard.Create($"USED_{suffix}", "Used", "Address", ownerId: assigned.Id);
+            var orchardLegacyCode = $"USED_{suffix}".Trim().ToUpperInvariant();
+            var orchard = MemberOrchard.Create("Used", "Address", ownerId: assigned.Id);
             orchard.Deactivate("Closed orchard");
             db.MemberOrchards.Add(orchard);
+            db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
             await db.SaveChangesAsync();
             eligibleId = eligible.Id;
             inactiveId = inactive.Id;

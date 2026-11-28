@@ -56,7 +56,8 @@ internal sealed class SearchOrchardObjectsQueryHandler(
             lifecycleStatuses,
             objectTypes,
             request.IsEmptyPosition,
-            fruitType);
+            fruitType,
+            request.FruitTypeId);
 
         var items = await orchardMapQueries.SearchAsync(header.OrchardId, criteria, cancellationToken);
 

@@ -19,10 +19,7 @@ internal sealed class ZoneConfiguration : IEntityTypeConfiguration<Zone>
         builder.Property(x => x.MemberOrchardId)
             .IsRequired();
 
-        builder.Property(x => x.ZoneCode)
-            .HasMaxLength(Zone.MaxZoneCodeLength)
-            .IsUnicode(false)
-            .IsRequired();
+        LegacyCatalogCodeConfiguration.Configure(builder, LegacyCatalogCodeConfiguration.ZoneCode);
 
         builder.Property(x => x.ZoneName)
             .HasMaxLength(Zone.MaxZoneNameLength)
@@ -35,7 +32,7 @@ internal sealed class ZoneConfiguration : IEntityTypeConfiguration<Zone>
         builder.Property(x => x.RowVersion)
             .IsRowVersion();
 
-        builder.HasIndex(x => new { x.MemberOrchardId, x.ZoneCode })
+        builder.HasIndex(nameof(Zone.MemberOrchardId), LegacyCatalogCodeConfiguration.ZoneCode)
             .IsUnique();
 
         builder.HasOne(x => x.MemberOrchard)

@@ -4,6 +4,7 @@ using HQSCare.Application.Features.FruitTypes.Commands.UpdateFruitType;
 using HQSCare.Application.Features.FruitTypes.Commands.UpdateFruitTypeStatus;
 using HQSCare.Application.Features.FruitTypes.DTOs;
 using HQSCare.Application.Features.FruitTypes.Queries.GetFruitTypeById;
+using HQSCare.Application.Features.FruitTypes.Queries.GetFruitTypeNameOptions;
 using HQSCare.Application.Features.FruitTypes.Queries.GetFruitTypesPaged;
 using HQSCare.Domain.Constants;
 using Microsoft.AspNetCore.Authorization;
@@ -66,6 +67,33 @@ public sealed class FruitTypesController : ApiControllerBase
         var result = await Sender.Send(command, cancellationToken);
         var location = result.IsSuccess ? $"/api/fruit-types/{result.Value.Id}" : null;
         return HandleCreatedResult(result, location);
+    }
+
+    [HttpPost("~/api/fruit-types/by-name")]
+    [Authorize(Roles = Roles.CooperativeRepresentative)]
+    [ProducesResponseType(typeof(CreateFruitTypeResponseDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status415UnsupportedMediaType)]
+    public async Task<IActionResult> CreateByNameAsync(
+        [FromBody] CreateFruitTypeByNameCommand command, CancellationToken cancellationToken)
+    {
+        var result = await Sender.Send(command, cancellationToken);
+        var location = result.IsSuccess ? $"/api/fruit-types/{result.Value.Id}" : null;
+        return HandleCreatedResult(result, location);
+    }
+
+    [HttpGet("~/api/fruit-types/name-options")]
+    [ProducesResponseType(typeof(PaginatedList<FruitTypeNameOptionDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> GetNameOptionsAsync(
+        [FromQuery] GetFruitTypeNameOptionsQuery query, CancellationToken cancellationToken)
+    {
+        return HandleResult(await Sender.Send(query, cancellationToken));
     }
 
     [HttpPut("~/api/fruit-types/{id:guid}")]

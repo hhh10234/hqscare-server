@@ -11,6 +11,7 @@ namespace HQSCare.Application.Features.Varieties.Commands.UpdateVariety;
 
 internal sealed class UpdateVarietyCommandHandler(
     IVarietyRepository repository,
+    IVarietyLegacyCodes legacyCodes,
     IChangeHistoryRepository historyRepository,
     ICurrentUser currentUser,
     TimeProvider clock) : IRequestHandler<UpdateVarietyCommand, Result>
@@ -28,7 +29,7 @@ internal sealed class UpdateVarietyCommandHandler(
             return Result.Failure(CommonErrors.ConcurrencyConflict);
         }
 
-        var match = await repository.GetByNameAsync(
+        var match = await legacyCodes.FindByNameAsync(
             variety.FruitTypeId, request.Name.Trim(), request.Id, cancellationToken);
         if (match is not null)
         {

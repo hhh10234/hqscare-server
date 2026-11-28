@@ -34,6 +34,7 @@ internal sealed class GetOrchardSpatialSummaryQueryHandler(
             request.VarietyId,
             fruitType,
             request.IncludeRowBreakdown,
+            request.FruitTypeId,
             cancellationToken);
     }
 }

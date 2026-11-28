@@ -461,9 +461,9 @@ public sealed class PlantsRegistrationIntegrationTests
 
         // 1. Unrelated entity constraint (Zone code duplicate) maps to ZoneErrors.ZoneCodeAlreadyExists, not PlantError
         var existingZone = await db.Zones.FirstAsync(z => z.MemberOrchardId == seeded.OrchardId);
+        var duplicateZoneLegacyCode = db.Entry(existingZone).Property<string>("ZoneCode").CurrentValue;
         var duplicateZone = Zone.Create(
             existingZone.MemberOrchardId,
-            existingZone.ZoneCode, // duplicate
             "Duplicate Zone",
             new Polygon(new LinearRing([
                 new Coordinate(106.0, 10.0),
@@ -474,6 +474,7 @@ public sealed class PlantsRegistrationIntegrationTests
             ])) { SRID = 4326 });
 
         db.Zones.Add(duplicateZone);
+        db.Entry(duplicateZone).Property<string>("ZoneCode").CurrentValue = duplicateZoneLegacyCode;
 
         var zoneResult = await uow.SaveChangesAsync();
         Assert.Multiple(() =>
@@ -829,12 +830,13 @@ public sealed class PlantsRegistrationIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var row2LegacyCode = "ROW-02";
             var row2 = PlantingRow.Create(
                 zoneId,
-                "ROW-02",
                 "Row 2",
                 new LineString([new Coordinate(106.16, 10.16), new Coordinate(106.17, 10.17)]) { SRID = 4326 });
             db.PlantingRows.Add(row2);
+            db.Entry(row2).Property<string>("RowCode").CurrentValue = row2LegacyCode;
             await db.SaveChangesAsync();
 
             var pos2 = PlantPosition.Create(

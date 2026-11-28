@@ -23,9 +23,10 @@ public static class FruitTypeErrors
         Distinctions = "Name comparison follows the existing database collation; application check has no unique name constraint.",
         DefaultHttpStatus = 409,
         Location = ErrorPayloadLocation.ErrorCode)]
-    public static Error NameAlreadyExists(string name, string existingCode) =>
-        Error.Conflict(NameAlreadyExistsCode,
-            $"Fruit type name '{name}' is already used by fruit type with code '{existingCode}'. Please enter a different name.");
+    public static Error NameAlreadyExists(string name, string? existingCode) =>
+        Error.Conflict(NameAlreadyExistsCode, existingCode is null
+            ? $"Fruit type name '{name}' is already in use. Please enter a different name."
+            : $"Fruit type name '{name}' is already used by fruit type with code '{existingCode}'. Please enter a different name.");
     public const string NotFoundCode = "FruitType.NotFound";
 
     [ErrorMetadata(NotFoundCode,

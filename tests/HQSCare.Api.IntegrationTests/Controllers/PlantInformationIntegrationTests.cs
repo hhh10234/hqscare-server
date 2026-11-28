@@ -5,6 +5,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using HQSCare.Api.IntegrationTests.Common;
+using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.Plants.DTOs;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
@@ -846,10 +847,12 @@ public sealed class PlantInformationIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var newFruitType = FruitType.Create($"FT_CROSS_{Guid.NewGuid():N}"[..12], "Cross Fruit");
-            var newVariety = Variety.Create(newFruitType.Id, $"VR_CROSS_{Guid.NewGuid():N}"[..12], "Cross Variety");
+            var newFruitType = FruitType.Create("Cross Fruit");
+            var newVariety = Variety.Create(newFruitType.Id, "Cross Variety");
             db.FruitTypes.Add(newFruitType);
+            db.Entry(newFruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT_CROSS_{Guid.NewGuid():N}"[..12]);
             db.Varieties.Add(newVariety);
+            db.Entry(newVariety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR_CROSS_{Guid.NewGuid():N}"[..12]);
             await db.SaveChangesAsync();
             newVarietyId = newVariety.Id;
         }
@@ -938,9 +941,10 @@ public sealed class PlantInformationIntegrationTests
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var currentVariety = await db.Varieties.SingleAsync(v => v.Id == seeded.VarietyId);
-            var retiredVariety = Variety.Create(currentVariety.FruitTypeId, $"VR_RET_{Guid.NewGuid():N}"[..12], "Retired Variety");
+            var retiredVariety = Variety.Create(currentVariety.FruitTypeId, "Retired Variety");
             retiredVariety.Retire();
             db.Varieties.Add(retiredVariety);
+            db.Entry(retiredVariety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR_RET_{Guid.NewGuid():N}"[..12]);
             await db.SaveChangesAsync();
             retiredVarietyId = retiredVariety.Id;
         }

@@ -1,4 +1,5 @@
 using HQSCare.Api.IntegrationTests.Common;
+using HQSCare.Application.Common.Models;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -352,9 +353,10 @@ public class Phase7SupplyChainPersistenceIntegrationTests
 
         // Check 3: Decimal Precision Round-Trip (18,2) Currency and (18,4) Quantities
         var unit = Unit.Create("UNIT-DEC-01", "Decimal Unit");
-        var fruitType = FruitType.Create("FT-DEC-01", $"Fruit {Guid.NewGuid():N}");
+        var fruitType = FruitType.Create($"Fruit {Guid.NewGuid():N}");
         await db.Units.AddAsync(unit);
         await db.FruitTypes.AddAsync(fruitType);
+        db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize("FT-DEC-01");
         await db.SaveChangesAsync();
 
         var contract = OutputContract.Create("HD-DECIMAL-RT-01", "Ben Mua RT", _today, _today.AddMonths(3)).Value;
@@ -397,16 +399,20 @@ public class Phase7SupplyChainPersistenceIntegrationTests
         // A. Seed Master Data & Spatial Principals
         var unit = Unit.Create("KG-P7", "Kilogram P7");
         var inputProduct = InputProduct.Create("NPK-P7", "Phan bon", "Bao 50kg");
-        var fruitType = FruitType.Create("FT-P7", $"Fruit {Guid.NewGuid():N}");
+        var fruitType = FruitType.Create($"Fruit {Guid.NewGuid():N}");
         await db.Units.AddAsync(unit);
         await db.InputProducts.AddAsync(inputProduct);
         await db.FruitTypes.AddAsync(fruitType);
+        db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize("FT-P7");
         await db.SaveChangesAsync();
 
-        var variety = Variety.Create(fruitType.Id, "VAR-P7", "Xoai Cat Chu P7");
-        var orchard = MemberOrchard.Create("ORCH-P7-01", "Vuon P7", "Tien Giang");
+        var variety = Variety.Create(fruitType.Id, "Xoai Cat Chu P7");
+        var orchardLegacyCode = "ORCH-P7-01".Trim().ToUpperInvariant();
+        var orchard = MemberOrchard.Create("Vuon P7", "Tien Giang");
         await db.Varieties.AddAsync(variety);
+        db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize("VAR-P7");
         await db.MemberOrchards.AddAsync(orchard);
+        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
         await db.SaveChangesAsync();
 
         var geom = new GeometryFactory(new PrecisionModel(), 4326).CreatePolygon([
@@ -416,7 +422,8 @@ public class Phase7SupplyChainPersistenceIntegrationTests
             new Coordinate(106.1, 10.2),
             new Coordinate(106.1, 10.1)
         ]);
-        var zone = Zone.Create(orchard.Id, "Z-P7-01", "Khu P7", geom);
+        var zoneLegacyCode = "Z-P7-01";
+        var zone = Zone.Create(orchard.Id, "Khu P7", geom);
         var lifecycle = VarietyLifecycle.Create(orchard.Id, variety.Id, new DateOnly(2026, 1, 1), 1).Value;
         var lStage = lifecycle.AddLifecycleStage(10, "Kinh doanh").Value;
         var sStage = lStage.AddSeasonalStage(10, "Thu hoach").Value;
@@ -432,6 +439,7 @@ public class Phase7SupplyChainPersistenceIntegrationTests
             zone: zone).Value;
 
         await db.Zones.AddAsync(zone);
+        db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
         await db.VarietyLifecycles.AddAsync(lifecycle);
         await db.CropSeasons.AddAsync(season);
         await db.SaveChangesAsync();

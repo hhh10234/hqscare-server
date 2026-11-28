@@ -16,12 +16,9 @@ internal sealed class FruitTypeConfiguration : IEntityTypeConfiguration<FruitTyp
 
         builder.HasKey(x => x.Id);
 
-        builder.Property(x => x.Code)
-            .HasMaxLength(FruitType.MaxCodeLength)
-            .IsUnicode(false)
-            .IsRequired();
+        LegacyCatalogCodeConfiguration.Configure(builder, LegacyCatalogCodeConfiguration.Code);
 
-        builder.HasIndex(x => x.Code)
+        builder.HasIndex(LegacyCatalogCodeConfiguration.Code)
             .IsUnique();
 
         builder.Property(x => x.Name)

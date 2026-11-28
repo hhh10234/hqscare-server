@@ -59,12 +59,12 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructure(
         this IServiceCollection services,
         IConfiguration configuration,
-        IHostEnvironment? environment = null)
+        IHostEnvironment? environment = null,
+        bool isDocumentGenerationRun = false)
     {
         services.AddScoped<IContractUploadClaims, HQSCare.Infrastructure.Storage.ContractUploadClaims>();
         services.AddScoped<IStagedContractUploads, HQSCare.Infrastructure.Storage.StagedContractUploads>();
         services.AddScoped<IStagedContractUploadCleanup, HQSCare.Infrastructure.Storage.StagedContractUploadCleanup>();
-        services.AddHostedService<HQSCare.Infrastructure.Storage.StagedUploadMaintenanceWorker>();
         services.AddSingleton<HQSCare.Infrastructure.Storage.StagedUploadMaintenanceCursor>();
         services.AddScoped<IStagedUploadMaintenance, HQSCare.Infrastructure.Storage.StagedUploadMaintenance>();
         services.AddScoped<IStagedContractUploadReconciliation, HQSCare.Infrastructure.Storage.StagedContractUploadReconciliation>();
@@ -142,20 +142,17 @@ public static class DependencyInjection
         services.AddScoped<IOutputContractAttachmentQueries, OutputContractAttachmentQueries>();
         services.AddScoped<IOutputContractCompletionReads, OutputContractCompletionReads>();
         services.AddScoped<IFe02NotificationDispatcher, Fe02NotificationDispatcher>();
-        services.AddHostedService<Fe02NotificationWorker>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<ISecurityOperationStore, SecurityOperationStore>();
         services.AddScoped<ISecurityOperationDispatcher, SecurityOperationDispatcher>();
         services.AddScoped<SecurityOperationReconciliationQueries>();
         services.AddScoped<RedisSecurityOperationReceipts>();
         services.AddScoped<SecurityOperationReconciler>();
-        services.AddHostedService<SecurityOperationReconciliationWorker>();
         services.AddScoped<IInputCoordinationRepository, InputCoordinationRepository>();
         services.AddScoped<IInputCoordinationQueries, InputCoordinationQueries>();
         services.AddScoped<IInputCoordinationTransactionManager, InputCoordinationTransactionManager>();
         services.AddScoped<IAuditIpRetentionStore, AuditIpRetentionStore>();
         services.AddScoped<AuditIpRetentionCoordinator>();
-        services.AddHostedService<AuditIpRetentionWorker>();
 
         services.AddSingleton<IPasswordHasher, PasswordHasher>();
         services.AddSingleton<IDummyHashProvider, DummyHashProvider>();
@@ -167,7 +164,9 @@ public static class DependencyInjection
         services.AddScoped<IUserQueries>(sp => sp.GetRequiredService<UserRepository>());
         services.AddScoped<IPasswordChangeRequirementQueries>(sp => sp.GetRequiredService<UserRepository>());
         services.AddScoped<IMemberOrchardRepository, MemberOrchardRepository>();
+        services.AddScoped<IMemberOrchardLegacyCodes, MemberOrchardRepository>();
         services.AddScoped<IFruitTypeRepository, FruitTypeRepository>();
+        services.AddScoped<IFruitTypeLegacyCodes, FruitTypeRepository>();
         services.AddScoped<IFruitTypeQueries, FruitTypeQueries>();
         services.AddScoped<IInputProductRepository, InputProductRepository>();
         services.AddScoped<IInputProductQueries, InputProductQueries>();
@@ -176,6 +175,7 @@ public static class DependencyInjection
         services.AddScoped<IUnitRepository, UnitRepository>();
         services.AddScoped<IUnitQueries, UnitQueries>();
         services.AddScoped<IVarietyRepository, VarietyRepository>();
+        services.AddScoped<IVarietyLegacyCodes, VarietyRepository>();
         services.AddScoped<IVarietyQueries, VarietyQueries>();
         services.AddScoped<IMemberOrchardQueries, MemberOrchardQueries>();
         services.AddScoped<IChangeHistoryRepository, ChangeHistoryRepository>();
@@ -183,11 +183,13 @@ public static class DependencyInjection
         services.AddScoped<IPlantRepository, PlantRepository>();
         services.AddScoped<ZoneRepository>();
         services.AddScoped<IZoneRepository>(sp => sp.GetRequiredService<ZoneRepository>());
+        services.AddScoped<IZoneLegacyCodes>(sp => sp.GetRequiredService<ZoneRepository>());
         services.AddScoped<IOrchardMapQueries>(sp => sp.GetRequiredService<ZoneRepository>());
         services.AddScoped<PlantRepository>();
         services.AddScoped<IPlantRepository>(sp => sp.GetRequiredService<PlantRepository>());
         services.AddScoped<IPlantQueries>(sp => sp.GetRequiredService<PlantRepository>());
         services.AddScoped<IPlantingRowRepository, PlantingRowRepository>();
+        services.AddScoped<IPlantingRowLegacyCodes, PlantingRowRepository>();
         services.AddScoped<IPlantPositionRepository, PlantPositionRepository>();
         services.AddScoped<IPlantPositionQueries, PlantPositionQueries>();
         services.AddSingleton<IGeodeticDistanceCalculator, GeodeticDistanceCalculator>();
@@ -335,7 +337,6 @@ public static class DependencyInjection
         services.AddScoped<HQSCare.Application.Common.Interfaces.IWorkerPiiRetentionStore, HQSCare.Infrastructure.Persistence.Repositories.WorkerPiiRetentionStore>();
         services.AddScoped<HQSCare.Infrastructure.Services.WorkerPiiRetentionCoordinator>();
         services.AddScoped<HQSCare.Infrastructure.Services.WorkerRestoreFenceCoordinator>();
-        services.AddHostedService<HQSCare.Infrastructure.Services.WorkerPiiRetentionWorker>();
 
         services.AddOptions<DecoderWorkerOptions>()
             .Bind(configuration.GetSection(DecoderWorkerOptions.SectionName))
@@ -424,10 +425,8 @@ public static class DependencyInjection
         services.AddScoped<ISmtpEmailSender, SmtpEmailSender>();
         services.AddScoped<IAccessResetTokenService, RedisAccessResetTokenService>();
         services.AddScoped<IAccessResetMail, AccessResetMail>();
-        services.AddHostedService<PasswordResetDeliveryWorker>();
         services.AddScoped<ISeasonalCarePlanAdjustmentCoordinationLock, RedisSeasonalCarePlanAdjustmentCoordinationLock>();
         services.AddScoped<ISeasonalCarePlanAdjustmentCycleExecutor, SeasonalCarePlanAdjustmentCycleExecutor>();
-        services.AddHostedService<SeasonalCarePlanEffectiveAdjustmentProcessor>();
 
         services.Configure<ReminderJobsOptions>(configuration.GetSection(ReminderJobsOptions.SectionName));
         services.AddSingleton<IValidateOptions<ReminderJobsOptions>, ReminderJobsOptionsValidator>();
@@ -441,8 +440,19 @@ public static class DependencyInjection
         services.AddSingleton<ICareDueReminderCoordinationLock, RedisCareDueReminderCoordinationLock>();
         services.AddSingleton<IStageReviewReminderCoordinationLock, RedisStageReviewReminderCoordinationLock>();
 
-        services.AddHostedService<CareDueReminderJob>();
-        services.AddHostedService<StageReviewReminderJob>();
+        // The generator builds the API host for metadata only; workers can write to external stores.
+        if (!isDocumentGenerationRun)
+        {
+            services.AddHostedService<HQSCare.Infrastructure.Storage.StagedUploadMaintenanceWorker>();
+            services.AddHostedService<Fe02NotificationWorker>();
+            services.AddHostedService<SecurityOperationReconciliationWorker>();
+            services.AddHostedService<AuditIpRetentionWorker>();
+            services.AddHostedService<WorkerPiiRetentionWorker>();
+            services.AddHostedService<PasswordResetDeliveryWorker>();
+            services.AddHostedService<SeasonalCarePlanEffectiveAdjustmentProcessor>();
+            services.AddHostedService<CareDueReminderJob>();
+            services.AddHostedService<StageReviewReminderJob>();
+        }
 
         return services;
     }

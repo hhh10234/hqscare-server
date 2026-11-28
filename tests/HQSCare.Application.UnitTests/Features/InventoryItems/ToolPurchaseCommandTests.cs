@@ -43,7 +43,7 @@ public class ToolPurchaseCommandTests
         _clientIpProvider = new FakeClientIpProvider("192.168.1.100");
         _clock = new FakeTimeProvider(_clockNow);
 
-        _orchard = MemberOrchard.Create("VO-INV-01", "Main Orchard", "Ben Tre", ownerId: _owner);
+        _orchard = MemberOrchard.Create("Main Orchard", "Ben Tre", ownerId: _owner);
         _orchards.Orchards.Add(_orchard);
 
         _tool = WithVersion(Valid(InventoryItem.CreateReusableTool(
@@ -123,7 +123,7 @@ public class ToolPurchaseCommandTests
     public async Task Handle_WhenOrchardOwnerDoesNotMatchCurrentUser_ReturnsOrchardNotFound_AndDoesNotQueryItemOrWriteHistory()
     {
         var otherOwner = Guid.NewGuid();
-        var otherOrchard = MemberOrchard.Create("VO-INV-99", "Other Orchard", "Ben Tre", ownerId: otherOwner);
+        var otherOrchard = MemberOrchard.Create("Other Orchard", "Ben Tre", ownerId: otherOwner);
         _orchards.Orchards.Add(otherOrchard);
         var command = CreateCommand(orchardId: otherOrchard.Id);
 
@@ -164,7 +164,7 @@ public class ToolPurchaseCommandTests
     [Test]
     public async Task Handle_WhenItemBelongsToDifferentOrchard_ReturnsItemNotFound_AndDoesNotWriteHistory()
     {
-        var otherOrchard = MemberOrchard.Create("VO-INV-02", "Other Orchard Same Owner", "Ben Tre", ownerId: _owner);
+        var otherOrchard = MemberOrchard.Create("Other Orchard Same Owner", "Ben Tre", ownerId: _owner);
         _orchards.Orchards.Add(otherOrchard);
         var command = CreateCommand(orchardId: otherOrchard.Id, itemId: _tool.Id);
 
@@ -467,12 +467,6 @@ public class ToolPurchaseCommandTests
         }
 
         public Task<MemberOrchard?> GetForUpdateAsync(Guid id, byte[] originalRowVersion, CancellationToken ct = default) =>
-            throw new NotImplementedException();
-
-        public Task<MemberOrchard?> GetByCodeAsync(string normalizedCode, CancellationToken ct = default) =>
-            throw new NotImplementedException();
-
-        public Task AddAsync(MemberOrchard orchard, CancellationToken ct = default) =>
             throw new NotImplementedException();
 
         public void SetOriginalRowVersion(MemberOrchard orchard, byte[] rowVersion) =>

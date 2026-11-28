@@ -8,6 +8,7 @@ using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
+using HQSCare.Infrastructure.Persistence.Configurations;
 using HQSCare.Infrastructure.Persistence.Services;
 using Microsoft.EntityFrameworkCore;
 
@@ -60,9 +61,9 @@ internal sealed class WorkerPortalTaskAndProjectionQueries(
                                 ? (Guid?)t.TargetPlant.PlantPosition.PlantingRowId
                                 : null,
                         RowCode = t.TargetRow != null
-                            ? t.TargetRow.RowCode
+                            ? EF.Property<string>(t.TargetRow, LegacyCatalogCodeConfiguration.RowCode)
                             : t.TargetPlant != null && t.TargetPlant.PlantPosition != null && t.TargetPlant.PlantPosition.PlantingRow != null
-                                ? t.TargetPlant.PlantPosition.PlantingRow.RowCode
+                                ? EF.Property<string>(t.TargetPlant.PlantPosition.PlantingRow, LegacyCatalogCodeConfiguration.RowCode)
                                 : null,
                         PlantId = t.TargetPlantId,
                         PositionCode = t.TargetPlant != null && t.TargetPlant.PlantPosition != null
@@ -206,8 +207,8 @@ internal sealed class WorkerPortalTaskAndProjectionQueries(
                         {
                             cp.PlantId,
                             cp.Plant!.PlantPosition!.PositionCode,
-                            cp.Plant.PlantPosition.PlantingRow!.RowCode,
-                            cp.Plant.PlantPosition.PlantingRow.Zone!.ZoneName
+                            RowCode = EF.Property<string>(cp.Plant.PlantPosition.PlantingRow!, LegacyCatalogCodeConfiguration.RowCode),
+                            cp.Plant.PlantPosition.PlantingRow!.Zone!.ZoneName
                         }),
                     CareTaskTargetScope.Plant when task.TargetPlantId.HasValue => context.Set<Plant>()
                         .AsNoTracking()
@@ -216,8 +217,8 @@ internal sealed class WorkerPortalTaskAndProjectionQueries(
                         {
                             PlantId = p.Id,
                             p.PlantPosition!.PositionCode,
-                            p.PlantPosition.PlantingRow!.RowCode,
-                            p.PlantPosition.PlantingRow.Zone!.ZoneName
+                            RowCode = EF.Property<string>(p.PlantPosition.PlantingRow!, LegacyCatalogCodeConfiguration.RowCode),
+                            p.PlantPosition.PlantingRow!.Zone!.ZoneName
                         }),
                     CareTaskTargetScope.Row when task.TargetRowId.HasValue => context.Set<Plant>()
                         .AsNoTracking()
@@ -226,8 +227,8 @@ internal sealed class WorkerPortalTaskAndProjectionQueries(
                         {
                             PlantId = p.Id,
                             p.PlantPosition!.PositionCode,
-                            p.PlantPosition.PlantingRow!.RowCode,
-                            p.PlantPosition.PlantingRow.Zone!.ZoneName
+                            RowCode = EF.Property<string>(p.PlantPosition.PlantingRow!, LegacyCatalogCodeConfiguration.RowCode),
+                            p.PlantPosition.PlantingRow!.Zone!.ZoneName
                         }),
                     CareTaskTargetScope.Zone when task.TargetZoneId.HasValue => context.Set<Plant>()
                         .AsNoTracking()
@@ -236,8 +237,8 @@ internal sealed class WorkerPortalTaskAndProjectionQueries(
                         {
                             PlantId = p.Id,
                             p.PlantPosition!.PositionCode,
-                            p.PlantPosition.PlantingRow!.RowCode,
-                            p.PlantPosition.PlantingRow.Zone!.ZoneName
+                            RowCode = EF.Property<string>(p.PlantPosition.PlantingRow!, LegacyCatalogCodeConfiguration.RowCode),
+                            p.PlantPosition.PlantingRow!.Zone!.ZoneName
                         }),
                     _ => context.Set<Plant>()
                         .AsNoTracking()
@@ -246,8 +247,8 @@ internal sealed class WorkerPortalTaskAndProjectionQueries(
                         {
                             PlantId = p.Id,
                             p.PlantPosition!.PositionCode,
-                            p.PlantPosition.PlantingRow!.RowCode,
-                            p.PlantPosition.PlantingRow.Zone!.ZoneName
+                            RowCode = EF.Property<string>(p.PlantPosition.PlantingRow!, LegacyCatalogCodeConfiguration.RowCode),
+                            p.PlantPosition.PlantingRow!.Zone!.ZoneName
                         })
                 };
 

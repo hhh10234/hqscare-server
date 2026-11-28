@@ -374,7 +374,7 @@ public sealed class SliceU1SpatialApplicationParityGapTests
     public async Task UT_OBZ_022_ConfigureOrchardBoundaryCommandHandler_WithHoleRingAndCorrectionAudit_ShouldPersistExactHistory()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Orchard Alpha", "Ben Tre");
+        var orchard = MemberOrchard.Create("Orchard Alpha", "Ben Tre");
         orchard.AssignOwner(ownerId);
         var priorBoundary = CreateOrchardPolygon();
         orchard.UpdateBoundary(priorBoundary);
@@ -422,7 +422,7 @@ public sealed class SliceU1SpatialApplicationParityGapTests
     public async Task UT_OBZ_023_ConfigureOrchardBoundaryCommandHandler_AllFailureBranches_ShouldWriteZeroHistory()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Orchard Alpha", "Ben Tre");
+        var orchard = MemberOrchard.Create("Orchard Alpha", "Ben Tre");
         orchard.AssignOwner(ownerId);
         var initialBoundary = CreateOrchardPolygon();
         orchard.UpdateBoundary(initialBoundary);
@@ -430,14 +430,14 @@ public sealed class SliceU1SpatialApplicationParityGapTests
         var orchardRepo = new FakeMemberOrchardRepository();
         orchardRepo.Orchards.Add(orchard);
 
-        var inactiveOrchard = MemberOrchard.Create("VO-02", "Inactive Orchard", "Ben Tre");
+        var inactiveOrchard = MemberOrchard.Create("Inactive Orchard", "Ben Tre");
         inactiveOrchard.AssignOwner(ownerId);
         inactiveOrchard.Deactivate("Audit");
         orchardRepo.Orchards.Add(inactiveOrchard);
 
         var zoneRepo = new FakeZoneRepository();
-        var zone = Zone.Create(orchard.Id, "ZN-01", "Outside Zone", CreateZonePolygon(105.75, 10.02, 105.85, 10.05));
-        zoneRepo.Zones.Add(zone);
+        var zone = Zone.Create(orchard.Id, "Outside Zone", CreateZonePolygon(105.75, 10.02, 105.85, 10.05));
+        zoneRepo.Seed(zone, "ZN-01");
 
         var historyRepo = new FakeChangeHistoryRepository();
         var handler = new ConfigureOrchardBoundaryCommandHandler(
@@ -533,7 +533,7 @@ public sealed class SliceU1SpatialApplicationParityGapTests
     public async Task UT_OBZ_027_CreateZoneCommandHandler_ExplicitAndAutoCode_ShouldAuditChangedFieldsAndGeneratedCode()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Orchard Alpha", "Ben Tre");
+        var orchard = MemberOrchard.Create("Orchard Alpha", "Ben Tre");
         orchard.AssignOwner(ownerId);
         orchard.UpdateBoundary(CreateOrchardPolygon());
 
@@ -543,6 +543,7 @@ public sealed class SliceU1SpatialApplicationParityGapTests
         var historyRepo = new FakeChangeHistoryRepository();
         var handler = new CreateZoneCommandHandler(
             orchardRepo,
+            zoneRepo,
             zoneRepo,
             historyRepo,
             new FakeCurrentUser(ownerId),
@@ -595,26 +596,26 @@ public sealed class SliceU1SpatialApplicationParityGapTests
     {
         var realOwnerId = Guid.NewGuid();
         var foreignUserId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Orchard Alpha", "Ben Tre");
+        var orchard = MemberOrchard.Create("Orchard Alpha", "Ben Tre");
         orchard.AssignOwner(realOwnerId);
         orchard.UpdateBoundary(CreateOrchardPolygon());
 
-        var existingZone = Zone.Create(orchard.Id, "ZN-01", "Existing", CreateZonePolygon(105.71, 10.01, 105.74, 10.04));
+        var existingZone = Zone.Create(orchard.Id, "Existing", CreateZonePolygon(105.71, 10.01, 105.74, 10.04));
 
         var orchardRepo = new FakeMemberOrchardRepository();
         orchardRepo.Orchards.Add(orchard);
         var zoneRepo = new FakeZoneRepository();
-        zoneRepo.Zones.Add(existingZone);
+        zoneRepo.Seed(existingZone, "ZN-01");
         var historyRepo = new FakeChangeHistoryRepository();
 
         var foreignHandler = new CreateZoneCommandHandler(
-            orchardRepo, zoneRepo, historyRepo, new FakeCurrentUser(foreignUserId), TimeProvider.System);
+            orchardRepo, zoneRepo, zoneRepo, historyRepo, new FakeCurrentUser(foreignUserId), TimeProvider.System);
         var foreignResult = await foreignHandler.Handle(
             new CreateZoneCommand(orchard.Id, "ZN-02", "Zone 2", CreateZoneDto()),
             CancellationToken.None);
 
         var ownerHandler = new CreateZoneCommandHandler(
-            orchardRepo, zoneRepo, historyRepo, new FakeCurrentUser(realOwnerId), TimeProvider.System);
+            orchardRepo, zoneRepo, zoneRepo, historyRepo, new FakeCurrentUser(realOwnerId), TimeProvider.System);
         var invalidGeoResult = await ownerHandler.Handle(
             new CreateZoneCommand(orchard.Id, "ZN-03", "Zone 3", new GeoJsonPolygonDto("Polygon", [])),
             CancellationToken.None);
@@ -690,12 +691,12 @@ public sealed class SliceU1SpatialApplicationParityGapTests
     public async Task UT_OBZ_031_UpdateZoneCommandHandler_WithSelfOverlappingShiftedPolygon_ShouldSucceedAndRecordValues()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Orchard Alpha", "Ben Tre");
+        var orchard = MemberOrchard.Create("Orchard Alpha", "Ben Tre");
         orchard.AssignOwner(ownerId);
         orchard.UpdateBoundary(CreateOrchardPolygon());
 
         var oldPolygon = CreateZonePolygon(105.71, 10.01, 105.75, 10.05);
-        var zone = Zone.Create(orchard.Id, "ZN-01", "Old Zone", oldPolygon);
+        var zone = Zone.Create(orchard.Id, "Old Zone", oldPolygon);
         var expectedOldValues = JsonSerializer.Serialize(new
         {
             zone.ZoneName,
@@ -705,11 +706,11 @@ public sealed class SliceU1SpatialApplicationParityGapTests
         var orchardRepo = new FakeMemberOrchardRepository();
         orchardRepo.Orchards.Add(orchard);
         var zoneRepo = new FakeZoneRepository();
-        zoneRepo.Zones.Add(zone);
+        zoneRepo.Seed(zone, "ZN-01");
         var historyRepo = new FakeChangeHistoryRepository();
 
         var handler = new UpdateZoneCommandHandler(
-            orchardRepo, zoneRepo, historyRepo, new FakeCurrentUser(ownerId), TimeProvider.System);
+            orchardRepo, zoneRepo, zoneRepo, historyRepo, new FakeCurrentUser(ownerId), TimeProvider.System);
 
         var shiftedSelfOverlappingDto = new GeoJsonPolygonDto(
             "Polygon",
@@ -759,25 +760,24 @@ public sealed class SliceU1SpatialApplicationParityGapTests
             new UpdateZoneCommand(Guid.NewGuid(), Guid.NewGuid(), "Zone", new GeoJsonPolygonDto("polygon", CreateZoneDto().Coordinates), ValidRowVersionBase64));
 
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Orchard Alpha", "Ben Tre");
+        var orchard = MemberOrchard.Create("Orchard Alpha", "Ben Tre");
         orchard.AssignOwner(ownerId);
         orchard.UpdateBoundary(CreateOrchardPolygon());
 
-        var otherOrchard = MemberOrchard.Create("VO-02", "Other Orchard", "Ben Tre");
+        var otherOrchard = MemberOrchard.Create("Other Orchard", "Ben Tre");
         otherOrchard.AssignOwner(ownerId);
-        var noBoundaryOrchard = MemberOrchard.Create("VO-03", "No Boundary", "Ben Tre");
+        var noBoundaryOrchard = MemberOrchard.Create("No Boundary", "Ben Tre");
         noBoundaryOrchard.AssignOwner(ownerId);
 
-        var zoneWithRow = Zone.Create(orchard.Id, "ZN-01", "Zone 1", CreateZonePolygon(105.71, 10.01, 105.74, 10.04));
+        var zoneWithRow = Zone.Create(orchard.Id, "Zone 1", CreateZonePolygon(105.71, 10.01, 105.74, 10.04));
         zoneWithRow.AddPlantingRow(PlantingRow.Create(
             zoneWithRow.Id,
-            "ROW-01",
             "Row 1",
             GeometryFactory4326.CreateLineString([new Coordinate(105.72, 10.02), new Coordinate(105.73, 10.03)])));
 
-        var siblingZone = Zone.Create(orchard.Id, "ZN-02", "Zone 2", CreateZonePolygon(105.76, 10.06, 105.79, 10.09));
-        var crossOrchardZone = Zone.Create(otherOrchard.Id, "ZN-99", "Foreign Zone", CreateZonePolygon());
-        var noBoundaryZone = Zone.Create(noBoundaryOrchard.Id, "ZN-03", "No Boundary Zone", CreateZonePolygon());
+        var siblingZone = Zone.Create(orchard.Id, "Zone 2", CreateZonePolygon(105.76, 10.06, 105.79, 10.09));
+        var crossOrchardZone = Zone.Create(otherOrchard.Id, "Foreign Zone", CreateZonePolygon());
+        var noBoundaryZone = Zone.Create(noBoundaryOrchard.Id, "No Boundary Zone", CreateZonePolygon());
 
         var orchardRepo = new FakeMemberOrchardRepository();
         orchardRepo.Orchards.AddRange([orchard, otherOrchard, noBoundaryOrchard]);
@@ -786,9 +786,9 @@ public sealed class SliceU1SpatialApplicationParityGapTests
         var historyRepo = new FakeChangeHistoryRepository();
 
         var foreignHandler = new UpdateZoneCommandHandler(
-            orchardRepo, zoneRepo, historyRepo, new FakeCurrentUser(Guid.NewGuid()), TimeProvider.System);
+            orchardRepo, zoneRepo, zoneRepo, historyRepo, new FakeCurrentUser(Guid.NewGuid()), TimeProvider.System);
         var handler = new UpdateZoneCommandHandler(
-            orchardRepo, zoneRepo, historyRepo, new FakeCurrentUser(ownerId), TimeProvider.System);
+            orchardRepo, zoneRepo, zoneRepo, historyRepo, new FakeCurrentUser(ownerId), TimeProvider.System);
 
         var foreignOwnerRes = await foreignHandler.Handle(
             new UpdateZoneCommand(orchard.Id, zoneWithRow.Id, "New", CreateZoneDto(), ValidRowVersionBase64), CancellationToken.None);
@@ -829,14 +829,14 @@ public sealed class SliceU1SpatialApplicationParityGapTests
     public async Task UT_OBZ_033_DeleteZoneCommandHandler_WhenValid_ShouldAuditNullFieldsAndReason()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Orchard Alpha", "Ben Tre");
+        var orchard = MemberOrchard.Create("Orchard Alpha", "Ben Tre");
         orchard.AssignOwner(ownerId);
-        var zone = Zone.Create(orchard.Id, "ZN-01", "Zone 1", CreateZonePolygon());
+        var zone = Zone.Create(orchard.Id, "Zone 1", CreateZonePolygon());
 
         var orchardRepo = new FakeMemberOrchardRepository();
         orchardRepo.Orchards.Add(orchard);
         var zoneRepo = new FakeZoneRepository();
-        zoneRepo.Zones.Add(zone);
+        zoneRepo.Seed(zone, "ZN-01");
         var historyRepo = new FakeChangeHistoryRepository();
 
         var handler = new DeleteZoneCommandHandler(
@@ -876,14 +876,14 @@ public sealed class SliceU1SpatialApplicationParityGapTests
             .Select(e => e.ErrorCode);
 
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Orchard Alpha", "Ben Tre");
+        var orchard = MemberOrchard.Create("Orchard Alpha", "Ben Tre");
         orchard.AssignOwner(ownerId);
-        var otherOrchard = MemberOrchard.Create("VO-02", "Other Orchard", "Ben Tre");
+        var otherOrchard = MemberOrchard.Create("Other Orchard", "Ben Tre");
         otherOrchard.AssignOwner(ownerId);
 
-        var zoneWithRow = Zone.Create(orchard.Id, "ZN-01", "Zone With Row", CreateZonePolygon());
-        zoneWithRow.AddPlantingRow(PlantingRow.Create(zoneWithRow.Id, "ROW-01", "Row 1", CreateRowLine()));
-        var crossOrchardZone = Zone.Create(otherOrchard.Id, "ZN-99", "Cross Orchard", CreateZonePolygon());
+        var zoneWithRow = Zone.Create(orchard.Id, "Zone With Row", CreateZonePolygon());
+        zoneWithRow.AddPlantingRow(PlantingRow.Create(zoneWithRow.Id, "Row 1", CreateRowLine()));
+        var crossOrchardZone = Zone.Create(otherOrchard.Id, "Cross Orchard", CreateZonePolygon());
 
         var orchardRepo = new FakeMemberOrchardRepository();
         orchardRepo.Orchards.AddRange([orchard, otherOrchard]);
@@ -1076,7 +1076,7 @@ public sealed class SliceU1SpatialApplicationParityGapTests
     public void UT_PLR_014_CreatePlantingRowCommandValidator_PaddedExactMaxLengths_ShouldPassValidation()
     {
         var validator = new CreatePlantingRowCommandValidator();
-        var paddedMaxCode = $"  {new string('R', PlantingRow.MaxRowCodeLength)}  ";
+        var paddedMaxCode = $"  {new string('R', LegacyCatalogCode.MaxLength)}  ";
         var paddedMaxName = $"  {new string('N', PlantingRow.MaxRowNameLength)}  ";
         var command = new CreatePlantingRowCommand(
             Guid.NewGuid(),
@@ -1117,14 +1117,14 @@ public sealed class SliceU1SpatialApplicationParityGapTests
     public async Task UT_PLR_016_CreatePlantingRowCommandHandler_WithSurroundingWhitespace_ShouldNormalizeAndRecordCreateAudit()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Orchard Alpha", "Ben Tre");
+        var orchard = MemberOrchard.Create("Orchard Alpha", "Ben Tre");
         orchard.AssignOwner(ownerId);
-        var zone = Zone.Create(orchard.Id, "ZN-01", "Zone A", CreateZonePolygon());
+        var zone = Zone.Create(orchard.Id, "Zone A", CreateZonePolygon());
 
         var orchardRepo = new FakeMemberOrchardRepository();
         orchardRepo.Orchards.Add(orchard);
         var zoneRepo = new FakeZoneRepository();
-        zoneRepo.Zones.Add(zone);
+        zoneRepo.Seed(zone, "ZN-01");
         var rowRepo = new FakePlantingRowRepository();
         var historyRepo = new FakeChangeHistoryRepository();
 
@@ -1247,10 +1247,10 @@ public sealed class SliceU1SpatialApplicationParityGapTests
     public async Task UT_PLR_022_UpdatePlantingRowCommandHandler_ShouldPreserveRowCodeSetHasFarPositionsAndRecordAuditValues()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Orchard Alpha", "Ben Tre");
+        var orchard = MemberOrchard.Create("Orchard Alpha", "Ben Tre");
         orchard.AssignOwner(ownerId);
-        var zone = Zone.Create(orchard.Id, "ZN-01", "Zone A", CreateZonePolygon());
-        var row = PlantingRow.Create(zone.Id, "ROW-01", "Old Row", CreateRowLine());
+        var zone = Zone.Create(orchard.Id, "Zone A", CreateZonePolygon());
+        var row = PlantingRow.Create(zone.Id, "Old Row", CreateRowLine());
         var nearPos = PlantPosition.Create(row.Id, 1, GeometryFactory4326.CreatePoint(new Coordinate(105.73, 10.03)));
         var farPos = PlantPosition.Create(row.Id, 2, GeometryFactory4326.CreatePoint(new Coordinate(105.731, 10.031)));
         row.AddPosition(nearPos);
@@ -1265,9 +1265,9 @@ public sealed class SliceU1SpatialApplicationParityGapTests
         var orchardRepo = new FakeMemberOrchardRepository();
         orchardRepo.Orchards.Add(orchard);
         var zoneRepo = new FakeZoneRepository();
-        zoneRepo.Zones.Add(zone);
+        zoneRepo.Seed(zone, "ZN-01");
         var rowRepo = new FakePlantingRowRepository();
-        rowRepo.PlantingRows.Add(row);
+        rowRepo.Seed(row, "ROW-01");
         var historyRepo = new FakeChangeHistoryRepository();
         var calculator = new FakeGeodeticDistanceCalculator
         {
@@ -1278,7 +1278,7 @@ public sealed class SliceU1SpatialApplicationParityGapTests
         };
 
         var handler = new UpdatePlantingRowCommandHandler(
-            orchardRepo, zoneRepo, rowRepo, historyRepo, calculator, new FakeCurrentUser(ownerId), TimeProvider.System);
+            orchardRepo, zoneRepo, rowRepo, rowRepo, historyRepo, calculator, new FakeCurrentUser(ownerId), TimeProvider.System);
         var updatedLineDto = new GeoJsonLineStringDto("LineString", [[105.722, 10.022], [105.742, 10.042]]);
         var result = await handler.Handle(
             new UpdatePlantingRowCommand(orchard.Id, zone.Id, row.Id, "  Updated Row  ", updatedLineDto, ValidRowVersionBase64),
@@ -1298,7 +1298,7 @@ public sealed class SliceU1SpatialApplicationParityGapTests
         Assert.Multiple(() =>
         {
             Assert.That(result.Value.RowCode, Is.EqualTo("ROW-01"));
-            Assert.That(row.RowCode, Is.EqualTo("ROW-01"));
+            Assert.That(rowRepo.GetTrackedCode(row), Is.EqualTo("ROW-01"));
             Assert.That(result.Value.RowName, Is.EqualTo("Updated Row"));
             Assert.That(result.Value.HasFarPositions, Is.True);
             Assert.That(result.Value.FarPositions, Has.Count.EqualTo(1));
@@ -1322,10 +1322,10 @@ public sealed class SliceU1SpatialApplicationParityGapTests
     public async Task UT_PLR_023_UpdatePlantingRowCommandHandler_ShouldRoundFarPositionDistancesToFourDecimalsToEven()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Orchard Alpha", "Ben Tre");
+        var orchard = MemberOrchard.Create("Orchard Alpha", "Ben Tre");
         orchard.AssignOwner(ownerId);
-        var zone = Zone.Create(orchard.Id, "ZN-01", "Zone A", CreateZonePolygon());
-        var row = PlantingRow.Create(zone.Id, "ROW-01", "Row 1", CreateRowLine());
+        var zone = Zone.Create(orchard.Id, "Zone A", CreateZonePolygon());
+        var row = PlantingRow.Create(zone.Id, "Row 1", CreateRowLine());
         var pos1 = PlantPosition.Create(row.Id, 1, GeometryFactory4326.CreatePoint(new Coordinate(105.73, 10.03)));
         var pos2 = PlantPosition.Create(row.Id, 2, GeometryFactory4326.CreatePoint(new Coordinate(105.731, 10.031)));
         var pos3 = PlantPosition.Create(row.Id, 3, GeometryFactory4326.CreatePoint(new Coordinate(105.732, 10.032)));
@@ -1336,9 +1336,9 @@ public sealed class SliceU1SpatialApplicationParityGapTests
         var orchardRepo = new FakeMemberOrchardRepository();
         orchardRepo.Orchards.Add(orchard);
         var zoneRepo = new FakeZoneRepository();
-        zoneRepo.Zones.Add(zone);
+        zoneRepo.Seed(zone, "ZN-01");
         var rowRepo = new FakePlantingRowRepository();
-        rowRepo.PlantingRows.Add(row);
+        rowRepo.Seed(row, "ROW-01");
         var historyRepo = new FakeChangeHistoryRepository();
         var calculator = new FakeGeodeticDistanceCalculator
         {
@@ -1350,7 +1350,7 @@ public sealed class SliceU1SpatialApplicationParityGapTests
         };
 
         var handler = new UpdatePlantingRowCommandHandler(
-            orchardRepo, zoneRepo, rowRepo, historyRepo, calculator, new FakeCurrentUser(ownerId), TimeProvider.System);
+            orchardRepo, zoneRepo, rowRepo, rowRepo, historyRepo, calculator, new FakeCurrentUser(ownerId), TimeProvider.System);
         var result = await handler.Handle(
             new UpdatePlantingRowCommand(orchard.Id, zone.Id, row.Id, "Row 1 Updated", CreateLineDto(), ValidRowVersionBase64),
             CancellationToken.None);
@@ -1370,7 +1370,7 @@ public sealed class SliceU1SpatialApplicationParityGapTests
     public async Task UT_PLR_024_UpdatePlantingRowCommandHandler_WhenZoneIsNullOnOwnedOrchard_ShouldReturnZoneNotFoundWithoutCallingCalculator()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Orchard Alpha", "Ben Tre");
+        var orchard = MemberOrchard.Create("Orchard Alpha", "Ben Tre");
         orchard.AssignOwner(ownerId);
 
         var orchardRepo = new FakeMemberOrchardRepository();
@@ -1381,7 +1381,7 @@ public sealed class SliceU1SpatialApplicationParityGapTests
         var calculator = new TrackingGeodeticDistanceCalculator();
 
         var handler = new UpdatePlantingRowCommandHandler(
-            orchardRepo, zoneRepo, rowRepo, historyRepo, calculator, new FakeCurrentUser(ownerId), TimeProvider.System);
+            orchardRepo, zoneRepo, rowRepo, rowRepo, historyRepo, calculator, new FakeCurrentUser(ownerId), TimeProvider.System);
         var missingZoneId = Guid.NewGuid();
         var result = await handler.Handle(
             new UpdatePlantingRowCommand(orchard.Id, missingZoneId, Guid.NewGuid(), "Row", CreateLineDto(), ValidRowVersionBase64),
@@ -1400,21 +1400,21 @@ public sealed class SliceU1SpatialApplicationParityGapTests
     public async Task UT_PLR_026_DeletePlantingRowCommandHandler_WhenValid_ShouldSetReasonNullOnDeleteAudit()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Orchard Alpha", "Ben Tre");
+        var orchard = MemberOrchard.Create("Orchard Alpha", "Ben Tre");
         orchard.AssignOwner(ownerId);
-        var zone = Zone.Create(orchard.Id, "ZN-01", "Zone A", CreateZonePolygon());
-        var row = PlantingRow.Create(zone.Id, "ROW-01", "Row 1", CreateRowLine());
+        var zone = Zone.Create(orchard.Id, "Zone A", CreateZonePolygon());
+        var row = PlantingRow.Create(zone.Id, "Row 1", CreateRowLine());
 
         var orchardRepo = new FakeMemberOrchardRepository();
         orchardRepo.Orchards.Add(orchard);
         var zoneRepo = new FakeZoneRepository();
-        zoneRepo.Zones.Add(zone);
+        zoneRepo.Seed(zone, "ZN-01");
         var rowRepo = new FakePlantingRowRepository();
-        rowRepo.PlantingRows.Add(row);
+        rowRepo.Seed(row, "ROW-01");
         var historyRepo = new FakeChangeHistoryRepository();
 
         var handler = new DeletePlantingRowCommandHandler(
-            orchardRepo, zoneRepo, rowRepo, historyRepo, new FakeCurrentUser(ownerId), TimeProvider.System);
+            orchardRepo, zoneRepo, rowRepo, rowRepo, historyRepo, new FakeCurrentUser(ownerId), TimeProvider.System);
         var result = await handler.Handle(
             new DeletePlantingRowCommand(orchard.Id, zone.Id, row.Id, ValidRowVersionBase64),
             CancellationToken.None);
@@ -1479,21 +1479,21 @@ public sealed class SliceU1SpatialApplicationParityGapTests
     public async Task UT_PLR_029_DeletePlantingRowCommandHandler_WhenZoneNullOrRowNull_ShouldReturnExactNotFoundErrors()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Orchard Alpha", "Ben Tre");
+        var orchard = MemberOrchard.Create("Orchard Alpha", "Ben Tre");
         orchard.AssignOwner(ownerId);
-        var zone = Zone.Create(orchard.Id, "ZN-01", "Zone A", CreateZonePolygon());
+        var zone = Zone.Create(orchard.Id, "Zone A", CreateZonePolygon());
 
         var orchardRepo = new FakeMemberOrchardRepository();
         orchardRepo.Orchards.Add(orchard);
         var zoneRepo = new FakeZoneRepository();
-        zoneRepo.Zones.Add(zone);
+        zoneRepo.Seed(zone, "ZN-01");
         var rowRepo = new FakePlantingRowRepository();
-        var preservedRow = PlantingRow.Create(zone.Id, "ROW-KEEP", "Preserved Row", CreateRowLine());
-        rowRepo.PlantingRows.Add(preservedRow);
+        var preservedRow = PlantingRow.Create(zone.Id, "Preserved Row", CreateRowLine());
+        rowRepo.Seed(preservedRow, "ROW-KEEP");
         var historyRepo = new FakeChangeHistoryRepository();
 
         var handler = new DeletePlantingRowCommandHandler(
-            orchardRepo, zoneRepo, rowRepo, historyRepo, new FakeCurrentUser(ownerId), TimeProvider.System);
+            orchardRepo, zoneRepo, rowRepo, rowRepo, historyRepo, new FakeCurrentUser(ownerId), TimeProvider.System);
 
         var missingZoneId = Guid.NewGuid();
         var zoneNullResult = await handler.Handle(
@@ -1520,22 +1520,22 @@ public sealed class SliceU1SpatialApplicationParityGapTests
     public async Task UT_PLR_030_DeletePlantingRowCommandHandler_WhenRowHasBothPositionsAndHistory_ShouldPrioritizeCannotDeleteWithPositions()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Orchard Alpha", "Ben Tre");
+        var orchard = MemberOrchard.Create("Orchard Alpha", "Ben Tre");
         orchard.AssignOwner(ownerId);
-        var zone = Zone.Create(orchard.Id, "ZN-01", "Zone A", CreateZonePolygon());
-        var row = PlantingRow.Create(zone.Id, "ROW-01", "Row 1", CreateRowLine());
+        var zone = Zone.Create(orchard.Id, "Zone A", CreateZonePolygon());
+        var row = PlantingRow.Create(zone.Id, "Row 1", CreateRowLine());
         row.AddPosition(PlantPosition.Create(row.Id, 1, GeometryFactory4326.CreatePoint(new Coordinate(105.73, 10.03))));
 
         var orchardRepo = new FakeMemberOrchardRepository();
         orchardRepo.Orchards.Add(orchard);
         var zoneRepo = new FakeZoneRepository();
-        zoneRepo.Zones.Add(zone);
+        zoneRepo.Seed(zone, "ZN-01");
         var rowRepo = new FakePlantingRowRepository { HasHistoryResponse = true };
-        rowRepo.PlantingRows.Add(row);
+        rowRepo.Seed(row, "ROW-01");
         var historyRepo = new FakeChangeHistoryRepository();
 
         var handler = new DeletePlantingRowCommandHandler(
-            orchardRepo, zoneRepo, rowRepo, historyRepo, new FakeCurrentUser(ownerId), TimeProvider.System);
+            orchardRepo, zoneRepo, rowRepo, rowRepo, historyRepo, new FakeCurrentUser(ownerId), TimeProvider.System);
         var result = await handler.Handle(
             new DeletePlantingRowCommand(orchard.Id, zone.Id, row.Id, ValidRowVersionBase64), CancellationToken.None);
 

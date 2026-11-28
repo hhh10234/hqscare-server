@@ -194,7 +194,7 @@ public class CreateZoneTests
         var zoneRepo = new FakeZoneRepository();
         var historyRepo = new FakeChangeHistoryRepository();
         var currentUser = new FakeCurrentUser(Guid.NewGuid());
-        var handler = new CreateZoneCommandHandler(orchardRepo, zoneRepo, historyRepo, currentUser, TimeProvider.System);
+        var handler = new CreateZoneCommandHandler(orchardRepo, zoneRepo, zoneRepo, historyRepo, currentUser, TimeProvider.System);
 
         var command = new CreateZoneCommand(Guid.NewGuid(), "ZN-01", "Khu A", CreateValidZoneDto());
         var result = await handler.Handle(command, CancellationToken.None);
@@ -210,7 +210,7 @@ public class CreateZoneTests
     public async Task Handler_WhenOrchardHasNoBoundary_ShouldReturnOrchardBoundaryRequired()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
         var orchardRepo = new FakeMemberOrchardRepository();
@@ -219,7 +219,7 @@ public class CreateZoneTests
         var zoneRepo = new FakeZoneRepository();
         var historyRepo = new FakeChangeHistoryRepository();
         var currentUser = new FakeCurrentUser(ownerId);
-        var handler = new CreateZoneCommandHandler(orchardRepo, zoneRepo, historyRepo, currentUser, TimeProvider.System);
+        var handler = new CreateZoneCommandHandler(orchardRepo, zoneRepo, zoneRepo, historyRepo, currentUser, TimeProvider.System);
 
         var command = new CreateZoneCommand(orchard.Id, "ZN-01", "Khu A", CreateValidZoneDto());
         var result = await handler.Handle(command, CancellationToken.None);
@@ -235,7 +235,7 @@ public class CreateZoneTests
     public async Task Handler_WhenZoneCodeAlreadyExists_ShouldReturnZoneCodeAlreadyExists()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
         var boundaryCoords = new[]
@@ -252,12 +252,12 @@ public class CreateZoneTests
         orchardRepo.Orchards.Add(orchard);
 
         var zoneRepo = new FakeZoneRepository();
-        var existingZone = Zone.Create(orchard.Id, "ZN-01", "Khu 1", GeometryFactory.CreatePolygon(boundaryCoords));
-        zoneRepo.Zones.Add(existingZone);
+        var existingZone = Zone.Create(orchard.Id, "Khu 1", GeometryFactory.CreatePolygon(boundaryCoords));
+        zoneRepo.Seed(existingZone, "ZN-01");
 
         var historyRepo = new FakeChangeHistoryRepository();
         var currentUser = new FakeCurrentUser(ownerId);
-        var handler = new CreateZoneCommandHandler(orchardRepo, zoneRepo, historyRepo, currentUser, TimeProvider.System);
+        var handler = new CreateZoneCommandHandler(orchardRepo, zoneRepo, zoneRepo, historyRepo, currentUser, TimeProvider.System);
 
         var command = new CreateZoneCommand(orchard.Id, "ZN-01", "Khu A Mới", CreateValidZoneDto());
         var result = await handler.Handle(command, CancellationToken.None);
@@ -273,7 +273,7 @@ public class CreateZoneTests
     public async Task Handler_WhenValid_ShouldCreateZoneAndRecordHistory()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
         var boundaryCoords = new[]
@@ -292,7 +292,7 @@ public class CreateZoneTests
         var zoneRepo = new FakeZoneRepository();
         var historyRepo = new FakeChangeHistoryRepository();
         var currentUser = new FakeCurrentUser(ownerId);
-        var handler = new CreateZoneCommandHandler(orchardRepo, zoneRepo, historyRepo, currentUser, TimeProvider.System);
+        var handler = new CreateZoneCommandHandler(orchardRepo, zoneRepo, zoneRepo, historyRepo, currentUser, TimeProvider.System);
 
         var command = new CreateZoneCommand(orchard.Id, "ZN-01", "Khu A", CreateValidZoneDto());
         var result = await handler.Handle(command, CancellationToken.None);
@@ -312,7 +312,7 @@ public class CreateZoneTests
     public async Task Handler_WhenZoneCodeNull_ShouldGenerateUppercaseHexCodeAndCreateZoneAndRecordHistory()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
         var boundaryCoords = new[]
@@ -331,7 +331,7 @@ public class CreateZoneTests
         var zoneRepo = new FakeZoneRepository();
         var historyRepo = new FakeChangeHistoryRepository();
         var currentUser = new FakeCurrentUser(ownerId);
-        var handler = new CreateZoneCommandHandler(orchardRepo, zoneRepo, historyRepo, currentUser, TimeProvider.System);
+        var handler = new CreateZoneCommandHandler(orchardRepo, zoneRepo, zoneRepo, historyRepo, currentUser, TimeProvider.System);
 
         var command = new CreateZoneCommand(orchard.Id, null, "Khu A", CreateValidZoneDto());
         var result = await handler.Handle(command, CancellationToken.None);
@@ -352,7 +352,7 @@ public class CreateZoneTests
     public async Task Handler_WhenGeneratedZoneCodeCollidesFourTimesAndFifthSucceeds_ShouldCreateZoneOnFifthAttempt()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
         var boundaryCoords = new[]
@@ -384,7 +384,7 @@ public class CreateZoneTests
                 new Coordinate(105.76 + (i * 0.005), 10.06)
             };
             var existingPolygon = GeometryFactory.CreatePolygon(existingCoords);
-            zoneRepo.Zones.Add(Zone.Create(orchard.Id, code, $"Existing {code}", existingPolygon));
+            zoneRepo.Seed(Zone.Create(orchard.Id, $"Existing {code}", existingPolygon), (code).Trim().ToUpperInvariant());
         }
 
         var fifthGuid = Guid.NewGuid();
@@ -393,6 +393,7 @@ public class CreateZoneTests
         var currentUser = new FakeCurrentUser(ownerId);
         var handler = new CreateZoneCommandHandler(
             orchardRepo,
+            zoneRepo,
             zoneRepo,
             historyRepo,
             currentUser,
@@ -416,7 +417,7 @@ public class CreateZoneTests
     public async Task Handler_WhenGeneratedZoneCodeCollidesAllFiveAttempts_ShouldReturnZoneCodeAllocationFailedWithoutPersisting()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
         var boundaryCoords = new[]
@@ -438,7 +439,7 @@ public class CreateZoneTests
         foreach (var collidingGuid in collidingGuids)
         {
             var code = $"ZN-{collidingGuid:N}".ToUpperInvariant();
-            zoneRepo.Zones.Add(Zone.Create(orchard.Id, code, $"Existing {code}", boundary));
+            zoneRepo.Seed(Zone.Create(orchard.Id, $"Existing {code}", boundary), (code).Trim().ToUpperInvariant());
         }
 
         var sequence = new Queue<Guid>(collidingGuids);
@@ -446,6 +447,7 @@ public class CreateZoneTests
         var currentUser = new FakeCurrentUser(ownerId);
         var handler = new CreateZoneCommandHandler(
             orchardRepo,
+            zoneRepo,
             zoneRepo,
             historyRepo,
             currentUser,

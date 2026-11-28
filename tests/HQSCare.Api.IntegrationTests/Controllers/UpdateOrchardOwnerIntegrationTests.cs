@@ -69,8 +69,8 @@ public class UpdateOrchardOwnerIntegrationTests
         db.Users.Add(user);
         await db.SaveChangesAsync();
 
+        var orchardLegacyCode = $"ORC_{suffix}".Trim().ToUpperInvariant();
         var orchard = MemberOrchard.Create(
-            $"ORC_{suffix}",
             $"Orchard {suffix}",
             $"Address {suffix}",
             approximateArea: 1500m,
@@ -78,6 +78,7 @@ public class UpdateOrchardOwnerIntegrationTests
             ownerId: user.Id);
 
         db.MemberOrchards.Add(orchard);
+        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
         await db.SaveChangesAsync();
 
         return (user, orchard);

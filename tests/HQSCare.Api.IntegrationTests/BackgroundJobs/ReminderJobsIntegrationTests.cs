@@ -2102,24 +2102,29 @@ public sealed class ReminderJobsIntegrationTests
             ?? await db.MemberOrchards.FirstOrDefaultAsync(o => o.OwnerId == ownerId);
         if (orchard is null)
         {
+            var orchardLegacyCode = $"RMJ_{suffix}".Trim().ToUpperInvariant();
             orchard = MemberOrchard.Create(
-                $"RMJ_{suffix}",
                 $"Orchard {suffix}",
                 "Tien Giang",
                 approximateArea: 5000m,
                 contactInformation: "0901234567",
                 ownerId: ownerId);
             db.MemberOrchards.Add(orchard);
+            db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
         }
 
-        var fruitType = FruitType.Create($"FT_{suffix}"[..10], $"Fruit {suffix}");
+        var fruitType = FruitType.Create($"Fruit {suffix}");
         db.FruitTypes.Add(fruitType);
+        db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT_{suffix}"[..10]);
 
-        var variety = Variety.Create(fruitType.Id, $"VR_{suffix}"[..10], "Cat Hoa Loc");
+        var variety = Variety.Create(fruitType.Id, "Cat Hoa Loc");
         db.Varieties.Add(variety);
+        db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR_{suffix}"[..10]);
 
-        var zone = Zone.Create(orchard.Id, $"ZN_{suffix}"[..10], $"Zone {suffix}", CreateTestPolygon());
+        var zoneLegacyCode = ($"ZN_{suffix}"[..10]).Trim().ToUpperInvariant();
+        var zone = Zone.Create(orchard.Id, $"Zone {suffix}", CreateTestPolygon());
         db.Zones.Add(zone);
+        db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
 
         var lifecycle = VarietyLifecycle.Create(orchard.Id, variety.Id, startDate, version: 1).Value;
         var lStage = lifecycle.AddLifecycleStage(10, "Production").Value;

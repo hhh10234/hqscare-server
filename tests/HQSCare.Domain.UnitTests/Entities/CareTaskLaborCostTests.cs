@@ -31,7 +31,7 @@ public class CareTaskLaborCostTests
         var baseline = VarietyLifecycle.Create(orchardId, varietyId, _today, 1).Value;
         var lStage = baseline.AddLifecycleStage(10, "Kinh doanh").Value;
         var sStage = lStage.AddSeasonalStage(10, "Ra đọt").Value;
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
         var seasonResult = CropSeason.Create(
             zone.Id,
             varietyId,

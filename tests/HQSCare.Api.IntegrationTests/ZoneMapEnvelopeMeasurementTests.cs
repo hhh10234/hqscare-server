@@ -6,6 +6,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using HQSCare.Api.IntegrationTests.Common;
+using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.Orchards.Common;
 using HQSCare.Application.Features.Orchards.DTOs;
 using HQSCare.Domain.Constants;
@@ -281,13 +282,13 @@ public sealed class ZoneMapEnvelopeMeasurementTests
                         var rows = await db.Zones
                             .AsNoTracking()
                             .Where(z => z.MemberOrchardId == orchardId)
-                            .OrderBy(z => z.ZoneCode)
+                            .OrderBy(z => EF.Property<string>(z, "ZoneCode"))
                             .ThenBy(z => z.Id)
                             .Select(z => new
                             {
                                 z.Id,
                                 z.MemberOrchardId,
-                                z.ZoneCode,
+                                ZoneCode = EF.Property<string>(z, "ZoneCode"),
                                 z.ZoneName,
                                 z.ZonePolygon,
                                 z.RowVersion
@@ -536,7 +537,7 @@ public sealed class ZoneMapEnvelopeMeasurementTests
         Assert.Multiple(() =>
         {
             Assert.That(normalCode35.Length, Is.EqualTo(35));
-            Assert.That(legacyCode50.Length, Is.EqualTo(Zone.MaxZoneCodeLength));
+            Assert.That(legacyCode50.Length, Is.EqualTo(LegacyCatalogCode.MaxLength));
             Assert.That(normalName30.Length, Is.EqualTo(30));
             Assert.That(escapedName100.Length, Is.EqualTo(Zone.MaxZoneNameLength));
             Assert.That(escapedNameJsonBytes, Is.EqualTo(602), "100 code units each escaped as \\uXXXX (600 bytes) + 2 surrounding quotes = 602 bytes.");
@@ -571,8 +572,8 @@ public sealed class ZoneMapEnvelopeMeasurementTests
             "0901234567",
             Roles.OrchardOwner);
 
+        var orchardLegacyCode = $"ORC_{uniqueTag}".Trim().ToUpperInvariant();
         var orchard = MemberOrchard.Create(
-            $"ORC_{uniqueTag}",
             $"Orchard {spec.Id} {mode}",
             "Ben Tre",
             approximateArea: 50000m,
@@ -599,7 +600,7 @@ public sealed class ZoneMapEnvelopeMeasurementTests
         const int gridCols = 25;
         const double cellStep = 0.035; // 25 * 0.035 = 0.875 < 0.95
 
-        var zones = new List<Zone>(spec.ZoneCount);
+        var zones = new List<(Zone Entity, string Code)>(spec.ZoneCount);
         var escapedStressName = BuildEscapedStressZoneName100();
 
         for (var i = 0; i < spec.ZoneCount; i++)
@@ -638,21 +639,26 @@ public sealed class ZoneMapEnvelopeMeasurementTests
                 ? BuildNormalZoneName30(i + 1)
                 : escapedStressName;
 
-            zones.Add(Zone.Create(orchard.Id, zoneCode, zoneName, polygon));
+            zones.Add((Zone.Create(orchard.Id, zoneName, polygon), LegacyCatalogCode.Normalize(zoneCode)));
         }
 
         if (spec.ZoneCount <= 100)
         {
             for (var i = 0; i < zones.Count; i++)
             {
-                var others = zones.Where((_, idx) => idx != i).Select(z => z.ZonePolygon);
-                Assert.That(Zone.ValidateNoOverlap(zones[i].ZonePolygon, others).IsSuccess, Is.True);
+                var others = zones.Where((_, idx) => idx != i).Select(z => z.Entity.ZonePolygon);
+                Assert.That(Zone.ValidateNoOverlap(zones[i].Entity.ZonePolygon, others).IsSuccess, Is.True);
             }
         }
 
         db.Users.Add(owner);
         db.MemberOrchards.Add(orchard);
-        db.Zones.AddRange(zones);
+        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
+        foreach (var (zone, code) in zones)
+        {
+            db.Zones.Add(zone).Property<string>("ZoneCode").CurrentValue = code;
+        }
+
         await db.SaveChangesAsync(ct);
 
         return (orchard.Id, owner.Id);

@@ -114,8 +114,8 @@ public class PlantingRowsIntegrationTests
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
         var suffix = Guid.NewGuid().ToString("N")[..8];
+        var orchardLegacyCode = $"VO_{suffix}".Trim().ToUpperInvariant();
         var orchard = MemberOrchard.Create(
-            $"VO_{suffix}",
             $"Vườn {suffix}",
             "Bến Tre",
             approximateArea: 5000m,
@@ -125,10 +125,13 @@ public class PlantingRowsIntegrationTests
         // Orchard boundary: [105.70, 10.00] to [105.80, 10.10]
         orchard.UpdateBoundary(CreateNtsPolygon(105.70, 10.00, 105.80, 10.10));
         db.MemberOrchards.Add(orchard);
+        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
 
         // Zone: [105.71, 10.01] to [105.75, 10.05]
-        var zone = Zone.Create(orchard.Id, $"ZN_{suffix}", $"Khu {suffix}", CreateNtsPolygon(105.71, 10.01, 105.75, 10.05));
+        var zoneLegacyCode = ($"ZN_{suffix}").Trim().ToUpperInvariant();
+        var zone = Zone.Create(orchard.Id, $"Khu {suffix}", CreateNtsPolygon(105.71, 10.01, 105.75, 10.05));
         db.Zones.Add(zone);
+        db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
 
         await db.SaveChangesAsync();
 
@@ -144,10 +147,16 @@ public class PlantingRowsIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var r3 = PlantingRow.Create(zone.Id, "ROW-03", "Hàng 3", CreateNtsLineString(105.72, 10.02, 105.74, 10.02));
-            var r1 = PlantingRow.Create(zone.Id, "ROW-01", "Hàng 1", CreateNtsLineString(105.72, 10.03, 105.74, 10.03));
-            var r2 = PlantingRow.Create(zone.Id, "ROW-02", "Hàng 2", CreateNtsLineString(105.72, 10.04, 105.74, 10.04));
+            var r3LegacyCode = "ROW-03";
+            var r3 = PlantingRow.Create(zone.Id, "Hàng 3", CreateNtsLineString(105.72, 10.02, 105.74, 10.02));
+            var r1LegacyCode = "ROW-01";
+            var r1 = PlantingRow.Create(zone.Id, "Hàng 1", CreateNtsLineString(105.72, 10.03, 105.74, 10.03));
+            var r2LegacyCode = "ROW-02";
+            var r2 = PlantingRow.Create(zone.Id, "Hàng 2", CreateNtsLineString(105.72, 10.04, 105.74, 10.04));
             await db.PlantingRows.AddRangeAsync(r3, r1, r2);
+            db.Entry(r1).Property<string>("RowCode").CurrentValue = r1LegacyCode;
+            db.Entry(r2).Property<string>("RowCode").CurrentValue = r2LegacyCode;
+            db.Entry(r3).Property<string>("RowCode").CurrentValue = r3LegacyCode;
             await db.SaveChangesAsync();
         }
 
@@ -178,8 +187,10 @@ public class PlantingRowsIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var row = PlantingRow.Create(zone.Id, "ROW-DET", "Hàng Chi Tiết", CreateNtsLineString(105.72, 10.02, 105.74, 10.04));
+            var rowLegacyCode = "ROW-DET";
+            var row = PlantingRow.Create(zone.Id, "Hàng Chi Tiết", CreateNtsLineString(105.72, 10.02, 105.74, 10.04));
             db.PlantingRows.Add(row);
+            db.Entry(row).Property<string>("RowCode").CurrentValue = rowLegacyCode;
             await db.SaveChangesAsync();
             rowId = row.Id;
         }
@@ -289,8 +300,10 @@ public class PlantingRowsIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var existingRow = PlantingRow.Create(zone.Id, "ROW-DUP", "Hàng Đã Có", CreateNtsLineString(105.72, 10.02, 105.74, 10.02));
+            var existingRowLegacyCode = "ROW-DUP";
+            var existingRow = PlantingRow.Create(zone.Id, "Hàng Đã Có", CreateNtsLineString(105.72, 10.02, 105.74, 10.02));
             db.PlantingRows.Add(existingRow);
+            db.Entry(existingRow).Property<string>("RowCode").CurrentValue = existingRowLegacyCode;
             await db.SaveChangesAsync();
         }
 
@@ -319,12 +332,16 @@ public class PlantingRowsIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var existingRow = PlantingRow.Create(zone1.Id, "ROW-SHARED", "Hàng Ở Khu 1", CreateNtsLineString(105.72, 10.02, 105.74, 10.02));
+            var existingRowLegacyCode = "ROW-SHARED";
+            var existingRow = PlantingRow.Create(zone1.Id, "Hàng Ở Khu 1", CreateNtsLineString(105.72, 10.02, 105.74, 10.02));
             db.PlantingRows.Add(existingRow);
+            db.Entry(existingRow).Property<string>("RowCode").CurrentValue = existingRowLegacyCode;
 
             // Zone 2 within orchard boundary: [105.76, 10.01] to [105.79, 10.05]
-            var zone2 = Zone.Create(orchard.Id, "ZN-02-SHARED", "Khu 2", CreateNtsPolygon(105.76, 10.01, 105.79, 10.05));
+            var zone2LegacyCode = "ZN-02-SHARED";
+            var zone2 = Zone.Create(orchard.Id, "Khu 2", CreateNtsPolygon(105.76, 10.01, 105.79, 10.05));
             db.Zones.Add(zone2);
+            db.Entry(zone2).Property<string>("ZoneCode").CurrentValue = zone2LegacyCode;
             await db.SaveChangesAsync();
             zone2Id = zone2.Id;
         }
@@ -348,8 +365,10 @@ public class PlantingRowsIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var row = PlantingRow.Create(zone.Id, "ROW-UPD", "Hàng Ban Đầu", CreateNtsLineString(105.72, 10.02, 105.74, 10.02));
+            var rowLegacyCode = "ROW-UPD";
+            var row = PlantingRow.Create(zone.Id, "Hàng Ban Đầu", CreateNtsLineString(105.72, 10.02, 105.74, 10.02));
             db.PlantingRows.Add(row);
+            db.Entry(row).Property<string>("RowCode").CurrentValue = rowLegacyCode;
             await db.SaveChangesAsync();
             rowId = row.Id;
         }
@@ -409,8 +428,10 @@ public class PlantingRowsIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var row = PlantingRow.Create(zone.Id, "ROW-01", "Hàng 1", CreateNtsLineString(105.72, 10.02, 105.74, 10.02));
+            var rowLegacyCode = "ROW-01";
+            var row = PlantingRow.Create(zone.Id, "Hàng 1", CreateNtsLineString(105.72, 10.02, 105.74, 10.02));
             db.PlantingRows.Add(row);
+            db.Entry(row).Property<string>("RowCode").CurrentValue = rowLegacyCode;
             await db.SaveChangesAsync();
             rowId = row.Id;
         }
@@ -444,8 +465,10 @@ public class PlantingRowsIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var row = PlantingRow.Create(zone.Id, "ROW-STALE", "Hàng Stale", CreateNtsLineString(105.72, 10.02, 105.74, 10.02));
+            var rowLegacyCode = "ROW-STALE";
+            var row = PlantingRow.Create(zone.Id, "Hàng Stale", CreateNtsLineString(105.72, 10.02, 105.74, 10.02));
             db.PlantingRows.Add(row);
+            db.Entry(row).Property<string>("RowCode").CurrentValue = rowLegacyCode;
             await db.SaveChangesAsync();
             rowId = row.Id;
         }
@@ -481,8 +504,10 @@ public class PlantingRowsIntegrationTests
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             // Baseline line along lat 10.020000: from lon 105.720000 to lon 105.730000
-            var row = PlantingRow.Create(zone.Id, "ROW-POS", "Hàng Có Cây", CreateNtsLineString(105.720000, 10.020000, 105.730000, 10.020000));
+            var rowLegacyCode = "ROW-POS";
+            var row = PlantingRow.Create(zone.Id, "Hàng Có Cây", CreateNtsLineString(105.720000, 10.020000, 105.730000, 10.020000));
             db.PlantingRows.Add(row);
+            db.Entry(row).Property<string>("RowCode").CurrentValue = rowLegacyCode;
             await db.SaveChangesAsync();
             rowId = row.Id;
 
@@ -555,8 +580,10 @@ public class PlantingRowsIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var row = PlantingRow.Create(zone.Id, "ROW-DEL", "Hàng Sắp Xóa", CreateNtsLineString(105.72, 10.02, 105.74, 10.02));
+            var rowLegacyCode = "ROW-DEL";
+            var row = PlantingRow.Create(zone.Id, "Hàng Sắp Xóa", CreateNtsLineString(105.72, 10.02, 105.74, 10.02));
             db.PlantingRows.Add(row);
+            db.Entry(row).Property<string>("RowCode").CurrentValue = rowLegacyCode;
 
             // Audit record for Create (per ADR-021: existing ChangeHistory does not block deletion)
             var createAudit = ChangeHistory.Create(
@@ -615,8 +642,10 @@ public class PlantingRowsIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var row = PlantingRow.Create(zone.Id, "ROW-DEL-STALE", "Hàng Stale", CreateNtsLineString(105.72, 10.02, 105.74, 10.02));
+            var rowLegacyCode = "ROW-DEL-STALE";
+            var row = PlantingRow.Create(zone.Id, "Hàng Stale", CreateNtsLineString(105.72, 10.02, 105.74, 10.02));
             db.PlantingRows.Add(row);
+            db.Entry(row).Property<string>("RowCode").CurrentValue = rowLegacyCode;
             await db.SaveChangesAsync();
             rowId = row.Id;
         }
@@ -651,8 +680,10 @@ public class PlantingRowsIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var row = PlantingRow.Create(zone.Id, "ROW-DEL-FMT", "Hàng Format Test", CreateNtsLineString(105.72, 10.02, 105.74, 10.02));
+            var rowLegacyCode = "ROW-DEL-FMT";
+            var row = PlantingRow.Create(zone.Id, "Hàng Format Test", CreateNtsLineString(105.72, 10.02, 105.74, 10.02));
             db.PlantingRows.Add(row);
+            db.Entry(row).Property<string>("RowCode").CurrentValue = rowLegacyCode;
             await db.SaveChangesAsync();
             rowId = row.Id;
         }
@@ -689,8 +720,10 @@ public class PlantingRowsIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var row = PlantingRow.Create(zone.Id, "ROW-HAS-POS", "Hàng Có Vị Trí", CreateNtsLineString(105.72, 10.02, 105.74, 10.02));
+            var rowLegacyCode = "ROW-HAS-POS";
+            var row = PlantingRow.Create(zone.Id, "Hàng Có Vị Trí", CreateNtsLineString(105.72, 10.02, 105.74, 10.02));
             db.PlantingRows.Add(row);
+            db.Entry(row).Property<string>("RowCode").CurrentValue = rowLegacyCode;
             await db.SaveChangesAsync();
             rowId = row.Id;
 
@@ -731,8 +764,10 @@ public class PlantingRowsIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var row = PlantingRow.Create(zone.Id, "ROW-HAS-HIST", "Hàng Có Lịch Sử", CreateNtsLineString(105.72, 10.02, 105.74, 10.02));
+            var rowLegacyCode = "ROW-HAS-HIST";
+            var row = PlantingRow.Create(zone.Id, "Hàng Có Lịch Sử", CreateNtsLineString(105.72, 10.02, 105.74, 10.02));
             db.PlantingRows.Add(row);
+            db.Entry(row).Property<string>("RowCode").CurrentValue = rowLegacyCode;
             await db.SaveChangesAsync();
             rowId = row.Id;
 
@@ -783,8 +818,10 @@ public class PlantingRowsIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var row = PlantingRow.Create(zone.Id, "ROW-OWNER", "Hàng Chủ Sở Hữu", CreateNtsLineString(105.72, 10.02, 105.74, 10.02));
+            var rowLegacyCode = "ROW-OWNER";
+            var row = PlantingRow.Create(zone.Id, "Hàng Chủ Sở Hữu", CreateNtsLineString(105.72, 10.02, 105.74, 10.02));
             db.PlantingRows.Add(row);
+            db.Entry(row).Property<string>("RowCode").CurrentValue = rowLegacyCode;
             await db.SaveChangesAsync();
             rowId = row.Id;
         }
@@ -826,8 +863,10 @@ public class PlantingRowsIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var row = PlantingRow.Create(zone.Id, "ROW-AUTH", "Hàng Auth", CreateNtsLineString(105.72, 10.02, 105.74, 10.02));
+            var rowLegacyCode = "ROW-AUTH";
+            var row = PlantingRow.Create(zone.Id, "Hàng Auth", CreateNtsLineString(105.72, 10.02, 105.74, 10.02));
             db.PlantingRows.Add(row);
+            db.Entry(row).Property<string>("RowCode").CurrentValue = rowLegacyCode;
             await db.SaveChangesAsync();
             rowId = row.Id;
         }
@@ -872,10 +911,12 @@ public class PlantingRowsIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var row = PlantingRow.Create(zone.Id, "ROW-CALC-FAIL", initialRowName, initialLine);
+            var rowLegacyCode = "ROW-CALC-FAIL";
+            var row = PlantingRow.Create(zone.Id, initialRowName, initialLine);
             var pos = PlantPosition.Create(row.Id, 1, CreateNtsPoint(105.73, 10.02));
             row.AddPosition(pos);
             db.PlantingRows.Add(row);
+            db.Entry(row).Property<string>("RowCode").CurrentValue = rowLegacyCode;
             await db.SaveChangesAsync();
             rowId = row.Id;
             initialRowVersion = RowVersionHelper.ToBase64(row.RowVersion);
@@ -936,10 +977,12 @@ public class PlantingRowsIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var row = PlantingRow.Create(zone.Id, "ROW-OCE-ROLLBACK", initialRowName, initialLine);
+            var rowLegacyCode = "ROW-OCE-ROLLBACK";
+            var row = PlantingRow.Create(zone.Id, initialRowName, initialLine);
             var pos = PlantPosition.Create(row.Id, 1, initialPosCoords);
             row.AddPosition(pos);
             db.PlantingRows.Add(row);
+            db.Entry(row).Property<string>("RowCode").CurrentValue = rowLegacyCode;
             await db.SaveChangesAsync();
             rowId = row.Id;
             initialRowVersion = RowVersionHelper.ToBase64(row.RowVersion);

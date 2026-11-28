@@ -4,6 +4,7 @@ using HQSCare.Application.Features.Orchards.Commands.DeletePlantingRow;
 using HQSCare.Application.Features.Orchards.Commands.UpdatePlantingRow;
 using HQSCare.Application.Features.Orchards.DTOs;
 using HQSCare.Application.Features.Orchards.Queries.GetPlantingRowById;
+using HQSCare.Application.Features.Orchards.Queries.GetPlantingRowNameOptions;
 using HQSCare.Application.Features.Orchards.Queries.GetPlantingRows;
 using HQSCare.Domain.Constants;
 using Microsoft.AspNetCore.Authorization;
@@ -64,6 +65,43 @@ public sealed class PlantingRowsController : ApiControllerBase
         CancellationToken ct)
     {
         var command = new CreatePlantingRowCommand(orchardId, zoneId, request.RowCode, request.RowName, request.RowLineGeometry);
+        var result = await Sender.Send(command, ct);
+        var location = result.IsSuccess ? $"/api/orchards/{orchardId}/zones/{zoneId}/rows/{result.Value.Id}" : null;
+        return HandleCreatedResult(result, location);
+    }
+
+    [HttpGet("name-options", Name = "PlantingRows_GetNameOptions")]
+    [ProducesResponseType(typeof(PaginatedList<PlantingRowNameOptionDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetNameOptionsAsync(
+        [FromRoute] Guid orchardId,
+        [FromRoute] Guid zoneId,
+        [FromQuery] string? searchTerm = null,
+        [FromQuery] int pageNumber = 1,
+        [FromQuery] int pageSize = 10,
+        CancellationToken ct = default)
+    {
+        var result = await Sender.Send(new GetPlantingRowNameOptionsQuery(orchardId, zoneId, searchTerm, pageNumber, pageSize), ct);
+        return HandleResult(result);
+    }
+
+    [HttpPost("by-name", Name = "PlantingRows_CreateByName")]
+    [ProducesResponseType(typeof(PlantingRowNameOptionDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> CreateByNameAsync(
+        [FromRoute] Guid orchardId,
+        [FromRoute] Guid zoneId,
+        [FromBody] CreatePlantingRowByNameRequest request,
+        CancellationToken ct)
+    {
+        var command = new CreatePlantingRowByNameCommand(orchardId, zoneId, request.RowName, request.RowLineGeometry);
         var result = await Sender.Send(command, ct);
         var location = result.IsSuccess ? $"/api/orchards/{orchardId}/zones/{zoneId}/rows/{result.Value.Id}" : null;
         return HandleCreatedResult(result, location);

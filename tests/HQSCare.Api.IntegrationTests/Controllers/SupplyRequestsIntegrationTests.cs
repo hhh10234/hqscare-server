@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using HQSCare.Api.IntegrationTests.Common;
+using HQSCare.Application.Common.Models;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Infrastructure.Persistence;
@@ -92,9 +93,11 @@ public class SupplyRequestsIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var orchard = MemberOrchard.Create($"SN-{Guid.NewGuid():N}", "Snapshot Orchard", "Test Address");
+            var orchardLegacyCode = $"SN-{Guid.NewGuid():N}".Trim().ToUpperInvariant();
+            var orchard = MemberOrchard.Create("Snapshot Orchard", "Test Address");
             orchard.AssignOwner(owner);
             db.MemberOrchards.Add(orchard);
+            db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
             await db.SaveChangesAsync();
         }
         await LoginAsync(Roles.CooperativeRepresentative);
@@ -233,13 +236,15 @@ public class SupplyRequestsIntegrationTests
             var db = setup.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             foreach (var ownerId in new[] { eligible, inactiveUser, inactiveOrchardOwner })
             {
-                var orchard = MemberOrchard.Create($"EL-{Guid.NewGuid():N}", "Eligibility Orchard", "Test Address");
+                var orchardLegacyCode = $"EL-{Guid.NewGuid():N}".Trim().ToUpperInvariant();
+                var orchard = MemberOrchard.Create("Eligibility Orchard", "Test Address");
                 orchard.AssignOwner(ownerId);
                 if (ownerId == inactiveOrchardOwner)
                 {
                     Assert.That(orchard.Deactivate("Test inactive orchard").IsSuccess, Is.True);
                 }
                 db.MemberOrchards.Add(orchard);
+                db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
             }
             await db.SaveChangesAsync();
             await db.Users.Where(u => u.Id == inactiveUser).ExecuteUpdateAsync(s => s.SetProperty(u => u.IsActive, false));
@@ -252,9 +257,11 @@ public class SupplyRequestsIntegrationTests
         var laterOwner = await LoginAsync(Roles.OrchardOwner);
         using var verify = _factory.Services.CreateScope();
         var verifyDb = verify.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var laterOrchard = MemberOrchard.Create($"LA-{Guid.NewGuid():N}", "Later Orchard", "Test Address");
+        var laterOrchardLegacyCode = $"LA-{Guid.NewGuid():N}".Trim().ToUpperInvariant();
+        var laterOrchard = MemberOrchard.Create("Later Orchard", "Test Address");
         laterOrchard.AssignOwner(laterOwner);
         verifyDb.MemberOrchards.Add(laterOrchard);
+        verifyDb.Entry(laterOrchard).Property<string>("OrchardCode").CurrentValue = laterOrchardLegacyCode;
         await verifyDb.SaveChangesAsync();
         var recipients = await verifyDb.Database.SqlQuery<Guid>($"""
             SELECT r.RecipientId AS [Value] FROM Fe02NotificationRecipients r
@@ -389,9 +396,11 @@ public class SupplyRequestsIntegrationTests
         await using (var scope = _factory.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var orchard = MemberOrchard.Create($"SO-{Guid.NewGuid():N}", "Supply Orchard", "Test Address");
+            var orchardLegacyCode = $"SO-{Guid.NewGuid():N}".Trim().ToUpperInvariant();
+            var orchard = MemberOrchard.Create("Supply Orchard", "Test Address");
             orchard.AssignOwner(actor);
             db.MemberOrchards.Add(orchard);
+            db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
             await db.SaveChangesAsync();
         }
         var draft = await SeedAsync(false);
@@ -453,9 +462,11 @@ public class SupplyRequestsIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var orchard = MemberOrchard.Create($"CI-{Guid.NewGuid():N}", "Catalog Orchard", "Test Address");
+            var orchardLegacyCode = $"CI-{Guid.NewGuid():N}".Trim().ToUpperInvariant();
+            var orchard = MemberOrchard.Create("Catalog Orchard", "Test Address");
             orchard.AssignOwner(owner);
             db.MemberOrchards.Add(orchard);
+            db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
             await db.SaveChangesAsync();
         }
 
@@ -543,9 +554,9 @@ public class SupplyRequestsIntegrationTests
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var suffix = Guid.NewGuid().ToString("N")[..12];
         var day = HQSCare.Application.Common.Time.VietnamTime.GetVietnamToday(new FixtureClock());
-        var fruit = FruitType.Create($"CF-{suffix}", $"Catalog Fruit {suffix}");
+        var fruit = FruitType.Create($"Catalog Fruit {suffix}");
         var unit = Unit.Create($"CU-{suffix}", $"Catalog Unit {suffix}");
-        var variety = withVariety ? Variety.Create(fruit.Id, $"CV-{suffix}", $"Catalog Variety {suffix}") : null;
+        var variety = withVariety ? Variety.Create(fruit.Id, $"Catalog Variety {suffix}") : null;
         var contract = OutputContract.Create($"CC-{suffix}", "Private Buyer", day, day.AddMonths(1)).Value;
         var item = contract.AddItem(fruit.Id, unit.Id, "Grade criteria", 100m, 1000m, day.AddDays(10), variety?.Id, grade).Value;
         var request = OrchardSupplyRequest.Create(contract.Id, $"CR-{suffix}").Value;
@@ -556,9 +567,11 @@ public class SupplyRequestsIntegrationTests
         }
 
         await db.AddRangeAsync(fruit, unit, contract, request);
+        db.Entry(fruit).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"CF-{suffix}");
         if (variety is not null)
         {
-            await db.AddAsync(variety);
+            var entry = await db.AddAsync(variety);
+            entry.Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"CV-{suffix}");
         }
 
         await db.SaveChangesAsync();
@@ -621,7 +634,7 @@ public class SupplyRequestsIntegrationTests
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var suffix = Guid.NewGuid().ToString("N");
         var day = HQSCare.Application.Common.Time.VietnamTime.GetVietnamToday(new FixtureClock());
-        var fruit = FruitType.Create($"SF-{suffix}", $"Supply Fruit {suffix}");
+        var fruit = FruitType.Create($"Supply Fruit {suffix}");
         var unit = Unit.Create($"SU-{suffix}", $"Supply Unit {suffix}");
         var contract = OutputContract.Create($"SC-{suffix}", "Private Buyer", day, day.AddMonths(1)).Value;
         var item = contract.AddItem(fruit.Id, unit.Id, "Grade A", 100m, 1000m, day.AddDays(10)).Value;
@@ -632,6 +645,7 @@ public class SupplyRequestsIntegrationTests
             Assert.That(request.Publish(day).IsSuccess, Is.True);
         }
         await db.AddRangeAsync(fruit, unit, contract, request);
+        db.Entry(fruit).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"SF-{suffix}");
         await db.SaveChangesAsync();
         return request.Id;
     }

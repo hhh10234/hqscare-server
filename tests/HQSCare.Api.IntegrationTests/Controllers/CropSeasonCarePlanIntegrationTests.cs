@@ -4,6 +4,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using HQSCare.Api.IntegrationTests.Common;
+using HQSCare.Application.Common.Models;
 using HQSCare.Application.Common.Time;
 using HQSCare.Application.Features.CropSeasons.DTOs;
 using HQSCare.Domain.Constants;
@@ -1361,9 +1362,10 @@ public sealed class CropSeasonCarePlanIntegrationTests
             await HQSCare.Api.IntegrationTests.Persistence.Phase7SupplyChainPersistenceIntegrationTests
                 .ResetAndMigrateToAsync(db, "20261116154227_AddDeliveryInformation");
 
-            var fruitType = FruitType.Create($"MF_{suffix}", "Migration Test Fruit");
-            var variety = Variety.Create(fruitType.Id, $"MV_{suffix}", "Migration Test Variety");
-            var orchard = MemberOrchard.Create($"MO_{suffix}", "Migration Test Orchard", "Test Address");
+            var fruitType = FruitType.Create("Migration Test Fruit");
+            var variety = Variety.Create(fruitType.Id, "Migration Test Variety");
+            var orchardLegacyCode = $"MO_{suffix}".Trim().ToUpperInvariant();
+            var orchard = MemberOrchard.Create("Migration Test Orchard", "Test Address");
             var polygon = new NetTopologySuite.Geometries.GeometryFactory(
                 new NetTopologySuite.Geometries.PrecisionModel(), 4326).CreatePolygon(
                 [
@@ -1373,7 +1375,8 @@ public sealed class CropSeasonCarePlanIntegrationTests
                     new NetTopologySuite.Geometries.Coordinate(106.1, 10.2),
                     new NetTopologySuite.Geometries.Coordinate(106.1, 10.1)
                 ]);
-            var zone = Zone.Create(orchard.Id, $"MZ_{suffix}", "Migration Test Zone", polygon);
+            var zoneLegacyCode = ($"MZ_{suffix}").Trim().ToUpperInvariant();
+            var zone = Zone.Create(orchard.Id, "Migration Test Zone", polygon);
             var lifecycle = VarietyLifecycle.Create(orchard.Id, variety.Id, new DateOnly(2026, 1, 1), 1).Value;
             var stage = lifecycle.AddLifecycleStage(1, "Vegetative", "Standard care guidance").Value;
             var seasonalStage1 = stage.AddSeasonalStage(1, "Dry season").Value;
@@ -1382,6 +1385,10 @@ public sealed class CropSeasonCarePlanIntegrationTests
             var oneTimeAction = seasonalStage1.AddCareAction("Fertilizing", CareActionRecurrence.OneTime, null, "Stage start", "Basal fertilizer").Value;
 
             await db.AddRangeAsync(fruitType, variety, orchard, zone, lifecycle);
+            db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
+            db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
+            db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"MV_{suffix}");
+            db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"MF_{suffix}");
             await db.SaveChangesAsync();
 
             var season = CropSeason.Create(

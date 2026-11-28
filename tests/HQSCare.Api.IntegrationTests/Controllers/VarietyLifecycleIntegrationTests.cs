@@ -645,8 +645,10 @@ public sealed class VarietyLifecycleIntegrationTests
                 new Coordinate(106.6, 10.8)
             ])) { SRID = Zone.SridWgs84 };
 
-            var zone = Zone.Create(orchardId, $"Z-{Guid.NewGuid():N}"[..20], "Khu thử nghiệm", polygon);
+            var zoneLegacyCode = ($"Z-{Guid.NewGuid():N}"[..20]).Trim().ToUpperInvariant();
+            var zone = Zone.Create(orchardId, "Khu thử nghiệm", polygon);
             db.Zones.Add(zone);
+            db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
             await db.SaveChangesAsync();
 
             var seasonResult = CropSeason.Create(
@@ -1321,22 +1323,23 @@ public sealed class VarietyLifecycleIntegrationTests
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
+        var orchardLegacyCode = $"ORC-{Guid.NewGuid():N}"[..20].Trim().ToUpperInvariant();
         var orchard = MemberOrchard.Create(
-            $"ORC-{Guid.NewGuid():N}"[..20],
             $"Owner Orchard {Guid.NewGuid():N}"[..30],
             "123 Farm Rd",
             ownerId: ownerId);
         db.MemberOrchards.Add(orchard);
+        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
 
-        var fruitType = FruitType.Create($"FT-{Guid.NewGuid():N}", $"Fruit-{Guid.NewGuid():N}");
+        var fruitType = FruitType.Create($"Fruit-{Guid.NewGuid():N}");
         db.FruitTypes.Add(fruitType);
+        db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT-{Guid.NewGuid():N}");
 
         var variety = Variety.Create(
             fruitType.Id,
-            $"VAR-{Guid.NewGuid():N}",
             $"Variety-{Guid.NewGuid():N}",
             "Description");
-        db.Varieties.Add(variety);
+        db.Varieties.Add(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VAR-{Guid.NewGuid():N}");
 
         var unit = Unit.Create($"U-{Guid.NewGuid():N}", $"Unit-{Guid.NewGuid():N}");
         db.Units.Add(unit);

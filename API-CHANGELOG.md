@@ -14,6 +14,39 @@
 
 ## [Chưa phát hành]
 
+### 2026-11-28 — Issue #48: Tạo và chọn loại quả, giống theo tên
+
+- 💥 **BREAKING theo quy ước thêm route; không đổi client cũ:** `POST /api/fruit-types/by-name` và `POST /api/varieties/by-name` dành cho Đại diện HTX, không nhận mã; tạo giống cần `fruitTypeId` hợp lệ. Thành công trả `201`, ID và `Location` trỏ tới chi tiết hiện có.
+- `GET /api/fruit-types/name-options` và `GET /api/varieties/name-options` dành cho Đại diện HTX và Chủ vườn. Kết quả phân trang, chỉ tìm theo tên, sắp theo tên rồi ID, trả `rowVersion` nhưng không trả `code`. Tra cứu giống có thể lọc theo `fruitTypeId`.
+- Tiếp tục dùng PUT hiện có với ID và `rowVersion`. Đã sinh OpenAPI cho bốn route bằng MSBuild `GenerateOpenApiDocuments`; chưa phát hành hay đồng bộ FE.
+
+> Snapshot `openapi.json`: 234 operations, 3.668.903 byte, SHA-256 `6FD5221D351FDC4522FAD90DF0589F86F3563790FDA7945DEAC190B8A7858B18`. So với snapshot 230 operations trước đó, chỉ thêm bốn route và schema mới; không đổi operation hoặc schema cũ.
+
+### 2026-11-27 — Issue #48: Lọc bản đồ và thống kê vườn theo ID loại quả
+
+- ➕ **ADDED:** `GET /api/orchard-map/search` và `GET /api/orchards/{orchardId}/spatial-summary` nhận thêm `fruitTypeId` (GUID tùy chọn), áp dụng cùng các bộ lọc hiện có theo AND. ID không khớp cho nhóm rỗng ở map search; ID loại quả không tồn tại trả `404 FruitType.NotFound` ở summary sau kiểm quyền sở hữu.
+- Summary chỉ trả `fruitTypeId` trong `filterApplied` và tiêu chí định vị cây khi request dùng GUID. Không đổi physical occupancy, tiêu chí định vị vùng/luống/vị trí hay JSON khi không gửi ID. Delta có trong snapshot OpenAPI 234 operations ở trên.
+
+### 2026-11-27 — Issue #48: Tạo và tra cứu luống theo tên
+
+- 💥 **BREAKING theo quy ước thêm route; không đổi client cũ:** `POST /api/orchards/{orchardId}/zones/{zoneId}/rows/by-name` nhận tên và GeoJSON LineString, trả `201` cùng ID, hình học, `rowVersion` và `Location`. `GET /api/orchards/{orchardId}/zones/{zoneId}/rows/name-options` tìm theo tên, sắp theo tên rồi ID và phân trang. Hai response mới không trả `rowCode`; `Location` trỏ tới chi tiết legacy.
+- Giữ quyền chủ vườn, hình học và audit; dùng PUT hiện có với ID và `rowVersion`. Không đổi các route cũ hoặc thứ tự vị trí cây. Delta có trong snapshot OpenAPI 234 operations ở trên; chưa đồng bộ FE.
+
+### 2026-11-27 — Issue #48: Tra cứu khu theo tên
+
+- 💥 **BREAKING theo quy ước thêm route; không đổi client cũ:** `GET /api/orchards/{orchardId}/zones/name-options` dành cho chủ vườn, tìm theo tên và trả danh sách phân trang gồm ID khu, ID vườn, tên, polygon và `rowVersion`, không trả `zoneCode`. Mặc định trang 1, kích cỡ 10; sắp xếp theo tên rồi ID.
+- Không dùng route phân trang này thay cho tập bản đồ đầy đủ. `/zones`, `/zones/all`, chi tiết và POST/PUT cũ không đổi. Delta có trong snapshot OpenAPI 234 operations ở trên; chưa dùng mục này để đồng bộ FE.
+
+### 2026-11-27 — Issue #48: Đường tạo và chọn đơn vị tính theo tên
+
+- 💥 **BREAKING theo quy ước thêm route; không đổi client cũ:** `POST /api/units/by-name` nhận tên và mô tả, trả `201` cùng ID và `Location`. `GET /api/units/name-options` tìm theo tên, trả danh sách phân trang gồm ID, tên, mô tả, trạng thái và `rowVersion`, không trả `code`.
+- Dùng ID khi gửi nghiệp vụ hoặc sửa đơn vị. Mã quy đổi hiện có không đổi; mã tự cấp cho đơn vị mới không hàm ý đơn vị khối lượng. Các route và schema Unit cũ không đổi. Đồng bộ FE sau khi có revision hợp đồng đã công bố; chưa deploy hoặc sync ở lượt này.
+
+### 2026-11-27 — Issue #48 / UC-010: Đăng ký vườn không cần nhập mã
+
+- 💥 **BREAKING (đổi tính bắt buộc theo quy ước hợp đồng; client cũ vẫn được hỗ trợ):** `POST /api/member-orchards-register` nhận `orchardCode` tùy chọn và cho phép `null`. Khi bỏ trường hoặc gửi `null`, server cấp mã `BRIDGED_` kèm 32 ký tự hex in hoa. Mã gửi tường minh vẫn được chuẩn hóa như trước; chuỗi rỗng/toàn khoảng trắng vẫn trả 400 và mã trùng vẫn trả 409.
+- Không đổi `targetOwnerId`, quyền đăng ký, cấu trúc `201 Created`, `Location` hay trường `orchardCode` trong response.
+
 ### 2026-11-26 — INTEGRATED (Unified Delivery): Sync `origin/develop` (`5fd99b21` — `PR #59/#64/#65/#66/#69`) + `FE-03/FE-04` + `UC-064` + `SkiaSharp 3.119.1`
 
 - ➕ **ADDED / 🔧 CHANGED — Hợp nhất hoàn chỉnh hai nhánh:** Tích hợp đầy đủ `FE-03/FE-04` (8 lát + `UC-064` Finding Photos + `DecoderWorker` `SkiaSharp 3.119.1`) cùng toàn bộ các thay đổi từ `origin/develop` (`5fd99b21`: `PR #59` FE-07, `PR #64` UC-007–009 email verified / SMTP reset link & `ToggleOrchardOwnerStatusRequest.Reason` bắt buộc, `PR #65` + `PR #66` + `PR #69` FE-02 hợp đồng đầu ra, chứng từ bàn giao, phân bổ, cam kết, giao nhận và thông báo).

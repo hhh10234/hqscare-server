@@ -1,4 +1,5 @@
 using HQSCare.Api.IntegrationTests.Common;
+using HQSCare.Application.Common.Models;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Repositories;
@@ -49,20 +50,28 @@ public class PlantPositionHistoryIntegrationTests
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-        var orchard = MemberOrchard.Create($"PH-{Guid.NewGuid():N}"[..10], "History Orchard", "History Address");
+        var orchardLegacyCode = $"PH-{Guid.NewGuid():N}"[..10].Trim().ToUpperInvariant();
+        var orchard = MemberOrchard.Create("History Orchard", "History Address");
         await db.MemberOrchards.AddAsync(orchard);
+        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
 
-        var fruitType = FruitType.Create($"FT-{Guid.NewGuid():N}"[..10], $"Fruit {Guid.NewGuid():N}");
+        var fruitType = FruitType.Create($"Fruit {Guid.NewGuid():N}");
         await db.FruitTypes.AddAsync(fruitType);
+        db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT-{Guid.NewGuid():N}"[..10]);
 
-        var variety = Variety.Create(fruitType.Id, $"VR-{Guid.NewGuid():N}"[..10], "Phuc Trach Pomelo");
+        var variety = Variety.Create(fruitType.Id, "Phuc Trach Pomelo");
         await db.Varieties.AddAsync(variety);
+        db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR-{Guid.NewGuid():N}"[..10]);
 
-        var zone = Zone.Create(orchard.Id, "ZN-HIST", "History Zone", CreatePolygon(106.1, 10.1, 106.3, 10.3));
+        var zoneLegacyCode = "ZN-HIST";
+        var zone = Zone.Create(orchard.Id, "History Zone", CreatePolygon(106.1, 10.1, 106.3, 10.3));
         await db.Zones.AddAsync(zone);
+        db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
 
-        var row = PlantingRow.Create(zone.Id, "ROW-HIST", "History Row", CreateLineString(106.12, 10.12, 106.28, 10.28));
+        var rowLegacyCode = "ROW-HIST";
+        var row = PlantingRow.Create(zone.Id, "History Row", CreateLineString(106.12, 10.12, 106.28, 10.28));
         await db.PlantingRows.AddAsync(row);
+        db.Entry(row).Property<string>("RowCode").CurrentValue = rowLegacyCode;
 
         var position = PlantPosition.Create(row.Id, 1, CreatePoint(106.15, 10.15));
         await db.PlantPositions.AddAsync(position);

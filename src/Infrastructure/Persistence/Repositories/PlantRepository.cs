@@ -6,6 +6,7 @@ using HQSCare.Application.Features.Plants.DTOs;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Repositories;
+using HQSCare.Infrastructure.Persistence.Configurations;
 using Microsoft.EntityFrameworkCore;
 using NetTopologySuite.Geometries;
 
@@ -20,11 +21,11 @@ internal sealed class PlantRepository(ApplicationDbContext context) : IPlantRepo
         pp.Id,
         pp.PositionCode,
         pp.PlantingRowId,
-        pp.PlantingRow!.RowCode,
-        pp.PlantingRow.RowName,
+        EF.Property<string>(pp.PlantingRow!, LegacyCatalogCodeConfiguration.RowCode),
+        pp.PlantingRow!.RowName,
         pp.PlantingRow.ZoneId,
-        pp.PlantingRow.Zone!.ZoneCode,
-        pp.PlantingRow.Zone.ZoneName,
+        EF.Property<string>(pp.PlantingRow.Zone!, LegacyCatalogCodeConfiguration.ZoneCode),
+        pp.PlantingRow.Zone!.ZoneName,
         pp.Coordinates);
 
     // Write-side (IPlantRepository)
@@ -177,8 +178,8 @@ internal sealed class PlantRepository(ApplicationDbContext context) : IPlantRepo
                 p.RowVersion,
                 p.PlantPositionId,
                 p.VarietyId,
-                VarietyCode = p.Variety!.Code,
-                VarietyName = p.Variety.Name,
+                VarietyCode = EF.Property<string>(p.Variety!, LegacyCatalogCodeConfiguration.Code),
+                VarietyName = p.Variety!.Name,
                 p.PlantingDate,
                 p.LifecycleStatus,
                 p.StatusEffectiveDate,
@@ -260,8 +261,8 @@ internal sealed class PlantRepository(ApplicationDbContext context) : IPlantRepo
             .Select(p => new PlantPositionHistoryItemDto(
                 p.Id,
                 p.VarietyId,
-                p.Variety!.Code,
-                p.Variety.Name,
+                EF.Property<string>(p.Variety!, LegacyCatalogCodeConfiguration.Code),
+                p.Variety!.Name,
                 p.PlantingDate,
                 p.LifecycleStatus,
                 p.StatusEffectiveDate,

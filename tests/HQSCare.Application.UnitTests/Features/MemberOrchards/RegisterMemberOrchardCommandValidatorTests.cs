@@ -21,12 +21,29 @@ public class RegisterMemberOrchardCommandValidatorTests
         var result = _validator.TestValidate(
             new RegisterMemberOrchardCommand(value!, value!, value!, null, null, Guid.NewGuid()));
 
-        result.ShouldHaveValidationErrorFor(x => x.OrchardCode)
-            .WithErrorCode(MemberOrchardValidationCodes.OrchardCodeRequired);
         result.ShouldHaveValidationErrorFor(x => x.OrchardName)
             .WithErrorCode(MemberOrchardValidationCodes.OrchardNameRequired);
         result.ShouldHaveValidationErrorFor(x => x.Address)
             .WithErrorCode(MemberOrchardValidationCodes.AddressRequired);
+    }
+
+    [Test]
+    public void Validate_WhenCodeIsNull_AllowsRequest()
+    {
+        var command = new RegisterMemberOrchardCommand(null, "Name", "Address", null, null, Guid.NewGuid());
+
+        _validator.TestValidate(command).ShouldNotHaveAnyValidationErrors();
+    }
+
+    [TestCase("")]
+    [TestCase("   ")]
+    public void Validate_WhenCodeIsProvidedButBlank_ReturnsRequiredCode(string code)
+    {
+        var result = _validator.TestValidate(
+            new RegisterMemberOrchardCommand(code, "Name", "Address", null, null, Guid.NewGuid()));
+
+        result.ShouldHaveValidationErrorFor(x => x.OrchardCode)
+            .WithErrorCode(MemberOrchardValidationCodes.OrchardCodeRequired);
     }
 
     [Test]

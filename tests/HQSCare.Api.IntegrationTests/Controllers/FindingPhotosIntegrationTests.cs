@@ -676,9 +676,11 @@ public sealed class FindingPhotosIntegrationTests
         using var scope = _testFactory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-        var orchard = MemberOrchard.Create($"ORC_{suffix}", $"Orchard {suffix}", "Ben Tre", ownerId: ownerId);
+        var orchardLegacyCode = $"ORC_{suffix}".Trim().ToUpperInvariant();
+        var orchard = MemberOrchard.Create($"Orchard {suffix}", "Ben Tre", ownerId: ownerId);
         orchard.UpdateBoundary(CreatePolygon(106.0, 10.0, 106.5, 10.5));
-        var zone = Zone.Create(orchard.Id, "ZN-01", "Zone A", CreatePolygon(106.1, 10.1, 106.3, 10.3));
+        var zoneLegacyCode = "ZN-01";
+        var zone = Zone.Create(orchard.Id, "Zone A", CreatePolygon(106.1, 10.1, 106.3, 10.3));
         var finding = Finding.Create(
             orchard.Id,
             today.AddDays(-2),
@@ -697,7 +699,9 @@ public sealed class FindingPhotosIntegrationTests
         }
 
         db.MemberOrchards.Add(orchard);
+        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
         db.Zones.Add(zone);
+        db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
         db.Findings.Add(finding);
         await db.SaveChangesAsync();
 

@@ -1,6 +1,7 @@
 using System.Data.Common;
 using System.Data.SqlTypes;
 using HQSCare.Api.IntegrationTests.Common;
+using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.OrchardMap;
 using HQSCare.Application.Features.OrchardMap.DTOs;
 using HQSCare.Domain.Entities;
@@ -67,11 +68,13 @@ public class OrchardSearchQueriesIntegrationTests
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var orchard = MemberOrchard.Create($"SRC-{unique}", "Search Orchard", "Search Address", ownerId: ownerId);
+        var orchardLegacyCode = $"SRC-{unique}".Trim().ToUpperInvariant();
+        var orchard = MemberOrchard.Create("Search Orchard", "Search Address", ownerId: ownerId);
         var boundaryResult = orchard.UpdateBoundary(CreatePolygon(106.0, 10.0, 107.0, 11.0));
         Assert.That(boundaryResult.IsSuccess, Is.True, "Test boundary must be valid.");
 
         await db.MemberOrchards.AddAsync(orchard);
+        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
         await db.SaveChangesAsync();
         return orchard.Id;
     }
@@ -80,11 +83,13 @@ public class OrchardSearchQueriesIntegrationTests
     {
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var fruitType = FruitType.Create($"FT-{Guid.NewGuid().ToString("N")[..8]}", $"Fruit {Guid.NewGuid():N}");
-        var variety = Variety.Create(fruitType.Id, varietyCode, varietyName);
+        var fruitType = FruitType.Create($"Fruit {Guid.NewGuid():N}");
+        var variety = Variety.Create(fruitType.Id, varietyName);
 
         db.FruitTypes.Add(fruitType);
+        db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT-{Guid.NewGuid().ToString("N")[..8]}");
         db.Varieties.Add(variety);
+        db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize(varietyCode);
         await db.SaveChangesAsync();
         return variety.Id;
     }
@@ -105,8 +110,10 @@ public class OrchardSearchQueriesIntegrationTests
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var today = PlantSpatialSeeder.VietnamToday();
 
-        var zone = Zone.Create(orchardId, zoneCode, zoneName, CreatePolygon(x, y, x + 0.05, y + 0.05));
-        var row = PlantingRow.Create(zone.Id, rowCode, rowName, CreateLineString(x + 0.01, y + 0.01, x + 0.04, y + 0.04));
+        var zoneLegacyCode = (zoneCode).Trim().ToUpperInvariant();
+        var zone = Zone.Create(orchardId, zoneName, CreatePolygon(x, y, x + 0.05, y + 0.05));
+        var rowLegacyCode = (rowCode).Trim().ToUpperInvariant();
+        var row = PlantingRow.Create(zone.Id, rowName, CreateLineString(x + 0.01, y + 0.01, x + 0.04, y + 0.04));
         var position = PlantPosition.Create(row.Id, positionCode, CreatePoint(x + 0.02, y + 0.02));
         var plantResult = Plant.Create(position.Id, varietyId, today.AddDays(-30), today);
         Assert.That(plantResult.IsSuccess, Is.True, "Seed plant must be valid.");
@@ -118,7 +125,9 @@ public class OrchardSearchQueriesIntegrationTests
         }
 
         db.Zones.Add(zone);
+        db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
         db.PlantingRows.Add(row);
+        db.Entry(row).Property<string>("RowCode").CurrentValue = rowLegacyCode;
         db.PlantPositions.Add(position);
         db.Plants.Add(plant);
         await db.SaveChangesAsync();
@@ -131,10 +140,14 @@ public class OrchardSearchQueriesIntegrationTests
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var today = PlantSpatialSeeder.VietnamToday();
 
-        var zone = Zone.Create(orchardId, "ZN-BIG", "Big Zone", CreatePolygon(106.1, 10.1, 106.9, 10.9));
-        var row = PlantingRow.Create(zone.Id, "ROW-BIG", "Long Row", CreateLineString(106.11, 10.11, 106.89, 10.11));
+        var zoneLegacyCode = "ZN-BIG";
+        var zone = Zone.Create(orchardId, "Big Zone", CreatePolygon(106.1, 10.1, 106.9, 10.9));
+        var rowLegacyCode = "ROW-BIG";
+        var row = PlantingRow.Create(zone.Id, "Long Row", CreateLineString(106.11, 10.11, 106.89, 10.11));
         db.Zones.Add(zone);
+        db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
         db.PlantingRows.Add(row);
+        db.Entry(row).Property<string>("RowCode").CurrentValue = rowLegacyCode;
 
         foreach (var code in positionCodes)
         {
@@ -525,18 +538,22 @@ public class OrchardSearchQueriesIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var zone = Zone.Create(orchardId, "ZN-BOUNDARY", "Boundary Zone", CreatePolygon(106.1, 10.1, 106.9, 10.9));
-            var row = PlantingRow.Create(zone.Id, "ROW-BOUNDARY", "Boundary Row", CreateLineString(106.11, 10.11, 106.89, 10.11));
+            var zoneLegacyCode = "ZN-BOUNDARY";
+            var zone = Zone.Create(orchardId, "Boundary Zone", CreatePolygon(106.1, 10.1, 106.9, 10.9));
+            var rowLegacyCode = "ROW-BOUNDARY";
+            var row = PlantingRow.Create(zone.Id, "Boundary Row", CreateLineString(106.11, 10.11, 106.89, 10.11));
             zoneId = zone.Id;
             rowId = row.Id;
             if (objectType != OrchardObjectType.Zone)
             {
                 db.Zones.Add(zone);
+                db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
             }
 
             if (objectType is OrchardObjectType.Position or OrchardObjectType.Plant)
             {
                 db.PlantingRows.Add(row);
+                db.Entry(row).Property<string>("RowCode").CurrentValue = rowLegacyCode;
             }
 
             var today = PlantSpatialSeeder.VietnamToday();
@@ -546,14 +563,18 @@ public class OrchardSearchQueriesIntegrationTests
                 var suffix = index.ToString("D3", System.Globalization.CultureInfo.InvariantCulture);
                 if (objectType == OrchardObjectType.Zone)
                 {
-                    var item = Zone.Create(orchardId, $"ZN-BOUNDARY-{suffix}", "Boundary Zone", CreatePolygon(106.1, 10.1, 106.2, 10.2));
+                    var itemLegacyCode = ($"ZN-BOUNDARY-{suffix}").Trim().ToUpperInvariant();
+                    var item = Zone.Create(orchardId, "Boundary Zone", CreatePolygon(106.1, 10.1, 106.2, 10.2));
                     db.Zones.Add(item);
+                    db.Entry(item).Property<string>("ZoneCode").CurrentValue = itemLegacyCode;
                     expectedIds[index] = item.Id;
                 }
                 else if (objectType == OrchardObjectType.Row)
                 {
-                    var item = PlantingRow.Create(zone.Id, $"ROW-{suffix}", "Boundary Row", CreateLineString(106.11, 10.11, 106.19, 10.19));
+                    var itemLegacyCode = ($"ROW-{suffix}").Trim().ToUpperInvariant();
+                    var item = PlantingRow.Create(zone.Id, "Boundary Row", CreateLineString(106.11, 10.11, 106.19, 10.19));
                     db.PlantingRows.Add(item);
+                    db.Entry(item).Property<string>("RowCode").CurrentValue = itemLegacyCode;
                     expectedIds[index] = item.Id;
                 }
                 else

@@ -19,12 +19,9 @@ internal sealed class VarietyConfiguration : IEntityTypeConfiguration<Variety>
         builder.Property(x => x.FruitTypeId)
             .IsRequired();
 
-        builder.Property(x => x.Code)
-            .HasMaxLength(Variety.MaxCodeLength)
-            .IsUnicode(false)
-            .IsRequired();
+        LegacyCatalogCodeConfiguration.Configure(builder, LegacyCatalogCodeConfiguration.Code);
 
-        builder.HasIndex(x => new { x.FruitTypeId, x.Code })
+        builder.HasIndex(nameof(Variety.FruitTypeId), LegacyCatalogCodeConfiguration.Code)
             .IsUnique()
             .HasDatabaseName("UQ_Varieties_FruitType_Code");
 

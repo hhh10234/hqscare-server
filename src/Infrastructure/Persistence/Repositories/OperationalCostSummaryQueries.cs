@@ -4,6 +4,7 @@ using HQSCare.Application.Common.Time;
 using HQSCare.Application.Features.OperationalCostSummaries;
 using HQSCare.Application.Features.OperationalCostSummaries.DTOs;
 using HQSCare.Domain.Enums;
+using HQSCare.Infrastructure.Persistence.Configurations;
 using Microsoft.EntityFrameworkCore;
 
 namespace HQSCare.Infrastructure.Persistence.Repositories;
@@ -211,7 +212,7 @@ internal sealed class OperationalCostSummaryQueries(ApplicationDbContext context
                                 TaskStatus = null,
                                 ExecutionDate = null,
                                 ZoneId = z.Id,
-                                ZoneCode = z.ZoneCode,
+                                ZoneCode = EF.Property<string>(z, LegacyCatalogCodeConfiguration.ZoneCode),
                                 ZoneName = z.ZoneName,
                                 CropSeasonId = null,
                                 CropSeasonName = null,

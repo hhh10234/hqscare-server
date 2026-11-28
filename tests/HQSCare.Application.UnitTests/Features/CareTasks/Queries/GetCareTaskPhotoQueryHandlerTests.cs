@@ -51,7 +51,7 @@ public sealed class GetCareTaskPhotoQueryHandlerTests
         _fileStorage = new FakeFileStorage();
         _logger = new TestLogger<GetCareTaskPhotoQueryHandler>();
 
-        _orchard = MemberOrchard.Create("VO-TEST-01", "Orchard Test", "Ben Tre");
+        _orchard = MemberOrchard.Create("Orchard Test", "Ben Tre");
         _orchard.AssignOwner(_ownerId);
         _orchardRepo.Orchards.Add(_orchard);
 
@@ -150,7 +150,7 @@ public sealed class GetCareTaskPhotoQueryHandlerTests
     public async Task UT_PHR_002_Handler_WhenTaskBelongsToForeignOwner_ShouldReturn404MaskedAndZeroStorageReads()
     {
         var foreignOwnerId = Guid.NewGuid();
-        var foreignOrchard = MemberOrchard.Create("VO-FOREIGN-01", "Foreign Orchard", "Tien Giang");
+        var foreignOrchard = MemberOrchard.Create("Foreign Orchard", "Tien Giang");
         foreignOrchard.AssignOwner(foreignOwnerId);
         _orchardRepo.Orchards.Clear();
         _orchardRepo.Orchards.Add(foreignOrchard);
@@ -573,7 +573,7 @@ public sealed class GetCareTaskPhotoQueryHandlerTests
             new Coordinate(106.0, 10.0)
         ]);
 
-        var zone = Zone.Create(memberOrchardId, "Z01", "Zone 1", polygon);
+        var zone = Zone.Create(memberOrchardId, "Zone 1", polygon);
         var varietyId = Guid.NewGuid();
         var today = new DateOnly(2026, 11, 20);
 
@@ -740,15 +740,6 @@ public sealed class GetCareTaskPhotoQueryHandlerTests
 
         public Task<MemberOrchard?> GetForUpdateAsync(Guid id, byte[] originalRowVersion, CancellationToken ct = default) =>
             Task.FromResult(Orchards.FirstOrDefault(o => o.Id == id));
-
-        public Task<MemberOrchard?> GetByCodeAsync(string normalizedCode, CancellationToken ct = default) =>
-            Task.FromResult(Orchards.FirstOrDefault(o => o.OrchardCode == normalizedCode));
-
-        public Task AddAsync(MemberOrchard orchard, CancellationToken ct = default)
-        {
-            Orchards.Add(orchard);
-            return Task.CompletedTask;
-        }
 
         public void SetOriginalRowVersion(MemberOrchard orchard, byte[] rowVersion) { }
 

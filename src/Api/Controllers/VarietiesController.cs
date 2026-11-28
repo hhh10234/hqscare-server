@@ -4,6 +4,7 @@ using HQSCare.Application.Features.Varieties.Commands.UpdateVariety;
 using HQSCare.Application.Features.Varieties.Commands.UpdateVarietyStatus;
 using HQSCare.Application.Features.Varieties.DTOs;
 using HQSCare.Application.Features.Varieties.Queries.GetVarietyById;
+using HQSCare.Application.Features.Varieties.Queries.GetVarietyNameOptions;
 using HQSCare.Application.Features.Varieties.Queries.GetVarietiesPaged;
 using HQSCare.Domain.Constants;
 using Microsoft.AspNetCore.Authorization;
@@ -67,6 +68,34 @@ public sealed class VarietiesController : ApiControllerBase
         var result = await Sender.Send(command, cancellationToken);
         var location = result.IsSuccess ? $"/api/varieties/{result.Value.Id}" : null;
         return HandleCreatedResult(result, location);
+    }
+
+    [HttpPost("~/api/varieties/by-name")]
+    [Authorize(Roles = Roles.CooperativeRepresentative)]
+    [ProducesResponseType(typeof(CreateVarietyResponseDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status415UnsupportedMediaType)]
+    public async Task<IActionResult> CreateByNameAsync(
+        [FromBody] CreateVarietyByNameCommand command, CancellationToken cancellationToken)
+    {
+        var result = await Sender.Send(command, cancellationToken);
+        var location = result.IsSuccess ? $"/api/varieties/{result.Value.Id}" : null;
+        return HandleCreatedResult(result, location);
+    }
+
+    [HttpGet("~/api/varieties/name-options")]
+    [ProducesResponseType(typeof(PaginatedList<VarietyNameOptionDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> GetNameOptionsAsync(
+        [FromQuery] GetVarietyNameOptionsQuery query, CancellationToken cancellationToken)
+    {
+        return HandleResult(await Sender.Send(query, cancellationToken));
     }
 
     [HttpPut("~/api/varieties/{id:guid}")]

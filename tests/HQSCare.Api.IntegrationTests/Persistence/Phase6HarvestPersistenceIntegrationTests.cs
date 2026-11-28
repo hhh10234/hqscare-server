@@ -1018,20 +1018,20 @@ public class Phase6HarvestPersistenceIntegrationTests
         {
             // Batch 1–2: Master & Spatial
             Assert.That(loadedOrchard, Is.Not.Null, "MemberOrchards must be preserved after Batch 6 upgrade.");
-            Assert.That(loadedOrchard!.OrchardCode, Is.EqualTo("ORC-B15"));
-            Assert.That(loadedOrchard.OrchardName, Is.EqualTo("Vườn B1-5"));
+            Assert.That(db.Entry(loadedOrchard!).Property<string>("OrchardCode").CurrentValue, Is.EqualTo("ORC-B15"));
+            Assert.That(loadedOrchard!.OrchardName, Is.EqualTo("Vườn B1-5"));
 
             Assert.That(loadedVariety, Is.Not.Null, "Varieties must be preserved after Batch 6 upgrade.");
-            Assert.That(loadedVariety!.Code, Is.EqualTo("VAR-B15"));
-            Assert.That(loadedVariety.FruitType, Is.Not.Null);
-            Assert.That(loadedVariety.FruitType!.Code, Is.EqualTo("FT-B15"));
+            Assert.That(db.Entry(loadedVariety!).Property<string>("Code").CurrentValue, Is.EqualTo("VAR-B15"));
+            Assert.That(loadedVariety!.FruitType, Is.Not.Null);
+            Assert.That(db.Entry(loadedVariety.FruitType!).Property<string>("Code").CurrentValue, Is.EqualTo("FT-B15"));
 
             Assert.That(loadedUnit, Is.Not.Null, "Units must be preserved after Batch 6 upgrade.");
             Assert.That(loadedUnit!.Code, Is.EqualTo("KG-B15"));
 
             Assert.That(loadedZone, Is.Not.Null, "Zones must be preserved after Batch 6 upgrade.");
             Assert.That(loadedZone!.MemberOrchardId, Is.EqualTo(orchardId));
-            Assert.That(loadedZone.ZoneCode, Is.EqualTo("Z-B15"));
+            Assert.That(db.Entry(loadedZone).Property<string>("ZoneCode").CurrentValue, Is.EqualTo("Z-B15"));
 
             // Batch 3: Inventory & Costing
             Assert.That(loadedInventoryItem, Is.Not.Null, "InventoryItems must be preserved after Batch 6 upgrade.");

@@ -175,11 +175,13 @@ public class DashboardsIntegrationTests
 
             // Create a second season in the same zone with distinct variety to respect UQ_ActiveCropSeason_Zone_Variety
             var suffix = Guid.NewGuid().ToString("N")[..8];
-            var fruitType = FruitType.Create($"FT_{suffix}"[..10], $"Fruit {suffix}");
+            var fruitType = FruitType.Create($"Fruit {suffix}");
             db.FruitTypes.Add(fruitType);
+            db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT_{suffix}"[..10]);
 
-            var variety2 = Variety.Create(fruitType.Id, $"VR_{suffix}"[..10], "Ri6");
+            var variety2 = Variety.Create(fruitType.Id, "Ri6");
             db.Varieties.Add(variety2);
+            db.Entry(variety2).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR_{suffix}"[..10]);
 
             var today = DateOnly.FromDateTime(DateTime.UtcNow);
             var lifecycle2 = VarietyLifecycle.Create(orchard.Id, variety2.Id, today, version: 1).Value;
@@ -929,8 +931,9 @@ public class DashboardsIntegrationTests
             var contract = OutputContract.Create($"HD_{suffix}"[..10], $"Đối tác {suffix}", today, today.AddMonths(3)).Value;
             db.OutputContracts.Add(contract);
 
-            var fruitType = FruitType.Create($"FT_{suffix}"[..10], $"Fruit {suffix}");
+            var fruitType = FruitType.Create($"Fruit {suffix}");
             db.FruitTypes.Add(fruitType);
+            db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT_{suffix}"[..10]);
 
             var cItem = contract.AddItem(fruitType.Id, unit.Id, "Tiêu chuẩn loại 1", 1000m, 50000m, today.AddMonths(2)).Value;
             var supp = SupplementaryRequest.Create(
@@ -980,8 +983,10 @@ public class DashboardsIntegrationTests
             Zone? z6 = null;
             for (int i = 2; i <= 6; i++)
             {
-                var zi = Zone.Create(orchard.Id, $"Z{i}_{Guid.NewGuid():N}"[..10], $"Khu {i}", MonitoringReportingTestHelpers.CreatePolygon(106.1 + (i * 0.01), 10.1, 106.2 + (i * 0.01), 10.2));
+                var ziLegacyCode = ($"Z{i}_{Guid.NewGuid():N}"[..10]).Trim().ToUpperInvariant();
+                var zi = Zone.Create(orchard.Id, $"Khu {i}", MonitoringReportingTestHelpers.CreatePolygon(106.1 + (i * 0.01), 10.1, 106.2 + (i * 0.01), 10.2));
                 db.Zones.Add(zi);
+                db.Entry(zi).Property<string>("ZoneCode").CurrentValue = ziLegacyCode;
                 var s = CropSeason.Create(
                     zi.Id,
                     variety.Id,
@@ -1069,14 +1074,15 @@ public class DashboardsIntegrationTests
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
+            var orchardLegacyCode = $"VO_DEM_{suffix}".Trim().ToUpperInvariant();
             var orchard = MemberOrchard.Create(
-                $"VO_DEM_{suffix}",
                 $"Vườn Nhu Cầu {suffix}",
                 "Tiền Giang",
                 approximateArea: 5000m,
                 contactInformation: "0901234567",
                 ownerId: adminId);
             db.MemberOrchards.Add(orchard);
+            db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
 
             var unit1 = Unit.Create($"U1_{suffix}"[..8], "Kilogram", "KG");
             var unit2 = Unit.Create($"U2_{suffix}"[..8], "Chai 500ml", "CHAI");

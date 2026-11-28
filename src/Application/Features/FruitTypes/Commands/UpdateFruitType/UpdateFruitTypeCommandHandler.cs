@@ -11,6 +11,7 @@ namespace HQSCare.Application.Features.FruitTypes.Commands.UpdateFruitType;
 
 internal sealed class UpdateFruitTypeCommandHandler(
     IFruitTypeRepository repository,
+    IFruitTypeLegacyCodes legacyCodes,
     IChangeHistoryRepository historyRepository,
     ICurrentUser currentUser,
     TimeProvider clock) : IRequestHandler<UpdateFruitTypeCommand, Result>
@@ -28,7 +29,7 @@ internal sealed class UpdateFruitTypeCommandHandler(
             return Result.Failure(CommonErrors.ConcurrencyConflict);
         }
 
-        var match = await repository.GetByNameAsync(request.Name.Trim(), request.Id, cancellationToken);
+        var match = await legacyCodes.FindByNameAsync(request.Name.Trim(), request.Id, cancellationToken);
         if (match is not null)
         {
             return Result.Failure(FruitTypeErrors.NameAlreadyExists(match.Name, match.Code));

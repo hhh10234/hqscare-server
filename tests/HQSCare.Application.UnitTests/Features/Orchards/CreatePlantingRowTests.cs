@@ -206,7 +206,7 @@ public class CreatePlantingRowTests
     public async Task Handler_WhenZoneNotFound_ShouldReturnNotFound()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
         var orchardRepo = new FakeMemberOrchardRepository();
@@ -233,7 +233,7 @@ public class CreatePlantingRowTests
     {
         var actualOwnerId = Guid.NewGuid();
         var callerUserId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(actualOwnerId);
 
         var orchardRepo = new FakeMemberOrchardRepository();
@@ -261,10 +261,10 @@ public class CreatePlantingRowTests
     public async Task Handler_WhenZoneExistsInDifferentOrchard_ShouldReturnNotFound()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
-        var otherOrchard = MemberOrchard.Create("VO-02", "Vườn 2", "Tiền Giang");
+        var otherOrchard = MemberOrchard.Create("Vườn 2", "Tiền Giang");
         otherOrchard.AssignOwner(ownerId);
 
         var zoneCoords = new[]
@@ -276,14 +276,14 @@ public class CreatePlantingRowTests
             new Coordinate(105.70, 10.00)
         };
         var zonePolygon = GeometryFactory.CreatePolygon(zoneCoords);
-        var zoneInOtherOrchard = Zone.Create(otherOrchard.Id, "ZN-01", "Khu A", zonePolygon);
+        var zoneInOtherOrchard = Zone.Create(otherOrchard.Id, "Khu A", zonePolygon);
 
         var orchardRepo = new FakeMemberOrchardRepository();
         orchardRepo.Orchards.Add(orchard);
         orchardRepo.Orchards.Add(otherOrchard);
 
         var zoneRepo = new FakeZoneRepository();
-        zoneRepo.Zones.Add(zoneInOtherOrchard);
+        zoneRepo.Seed(zoneInOtherOrchard, "ZN-01");
 
         var rowRepo = new FakePlantingRowRepository();
         var historyRepo = new FakeChangeHistoryRepository();
@@ -306,7 +306,7 @@ public class CreatePlantingRowTests
     public async Task Handler_WhenRowCodeAlreadyExists_ShouldReturnConflict()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
         var zoneCoords = new[]
@@ -318,21 +318,21 @@ public class CreatePlantingRowTests
             new Coordinate(105.70, 10.00)
         };
         var zonePolygon = GeometryFactory.CreatePolygon(zoneCoords);
-        var zone = Zone.Create(orchard.Id, "ZN-01", "Khu A", zonePolygon);
+        var zone = Zone.Create(orchard.Id, "Khu A", zonePolygon);
 
         var orchardRepo = new FakeMemberOrchardRepository();
         orchardRepo.Orchards.Add(orchard);
 
         var zoneRepo = new FakeZoneRepository();
-        zoneRepo.Zones.Add(zone);
+        zoneRepo.Seed(zone, "ZN-01");
 
         var rowRepo = new FakePlantingRowRepository();
         var existingLine = GeometryFactory.CreateLineString([
             new Coordinate(105.72, 10.02),
             new Coordinate(105.74, 10.04)
         ]);
-        var existingRow = PlantingRow.Create(zone.Id, "ROW-01", "Hàng cũ", existingLine);
-        rowRepo.PlantingRows.Add(existingRow);
+        var existingRow = PlantingRow.Create(zone.Id, "Hàng cũ", existingLine);
+        rowRepo.Seed(existingRow, "ROW-01");
 
         var historyRepo = new FakeChangeHistoryRepository();
         var currentUser = new FakeCurrentUser(ownerId);
@@ -352,7 +352,7 @@ public class CreatePlantingRowTests
     public async Task Handler_WhenRowLineOutsideZonePolygon_ShouldReturnNotWithinZonePolygon()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
         var zoneCoords = new[]
@@ -364,13 +364,13 @@ public class CreatePlantingRowTests
             new Coordinate(105.70, 10.00)
         };
         var zonePolygon = GeometryFactory.CreatePolygon(zoneCoords);
-        var zone = Zone.Create(orchard.Id, "ZN-01", "Khu A", zonePolygon);
+        var zone = Zone.Create(orchard.Id, "Khu A", zonePolygon);
 
         var orchardRepo = new FakeMemberOrchardRepository();
         orchardRepo.Orchards.Add(orchard);
 
         var zoneRepo = new FakeZoneRepository();
-        zoneRepo.Zones.Add(zone);
+        zoneRepo.Seed(zone, "ZN-01");
 
         var rowRepo = new FakePlantingRowRepository();
         var historyRepo = new FakeChangeHistoryRepository();
@@ -399,7 +399,7 @@ public class CreatePlantingRowTests
     public async Task Handler_WhenValid_ShouldCreateRowAndReturnDto()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
         var zoneCoords = new[]
@@ -411,13 +411,13 @@ public class CreatePlantingRowTests
             new Coordinate(105.70, 10.00)
         };
         var zonePolygon = GeometryFactory.CreatePolygon(zoneCoords);
-        var zone = Zone.Create(orchard.Id, "ZN-01", "Khu A", zonePolygon);
+        var zone = Zone.Create(orchard.Id, "Khu A", zonePolygon);
 
         var orchardRepo = new FakeMemberOrchardRepository();
         orchardRepo.Orchards.Add(orchard);
 
         var zoneRepo = new FakeZoneRepository();
-        zoneRepo.Zones.Add(zone);
+        zoneRepo.Seed(zone, "ZN-01");
 
         var rowRepo = new FakePlantingRowRepository();
         var historyRepo = new FakeChangeHistoryRepository();
@@ -443,7 +443,7 @@ public class CreatePlantingRowTests
     public async Task Handler_WhenInvalidGeometry_ShouldReturnInvalidGeometry()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
         var zoneCoords = new[]
@@ -455,13 +455,13 @@ public class CreatePlantingRowTests
             new Coordinate(105.70, 10.00)
         };
         var zonePolygon = GeometryFactory.CreatePolygon(zoneCoords);
-        var zone = Zone.Create(orchard.Id, "ZN-01", "Khu A", zonePolygon);
+        var zone = Zone.Create(orchard.Id, "Khu A", zonePolygon);
 
         var orchardRepo = new FakeMemberOrchardRepository();
         orchardRepo.Orchards.Add(orchard);
 
         var zoneRepo = new FakeZoneRepository();
-        zoneRepo.Zones.Add(zone);
+        zoneRepo.Seed(zone, "ZN-01");
 
         var rowRepo = new FakePlantingRowRepository();
         var historyRepo = new FakeChangeHistoryRepository();

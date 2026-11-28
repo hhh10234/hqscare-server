@@ -33,20 +33,23 @@ public static class OrchardSpatialSummaryCalculator
     public static SpatialLocateCriteriaDto BuildVarietyLocateCriteria(
         Guid? filterZoneId,
         Guid varietyId,
-        string fruitTypeCode) =>
-        new(filterZoneId, null, varietyId, fruitTypeCode, null, _activeLifecycleStatuses, _plantObjectTypes);
+        string? fruitTypeCode,
+        Guid? fruitTypeId = null) =>
+        new(filterZoneId, null, varietyId, fruitTypeCode, null, _activeLifecycleStatuses, _plantObjectTypes, fruitTypeId);
 
     public static SpatialLocateCriteriaDto BuildFruitTypeLocateCriteria(
         Guid? filterZoneId,
         Guid? filterVarietyId,
-        string fruitTypeCode) =>
-        new(filterZoneId, null, filterVarietyId, fruitTypeCode, null, _activeLifecycleStatuses, _plantObjectTypes);
+        string? fruitTypeCode,
+        Guid? fruitTypeId = null) =>
+        new(filterZoneId, null, filterVarietyId, fruitTypeCode, null, _activeLifecycleStatuses, _plantObjectTypes, fruitTypeId);
 
     public static SpatialLocateCriteriaDto BuildLifecyclePlantLocateCriteria(
         Guid? filterZoneId,
         Guid? filterVarietyId,
         string? normalizedFruitType,
-        PlantLifecycleStatus status)
+        PlantLifecycleStatus status,
+        Guid? fruitTypeId = null)
     {
         IReadOnlyList<PlantLifecycleStatus> statuses = status switch
         {
@@ -64,7 +67,8 @@ public static class OrchardSpatialSummaryCalculator
             normalizedFruitType,
             null,
             statuses,
-            _plantObjectTypes);
+            _plantObjectTypes,
+            fruitTypeId);
     }
 
     public static OrchardSpatialSummaryDto BuildUnboundedSummary(
@@ -72,14 +76,15 @@ public static class OrchardSpatialSummaryCalculator
         string orchardName,
         Guid? zoneId,
         Guid? varietyId,
-        string? normalizedFruitType)
+        string? normalizedFruitType,
+        Guid? fruitTypeId = null)
     {
         return new OrchardSpatialSummaryDto(
             OrchardId: orchardId,
             OrchardName: orchardName,
             HasBoundary: false,
             HasSpatialData: false,
-            FilterApplied: new SpatialFilterAppliedDto(zoneId, varietyId, normalizedFruitType),
+            FilterApplied: new SpatialFilterAppliedDto(zoneId, varietyId, normalizedFruitType, fruitTypeId),
             PhysicalMetrics: new SpatialPhysicalMetricsDto(
                 TotalZones: 0,
                 TotalPlantingRows: 0,
@@ -96,9 +101,9 @@ public static class OrchardSpatialSummaryCalculator
                     RemovedCount: 0,
                     EndedCount: 0,
                     TotalHistoricalPlantsCount: 0,
-                    DeadPlantsLocateCriteria: BuildLifecyclePlantLocateCriteria(zoneId, varietyId, normalizedFruitType, PlantLifecycleStatus.Dead),
-                    RemovedPlantsLocateCriteria: BuildLifecyclePlantLocateCriteria(zoneId, varietyId, normalizedFruitType, PlantLifecycleStatus.Removed),
-                    EndedPlantsLocateCriteria: BuildLifecyclePlantLocateCriteria(zoneId, varietyId, normalizedFruitType, PlantLifecycleStatus.Ended))),
+                    DeadPlantsLocateCriteria: BuildLifecyclePlantLocateCriteria(zoneId, varietyId, normalizedFruitType, PlantLifecycleStatus.Dead, fruitTypeId),
+                    RemovedPlantsLocateCriteria: BuildLifecyclePlantLocateCriteria(zoneId, varietyId, normalizedFruitType, PlantLifecycleStatus.Removed, fruitTypeId),
+                    EndedPlantsLocateCriteria: BuildLifecyclePlantLocateCriteria(zoneId, varietyId, normalizedFruitType, PlantLifecycleStatus.Ended, fruitTypeId))),
             VarietyBreakdown: [],
             FruitTypeBreakdown: [],
             ZoneBreakdown: [],

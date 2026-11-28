@@ -9,6 +9,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using HQSCare.Api.IntegrationTests.Common;
+using HQSCare.Application.Common.Models;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.OrchardMap;
 using HQSCare.Application.Features.OrchardMap.DTOs;
@@ -99,13 +100,15 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var ftDurian = FruitType.Create(durianCode, $"Durian {suffix}");
-            var ftMax50 = FruitType.Create(max50FruitCode, $"Fruit Max 50 {suffix}");
-            var varDurian = Variety.Create(ftDurian.Id, $"VR_DUR_{suffix}", $"Ri6 {suffix}");
-            var varMax50 = Variety.Create(ftMax50.Id, $"VR_M50_{suffix}", $"Max50 Variety {suffix}");
+            var ftDurian = FruitType.Create($"Durian {suffix}");
+            var ftMax50 = FruitType.Create($"Fruit Max 50 {suffix}");
+            var varDurian = Variety.Create(ftDurian.Id, $"Ri6 {suffix}");
+            var varMax50 = Variety.Create(ftMax50.Id, $"Max50 Variety {suffix}");
 
-            var zone = Zone.Create(orchardId, "ZN-01", "Zone 1", CreateNtsPolygon(105.71, 10.01, 105.79, 10.09));
-            var row = PlantingRow.Create(zone.Id, "ROW-01", "Row 1", CreateNtsLineString(105.72, 10.02, 105.78, 10.02));
+            var zoneLegacyCode = "ZN-01";
+            var zone = Zone.Create(orchardId, "Zone 1", CreateNtsPolygon(105.71, 10.01, 105.79, 10.09));
+            var rowLegacyCode = "ROW-01";
+            var row = PlantingRow.Create(zone.Id, "Row 1", CreateNtsLineString(105.72, 10.02, 105.78, 10.02));
             var pos1 = PlantPosition.Create(row.Id, 1, CreateNtsPoint(105.72, 10.02));
             var pos2 = PlantPosition.Create(row.Id, 2, CreateNtsPoint(105.74, 10.02));
             var pos3 = PlantPosition.Create(row.Id, 3, CreateNtsPoint(105.76, 10.02));
@@ -114,9 +117,15 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
             var plant3 = Plant.Create(pos3.Id, varMax50.Id, today.AddDays(-10), today).Value;
 
             await db.FruitTypes.AddRangeAsync(ftDurian, ftMax50);
+            db.Entry(ftDurian).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize(durianCode);
+            db.Entry(ftMax50).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize(max50FruitCode);
             await db.Varieties.AddRangeAsync(varDurian, varMax50);
+            db.Entry(varDurian).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR_DUR_{suffix}");
+            db.Entry(varMax50).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR_M50_{suffix}");
             db.Zones.Add(zone);
+            db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
             db.PlantingRows.Add(row);
+            db.Entry(row).Property<string>("RowCode").CurrentValue = rowLegacyCode;
             await db.PlantPositions.AddRangeAsync(pos1, pos2, pos3);
             await db.Plants.AddRangeAsync(plant1, plant3);
             await db.SaveChangesAsync();
@@ -219,14 +228,16 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var ftDurian = FruitType.Create(durianCode, $"Durian {suffix}");
-            var ftMango = FruitType.Create(mangoCode, $"Mango {suffix}");
-            var varDur1 = Variety.Create(ftDurian.Id, $"VD1_{suffix}", $"Ri6 {suffix}");
-            var varDur2 = Variety.Create(ftDurian.Id, $"VD2_{suffix}", $"Monthong {suffix}");
-            var varMango = Variety.Create(ftMango.Id, $"VM1_{suffix}", $"Cat Hoa Loc {suffix}");
+            var ftDurian = FruitType.Create($"Durian {suffix}");
+            var ftMango = FruitType.Create($"Mango {suffix}");
+            var varDur1 = Variety.Create(ftDurian.Id, $"Ri6 {suffix}");
+            var varDur2 = Variety.Create(ftDurian.Id, $"Monthong {suffix}");
+            var varMango = Variety.Create(ftMango.Id, $"Cat Hoa Loc {suffix}");
 
-            var zone = Zone.Create(orchardId, "ZN-01", "Zone 1", CreateNtsPolygon(105.71, 10.01, 105.79, 10.09));
-            var row = PlantingRow.Create(zone.Id, "ROW-01", "Row 1", CreateNtsLineString(105.72, 10.02, 105.78, 10.02));
+            var zoneLegacyCode = "ZN-01";
+            var zone = Zone.Create(orchardId, "Zone 1", CreateNtsPolygon(105.71, 10.01, 105.79, 10.09));
+            var rowLegacyCode = "ROW-01";
+            var row = PlantingRow.Create(zone.Id, "Row 1", CreateNtsLineString(105.72, 10.02, 105.78, 10.02));
             var pos1 = PlantPosition.Create(row.Id, 1, CreateNtsPoint(105.72, 10.02));
             var pos2 = PlantPosition.Create(row.Id, 2, CreateNtsPoint(105.74, 10.02));
             var pos3 = PlantPosition.Create(row.Id, 3, CreateNtsPoint(105.76, 10.02));
@@ -244,9 +255,16 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
             var activeMango = Plant.Create(pos3.Id, varMango.Id, today.AddDays(-20), today).Value;
 
             await db.FruitTypes.AddRangeAsync(ftDurian, ftMango);
+            db.Entry(ftDurian).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize(durianCode);
+            db.Entry(ftMango).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize(mangoCode);
             await db.Varieties.AddRangeAsync(varDur1, varDur2, varMango);
+            db.Entry(varDur1).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VD1_{suffix}");
+            db.Entry(varDur2).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VD2_{suffix}");
+            db.Entry(varMango).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VM1_{suffix}");
             db.Zones.Add(zone);
+            db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
             db.PlantingRows.Add(row);
+            db.Entry(row).Property<string>("RowCode").CurrentValue = rowLegacyCode;
             await db.PlantPositions.AddRangeAsync(pos1, pos2, pos3, pos4);
             await db.Plants.AddRangeAsync(activeDurian, removedDurian, activeMango);
             await db.SaveChangesAsync();
@@ -521,10 +539,10 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var ftDurian = FruitType.Create(durianCode, $"Durian {suffix}");
-            var ftMango = FruitType.Create(mangoCode, $"Mango {suffix}");
-            var varietyA = Variety.Create(ftDurian.Id, $"VRA_{suffix}", $"Variety A {suffix}");
-            var varietyB = Variety.Create(ftMango.Id, $"VRB_{suffix}", $"Variety B {suffix}");
+            var ftDurian = FruitType.Create($"Durian {suffix}");
+            var ftMango = FruitType.Create($"Mango {suffix}");
+            var varietyA = Variety.Create(ftDurian.Id, $"Variety A {suffix}");
+            var varietyB = Variety.Create(ftMango.Id, $"Variety B {suffix}");
 
             List<PlantPosition> positions = [];
             for (var i = 1; i <= 10; i++)
@@ -540,7 +558,11 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
             }
 
             await db.FruitTypes.AddRangeAsync(ftDurian, ftMango);
+            db.Entry(ftDurian).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize(durianCode);
+            db.Entry(ftMango).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize(mangoCode);
             await db.Varieties.AddRangeAsync(varietyA, varietyB);
+            db.Entry(varietyA).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VRA_{suffix}");
+            db.Entry(varietyB).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VRB_{suffix}");
             await db.PlantPositions.AddRangeAsync(positions);
             await db.Plants.AddRangeAsync(plants);
             await db.SaveChangesAsync();
@@ -588,8 +610,8 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var ft = FruitType.Create($"FT_{suffix}", $"Durian {suffix}");
-            var variety = Variety.Create(ft.Id, $"VR_{suffix}", $"Ri6 {suffix}");
+            var ft = FruitType.Create($"Durian {suffix}");
+            var variety = Variety.Create(ft.Id, $"Ri6 {suffix}");
 
             var pos1 = PlantPosition.Create(rowId, 1, CreateNtsPoint(105.721, 10.021));
             var pos2 = PlantPosition.Create(rowId, 2, CreateNtsPoint(105.722, 10.022));
@@ -601,7 +623,9 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
             var endedPos3 = Plant.CreateHistorical(pos3.Id, variety.Id, today.AddDays(-30), PlantLifecycleStatus.Ended, today.AddDays(-5), today, "Cycle complete").Value;
 
             db.FruitTypes.Add(ft);
+            db.Entry(ft).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT_{suffix}");
             db.Varieties.Add(variety);
+            db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR_{suffix}");
             await db.PlantPositions.AddRangeAsync(pos1, pos2, pos3);
             await db.Plants.AddRangeAsync(deadPos1, replacementPos1, removedPos2, endedPos3);
             await db.SaveChangesAsync();
@@ -643,11 +667,11 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var ftDurian = FruitType.Create(durianCode, $"Durian {suffix}");
-            var ftMango = FruitType.Create(mangoCode, $"Mango {suffix}");
-            var varRi6 = Variety.Create(ftDurian.Id, $"RI6_{suffix}", $"Ri6 {suffix}");
-            var varMonthong = Variety.Create(ftDurian.Id, $"MON_{suffix}", $"Monthong {suffix}");
-            var varXoaiCat = Variety.Create(ftMango.Id, $"XOAI_{suffix}", $"Xoai Cat {suffix}");
+            var ftDurian = FruitType.Create($"Durian {suffix}");
+            var ftMango = FruitType.Create($"Mango {suffix}");
+            var varRi6 = Variety.Create(ftDurian.Id, $"Ri6 {suffix}");
+            var varMonthong = Variety.Create(ftDurian.Id, $"Monthong {suffix}");
+            var varXoaiCat = Variety.Create(ftMango.Id, $"Xoai Cat {suffix}");
 
             var pos1 = PlantPosition.Create(rowId, 1, CreateNtsPoint(105.721, 10.021));
             var pos2 = PlantPosition.Create(rowId, 2, CreateNtsPoint(105.722, 10.022));
@@ -658,7 +682,12 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
             var tree3 = Plant.Create(pos3.Id, varXoaiCat.Id, today.AddDays(-20), today).Value;
 
             await db.FruitTypes.AddRangeAsync(ftDurian, ftMango);
+            db.Entry(ftDurian).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize(durianCode);
+            db.Entry(ftMango).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize(mangoCode);
             await db.Varieties.AddRangeAsync(varRi6, varMonthong, varXoaiCat);
+            db.Entry(varRi6).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"RI6_{suffix}");
+            db.Entry(varMonthong).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"MON_{suffix}");
+            db.Entry(varXoaiCat).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"XOAI_{suffix}");
             await db.PlantPositions.AddRangeAsync(pos1, pos2, pos3);
             await db.Plants.AddRangeAsync(tree1, tree2, tree3);
             await db.SaveChangesAsync();
@@ -724,20 +753,26 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var ftDurian = FruitType.Create(durianCode, $"Durian {suffix}");
-            var ftMango = FruitType.Create(mangoCode, $"Mango {suffix}");
-            var v1 = Variety.Create(ftDurian.Id, $"V1_{suffix}", $"Ri6 {suffix}");
-            var v2 = Variety.Create(ftDurian.Id, $"V2_{suffix}", $"Monthong {suffix}");
-            var v3 = Variety.Create(ftMango.Id, $"V3_{suffix}", $"Cat Hoa Loc {suffix}");
-            var v4 = Variety.Create(ftMango.Id, $"V4_{suffix}", $"Cat Chu {suffix}");
+            var ftDurian = FruitType.Create($"Durian {suffix}");
+            var ftMango = FruitType.Create($"Mango {suffix}");
+            var v1 = Variety.Create(ftDurian.Id, $"Ri6 {suffix}");
+            var v2 = Variety.Create(ftDurian.Id, $"Monthong {suffix}");
+            var v3 = Variety.Create(ftMango.Id, $"Cat Hoa Loc {suffix}");
+            var v4 = Variety.Create(ftMango.Id, $"Cat Chu {suffix}");
 
-            var z1 = Zone.Create(orchardId, "ZN-01", "Zone 1", CreateNtsPolygon(105.71, 10.01, 105.75, 10.09));
-            var z2 = Zone.Create(orchardId, "ZN-02", "Zone 2", CreateNtsPolygon(105.76, 10.01, 105.79, 10.09));
+            var z1LegacyCode = "ZN-01";
+            var z1 = Zone.Create(orchardId, "Zone 1", CreateNtsPolygon(105.71, 10.01, 105.75, 10.09));
+            var z2LegacyCode = "ZN-02";
+            var z2 = Zone.Create(orchardId, "Zone 2", CreateNtsPolygon(105.76, 10.01, 105.79, 10.09));
 
-            var r1 = PlantingRow.Create(z1.Id, "ROW-01", "Row 1", CreateNtsLineString(105.72, 10.02, 105.74, 10.02));
-            var r2 = PlantingRow.Create(z1.Id, "ROW-02", "Row 2", CreateNtsLineString(105.72, 10.05, 105.74, 10.05));
-            var r3 = PlantingRow.Create(z2.Id, "ROW-03", "Row 3", CreateNtsLineString(105.77, 10.02, 105.78, 10.02));
-            var r4 = PlantingRow.Create(z2.Id, "ROW-04", "Row 4", CreateNtsLineString(105.77, 10.05, 105.78, 10.05));
+            var r1LegacyCode = "ROW-01";
+            var r1 = PlantingRow.Create(z1.Id, "Row 1", CreateNtsLineString(105.72, 10.02, 105.74, 10.02));
+            var r2LegacyCode = "ROW-02";
+            var r2 = PlantingRow.Create(z1.Id, "Row 2", CreateNtsLineString(105.72, 10.05, 105.74, 10.05));
+            var r3LegacyCode = "ROW-03";
+            var r3 = PlantingRow.Create(z2.Id, "Row 3", CreateNtsLineString(105.77, 10.02, 105.78, 10.02));
+            var r4LegacyCode = "ROW-04";
+            var r4 = PlantingRow.Create(z2.Id, "Row 4", CreateNtsLineString(105.77, 10.05, 105.78, 10.05));
 
             var z1R1Positions = Enumerable.Range(1, 5)
                 .Select(i => PlantPosition.Create(r1.Id, i, CreateNtsPoint(105.72 + (i * 0.002), 10.02)))
@@ -768,9 +803,21 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
             // P18..P20 unplanted
 
             await db.FruitTypes.AddRangeAsync(ftDurian, ftMango);
+            db.Entry(ftDurian).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize(durianCode);
+            db.Entry(ftMango).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize(mangoCode);
             await db.Varieties.AddRangeAsync(v1, v2, v3, v4);
+            db.Entry(v1).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"V1_{suffix}");
+            db.Entry(v2).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"V2_{suffix}");
+            db.Entry(v3).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"V3_{suffix}");
+            db.Entry(v4).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"V4_{suffix}");
             await db.Zones.AddRangeAsync(z1, z2);
+            db.Entry(z1).Property<string>("ZoneCode").CurrentValue = z1LegacyCode;
+            db.Entry(z2).Property<string>("ZoneCode").CurrentValue = z2LegacyCode;
             await db.PlantingRows.AddRangeAsync(r1, r2, r3, r4);
+            db.Entry(r1).Property<string>("RowCode").CurrentValue = r1LegacyCode;
+            db.Entry(r2).Property<string>("RowCode").CurrentValue = r2LegacyCode;
+            db.Entry(r3).Property<string>("RowCode").CurrentValue = r3LegacyCode;
+            db.Entry(r4).Property<string>("RowCode").CurrentValue = r4LegacyCode;
             await db.PlantPositions.AddRangeAsync([.. z1R1Positions, .. z1R2Positions, .. z2R3Positions, .. z2R4Positions]);
             await db.Plants.AddRangeAsync(tree1, tree2, tree3, tree4, tree5, tree6, tree7, tree8, tree9, tree10);
             await db.SaveChangesAsync();
@@ -902,10 +949,10 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
             await bDb.SaveChangesAsync();
         }
 
-        List<FruitType> fruitTypes = [];
-        List<Variety> varieties = [];
-        List<Zone> zones = [];
-        List<PlantingRow> rows = [];
+        List<(FruitType Entity, string Code)> fruitTypes = [];
+        List<(Variety Entity, string Code)> varieties = [];
+        List<(Zone Entity, string Code)> zones = [];
+        List<(PlantingRow Entity, string Code)> rows = [];
         List<PlantPosition> positions = [];
         List<Plant> plants = [];
 
@@ -915,7 +962,8 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         // 50 varieties (V01..V50 with 2 active trees each = 100 active trees total).
         for (var i = 1; i <= 20; i++)
         {
-            fruitTypes.Add(FruitType.Create($"F{suffix}_{i.ToString("D2", CultureInfo.InvariantCulture)}", $"Fruit {i.ToString("D2", CultureInfo.InvariantCulture)} {suffix}"));
+            var ordinal = i.ToString("D2", CultureInfo.InvariantCulture);
+            fruitTypes.Add((FruitType.Create($"Fruit {ordinal} {suffix}"), $"F{suffix}_{ordinal}"));
         }
 
         var vIdx = 1;
@@ -924,10 +972,8 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
             var varietyCountForFruit = fIdx < 10 ? 3 : 2;
             for (var k = 0; k < varietyCountForFruit; k++)
             {
-                varieties.Add(Variety.Create(
-                    fruitTypes[fIdx].Id,
-                    $"V{suffix}_{vIdx.ToString("D2", CultureInfo.InvariantCulture)}",
-                    $"Variety {vIdx.ToString("D2", CultureInfo.InvariantCulture)} {suffix}"));
+                var ordinal = vIdx.ToString("D2", CultureInfo.InvariantCulture);
+                varieties.Add((Variety.Create(fruitTypes[fIdx].Entity.Id, $"Variety {ordinal} {suffix}"), $"V{suffix}_{ordinal}"));
                 vIdx++;
             }
         }
@@ -937,22 +983,22 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         {
             var lonBase = 105.05 + ((z - 1) % 10 * 0.15);
             var latBase = 10.05 + ((z - 1) / 10 * 0.15);
+            var zoneLegacyCode = ($"ZN-{z.ToString("D3", CultureInfo.InvariantCulture)}").Trim().ToUpperInvariant();
             var zone = Zone.Create(
                 orchardId,
-                $"ZN-{z.ToString("D3", CultureInfo.InvariantCulture)}",
                 $"Zone {z.ToString("D3", CultureInfo.InvariantCulture)}",
                 CreateNtsPolygon(lonBase, latBase, lonBase + 0.1, latBase + 0.1));
-            zones.Add(zone);
+            zones.Add((zone, zoneLegacyCode));
 
             for (var rOffset = 0; rOffset < 4; rOffset++)
             {
                 var y = latBase + 0.01 + (rOffset * 0.02);
+                var rowLegacyCode = ($"ROW-{rowCounter.ToString("D3", CultureInfo.InvariantCulture)}").Trim().ToUpperInvariant();
                 var row = PlantingRow.Create(
                     zone.Id,
-                    $"ROW-{rowCounter.ToString("D3", CultureInfo.InvariantCulture)}",
                     $"Row {rowCounter.ToString("D3", CultureInfo.InvariantCulture)}",
                     CreateNtsLineString(lonBase + 0.01, y, lonBase + 0.09, y));
-                rows.Add(row);
+                rows.Add((row, rowLegacyCode));
                 rowCounter++;
             }
         }
@@ -960,8 +1006,8 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         // Seed 100 active plants (2 per variety across first 100 rows)
         for (var pIdx = 0; pIdx < 100; pIdx++)
         {
-            var row = rows[pIdx];
-            var variety = varieties[pIdx / 2];
+            var row = rows[pIdx].Entity;
+            var variety = varieties[pIdx / 2].Entity;
             var coord = row.RowLineGeometry.Coordinates[0];
             var pos = PlantPosition.Create(row.Id, 1, CreateNtsPoint(coord.X + 0.005, coord.Y));
             var plant = Plant.Create(pos.Id, variety.Id, today.AddDays(-20), today).Value;
@@ -981,16 +1027,16 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         var exactDto = await exactCapRes.Content.ReadFromJsonAsync<OrchardSpatialSummaryDto>(_jsonOptions);
 
         // Variant (b) Cap+1 additions: ZN-051, ROW-201, F21 (FRUIT-21), V51 + 2 Active trees in ROW-201
-        var fruit21 = FruitType.Create($"F{suffix}_21", $"Fruit 21 {suffix}");
-        var variety51 = Variety.Create(fruit21.Id, $"V{suffix}_51", $"Variety 51 {suffix}");
-        var zone51 = Zone.Create(orchardId, "ZN-051", "Zone 051", CreateNtsPolygon(106.70, 11.70, 106.80, 11.80));
-        var row201 = PlantingRow.Create(zone51.Id, "ROW-201", "Row 201", CreateNtsLineString(106.71, 11.75, 106.79, 11.75));
+        var fruit21 = FruitType.Create($"Fruit 21 {suffix}");
+        var variety51 = Variety.Create(fruit21.Id, $"Variety 51 {suffix}");
+        var zone51 = Zone.Create(orchardId, "Zone 051", CreateNtsPolygon(106.70, 11.70, 106.80, 11.80));
+        var row201 = PlantingRow.Create(zone51.Id, "Row 201", CreateNtsLineString(106.71, 11.75, 106.79, 11.75));
         var pos101 = PlantPosition.Create(row201.Id, 1, CreateNtsPoint(106.72, 11.75));
         var pos102 = PlantPosition.Create(row201.Id, 2, CreateNtsPoint(106.74, 11.75));
         var plant101 = Plant.Create(pos101.Id, variety51.Id, today.AddDays(-15), today).Value;
         var plant102 = Plant.Create(pos102.Id, variety51.Id, today.AddDays(-15), today).Value;
 
-        await SeedBulkInChunksAsync([fruit21], [variety51], [zone51], [row201], [pos101, pos102], [plant101, plant102]);
+        await SeedBulkInChunksAsync([(fruit21, $"F{suffix}_21")], [(variety51, $"V{suffix}_51")], [(zone51, "ZN-051")], [(row201, "ROW-201")], [pos101, pos102], [plant101, plant102]);
 
         capObserver.Reset();
         using var capPlus1Res = await observedClient.GetAsync($"/api/orchards/{orchardId}/spatial-summary?includeRowBreakdown=true");
@@ -1082,14 +1128,14 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
             var zone = await db.Zones.AsNoTracking().SingleAsync(z => z.Id == zoneId);
             orchardId = zone.MemberOrchardId;
 
-            List<PlantingRow> rows = [];
             for (var i = 1; i <= 25; i++)
             {
                 var y = 10.011 + (i * 0.0014);
-                rows.Add(PlantingRow.Create(zoneId, $"ROW-{i.ToString("D2", CultureInfo.InvariantCulture)}", $"Row {i.ToString("D2", CultureInfo.InvariantCulture)}", CreateNtsLineString(105.72, y, 105.74, y)));
+                var ordinal = i.ToString("D2", CultureInfo.InvariantCulture);
+                var row = PlantingRow.Create(zoneId, $"Row {ordinal}", CreateNtsLineString(105.72, y, 105.74, y));
+                db.PlantingRows.Add(row).Property<string>("RowCode").CurrentValue = $"ROW-{ordinal}";
             }
 
-            await db.PlantingRows.AddRangeAsync(rows);
             await db.SaveChangesAsync();
         }
 
@@ -1150,10 +1196,12 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var ft = FruitType.Create($"FT_{suffix}", $"Durian {suffix}");
-            var v = Variety.Create(ft.Id, $"VR_{suffix}", $"Ri6 {suffix}");
+            var ft = FruitType.Create($"Durian {suffix}");
+            var v = Variety.Create(ft.Id, $"Ri6 {suffix}");
             db.FruitTypes.Add(ft);
+            db.Entry(ft).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT_{suffix}");
             db.Varieties.Add(v);
+            db.Entry(v).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR_{suffix}");
             await db.SaveChangesAsync();
             varietyId = v.Id;
         }
@@ -1202,18 +1250,23 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var ftMango = FruitType.Create(mangoCode, $"Mango {suffix}");
-            var ftDurian = FruitType.Create(durianCode, $"Durian {suffix}");
-            var ft50 = FruitType.Create(code50, $"Max50 {suffix}");
+            var ftMango = FruitType.Create($"Mango {suffix}");
+            var ftDurian = FruitType.Create($"Durian {suffix}");
+            var ft50 = FruitType.Create($"Max50 {suffix}");
 
-            var vMango = Variety.Create(ftMango.Id, $"VM_{suffix}", $"Cat Chu {suffix}");
-            var vUnused = Variety.Create(ft50.Id, $"VU_{suffix}", $"Unused {suffix}");
+            var vMango = Variety.Create(ftMango.Id, $"Cat Chu {suffix}");
+            var vUnused = Variety.Create(ft50.Id, $"Unused {suffix}");
 
             var pos = PlantPosition.Create(rowId, 1, CreateNtsPoint(105.721, 10.021));
             var plant = Plant.Create(pos.Id, vMango.Id, today.AddDays(-20), today).Value;
 
             await db.FruitTypes.AddRangeAsync(ftMango, ftDurian, ft50);
+            db.Entry(ftMango).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize(mangoCode);
+            db.Entry(ftDurian).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize(durianCode);
+            db.Entry(ft50).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize(code50);
             await db.Varieties.AddRangeAsync(vMango, vUnused);
+            db.Entry(vMango).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VM_{suffix}");
+            db.Entry(vUnused).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VU_{suffix}");
             db.PlantPositions.Add(pos);
             db.Plants.Add(plant);
             await db.SaveChangesAsync();
@@ -1300,12 +1353,10 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var row = await db.PlantingRows.AsNoTracking().FirstAsync(r => r.Positions.Any(p => p.Id == seeded.PositionId));
             zoneId = row.ZoneId;
-            var plant = await db.Plants
-                .AsNoTracking()
-                .Include(static p => p.Variety!)
-                .ThenInclude(static v => v.FruitType!)
-                .SingleAsync(p => p.Id == seeded.PlantId);
-            fruitCode = plant.Variety!.FruitType!.Code;
+            fruitCode = await db.Plants.AsNoTracking()
+                .Where(p => p.Id == seeded.PlantId)
+                .Select(p => EF.Property<string>(p.Variety!.FruitType!, "Code"))
+                .SingleAsync();
 
             db.ChangeHistories.Add(ChangeHistory.Create(
                 "MemberOrchard",
@@ -1379,18 +1430,24 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var ftDurian = FruitType.Create(durianCode, $"Durian {suffix}");
-            var ftMango = FruitType.Create(mangoCode, $"Mango {suffix}");
-            var v1 = Variety.Create(ftDurian.Id, $"V1_{suffix}", $"Ri6 {suffix}");
-            var v2 = Variety.Create(ftDurian.Id, $"V2_{suffix}", $"Monthong {suffix}");
-            var v3 = Variety.Create(ftMango.Id, $"V3_{suffix}", $"Cat Hoa Loc {suffix}");
+            var ftDurian = FruitType.Create($"Durian {suffix}");
+            var ftMango = FruitType.Create($"Mango {suffix}");
+            var v1 = Variety.Create(ftDurian.Id, $"Ri6 {suffix}");
+            var v2 = Variety.Create(ftDurian.Id, $"Monthong {suffix}");
+            var v3 = Variety.Create(ftMango.Id, $"Cat Hoa Loc {suffix}");
 
-            var z1 = Zone.Create(orchardId, "ZN-01", "Zone 1", CreateNtsPolygon(105.71, 10.01, 105.75, 10.09));
-            var z2 = Zone.Create(orchardId, "ZN-02", "Zone 2", CreateNtsPolygon(105.76, 10.01, 105.79, 10.09));
-            var r1 = PlantingRow.Create(z1.Id, "ROW-01", "Row 1", CreateNtsLineString(105.72, 10.02, 105.74, 10.02));
-            var r2 = PlantingRow.Create(z1.Id, "ROW-02", "Row 2", CreateNtsLineString(105.72, 10.05, 105.74, 10.05));
-            var r3 = PlantingRow.Create(z2.Id, "ROW-03", "Row 3", CreateNtsLineString(105.77, 10.02, 105.78, 10.02));
-            var r4 = PlantingRow.Create(z2.Id, "ROW-04", "Row 4", CreateNtsLineString(105.77, 10.05, 105.78, 10.05));
+            var z1LegacyCode = "ZN-01";
+            var z1 = Zone.Create(orchardId, "Zone 1", CreateNtsPolygon(105.71, 10.01, 105.75, 10.09));
+            var z2LegacyCode = "ZN-02";
+            var z2 = Zone.Create(orchardId, "Zone 2", CreateNtsPolygon(105.76, 10.01, 105.79, 10.09));
+            var r1LegacyCode = "ROW-01";
+            var r1 = PlantingRow.Create(z1.Id, "Row 1", CreateNtsLineString(105.72, 10.02, 105.74, 10.02));
+            var r2LegacyCode = "ROW-02";
+            var r2 = PlantingRow.Create(z1.Id, "Row 2", CreateNtsLineString(105.72, 10.05, 105.74, 10.05));
+            var r3LegacyCode = "ROW-03";
+            var r3 = PlantingRow.Create(z2.Id, "Row 3", CreateNtsLineString(105.77, 10.02, 105.78, 10.02));
+            var r4LegacyCode = "ROW-04";
+            var r4 = PlantingRow.Create(z2.Id, "Row 4", CreateNtsLineString(105.77, 10.05, 105.78, 10.05));
 
             var z1P = Enumerable.Range(1, 10)
                 .Select(i => PlantPosition.Create(
@@ -1421,9 +1478,20 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
             ];
 
             await db.FruitTypes.AddRangeAsync(ftDurian, ftMango);
+            db.Entry(ftDurian).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize(durianCode);
+            db.Entry(ftMango).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize(mangoCode);
             await db.Varieties.AddRangeAsync(v1, v2, v3);
+            db.Entry(v1).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"V1_{suffix}");
+            db.Entry(v2).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"V2_{suffix}");
+            db.Entry(v3).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"V3_{suffix}");
             await db.Zones.AddRangeAsync(z1, z2);
+            db.Entry(z1).Property<string>("ZoneCode").CurrentValue = z1LegacyCode;
+            db.Entry(z2).Property<string>("ZoneCode").CurrentValue = z2LegacyCode;
             await db.PlantingRows.AddRangeAsync(r1, r2, r3, r4);
+            db.Entry(r1).Property<string>("RowCode").CurrentValue = r1LegacyCode;
+            db.Entry(r2).Property<string>("RowCode").CurrentValue = r2LegacyCode;
+            db.Entry(r3).Property<string>("RowCode").CurrentValue = r3LegacyCode;
+            db.Entry(r4).Property<string>("RowCode").CurrentValue = r4LegacyCode;
             await db.PlantPositions.AddRangeAsync([.. z1P, .. z2P]);
             await db.Plants.AddRangeAsync(initialPlants);
             await db.SaveChangesAsync();
@@ -1513,20 +1581,22 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var ft = FruitType.Create($"FT_{suffix}", $"Durian {suffix}");
-            var variety = Variety.Create(ft.Id, $"VR_{suffix}", $"Ri6 {suffix}");
+            var ft = FruitType.Create($"Durian {suffix}");
+            var variety = Variety.Create(ft.Id, $"Ri6 {suffix}");
 
-            var z1 = Zone.Create(orchardId, "ZN-01", "Zone 1", CreateNtsPolygon(105.71, 10.01, 105.75, 10.09));
-            var z2 = Zone.Create(orchardId, "ZN-02", "Zone 2", CreateNtsPolygon(105.76, 10.01, 105.79, 10.09));
+            var z1LegacyCode = "ZN-01";
+            var z1 = Zone.Create(orchardId, "Zone 1", CreateNtsPolygon(105.71, 10.01, 105.75, 10.09));
+            var z2LegacyCode = "ZN-02";
+            var z2 = Zone.Create(orchardId, "Zone 2", CreateNtsPolygon(105.76, 10.01, 105.79, 10.09));
 
-            PlantingRow[] z1Rows = [
-                PlantingRow.Create(z1.Id, "ROW-01", "Z1 Row 1", CreateNtsLineString(105.72, 10.02, 105.74, 10.02)),
-                PlantingRow.Create(z1.Id, "ROW-02", "Z1 Row 2", CreateNtsLineString(105.72, 10.05, 105.74, 10.05))
+            (PlantingRow Entity, string Code)[] z1Rows = [
+                (PlantingRow.Create(z1.Id, "Z1 Row 1", CreateNtsLineString(105.72, 10.02, 105.74, 10.02)), "ROW-01"),
+                (PlantingRow.Create(z1.Id, "Z1 Row 2", CreateNtsLineString(105.72, 10.05, 105.74, 10.05)), "ROW-02")
             ];
-            PlantingRow[] z2Rows = [
-                PlantingRow.Create(z2.Id, "ROW-03", "Z2 Row 1", CreateNtsLineString(105.77, 10.02, 105.78, 10.02)),
-                PlantingRow.Create(z2.Id, "ROW-04", "Z2 Row 2", CreateNtsLineString(105.77, 10.04, 105.78, 10.04)),
-                PlantingRow.Create(z2.Id, "ROW-05", "Z2 Row 3", CreateNtsLineString(105.77, 10.06, 105.78, 10.06))
+            (PlantingRow Entity, string Code)[] z2Rows = [
+                (PlantingRow.Create(z2.Id, "Z2 Row 1", CreateNtsLineString(105.77, 10.02, 105.78, 10.02)), "ROW-03"),
+                (PlantingRow.Create(z2.Id, "Z2 Row 2", CreateNtsLineString(105.77, 10.04, 105.78, 10.04)), "ROW-04"),
+                (PlantingRow.Create(z2.Id, "Z2 Row 3", CreateNtsLineString(105.77, 10.06, 105.78, 10.06)), "ROW-05")
             ];
 
             List<PlantPosition> positions = [];
@@ -1534,7 +1604,7 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
 
             // Zone 1: 2 rows x 10 positions = 20 positions, 15 active plants
             var z1ActiveCount = 0;
-            foreach (var r in z1Rows)
+            foreach (var (r, _) in z1Rows)
             {
                 for (var i = 1; i <= 10; i++)
                 {
@@ -1551,7 +1621,7 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
 
             // Zone 2: 3 rows x 10 positions = 30 positions, 25 active plants
             var z2ActiveCount = 0;
-            foreach (var r in z2Rows)
+            foreach (var (r, _) in z2Rows)
             {
                 for (var i = 1; i <= 10; i++)
                 {
@@ -1567,9 +1637,17 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
             }
 
             db.FruitTypes.Add(ft);
+            db.Entry(ft).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT_{suffix}");
             db.Varieties.Add(variety);
+            db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR_{suffix}");
             await db.Zones.AddRangeAsync(z1, z2);
-            await db.PlantingRows.AddRangeAsync([.. z1Rows, .. z2Rows]);
+            db.Entry(z1).Property<string>("ZoneCode").CurrentValue = z1LegacyCode;
+            db.Entry(z2).Property<string>("ZoneCode").CurrentValue = z2LegacyCode;
+            foreach (var (row, code) in z1Rows.Concat(z2Rows))
+            {
+                db.PlantingRows.Add(row).Property<string>("RowCode").CurrentValue = code;
+            }
+
             await db.PlantPositions.AddRangeAsync(positions);
             await db.Plants.AddRangeAsync(plants);
             await db.SaveChangesAsync();
@@ -1680,8 +1758,8 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var suffix = Guid.NewGuid().ToString("N")[..8];
+        var orchardLegacyCode = $"VO_{suffix}".Trim().ToUpperInvariant();
         var orchard = MemberOrchard.Create(
-            $"VO_{suffix}",
             $"Orchard {suffix}",
             "Ben Tre",
             approximateArea: 5000m,
@@ -1699,6 +1777,7 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         }
 
         db.MemberOrchards.Add(orchard);
+        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
         await db.SaveChangesAsync();
 
         return (token, orchard.Id, ownerId);
@@ -1711,12 +1790,13 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var suffix = Guid.NewGuid().ToString("N")[..8];
+        var zoneLegacyCode = ($"ZN-{suffix}").Trim().ToUpperInvariant();
         var zone = Zone.Create(
             orchardId,
-            $"ZN-{suffix}",
             $"Zone {suffix}",
             CreateNtsPolygon(105.71, 10.01, 105.79, 10.09));
         db.Zones.Add(zone);
+        db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
         await db.SaveChangesAsync();
 
         return (token, orchardId, zone.Id, ownerId);
@@ -1728,22 +1808,23 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var rowLegacyCode = ($"ROW-{Guid.NewGuid():N}"[..12]).Trim().ToUpperInvariant();
         var row = PlantingRow.Create(
             zoneId,
-            $"ROW-{Guid.NewGuid():N}"[..12],
             "Seeded Planting Row",
             CreateNtsLineString(105.72, 10.02, 105.78, 10.02));
         db.PlantingRows.Add(row);
+        db.Entry(row).Property<string>("RowCode").CurrentValue = rowLegacyCode;
         await db.SaveChangesAsync();
 
         return (token, orchardId, zoneId, row.Id, RowVersionHelper.ToBase64(row.RowVersion), ownerId);
     }
 
     private async Task SeedBulkInChunksAsync(
-        IReadOnlyList<FruitType> fruitTypes,
-        IReadOnlyList<Variety> varieties,
-        IReadOnlyList<Zone> zones,
-        IReadOnlyList<PlantingRow> rows,
+        IReadOnlyList<(FruitType Entity, string Code)> fruitTypes,
+        IReadOnlyList<(Variety Entity, string Code)> varieties,
+        IReadOnlyList<(Zone Entity, string Code)> zones,
+        IReadOnlyList<(PlantingRow Entity, string Code)> rows,
         IReadOnlyList<PlantPosition> positions,
         IReadOnlyList<Plant> plants)
     {
@@ -1751,12 +1832,27 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         db.Database.SetCommandTimeout(180);
 
-        await AddInChunksAsync(db, db.FruitTypes, fruitTypes);
-        await AddInChunksAsync(db, db.Varieties, varieties);
-        await AddInChunksAsync(db, db.Zones, zones);
-        await AddInChunksAsync(db, db.PlantingRows, rows);
+        await AddLegacyCodedInChunksAsync(db, db.FruitTypes, fruitTypes, "Code");
+        await AddLegacyCodedInChunksAsync(db, db.Varieties, varieties, "Code");
+        await AddLegacyCodedInChunksAsync(db, db.Zones, zones, "ZoneCode");
+        await AddLegacyCodedInChunksAsync(db, db.PlantingRows, rows, "RowCode");
         await AddInChunksAsync(db, db.PlantPositions, positions);
         await AddInChunksAsync(db, db.Plants, plants);
+    }
+
+    private static async Task AddLegacyCodedInChunksAsync<TEntity>(
+        DbContext db, DbSet<TEntity> set, IReadOnlyList<(TEntity Entity, string Code)> entities, string propertyName)
+        where TEntity : class
+    {
+        foreach (var chunk in entities.Chunk(50))
+        {
+            foreach (var (entity, code) in chunk)
+            {
+                set.Add(entity).Property<string>(propertyName).CurrentValue = LegacyCatalogCode.Normalize(code);
+            }
+            await db.SaveChangesAsync();
+            db.ChangeTracker.Clear();
+        }
     }
 
     private static async Task AddInChunksAsync<TEntity>(

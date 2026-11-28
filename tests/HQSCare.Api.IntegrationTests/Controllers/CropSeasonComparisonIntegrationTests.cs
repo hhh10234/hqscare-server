@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using HQSCare.Api.IntegrationTests.Common;
+using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.CropSeasons.DTOs;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
@@ -138,8 +139,10 @@ public class CropSeasonComparisonIntegrationTests
 
             // Seed second zone in the SAME orchard to respect IX_MemberOrchards_OwnerId
             var suffix = Guid.NewGuid().ToString("N")[..8];
-            var zone2 = Zone.Create(orchard.Id, $"ZN_{suffix}"[..10], $"Khu 2 {suffix}", MonitoringReportingTestHelpers.CreatePolygon(106.3, 10.3, 106.4, 10.4));
+            var zone2LegacyCode = ($"ZN_{suffix}"[..10]).Trim().ToUpperInvariant();
+            var zone2 = Zone.Create(orchard.Id, $"Khu 2 {suffix}", MonitoringReportingTestHelpers.CreatePolygon(106.3, 10.3, 106.4, 10.4));
             db.Zones.Add(zone2);
+            db.Entry(zone2).Property<string>("ZoneCode").CurrentValue = zone2LegacyCode;
 
             var today = DateOnly.FromDateTime(DateTime.UtcNow);
             var s2 = CropSeason.Create(
@@ -191,11 +194,13 @@ public class CropSeasonComparisonIntegrationTests
 
             // Seed second variety in the same orchard to respect UQ_ActiveCropSeason_Zone_Variety
             var suffix = Guid.NewGuid().ToString("N")[..8];
-            var fruitType = FruitType.Create($"FT_{suffix}"[..10], $"Fruit 2 {suffix}");
+            var fruitType = FruitType.Create($"Fruit 2 {suffix}");
             db.FruitTypes.Add(fruitType);
+            db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT_{suffix}"[..10]);
 
-            var variety2 = Variety.Create(fruitType.Id, $"VR_{suffix}"[..10], "Ri6");
+            var variety2 = Variety.Create(fruitType.Id, "Ri6");
             db.Varieties.Add(variety2);
+            db.Entry(variety2).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR_{suffix}"[..10]);
 
             var today = DateOnly.FromDateTime(DateTime.UtcNow);
             var lifecycle2 = VarietyLifecycle.Create(orchard.Id, variety2.Id, today, version: 1).Value;
@@ -270,11 +275,13 @@ public class CropSeasonComparisonIntegrationTests
             season1Id = s1.Id;
 
             var suffix = Guid.NewGuid().ToString("N")[..8];
-            var fruitType = FruitType.Create($"FT_{suffix}"[..10], $"Fruit {suffix}");
+            var fruitType = FruitType.Create($"Fruit {suffix}");
             db.FruitTypes.Add(fruitType);
+            db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT_{suffix}"[..10]);
 
-            var variety2 = Variety.Create(fruitType.Id, $"VR_{suffix}"[..10], "Ri6");
+            var variety2 = Variety.Create(fruitType.Id, "Ri6");
             db.Varieties.Add(variety2);
+            db.Entry(variety2).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR_{suffix}"[..10]);
 
             var today = DateOnly.FromDateTime(DateTime.UtcNow);
             var lifecycle2 = VarietyLifecycle.Create(orchard.Id, variety2.Id, today, version: 1).Value;

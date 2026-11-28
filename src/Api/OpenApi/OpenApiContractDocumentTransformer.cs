@@ -77,6 +77,13 @@ internal sealed class OpenApiContractDocumentTransformer : IOpenApiDocumentTrans
                 };
             }
 
+            // A nullable positional record parameter is still listed as required by the schema generator.
+            if (document.Components.Schemas.TryGetValue("RegisterMemberOrchardCommand", out var registrationSchema) &&
+                registrationSchema is OpenApiSchema orchardRegistration)
+            {
+                orchardRegistration.Required?.Remove("orchardCode");
+            }
+
             SetRequiredProperties(document.Components.Schemas, "CreateRoutineCareTaskRequestDto",
                 "targetScope", "executionDate", "executionMethod", "cropSeasonId", "cropSeasonStageId");
 

@@ -79,6 +79,56 @@ public class OpenApiErrorMappingIntegrityTests
                 ]
             }
         },
+        ["FruitTypes_GetNameOptions"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(FruitTypesController),
+            ActionMethodName = nameof(FruitTypesController.GetNameOptionsAsync),
+            OperationId = "FruitTypes_GetNameOptions",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Common.PageNumber.OutOfRange", "validationErrorItem"),
+                    ("Common.PageSize.OutOfRange", "validationErrorItem"),
+                    ("Common.SearchTerm.TooLong", "validationErrorItem"),
+                    ("FruitType.Status.InvalidValue", "validationErrorItem")
+                ],
+                [401] = [("Auth.Unauthorized", "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")]
+            }
+        },
+        ["FruitTypes_CreateByName"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(FruitTypesController),
+            ActionMethodName = nameof(FruitTypesController.CreateByNameAsync),
+            OperationId = "FruitTypes_CreateByName",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-unique-constraint", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("FruitType.Name.Required", "validationErrorItem"),
+                    ("FruitType.Name.TooLong", "validationErrorItem"),
+                    ("FruitType.Description.TooLong", "validationErrorItem")
+                ],
+                [401] = [("Auth.Unauthorized", "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
+                [409] = [("Common.UniqueConstraintViolation", "errorCode"), ("FruitType.NameAlreadyExists", "errorCode")],
+                [415] = [("Common.UnsupportedMediaType", "errorCode")]
+            }
+        },
         ["FruitTypes_GetById"] = new ExpectedOperationSpec
         {
             ControllerType = typeof(FruitTypesController),
@@ -270,6 +320,59 @@ public class OpenApiErrorMappingIntegrityTests
                 [
                     ("Auth.Forbidden", "errorCode")
                 ]
+            }
+        },
+        ["Varieties_GetNameOptions"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(VarietiesController),
+            ActionMethodName = nameof(VarietiesController.GetNameOptionsAsync),
+            OperationId = "Varieties_GetNameOptions",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Common.PageNumber.OutOfRange", "validationErrorItem"),
+                    ("Common.PageSize.OutOfRange", "validationErrorItem"),
+                    ("Common.SearchTerm.TooLong", "validationErrorItem"),
+                    ("Variety.Status.InvalidValue", "validationErrorItem"),
+                    ("Variety.FruitTypeId.Required", "validationErrorItem")
+                ],
+                [401] = [("Auth.Unauthorized", "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")]
+            }
+        },
+        ["Varieties_CreateByName"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(VarietiesController),
+            ActionMethodName = nameof(VarietiesController.CreateByNameAsync),
+            OperationId = "Varieties_CreateByName",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-unique-constraint", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Variety.FruitTypeId.Required", "validationErrorItem"),
+                    ("Variety.Name.Required", "validationErrorItem"),
+                    ("Variety.Name.TooLong", "validationErrorItem"),
+                    ("Variety.Description.TooLong", "validationErrorItem")
+                ],
+                [401] = [("Auth.Unauthorized", "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [("FruitType.NotFound", "errorCode")],
+                [409] = [("Common.UniqueConstraintViolation", "errorCode"), ("Variety.NameAlreadyExists", "errorCode")],
+                [415] = [("Common.UnsupportedMediaType", "errorCode")]
             }
         },
         ["Varieties_GetById"] = new ExpectedOperationSpec
@@ -1621,6 +1724,61 @@ public class OpenApiErrorMappingIntegrityTests
                 ]
             }
         },
+        ["Units_GetNameOptions"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(UnitsController),
+            ActionMethodName = nameof(UnitsController.GetNameOptionsAsync),
+            OperationId = "Units_GetNameOptions",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Common.PageNumber.OutOfRange", "validationErrorItem"),
+                    ("Common.PageSize.OutOfRange", "validationErrorItem"),
+                    ("Common.SearchTerm.TooLong", "validationErrorItem"),
+                    ("Unit.Status.InvalidValue", "validationErrorItem")
+                ],
+                [401] = [("Auth.Unauthorized", "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")]
+            }
+        },
+        ["Units_CreateByName"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(UnitsController),
+            ActionMethodName = nameof(UnitsController.CreateByNameAsync),
+            OperationId = "Units_CreateByName",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-unique-constraint", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Unit.Name.Required", "validationErrorItem"),
+                    ("Unit.Name.TooLong", "validationErrorItem"),
+                    ("Unit.Description.TooLong", "validationErrorItem")
+                ],
+                [401] = [("Auth.Unauthorized", "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
+                [409] =
+                [
+                    ("Common.UniqueConstraintViolation", "errorCode"),
+                    ("Unit.CodeAlreadyExists", "errorCode"),
+                    ("Unit.NameAlreadyExists", "errorCode")
+                ],
+                [415] = [("Common.UnsupportedMediaType", "errorCode")]
+            }
+        },
         ["Units_Update"] = new ExpectedOperationSpec
         {
             ControllerType = typeof(UnitsController),
@@ -2800,6 +2958,40 @@ public class OpenApiErrorMappingIntegrityTests
                 ]
             }
         },
+        ["Orchards_GetZoneNameOptions"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(OrchardsController),
+            ActionMethodName = nameof(OrchardsController.GetZoneNameOptionsAsync),
+            OperationId = "Orchards_GetZoneNameOptions",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("Zone.OrchardId.Required", "validationErrorItem"),
+                    ("Common.PageNumber.OutOfRange", "validationErrorItem"),
+                    ("Common.PageSize.OutOfRange", "validationErrorItem"),
+                    ("Common.SearchTerm.TooLong", "validationErrorItem")
+                ],
+                [401] =
+                [
+                    ("Auth.Unauthorized", "errorCode")
+                ],
+                [403] =
+                [
+                    ("Auth.Forbidden", "errorCode")
+                ],
+                [404] =
+                [
+                    ("MemberOrchard.NotFound", "errorCode")
+                ]
+            }
+        },
         ["Orchards_GetAllZones"] = new ExpectedOperationSpec
         {
             ControllerType = typeof(OrchardsController),
@@ -3922,6 +4114,64 @@ public class OpenApiErrorMappingIntegrityTests
                     ("MemberOrchard.NotFound", "errorCode"),
                     ("Zone.NotFound", "errorCode")
                 ]
+            }
+        },
+        ["PlantingRows_GetNameOptions"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(PlantingRowsController),
+            ActionMethodName = nameof(PlantingRowsController.GetNameOptionsAsync),
+            OperationId = "PlantingRows_GetNameOptions",
+            HasRequestBody = false,
+            Profiles = ["common-model-binding-query", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("PlantingRow.OrchardId.Required", "validationErrorItem"),
+                    ("PlantingRow.ZoneId.Required", "validationErrorItem"),
+                    ("Common.PageNumber.OutOfRange", "validationErrorItem"),
+                    ("Common.PageSize.OutOfRange", "validationErrorItem"),
+                    ("Common.SearchTerm.TooLong", "validationErrorItem")
+                ],
+                [401] = [("Auth.Unauthorized", "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [("MemberOrchard.NotFound", "errorCode"), ("Zone.NotFound", "errorCode")]
+            }
+        },
+        ["PlantingRows_CreateByName"] = new ExpectedOperationSpec
+        {
+            ControllerType = typeof(PlantingRowsController),
+            ActionMethodName = nameof(PlantingRowsController.CreateByNameAsync),
+            OperationId = "PlantingRows_CreateByName",
+            HasRequestBody = true,
+            Profiles = ["common-model-binding-body", "common-validation-behaviour", "common-auth-challenge", "common-authz-forbid", "common-uow-concurrency", "common-content-negotiation"],
+            StatusErrors = new()
+            {
+                [400] =
+                [
+                    ("Common.ValidationFailed", "errorCode"),
+                    ("Common.InvalidJsonFormat", "validationErrorItem"),
+                    ("Common.InvalidInputType", "validationErrorItem"),
+                    ("Common.InvalidInput", "validationErrorItem"),
+                    ("Common.Validation", "validationErrorItem"),
+                    ("PlantingRow.OrchardId.Required", "validationErrorItem"),
+                    ("PlantingRow.ZoneId.Required", "validationErrorItem"),
+                    ("PlantingRow.RowName.Required", "validationErrorItem"),
+                    ("PlantingRow.RowName.TooLong", "validationErrorItem"),
+                    ("PlantingRow.RowLineGeometry.Required", "validationErrorItem"),
+                    ("PlantingRow.RowLineGeometry.InvalidFormat", "validationErrorItem"),
+                    ("PlantingRow.InvalidGeometry", "errorCode"),
+                    ("PlantingRow.NotWithinZonePolygon", "errorCode")
+                ],
+                [401] = [("Auth.Unauthorized", "errorCode")],
+                [403] = [("Auth.Forbidden", "errorCode")],
+                [404] = [("MemberOrchard.NotFound", "errorCode"), ("Zone.NotFound", "errorCode")],
+                [409] = [("PlantingRow.RowCodeAlreadyExists", "errorCode"), ("Common.ConcurrencyConflict", "errorCode")],
+                [415] = [("Common.UnsupportedMediaType", "errorCode")]
             }
         },
         ["PlantingRows_GetRow"] = new ExpectedOperationSpec
@@ -8630,7 +8880,7 @@ public class OpenApiErrorMappingIntegrityTests
     {
         var registry = OpenApiErrorMappingRegistry.Instance;
 
-        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(225), "The reviewed oracle must contain exactly 225 operations (190 HEAD + 35 origin/develop).");
+        Assert.That(_authoritativeExpectedErrorMatrix, Has.Count.EqualTo(234), "The oracle must contain 225 baseline operations and nine Issue #48 bridge operations.");
         Assert.That(registry.Mappings, Has.Count.EqualTo(_authoritativeExpectedErrorMatrix.Count),
             "Registry operation count must match the reviewed oracle.");
 
@@ -8694,7 +8944,7 @@ public class OpenApiErrorMappingIntegrityTests
             .Where(x => x.Value.HasRequestBody)
             .ToList();
 
-        Assert.That(bodyOps, Has.Count.EqualTo(112), "Exactly 112 operations must have a request body (95 HEAD + 17 origin/develop).");
+        Assert.That(bodyOps, Has.Count.EqualTo(116), "The JSON body operations must include the 112 baseline operations and four create-by-name operations.");
 
         foreach (var (opId, spec) in bodyOps)
         {
@@ -8797,7 +9047,8 @@ public class OpenApiErrorMappingIntegrityTests
         {
             Assert.That(hasUtf8Bom, Is.False, "openapi.json must not contain a UTF-8 BOM.");
             Assert.That(hasCr, Is.False, "openapi.json must use LF line endings (no CR bytes).");
-            Assert.That(operationCount, Is.EqualTo(225), "openapi.json must declare exactly 225 operations.");
+            Assert.That(operationCount, Is.EqualTo(_authoritativeExpectedErrorMatrix.Count),
+                "openapi.json must declare the same operations as the reviewed oracle.");
 
             Assert.That(hasOverviewPath, Is.True);
             Assert.That(overviewPath.TryGetProperty("get", out var getOverviewOp), Is.True);

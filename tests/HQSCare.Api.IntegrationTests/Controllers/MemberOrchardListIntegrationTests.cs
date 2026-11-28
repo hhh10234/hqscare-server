@@ -56,13 +56,17 @@ public class MemberOrchardListIntegrationTests
     {
         await AuthenticateAsync();
         var marker = Guid.NewGuid().ToString("N");
-        var first = MemberOrchard.Create($"A_{marker}", $"A {marker}", "Address", 100.1234m, "Contact");
-        var second = MemberOrchard.Create($"B_{marker}", $"B {marker}", "Address");
+        var firstLegacyCode = $"A_{marker}".Trim().ToUpperInvariant();
+        var first = MemberOrchard.Create($"A {marker}", "Address", 100.1234m, "Contact");
+        var secondLegacyCode = $"B_{marker}".Trim().ToUpperInvariant();
+        var second = MemberOrchard.Create($"B {marker}", "Address");
         Assert.That(second.Deactivate("Suspended for testing").IsSuccess, Is.True);
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             await db.MemberOrchards.AddRangeAsync(first, second);
+            db.Entry(first).Property<string>("OrchardCode").CurrentValue = firstLegacyCode;
+            db.Entry(second).Property<string>("OrchardCode").CurrentValue = secondLegacyCode;
             await db.SaveChangesAsync();
         }
 
@@ -85,7 +89,7 @@ public class MemberOrchardListIntegrationTests
 
         var active = await GetPageAsync($"SearchTerm={marker}&Status=Active");
         var inactive = await GetPageAsync($"SearchTerm={marker}&Status=Inactive");
-        var byCode = await GetPageAsync($"SearchTerm={first.OrchardCode}");
+        var byCode = await GetPageAsync($"SearchTerm={firstLegacyCode}");
         Assert.That(active.Items.Single().Id, Is.EqualTo(first.Id));
         Assert.That(inactive.Items.Single().Id, Is.EqualTo(second.Id));
         Assert.That(byCode.Items.Single().Id, Is.EqualTo(first.Id));
@@ -99,12 +103,16 @@ public class MemberOrchardListIntegrationTests
     {
         await AuthenticateAsync();
         var marker = Guid.NewGuid().ToString("N");
-        var first = MemberOrchard.Create($"A_{marker}", marker, "Address");
-        var second = MemberOrchard.Create($"B_{marker}", marker, "Address");
+        var firstLegacyCode = $"A_{marker}".Trim().ToUpperInvariant();
+        var first = MemberOrchard.Create(marker, "Address");
+        var secondLegacyCode = $"B_{marker}".Trim().ToUpperInvariant();
+        var second = MemberOrchard.Create(marker, "Address");
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             await db.MemberOrchards.AddRangeAsync(first, second);
+            db.Entry(first).Property<string>("OrchardCode").CurrentValue = firstLegacyCode;
+            db.Entry(second).Property<string>("OrchardCode").CurrentValue = secondLegacyCode;
             await db.SaveChangesAsync();
         }
 

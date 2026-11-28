@@ -64,9 +64,9 @@ public sealed class ReviewCropSeasonStageCommandHandlerTests
         _foreignOwnerId = Guid.NewGuid();
         _varietyId = Guid.NewGuid();
 
-        _orchard = MemberOrchard.Create("ORC-01", "Vườn Cam Sành", "Cần Thơ", ownerId: _ownerId);
+        _orchard = MemberOrchard.Create("Vườn Cam Sành", "Cần Thơ", ownerId: _ownerId);
 
-        _zone = Zone.Create(_orchard.Id, "ZN-01", "Khu A", CreatePolygon(105.71, 10.01, 105.73, 10.03));
+        _zone = Zone.Create(_orchard.Id, "Khu A", CreatePolygon(105.71, 10.01, 105.73, 10.03));
         SetProperty(_zone, nameof(Zone.MemberOrchard), _orchard);
 
         _baselineV1 = VarietyLifecycle.Create(_orchard.Id, _varietyId, SeasonStart.AddMonths(-2), 1).Value;

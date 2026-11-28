@@ -25,7 +25,7 @@ public class OutputContractEntityTests
             new Coordinate(106.1, 10.2),
             new Coordinate(106.1, 10.1)
         ]);
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", geom);
+        var zone = Zone.Create(orchardId, "Khu 1", geom);
         var varietyId = Guid.NewGuid();
         var lifecycle = VarietyLifecycle.Create(orchardId, varietyId, new DateOnly(2026, 1, 1), 1).Value;
         var lStage = lifecycle.AddLifecycleStage(10, "Kinh doanh").Value;
@@ -797,7 +797,7 @@ public class OutputContractEntityTests
         var otherLifecycle = VarietyLifecycle.Create(_orchardId, season.VarietyId, new DateOnly(2026, 1, 1), 1).Value;
         var otherLStage = otherLifecycle.AddLifecycleStage(10, "Kinh doanh").Value;
         var otherSStage = otherLStage.AddSeasonalStage(10, "Thu hoạch").Value;
-        var otherZone = Zone.Create(_orchardId, "Z02", "Khu 2", zone.ZonePolygon);
+        var otherZone = Zone.Create(_orchardId, "Khu 2", zone.ZonePolygon);
         var otherSeason = CropSeason.Create(
             otherZone.Id,
             season.VarietyId,

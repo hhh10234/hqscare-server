@@ -36,7 +36,7 @@ public class MemberOrchardUpdateCommandTests
         _history = new RecordingHistoryRepository();
         _clock = new FakeTimeProvider(new DateTimeOffset(2026, 10, 27, 10, 0, 0, TimeSpan.Zero));
         _actorId = Guid.NewGuid();
-        _orchard = MemberOrchard.Create("ORCHARD", "Original", "Address", 100m, "Contact");
+        _orchard = MemberOrchard.Create("Original", "Address", 100m, "Contact");
         typeof(MemberOrchard).GetProperty(nameof(MemberOrchard.RowVersion))!
             .SetValue(_orchard, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
         _repository.Orchards.Add(_orchard);
@@ -85,7 +85,6 @@ public class MemberOrchardUpdateCommandTests
             Assert.That(_orchard.Address, Is.EqualTo("New Address"));
             Assert.That(_orchard.ApproximateArea, Is.EqualTo(200.1234m));
             Assert.That(_orchard.ContactInformation, Is.Null);
-            Assert.That(_orchard.OrchardCode, Is.EqualTo("ORCHARD"));
             Assert.That(_orchard.Status, Is.EqualTo(OrchardStatus.Active));
             Assert.That(_orchard.OwnerId, Is.Null);
             Assert.That(_orchard.Boundary, Is.Null);
@@ -106,7 +105,7 @@ public class MemberOrchardUpdateCommandTests
     [Test]
     public async Task Information_WhenNameAlreadyUsed_UpdatesNameAndRecordsHistory()
     {
-        _repository.Orchards.Add(MemberOrchard.Create("OTHER", "Other Orchard", "Address"));
+        _repository.Orchards.Add(MemberOrchard.Create("Other Orchard", "Address"));
         var result = await _informationHandler.Handle(
             InformationCommand() with { OrchardName = " Other Orchard " }, CancellationToken.None);
         Assert.That(result.IsSuccess, Is.True);

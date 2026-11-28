@@ -16,6 +16,7 @@ internal sealed class UpdatePlantingRowCommandHandler(
     IMemberOrchardRepository memberOrchardRepository,
     IZoneRepository zoneRepository,
     IPlantingRowRepository plantingRowRepository,
+    IPlantingRowLegacyCodes legacyCodes,
     IChangeHistoryRepository changeHistoryRepository,
     IGeodeticDistanceCalculator distanceCalculator,
     ICurrentUser currentUser,
@@ -118,7 +119,7 @@ internal sealed class UpdatePlantingRowCommandHandler(
         return Result.Success(new UpdatePlantingRowResponseDto(
             row.Id,
             row.ZoneId,
-            row.RowCode,
+            legacyCodes.GetTrackedCode(row),
             row.RowName,
             request.RowLineGeometry,
             () => RowVersionHelper.ToBase64(row.RowVersion),

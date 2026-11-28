@@ -55,7 +55,7 @@ public sealed class TaskResourceTrackingTests
         Assert.That(sStageResult.IsSuccess, Is.True, "Adding seasonal stage must succeed.");
         var sStage = sStageResult.Value;
 
-        var zone = Zone.Create(orchardId, "Z01", "Zone 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Zone 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
 
         var seasonResult = CropSeason.Create(
             zone.Id,

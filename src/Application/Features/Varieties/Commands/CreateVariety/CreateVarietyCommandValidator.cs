@@ -1,4 +1,5 @@
 using FluentValidation;
+using HQSCare.Application.Common.Models;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Domain.Entities;
 
@@ -16,9 +17,9 @@ internal sealed class CreateVarietyCommandValidator : AbstractValidator<CreateVa
             .WithErrorCode(VarietyValidationCodes.CodeRequired)
             .WithMessage("Code is required.");
         RuleFor(x => x.Code)
-            .Must(value => value is null || value.Trim().Length <= Variety.MaxCodeLength)
+            .Must(value => value is null || value.Trim().Length <= LegacyCatalogCode.MaxLength)
             .WithErrorCode(VarietyValidationCodes.CodeTooLong)
-            .WithMessage($"Code must not exceed {Variety.MaxCodeLength} characters.");
+            .WithMessage($"Code must not exceed {LegacyCatalogCode.MaxLength} characters.");
 
         RuleFor(x => x.Name).NotEmpty()
             .WithErrorCode(VarietyValidationCodes.NameRequired)

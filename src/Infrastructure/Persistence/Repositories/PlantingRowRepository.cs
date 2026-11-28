@@ -1,10 +1,12 @@
+using HQSCare.Application.Features.Orchards;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Repositories;
+using HQSCare.Infrastructure.Persistence.Configurations;
 using Microsoft.EntityFrameworkCore;
 
 namespace HQSCare.Infrastructure.Persistence.Repositories;
 
-internal sealed class PlantingRowRepository(ApplicationDbContext context) : IPlantingRowRepository
+internal sealed class PlantingRowRepository(ApplicationDbContext context) : IPlantingRowRepository, IPlantingRowLegacyCodes
 {
     public async Task<PlantingRow?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
@@ -40,11 +42,9 @@ internal sealed class PlantingRowRepository(ApplicationDbContext context) : IPla
             .ToListAsync(ct);
     }
 
-    public async Task<bool> ExistsByCodeAsync(Guid zoneId, string normalizedCode, CancellationToken ct = default)
-    {
-        return await context.PlantingRows
-            .AnyAsync(r => r.ZoneId == zoneId && r.RowCode == normalizedCode, ct);
-    }
+    public Task<bool> ExistsByCodeAsync(Guid zoneId, string normalizedCode, CancellationToken ct) =>
+        context.PlantingRows.AnyAsync(r => r.ZoneId == zoneId &&
+            EF.Property<string>(r, LegacyCatalogCodeConfiguration.RowCode) == normalizedCode, ct);
 
     public async Task<bool> HasAssociatedHistoryAsync(Guid plantingRowId, CancellationToken ct = default)
     {
@@ -66,10 +66,14 @@ internal sealed class PlantingRowRepository(ApplicationDbContext context) : IPla
         return false;
     }
 
-    public async Task AddAsync(PlantingRow plantingRow, CancellationToken ct = default)
+    public async Task AddAsync(PlantingRow plantingRow, string code, CancellationToken ct)
     {
-        await context.PlantingRows.AddAsync(plantingRow, ct);
+        var entry = await context.PlantingRows.AddAsync(plantingRow, ct);
+        entry.Property<string>(LegacyCatalogCodeConfiguration.RowCode).CurrentValue = code;
     }
+
+    public string GetTrackedCode(PlantingRow plantingRow) =>
+        context.Entry(plantingRow).Property<string>(LegacyCatalogCodeConfiguration.RowCode).CurrentValue;
 
     public void Remove(PlantingRow plantingRow)
     {

@@ -1,4 +1,5 @@
 using FluentValidation;
+using HQSCare.Application.Common.Models;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.Orchards.Common;
 using HQSCare.Domain.Entities;
@@ -21,9 +22,9 @@ public sealed class CreateZoneCommandValidator : AbstractValidator<CreateZoneCom
             .When(x => x.ZoneCode is not null);
 
         RuleFor(x => x.ZoneCode)
-            .Must(x => x!.Trim().Length <= Zone.MaxZoneCodeLength)
+            .Must(x => x!.Trim().Length <= LegacyCatalogCode.MaxLength)
                 .WithErrorCode(ZoneValidationCodes.ZoneCodeTooLong)
-                .WithMessage($"Zone code must not exceed {Zone.MaxZoneCodeLength} characters.")
+                .WithMessage($"Zone code must not exceed {LegacyCatalogCode.MaxLength} characters.")
             .When(x => !string.IsNullOrWhiteSpace(x.ZoneCode));
 
         RuleFor(x => x.ZoneName)

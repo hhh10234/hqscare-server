@@ -1,24 +1,23 @@
+using HQSCare.Application.Features.Varieties;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Repositories;
+using HQSCare.Infrastructure.Persistence.Configurations;
 using Microsoft.EntityFrameworkCore;
 
 namespace HQSCare.Infrastructure.Persistence.Repositories;
 
-internal sealed class VarietyRepository(ApplicationDbContext context) : IVarietyRepository
+internal sealed class VarietyRepository(ApplicationDbContext context) : IVarietyRepository, IVarietyLegacyCodes
 {
-    public async Task<Variety?> GetByCodeAsync(Guid fruitTypeId, string code, CancellationToken ct = default)
-    {
-        return await context.Varieties.AsNoTracking()
-            .FirstOrDefaultAsync(f => f.FruitTypeId == fruitTypeId && f.Code == code, ct);
-    }
+    public Task<string?> FindNameByCodeAsync(Guid fruitTypeId, string code, CancellationToken ct) =>
+        context.Varieties.AsNoTracking()
+            .Where(v => v.FruitTypeId == fruitTypeId && EF.Property<string>(v, LegacyCatalogCodeConfiguration.Code) == code)
+            .Select(v => v.Name).FirstOrDefaultAsync(ct);
 
-    public async Task<Variety?> GetByNameAsync(
-        Guid fruitTypeId, string name, Guid? excludedId = null, CancellationToken ct = default)
-    {
-        return await context.Varieties.AsNoTracking()
-            .FirstOrDefaultAsync(f => f.FruitTypeId == fruitTypeId &&
-                f.Name == name && (!excludedId.HasValue || f.Id != excludedId.Value), ct);
-    }
+    public Task<VarietyNameMatch?> FindByNameAsync(Guid fruitTypeId, string name, Guid? excludedId, CancellationToken ct) =>
+        context.Varieties.AsNoTracking()
+            .Where(v => v.FruitTypeId == fruitTypeId && v.Name == name && (!excludedId.HasValue || v.Id != excludedId.Value))
+            .Select(v => new VarietyNameMatch(v.Name, EF.Property<string>(v, LegacyCatalogCodeConfiguration.Code)))
+            .FirstOrDefaultAsync(ct);
 
     public async Task<Variety?> GetForUpdateAsync(
         Guid id, byte[] originalRowVersion, CancellationToken ct = default)
@@ -32,8 +31,13 @@ internal sealed class VarietyRepository(ApplicationDbContext context) : IVariety
         return variety;
     }
 
-    public async Task AddAsync(Variety variety, CancellationToken ct = default)
+    public async Task AddAsync(Variety variety, string code, bool discloseCodeOnConflict, CancellationToken ct)
     {
-        await context.Varieties.AddAsync(variety, ct);
+        var entry = await context.Varieties.AddAsync(variety, ct);
+        entry.Property<string>(LegacyCatalogCodeConfiguration.Code).CurrentValue = code;
+        if (!discloseCodeOnConflict)
+        {
+            context.VarietyInsertsWithoutCodeDisclosure.Add(variety.Id);
+        }
     }
 }

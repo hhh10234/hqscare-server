@@ -1,5 +1,6 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.Orchards.Common;
 using HQSCare.Application.Features.Orchards.DTOs;
 using HQSCare.Domain.Common;
@@ -14,6 +15,7 @@ namespace HQSCare.Application.Features.Orchards.Commands.CreateZone;
 internal sealed class CreateZoneCommandHandler(
     IMemberOrchardRepository memberOrchardRepository,
     IZoneRepository zoneRepository,
+    IZoneLegacyCodes legacyCodes,
     IChangeHistoryRepository changeHistoryRepository,
     ICurrentUser currentUser,
     TimeProvider timeProvider,
@@ -40,8 +42,8 @@ internal sealed class CreateZoneCommandHandler(
         string normalizedCode;
         if (request.ZoneCode is not null)
         {
-            normalizedCode = Zone.NormalizeCode(request.ZoneCode);
-            if (await zoneRepository.ExistsByCodeAsync(orchard.Id, normalizedCode, ct))
+            normalizedCode = LegacyCatalogCode.Normalize(request.ZoneCode);
+            if (await legacyCodes.ExistsByCodeAsync(orchard.Id, normalizedCode, ct))
             {
                 return Result.Failure<ZoneDto>(ZoneErrors.ZoneCodeAlreadyExists);
             }
@@ -53,7 +55,7 @@ internal sealed class CreateZoneCommandHandler(
             for (var attempt = 0; attempt < MaxCodeAllocationAttempts; attempt++)
             {
                 var candidate = $"ZN-{nextGuid():N}".ToUpperInvariant();
-                if (!await zoneRepository.ExistsByCodeAsync(orchard.Id, candidate, ct))
+                if (!await legacyCodes.ExistsByCodeAsync(orchard.Id, candidate, ct))
                 {
                     allocatedCode = candidate;
                     break;
@@ -86,12 +88,12 @@ internal sealed class CreateZoneCommandHandler(
             return Result.Failure<ZoneDto>(overlapResult.Error);
         }
 
-        var zone = Zone.Create(orchard.Id, normalizedCode, request.ZoneName, polygon);
-        await zoneRepository.AddAsync(zone, ct);
+        var zone = Zone.Create(orchard.Id, request.ZoneName, polygon);
+        await legacyCodes.AddAsync(zone, normalizedCode, ct);
 
         var newValues = JsonSerializer.Serialize(new
         {
-            zone.ZoneCode,
+            ZoneCode = normalizedCode,
             zone.ZoneName,
             ZonePolygon = request.ZonePolygon
         });
@@ -113,7 +115,7 @@ internal sealed class CreateZoneCommandHandler(
         return Result.Success(new ZoneDto(
             zone.Id,
             zone.MemberOrchardId,
-            zone.ZoneCode,
+            normalizedCode,
             zone.ZoneName,
             request.ZonePolygon,
             () => RowVersionHelper.ToBase64(zone.RowVersion)));

@@ -1,4 +1,5 @@
 using FluentValidation;
+using HQSCare.Application.Common.Models;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.Orchards.Common;
 using HQSCare.Domain.Entities;
@@ -25,9 +26,9 @@ public sealed class CreatePlantingRowCommandValidator : AbstractValidator<Create
                 .WithMessage("Row code is required.");
 
         RuleFor(x => x.RowCode)
-            .Must(x => x.Trim().Length <= PlantingRow.MaxRowCodeLength)
+            .Must(x => x.Trim().Length <= LegacyCatalogCode.MaxLength)
                 .WithErrorCode(PlantingRowValidationCodes.RowCodeTooLong)
-                .WithMessage($"Row code must not exceed {PlantingRow.MaxRowCodeLength} characters.")
+                .WithMessage($"Row code must not exceed {LegacyCatalogCode.MaxLength} characters.")
             .When(x => !string.IsNullOrWhiteSpace(x.RowCode));
 
         RuleFor(x => x.RowName)

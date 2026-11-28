@@ -1,4 +1,5 @@
 using HQSCare.Api.IntegrationTests.Common;
+using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.OrchardMap;
 using HQSCare.Application.Features.OrchardMap.DTOs;
 using HQSCare.Domain.Entities;
@@ -47,7 +48,8 @@ public class OrchardMapQueriesIntegrationTests
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-        var orchard = MemberOrchard.Create($"MAP-{Guid.NewGuid():N}"[..10], "Map Orchard", "Map Address", ownerId: ownerId);
+        var orchardLegacyCode = $"MAP-{Guid.NewGuid():N}"[..10].Trim().ToUpperInvariant();
+        var orchard = MemberOrchard.Create("Map Orchard", "Map Address", ownerId: ownerId);
         if (boundary is not null)
         {
             var result = orchard.UpdateBoundary(boundary);
@@ -55,6 +57,7 @@ public class OrchardMapQueriesIntegrationTests
         }
 
         await db.MemberOrchards.AddAsync(orchard);
+        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
         await db.SaveChangesAsync();
         return orchard.Id;
     }
@@ -136,16 +139,22 @@ public class OrchardMapQueriesIntegrationTests
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var suffix = Guid.NewGuid().ToString("N")[..8];
 
-        var fruitType = FruitType.Create($"FT-{suffix}", $"Fruit {Guid.NewGuid():N}");
-        var variety = Variety.Create(fruitType.Id, $"VR-{suffix}", "Phuc Trach Pomelo");
-        var zone = Zone.Create(orchardId, $"ZN-{suffix}", "Zone 1", CreatePolygon(x, y, x + 0.05, y + 0.05));
-        var row = PlantingRow.Create(zone.Id, $"ROW-{suffix}", "Row 1", CreateLineString(x + 0.01, y + 0.01, x + 0.04, y + 0.04));
+        var fruitType = FruitType.Create($"Fruit {Guid.NewGuid():N}");
+        var variety = Variety.Create(fruitType.Id, "Phuc Trach Pomelo");
+        var zoneLegacyCode = ($"ZN-{suffix}").Trim().ToUpperInvariant();
+        var zone = Zone.Create(orchardId, "Zone 1", CreatePolygon(x, y, x + 0.05, y + 0.05));
+        var rowLegacyCode = ($"ROW-{suffix}").Trim().ToUpperInvariant();
+        var row = PlantingRow.Create(zone.Id, "Row 1", CreateLineString(x + 0.01, y + 0.01, x + 0.04, y + 0.04));
         var position = PlantPosition.Create(row.Id, 1, CreatePoint(x + 0.02, y + 0.02));
 
         db.FruitTypes.Add(fruitType);
+        db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT-{suffix}");
         db.Varieties.Add(variety);
+        db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR-{suffix}");
         db.Zones.Add(zone);
+        db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
         db.PlantingRows.Add(row);
+        db.Entry(row).Property<string>("RowCode").CurrentValue = rowLegacyCode;
         db.PlantPositions.Add(position);
 
         Guid? plantId = null;
@@ -323,8 +332,10 @@ public class OrchardMapQueriesIntegrationTests
             {
                 var x = 106.0 + (i % 30) * 0.002;
                 var y = 10.0 + (i / 30) * 0.002;
-                var zone = Zone.Create(orchardId, $"ZN-{i:D3}", $"Zone {i}", CreatePolygon(x, y, x + 0.001, y + 0.001));
+                var zoneLegacyCode = ($"ZN-{i:D3}").Trim().ToUpperInvariant();
+                var zone = Zone.Create(orchardId, $"Zone {i}", CreatePolygon(x, y, x + 0.001, y + 0.001));
                 db.Zones.Add(zone);
+                db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
             }
 
             await db.SaveChangesAsync();

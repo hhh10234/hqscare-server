@@ -1,5 +1,6 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.MemberOrchards.DTOs;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Constants;
@@ -13,23 +14,32 @@ namespace HQSCare.Application.Features.MemberOrchards.Commands.RegisterMemberOrc
 
 internal sealed class RegisterMemberOrchardCommandHandler(
     IMemberOrchardRepository orchardRepository,
+    IMemberOrchardLegacyCodes legacyCodes,
     IUserRepository userRepository,
     IChangeHistoryRepository changeHistoryRepository,
     ICurrentUser currentUser,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    Func<Guid>? candidateGuidProvider = null)
     : IRequestHandler<RegisterMemberOrchardCommand, Result<RegisterMemberOrchardResponseDto>>
 {
+    private const int MaxCodeAllocationAttempts = 5;
+
     public async Task<Result<RegisterMemberOrchardResponseDto>> Handle(
         RegisterMemberOrchardCommand request,
         CancellationToken cancellationToken)
     {
-        var normalizedCode = MemberOrchard.NormalizeCode(request.OrchardCode);
+        var normalizedCode = request.OrchardCode is { } providedCode
+            ? LegacyCatalogCode.Normalize(providedCode)
+            : null;
 
-        var codeMatch = await orchardRepository.GetByCodeAsync(normalizedCode, cancellationToken);
-        if (codeMatch is not null)
+        if (normalizedCode is not null)
         {
-            return Result.Failure<RegisterMemberOrchardResponseDto>(
-                MemberOrchardErrors.CodeAlreadyExists(normalizedCode, codeMatch.OrchardName));
+            var codeMatch = await legacyCodes.FindNameByCodeAsync(normalizedCode, cancellationToken);
+            if (codeMatch is not null)
+            {
+                return Result.Failure<RegisterMemberOrchardResponseDto>(
+                    MemberOrchardErrors.CodeAlreadyExists(normalizedCode, codeMatch));
+            }
         }
 
         var owner = await userRepository.GetByIdAsync(request.TargetOwnerId, cancellationToken);
@@ -48,8 +58,16 @@ internal sealed class RegisterMemberOrchardCommandHandler(
             return Result.Failure<RegisterMemberOrchardResponseDto>(MemberOrchardErrors.OwnerAlreadyAssigned);
         }
 
+        if (normalizedCode is null)
+        {
+            normalizedCode = await AllocateCodeAsync(cancellationToken);
+            if (normalizedCode is null)
+            {
+                return Result.Failure<RegisterMemberOrchardResponseDto>(CommonErrors.UniqueConstraintViolation);
+            }
+        }
+
         var orchard = MemberOrchard.Create(
-            normalizedCode,
             request.OrchardName,
             request.Address,
             request.ApproximateArea,
@@ -58,7 +76,7 @@ internal sealed class RegisterMemberOrchardCommandHandler(
 
         var response = new RegisterMemberOrchardResponseDto(
             orchard.Id,
-            orchard.OrchardCode,
+            normalizedCode,
             orchard.OrchardName,
             orchard.Address,
             orchard.ApproximateArea,
@@ -77,9 +95,24 @@ internal sealed class RegisterMemberOrchardCommandHandler(
             actorType: ActorType.User,
             changedAt: timeProvider.GetUtcNow());
 
-        await orchardRepository.AddAsync(orchard, cancellationToken);
+        await legacyCodes.AddAsync(orchard, normalizedCode, cancellationToken);
         await changeHistoryRepository.AddAsync(history, cancellationToken);
 
         return Result.Success(response);
+    }
+
+    private async Task<string?> AllocateCodeAsync(CancellationToken cancellationToken)
+    {
+        var nextGuid = candidateGuidProvider ?? Guid.NewGuid;
+        for (var attempt = 0; attempt < MaxCodeAllocationAttempts; attempt++)
+        {
+            var candidate = LegacyCatalogCode.Normalize($"BRIDGED_{nextGuid():N}");
+            if (await legacyCodes.FindNameByCodeAsync(candidate, cancellationToken) is null)
+            {
+                return candidate;
+            }
+        }
+
+        return null;
     }
 }

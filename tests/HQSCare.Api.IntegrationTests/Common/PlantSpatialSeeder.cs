@@ -1,3 +1,4 @@
+using HQSCare.Application.Common.Models;
 using HQSCare.Application.Common.Time;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -37,17 +38,20 @@ internal static class PlantSpatialSeeder
         var today = VietnamToday();
         var plantingDate = today.AddDays(-30);
 
-        var orchard = MemberOrchard.Create($"ORC_{suffix}", $"Orchard {suffix}", $"Address {suffix}", ownerId: ownerId);
+        var orchardLegacyCode = $"ORC_{suffix}".Trim().ToUpperInvariant();
+        var orchard = MemberOrchard.Create($"Orchard {suffix}", $"Address {suffix}", ownerId: ownerId);
         orchard.UpdateBoundary(Square(106.0, 10.0, 106.5, 10.5));
         if (orchardInactive)
         {
             orchard.Deactivate("Suspended by cooperative.");
         }
 
-        var fruitType = FruitType.Create($"FT{suffix}", $"Fruit {Guid.NewGuid():N}");
-        var variety = Variety.Create(fruitType.Id, $"VR{suffix}", "Cam Sanh");
-        var zone = Zone.Create(orchard.Id, "ZN-01", "Zone 1", Square(106.1, 10.1, 106.3, 10.3));
-        var row = PlantingRow.Create(zone.Id, "ROW-01", "Row 1",
+        var fruitType = FruitType.Create($"Fruit {Guid.NewGuid():N}");
+        var variety = Variety.Create(fruitType.Id, "Cam Sanh");
+        var zoneLegacyCode = "ZN-01";
+        var zone = Zone.Create(orchard.Id, "Zone 1", Square(106.1, 10.1, 106.3, 10.3));
+        var rowLegacyCode = "ROW-01";
+        var row = PlantingRow.Create(zone.Id, "Row 1",
             _geometryFactory.CreateLineString([new Coordinate(106.12, 10.12), new Coordinate(106.28, 10.28)]));
         var position = PlantPosition.Create(row.Id, 1, _geometryFactory.CreatePoint(new Coordinate(106.15, 10.15)));
         var plant = Plant.Create(position.Id, variety.Id, plantingDate, today).Value;
@@ -57,10 +61,15 @@ internal static class PlantSpatialSeeder
         }
 
         db.MemberOrchards.Add(orchard);
+        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
         db.FruitTypes.Add(fruitType);
+        db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT{suffix}");
         db.Varieties.Add(variety);
+        db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR{suffix}");
         db.Zones.Add(zone);
+        db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
         db.PlantingRows.Add(row);
+        db.Entry(row).Property<string>("RowCode").CurrentValue = rowLegacyCode;
         db.PlantPositions.Add(position);
         db.Plants.Add(plant);
         await db.SaveChangesAsync();
@@ -233,21 +242,29 @@ internal static class PlantSpatialSeeder
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var suffix = Guid.NewGuid().ToString("N")[..8];
 
-        var orchard = MemberOrchard.Create($"ORC_{suffix}", $"Orchard {suffix}", $"Address {suffix}", ownerId: ownerId);
+        var orchardLegacyCode = $"ORC_{suffix}".Trim().ToUpperInvariant();
+        var orchard = MemberOrchard.Create($"Orchard {suffix}", $"Address {suffix}", ownerId: ownerId);
         orchard.UpdateBoundary(Square(106.0, 10.0, 106.5, 10.5));
 
-        var fruitType = FruitType.Create($"FT{suffix}", $"Fruit {Guid.NewGuid():N}");
-        var variety = Variety.Create(fruitType.Id, $"VR{suffix}", "Cam Sanh");
-        var zone = Zone.Create(orchard.Id, "ZN-01", "Zone 1", Square(106.1, 10.1, 106.3, 10.3));
-        var row = PlantingRow.Create(zone.Id, "ROW-01", "Row 1",
+        var fruitType = FruitType.Create($"Fruit {Guid.NewGuid():N}");
+        var variety = Variety.Create(fruitType.Id, "Cam Sanh");
+        var zoneLegacyCode = "ZN-01";
+        var zone = Zone.Create(orchard.Id, "Zone 1", Square(106.1, 10.1, 106.3, 10.3));
+        var rowLegacyCode = "ROW-01";
+        var row = PlantingRow.Create(zone.Id, "Row 1",
             _geometryFactory.CreateLineString([new Coordinate(106.12, 10.12), new Coordinate(106.28, 10.28)]));
         var position = PlantPosition.Create(row.Id, 1, _geometryFactory.CreatePoint(new Coordinate(106.15, 10.15)));
 
         db.MemberOrchards.Add(orchard);
+        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
         db.FruitTypes.Add(fruitType);
+        db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT{suffix}");
         db.Varieties.Add(variety);
+        db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR{suffix}");
         db.Zones.Add(zone);
+        db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
         db.PlantingRows.Add(row);
+        db.Entry(row).Property<string>("RowCode").CurrentValue = rowLegacyCode;
         db.PlantPositions.Add(position);
         await db.SaveChangesAsync();
 
@@ -260,8 +277,8 @@ internal static class PlantSpatialSeeder
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var suffix = Guid.NewGuid().ToString("N")[..8];
 
-        var fruitType = FruitType.Create($"FT{suffix}", $"Fruit {Guid.NewGuid():N}");
-        var variety = Variety.Create(fruitType.Id, $"VR{suffix}", "Cam Sanh");
+        var fruitType = FruitType.Create($"Fruit {Guid.NewGuid():N}");
+        var variety = Variety.Create(fruitType.Id, "Cam Sanh");
         if (retired)
         {
             var retireResult = variety.Retire();
@@ -269,7 +286,9 @@ internal static class PlantSpatialSeeder
         }
 
         db.FruitTypes.Add(fruitType);
+        db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT{suffix}");
         db.Varieties.Add(variety);
+        db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR{suffix}");
         await db.SaveChangesAsync();
 
         return variety.Id;

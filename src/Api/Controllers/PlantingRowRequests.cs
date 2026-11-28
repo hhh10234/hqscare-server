@@ -7,6 +7,8 @@ public sealed record CreatePlantingRowRequest(
     string RowName,
     GeoJsonLineStringDto RowLineGeometry);
 
+public sealed record CreatePlantingRowByNameRequest(string RowName, GeoJsonLineStringDto RowLineGeometry);
+
 public sealed record UpdatePlantingRowRequest(
     string RowName,
     GeoJsonLineStringDto RowLineGeometry,

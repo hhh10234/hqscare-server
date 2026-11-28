@@ -72,12 +72,13 @@ public class StockAdjustmentsSafetyIntegrationTests
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var suffix = Guid.NewGuid().ToString("N")[..8];
+        var orchardLegacyCode = $"INV_{suffix}".Trim().ToUpperInvariant();
         var orchard = MemberOrchard.Create(
-            $"INV_{suffix}",
             $"Inventory orchard {suffix}",
             "Test Address",
             ownerId: ownerId);
         db.MemberOrchards.Add(orchard);
+        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
         await db.SaveChangesAsync();
 
         return (client, orchard.Id, ownerId, token);

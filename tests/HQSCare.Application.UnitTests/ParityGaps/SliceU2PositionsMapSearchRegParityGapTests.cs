@@ -616,10 +616,10 @@ public sealed class SliceU2PositionsMapSearchRegParityGapTests
     public async Task ConfigurePlantPositionsHandler_CreateUpdateAndAppend_ShouldRecordExactAuditJson()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Orchard 1", "Ben Tre", ownerId: ownerId);
-        var zone = Zone.Create(orchard.Id, "ZONE-01", "Zone 1", CreateZonePolygon());
+        var orchard = MemberOrchard.Create("Orchard 1", "Ben Tre", ownerId: ownerId);
+        var zone = Zone.Create(orchard.Id, "Zone 1", CreateZonePolygon());
         SetZoneRowVersion(zone, _rowVersionA);
-        var row = PlantingRow.Create(zone.Id, "ROW-01", "Row 1", CreateRowLine());
+        var row = PlantingRow.Create(zone.Id, "Row 1", CreateRowLine());
         SetRowRowVersion(row, _rowVersionB);
 
         var existing1 = PlantPosition.Create(row.Id, 1, _geometryFactory.CreatePoint(new Coordinate(105.1, 10.1)));
@@ -662,7 +662,7 @@ public sealed class SliceU2PositionsMapSearchRegParityGapTests
         using var createNewDoc = JsonDocument.Parse(createHistory.NewValues!);
 
         // Also execute Append from empty-after-endpoint scenario on a fresh row (codes 1 -> 2,3)
-        var appendRow = PlantingRow.Create(zone.Id, "ROW-02", "Row 2", CreateRowLine());
+        var appendRow = PlantingRow.Create(zone.Id, "Row 2", CreateRowLine());
         SetRowRowVersion(appendRow, _rowVersionA);
         rowRepo.PlantingRows.Add(appendRow);
         var anchorPos = PlantPosition.Create(appendRow.Id, 1, _geometryFactory.CreatePoint(new Coordinate(105.2, 10.2)));
@@ -732,10 +732,10 @@ public sealed class SliceU2PositionsMapSearchRegParityGapTests
     public async Task ConfigurePlantPositions_LowercaseGenerateNoOpAndDelegateSerialization_ShouldMatchContract()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Orchard 1", "Ben Tre", ownerId: ownerId);
-        var zone = Zone.Create(orchard.Id, "ZONE-01", "Zone 1", CreateZonePolygon());
+        var orchard = MemberOrchard.Create("Orchard 1", "Ben Tre", ownerId: ownerId);
+        var zone = Zone.Create(orchard.Id, "Zone 1", CreateZonePolygon());
         SetZoneRowVersion(zone, _rowVersionA);
-        var row = PlantingRow.Create(zone.Id, "ROW-01", "Row 1", CreateRowLine());
+        var row = PlantingRow.Create(zone.Id, "Row 1", CreateRowLine());
         SetRowRowVersion(row, _rowVersionB);
 
         var p1 = PlantPosition.Create(row.Id, 1, _geometryFactory.CreatePoint(new Coordinate(105.2, 10.2)));
@@ -831,9 +831,9 @@ public sealed class SliceU2PositionsMapSearchRegParityGapTests
         }
 
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Orchard 1", "Ben Tre", ownerId: ownerId);
-        var zone = Zone.Create(orchard.Id, "ZONE-01", "Zone 1", CreateZonePolygon());
-        var row = PlantingRow.Create(zone.Id, "ROW-01", "Row 1", CreateRowLine());
+        var orchard = MemberOrchard.Create("Orchard 1", "Ben Tre", ownerId: ownerId);
+        var zone = Zone.Create(orchard.Id, "Zone 1", CreateZonePolygon());
+        var row = PlantingRow.Create(zone.Id, "Row 1", CreateRowLine());
 
         var orchardRepo = new FakeMemberOrchardRepository();
         orchardRepo.Orchards.Add(orchard);
@@ -914,9 +914,9 @@ public sealed class SliceU2PositionsMapSearchRegParityGapTests
     public async Task ConfigurePlantPositionsHandler_TierFailuresAndEmptyAppend_ShouldFailWithoutWrites()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Orchard 1", "Ben Tre", ownerId: ownerId);
-        var zone = Zone.Create(orchard.Id, "ZONE-01", "Zone 1", CreateZonePolygon());
-        var row = PlantingRow.Create(zone.Id, "ROW-01", "Row 1", CreateRowLine());
+        var orchard = MemberOrchard.Create("Orchard 1", "Ben Tre", ownerId: ownerId);
+        var zone = Zone.Create(orchard.Id, "Zone 1", CreateZonePolygon());
+        var row = PlantingRow.Create(zone.Id, "Row 1", CreateRowLine());
         var validToken = new string('A', 43);
 
         var orchardRepo = new FakeMemberOrchardRepository();
@@ -973,9 +973,9 @@ public sealed class SliceU2PositionsMapSearchRegParityGapTests
     public async Task CorrectPlantPositionCoordinatesHandler_AuditJsonOriginalRowVersionAndResponseJson_ShouldMatchContract()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Orchard 1", "Ben Tre", ownerId: ownerId);
-        var zone = Zone.Create(orchard.Id, "ZONE-01", "Zone 1", CreateZonePolygon());
-        var row = PlantingRow.Create(zone.Id, "ROW-01", "Row 1", CreateRowLine());
+        var orchard = MemberOrchard.Create("Orchard 1", "Ben Tre", ownerId: ownerId);
+        var zone = Zone.Create(orchard.Id, "Zone 1", CreateZonePolygon());
+        var row = PlantingRow.Create(zone.Id, "Row 1", CreateRowLine());
         var position = PlantPosition.Create(row.Id, 1, _geometryFactory.CreatePoint(new Coordinate(105.2, 10.2)));
         SetPositionRowVersion(position, _rowVersionA);
 
@@ -1080,9 +1080,9 @@ public sealed class SliceU2PositionsMapSearchRegParityGapTests
         }
 
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Orchard 1", "Ben Tre", ownerId: ownerId);
-        var zone = Zone.Create(orchard.Id, "ZONE-01", "Zone 1", CreateZonePolygon());
-        var row = PlantingRow.Create(zone.Id, "ROW-01", "Row 1", CreateRowLine());
+        var orchard = MemberOrchard.Create("Orchard 1", "Ben Tre", ownerId: ownerId);
+        var zone = Zone.Create(orchard.Id, "Zone 1", CreateZonePolygon());
+        var row = PlantingRow.Create(zone.Id, "Row 1", CreateRowLine());
         var position = PlantPosition.Create(row.Id, 1, _geometryFactory.CreatePoint(new Coordinate(105.2, 10.2)));
         SetPositionRowVersion(position, _rowVersionA);
 
@@ -1139,10 +1139,10 @@ public sealed class SliceU2PositionsMapSearchRegParityGapTests
     public async Task CorrectPlantPositionCoordinatesHandler_RemainingHierarchyAndInactiveGuards_ShouldFailWithoutWrites()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Orchard 1", "Ben Tre", ownerId: ownerId);
-        var zone = Zone.Create(orchard.Id, "ZONE-01", "Zone 1", CreateZonePolygon());
-        var row = PlantingRow.Create(zone.Id, "ROW-01", "Row 1", CreateRowLine());
-        var otherRow = PlantingRow.Create(zone.Id, "ROW-02", "Row 2", CreateRowLine());
+        var orchard = MemberOrchard.Create("Orchard 1", "Ben Tre", ownerId: ownerId);
+        var zone = Zone.Create(orchard.Id, "Zone 1", CreateZonePolygon());
+        var row = PlantingRow.Create(zone.Id, "Row 1", CreateRowLine());
+        var otherRow = PlantingRow.Create(zone.Id, "Row 2", CreateRowLine());
         var otherRowPos = PlantPosition.Create(otherRow.Id, 1, _geometryFactory.CreatePoint(new Coordinate(105.2, 10.2)));
         var validRv = Convert.ToBase64String(_rowVersionA);
         var validCoords = new PositionCoordinatesDto(105.3, 10.3);
@@ -1208,9 +1208,9 @@ public sealed class SliceU2PositionsMapSearchRegParityGapTests
     public async Task CorrectPlantPositionCoordinatesHandler_WhenRowVersionUnparseable_ShouldReturnConcurrencyConflict()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Orchard 1", "Ben Tre", ownerId: ownerId);
-        var zone = Zone.Create(orchard.Id, "ZONE-01", "Zone 1", CreateZonePolygon());
-        var row = PlantingRow.Create(zone.Id, "ROW-01", "Row 1", CreateRowLine());
+        var orchard = MemberOrchard.Create("Orchard 1", "Ben Tre", ownerId: ownerId);
+        var zone = Zone.Create(orchard.Id, "Zone 1", CreateZonePolygon());
+        var row = PlantingRow.Create(zone.Id, "Row 1", CreateRowLine());
         var position = PlantPosition.Create(row.Id, 1, _geometryFactory.CreatePoint(new Coordinate(105.2, 10.2)));
         SetPositionRowVersion(position, _rowVersionA);
 
@@ -1837,7 +1837,7 @@ public sealed class SliceU2PositionsMapSearchRegParityGapTests
     public async Task RegisterPlantsHandler_OrchardGuards_ShouldWriteZeroPlantsAndHistories()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("ORC-01", "Orchard 1", "Ben Tre", ownerId: ownerId);
+        var orchard = MemberOrchard.Create("Orchard 1", "Ben Tre", ownerId: ownerId);
         var orchardRepo = new FakeMemberOrchardRepository();
         orchardRepo.Orchards.Add(orchard);
         var plantRepo = new FakePlantRepository();
@@ -1882,7 +1882,7 @@ public sealed class SliceU2PositionsMapSearchRegParityGapTests
     public async Task RegisterPlantsHandler_AllEmptyZoneExistsButRowNotInZone_ShouldReturnRowNotFoundWithoutWrites()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("ORC-01", "Orchard 1", "Ben Tre", ownerId: ownerId);
+        var orchard = MemberOrchard.Create("Orchard 1", "Ben Tre", ownerId: ownerId);
         var zoneId = Guid.NewGuid();
         var foreignRowId = Guid.NewGuid();
 
@@ -1924,7 +1924,7 @@ public sealed class SliceU2PositionsMapSearchRegParityGapTests
     public async Task RegisterPlantsHandler_VarietyGuards_ShouldWriteZeroPlantsAndHistories()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("ORC-01", "Orchard 1", "Ben Tre", ownerId: ownerId);
+        var orchard = MemberOrchard.Create("Orchard 1", "Ben Tre", ownerId: ownerId);
         var posId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
 
@@ -1968,7 +1968,7 @@ public sealed class SliceU2PositionsMapSearchRegParityGapTests
     public async Task RegisterPlantsHandler_SelectedModeMixedWithHistoricalEmpty_ShouldRejectWholeBatchWithPolicy2A()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("ORC-01", "Orchard 1", "Ben Tre", ownerId: ownerId);
+        var orchard = MemberOrchard.Create("Orchard 1", "Ben Tre", ownerId: ownerId);
         var rowId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
         var neverUsedId = Guid.NewGuid();
@@ -2027,7 +2027,7 @@ public sealed class SliceU2PositionsMapSearchRegParityGapTests
     public async Task RegisterPlantsHandler_SelectedModeConfirmationRequired_ShouldWriteZeroPlantsAndHistories()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("ORC-01", "Orchard 1", "Ben Tre", ownerId: ownerId);
+        var orchard = MemberOrchard.Create("Orchard 1", "Ben Tre", ownerId: ownerId);
         var rowId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
         var emptyId = Guid.NewGuid();
@@ -2079,7 +2079,7 @@ public sealed class SliceU2PositionsMapSearchRegParityGapTests
     public async Task RegisterPlantsHandler_SelectedModeMultiUnsortedConfirmed_ShouldSortAndAlignRegisteredAndSkipped()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("ORC-01", "Orchard 1", "Ben Tre", ownerId: ownerId);
+        var orchard = MemberOrchard.Create("Orchard 1", "Ben Tre", ownerId: ownerId);
         var rowId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
 
@@ -2170,9 +2170,9 @@ public sealed class SliceU2PositionsMapSearchRegParityGapTests
     public async Task RegisterPlantsHandler_AllEmptyReverseProbeDriftAndZeroWrites_ShouldReturnConflictsWithoutWrites()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("ORC-01", "Orchard 1", "Ben Tre", ownerId: ownerId);
+        var orchard = MemberOrchard.Create("Orchard 1", "Ben Tre", ownerId: ownerId);
         var zoneId = Guid.NewGuid();
-        var row = PlantingRow.Create(zoneId, "ROW-01", "Row 1", CreateRowLine());
+        var row = PlantingRow.Create(zoneId, "Row 1", CreateRowLine());
         var varietyId = Guid.NewGuid();
 
         var orchardRepo = new FakeMemberOrchardRepository();
@@ -2232,7 +2232,7 @@ public sealed class SliceU2PositionsMapSearchRegParityGapTests
     public async Task RegisterPlantsHandler_ValidatorBypassDomainErrorsAndActiveFieldIgnore_ShouldMatchContract()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("ORC-01", "Orchard 1", "Ben Tre", ownerId: ownerId);
+        var orchard = MemberOrchard.Create("Orchard 1", "Ben Tre", ownerId: ownerId);
         var posId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
 
@@ -2315,7 +2315,7 @@ public sealed class SliceU2PositionsMapSearchRegParityGapTests
     public async Task RegisterPlantsHandler_SelectedModeActiveAndDeadAuditDetails_ShouldMatchContract()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("ORC-01", "Orchard 1", "Ben Tre", ownerId: ownerId);
+        var orchard = MemberOrchard.Create("Orchard 1", "Ben Tre", ownerId: ownerId);
         var varietyId = Guid.NewGuid();
         var posActiveId = Guid.NewGuid();
         var posDeadId = Guid.NewGuid();
@@ -2397,7 +2397,7 @@ public sealed class SliceU2PositionsMapSearchRegParityGapTests
     public async Task RegisterPlantsHandler_SelectedMode500UnsortedPositions_ShouldSortAndAlign1To1()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("ORC-01", "Orchard 1", "Ben Tre", ownerId: ownerId);
+        var orchard = MemberOrchard.Create("Orchard 1", "Ben Tre", ownerId: ownerId);
         var rowId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
 
@@ -2462,7 +2462,7 @@ public sealed class SliceU2PositionsMapSearchRegParityGapTests
     public void RegisterPlantsHandler_WhenCancellationRequested_ShouldThrowOperationCanceledExceptionWithoutWrites()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("ORC-01", "Orchard 1", "Ben Tre", ownerId: ownerId);
+        var orchard = MemberOrchard.Create("Orchard 1", "Ben Tre", ownerId: ownerId);
         var orchardRepo = new FakeMemberOrchardRepository();
         orchardRepo.Orchards.Add(orchard);
         var plantRepo = new FakePlantRepository();

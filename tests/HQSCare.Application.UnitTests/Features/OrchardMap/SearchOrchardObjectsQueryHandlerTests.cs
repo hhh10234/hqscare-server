@@ -124,6 +124,28 @@ public class SearchOrchardObjectsQueryHandlerTests
         });
     }
 
+    [TestCase(null)]
+    [TestCase("  mango ")]
+    public async Task Handle_WithFruitTypeId_PreservesIdAndOptionalLegacyCode(string? legacyCode)
+    {
+        SeedOwnOrchard(_boundary);
+        var fruitTypeId = Guid.NewGuid();
+
+        var result = await CreateHandler().Handle(
+            BySearchTerm(null) with { FruitTypeId = fruitTypeId, FruitType = legacyCode },
+            CancellationToken.None);
+
+        Assert.That(result.IsSuccess, Is.True);
+        var criteria = _orchardMapQueries.LastSearchCriteria;
+        Assert.That(criteria, Is.Not.Null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(criteria!.FruitTypeId, Is.EqualTo(fruitTypeId));
+            Assert.That(criteria.FruitType, Is.EqualTo(legacyCode?.Trim().ToUpperInvariant()));
+            Assert.That(_orchardMapQueries.LastSearchOrchardId, Is.EqualTo(_orchardId));
+        });
+    }
+
     [Test]
     public async Task Handle_TrimsAndNormalizesSearchTermToFormC()
     {

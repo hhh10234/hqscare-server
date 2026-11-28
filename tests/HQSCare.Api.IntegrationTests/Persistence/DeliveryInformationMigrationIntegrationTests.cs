@@ -1,4 +1,5 @@
 using HQSCare.Api.IntegrationTests.Common;
+using HQSCare.Application.Common.Models;
 using HQSCare.Domain.Entities;
 using HQSCare.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -28,14 +29,16 @@ public class DeliveryInformationMigrationIntegrationTests
         {
             await Phase7SupplyChainPersistenceIntegrationTests.ResetAndMigrateToAsync(db,
                 "20261116143512_AddSupplementaryResponseInformation");
-            var fruit = FruitType.Create("DI-FRUIT", "Delivery Test Fruit");
+            var fruit = FruitType.Create("Delivery Test Fruit");
             var unit = Unit.Create("DI-UNIT", "Delivery Test Unit");
-            var variety = Variety.Create(fruit.Id, "DI-VARIETY", "Delivery Test Variety");
-            var orchard = MemberOrchard.Create("DI-ORCHARD", "Delivery Test Orchard", "Test Address");
+            var variety = Variety.Create(fruit.Id, "Delivery Test Variety");
+            var orchardLegacyCode = "DI-ORCHARD".Trim().ToUpperInvariant();
+            var orchard = MemberOrchard.Create("Delivery Test Orchard", "Test Address");
             var polygon = new GeometryFactory(new PrecisionModel(), 4326).CreatePolygon([
                 new Coordinate(106.1, 10.1), new Coordinate(106.2, 10.1), new Coordinate(106.2, 10.2),
                 new Coordinate(106.1, 10.2), new Coordinate(106.1, 10.1)]);
-            var zone = Zone.Create(orchard.Id, "DI-ZONE", "Delivery Test Zone", polygon);
+            var zoneLegacyCode = "DI-ZONE";
+            var zone = Zone.Create(orchard.Id, "Delivery Test Zone", polygon);
             var lifecycle = VarietyLifecycle.Create(orchard.Id, variety.Id, day, 1).Value;
             var stage = lifecycle.AddLifecycleStage(10, "Production").Value;
             var seasonal = stage.AddSeasonalStage(10, "Harvest").Value;
@@ -47,6 +50,10 @@ public class DeliveryInformationMigrationIntegrationTests
             var supply = request.AddItem(item.Id, 100m, "Grade A", day, day.AddDays(10)).Value;
             await Phase7SupplyChainPersistenceIntegrationTests.InsertLegacyContractAsync(db, contract, now);
             await db.AddRangeAsync(fruit, unit, variety, orchard, zone, lifecycle, season, request);
+            db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
+            db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
+            db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize("DI-VARIETY");
+            db.Entry(fruit).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize("DI-FRUIT");
             await db.SaveChangesAsync();
             await db.Database.ExecuteSqlInterpolatedAsync($"""
                 INSERT INTO DeliveryLots (Id,LotCode,MemberOrchardId,SupplyRequestItemId,CropSeasonId,ZoneId,

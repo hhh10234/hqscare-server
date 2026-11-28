@@ -164,7 +164,7 @@ public class UpdateZoneTests
     public async Task Handler_WhenZoneNotFound_ShouldReturnNotFound()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
         var orchardRepo = new FakeMemberOrchardRepository();
@@ -173,7 +173,7 @@ public class UpdateZoneTests
         var zoneRepo = new FakeZoneRepository();
         var historyRepo = new FakeChangeHistoryRepository();
         var currentUser = new FakeCurrentUser(ownerId);
-        var handler = new UpdateZoneCommandHandler(orchardRepo, zoneRepo, historyRepo, currentUser, TimeProvider.System);
+        var handler = new UpdateZoneCommandHandler(orchardRepo, zoneRepo, zoneRepo, historyRepo, currentUser, TimeProvider.System);
 
         var command = new UpdateZoneCommand(
             orchard.Id,
@@ -195,7 +195,7 @@ public class UpdateZoneTests
     public async Task Handler_WhenValid_ShouldUpdateZoneAndSetOriginalRowVersion()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
         var boundaryCoords = new[]
@@ -216,17 +216,17 @@ public class UpdateZoneTests
             new Coordinate(105.71, 10.03),
             new Coordinate(105.71, 10.01)
         };
-        var zone = Zone.Create(orchard.Id, "ZN-01", "Khu Ban Đầu", GeometryFactory.CreatePolygon(zoneCoords));
+        var zone = Zone.Create(orchard.Id, "Khu Ban Đầu", GeometryFactory.CreatePolygon(zoneCoords));
 
         var orchardRepo = new FakeMemberOrchardRepository();
         orchardRepo.Orchards.Add(orchard);
 
         var zoneRepo = new FakeZoneRepository();
-        zoneRepo.Zones.Add(zone);
+        zoneRepo.Seed(zone, "ZN-01");
 
         var historyRepo = new FakeChangeHistoryRepository();
         var currentUser = new FakeCurrentUser(ownerId);
-        var handler = new UpdateZoneCommandHandler(orchardRepo, zoneRepo, historyRepo, currentUser, TimeProvider.System);
+        var handler = new UpdateZoneCommandHandler(orchardRepo, zoneRepo, zoneRepo, historyRepo, currentUser, TimeProvider.System);
 
         var rowVersionBytes = new byte[] { 1, 1, 1, 1, 2, 2, 2, 2 };
         var command = new UpdateZoneCommand(

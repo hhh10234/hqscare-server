@@ -43,7 +43,7 @@ public class StockAdjustmentCommandTests
         _clientIpProvider = new FakeClientIpProvider("192.168.1.100");
         _clock = new FakeTimeProvider(_clockNow);
 
-        _orchard = MemberOrchard.Create("VO-INV-01", "Main Orchard", "Ben Tre", ownerId: _owner);
+        _orchard = MemberOrchard.Create("Main Orchard", "Ben Tre", ownerId: _owner);
         _orchards.Orchards.Add(_orchard);
 
         _material = WithVersion(Valid(InventoryItem.CreateConsumableMaterial(
@@ -120,7 +120,7 @@ public class StockAdjustmentCommandTests
     [Test]
     public async Task Handle_WhenOrchardOwnedByAnotherUser_ReturnsOrchardNotFound_AndDoesNotQueryItem()
     {
-        var otherOrchard = MemberOrchard.Create("VO-INV-02", "Other Orchard", "Tien Giang", ownerId: Guid.NewGuid());
+        var otherOrchard = MemberOrchard.Create("Other Orchard", "Tien Giang", ownerId: Guid.NewGuid());
         _orchards.Orchards.Add(otherOrchard);
         var command = CreateCommand(orchardId: otherOrchard.Id);
 
@@ -158,7 +158,7 @@ public class StockAdjustmentCommandTests
     [Test]
     public async Task Handle_WhenItemBelongsToAnotherOrchard_ReturnsItemNotFound()
     {
-        var otherOrchard = MemberOrchard.Create("VO-INV-02", "Other Orchard", "Ben Tre", ownerId: _owner);
+        var otherOrchard = MemberOrchard.Create("Other Orchard", "Ben Tre", ownerId: _owner);
         _orchards.Orchards.Add(otherOrchard);
         var otherItem = WithVersion(Valid(InventoryItem.CreateConsumableMaterial(
             otherOrchard.Id,
@@ -554,12 +554,6 @@ public class StockAdjustmentCommandTests
         }
 
         public Task<MemberOrchard?> GetForUpdateAsync(Guid id, byte[] originalRowVersion, CancellationToken ct = default) =>
-            throw new NotImplementedException();
-
-        public Task<MemberOrchard?> GetByCodeAsync(string normalizedCode, CancellationToken ct = default) =>
-            throw new NotImplementedException();
-
-        public Task AddAsync(MemberOrchard orchard, CancellationToken ct = default) =>
             throw new NotImplementedException();
 
         public void SetOriginalRowVersion(MemberOrchard orchard, byte[] rowVersion) =>

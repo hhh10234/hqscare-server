@@ -127,11 +127,11 @@ public sealed class WorkerTaskOpsAndProjectionTests
         _projectionQueries = new FakeWorkerCompletionProjectionQueries();
         _coordinator = new FakeWorkerPortalCoordinator();
 
-        var orchard = MemberOrchard.Create("OA-57B", "Orchard Alpha", "Ben Tre", ownerId: _ownerAlphaId);
+        var orchard = MemberOrchard.Create("Orchard Alpha", "Ben Tre", ownerId: _ownerAlphaId);
         typeof(MemberOrchard).GetProperty(nameof(MemberOrchard.Id))!.SetValue(orchard, _orchardId);
         _orchardRepo.Orchards.Add(orchard);
 
-        _zoneAlpha = Zone.Create(_orchardId, "Z01", "Zone 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        _zoneAlpha = Zone.Create(_orchardId, "Zone 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
         _taskA = CreateTask(_orchardId, _zoneAlpha, CareTaskExecutionMethod.Worker);
         _taskA.ActivateInvitation("hash-1", "prot-1");
         FakeCareTaskRepository.SetRowVersion(_taskA, _initialRowVersion);

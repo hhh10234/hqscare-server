@@ -440,6 +440,47 @@ public sealed partial class OpenApiErrorMappingRegistry
             });
 
         ForAction<UnitsController>(
+            nameof(UnitsController.GetNameOptionsAsync),
+            expectedOperationId: "Units_GetNameOptions",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-query");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    CommonValidationCodes.PageNumberOutOfRange,
+                    CommonValidationCodes.PageSizeOutOfRange,
+                    CommonValidationCodes.SearchTermTooLong,
+                    UnitValidationCodes.StatusInvalidValue);
+            });
+
+        ForAction<UnitsController>(
+            nameof(UnitsController.CreateByNameAsync),
+            expectedOperationId: "Units_CreateByName",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-unique-constraint");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    UnitValidationCodes.NameRequired,
+                    UnitValidationCodes.NameTooLong,
+                    UnitValidationCodes.DescriptionTooLong);
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, UnitErrors.CodeAlreadyExistsCode,
+                    ErrorPayloadLocation.ErrorCode, "The internally assigned code conflicts with an existing unit.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, UnitErrors.NameAlreadyExistsCode,
+                    ErrorPayloadLocation.ErrorCode, "The requested name conflicts with an existing unit.");
+            });
+
+        ForAction<UnitsController>(
             nameof(UnitsController.UpdateAsync),
             expectedOperationId: "Units_Update",
             configure: mapping =>
@@ -511,6 +552,49 @@ public sealed partial class OpenApiErrorMappingRegistry
                     VarietyValidationCodes.StatusInvalidValue,
                     VarietyValidationCodes.FruitTypeIdRequired);
 
+            });
+
+        ForAction<VarietiesController>(
+            nameof(VarietiesController.GetNameOptionsAsync),
+            expectedOperationId: "Varieties_GetNameOptions",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-query");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    CommonValidationCodes.PageNumberOutOfRange,
+                    CommonValidationCodes.PageSizeOutOfRange,
+                    CommonValidationCodes.SearchTermTooLong,
+                    VarietyValidationCodes.StatusInvalidValue,
+                    VarietyValidationCodes.FruitTypeIdRequired);
+            });
+
+        ForAction<VarietiesController>(
+            nameof(VarietiesController.CreateByNameAsync),
+            expectedOperationId: "Varieties_CreateByName",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-unique-constraint");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    VarietyValidationCodes.FruitTypeIdRequired,
+                    VarietyValidationCodes.NameRequired,
+                    VarietyValidationCodes.NameTooLong,
+                    VarietyValidationCodes.DescriptionTooLong);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound, FruitTypeErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode, "The selected fruit type does not exist.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, VarietyErrors.NameAlreadyExistsCode,
+                    ErrorPayloadLocation.ErrorCode, "The request conflicts with an existing variety.");
             });
 
         ForAction<VarietiesController>(
@@ -631,6 +715,44 @@ public sealed partial class OpenApiErrorMappingRegistry
                     CommonValidationCodes.SearchTermTooLong,
                     FruitTypeValidationCodes.StatusInvalidValue);
 
+            });
+
+        ForAction<FruitTypesController>(
+            nameof(FruitTypesController.GetNameOptionsAsync),
+            expectedOperationId: "FruitTypes_GetNameOptions",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-query");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    CommonValidationCodes.PageNumberOutOfRange,
+                    CommonValidationCodes.PageSizeOutOfRange,
+                    CommonValidationCodes.SearchTermTooLong,
+                    FruitTypeValidationCodes.StatusInvalidValue);
+            });
+
+        ForAction<FruitTypesController>(
+            nameof(FruitTypesController.CreateByNameAsync),
+            expectedOperationId: "FruitTypes_CreateByName",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-unique-constraint");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    FruitTypeValidationCodes.NameRequired,
+                    FruitTypeValidationCodes.NameTooLong,
+                    FruitTypeValidationCodes.DescriptionTooLong);
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, FruitTypeErrors.NameAlreadyExistsCode,
+                    ErrorPayloadLocation.ErrorCode, "The request conflicts with an existing fruit type.");
             });
 
         ForAction<FruitTypesController>(
@@ -2387,6 +2509,29 @@ public sealed partial class OpenApiErrorMappingRegistry
                     "The member orchard was not found or does not belong to the authenticated owner.");
             });
 
+        ForAction<OrchardsController>(
+            nameof(OrchardsController.GetZoneNameOptionsAsync),
+            expectedOperationId: "Orchards_GetZoneNameOptions",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-query");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(
+                    StatusCodes.Status400BadRequest,
+                    ErrorPayloadLocation.ValidationErrorItem,
+                    ZoneValidationCodes.OrchardIdRequired,
+                    CommonValidationCodes.PageNumberOutOfRange,
+                    CommonValidationCodes.PageSizeOutOfRange,
+                    CommonValidationCodes.SearchTermTooLong);
+                mapping.AddOperationError(
+                    StatusCodes.Status404NotFound,
+                    MemberOrchardErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The member orchard was not found or does not belong to the authenticated owner.");
+            });
+
         // 14b. Orchards_GetAllZones
         ForAction<OrchardsController>(
             nameof(OrchardsController.GetAllZonesAsync),
@@ -3480,6 +3625,54 @@ public sealed partial class OpenApiErrorMappingRegistry
                     ZoneErrors.NotFoundCode,
                     ErrorPayloadLocation.ErrorCode,
                     "The zone was not found or does not belong to the orchard.");
+            });
+
+        ForAction<PlantingRowsController>(
+            nameof(PlantingRowsController.GetNameOptionsAsync),
+            expectedOperationId: "PlantingRows_GetNameOptions",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-query");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.AddOperationErrors(StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    PlantingRowValidationCodes.OrchardIdRequired, PlantingRowValidationCodes.ZoneIdRequired,
+                    CommonValidationCodes.PageNumberOutOfRange, CommonValidationCodes.PageSizeOutOfRange,
+                    CommonValidationCodes.SearchTermTooLong);
+                mapping.AddOperationError(StatusCodes.Status404NotFound, MemberOrchardErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode, "The member orchard was not found or does not belong to the authenticated owner.");
+                mapping.AddOperationError(StatusCodes.Status404NotFound, ZoneErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode, "The zone was not found or does not belong to the orchard.");
+            });
+
+        ForAction<PlantingRowsController>(
+            nameof(PlantingRowsController.CreateByNameAsync),
+            expectedOperationId: "PlantingRows_CreateByName",
+            configure: mapping =>
+            {
+                mapping.ApplyProfile("common-model-binding-body");
+                mapping.ApplyProfile("common-validation-behaviour");
+                mapping.ApplyProfile("common-auth-challenge");
+                mapping.ApplyProfile("common-authz-forbid");
+                mapping.ApplyProfile("common-uow-concurrency");
+                mapping.ApplyProfile("common-content-negotiation");
+                mapping.AddOperationErrors(StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
+                    PlantingRowValidationCodes.OrchardIdRequired, PlantingRowValidationCodes.ZoneIdRequired,
+                    PlantingRowValidationCodes.RowNameRequired, PlantingRowValidationCodes.RowNameTooLong,
+                    PlantingRowValidationCodes.RowLineGeometryRequired, PlantingRowValidationCodes.RowLineGeometryInvalidFormat);
+                mapping.AddOperationError(StatusCodes.Status400BadRequest, PlantingRowErrors.InvalidGeometry.Code,
+                    ErrorPayloadLocation.ErrorCode, "The planting row geometry is invalid or empty.");
+                mapping.AddOperationError(StatusCodes.Status400BadRequest, PlantingRowErrors.NotWithinZonePolygon.Code,
+                    ErrorPayloadLocation.ErrorCode, "The planting row is not within the zone polygon.");
+                mapping.AddOperationError(StatusCodes.Status404NotFound, MemberOrchardErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode, "The member orchard was not found or does not belong to the authenticated owner.");
+                mapping.AddOperationError(StatusCodes.Status404NotFound, ZoneErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode, "The zone was not found or does not belong to the orchard.");
+                mapping.AddOperationError(StatusCodes.Status409Conflict, PlantingRowErrors.RowCodeAlreadyExists.Code,
+                    ErrorPayloadLocation.ErrorCode, "An internally generated planting row code already exists in the zone.");
+                mapping.AddOperationError(StatusCodes.Status409Conflict, CommonErrors.ConcurrencyConflict.Code,
+                    ErrorPayloadLocation.ErrorCode, "A concurrency conflict occurred.");
             });
 
         // 23. PlantingRows_GetRow

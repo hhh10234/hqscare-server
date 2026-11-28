@@ -13,25 +13,20 @@ public sealed class Variety : BaseEntity
     private Variety(
         Guid id,
         Guid fruitTypeId,
-        string code,
         string name,
         string? description)
         : base(id)
     {
         FruitTypeId = fruitTypeId;
-        Code = NormalizeCode(code);
         Name = name.Trim();
         Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
         Status = MasterDataStatus.Active;
     }
 
-    public const int MaxCodeLength = 50;
     public const int MaxNameLength = 150;
     public const int MaxDescriptionLength = 500;
 
     public Guid FruitTypeId { get; private set; }
-
-    public string Code { get; private set; } = string.Empty;
 
     public string Name { get; private set; } = string.Empty;
 
@@ -43,22 +38,14 @@ public sealed class Variety : BaseEntity
 
     public FruitType? FruitType { get; private set; }
 
-    public static string NormalizeCode(string code) => code.Trim().ToUpperInvariant();
-
-    public static Variety Create(Guid fruitTypeId, string code, string name, string? description = null)
+    public static Variety Create(Guid fruitTypeId, string name, string? description = null)
     {
         if (fruitTypeId == Guid.Empty)
         {
             throw new ArgumentException("Fruit type identifier cannot be empty Guid.", nameof(fruitTypeId));
         }
 
-        ArgumentException.ThrowIfNullOrWhiteSpace(code);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
-
-        if (code.Trim().Length > MaxCodeLength)
-        {
-            throw new ArgumentException($"Variety code cannot exceed {MaxCodeLength} characters.", nameof(code));
-        }
 
         if (name.Trim().Length > MaxNameLength)
         {
@@ -70,7 +57,7 @@ public sealed class Variety : BaseEntity
             throw new ArgumentException($"Description cannot exceed {MaxDescriptionLength} characters.", nameof(description));
         }
 
-        return new Variety(Guid.NewGuid(), fruitTypeId, code, name, description);
+        return new Variety(Guid.NewGuid(), fruitTypeId, name, description);
     }
 
     public void Update(string name, string? description)

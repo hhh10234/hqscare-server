@@ -41,7 +41,7 @@ public class CreateOperationalExpenseCommandHandlerTests
         _clock = new FakeTimeProvider(FixedClockNow);
 
         _orchardRepository = new FakeMemberOrchardRepository();
-        _orchard = MemberOrchard.Create("VO-EXP-01", "Main Orchard", "Ben Tre", ownerId: _owner);
+        _orchard = MemberOrchard.Create("Main Orchard", "Ben Tre", ownerId: _owner);
         _orchardRepository.Orchards.Add(_orchard);
 
         _expenseRepository = new FakeOperationalExpenseRepository();
@@ -202,7 +202,7 @@ public class CreateOperationalExpenseCommandHandlerTests
     public async Task Handle_OrchardOfAnotherOwner_ReturnsMemberOrchardNotFound()
     {
         var otherOwner = Guid.NewGuid();
-        var otherOrchard = MemberOrchard.Create("VO-EXP-02", "Other Orchard", "Vinh Long", ownerId: otherOwner);
+        var otherOrchard = MemberOrchard.Create("Other Orchard", "Vinh Long", ownerId: otherOwner);
         _orchardRepository.Orchards.Add(otherOrchard);
         var command = new CreateOperationalExpenseCommand(otherOrchard.Id, Today, 1500000.50m, ExpenseCategory.Transport, "Truck rental", null, null, null);
 
@@ -221,7 +221,7 @@ public class CreateOperationalExpenseCommandHandlerTests
     public async Task Handle_OrchardCheckedBeforeLinks()
     {
         var otherOwner = Guid.NewGuid();
-        var otherOrchard = MemberOrchard.Create("VO-EXP-02", "Other Orchard", "Vinh Long", ownerId: otherOwner);
+        var otherOrchard = MemberOrchard.Create("Other Orchard", "Vinh Long", ownerId: otherOwner);
         _orchardRepository.Orchards.Add(otherOrchard);
         var missingZoneId = Guid.NewGuid();
         var command = new CreateOperationalExpenseCommand(otherOrchard.Id, Today, 1500000.50m, ExpenseCategory.Transport, "Truck rental", null, missingZoneId, null);
@@ -257,9 +257,9 @@ public class CreateOperationalExpenseCommandHandlerTests
     [Test]
     public async Task Handle_CareTaskOfAnotherOrchard_ReturnsCareTaskNotFound()
     {
-        var otherOrchard = MemberOrchard.Create("VO-EXP-02", "Other Orchard", "Vinh Long", ownerId: Guid.NewGuid());
+        var otherOrchard = MemberOrchard.Create("Other Orchard", "Vinh Long", ownerId: Guid.NewGuid());
         _orchardRepository.Orchards.Add(otherOrchard);
-        var otherZone = CreateZone(otherOrchard.Id, "ZO01", "Other Zone");
+        var otherZone = CreateZone(otherOrchard.Id, "Other Zone");
         var otherSeason = CreateSeason(otherOrchard.Id, otherZone);
         var otherTask = CreateTask(otherOrchard.Id, otherZone, otherSeason);
         _taskRepository.Tasks.Add(otherTask);
@@ -321,7 +321,7 @@ public class CreateOperationalExpenseCommandHandlerTests
     public async Task Handle_ZoneOfAnotherOrchard_ReturnsZoneNotFound()
     {
         var otherOrchardId = Guid.NewGuid();
-        var foreignZone = CreateZone(otherOrchardId, "ZF01", "Foreign Zone");
+        var foreignZone = CreateZone(otherOrchardId, "Foreign Zone");
         _zoneRepository.Zones.Add(foreignZone);
         var command = CreateValidCommand(zoneId: foreignZone.Id);
 
@@ -357,7 +357,7 @@ public class CreateOperationalExpenseCommandHandlerTests
     public async Task Handle_CropSeasonOfAnotherOrchard_ReturnsCropSeasonNotFound()
     {
         var otherOrchardId = Guid.NewGuid();
-        var foreignZone = CreateZone(otherOrchardId, "ZF02", "Foreign Zone 2");
+        var foreignZone = CreateZone(otherOrchardId, "Foreign Zone 2");
         _zoneRepository.Zones.Add(foreignZone);
         var foreignSeason = CreateSeason(otherOrchardId, foreignZone);
         _cropSeasonRepository.Seasons.Add(foreignSeason);
@@ -436,10 +436,10 @@ public class CreateOperationalExpenseCommandHandlerTests
         ]);
     }
 
-    private static Zone CreateZone(Guid orchardId, string code = "Z01", string name = "Khu 1")
+    private static Zone CreateZone(Guid orchardId, string name = "Khu 1")
     {
         var polygon = CreatePolygon(106.0, 10.0, 106.1, 10.1);
-        return Zone.Create(orchardId, code, name, polygon);
+        return Zone.Create(orchardId, name, polygon);
     }
 
     private static (VarietyLifecycle baseline, LifecycleStage lStage, SeasonalStage sStage) CreateTestBaseline(Guid orchardId, Guid varietyId)

@@ -13,7 +13,11 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
 
     public DbSet<FruitType> FruitTypes => Set<FruitType>();
 
+    internal HashSet<Guid> FruitTypeInsertsWithoutCodeDisclosure { get; } = [];
+
     public DbSet<Variety> Varieties => Set<Variety>();
+
+    internal HashSet<Guid> VarietyInsertsWithoutCodeDisclosure { get; } = [];
 
     public DbSet<Unit> Units => Set<Unit>();
 

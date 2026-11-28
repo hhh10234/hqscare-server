@@ -2604,9 +2604,10 @@ public sealed class CropSeasonsControllerTests
         var suffix = Guid.NewGuid().ToString("N")[..8];
         var today = TimeProvider.System.GetVietnamToday();
 
-        var fruitType = FruitType.Create($"FT{suffix}", $"Fruit2 {suffix}");
-        var variety = Variety.Create(fruitType.Id, $"VR{suffix}", $"Buoi Da Xanh {suffix}");
-        var row = PlantingRow.Create(zoneId, $"ROW-V2-{suffix}", "Row V2",
+        var fruitType = FruitType.Create($"Fruit2 {suffix}");
+        var variety = Variety.Create(fruitType.Id, $"Buoi Da Xanh {suffix}");
+        var rowLegacyCode = ($"ROW-V2-{suffix}").Trim().ToUpperInvariant();
+        var row = PlantingRow.Create(zoneId, "Row V2",
             new GeometryFactory(new PrecisionModel(), 4326).CreateLineString([new Coordinate(106.13, 10.13), new Coordinate(106.27, 10.27)]));
         var position = PlantPosition.Create(row.Id, 1, new GeometryFactory(new PrecisionModel(), 4326).CreatePoint(new Coordinate(106.16, 10.16)));
         var plant = Plant.Create(position.Id, variety.Id, today.AddDays(-30), today).Value;
@@ -2616,8 +2617,11 @@ public sealed class CropSeasonsControllerTests
         var seasonalStage = stage.AddSeasonalStage(1, "Mùa thuận V2").Value;
 
         db.FruitTypes.Add(fruitType);
+        db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT{suffix}");
         db.Varieties.Add(variety);
+        db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR{suffix}");
         db.PlantingRows.Add(row);
+        db.Entry(row).Property<string>("RowCode").CurrentValue = rowLegacyCode;
         db.PlantPositions.Add(position);
         db.Plants.Add(plant);
         db.VarietyLifecycles.Add(lifecycle);
@@ -2634,7 +2638,8 @@ public sealed class CropSeasonsControllerTests
         var today = TimeProvider.System.GetVietnamToday();
         var gf = new GeometryFactory(new PrecisionModel(), 4326);
 
-        var zone = Zone.Create(orchardId, $"ZN-02-{suffix}", "Zone 2",
+        var zoneLegacyCode = ($"ZN-02-{suffix}").Trim().ToUpperInvariant();
+        var zone = Zone.Create(orchardId, "Zone 2",
             gf.CreatePolygon([
                 new Coordinate(106.31, 10.31),
                 new Coordinate(106.45, 10.31),
@@ -2642,13 +2647,16 @@ public sealed class CropSeasonsControllerTests
                 new Coordinate(106.31, 10.45),
                 new Coordinate(106.31, 10.31)
             ]));
-        var row = PlantingRow.Create(zone.Id, $"ROW-Z2-{suffix}", "Row Z2",
+        var rowLegacyCode = ($"ROW-Z2-{suffix}").Trim().ToUpperInvariant();
+        var row = PlantingRow.Create(zone.Id, "Row Z2",
             gf.CreateLineString([new Coordinate(106.32, 10.32), new Coordinate(106.42, 10.42)]));
         var position = PlantPosition.Create(row.Id, 1, gf.CreatePoint(new Coordinate(106.35, 10.35)));
         var plant = Plant.Create(position.Id, varietyId, today.AddDays(-30), today).Value;
 
         db.Zones.Add(zone);
+        db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
         db.PlantingRows.Add(row);
+        db.Entry(row).Property<string>("RowCode").CurrentValue = rowLegacyCode;
         db.PlantPositions.Add(position);
         db.Plants.Add(plant);
         await db.SaveChangesAsync();
@@ -2668,9 +2676,10 @@ public sealed class CropSeasonsControllerTests
         var today = TimeProvider.System.GetVietnamToday();
         var gf = new GeometryFactory(new PrecisionModel(), 4326);
 
-        var fruitType = FruitType.Create($"FT{suffix}", $"Fruit {suffix}");
-        var variety = Variety.Create(fruitType.Id, $"VR{suffix}", $"{namePrefix} {suffix}");
-        var row = PlantingRow.Create(zoneId, $"ROW-{suffix}", $"Row {suffix}",
+        var fruitType = FruitType.Create($"Fruit {suffix}");
+        var variety = Variety.Create(fruitType.Id, $"{namePrefix} {suffix}");
+        var rowLegacyCode = ($"ROW-{suffix}").Trim().ToUpperInvariant();
+        var row = PlantingRow.Create(zoneId, $"Row {suffix}",
             gf.CreateLineString([new Coordinate(106.13, 10.13), new Coordinate(106.27, 10.27)]));
         var position = PlantPosition.Create(row.Id, 1, gf.CreatePoint(new Coordinate(106.16, 10.16)));
         var plant = Plant.Create(position.Id, variety.Id, today.AddDays(-30), today).Value;
@@ -2682,8 +2691,11 @@ public sealed class CropSeasonsControllerTests
         configureStage?.Invoke(seasonalStage);
 
         db.FruitTypes.Add(fruitType);
+        db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT{suffix}");
         db.Varieties.Add(variety);
+        db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR{suffix}");
         db.PlantingRows.Add(row);
+        db.Entry(row).Property<string>("RowCode").CurrentValue = rowLegacyCode;
         db.PlantPositions.Add(position);
         db.Plants.Add(plant);
         db.VarietyLifecycles.Add(lifecycle);

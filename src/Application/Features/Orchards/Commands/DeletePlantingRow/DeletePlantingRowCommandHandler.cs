@@ -15,6 +15,7 @@ internal sealed class DeletePlantingRowCommandHandler(
     IMemberOrchardRepository memberOrchardRepository,
     IZoneRepository zoneRepository,
     IPlantingRowRepository plantingRowRepository,
+    IPlantingRowLegacyCodes legacyCodes,
     IChangeHistoryRepository changeHistoryRepository,
     ICurrentUser currentUser,
     TimeProvider timeProvider)
@@ -63,7 +64,7 @@ internal sealed class DeletePlantingRowCommandHandler(
 
         var oldValues = JsonSerializer.Serialize(new
         {
-            row.RowCode,
+            RowCode = legacyCodes.GetTrackedCode(row),
             row.RowName,
             RowLineGeometry = GeoJsonLineStringParser.FromLineString(row.RowLineGeometry)
         });

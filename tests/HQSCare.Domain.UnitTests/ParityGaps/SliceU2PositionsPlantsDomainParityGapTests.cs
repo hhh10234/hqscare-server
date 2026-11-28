@@ -64,7 +64,7 @@ public sealed class SliceU2PositionsPlantsDomainParityGapTests
 
         var rowId = Guid.NewGuid();
         var rowLine = _geometryFactory.CreateLineString([new Coordinate(105.72, 10.02), new Coordinate(105.75, 10.05)]);
-        var row = PlantingRow.Create(Guid.NewGuid(), "ROW-01", "Row 1", rowLine);
+        var row = PlantingRow.Create(Guid.NewGuid(), "Row 1", rowLine);
         var point = _geometryFactory.CreatePoint(new Coordinate(105.72, 10.02));
         var position = PlantPosition.Create(rowId, 1, point);
 

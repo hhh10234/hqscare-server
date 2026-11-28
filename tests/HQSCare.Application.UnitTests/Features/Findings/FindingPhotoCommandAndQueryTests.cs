@@ -62,14 +62,14 @@ public sealed class UploadFindingPhotoCommandHandlerTests
         _imageValidator = new StubImageValidator();
         _fileStorage = new StubFileStorage();
 
-        _orchard = MemberOrchard.Create("VO-01", "Orchard Main", "Ben Tre", ownerId: _ownerId);
+        _orchard = MemberOrchard.Create("Orchard Main", "Ben Tre", ownerId: _ownerId);
         _orchardRepo.Orchards.Add(_orchard);
 
-        _foreignOrchard = MemberOrchard.Create("VO-02", "Orchard Foreign", "Tien Giang", ownerId: Guid.NewGuid());
+        _foreignOrchard = MemberOrchard.Create("Orchard Foreign", "Tien Giang", ownerId: Guid.NewGuid());
         _orchardRepo.Orchards.Add(_foreignOrchard);
 
-        _zone = Zone.Create(_orchard.Id, "Z01", "Zone A", CreatePolygon(106.0, 10.0, 106.1, 10.1));
-        _foreignZone = Zone.Create(_foreignOrchard.Id, "Z02", "Zone B", CreatePolygon(106.2, 10.2, 106.3, 10.3));
+        _zone = Zone.Create(_orchard.Id, "Zone A", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        _foreignZone = Zone.Create(_foreignOrchard.Id, "Zone B", CreatePolygon(106.2, 10.2, 106.3, 10.3));
 
         _finding = Finding.Create(
             _orchard.Id,
@@ -931,14 +931,14 @@ public sealed class GetFindingPhotoQueryHandlerTests
         _attachmentRepo = new InMemoryAttachmentRepository();
         _fileStorage = new StubReadFileStorage();
 
-        _orchard = MemberOrchard.Create("VO-01", "Orchard Main", "Ben Tre", ownerId: _ownerId);
+        _orchard = MemberOrchard.Create("Orchard Main", "Ben Tre", ownerId: _ownerId);
         _orchardRepo.Orchards.Add(_orchard);
 
-        _foreignOrchard = MemberOrchard.Create("VO-02", "Orchard Foreign", "Tien Giang", ownerId: Guid.NewGuid());
+        _foreignOrchard = MemberOrchard.Create("Orchard Foreign", "Tien Giang", ownerId: Guid.NewGuid());
         _orchardRepo.Orchards.Add(_foreignOrchard);
 
-        _zone = Zone.Create(_orchard.Id, "Z01", "Zone A", CreatePolygon(106.0, 10.0, 106.1, 10.1));
-        _foreignZone = Zone.Create(_foreignOrchard.Id, "Z02", "Zone B", CreatePolygon(106.2, 10.2, 106.3, 10.3));
+        _zone = Zone.Create(_orchard.Id, "Zone A", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        _foreignZone = Zone.Create(_foreignOrchard.Id, "Zone B", CreatePolygon(106.2, 10.2, 106.3, 10.3));
 
         _finding = Finding.Create(
             _orchard.Id,

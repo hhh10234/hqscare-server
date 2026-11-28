@@ -200,7 +200,7 @@ public class Phase5CareTaskPersistenceIntegrationTests
             Assert.That(loadedZone, Is.Not.Null);
             Assert.Multiple(() =>
             {
-                Assert.That(loadedZone!.ZoneCode, Is.EqualTo("Z-01"));
+                Assert.That(db.Entry(loadedZone!).Property<string>("ZoneCode").CurrentValue, Is.EqualTo("Z-01"));
                 Assert.That(loadedZone.ZonePolygon.SRID, Is.EqualTo(4326));
                 Assert.That(loadedZone.ZonePolygon.IsValid, Is.True);
                 Assert.That(loadedZone.MemberOrchardId, Is.EqualTo(orchardId));
@@ -211,7 +211,7 @@ public class Phase5CareTaskPersistenceIntegrationTests
             Assert.That(loadedRow, Is.Not.Null);
             Assert.Multiple(() =>
             {
-                Assert.That(loadedRow!.RowCode, Is.EqualTo("R-01"));
+                Assert.That(db.Entry(loadedRow!).Property<string>("RowCode").CurrentValue, Is.EqualTo("R-01"));
                 Assert.That(loadedRow.ZoneId, Is.EqualTo(zoneId));
                 Assert.That(loadedRow.RowLineGeometry.SRID, Is.EqualTo(4326));
                 Assert.That(loadedRow.RowLineGeometry.IsValid, Is.True);
@@ -669,18 +669,24 @@ public class Phase5CareTaskPersistenceIntegrationTests
             ownerUserId = owner.Id;
 
             // 2. MemberOrchard & Zone
-            var orchard = MemberOrchard.Create($"VO-{Guid.NewGuid():N}"[..10], "Vườn Test RoundTrip", "Bến Tre", 5000m);
+            var orchardLegacyCode = $"VO-{Guid.NewGuid():N}"[..10].Trim().ToUpperInvariant();
+            var orchard = MemberOrchard.Create("Vườn Test RoundTrip", "Bến Tre", 5000m);
             await db.MemberOrchards.AddAsync(orchard);
+            db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
 
-            var zone = Zone.Create(orchard.Id, "Z01", "Khu 1", CreatePolygon(106, 10, 106.1, 10.1));
+            var zoneLegacyCode = "Z01";
+            var zone = Zone.Create(orchard.Id, "Khu 1", CreatePolygon(106, 10, 106.1, 10.1));
             await db.Zones.AddAsync(zone);
+            db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
 
             // 3. VarietyLifecycle, CropSeason, CropSeasonStage
-            var fruitType = FruitType.Create($"FT-{Guid.NewGuid():N}"[..10], $"Fruit {Guid.NewGuid():N}");
+            var fruitType = FruitType.Create($"Fruit {Guid.NewGuid():N}");
             await db.FruitTypes.AddAsync(fruitType);
+            db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT-{Guid.NewGuid():N}"[..10]);
 
-            var variety = Variety.Create(fruitType.Id, $"VR-{Guid.NewGuid():N}"[..10], "Bưởi DX Bến Tre");
+            var variety = Variety.Create(fruitType.Id, "Bưởi DX Bến Tre");
             await db.Varieties.AddAsync(variety);
+            db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR-{Guid.NewGuid():N}"[..10]);
 
             var lifecycle = VarietyLifecycle.Create(orchard.Id, variety.Id, _today, 1).Value;
             var lStage = lifecycle.AddLifecycleStage(10, "Kinh doanh").Value;
@@ -1104,8 +1110,10 @@ public class Phase5CareTaskPersistenceIntegrationTests
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-        var orchard = MemberOrchard.Create($"VO-{Guid.NewGuid():N}"[..10], "Vườn Worker Test", "Tiền Giang", 5000m);
+        var orchardLegacyCode = $"VO-{Guid.NewGuid():N}"[..10].Trim().ToUpperInvariant();
+        var orchard = MemberOrchard.Create("Vườn Worker Test", "Tiền Giang", 5000m);
         await db.MemberOrchards.AddAsync(orchard);
+        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
         await db.SaveChangesAsync();
 
         var worker1 = Worker.Create(orchard.Id, "Nguyễn Văn X", "0909999999", _now).Value;

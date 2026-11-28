@@ -46,12 +46,12 @@ public sealed class GetCareScheduleQueryHandlerTests
         _ownerAlphaId = Guid.NewGuid();
         _ownerBetaId = Guid.NewGuid();
 
-        _orchardAlpha = MemberOrchard.Create("ORC-ALPHA", "Orchard Alpha", "Ben Tre", ownerId: _ownerAlphaId);
-        _foreignOrchard = MemberOrchard.Create("ORC-BETA", "Orchard Beta", "Tien Giang", ownerId: _ownerBetaId);
+        _orchardAlpha = MemberOrchard.Create("Orchard Alpha", "Ben Tre", ownerId: _ownerAlphaId);
+        _foreignOrchard = MemberOrchard.Create("Orchard Beta", "Tien Giang", ownerId: _ownerBetaId);
 
-        _zoneZ1 = Zone.Create(_orchardAlpha.Id, "Z1", "North Zone", CreateSquare(106.1, 10.1, 106.2, 10.2));
-        _zoneZ2 = Zone.Create(_orchardAlpha.Id, "Z2", "South Zone", CreateSquare(106.3, 10.3, 106.4, 10.4));
-        var foreignZone = Zone.Create(_foreignOrchard.Id, "Z-FOREIGN", "Foreign Zone", CreateSquare(106.5, 10.5, 106.6, 10.6));
+        _zoneZ1 = Zone.Create(_orchardAlpha.Id, "North Zone", CreateSquare(106.1, 10.1, 106.2, 10.2));
+        _zoneZ2 = Zone.Create(_orchardAlpha.Id, "South Zone", CreateSquare(106.3, 10.3, 106.4, 10.4));
+        var foreignZone = Zone.Create(_foreignOrchard.Id, "Foreign Zone", CreateSquare(106.5, 10.5, 106.6, 10.6));
 
         var varietyId = Guid.NewGuid();
         var lifecycleAlpha = VarietyLifecycle.Create(_orchardAlpha.Id, varietyId, new DateOnly(2026, 10, 1), 1).Value;

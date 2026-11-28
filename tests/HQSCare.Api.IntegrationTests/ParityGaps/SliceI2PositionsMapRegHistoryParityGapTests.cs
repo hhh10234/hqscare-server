@@ -8,6 +8,7 @@ using System.Text.Json;
 using HQSCare.Api.Controllers;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.OrchardMap.DTOs;
 using HQSCare.Application.Features.Orchards.DTOs;
 using HQSCare.Application.Features.Plants;
@@ -155,8 +156,8 @@ public sealed class SliceI2PositionsMapRegHistoryParityGapTests
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
         var suffix = Guid.NewGuid().ToString("N")[..8];
+        var orchardLegacyCode = $"VO_{suffix}".Trim().ToUpperInvariant();
         var orchard = MemberOrchard.Create(
-            $"VO_{suffix}",
             $"Orchard {suffix}",
             "Ben Tre",
             approximateArea: 5000m,
@@ -170,12 +171,17 @@ public sealed class SliceI2PositionsMapRegHistoryParityGapTests
         }
 
         db.MemberOrchards.Add(orchard);
+        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
 
-        var zone = Zone.Create(orchard.Id, $"ZN_{suffix}", $"Zone {suffix}", CreatePolygon(105.71, 10.01, 105.75, 10.05));
+        var zoneLegacyCode = ($"ZN_{suffix}").Trim().ToUpperInvariant();
+        var zone = Zone.Create(orchard.Id, $"Zone {suffix}", CreatePolygon(105.71, 10.01, 105.75, 10.05));
         db.Zones.Add(zone);
+        db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
 
-        var row = PlantingRow.Create(zone.Id, $"ROW_{suffix}", $"Row {suffix}", CreateLineString(105.72, 10.02, 105.74, 10.04));
+        var rowLegacyCode = ($"ROW_{suffix}").Trim().ToUpperInvariant();
+        var row = PlantingRow.Create(zone.Id, $"Row {suffix}", CreateLineString(105.72, 10.02, 105.74, 10.04));
         db.PlantingRows.Add(row);
+        db.Entry(row).Property<string>("RowCode").CurrentValue = rowLegacyCode;
 
         await db.SaveChangesAsync();
 
@@ -341,15 +347,15 @@ public sealed class SliceI2PositionsMapRegHistoryParityGapTests
     {
         var orchards = await db.MemberOrchards.AsNoTracking()
             .OrderBy(x => x.Id)
-            .Select(x => new { x.Id, x.OrchardCode, x.OrchardName, x.Status, x.OwnerId, RowVersion = Convert.ToHexString(x.RowVersion) })
+            .Select(x => new { x.Id, OrchardCode = EF.Property<string>(x, "OrchardCode"), x.OrchardName, x.Status, x.OwnerId, RowVersion = Convert.ToHexString(x.RowVersion) })
             .ToListAsync();
         var zones = await db.Zones.AsNoTracking()
             .OrderBy(x => x.Id)
-            .Select(x => new { x.Id, x.MemberOrchardId, x.ZoneCode, x.ZoneName, RowVersion = Convert.ToHexString(x.RowVersion) })
+            .Select(x => new { x.Id, x.MemberOrchardId, ZoneCode = EF.Property<string>(x, "ZoneCode"), x.ZoneName, RowVersion = Convert.ToHexString(x.RowVersion) })
             .ToListAsync();
         var rows = await db.PlantingRows.AsNoTracking()
             .OrderBy(x => x.Id)
-            .Select(x => new { x.Id, x.ZoneId, x.RowCode, x.RowName, RowVersion = Convert.ToHexString(x.RowVersion) })
+            .Select(x => new { x.Id, x.ZoneId, RowCode = EF.Property<string>(x, "RowCode"), x.RowName, RowVersion = Convert.ToHexString(x.RowVersion) })
             .ToListAsync();
         var positions = await db.PlantPositions.AsNoTracking()
             .OrderBy(x => x.Id)
@@ -1172,12 +1178,14 @@ public sealed class SliceI2PositionsMapRegHistoryParityGapTests
             var dbZoneB = await db.Zones.SingleAsync(z => z.Id == zoneB.Id);
             dbZoneB.UpdatePolygon(_geometryFactory.CreatePolygon(coords));
 
-            var fruit = FruitType.Create($"FT_{Guid.NewGuid():N}"[..10], $"Fruit {Guid.NewGuid():N}");
-            var variety = Variety.Create(fruit.Id, $"VR_{Guid.NewGuid():N}"[..10], "Cam Sanh");
+            var fruit = FruitType.Create($"Fruit {Guid.NewGuid():N}");
+            var variety = Variety.Create(fruit.Id, "Cam Sanh");
             var today = PlantSpatialSeeder.VietnamToday();
             var plantB = Plant.Create(posB.Id, variety.Id, today.AddDays(-5), today).Value;
             db.FruitTypes.Add(fruit);
+            db.Entry(fruit).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT_{Guid.NewGuid():N}"[..10]);
             db.Varieties.Add(variety);
+            db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR_{Guid.NewGuid():N}"[..10]);
             db.Plants.Add(plantB);
             await db.SaveChangesAsync();
         }
@@ -1531,12 +1539,14 @@ public sealed class SliceI2PositionsMapRegHistoryParityGapTests
             Assert.That(dupSql.Message, Does.Contain("IX_PlantPositions_PlantingRowId_PositionCode"));
             db.Entry(dup).State = EntityState.Detached;
 
-            var fruit = FruitType.Create($"FT_{Guid.NewGuid():N}"[..10], $"Fruit {Guid.NewGuid():N}");
-            var variety = Variety.Create(fruit.Id, $"VR_{Guid.NewGuid():N}"[..10], "Cam Sanh");
+            var fruit = FruitType.Create($"Fruit {Guid.NewGuid():N}");
+            var variety = Variety.Create(fruit.Id, "Cam Sanh");
             var today = PlantSpatialSeeder.VietnamToday();
             var plant = Plant.Create(pos1.Id, variety.Id, today.AddDays(-5), today).Value;
             db.FruitTypes.Add(fruit);
+            db.Entry(fruit).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT_{Guid.NewGuid():N}"[..10]);
             db.Varieties.Add(variety);
+            db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR_{Guid.NewGuid():N}"[..10]);
             db.Plants.Add(plant);
             await db.SaveChangesAsync();
 
@@ -1778,16 +1788,18 @@ public sealed class SliceI2PositionsMapRegHistoryParityGapTests
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             db.Database.SetCommandTimeout(180);
 
-            var orchard = MemberOrchard.Create($"ORC_{Guid.NewGuid():N}"[..10], "Cap Zones Orchard", "Address", ownerId: ownerZones.UserId);
+            var orchardLegacyCode = $"ORC_{Guid.NewGuid():N}"[..10].Trim().ToUpperInvariant();
+            var orchard = MemberOrchard.Create("Cap Zones Orchard", "Address", ownerId: ownerZones.UserId);
             orchard.UpdateBoundary(CreatePolygon(106.0, 10.0, 107.0, 11.0));
             db.MemberOrchards.Add(orchard);
+            db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
             await db.SaveChangesAsync();
 
             for (var i = 0; i < 501; i++)
             {
                 var x = 106.0 + ((i % 30) * 0.002);
                 var y = 10.0 + ((i / 30) * 0.002);
-                db.Zones.Add(Zone.Create(orchard.Id, $"ZN-{i:D3}", $"Zone {i}", CreatePolygon(x, y, x + 0.001, y + 0.001)));
+                db.Zones.Add(Zone.Create(orchard.Id, $"Zone {i}", CreatePolygon(x, y, x + 0.001, y + 0.001))).Property<string>("ZoneCode").CurrentValue = ($"ZN-{i:D3}").Trim().ToUpperInvariant();
                 if ((i + 1) % 50 == 0 || i == 500)
                 {
                     await db.SaveChangesAsync();
@@ -1820,17 +1832,21 @@ public sealed class SliceI2PositionsMapRegHistoryParityGapTests
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             db.Database.SetCommandTimeout(180);
 
-            var orchard = MemberOrchard.Create($"ORC_{Guid.NewGuid():N}"[..10], "Cap Rows Orchard", "Address", ownerId: ownerRows.UserId);
+            var orchardLegacyCode = $"ORC_{Guid.NewGuid():N}"[..10].Trim().ToUpperInvariant();
+            var orchard = MemberOrchard.Create("Cap Rows Orchard", "Address", ownerId: ownerRows.UserId);
             orchard.UpdateBoundary(CreatePolygon(106.0, 10.0, 107.0, 11.0));
             db.MemberOrchards.Add(orchard);
-            var zone = Zone.Create(orchard.Id, "ZN-001", "Zone 1", CreatePolygon(106.05, 10.05, 106.95, 10.95));
+            db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
+            var zoneLegacyCode = "ZN-001";
+            var zone = Zone.Create(orchard.Id, "Zone 1", CreatePolygon(106.05, 10.05, 106.95, 10.95));
             db.Zones.Add(zone);
+            db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
             await db.SaveChangesAsync();
 
             for (var i = 0; i < 2001; i++)
             {
                 var y = 10.1 + (i * 0.0002);
-                db.PlantingRows.Add(PlantingRow.Create(zone.Id, $"ROW-{i:D4}", $"Row {i}", CreateLineString(106.1, y, 106.9, y)));
+                db.PlantingRows.Add(PlantingRow.Create(zone.Id, $"Row {i}", CreateLineString(106.1, y, 106.9, y))).Property<string>("RowCode").CurrentValue = ($"ROW-{i:D4}").Trim().ToUpperInvariant();
                 if ((i + 1) % 250 == 0 || i == 2000)
                 {
                     await db.SaveChangesAsync();
@@ -1863,13 +1879,19 @@ public sealed class SliceI2PositionsMapRegHistoryParityGapTests
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             db.Database.SetCommandTimeout(180);
 
-            var orchard = MemberOrchard.Create($"ORC_{Guid.NewGuid():N}"[..10], "Cap Pos Orchard", "Address", ownerId: ownerPositions.UserId);
+            var orchardLegacyCode = $"ORC_{Guid.NewGuid():N}"[..10].Trim().ToUpperInvariant();
+            var orchard = MemberOrchard.Create("Cap Pos Orchard", "Address", ownerId: ownerPositions.UserId);
             orchard.UpdateBoundary(CreatePolygon(106.0, 10.0, 107.0, 11.0));
             db.MemberOrchards.Add(orchard);
-            var zone = Zone.Create(orchard.Id, "ZN-001", "Zone 1", CreatePolygon(106.05, 10.05, 106.95, 10.95));
+            db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
+            var zoneLegacyCode = "ZN-001";
+            var zone = Zone.Create(orchard.Id, "Zone 1", CreatePolygon(106.05, 10.05, 106.95, 10.95));
             db.Zones.Add(zone);
-            var row = PlantingRow.Create(zone.Id, "ROW-0001", "Row 1", CreateLineString(106.1, 10.1, 106.9, 10.1));
+            db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
+            var rowLegacyCode = "ROW-0001";
+            var row = PlantingRow.Create(zone.Id, "Row 1", CreateLineString(106.1, 10.1, 106.9, 10.1));
             db.PlantingRows.Add(row);
+            db.Entry(row).Property<string>("RowCode").CurrentValue = rowLegacyCode;
             await db.SaveChangesAsync();
 
             for (var i = 1; i <= 5001; i++)
@@ -1911,20 +1933,22 @@ public sealed class SliceI2PositionsMapRegHistoryParityGapTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var orchard = MemberOrchard.Create($"IND_{Guid.NewGuid():N}"[..10], "Zone Indicator Orchard", "Ben Tre", ownerId: owner.UserId);
+            var orchardLegacyCode = $"IND_{Guid.NewGuid():N}"[..10].Trim().ToUpperInvariant();
+            var orchard = MemberOrchard.Create("Zone Indicator Orchard", "Ben Tre", ownerId: owner.UserId);
             orchard.UpdateBoundary(CreatePolygon(106.0, 10.0, 107.0, 11.0));
             db.MemberOrchards.Add(orchard);
+            db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
 
             var zones = new List<Zone>(6);
             for (var i = 0; i < 6; i++)
             {
                 var x = 106.1 + (i * 0.05);
-                var zone = Zone.Create(orchard.Id, $"ZN-{i + 1:D2}", $"Zone {i + 1}", CreatePolygon(x, 10.1, x + 0.04, 10.2));
+                var zoneLegacyCode = ($"ZN-{i + 1:D2}").Trim().ToUpperInvariant();
+                var zone = Zone.Create(orchard.Id, $"Zone {i + 1}", CreatePolygon(x, 10.1, x + 0.04, 10.2));
                 zones.Add(zone);
+                db.Zones.Add(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
                 zoneIds.Add(zone.Id);
             }
-
-            await db.Zones.AddRangeAsync(zones);
 
             var finding = Finding.Create(orchard.Id, todayBefore, InspectionScope.Zone, "Leaf blight.",
                 affectedZoneId: zones[0].Id, affectedZone: zones[0]).Value;
@@ -1990,19 +2014,29 @@ public sealed class SliceI2PositionsMapRegHistoryParityGapTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var orchard = MemberOrchard.Create($"BBOX_{Guid.NewGuid():N}"[..10], "BBox Orchard", "Address", ownerId: owner.UserId);
+            var orchardLegacyCode = $"BBOX_{Guid.NewGuid():N}"[..10].Trim().ToUpperInvariant();
+            var orchard = MemberOrchard.Create("BBox Orchard", "Address", ownerId: owner.UserId);
             orchard.UpdateBoundary(CreatePolygon(105.9, 9.9, 106.6, 10.6));
             db.MemberOrchards.Add(orchard);
+            db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
 
             // Corner & left-edge touching zone at (106.1, 10.1)
-            var zone = Zone.Create(orchard.Id, "ZN-EDGE", "Edge Zone", CreatePolygon(106.0, 10.0, 106.1, 10.1));
-            var outerZone = Zone.Create(orchard.Id, "ZN-OUT", "Outer Zone", CreatePolygon(106.42, 10.42, 106.5, 10.5));
+            var zoneLegacyCode = "ZN-EDGE";
+            var zone = Zone.Create(orchard.Id, "Edge Zone", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+            var outerZoneLegacyCode = "ZN-OUT";
+            var outerZone = Zone.Create(orchard.Id, "Outer Zone", CreatePolygon(106.42, 10.42, 106.5, 10.5));
             await db.Zones.AddRangeAsync(zone, outerZone);
+            db.Entry(outerZone).Property<string>("ZoneCode").CurrentValue = outerZoneLegacyCode;
+            db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
 
             // Row intersecting box edge at x=106.1
-            var row = PlantingRow.Create(zone.Id, "ROW-EDGE", "Edge Row", CreateLineString(106.05, 10.10, 106.15, 10.10));
-            var outerRow = PlantingRow.Create(outerZone.Id, "ROW-OUT", "Outer Row", CreateLineString(106.43, 10.43, 106.49, 10.49));
+            var rowLegacyCode = "ROW-EDGE";
+            var row = PlantingRow.Create(zone.Id, "Edge Row", CreateLineString(106.05, 10.10, 106.15, 10.10));
+            var outerRowLegacyCode = "ROW-OUT";
+            var outerRow = PlantingRow.Create(outerZone.Id, "Outer Row", CreateLineString(106.43, 10.43, 106.49, 10.49));
             await db.PlantingRows.AddRangeAsync(row, outerRow);
+            db.Entry(outerRow).Property<string>("RowCode").CurrentValue = outerRowLegacyCode;
+            db.Entry(row).Property<string>("RowCode").CurrentValue = rowLegacyCode;
 
             var cornerPos = PlantPosition.Create(row.Id, 1, CreatePoint(106.1, 10.1));
             var outsidePos = PlantPosition.Create(outerRow.Id, 1, CreatePoint(106.45, 10.45));
@@ -2084,8 +2118,10 @@ public sealed class SliceI2PositionsMapRegHistoryParityGapTests
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var posEntity = await db.PlantPositions.Include(p => p.PlantingRow!).SingleAsync(p => p.Id == seeded1.PositionId);
-            var row2 = PlantingRow.Create(posEntity.PlantingRow!.ZoneId, "ROW-02", "Row 2", CreateLineString(106.12, 10.14, 106.28, 10.24));
+            var row2LegacyCode = "ROW-02";
+            var row2 = PlantingRow.Create(posEntity.PlantingRow!.ZoneId, "Row 2", CreateLineString(106.12, 10.14, 106.28, 10.24));
             db.PlantingRows.Add(row2);
+            db.Entry(row2).Property<string>("RowCode").CurrentValue = row2LegacyCode;
             var pA = PlantPosition.Create(row2.Id, 1, CreatePoint(106.14, 10.16));
             var pB = PlantPosition.Create(row2.Id, 2, CreatePoint(106.16, 10.17));
             await db.PlantPositions.AddRangeAsync(pA, pB);
@@ -4033,9 +4069,7 @@ public sealed class SliceI2PositionsMapRegHistoryParityGapTests
 
         public Task<int?> GetVertexCountByIdAsync(Guid plantingRowId, Guid? zoneId = null, CancellationToken ct = default) => inner.GetVertexCountByIdAsync(plantingRowId, zoneId, ct);
         public Task<IReadOnlyList<PlantingRow>> GetByZoneIdAsync(Guid zoneId, CancellationToken ct = default) => inner.GetByZoneIdAsync(zoneId, ct);
-        public Task<bool> ExistsByCodeAsync(Guid zoneId, string normalizedCode, CancellationToken ct = default) => inner.ExistsByCodeAsync(zoneId, normalizedCode, ct);
         public Task<bool> HasAssociatedHistoryAsync(Guid plantingRowId, CancellationToken ct = default) => inner.HasAssociatedHistoryAsync(plantingRowId, ct);
-        public Task AddAsync(PlantingRow plantingRow, CancellationToken ct = default) => inner.AddAsync(plantingRow, ct);
         public void Remove(PlantingRow plantingRow) => inner.Remove(plantingRow);
         public void SetOriginalRowVersion(PlantingRow plantingRow, byte[] rowVersion) => inner.SetOriginalRowVersion(plantingRow, rowVersion);
     }

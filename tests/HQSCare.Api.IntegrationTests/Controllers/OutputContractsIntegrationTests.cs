@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using HQSCare.Api.IntegrationTests.Common;
+using HQSCare.Application.Common.Models;
 using HQSCare.Application.Common.Time;
 using HQSCare.Application.Features.OutputContracts.Commands.CreateOutputContract;
 using HQSCare.Application.Features.OutputContracts.DTOs;
@@ -339,9 +340,10 @@ public class OutputContractsIntegrationTests
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var suffix = Guid.NewGuid().ToString("N");
-        var fruit = FruitType.Create($"CF-{suffix}", $"Contract fruit {suffix}");
+        var fruit = FruitType.Create($"Contract fruit {suffix}");
         var unit = Unit.Create($"CU-{suffix}", $"Contract unit {suffix}");
         await db.AddRangeAsync(fruit, unit);
+        db.Entry(fruit).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"CF-{suffix}");
         await db.SaveChangesAsync();
         var today = TimeProvider.System.GetVietnamToday();
         return new CreateOutputContractCommand

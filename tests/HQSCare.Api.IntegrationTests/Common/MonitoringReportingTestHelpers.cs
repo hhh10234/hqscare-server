@@ -1,3 +1,4 @@
+using HQSCare.Application.Common.Models;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Infrastructure.Persistence;
@@ -28,23 +29,28 @@ internal static class MonitoringReportingTestHelpers
 
         var cleanPrefix = prefix.Replace("!", "", StringComparison.Ordinal);
         var orchardName = prefix.StartsWith('!') ? $"{prefix} {suffix}" : $"Vườn {prefix} {suffix}";
+        var orchardLegacyCode = $"VO_{cleanPrefix}_{suffix}".Trim().ToUpperInvariant();
         var orchard = MemberOrchard.Create(
-            $"VO_{cleanPrefix}_{suffix}",
             orchardName,
             "Tiền Giang",
             approximateArea: 5000m,
             contactInformation: "0901234567",
             ownerId: ownerId);
         db.MemberOrchards.Add(orchard);
+        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
 
-        var fruitType = FruitType.Create($"FT_{suffix}"[..10], $"Fruit {suffix}");
+        var fruitType = FruitType.Create($"Fruit {suffix}");
         db.FruitTypes.Add(fruitType);
+        db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT_{suffix}"[..10]);
 
-        var variety = Variety.Create(fruitType.Id, $"VR_{suffix}"[..10], "Cat Hoa Loc");
+        var variety = Variety.Create(fruitType.Id, "Cat Hoa Loc");
         db.Varieties.Add(variety);
+        db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR_{suffix}"[..10]);
 
-        var zone = Zone.Create(orchard.Id, $"ZN_{suffix}"[..10], $"Khu {suffix}", CreatePolygon(106.1, 10.1, 106.2, 10.2));
+        var zoneLegacyCode = ($"ZN_{suffix}"[..10]).Trim().ToUpperInvariant();
+        var zone = Zone.Create(orchard.Id, $"Khu {suffix}", CreatePolygon(106.1, 10.1, 106.2, 10.2));
         db.Zones.Add(zone);
+        db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
 
         var unit = Unit.Create($"U_{suffix}"[..8], "Kilogram", "KG");
         db.Units.Add(unit);

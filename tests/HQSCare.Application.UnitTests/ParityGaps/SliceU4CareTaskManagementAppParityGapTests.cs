@@ -140,11 +140,11 @@ public sealed class SliceU4CareTaskManagementAppParityGapTests
                 TimeProvider = new CountingTimeProvider(now)
             };
 
-            harness.Orchard = MemberOrchard.Create("VO-01", "Vườn Thử Nghiệm", "Bến Tre");
+            harness.Orchard = MemberOrchard.Create("Vườn Thử Nghiệm", "Bến Tre");
             Assert.That(harness.Orchard.AssignOwner(ownerId).IsSuccess, Is.True);
             harness.OrchardRepo.Orchards.Add(harness.Orchard);
 
-            harness.Zone = Zone.Create(harness.Orchard.Id, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+            harness.Zone = Zone.Create(harness.Orchard.Id, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
             harness.ZoneRepo.Zones.Add(harness.Zone);
 
             harness.DefaultMaterial = InventoryItem.CreateConsumableMaterial(harness.Orchard.Id, "MaterialFertilizer", Guid.NewGuid()).Value;
@@ -307,7 +307,7 @@ public sealed class SliceU4CareTaskManagementAppParityGapTests
         var ownerAId = Guid.NewGuid();
         var ownerBId = Guid.NewGuid();
         var orchardRepo = new FakeMemberOrchardRepository();
-        var foreignOrchard = MemberOrchard.Create("VO-B", "Vườn B", "Tiền Giang");
+        var foreignOrchard = MemberOrchard.Create("Vườn B", "Tiền Giang");
         Assert.That(foreignOrchard.AssignOwner(ownerBId).IsSuccess, Is.True);
         orchardRepo.Orchards.Add(foreignOrchard);
 
@@ -543,9 +543,9 @@ public sealed class SliceU4CareTaskManagementAppParityGapTests
         });
 
         var h3 = CareTaskAppHarness.Create();
-        var foreignZone = Zone.Create(Guid.NewGuid(), "ZF", "Zone F", CreatePolygon(107.0, 11.0, 107.1, 11.1));
+        var foreignZone = Zone.Create(Guid.NewGuid(), "Zone F", CreatePolygon(107.0, 11.0, 107.1, 11.1));
         h3.ZoneRepo.Zones.Add(foreignZone);
-        var foreignRow = PlantingRow.Create(foreignZone.Id, "RF", "Row F", CreateLineString(107.01, 11.01, 107.02, 11.02));
+        var foreignRow = PlantingRow.Create(foreignZone.Id, "Row F", CreateLineString(107.01, 11.01, 107.02, 11.02));
         h3.PlantingRowRepo.PlantingRows.Add(foreignRow);
 
         var missingRowRes = await h3.CreateRoutineHandler().Handle(
@@ -635,7 +635,7 @@ public sealed class SliceU4CareTaskManagementAppParityGapTests
     public async Task UT_CTK_012_CreateRoutineCareTask_TargetScopeAndPlantZoneMismatches_ShouldFailWithCrossOrchardTargetAndZeroWrites()
     {
         var harness = CareTaskAppHarness.Create();
-        var rowInZone = PlantingRow.Create(harness.Zone.Id, "R01", "Row 1", CreateLineString(106.01, 10.01, 106.02, 10.02));
+        var rowInZone = PlantingRow.Create(harness.Zone.Id, "Row 1", CreateLineString(106.01, 10.01, 106.02, 10.02));
         harness.PlantingRowRepo.PlantingRows.Add(rowInZone);
 
         var rowWithZonePopulatedResult = await harness.CreateRoutineHandler().Handle(
@@ -672,9 +672,9 @@ public sealed class SliceU4CareTaskManagementAppParityGapTests
                 null),
             CancellationToken.None);
 
-        var zoneSouth = Zone.Create(harness.Orchard.Id, "ZS", "Zone South", CreatePolygon(106.2, 10.2, 106.3, 10.3));
+        var zoneSouth = Zone.Create(harness.Orchard.Id, "Zone South", CreatePolygon(106.2, 10.2, 106.3, 10.3));
         harness.ZoneRepo.Zones.Add(zoneSouth);
-        var rowSouth = PlantingRow.Create(zoneSouth.Id, "RS", "Row South", CreateLineString(106.21, 10.21, 106.22, 10.22));
+        var rowSouth = PlantingRow.Create(zoneSouth.Id, "Row South", CreateLineString(106.21, 10.21, 106.22, 10.22));
         var posSouth = PlantPosition.Create(rowSouth.Id, 1, CreatePoint(106.215, 10.215));
         var plantInOtherZone = Plant.Create(posSouth.Id, harness.Baseline.VarietyId, harness.SeasonStart, harness.SeasonStart).Value;
         LinkPlantHierarchy(rowSouth, zoneSouth, posSouth, plantInOtherZone);

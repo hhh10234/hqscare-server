@@ -29,7 +29,7 @@ public class OperationalExpenseEntityTests
     {
         var orchardId = Guid.NewGuid();
         var polygon = CreatePolygon(106.0, 10.0, 106.1, 10.1);
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", polygon);
+        var zone = Zone.Create(orchardId, "Khu 1", polygon);
 
         var result = OperationalExpense.Create(
             orchardId,
@@ -110,7 +110,7 @@ public class OperationalExpenseEntityTests
     {
         var orchardId = Guid.NewGuid();
         var polygon = CreatePolygon(106.0, 10.0, 106.1, 10.1);
-        var zone = Zone.Create(orchardId, "ZA01", "Khu A", polygon);
+        var zone = Zone.Create(orchardId, "Khu A", polygon);
         var variety = Guid.NewGuid();
         var (baseline, lStage, sStage) = CreateTestBaseline(orchardId, variety);
 
@@ -160,7 +160,7 @@ public class OperationalExpenseEntityTests
         var varietyId = Guid.NewGuid();
         var (baseline, lStage, sStage) = CreateTestBaseline(orchardId, varietyId);
         var polygon = CreatePolygon(106.0, 10.0, 106.1, 10.1);
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", polygon);
+        var zone = Zone.Create(orchardId, "Khu 1", polygon);
         var seasonResult = CropSeason.Create(
             zone.Id,
             varietyId,
@@ -262,7 +262,7 @@ public class OperationalExpenseEntityTests
         var orchardB = Guid.NewGuid();
 
         var polygon = CreatePolygon(106.0, 10.0, 106.1, 10.1);
-        var zoneB = Zone.Create(orchardB, "ZB01", "Khu B", polygon);
+        var zoneB = Zone.Create(orchardB, "Khu B", polygon);
         var varietyB = Guid.NewGuid();
         var (baselineB, lStageB, sStageB) = CreateTestBaseline(orchardB, varietyB);
 
@@ -296,7 +296,7 @@ public class OperationalExpenseEntityTests
         var orchardA = Guid.NewGuid();
 
         var polygon = CreatePolygon(106.0, 10.0, 106.1, 10.1);
-        var zoneA = Zone.Create(orchardA, "ZA01", "Khu A", polygon);
+        var zoneA = Zone.Create(orchardA, "Khu A", polygon);
         var varietyA = Guid.NewGuid();
         var (baselineA, lStageA, sStageA) = CreateTestBaseline(orchardA, varietyA);
 
@@ -365,7 +365,7 @@ public class OperationalExpenseEntityTests
     {
         var orchardId = Guid.NewGuid();
         var polygon = CreatePolygon(106.0, 10.0, 106.1, 10.1);
-        var zone = Zone.Create(orchardId, "ZA01", "Khu A", polygon);
+        var zone = Zone.Create(orchardId, "Khu A", polygon);
         var variety = Guid.NewGuid();
         var (baseline, lStage, sStage) = CreateTestBaseline(orchardId, variety);
 
@@ -398,7 +398,7 @@ public class OperationalExpenseEntityTests
     {
         var orchardId = Guid.NewGuid();
         var polygon = CreatePolygon(106.0, 10.0, 106.1, 10.1);
-        var zone = Zone.Create(orchardId, "ZA01", "Khu A", polygon);
+        var zone = Zone.Create(orchardId, "Khu A", polygon);
 
         var result = OperationalExpense.Create(
             orchardId,
@@ -420,7 +420,7 @@ public class OperationalExpenseEntityTests
         var orchardB = Guid.NewGuid();
 
         var polygon = CreatePolygon(106.0, 10.0, 106.1, 10.1);
-        var zoneB = Zone.Create(orchardB, "ZB01", "Khu B", polygon);
+        var zoneB = Zone.Create(orchardB, "Khu B", polygon);
 
         var expenseResult = OperationalExpense.Create(
             orchardA,

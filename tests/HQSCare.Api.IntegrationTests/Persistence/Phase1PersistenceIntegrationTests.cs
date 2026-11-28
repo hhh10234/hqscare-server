@@ -1,4 +1,5 @@
 using HQSCare.Api.IntegrationTests.Common;
+using HQSCare.Application.Common.Models;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -150,12 +151,14 @@ public class Phase1PersistenceIntegrationTests
         {
             var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-            var fruitType = FruitType.Create($"FT_{testSuffix}", $"Fruit_{testSuffix}", "Mô tả loại trái cây");
+            var fruitType = FruitType.Create($"Fruit_{testSuffix}", "Mô tả loại trái cây");
             context.FruitTypes.Add(fruitType);
+            context.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT_{testSuffix}");
             fruitTypeId = fruitType.Id;
 
-            var variety = Variety.Create(fruitTypeId, $"VAR_{testSuffix}", $"Giống {testSuffix}", "Mô tả giống");
+            var variety = Variety.Create(fruitTypeId, $"Giống {testSuffix}", "Mô tả giống");
             context.Varieties.Add(variety);
+            context.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VAR_{testSuffix}");
             varietyId = variety.Id;
 
             var unit = Unit.Create($"U_{testSuffix}", $"Unit_{testSuffix}", "Đơn vị tính");
@@ -186,8 +189,8 @@ public class Phase1PersistenceIntegrationTests
             };
             var polygon = _geometryFactory.CreatePolygon(polygonCoords);
 
+            var orchardLegacyCode = $"VO_{testSuffix}".Trim().ToUpperInvariant();
             var orchard = MemberOrchard.Create(
-                $"VO_{testSuffix}",
                 $"Vườn cây {testSuffix}",
                 address: "Ấp 1, Xã Quới Sơn, Huyện Châu Thành, Bến Tre",
                 approximateArea: 15420.7500m,
@@ -197,6 +200,7 @@ public class Phase1PersistenceIntegrationTests
             // Boundary updated post-registration per UC-010/GBR-03
             orchard.UpdateBoundary(polygon);
             context.MemberOrchards.Add(orchard);
+            context.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
             orchardId = orchard.Id;
 
             var attachment = Attachment.Create(
@@ -248,8 +252,9 @@ public class Phase1PersistenceIntegrationTests
 
             var reloadedFruitType = await context.FruitTypes.Include(f => f.Varieties).FirstOrDefaultAsync(f => f.Id == fruitTypeId);
             Assert.That(reloadedFruitType, Is.Not.Null);
-            Assert.That(reloadedFruitType!.Code, Is.EqualTo($"FT_{testSuffix.ToUpperInvariant()}"));
-            Assert.That(reloadedFruitType.Name, Is.EqualTo($"Fruit_{testSuffix}"));
+            Assert.That(context.Entry(reloadedFruitType!).Property<string>("Code").CurrentValue,
+            Is.EqualTo($"FT_{testSuffix.ToUpperInvariant()}"));
+            Assert.That(reloadedFruitType!.Name, Is.EqualTo($"Fruit_{testSuffix}"));
             Assert.That(reloadedFruitType.Status, Is.EqualTo(MasterDataStatus.Active));
             Assert.That(reloadedFruitType.Varieties, Has.Count.EqualTo(1));
 
@@ -265,7 +270,7 @@ public class Phase1PersistenceIntegrationTests
 
             var reloadedOrchard = await context.MemberOrchards.Include(o => o.Owner).FirstOrDefaultAsync(o => o.Id == orchardId);
             Assert.That(reloadedOrchard, Is.Not.Null);
-            Assert.That(reloadedOrchard!.OrchardCode, Is.EqualTo($"VO_{testSuffix.ToUpperInvariant()}"));
+            Assert.That(context.Entry(reloadedOrchard!).Property<string>("OrchardCode").CurrentValue, Is.EqualTo($"VO_{testSuffix.ToUpperInvariant()}"));
             Assert.That(reloadedOrchard.ApproximateArea, Is.EqualTo(15420.7500m));
             Assert.That(reloadedOrchard.Boundary, Is.Not.Null);
             Assert.That(reloadedOrchard.Status, Is.EqualTo(OrchardStatus.Active));
@@ -304,12 +309,14 @@ public class Phase1PersistenceIntegrationTests
         var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
         // 1. FruitType unique Code
-        var ft1 = FruitType.Create($"FT_UQ_{testSuffix}", $"Fruit {Guid.NewGuid():N}");
-        var ft2 = FruitType.Create($"FT_UQ_{testSuffix}", $"Fruit {Guid.NewGuid():N}");
+        var ft1 = FruitType.Create($"Fruit {Guid.NewGuid():N}");
+        var ft2 = FruitType.Create($"Fruit {Guid.NewGuid():N}");
         context.FruitTypes.Add(ft1);
+        context.Entry(ft1).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT_UQ_{testSuffix}");
         await context.SaveChangesAsync();
 
         context.FruitTypes.Add(ft2);
+        context.Entry(ft2).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT_UQ_{testSuffix}");
         Assert.ThrowsAsync<DbUpdateException>(async () => await context.SaveChangesAsync());
         context.ChangeTracker.Clear();
 
@@ -324,30 +331,39 @@ public class Phase1PersistenceIntegrationTests
         context.ChangeTracker.Clear();
 
         // 3. MemberOrchard unique OrchardCode
-        var o1 = MemberOrchard.Create($"VO_UQ_{testSuffix}", "Vườn 1", "Địa chỉ 1");
-        var o2 = MemberOrchard.Create($"VO_UQ_{testSuffix}", "Vườn 2", "Địa chỉ 2");
+        var o1LegacyCode = $"VO_UQ_{testSuffix}".Trim().ToUpperInvariant();
+        var o1 = MemberOrchard.Create("Vườn 1", "Địa chỉ 1");
+        var o2LegacyCode = $"VO_UQ_{testSuffix}".Trim().ToUpperInvariant();
+        var o2 = MemberOrchard.Create("Vườn 2", "Địa chỉ 2");
         context.MemberOrchards.Add(o1);
+        context.Entry(o1).Property<string>("OrchardCode").CurrentValue = o1LegacyCode;
         await context.SaveChangesAsync();
 
         context.MemberOrchards.Add(o2);
+        context.Entry(o2).Property<string>("OrchardCode").CurrentValue = o2LegacyCode;
         Assert.ThrowsAsync<DbUpdateException>(async () => await context.SaveChangesAsync());
         context.ChangeTracker.Clear();
 
         // 4. Composite unique index: UQ_Varieties_FruitType_Code
-        var ftTarget = FruitType.Create($"FT_VAR_{testSuffix}", $"Fruit {Guid.NewGuid():N}");
-        var ftOther = FruitType.Create($"FT_VAR2_{testSuffix}", $"Fruit {Guid.NewGuid():N}");
+        var ftTarget = FruitType.Create($"Fruit {Guid.NewGuid():N}");
+        var ftOther = FruitType.Create($"Fruit {Guid.NewGuid():N}");
         await context.FruitTypes.AddRangeAsync(ftTarget, ftOther);
+        context.Entry(ftTarget).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT_VAR_{testSuffix}");
+        context.Entry(ftOther).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT_VAR2_{testSuffix}");
         await context.SaveChangesAsync();
 
-        var vr1 = Variety.Create(ftTarget.Id, "VAR_CODE", "Giống 1");
-        var vrDuplicate = Variety.Create(ftTarget.Id, "VAR_CODE", "Giống 2");
-        var vrDifferentFruitType = Variety.Create(ftOther.Id, "VAR_CODE", "Giống 3");
+        var vr1 = Variety.Create(ftTarget.Id, "Giống 1");
+        var vrDuplicate = Variety.Create(ftTarget.Id, "Giống 2");
+        var vrDifferentFruitType = Variety.Create(ftOther.Id, "Giống 3");
 
         context.Varieties.Add(vr1);
+        context.Entry(vr1).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize("VAR_CODE");
         context.Varieties.Add(vrDifferentFruitType);
+        context.Entry(vrDifferentFruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize("VAR_CODE");
         await context.SaveChangesAsync(); // Different fruit type with same code must succeed
 
         context.Varieties.Add(vrDuplicate);
+        context.Entry(vrDuplicate).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize("VAR_CODE");
         Assert.ThrowsAsync<DbUpdateException>(async () => await context.SaveChangesAsync()); // Same fruit type with same code fails
         context.ChangeTracker.Clear();
 
@@ -458,9 +474,13 @@ public class Phase1PersistenceIntegrationTests
         var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
         // 1. Multiple orchards with OwnerId == null: should succeed
-        var orchardNull1 = MemberOrchard.Create($"VO_N1_{testSuffix}", "Vườn Chưa Chủ 1", "Địa chỉ 1");
-        var orchardNull2 = MemberOrchard.Create($"VO_N2_{testSuffix}", "Vườn Chưa Chủ 2", "Địa chỉ 2");
+        var orchardNull1LegacyCode = $"VO_N1_{testSuffix}".Trim().ToUpperInvariant();
+        var orchardNull1 = MemberOrchard.Create("Vườn Chưa Chủ 1", "Địa chỉ 1");
+        var orchardNull2LegacyCode = $"VO_N2_{testSuffix}".Trim().ToUpperInvariant();
+        var orchardNull2 = MemberOrchard.Create("Vườn Chưa Chủ 2", "Địa chỉ 2");
         await context.MemberOrchards.AddRangeAsync(orchardNull1, orchardNull2);
+        context.Entry(orchardNull1).Property<string>("OrchardCode").CurrentValue = orchardNull1LegacyCode;
+        context.Entry(orchardNull2).Property<string>("OrchardCode").CurrentValue = orchardNull2LegacyCode;
         await context.SaveChangesAsync();
 
         Assert.Multiple(() =>
@@ -474,12 +494,16 @@ public class Phase1PersistenceIntegrationTests
         context.Users.Add(user);
         await context.SaveChangesAsync();
 
-        var orchardOwned1 = MemberOrchard.Create($"VO_OWN1_{testSuffix}", "Vườn Có Chủ 1", "Địa chỉ 1", ownerId: user.Id);
+        var orchardOwned1LegacyCode = $"VO_OWN1_{testSuffix}".Trim().ToUpperInvariant();
+        var orchardOwned1 = MemberOrchard.Create("Vườn Có Chủ 1", "Địa chỉ 1", ownerId: user.Id);
         context.MemberOrchards.Add(orchardOwned1);
+        context.Entry(orchardOwned1).Property<string>("OrchardCode").CurrentValue = orchardOwned1LegacyCode;
         await context.SaveChangesAsync();
 
-        var orchardOwned2 = MemberOrchard.Create($"VO_OWN2_{testSuffix}", "Vườn Có Chủ 2", "Địa chỉ 2", ownerId: user.Id);
+        var orchardOwned2LegacyCode = $"VO_OWN2_{testSuffix}".Trim().ToUpperInvariant();
+        var orchardOwned2 = MemberOrchard.Create("Vườn Có Chủ 2", "Địa chỉ 2", ownerId: user.Id);
         context.MemberOrchards.Add(orchardOwned2);
+        context.Entry(orchardOwned2).Property<string>("OrchardCode").CurrentValue = orchardOwned2LegacyCode;
 
         var ex = Assert.ThrowsAsync<DbUpdateException>(async () => await context.SaveChangesAsync());
         Assert.That(ex!.InnerException, Is.InstanceOf<SqlException>());
@@ -496,12 +520,14 @@ public class Phase1PersistenceIntegrationTests
         var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
         // 1. Restrict delete on FruitType when it has Varieties
-        var ft = FruitType.Create($"FT_RES_{testSuffix}", $"Fruit_Res_{testSuffix}");
+        var ft = FruitType.Create($"Fruit_Res_{testSuffix}");
         context.FruitTypes.Add(ft);
+        context.Entry(ft).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT_RES_{testSuffix}");
         await context.SaveChangesAsync();
 
-        var vr = Variety.Create(ft.Id, $"VR_RES_{testSuffix}", "Variety Res");
+        var vr = Variety.Create(ft.Id, "Variety Res");
         context.Varieties.Add(vr);
+        context.Entry(vr).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR_RES_{testSuffix}");
         await context.SaveChangesAsync();
 
         context.ChangeTracker.Clear();
@@ -517,8 +543,10 @@ public class Phase1PersistenceIntegrationTests
         context.Users.Add(ownerUser);
         await context.SaveChangesAsync();
 
-        var orchard = MemberOrchard.Create($"VO_RES_{testSuffix}", "Vườn Restrict", "Địa chỉ", ownerId: ownerUser.Id);
+        var orchardLegacyCode = $"VO_RES_{testSuffix}".Trim().ToUpperInvariant();
+        var orchard = MemberOrchard.Create("Vườn Restrict", "Địa chỉ", ownerId: ownerUser.Id);
         context.MemberOrchards.Add(orchard);
+        context.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
         await context.SaveChangesAsync();
 
         Assert.ThrowsAsync<SqlException>(async () =>
@@ -1051,13 +1079,14 @@ public class Phase1PersistenceIntegrationTests
         };
         var polygon = _geometryFactory.CreatePolygon(polygonCoords);
 
+        var orchardLegacyCode = $"VO_GEO_{testSuffix}".Trim().ToUpperInvariant();
         var orchard = MemberOrchard.Create(
-            $"VO_GEO_{testSuffix}",
             "Vườn Định Vị Cần Thơ",
             "Cần Thơ",
             approximateArea: 50000m);
         orchard.UpdateBoundary(polygon);
         context.MemberOrchards.Add(orchard);
+        context.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
         await context.SaveChangesAsync();
 
         // Query spatial containment:

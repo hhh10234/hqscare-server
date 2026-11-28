@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using HQSCare.Application.Features.OrchardMap;
 using HQSCare.Domain.Enums;
 
@@ -27,7 +28,8 @@ public sealed record OrchardSpatialSummaryDto(
 public sealed record SpatialFilterAppliedDto(
     Guid? ZoneId,
     Guid? VarietyId,
-    string? FruitType);
+    string? FruitType,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? FruitTypeId = null);
 
 public sealed record SpatialLocateCriteriaDto(
     Guid? ZoneId,
@@ -36,7 +38,8 @@ public sealed record SpatialLocateCriteriaDto(
     string? FruitType,
     bool? IsEmptyPosition,
     IReadOnlyList<PlantLifecycleStatus> LifecycleStatuses,
-    IReadOnlyList<OrchardObjectType> ObjectTypes);
+    IReadOnlyList<OrchardObjectType> ObjectTypes,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? FruitTypeId = null);
 
 public sealed record SpatialPhysicalMetricsDto(
     int TotalZones,

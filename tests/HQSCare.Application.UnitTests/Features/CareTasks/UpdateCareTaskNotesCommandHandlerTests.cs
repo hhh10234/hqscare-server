@@ -56,11 +56,11 @@ public class UpdateCareTaskNotesCommandHandlerTests
         _orchardRepo = new FakeMemberOrchardRepository();
         _historyRepo = new FakeChangeHistoryRepository();
 
-        _orchard = MemberOrchard.Create("VO-01", "Vườn Thử Nghiệm", "Bến Tre");
+        _orchard = MemberOrchard.Create("Vườn Thử Nghiệm", "Bến Tre");
         _orchard.AssignOwner(_ownerId);
         _orchardRepo.Orchards.Add(_orchard);
 
-        _zone = Zone.Create(_orchard.Id, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        _zone = Zone.Create(_orchard.Id, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
 
         var varietyId = Guid.NewGuid();
         var baseline = VarietyLifecycle.Create(_orchard.Id, varietyId, _today, 1).Value;

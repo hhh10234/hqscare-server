@@ -19,10 +19,7 @@ internal sealed class PlantingRowConfiguration : IEntityTypeConfiguration<Planti
         builder.Property(x => x.ZoneId)
             .IsRequired();
 
-        builder.Property(x => x.RowCode)
-            .HasMaxLength(PlantingRow.MaxRowCodeLength)
-            .IsUnicode(false)
-            .IsRequired();
+        LegacyCatalogCodeConfiguration.Configure(builder, LegacyCatalogCodeConfiguration.RowCode);
 
         builder.Property(x => x.RowName)
             .HasMaxLength(PlantingRow.MaxRowNameLength)
@@ -35,7 +32,7 @@ internal sealed class PlantingRowConfiguration : IEntityTypeConfiguration<Planti
         builder.Property(x => x.RowVersion)
             .IsRowVersion();
 
-        builder.HasIndex(x => new { x.ZoneId, x.RowCode })
+        builder.HasIndex(nameof(PlantingRow.ZoneId), LegacyCatalogCodeConfiguration.RowCode)
             .IsUnique();
 
         builder.HasOne(x => x.Zone)

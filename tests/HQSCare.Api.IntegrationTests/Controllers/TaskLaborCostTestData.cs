@@ -49,12 +49,13 @@ internal static class TaskLaborCostTestData
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var suffix = Guid.NewGuid().ToString("N")[..8];
+        var orchardLegacyCode = $"INV_{suffix}".Trim().ToUpperInvariant();
         var orchard = MemberOrchard.Create(
-            $"INV_{suffix}",
             $"Inventory orchard {suffix}",
             "Test Address",
             ownerId: ownerId);
         db.MemberOrchards.Add(orchard);
+        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
         await db.SaveChangesAsync();
         return orchard.Id;
     }
@@ -71,8 +72,10 @@ internal static class TaskLaborCostTestData
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
         var polygon = MonitoringReportingTestHelpers.CreatePolygon(106.1, 10.1, 106.2, 10.2);
-        var zone = Zone.Create(orchardId, $"Z_{Guid.NewGuid():N}"[..10], "Task Zone", polygon);
+        var zoneLegacyCode = ($"Z_{Guid.NewGuid():N}"[..10]).Trim().ToUpperInvariant();
+        var zone = Zone.Create(orchardId, "Task Zone", polygon);
         await db.Zones.AddAsync(zone);
+        db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
 
         var findingRes = Finding.Create(
             orchardId,

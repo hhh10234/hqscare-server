@@ -15,6 +15,8 @@ public static class HarvestGradeErrors
     public const string GradeNameRequiredCode = "HarvestGrade.GradeNameRequired";
     public const string GradeNameExceedsLengthCode = "HarvestGrade.GradeNameExceedsLength";
     public const string DescriptionExceedsLengthCode = "HarvestGrade.DescriptionExceedsLength";
+    public const string AlreadyRetiredCode = "HarvestGrade.AlreadyRetired";
+    public const string LimitExceededCode = "HarvestGrade.LimitExceeded";
 
     [ErrorMetadata(NotFoundCode,
         Description = "The harvest grade was not found.",
@@ -114,4 +116,22 @@ public static class HarvestGradeErrors
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error DescriptionExceedsLength =
         Error.Validation(DescriptionExceedsLengthCode, "Description cannot exceed 500 characters.");
+
+    [ErrorMetadata(
+        Description = "The harvest grade is already retired.",
+        Conditions = "Attempting to retire a harvest grade whose Status is already Retired.",
+        Distinctions = "Distinct from HarvestGrade.InvalidStatusTransition (reactivating a retired grade).",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error AlreadyRetired =
+        Error.Conflict(AlreadyRetiredCode, "The harvest grade is already retired.");
+
+    [ErrorMetadata(
+        Description = "Harvest grade limit reached for the orchard and variety.",
+        Conditions = "Attempting to create a harvest grade when the orchard already has 50 grades (active or retired) for the variety.",
+        Distinctions = "Bounds the unpaged grade list of one orchard and variety; distinct from HarvestGrade.DuplicateName.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error LimitExceeded =
+        Error.Conflict(LimitExceededCode, "The orchard already has the maximum number of harvest grades for this variety.");
 }

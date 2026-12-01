@@ -21,6 +21,40 @@ internal sealed class HarvestGradeRepository(ApplicationDbContext context)
             .FirstOrDefaultAsync(x => x.Id == id, ct);
     }
 
+    public async Task<HarvestGrade?> GetForUpdateAsync(
+        Guid id, byte[] originalRowVersion, CancellationToken ct = default)
+    {
+        var grade = await context.HarvestGrades.FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (grade is not null)
+        {
+            context.Entry(grade).Property(x => x.RowVersion).OriginalValue = originalRowVersion;
+        }
+
+        return grade;
+    }
+
+    public async Task<IReadOnlyList<HarvestGrade>> GetByIdsAsync(
+        IReadOnlyCollection<Guid> ids, CancellationToken ct = default)
+    {
+        if (ids.Count == 0)
+        {
+            return [];
+        }
+
+        return await context.HarvestGrades
+            .Where(x => ids.Contains(x.Id))
+            .ToListAsync(ct);
+    }
+
+    public async Task<int> CountByOrchardAndVarietyAsync(
+        Guid memberOrchardId,
+        Guid varietyId,
+        CancellationToken ct = default)
+    {
+        return await context.HarvestGrades
+            .CountAsync(x => x.MemberOrchardId == memberOrchardId && x.VarietyId == varietyId, ct);
+    }
+
     public async Task<IReadOnlyList<HarvestGrade>> GetByOrchardAndVarietyAsync(
         Guid memberOrchardId,
         Guid varietyId,

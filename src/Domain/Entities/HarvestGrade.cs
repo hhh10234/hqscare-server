@@ -8,6 +8,7 @@ public sealed class HarvestGrade : BaseEntity
 {
     public const int MaxGradeNameLength = 50;
     public const int MaxDescriptionLength = 500;
+    public const int MaxGradesPerVariety = 50;
 
     private HarvestGrade()
     {
@@ -129,6 +130,11 @@ public sealed class HarvestGrade : BaseEntity
 
     public Result Retire()
     {
+        if (Status == HarvestGradeStatus.Retired)
+        {
+            return Result.Failure(HarvestGradeErrors.AlreadyRetired);
+        }
+
         Status = HarvestGradeStatus.Retired;
         return Result.Success();
     }

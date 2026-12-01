@@ -12,6 +12,8 @@ using HQSCare.Application.Features.Dashboards.CooperativeCoordination;
 using HQSCare.Application.Features.Dashboards.OrchardOperational;
 using HQSCare.Application.Features.Findings;
 using HQSCare.Application.Features.FruitTypes;
+using HQSCare.Application.Features.HarvestGrades;
+using HQSCare.Application.Features.HarvestRecords;
 using HQSCare.Application.Features.InputCoordination;
 using HQSCare.Application.Features.Fulfillment;
 using HQSCare.Application.Features.InputProducts;
@@ -219,7 +221,9 @@ public static class DependencyInjection
         services.AddScoped<IInspectionQueries, InspectionQueries>();
         services.AddScoped<IFindingQueries, FindingQueries>();
         services.AddScoped<IHarvestGradeRepository, HarvestGradeRepository>();
+        services.AddScoped<IHarvestGradeQueries, HarvestGradeQueries>();
         services.AddScoped<IHarvestRecordRepository, HarvestRecordRepository>();
+        services.AddScoped<IHarvestRecordQueries, HarvestRecordQueries>();
         services.AddScoped<IRevenueTransactionRepository, RevenueTransactionRepository>();
         services.AddScoped<ISeasonProductionSummaryRepository, SeasonProductionSummaryRepository>();
         services.AddScoped<IInputCampaignRepository, InputCampaignRepository>();
@@ -234,7 +238,9 @@ public static class DependencyInjection
         services.AddScoped<IRecordDetailQueries, RecordDetailQueries>();
         services.AddScoped<IOrchardDashboardQueries, OrchardDashboardQueries>();
         services.AddScoped<ICooperativeDashboardQueries, CooperativeDashboardQueries>();
+        services.AddScoped<CropSeasonFinancialCalculator>();
         services.AddScoped<ICropSeasonComparisonQueries, CropSeasonComparisonQueries>();
+        services.AddScoped<ICropSeasonResultQueries, CropSeasonResultQueries>();
         services.AddScoped<ISeasonProductionSummaryQueries, SeasonProductionSummaryQueries>();
         services.AddScoped<ISeasonProductionSummaryPublisher, SeasonProductionSummaryPublisher>();
 

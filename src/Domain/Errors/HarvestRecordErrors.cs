@@ -32,6 +32,8 @@ public static class HarvestRecordErrors
     public const string ZoneContextRequiredCode = "HarvestRecord.ZoneContextRequired";
     public const string MeasurementUnitIdRequiredCode = "HarvestRecord.MeasurementUnitIdRequired";
     public const string CorrectionReasonExceedsLengthCode = "HarvestRecord.CorrectionReasonExceedsLength";
+    public const string HarvestDateBeforeSeasonStartCode = "HarvestRecord.HarvestDateBeforeSeasonStart";
+    public const string MeasurementUnitInactiveCode = "HarvestRecord.MeasurementUnitInactive";
 
     [ErrorMetadata(NotFoundCode,
         Description = "The harvest record was not found.",
@@ -216,11 +218,11 @@ public static class HarvestRecordErrors
     [ErrorMetadata(
         Description = "Cannot create harvest record in a closed crop season.",
         Conditions = "Attempting to create a new harvest record for a season that is already closed.",
-        Distinctions = "Enforces season lifecycle closure per UC-079 AF4.4.",
-        DefaultHttpStatus = 400,
+        Distinctions = "Enforces season lifecycle closure per UC-079 AF4.4; corrections of existing records stay allowed.",
+        DefaultHttpStatus = 409,
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error SeasonClosed =
-        Error.Validation(SeasonClosedCode, "Cannot create new harvest records in a closed crop season.");
+        Error.Conflict(SeasonClosedCode, "Cannot create new harvest records in a closed crop season.");
 
     [ErrorMetadata(
         Description = "Crop season identifier is required for harvest record.",
@@ -284,4 +286,22 @@ public static class HarvestRecordErrors
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error CorrectionReasonExceedsLength =
         Error.Validation(CorrectionReasonExceedsLengthCode, "Correction reason cannot exceed 500 characters.");
+
+    [ErrorMetadata(
+        Description = "Harvest date is earlier than the crop season start date.",
+        Conditions = "The harvest date of a new harvest record is before CropSeason.StartDate.",
+        Distinctions = "Distinct from the validation code HarvestRecord.HarvestDate.InFuture (date after today in Vietnam time).",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error HarvestDateBeforeSeasonStart =
+        Error.Validation(HarvestDateBeforeSeasonStartCode, "Harvest date cannot be earlier than the crop season start date.");
+
+    [ErrorMetadata(
+        Description = "Measurement unit is inactive.",
+        Conditions = "Recording a harvest with an inactive measurement unit, or correcting a harvest record to a different inactive unit.",
+        Distinctions = "Distinct from HarvestRecord.InvalidMassUnit (unit code is not KG, TA or TAN); keeping the unit already on the record is allowed.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error MeasurementUnitInactive =
+        Error.Conflict(MeasurementUnitInactiveCode, "The selected measurement unit is inactive and cannot be used for new harvest data.");
 }

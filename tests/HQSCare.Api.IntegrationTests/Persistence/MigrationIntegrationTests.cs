@@ -81,10 +81,7 @@ public class MigrationIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            await db.Database.MigrateAsync();
-
-            await db.Database.ExecuteSqlRawAsync(
-                "DELETE FROM [Fe02NotificationRecipients]; DELETE FROM [Fe02NotificationJobs]; UPDATE [MemberOrchards] SET [OwnerId] = NULL; DELETE FROM [SeasonProductionSummaryGrades]; DELETE FROM [SeasonProductionSummaries]; DELETE FROM [Notifications]; DELETE FROM [RefreshTokens]; DELETE FROM [Users];");
+            await ResetAndMigrateToAsync(db);
 
             var initialiser = scope.ServiceProvider.GetRequiredService<ApplicationDbContextInitialiser>();
             await initialiser.SeedAsync();

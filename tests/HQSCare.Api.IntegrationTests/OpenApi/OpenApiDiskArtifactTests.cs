@@ -953,7 +953,8 @@ public class OpenApiDiskArtifactTests
                 ("OrchardMap.SearchTerm.Required", "validationErrorItem", "operation", null),
                 ("Common.SearchTerm.TooLong", "validationErrorItem", "operation", null),
                 ("OrchardMap.LifecycleStatuses.InvalidValue", "validationErrorItem", "operation", null),
-                ("OrchardMap.ObjectTypes.InvalidValue", "validationErrorItem", "operation", null)
+                ("OrchardMap.ObjectTypes.InvalidValue", "validationErrorItem", "operation", null),
+                ("OrchardMap.FruitType.TooLong", "validationErrorItem", "operation", null)
             ],
             [401] =
             [

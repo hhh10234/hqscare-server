@@ -23,21 +23,53 @@ internal sealed class CreateRoutineCareTaskCommandHandler(
     IChangeHistoryRepository changeHistoryRepository,
     ICurrentUser currentUser,
     TimeProvider timeProvider,
-    IClientIpProvider clientIpProvider)
+    IClientIpProvider clientIpProvider,
+    IStageLockTransactionManager stageLockTransactionManager)
     : IRequestHandler<CreateRoutineCareTaskCommand, Result<CreateCareTaskResponseDto>>
 {
     public async Task<Result<CreateCareTaskResponseDto>> Handle(
         CreateRoutineCareTaskCommand request,
         CancellationToken cancellationToken)
     {
-        var season = await cropSeasonRepository.GetWithPlanAndStagesByIdAsync(request.CropSeasonId, cancellationToken);
-        if (season is null || season.Zone is null)
+        var initialSeason = await cropSeasonRepository.GetWithPlanAndStagesByIdAsync(request.CropSeasonId, cancellationToken);
+        if (initialSeason is null || initialSeason.Zone is null)
         {
             return Result.Failure<CreateCareTaskResponseDto>(CropSeasonErrors.NotFound(request.CropSeasonId));
         }
 
-        var memberOrchard = await memberOrchardRepository.GetByIdAsync(season.Zone.MemberOrchardId, cancellationToken);
+        var memberOrchard = await memberOrchardRepository.GetByIdAsync(initialSeason.Zone.MemberOrchardId, cancellationToken);
         if (memberOrchard is null || memberOrchard.OwnerId != currentUser.Id)
+        {
+            return Result.Failure<CreateCareTaskResponseDto>(CropSeasonErrors.NotFound(request.CropSeasonId));
+        }
+
+        var stageLock = await stageLockTransactionManager.BeginStageLockAsync(request.CropSeasonStageId, cancellationToken);
+        try
+        {
+            var result = await ExecuteLockedAsync(request, memberOrchard, cancellationToken);
+            if (result.IsFailure)
+            {
+                await stageLock.RollbackAsync(CancellationToken.None);
+                await stageLock.DisposeAsync();
+            }
+
+            return result;
+        }
+        catch
+        {
+            await stageLock.RollbackAsync(CancellationToken.None);
+            await stageLock.DisposeAsync();
+            throw;
+        }
+    }
+
+    private async Task<Result<CreateCareTaskResponseDto>> ExecuteLockedAsync(
+        CreateRoutineCareTaskCommand request,
+        MemberOrchard memberOrchard,
+        CancellationToken cancellationToken)
+    {
+        var season = await cropSeasonRepository.GetWithPlanAndStagesByIdAsync(request.CropSeasonId, cancellationToken);
+        if (season is null || season.Zone is null)
         {
             return Result.Failure<CreateCareTaskResponseDto>(CropSeasonErrors.NotFound(request.CropSeasonId));
         }

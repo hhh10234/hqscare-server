@@ -1,5 +1,6 @@
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Domain.Common;
+using HQSCare.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 
@@ -48,6 +49,18 @@ internal sealed class AuditableEntityInterceptor(
             {
                 entry.Entity.ModifiedAt = utcNow;
                 entry.Entity.ModifiedBy = userId;
+            }
+        }
+
+        foreach (var entry in context.ChangeTracker.Entries<CarePlanAdjustment>())
+        {
+            if (entry.State == EntityState.Added)
+            {
+                var createdAtProperty = entry.Property<DateTimeOffset>("CreatedAt");
+                if (createdAtProperty.CurrentValue == default)
+                {
+                    createdAtProperty.CurrentValue = utcNow;
+                }
             }
         }
     }

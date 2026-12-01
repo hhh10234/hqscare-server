@@ -314,10 +314,13 @@ public class Phase7SupplyChainPersistenceIntegrationTests
         foreach (var entityType in model.GetEntityTypes())
         {
             var indexes = entityType.GetIndexes().ToList();
+            var keys = entityType.GetKeys().ToList();
             foreach (var fk in entityType.GetForeignKeys())
             {
                 bool hasCoveringIndex = indexes.Any(idx =>
-                    idx.Properties.Take(fk.Properties.Count).SequenceEqual(fk.Properties));
+                                            idx.Properties.Take(fk.Properties.Count).SequenceEqual(fk.Properties)) ||
+                                        keys.Any(key =>
+                                            key.Properties.Take(fk.Properties.Count).SequenceEqual(fk.Properties));
                 Assert.That(hasCoveringIndex, Is.True,
                     $"Entity '{entityType.ClrType.Name}' FK '{string.Join(",", fk.Properties.Select(p => p.Name))}' must have covering index.");
             }

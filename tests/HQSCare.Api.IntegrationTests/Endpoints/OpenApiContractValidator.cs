@@ -11,6 +11,8 @@ public sealed record ExpectedOperationContract(
     int ExpectedSuccessStatusCode,
     bool SuccessHasBody,
     int[]? AllowedSuccessStatusCodes = null,
+    string RequestBodyMediaType = "application/json",
+    string[]? AllowedSuccessMediaTypes = null,
     string SuccessMediaType = "application/json"
 );
 
@@ -24,7 +26,7 @@ internal static class OpenApiContractValidator
     public static readonly IReadOnlyDictionary<string, ExpectedOperationContract> ContractMatrix =
         new Dictionary<string, ExpectedOperationContract>(StringComparer.OrdinalIgnoreCase)
         {
-            ["post /api/contract-document-uploads"] = new("post", "/api/contract-document-uploads", true, 201, true),
+            ["post /api/contract-document-uploads"] = new("post", "/api/contract-document-uploads", true, 201, true, RequestBodyMediaType: "multipart/form-data"),
             ["get /api/contract-document-uploads/{id}"] = new("get", "/api/contract-document-uploads/{id}", false, 200, true),
             ["post /api/output-contracts/{id}/supply-requests"] = new("post", "/api/output-contracts/{id}/supply-requests", true, 201, true),
             ["put /api/supply-requests/{id}"] = new("put", "/api/supply-requests/{id}", true, 200, true),
@@ -93,6 +95,8 @@ internal static class OpenApiContractValidator
             ["get /api/orchards/{orchardId}/zones/{zoneId}"] = new("get", "/api/orchards/{orchardId}/zones/{zoneId}", false, 200, true),
             ["put /api/orchards/{orchardId}/zones/{zoneId}"] = new("put", "/api/orchards/{orchardId}/zones/{zoneId}", true, 200, true),
             ["delete /api/orchards/{orchardId}/zones/{zoneId}"] = new("delete", "/api/orchards/{orchardId}/zones/{zoneId}", false, 200, false),
+            ["get /api/orchards/{orchardId}/spatial-summary"] = new("get", "/api/orchards/{orchardId}/spatial-summary", false, 200, true),
+            ["get /api/orchards/{orchardId}/care-schedule"] = new("get", "/api/orchards/{orchardId}/care-schedule", false, 200, true),
             ["get /api/orchards/{orchardId}/zones/{zoneId}/rows"] = new("get", "/api/orchards/{orchardId}/zones/{zoneId}/rows", false, 200, true),
             ["post /api/orchards/{orchardId}/zones/{zoneId}/rows"] = new("post", "/api/orchards/{orchardId}/zones/{zoneId}/rows", true, 201, true),
             ["get /api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}"] = new("get", "/api/orchards/{orchardId}/zones/{zoneId}/rows/{rowId}", false, 200, true),
@@ -188,6 +192,11 @@ internal static class OpenApiContractValidator
             ["get /api/crop-seasons/{cropSeasonId}/production-summary"] = new("get", "/api/crop-seasons/{cropSeasonId}/production-summary", false, 200, true),
             ["post /api/crop-seasons"] = new("post", "/api/crop-seasons", true, 201, true),
             ["post /api/crop-seasons/{id}/care-plan"] = new("post", "/api/crop-seasons/{id}/care-plan", true, 200, true),
+            ["post /api/crop-seasons/{id}/care-plan/adjustments"] = new("post", "/api/crop-seasons/{id}/care-plan/adjustments", true, 200, true),
+            ["get /api/crop-seasons/{id}/care-plan"] = new("get", "/api/crop-seasons/{id}/care-plan", false, 200, true),
+            ["get /api/crop-seasons/{id}/care-plan/adjustments"] = new("get", "/api/crop-seasons/{id}/care-plan/adjustments", false, 200, true),
+            ["post /api/crop-seasons/{id}/stages/{stageId}/reviews"] = new("post", "/api/crop-seasons/{id}/stages/{stageId}/reviews", true, 200, true),
+            ["get /api/crop-seasons/{cropSeasonId}/care-schedule"] = new("get", "/api/crop-seasons/{cropSeasonId}/care-schedule", false, 200, true),
             ["get /api/crop-seasons/{id}"] = new("get", "/api/crop-seasons/{id}", false, 200, true),
             ["get /api/crop-seasons"] = new("get", "/api/crop-seasons", false, 200, true),
             ["get /api/dashboards/orchard-operational"] = new("get", "/api/dashboards/orchard-operational", false, 200, true),
@@ -212,6 +221,49 @@ internal static class OpenApiContractValidator
             ["patch /api/care-tasks/{id}/notes"] = new("patch", "/api/care-tasks/{id}/notes", true, 200, true),
             ["patch /api/care-tasks/{id}/reschedule"] = new("patch", "/api/care-tasks/{id}/reschedule", true, 200, true),
             ["post /api/care-tasks/{id}/cancel"] = new("post", "/api/care-tasks/{id}/cancel", true, 200, true),
+            ["get /api/care-tasks/{id}/photos/{photoId}"] = new("get", "/api/care-tasks/{id}/photos/{photoId}", false, 200, true, AllowedSuccessMediaTypes: ["image/jpeg", "image/png", "image/webp"]),
+            ["post /api/care-tasks/{id}/start"] = new("post", "/api/care-tasks/{id}/start", true, 200, true),
+            ["post /api/care-tasks/{id}/photos"] = new("post", "/api/care-tasks/{id}/photos", true, 201, true, AllowedSuccessStatusCodes: [200, 201], RequestBodyMediaType: "multipart/form-data"),
+            ["post /api/care-tasks/{id}/complete"] = new("post", "/api/care-tasks/{id}/complete", true, 200, true),
+            ["post /api/care-tasks/{id}/rework"] = new("post", "/api/care-tasks/{id}/rework", true, 200, true),
+            ["post /api/care-tasks/{id}/verify"] = new("post", "/api/care-tasks/{id}/verify", true, 200, true),
+            ["post /api/care-tasks/{id}/worker-invitation"] = new("post", "/api/care-tasks/{id}/worker-invitation", true, 201, true, [200, 201]),
+            ["get /api/care-tasks/{id}/worker-invitation"] = new("get", "/api/care-tasks/{id}/worker-invitation", false, 200, true),
+            ["post /api/care-tasks/{id}/worker-invitation/revoke"] = new("post", "/api/care-tasks/{id}/worker-invitation/revoke", true, 200, true),
+            ["get /api/care-tasks/{id}/worker-rejoin-requests"] = new("get", "/api/care-tasks/{id}/worker-rejoin-requests", false, 200, true),
+            ["post /api/care-tasks/{id}/worker-rejoin-requests/{requestId}/approve"] = new("post", "/api/care-tasks/{id}/worker-rejoin-requests/{requestId}/approve", true, 200, true),
+            ["post /api/care-tasks/{id}/worker-rejoin-requests/{requestId}/deny"] = new("post", "/api/care-tasks/{id}/worker-rejoin-requests/{requestId}/deny", true, 200, true),
+            ["post /api/care-tasks/{id}/worker-rejoin-admission-reservations"] = new("post", "/api/care-tasks/{id}/worker-rejoin-admission-reservations", true, 200, true),
+            ["post /api/worker-portal/bootstrap"] = new("post", "/api/worker-portal/bootstrap", true, 200, true),
+            ["post /api/worker-portal/tasks/{id}/join"] = new("post", "/api/worker-portal/tasks/{id}/join", true, 201, true, [200, 201, 202]),
+            ["post /api/worker-portal/tasks/{id}/rejoin-requests"] = new("post", "/api/worker-portal/tasks/{id}/rejoin-requests", true, 202, true),
+            ["get /api/worker-portal/tasks/{id}/rejoin-requests/{requestId}"] = new("get", "/api/worker-portal/tasks/{id}/rejoin-requests/{requestId}", false, 200, true),
+            ["post /api/worker-portal/tasks/{id}/rejoin-requests/{requestId}/redeem"] = new("post", "/api/worker-portal/tasks/{id}/rejoin-requests/{requestId}/redeem", false, 201, true, [200, 201]),
+            ["get /api/worker-portal/tasks/{id}"] = new("get", "/api/worker-portal/tasks/{id}", false, 200, true),
+            ["get /api/worker-portal/tasks/{id}/progress-updates"] = new("get", "/api/worker-portal/tasks/{id}/progress-updates", false, 200, true),
+            ["post /api/worker-portal/tasks/{id}/progress-updates"] = new("post", "/api/worker-portal/tasks/{id}/progress-updates", true, 201, true),
+            ["get /api/worker-portal/tasks/{id}/resources"] = new("get", "/api/worker-portal/tasks/{id}/resources", false, 200, true),
+            ["get /api/worker-portal/tasks/{id}/target-plants"] = new("get", "/api/worker-portal/tasks/{id}/target-plants", false, 200, true),
+            ["post /api/worker-portal/tasks/{id}/photos"] = new("post", "/api/worker-portal/tasks/{id}/photos", true, 201, true, AllowedSuccessStatusCodes: [200, 201], RequestBodyMediaType: "multipart/form-data"),
+            ["get /api/worker-portal/tasks/{id}/photos/{photoId}"] = new("get", "/api/worker-portal/tasks/{id}/photos/{photoId}", false, 200, true, AllowedSuccessMediaTypes: ["image/jpeg", "image/png", "image/webp"]),
+            ["post /api/worker-portal/tasks/{id}/complete"] = new("post", "/api/worker-portal/tasks/{id}/complete", true, 200, true),
+            ["get /api/worker-portal/tasks/{id}/completion-history"] = new("get", "/api/worker-portal/tasks/{id}/completion-history", false, 200, true),
+            ["get /api/worker-portal/tasks/{id}/current-completion"] = new("get", "/api/worker-portal/tasks/{id}/current-completion", false, 200, true),
+            ["get /api/worker-portal/tasks/{id}/current-completion/photos"] = new("get", "/api/worker-portal/tasks/{id}/current-completion/photos", false, 200, true),
+            ["get /api/worker-portal/tasks/{id}/current-completion/text-chunks"] = new("get", "/api/worker-portal/tasks/{id}/current-completion/text-chunks", false, 200, true),
+            ["get /api/worker-portal/tasks/{id}/completion-history/{historyOrdinal}/photos"] = new("get", "/api/worker-portal/tasks/{id}/completion-history/{historyOrdinal}/photos", false, 200, true),
+            ["get /api/worker-portal/tasks/{id}/completion-history/{historyOrdinal}/text-chunks"] = new("get", "/api/worker-portal/tasks/{id}/completion-history/{historyOrdinal}/text-chunks", false, 200, true),
+            ["post /api/orchards/{orchardId}/inspections"] = new("post", "/api/orchards/{orchardId}/inspections", true, 201, true),
+            ["get /api/orchards/{orchardId}/inspections"] = new("get", "/api/orchards/{orchardId}/inspections", false, 200, true),
+            ["get /api/orchards/{orchardId}/inspections/{inspectionId}"] = new("get", "/api/orchards/{orchardId}/inspections/{inspectionId}", false, 200, true),
+            ["post /api/orchards/{orchardId}/findings"] = new("post", "/api/orchards/{orchardId}/findings", true, 201, true),
+            ["get /api/orchards/{orchardId}/findings"] = new("get", "/api/orchards/{orchardId}/findings", false, 200, true),
+            ["get /api/orchards/{orchardId}/findings/{findingId}"] = new("get", "/api/orchards/{orchardId}/findings/{findingId}", false, 200, true),
+            ["post /api/orchards/{orchardId}/findings/{findingId}/observations"] = new("post", "/api/orchards/{orchardId}/findings/{findingId}/observations", true, 201, true),
+            ["post /api/orchards/{orchardId}/findings/{findingId}/resolve"] = new("post", "/api/orchards/{orchardId}/findings/{findingId}/resolve", true, 200, true),
+            ["post /api/orchards/{orchardId}/findings/{findingId}/corrective-tasks"] = new("post", "/api/orchards/{orchardId}/findings/{findingId}/corrective-tasks", true, 201, true),
+            ["post /api/orchards/{orchardId}/findings/{findingId}/photos"] = new("post", "/api/orchards/{orchardId}/findings/{findingId}/photos", true, 201, true, AllowedSuccessStatusCodes: [200, 201], RequestBodyMediaType: "multipart/form-data"),
+            ["get /api/orchards/{orchardId}/findings/{findingId}/photos/{photoId}"] = new("get", "/api/orchards/{orchardId}/findings/{findingId}/photos/{photoId}", false, 200, true, AllowedSuccessMediaTypes: ["image/jpeg", "image/png", "image/webp"]),
         };
 
     // --- Detector v1 Implementation ---
@@ -413,8 +465,6 @@ internal static class OpenApiContractValidator
                 targetMatrix.TryGetValue(operationKey, out var contract);
 
                 var hasRequestBodyProp = operation.Value.TryGetProperty("requestBody", out var requestBody);
-                var expectedMedia = operation.Name == "post" && path.Name == "/api/contract-document-uploads"
-                    ? "multipart/form-data" : "application/json";
 
                 if (contract is not null && !contract.HasRequestBody)
                 {
@@ -449,18 +499,20 @@ internal static class OpenApiContractValidator
                     {
                         violations.Add($"{path.Name} {operation.Name} requestBody must declare exactly 1 media type");
                     }
-                    else if (mediaTypes[0] != expectedMedia)
+                    else if (mediaTypes[0] != contract.RequestBodyMediaType)
                     {
-                        violations.Add($"{path.Name} {operation.Name} requestBody media type must be {expectedMedia}");
+                        violations.Add($"{path.Name} {operation.Name} requestBody media type must be {contract.RequestBodyMediaType}");
                     }
                     else
                     {
-                        var mediaTypeObj = content.GetProperty(expectedMedia);
+                        var mediaTypeObj = content.GetProperty(contract.RequestBodyMediaType);
                         if (!mediaTypeObj.TryGetProperty("schema", out _))
                         {
                             violations.Add($"{path.Name} {operation.Name} requestBody must declare schema");
                         }
                     }
+
+                    continue;
                 }
                 else if (hasRequestBodyProp)
                 {
@@ -471,17 +523,18 @@ internal static class OpenApiContractValidator
                     }
 
                     var mediaTypes = content.EnumerateObject().Select(c => c.Name).ToList();
+                    var expectedMediaType = contract?.RequestBodyMediaType ?? "application/json";
                     if (mediaTypes.Count != 1)
                     {
                         violations.Add($"{path.Name} {operation.Name} requestBody must declare exactly 1 media type");
                     }
-                    else if (mediaTypes[0] != expectedMedia)
+                    else if (mediaTypes[0] != expectedMediaType)
                     {
-                        violations.Add($"{path.Name} {operation.Name} requestBody media type must be {expectedMedia}");
+                        violations.Add($"{path.Name} {operation.Name} requestBody media type must be {expectedMediaType}");
                     }
                     else
                     {
-                        var mediaTypeObj = content.GetProperty(expectedMedia);
+                        var mediaTypeObj = content.GetProperty(expectedMediaType);
                         if (!mediaTypeObj.TryGetProperty("schema", out _))
                         {
                             violations.Add($"{path.Name} {operation.Name} requestBody must declare schema");
@@ -540,20 +593,30 @@ internal static class OpenApiContractValidator
                                 else
                                 {
                                     var mediaTypes = content.EnumerateObject().Select(c => c.Name).ToList();
-                                    if (mediaTypes.Count != 1)
+                                    var expectedMediaTypes = contract.AllowedSuccessMediaTypes ?? [contract.SuccessMediaType];
+                                    if (mediaTypes.Count != expectedMediaTypes.Length)
                                     {
-                                        violations.Add($"{path.Name} {operation.Name} response {expectedCodeStr} must declare exactly 1 media type");
+                                        violations.Add(expectedMediaTypes.Length == 1
+                                            ? $"{path.Name} {operation.Name} response {expectedCodeStr} must declare exactly 1 media type"
+                                            : $"{path.Name} {operation.Name} response {expectedCodeStr} must declare exactly {expectedMediaTypes.Length} media type(s)");
                                     }
-                                    else if (mediaTypes[0] != contract.SuccessMediaType)
+                                    else if (!mediaTypes.OrderBy(m => m, StringComparer.Ordinal).SequenceEqual(expectedMediaTypes.OrderBy(m => m, StringComparer.Ordinal), StringComparer.Ordinal))
                                     {
-                                        violations.Add($"{path.Name} {operation.Name} response {expectedCodeStr} media type must be {contract.SuccessMediaType}");
+                                        violations.Add(expectedMediaTypes.Length == 1
+                                            ? $"{path.Name} {operation.Name} response {expectedCodeStr} media type must be {expectedMediaTypes[0]}"
+                                            : $"{path.Name} {operation.Name} response {expectedCodeStr} media types must be [{string.Join(", ", expectedMediaTypes)}]");
                                     }
                                     else
                                     {
-                                        var mediaTypeObj = content.GetProperty(contract.SuccessMediaType);
-                                        if (!mediaTypeObj.TryGetProperty("schema", out _))
+                                        foreach (var mediaType in expectedMediaTypes)
                                         {
-                                            violations.Add($"{path.Name} {operation.Name} response {expectedCodeStr} must declare schema");
+                                            var mediaTypeObj = content.GetProperty(mediaType);
+                                            if (!mediaTypeObj.TryGetProperty("schema", out _))
+                                            {
+                                                violations.Add(expectedMediaTypes.Length == 1
+                                                    ? $"{path.Name} {operation.Name} response {expectedCodeStr} must declare schema"
+                                                    : $"{path.Name} {operation.Name} response {expectedCodeStr} media type '{mediaType}' must declare schema");
+                                            }
                                         }
                                     }
                                 }

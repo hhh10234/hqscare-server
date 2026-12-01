@@ -101,4 +101,84 @@ public static class CropSeasonValidationCodes
         DefaultHttpStatus = 400,
         Location = ErrorPayloadLocation.ValidationErrorItem)]
     public const string StatusInvalidValue = "CropSeason.Status.InvalidValue";
+
+    [ValidationCodeMetadata(
+        Description = "Crop season stage identifier is required.",
+        Conditions = "Crop season stage identifier is missing or empty GUID.",
+        Distinctions = "Field-level validation error for target stage route parameter.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string StageIdRequired = "CropSeason.StageId.Required";
+
+    [ValidationCodeMetadata(
+        Description = "Review date is required.",
+        Conditions = "Review date is missing or null.",
+        Distinctions = "Field-level validation error for stage review date.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string ReviewDateRequired = "CropSeason.ReviewDate.Required";
+
+    [ValidationCodeMetadata(
+        Description = "Field observations are required.",
+        Conditions = "Field observations are missing, null, empty, or whitespace.",
+        Distinctions = "Enforces mandatory observational notes for stage review.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string ObservationsRequired = "CropSeason.Observations.Required";
+
+    [ValidationCodeMetadata(
+        Description = "Field observations cannot exceed 1000 characters.",
+        Conditions = "Trimmed field observations exceed 1000 characters.",
+        Distinctions = "Field length restriction per StageReview entity schema.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string ObservationsTooLong = "CropSeason.Observations.TooLong";
+
+    [ValidationCodeMetadata(
+        Description = "Review decision is required.",
+        Conditions = "Review decision is missing, null, or empty string.",
+        Distinctions = "Distinct from DecisionInvalid when a non-empty unsupported value is supplied.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string DecisionRequired = "CropSeason.Decision.Required";
+
+    [ValidationCodeMetadata(
+        Description = "Review decision is invalid.",
+        Conditions = "Non-empty review decision does not equal 'Keep' or 'Transition'.",
+        Distinctions = "Case-sensitive exact literal check excluding whitespace and numeric strings.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string DecisionInvalid = "CropSeason.Decision.Invalid";
+
+    [ValidationCodeMetadata(
+        Description = "Reason is required for a Keep review.",
+        Conditions = "Decision is 'Keep' and reason is missing, null, empty, or whitespace.",
+        Distinctions = "Conditional field-level check; optional for Transition.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string ReasonRequired = "CropSeason.ReviewReason.Required";
+
+    [ValidationCodeMetadata(
+        Description = "Reason cannot exceed 500 characters.",
+        Conditions = "Trimmed reason exceeds 500 characters for either Keep or Transition.",
+        Distinctions = "Field length restriction per StageReview entity schema.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string ReasonTooLong = "CropSeason.ReviewReason.TooLong";
+
+    [ValidationCodeMetadata(
+        Description = "Next review date is required for a Keep review.",
+        Conditions = "Decision is 'Keep' and nextReviewDate is missing or null.",
+        Distinctions = "Conditional field-level check; ignored on Transition.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string NextReviewDateRequired = "CropSeason.NextReviewDate.Required";
+
+    [ValidationCodeMetadata(
+        Description = "Next review date must be after the review date.",
+        Conditions = "Decision is 'Keep' and nextReviewDate is less than or equal to reviewDate.",
+        Distinctions = "Field-level date comparison before season EndDate resource bound check.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string NextReviewDateInvalid = "CropSeason.NextReviewDate.Invalid";
 }

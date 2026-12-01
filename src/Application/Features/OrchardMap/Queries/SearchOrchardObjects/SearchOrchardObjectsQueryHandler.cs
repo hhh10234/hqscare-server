@@ -44,13 +44,19 @@ internal sealed class SearchOrchardObjectsQueryHandler(
             ? request.ObjectTypes.Distinct().ToArray()
             : _allTypes;
 
+        var fruitType = string.IsNullOrWhiteSpace(request.FruitType)
+            ? null
+            : request.FruitType.Trim().ToUpperInvariant();
+
         var criteria = new OrchardSearchCriteria(
             searchTerm,
             request.ZoneId,
             request.RowId,
             request.VarietyId,
             lifecycleStatuses,
-            objectTypes);
+            objectTypes,
+            request.IsEmptyPosition,
+            fruitType);
 
         var items = await orchardMapQueries.SearchAsync(header.OrchardId, criteria, cancellationToken);
 

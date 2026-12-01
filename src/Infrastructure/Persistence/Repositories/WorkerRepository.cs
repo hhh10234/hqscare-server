@@ -13,6 +13,17 @@ internal sealed class WorkerRepository(ApplicationDbContext context)
             .FirstOrDefaultAsync(x => x.Id == id, ct);
     }
 
+    public async Task<Worker?> GetByPhoneNumberAsync(
+        Guid memberOrchardId,
+        string phoneNumber,
+        CancellationToken ct = default)
+    {
+        return await context.Workers
+            .FirstOrDefaultAsync(
+                x => x.MemberOrchardId == memberOrchardId && x.PhoneNumber == phoneNumber,
+                ct);
+    }
+
     public async Task<bool> ExistsByPhoneNumberAsync(Guid memberOrchardId, string phoneNumber, CancellationToken ct = default)
     {
         return await context.Workers

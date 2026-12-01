@@ -118,4 +118,16 @@ internal sealed class CropSeasonQueries(ApplicationDbContext context) : ICropSea
                 && p.PlantPosition.PlantingRow != null
                 && p.PlantPosition.PlantingRow.ZoneId == zoneId, ct);
     }
+
+    public async Task<bool> HasUnfinishedTasksForStageAsync(Guid cropSeasonStageId, CancellationToken ct = default)
+    {
+        return await context.CareTasks
+            .AsNoTracking()
+            .AnyAsync(t => t.CropSeasonStageId == cropSeasonStageId
+                && t.Status != CareTaskStatus.Verified
+                && !(t.Status == CareTaskStatus.Cancelled
+                    && t.CancellationReason != null
+                    && t.CancellationReason.Trim() != string.Empty),
+                ct);
+    }
 }

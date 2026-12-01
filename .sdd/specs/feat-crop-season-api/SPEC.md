@@ -1,7 +1,7 @@
-# SPEC — API mở mùa vụ và áp kế hoạch ban đầu (UC-047/048)
+# SPEC — API mùa vụ: mở, áp kế hoạch và rà soát giai đoạn (UC-047/048/050)
 
-> Version: 1.0.3 | Owner: Navigator | Ngày: 2026-11-08
-> Status: APPROVED — Navigator nghiệm thu kỹ thuật triển khai/hợp đồng ngày 2026-11-08; Git/publication/CI/merge và completion vẫn chờ xác minh riêng.
+> Version: 1.1.0 | Owner: Navigator | Ngày: 2026-11-22
+> Status: UC-047/048 giữ nghiệm thu kỹ thuật 2026-11-08 và các gate delivery riêng; UC-050 §9 APPROVED DESIGN ONLY 2026-11-22, implementation/runtime/test execution UNVERIFIED, không DONE.
 > Issue: [#37](https://github.com/hhh10234/hqscare-server/issues/37)
 > Plan: `.sdd/plans/2026-11-08-crop-season-care-plan-api.md`, mục 10 Duyệt.
 
@@ -11,7 +11,7 @@ Mở đúng bốn operations owner: tạo CropSeason, apply SeasonalCarePlan ban
 
 Nguồn: UC-047/048; GBR-04/44/45/47/50/78; SPEC nền mục 3; `.rules/result.md`, `.rules/api-contract.md`, ADR-001/001b,003/004/006,009/010/014,015–019/021/022. Plan giữ HOW và test strategy; SPEC này khóa WHAT/contract. Những chỉnh lý giới hạn tại mục 5/8 dưới đây ưu tiên hơn pseudo-code/example cũ trong plan, không cần mở thêm vòng DRAFT.
 
-Không mở UC049/050/051/081, điều chỉnh/chuyển/đóng mùa, jobs/notification, scheduling sau nghiệm thu task, inventory CRUD, CareTask hoặc worker. Không migration/package/config/project/rules/ADR, không sửa Domain entities/invariants.
+Baseline UC-047/048 không mở UC049/051/081, điều chỉnh/chuyển/đóng mùa, jobs/notification, scheduling sau nghiệm thu task, inventory CRUD, CareTask hoặc worker. Ngoại lệ additive ngày2026-11-22: §9 đặc tả UC-050 rà soát/chuyển giai đoạn trong mùa, không chuyển/đóng mùa; chỉ APPROVED DESIGN để hoàn thiện tài liệu test. §9 nêu dependency phối hợp task-writers, không cấp quyền sửa CareTask/source hoặc execution. Không migration/package/config/project/rules/ADR, không sửa Domain entities/invariants. Quyền triển khai lịch sử §8 chỉ thuộc baseline047/048, không áp sang050.
 
 ## 2. Actor, ownership và lựa chọn đầu vào
 
@@ -108,3 +108,97 @@ Chỉnh lý nhỏ được khóa tại thân SPEC thay vì vòng sửa DRAFT m�
 2026-11-08 — v1.0.3: log105:89–94 xác minh cùng true race còn có SQL2601 tại UQ_SeasonalCarePlan_CropSeason. Navigator mở đúng index này vào classifier có điều kiện mục6; fallback plan unique và reapply fresh token giữ CarePlanAlreadyApplied. Không khẳng định SQL đảo thứ tự statement từ submitted batch. Snapshot trước Duyệt `reviews/UC-047-048-before-plan-race-approval-20261108/`, runner109 EXIT0; đây là chỉnh lý HOW để giữ nguyên error contract, không nới assertion/transaction. Kiểm chứng theo Duyệt mới mục10 plan, chưa acceptance/DONE.
 
 Cho phép agent triển khai source/tests trong allowlist plan và catalog hẹp đã chốt, build/unit/architecture bằng runner và output cách ly. API FE không dừng/restart/đụng output runtime. SQL integration/runtime/schema generation chỉ sau xác minh slot/DB test cách ly, không chồng phiên; chưa có slot được cấp qua approval này. Agent phối hợp Navigator trước bước đó, không tự bật SQL/Redis/services. Không đọc secrets/settings.local nội dung, thêm package, commit/push/PR/merge hoặc tự DONE. Khi hoàn tất phạm vi chạy /check-constraints và dừng REVIEW; mọi lệnh dotnet/evidence theo runner, final -Check nếu được giao là tool cuối, kể cả đỏ.
+
+## 9. UC-050 — Rà soát giai đoạn mùa vụ (APPROVED DESIGN ONLY)
+
+### 9.1. Nguồn, quyền và giới hạn
+
+2026-11-22 — Navigator duyệt contract riêng UC-050 sau review R1–R3 và snapshot trước Duyệt `reviews/uc050-contract-before-approval-20261122/manifest.json` tại workspace Navigator, runner542 PASS/exit0. Masterplan `2026-11-17-fe03-fe04-focused-testing`, review `reviews/2026-11-22-remaining-api-contract-proposal-review.md`. Các quyết định tại §9 ưu tiên hơn alternatives/pseudo-code proposal BatchB. §5/7/8 và acceptance047/048 giữ nguyên; không dùng acceptance cũ cho050.
+
+Nguồn Domain worktree UC049: `CropSeason.ReviewStageTransition` (`CropSeason.cs:1259–1399`), `CropSeasonStage`, `StageReview`, `ExpectedCare`; Domain SPEC feat-crop-season §3 UC050. Factory StageReview trim strings nhưng không enforce max constants: length validation ở API/Application là thiết kế bổ sung. Root OCC/lock protocol dưới đây là seam đề xuất, chưa có bằng chứng implementation. Chỉ tài liệu test trong lượt hiện hành, không source/NUnit/build/test/runtime/SQL/Git, không đổi Domain/schema/DB options hoặc ADR/rules.
+
+### 9.2. Route, actor và wire
+
+`POST /api/crop-seasons/{id}/stages/{stageId}/reviews` SHALL chỉ JWT role OrchardOwner; actor từ ICurrentUser.Id. Ownership SHALL resolve `CropSeason.Zone.MemberOrchard.OwnerId`, không nhận actor từ request. Season missing/foreign trả404 CropSeason.NotFound trước token/state. Actual stageId là CropSeasonStage.Id thuộc season, không baseline SeasonalStage.Id. Không inline Guid route constraint; malformed route Guid SHALL binding400, không generic404 do constraint.
+
+JSON camelCase, enum string, DateOnly `yyyy-MM-dd`, token Base64 giải mã đúng8byte. Mọi lỗi theo `.rules/api-contract.md`: Content-Type application/problem+json, `type=https://datatracker.ietf.org/doc/html/rfc9457`, root errorCode/traceId. Validation400 có `errors` và `validationErrors:[{field,code,message}]`; mã binding/field nằm ở child `code`, không child `errorCode`. Messages tiếng Anh. Result/business errors dùng root errorCode, không bọc thành Common.ValidationFailed.
+
+### 9.3. Request và validation
+
+| Field | Kiểu request | Rule / child code ở validation400 |
+|---|---|---|
+| id, stageId (route) | Guid | Guid.Empty → CropSeason.Id.Required / CropSeason.StageId.Required; malformed → Common.InvalidInputType |
+| reviewDate | DateOnly? | missing/null → CropSeason.ReviewDate.Required; malformed → Common.InvalidInputType |
+| fieldObservations | string? | Trim trước kiểm length; blank/missing/null → CropSeason.Observations.Required; >1000 → CropSeason.Observations.TooLong |
+| decision | string? | Chỉ literal chính xác Keep hoặc Transition; missing/null/empty → CropSeason.Decision.Required; string khác kể cả whitespace/case khác/numeric-string → CropSeason.Decision.Invalid. JSON number/object/array → Common.InvalidInputType. Không nullable-enum converter thay oracle này, không default Transition=0 |
+| reason | string? | Trim; Keep blank/missing/null → CropSeason.ReviewReason.Required; nếu có sau trim >500 ở cả hai decision → CropSeason.ReviewReason.TooLong |
+| nextReviewDate | DateOnly? | Keep missing/null → CropSeason.NextReviewDate.Required; khi cả hai ngày có giá trị, <=reviewDate → CropSeason.NextReviewDate.Invalid. Transition bỏ qua và normalize null trước gọi Domain/persist/response |
+| nextStageOneTimeDates | Dictionary<Guid,DateOnly>? | Malformed Guid key/DateOnly value/null value → Common.InvalidInputType; Keep bỏ qua nội dung sau binding, không membership/date validation. Transition theo §9.4 |
+| rowVersion | string? | missing/null/blank → CropSeason.RowVersion.Required; invalid Base64 hoặc decoded length khác8 → CropSeason.RowVersion.InvalidFormat |
+
+Malformed JSON → child Common.InvalidJsonFormat theo hợp đồng chung. Các field kiểu ngày dù thuộc nhánh ignored vẫn phải bind được nếu gửi; ignored không cho phép invalid JSON/type. Field-only checks gồm conditional Keep required/local date comparison SHALL chạy trước resource lookup, không DB query để làm validator. API SHALL không để required value types thiếu âm thầm thành Guid.Empty/default enum/DateOnly.MinValue. Ngày `0001-01-01` explicit là ngày parse được, không đồng nhất với missing; áp bounds tài nguyên.
+
+### 9.4. Thứ tự lỗi và nghiệp vụ
+
+1. Authentication401 → role403 Auth.Forbidden → binding/field-only400 root Common.ValidationFailed.
+2. Season missing/foreign404 CropSeason.NotFound → stale token precheck409 Common.ConcurrencyConflict → stage không thuộc season404 CropSeason.StageNotFound → season not Active400 CropSeason.SeasonNotActive → stage not Active400 CropSeason.InvalidStageTransition. Stage lookup trước state là quyết định API, không sửa thứ tự Domain method.
+3. Stage.StartDate null, reviewDate<stage.StartDate hoặc reviewDate>season.EndDate (nếu có) →400 CropSeason.InvalidDates.
+4. Keep: nextReviewDate>season.EndDate (nếu có) →400 **root CropSeason.InvalidDates** theo Domain1303–1305; không dùng NextReviewDate.Invalid ở resource bound. Hợp lệ append đúng một StageReview, giữ stage Active và ExpectedReviewDate, không tạo ExpectedCare/CareTask. Gate task không chặn Keep.
+5. Transition: theo đúng thứ tự **task gate → next stage → pinned baseline hierarchy → map membership → coverage → map dates** dưới đây; không validate ngày map lạ trước membership hoặc lấy latest baseline. Mỗi nhóm phải đạt mới sang nhóm sau.
+6. Commit OCC conflict409 Common.ConcurrencyConflict; lỗi persistence/audit khác không tự map business409 hoặc retry, giữ pipeline hiện hành. Mọi thất bại không partial mutation.
+
+Task gate xét **tất cả** CareTask có CropSeasonStageId==currentStage.Id, không thu hẹp IsMandatory. Finished chỉ `Verified` hoặc (`Cancelled` và CancellationReason không null/blank/whitespace). Scheduled/InProgress/Completed và Cancelled thiếu reason đều unfinished →400 CropSeason.UnfinishedTasksRemain. Không có task là gate đạt. Domain nhận bool `allTasksFinishedOrCancelled = !HasUnfinishedTasksForStageAsync(...)`; Application gọi query/repository abstraction, EF/predicate ở Infrastructure, không DbContext/EF LINQ trong handler. Domain Cancel bình thường enforce reason; ca abnormal Cancelled thiếu reason chỉ kiểm ở cấp doubles/in-memory phù hợp, không tự tạo SQL data trái invariants.
+
+Next stage là NotStarted có StageOrder>current theo StageOrder tăng dần đầu tiên; không có →400 CropSeason.InvalidStageTransition. Không tự đóng mùa ở stage cuối. Baseline lấy theo BaselineLifecycleId đã pin, kiểm null → BaselineLifecycleRequired; Id không khớp → BaselineLifecycleMismatch; CurrentLifecycleStageId không thuộc baseline → LifecycleStageNotFound; nextStage.SeasonalStageId không thuộc lifecycle stage đó → SeasonalStageNotFound. Tất cả mã có prefix CropSeason., status400, là Result errors.
+
+Transition map: tập hợp hợp lệ là IDs **OneTime** actions của next seasonal stage trong pinned baseline. Bất kỳ extra/wrong-stage/Recurring key →400 CropSeason.InvalidCareActionInOneTimeDates. Sau membership, thiếu bất kỳ OneTime key →400 CropSeason.OneTimeExpectedDateRequired. Không có OneTime: null/omitted/empty đều hợp lệ, bất kỳ key đều invalid. Sau coverage, mọi mapped date SHALL>=reviewDate và<=season.EndDate nếu có; vi phạm →400 CropSeason.InvalidDates. Reject extra là API bổ sung theo UC048, không claim Domain foreach hiện đã reject.
+
+Hợp lệ: current.Close(reviewDate) →Closed/EndDate=reviewDate; next.Activate(reviewDate) →Active/StartDate=reviewDate; sinh đúng một ExpectedCare cho mỗi action của next stage, Recurring date=reviewDate, OneTime date=map[action.Id]. ExpectedCare không status; không sinh CareTask, không đổi ExpectedReviewDate ngoài Domain hiện hành. Append đúng một StageReview. reason optional Transition lưu giá trị trimmed theo Domain; nextReviewDate luôn null ở Transition.
+
+### 9.5. Response200
+
+| Field | Type / nullability / meaning |
+|---|---|
+| stageReviewId | Guid, review vừa append |
+| cropSeasonId | Guid, season.Id |
+| cropSeasonStageId | Guid, actual current stage vừa review |
+| reviewDate | DateOnly string |
+| fieldObservations | string đã trim |
+| decision | Keep hoặc Transition |
+| reason | nullable string đã trim, theo Domain |
+| nextReviewDate | DateOnly?; Keep ngày hợp lệ, Transition null |
+| currentStageStatus | Active khi Keep, Closed khi Transition |
+| nextActivatedStage | null khi Keep; object dưới đây khi Transition |
+| rowVersion | Base64 8byte, SQL-generated root token **của chính commit này** |
+
+nextActivatedStage: `{stageId:Guid,stageName:string,stageOrder:int,status:"Active",startDate:DateOnly,expectedReviewDate:DateOnly,expectedCaresCount:int}`. expectedCaresCount đếm mốc mới tạo của lần Transition, không đếm CareTask hoặc lịch tương lai. Không có trường activatedTasksCount. Token lấy từ EF generated property/deferred accessor sau successful SaveChanges, không SELECT arbitrary latest token sau commit; request khác commit sau không được làm response request này mang token của họ.
+
+### 9.6. Persistence/OCC, serialization và dependency task-writers
+
+Application SHALL dùng abstraction; repository Infrastructure nạp season + Zone.MemberOrchard + pinned baseline tree + actual stages/children và gắn root OriginalValue từ token request. Sau ownership precheck stale bằng bytes. Seam **đề xuất** TrackStageReview SHALL mark root scalar SeasonName Modified để SQL UPDATE kiểm token/xoay rowversion, track đúng StageReview/ExpectedCare mới Added, đúng stage có thay đổi; không mark toàn graph hoặc stage Keep không đổi chỉ vì pseudo-code proposal. Chỉ children Added/Modified không tự xoay root token. Không giả định DML root chạy trước children. Root+review+stages+expected cares+audit commit nguyên tử một UoW SaveChanges; handler không EF/SaveChanges/two-flush. Failure không xoay persisted token hoặc lưu partial. Deferred DTO accessor đọc season.RowVersion do SQL UPDATE của own commit, không latest reload.
+
+**Phương án A được chọn, chưa implement/verify:** Transition và mọi task-writer có thể thêm/rebind task unfinished vào stage SHALL phối hợp cùng row CropSeasonStages bằng UPDLOCK,HOLDLOCK trong **cùng explicit transaction bắt đầu trước protected reads**, giữ tới commit/rollback. UnitOfWork SaveChanges transaction mặc định chỉ bao writes không đủ; cần seam abstraction quản lý transaction bao protected read + mutation. Không nested independent transaction, không tự SQL/runtime/DB options ở lượt tài liệu.
+
+- Review: sau field checks và ownership, acquire lock actual stage trước gate; sau acquire SHALL resolve fresh stage/root/next state từ DB, không tái dùng tracked Active cũ hoặc snapshot trước wait. Nếu cần reload tracked entities, implementation phải cập nhật đúng current values nhưng giữ OriginalValue token request; không silently nhận token mới. Recheck stale/membership/state theo §9.4 trên state vừa resolve, rồi gate, Domain mutation và commit. Lock SQL phải parameterized; không EF/SQL ở Application.
+- Task-writer hiện hữu cần phối hợp: `CreateRoutineCareTaskCommandHandler` (source33–59 kiểm season/actual stage Active). Acquire cùng stage trước check Active/insertion; sau wait đọc state tươi gồm season condition, không identity-map cũ. Nếu review thắng trước, writer thấy Closed và không INSERT, trả existing task-writer stage eligibility error (không tạo mã StageClosed giả định ở đây). Nếu task-writer thắng trước, review sau wait thấy task mới, trả400 CropSeason.UnfinishedTasksRemain.
+- `RequestCareTaskReworkCommandHandler` chuyển Completed→InProgress; cả hai unfinished, không đổi gate từ empty sang nonempty, không tự yêu cầu endpoint này tham gia protocol. Verified/valid-Cancelled→unfinished (nếu có writer), insert/rebind khác trong tương lai đều phải tham gia; không claim placeholder UpdateCareTask là handler live.
+- UC066 corrective creation gắn stage là dependency tương lai, chưa có runtime guarantee. Rebind tương lai phải acquire từng stage liên quan theo một thứ tự StageId thống nhất ở mọi participant; **ORDER BY trong một SELECT không tự chứng minh thứ tự acquire/deadlock-free**. Không mở rebind endpoint, deadlock mapping1205/1222, retry hoặc migration. Phương ánB versioncolumn bị loại.
+- Hai review cùng token: một success200, một stale/commit409; giữ error precedence bằng token recheck sau wait, không trả stage-state400 thay stale409. Các SQL stage unique/DML-order interactions và transaction seam thực tế cần chứng minh khi có quyền triển khai/runtime; không suy lock/root Modified đã chứng minh chúng. Nếu không giữ được contract trong UoW hiện hành, báo BLOCKED, không nới assertion/error hoặc mở flush thứ hai.
+
+### 9.7. Audit
+
+Keep và Transition SHALL thêm ChangeHistory cùng transaction: EntityType CropSeason, EntityId season.Id, Action Update, ActorId ICurrentUser.Id, ActorType User, Timestamp TimeProvider.GetUtcNow(). IP lấy provider/policy hiện hành ADR022, không đổi retention/schema/log secrets. Snapshot gồm stageReviewId,cropSeasonStageId,decision,reviewDate,nextReviewDate,previousStageStatus,newStageStatus,nextActivatedStageId (null Keep),expectedCaresGeneratedCount (0 Keep). Audit failure rollback root/children/history; không nhận chỉ inspect tracker thay persisted atomicity proof.
+
+### 9.8. AC50 — chưa chạy, chỉ Navigator nghiệm thu
+
+- [ ] AC50-01: JWT401/role403, ownership404 trước token/state, actual stage ID thuộc season; không lộ foreign resource.
+- [ ] AC50-02: Active season/stage, review date bounds kể cả StartDate null, next NotStarted và pinned hierarchy/errors đúng §9.4; stage cuối không tự đóng mùa.
+- [ ] AC50-03: Required/null/default, string decision/binding, trim/max1000/500, token8byte và route/map malformed; errors/validationErrors[].code/precedence đúng §9.2–9.4.
+- [ ] AC50-04: Keep chỉ append một review, giữ Active/ExpectedReviewDate, nextReviewDate valid; không sinh expected care/task, không task-gate block Keep.
+- [ ] AC50-05: Gate mọi task, unfinished Scheduled/InProgress/Completed, Verified/Cancelled-valid và Cancelled-invalid đúng predicate; empty gate đạt, không lọc mandatory.
+- [ ] AC50-06: Transition đóng/mở đúng dates, sinh đúng một ExpectedCare/action với Recurring/OneTime dates, không CareTask; response typed/null/count đúng §9.5.
+- [ ] AC50-07: Map extra/wrong-stage/Recurring→InvalidCareActionInOneTimeDates trước coverage→OneTimeExpectedDateRequired trước dates→InvalidDates; no-OneTime null/empty/omitted đạt, Keep ignored sau binding.
+- [ ] AC50-08: Root OCC stale/true same-token race một200/một409, own-commit response token; cả hai winner schedules của stage/task coordination; audit/DB fault atomicity và failure không partial/token mutation. Transaction seam/DML interactions/task-writer participation cần evidence thật trước nghiệm thu.
+
+Status tất cả AC50: Not Run/UNVERIFIED; APPROVED DESIGN không thay runtime acceptance hoặc task DONE. Tài liệu test phải truy vết các AC/nhánh trên ở cấp phù hợp, không suy test execution từ contract hoặc suite lịch sử. Report trước NUnit/code; round tuần tự, chỉ Failed mới sửa/retest round kế tiếp, Passed thì dừng và round sau Not Required. Không ghi PASS chưa có case evidence.
+

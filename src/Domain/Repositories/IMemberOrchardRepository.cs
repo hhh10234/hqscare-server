@@ -6,6 +6,8 @@ public interface IMemberOrchardRepository
 {
     Task<MemberOrchard?> GetByIdAsync(Guid id, CancellationToken ct = default);
 
+    Task<MemberOrchard?> GetByIdAsNoTrackingAsync(Guid id, CancellationToken ct = default) => GetByIdAsync(id, ct);
+
     Task<MemberOrchard?> GetForUpdateAsync(
         Guid id, byte[] originalRowVersion, CancellationToken ct = default);
 

@@ -27,6 +27,12 @@ public sealed class SearchOrchardObjectsQueryValidator : AbstractValidator<Searc
             .IsInEnum()
                 .WithErrorCode(OrchardMapValidationCodes.ObjectTypesInvalidValue)
                 .WithMessage("Object type must be one of Zone, Row, Position, Plant.");
+
+        RuleFor(x => x.FruitType)
+            .Must(ft => ft!.Trim().Length <= 50)
+                .WithErrorCode(OrchardMapValidationCodes.FruitTypeTooLong)
+                .WithMessage("Fruit type code must not exceed 50 characters.")
+            .When(x => !string.IsNullOrWhiteSpace(x.FruitType));
     }
 
     // Object types only narrow the result kinds, so they do not count as a criterion (Issues #9).
@@ -35,6 +41,8 @@ public sealed class SearchOrchardObjectsQueryValidator : AbstractValidator<Searc
         query.ZoneId.HasValue ||
         query.RowId.HasValue ||
         query.VarietyId.HasValue ||
-        query.LifecycleStatuses is { Count: > 0 };
+        query.LifecycleStatuses is { Count: > 0 } ||
+        query.IsEmptyPosition.HasValue ||
+        !string.IsNullOrWhiteSpace(query.FruitType);
 }
 

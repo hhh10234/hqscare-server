@@ -148,6 +148,8 @@ public sealed class CareTask : BaseAuditableEntity
 
     public TaskCompletionPayload? CompletionPayload { get; private set; }
 
+    public long CompletionRevision { get; private set; }
+
     public TaskCompletionRecord? CurrentCompletion => CompletionPayload?.Current;
 
     public IReadOnlyList<TaskCompletionRecord> CompletionHistory =>
@@ -819,6 +821,7 @@ public sealed class CareTask : BaseAuditableEntity
         Status = CareTaskStatus.Completed;
         CompletedAt = completedAt;
         IsInvitationActive = false;
+        CompletionRevision = checked(CompletionRevision + 1);
 
         return Result.Success();
     }
@@ -855,6 +858,7 @@ public sealed class CareTask : BaseAuditableEntity
         Status = CareTaskStatus.InProgress;
         ReworkReason = reworkReason.Trim();
         IsInvitationActive = ExecutionMethod == CareTaskExecutionMethod.Worker;
+        CompletionRevision = checked(CompletionRevision + 1);
 
         return Result.Success();
     }

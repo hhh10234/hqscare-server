@@ -1,11 +1,13 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Infrastructure.BackgroundJobs;
 using HQSCare.Infrastructure.Security;
 using HQSCare.Infrastructure.Services;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
@@ -23,7 +25,10 @@ public class CustomWebApplicationFactory(
     string environment = "Development",
     string? redisConnectionString = null,
     bool enablePasswordResetWorker = false,
-    bool enableSecurityOperationWorker = false)
+    bool enableSecurityOperationWorker = false,
+    bool enableWorkerPiiRetentionWorker = false,
+    bool enableSeasonalCarePlanProcessor = false,
+    bool enableReminderJobs = false)
     : WebApplicationFactory<Program>
 {
     public const string DefaultIntegrationConnectionString =
@@ -44,6 +49,9 @@ public class CustomWebApplicationFactory(
     public SafePlanUniqueFailureObserver PlanUniqueObserver { get; } = new();
     public bool EnablePasswordResetWorker { get; set; } = enablePasswordResetWorker;
     public bool EnableSecurityOperationWorker { get; set; } = enableSecurityOperationWorker;
+    public bool EnableWorkerPiiRetentionWorker { get; set; } = enableWorkerPiiRetentionWorker;
+    public bool EnableSeasonalCarePlanProcessor { get; set; } = enableSeasonalCarePlanProcessor;
+    public bool EnableReminderJobs { get; set; } = enableReminderJobs;
 
     public Func<string, Task>? OnVerifyAndConsumeCodeHook { get; set; }
     public Func<string, int, int, Task>? OnBeforeActivateCodeHook { get; set; }
@@ -109,6 +117,29 @@ public class CustomWebApplicationFactory(
         builder.UseSetting("SeedAdmin:Email", SeedAdminEmail ?? string.Empty);
         builder.UseSetting("SeedAdmin:Password", SeedAdminPassword ?? string.Empty);
 
+        builder.ConfigureAppConfiguration((_, config) =>
+        {
+            config.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["WorkerJwt:Issuer"] = "HQSCare.WorkerPortal",
+                ["WorkerJwt:WorkerJoin:Audience"] = "HQSCare.WorkerJoin",
+                ["WorkerJwt:WorkerJoin:LifetimeMinutes"] = "5",
+                ["WorkerJwt:WorkerJoin:ActiveKid"] = "join-kid-default-1",
+                ["WorkerJwt:WorkerJoin:Keys:0:Kid"] = "join-kid-default-1",
+                ["WorkerJwt:WorkerJoin:Keys:0:Key"] = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes("WorkerJoin-Default-Test-Key-32B!")),
+                ["WorkerJwt:WorkerRecovery:Audience"] = "HQSCare.WorkerRecovery",
+                ["WorkerJwt:WorkerRecovery:LifetimeMinutes"] = "15",
+                ["WorkerJwt:WorkerRecovery:ActiveKid"] = "recovery-kid-default-1",
+                ["WorkerJwt:WorkerRecovery:Keys:0:Kid"] = "recovery-kid-default-1",
+                ["WorkerJwt:WorkerRecovery:Keys:0:Key"] = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes("WorkerRecov-DefaultTest-Key-32B!")),
+                ["WorkerJwt:WorkerTask:Audience"] = "HQSCare.WorkerTask",
+                ["WorkerJwt:WorkerTask:LifetimeHours"] = "8",
+                ["WorkerJwt:WorkerTask:ActiveKid"] = "task-kid-default-1",
+                ["WorkerJwt:WorkerTask:Keys:0:Kid"] = "task-kid-default-1",
+                ["WorkerJwt:WorkerTask:Keys:0:Key"] = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes("WorkerTask-Default-Test-Key-32B!")),
+            });
+        });
+
         builder.ConfigureServices(services =>
         {
             // Ledger/dispatcher tests drive real batches explicitly; avoid background races in unrelated fixtures.
@@ -150,6 +181,44 @@ public class CustomWebApplicationFactory(
                 if (workerDescriptor is not null)
                 {
                     services.Remove(workerDescriptor);
+                }
+            }
+
+            if (!EnableWorkerPiiRetentionWorker)
+            {
+                var workerDescriptor = services.FirstOrDefault(d =>
+                    d.ServiceType == typeof(IHostedService) &&
+                    d.ImplementationType == typeof(WorkerPiiRetentionWorker));
+
+                if (workerDescriptor is not null)
+                {
+                    services.Remove(workerDescriptor);
+                }
+            }
+
+            if (!EnableSeasonalCarePlanProcessor)
+            {
+                var workerDescriptor = services.FirstOrDefault(d =>
+                    d.ServiceType == typeof(IHostedService) &&
+                    d.ImplementationType == typeof(SeasonalCarePlanEffectiveAdjustmentProcessor));
+
+                if (workerDescriptor is not null)
+                {
+                    services.Remove(workerDescriptor);
+                }
+            }
+
+            if (!EnableReminderJobs)
+            {
+                var reminderDescriptors = services
+                    .Where(d => d.ServiceType == typeof(IHostedService)
+                             && (d.ImplementationType == typeof(CareDueReminderJob)
+                                 || d.ImplementationType == typeof(StageReviewReminderJob)))
+                    .ToList();
+
+                foreach (var descriptor in reminderDescriptors)
+                {
+                    services.Remove(descriptor);
                 }
             }
 

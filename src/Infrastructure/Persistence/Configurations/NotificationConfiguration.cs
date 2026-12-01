@@ -34,8 +34,17 @@ internal sealed class NotificationConfiguration : IEntityTypeConfiguration<Notif
 
         builder.Property(x => x.ReferenceRecordId);
 
+        builder.Property(x => x.DeduplicationKey)
+            .HasMaxLength(Notification.MaxDeduplicationKeyLength)
+            .IsUnicode(false);
+
         builder.Property(x => x.CreatedAt)
             .IsRequired();
+
+        builder.HasIndex(x => x.DeduplicationKey)
+            .HasDatabaseName("UQ_Notifications_DeduplicationKey")
+            .IsUnique()
+            .HasFilter("[DeduplicationKey] IS NOT NULL");
 
         builder.HasIndex(x => new { x.UserId, x.IsRead })
             .IncludeProperties(x => x.CreatedAt);

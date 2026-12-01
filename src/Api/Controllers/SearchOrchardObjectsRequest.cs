@@ -10,5 +10,7 @@ public sealed record SearchOrchardObjectsRequest(
     Guid? RowId,
     Guid? VarietyId,
     PlantLifecycleStatus[]? LifecycleStatuses,
-    OrchardObjectType[]? ObjectTypes);
+    OrchardObjectType[]? ObjectTypes,
+    bool? IsEmptyPosition = null,
+    string? FruitType = null);
 

@@ -96,7 +96,9 @@ public class SupplyChainModelMetadataTests
     {
         var allForeignKeys = _model.GetEntityTypes()
             .SelectMany(e => e.GetForeignKeys())
-            .Where(fk => !SecurityOperationForeignKeyScope.IsG6Relationship(fk) && !Fe02ForeignKeyScope.IsFe02Relationship(fk))
+            .Where(fk => !SecurityOperationForeignKeyScope.IsG6Relationship(fk)
+                && !Fe02ForeignKeyScope.IsFe02Relationship(fk)
+                && !WorkerPortalForeignKeyScope.IsWorkerPortalSecurityRelationship(fk))
             .ToList();
 
         var cascadeFks = allForeignKeys.Where(fk => fk.DeleteBehavior == DeleteBehavior.Cascade).ToList();
@@ -106,10 +108,10 @@ public class SupplyChainModelMetadataTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(allForeignKeys, Has.Count.EqualTo(115), "System must declare exactly 115 Foreign Keys (82 baseline + 32 Batch 7 + 1 UC-031 primary final attachment).");
+            Assert.That(allForeignKeys, Has.Count.EqualTo(116), "System must declare exactly 116 Foreign Keys (83 baseline incl. #49 + 32 Batch 7 + 1 UC-031 primary final attachment).");
             Assert.That(cascadeFks, Has.Count.EqualTo(26), "System must declare exactly 26 CASCADE Foreign Keys after Batch 7 (19 baseline + 7 new).");
             Assert.That(setNullFks, Has.Count.EqualTo(11), "System must declare exactly 11 SET_NULL Foreign Keys after Batch 7 (10 baseline + 1 new).");
-            Assert.That(restrictFks, Has.Count.EqualTo(77), "System must declare exactly 77 non-cascading (Restrict) Foreign Keys (53 baseline + 23 Batch 7 + 1 UC-031 primary final attachment).");
+            Assert.That(restrictFks, Has.Count.EqualTo(78), "System must declare exactly 78 non-cascading (Restrict) Foreign Keys (54 baseline incl. #49 + 23 Batch 7 + 1 UC-031 primary final attachment).");
             Assert.That(noActionFks, Has.Count.EqualTo(1), "System must declare exactly 1 NoAction Foreign Key (InputDemands.InputCampaignId to break cycle).");
 
             // Verify specific Batch 7 FK behaviors

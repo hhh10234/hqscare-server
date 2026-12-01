@@ -1,7 +1,9 @@
+using System.Globalization;
 using HQSCare.Api.Errors;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.Plants;
 using HQSCare.Domain.Common;
+using HQSCare.Domain.Errors;
 using Microsoft.AspNetCore.Mvc;
 
 namespace HQSCare.Api.Extensions;
@@ -53,16 +55,79 @@ public static class ResultExtensions
 
     internal static ObjectResult CreateProblemResult(Error error, HttpContext httpContext)
     {
-        var status = error.Type switch
+        int status;
+        if (error is WorkerPortalRateLimitRejectedError rateLimitError)
         {
-            ErrorType.Validation => StatusCodes.Status400BadRequest,
-            ErrorType.Unauthorized => StatusCodes.Status401Unauthorized,
-            ErrorType.NotFound => StatusCodes.Status404NotFound,
-            ErrorType.Forbidden => StatusCodes.Status403Forbidden,
-            ErrorType.Conflict => StatusCodes.Status409Conflict,
-            ErrorType.Unavailable => StatusCodes.Status503ServiceUnavailable,
-            _ => StatusCodes.Status500InternalServerError,
-        };
+            status = StatusCodes.Status429TooManyRequests;
+            var retryAfter = Math.Max(1, rateLimitError.RetryAfterSeconds);
+            httpContext.Response.Headers.RetryAfter =
+                retryAfter.ToString(CultureInfo.InvariantCulture);
+        }
+        else if (error is StorageLogicalCapacityExceededError)
+        {
+            status = StatusCodes.Status507InsufficientStorage;
+        }
+        else if (string.Equals(error.Code, WorkerPortalErrors.CoordinationUnavailable.Code, StringComparison.Ordinal)
+            || string.Equals(error.Code, WorkerPortalErrors.SecurityStateUnavailable.Code, StringComparison.Ordinal)
+            || string.Equals(error.Code, WorkerPortalErrors.RateLimitUnavailable.Code, StringComparison.Ordinal))
+        {
+            status = StatusCodes.Status503ServiceUnavailable;
+            httpContext.Response.Headers.RetryAfter = "5";
+        }
+        else if (string.Equals(error.Code, WorkerPortalErrors.CommitAmbiguous.Code, StringComparison.Ordinal)
+            || string.Equals(error.Code, WorkerPortalErrors.ProjectionUnavailable.Code, StringComparison.Ordinal)
+            || string.Equals(error.Code, CareScheduleErrors.ConsistentReadUnavailable.Code, StringComparison.Ordinal))
+        {
+            status = StatusCodes.Status503ServiceUnavailable;
+        }
+        else if (string.Equals(error.Code, "Common.TooManyRequests", StringComparison.Ordinal))
+        {
+            status = StatusCodes.Status429TooManyRequests;
+            httpContext.Response.Headers.RetryAfter = "60";
+        }
+        else if (error.Type == ErrorType.Failure
+            && string.Equals(error.Code, StorageErrors.DailyIngestionCeilingExceeded.Code, StringComparison.Ordinal))
+        {
+            status = StatusCodes.Status429TooManyRequests;
+        }
+        else if (error.Type == ErrorType.Failure
+            && string.Equals(error.Code, CareTaskErrors.PhotoAttachment.LeaseExpired.Code, StringComparison.Ordinal))
+        {
+            status = StatusCodes.Status410Gone;
+        }
+        else if (error.Type == ErrorType.Failure
+            && string.Equals(error.Code, CareTaskErrors.PhotoAttachment.IdempotencyKeyPayloadMismatch.Code, StringComparison.Ordinal))
+        {
+            status = StatusCodes.Status422UnprocessableEntity;
+        }
+        else if (error.Type == ErrorType.Failure && IsRetryableStorage503(error.Code))
+        {
+            status = StatusCodes.Status503ServiceUnavailable;
+            httpContext.Response.Headers.RetryAfter = "5";
+        }
+        else
+        {
+            status = error.Type switch
+            {
+                ErrorType.Validation => StatusCodes.Status400BadRequest,
+                ErrorType.Unauthorized => StatusCodes.Status401Unauthorized,
+                ErrorType.NotFound => StatusCodes.Status404NotFound,
+                ErrorType.Forbidden => StatusCodes.Status403Forbidden,
+                ErrorType.Conflict => StatusCodes.Status409Conflict,
+                ErrorType.Unavailable => StatusCodes.Status503ServiceUnavailable,
+                _ => StatusCodes.Status500InternalServerError,
+            };
+        }
+
+        var path = httpContext.Request.Path.Value;
+        if (!string.IsNullOrEmpty(path)
+            && (path.StartsWith("/api/worker-portal", StringComparison.OrdinalIgnoreCase)
+                || path.Contains("/worker-invitation", StringComparison.OrdinalIgnoreCase)
+                || path.Contains("/worker-rejoin", StringComparison.OrdinalIgnoreCase)))
+        {
+            httpContext.Response.Headers.CacheControl = "no-store";
+            httpContext.Response.Headers.XContentTypeOptions = "nosniff";
+        }
 
         var problem = new ProblemDetails
         {
@@ -113,6 +178,13 @@ public static class ResultExtensions
         {
             problem.Extensions["staleSnapshotReason"] = staleSnapshotError.StaleSnapshotReason;
         }
+        else if (error is StorageLogicalCapacityExceededError logicalCapacityError)
+        {
+            problem.Extensions["logicalAllocatedBytes"] = logicalCapacityError.LogicalAllocatedBytes;
+            problem.Extensions["outstandingWriterLiabilityBytes"] = logicalCapacityError.OutstandingWriterLiabilityBytes;
+            problem.Extensions["worstCaseAdmissionBytes"] = logicalCapacityError.WorstCaseAdmissionBytes;
+            problem.Extensions["maxVolumeBytes"] = logicalCapacityError.MaxVolumeBytes;
+        }
         else if (error.Type == ErrorType.Validation)
         {
             problem.Extensions["errors"] = new Dictionary<string, string[]>
@@ -127,4 +199,14 @@ public static class ResultExtensions
 
         return new ObjectResult(problem) { StatusCode = status };
     }
+
+    private static bool IsRetryableStorage503(string code) =>
+        string.Equals(code, StorageErrors.BlobUnavailable.Code, StringComparison.Ordinal)
+        || string.Equals(code, StorageErrors.DecoderBusy.Code, StringComparison.Ordinal)
+        || string.Equals(code, StorageErrors.IngressBusy.Code, StringComparison.Ordinal)
+        || string.Equals(code, StorageErrors.CapacityUnknownOrExceeded.Code, StringComparison.Ordinal)
+        || string.Equals(code, StorageErrors.LockTimeout.Code, StringComparison.Ordinal)
+        || string.Equals(code, StorageErrors.LockCancelled.Code, StringComparison.Ordinal)
+        || string.Equals(code, StorageErrors.DatabaseUnavailable.Code, StringComparison.Ordinal)
+        || string.Equals(code, StorageErrors.CommitAmbiguous.Code, StringComparison.Ordinal);
 }

@@ -2,6 +2,7 @@ using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.Orchards;
 using HQSCare.Application.Features.Orchards.DTOs;
+using HQSCare.Application.Features.Orchards.Queries.GetOrchardSpatialSummary;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Errors;
@@ -225,6 +226,15 @@ public sealed class FakeOrchardQueries : IOrchardQueries
     public PlantingRowDto? PlantingRowResponse { get; set; }
     public PaginatedList<PlantingRowDto>? PlantingRowsPagedResponse { get; set; }
     public bool ZoneBelongsToOrchardResult { get; set; } = true;
+    public Result<OrchardSpatialSummaryDto>? SpatialSummaryResponse { get; set; }
+    public int SpatialSummaryCallCount { get; private set; }
+    public Guid? LastSpatialSummaryOrchardId { get; private set; }
+    public Guid? LastSpatialSummaryOwnerId { get; private set; }
+    public Guid? LastSpatialSummaryZoneId { get; private set; }
+    public Guid? LastSpatialSummaryVarietyId { get; private set; }
+    public string? LastSpatialSummaryFruitType { get; private set; }
+    public bool? LastSpatialSummaryIncludeRowBreakdown { get; private set; }
+    public CancellationToken LastSpatialSummaryCancellationToken { get; private set; }
 
     public Task<BoundaryDto?> GetBoundaryAsync(Guid orchardId, Guid ownerId, CancellationToken ct = default)
     {
@@ -278,6 +288,41 @@ public sealed class FakeOrchardQueries : IOrchardQueries
         ZoneCheckCount++;
         LastZoneCheckZoneId = zoneId;
         return Task.FromResult(ZoneBelongsToOrchardResult);
+    }
+
+    public Task<Result<OrchardSpatialSummaryDto>> GetSpatialSummaryAsync(
+        Guid orchardId,
+        Guid ownerId,
+        Guid? zoneId,
+        Guid? varietyId,
+        string? fruitType,
+        bool includeRowBreakdown,
+        CancellationToken ct = default)
+    {
+        SpatialSummaryCallCount++;
+        LastRequestedOrchardId = orchardId;
+        LastRequestedOwnerId = ownerId;
+        LastSpatialSummaryOrchardId = orchardId;
+        LastSpatialSummaryOwnerId = ownerId;
+        LastSpatialSummaryZoneId = zoneId;
+        LastSpatialSummaryVarietyId = varietyId;
+        LastSpatialSummaryFruitType = fruitType;
+        LastSpatialSummaryIncludeRowBreakdown = includeRowBreakdown;
+        LastSpatialSummaryCancellationToken = ct;
+
+        if (!OrchardBelongsToOwnerResult)
+        {
+            return Task.FromResult(Result.Failure<OrchardSpatialSummaryDto>(MemberOrchardErrors.NotFound(orchardId)));
+        }
+
+        return Task.FromResult(
+            SpatialSummaryResponse
+            ?? Result.Success(OrchardSpatialSummaryCalculator.BuildUnboundedSummary(
+                orchardId,
+                "Test Orchard",
+                zoneId,
+                varietyId,
+                OrchardSpatialSummaryCalculator.NormalizeFruitType(fruitType))));
     }
 }
 

@@ -1,4 +1,5 @@
 using HQSCare.Domain.Common;
+using HQSCare.Domain.Enums;
 
 namespace HQSCare.Domain.Entities;
 
@@ -44,6 +45,7 @@ public sealed class SeasonalCarePlan : BaseEntity
             createdDate);
     }
 
+    // Preserved with exact 7-parameter signature for legacy reflection callers (e.g. CareTasksControllerTests).
     internal CarePlanAdjustment AddAdjustment(
         Guid careActionId,
         string originalRule,
@@ -61,7 +63,36 @@ public sealed class SeasonalCarePlan : BaseEntity
             reason,
             effectiveDate,
             newCycleIntervalDays,
-            lastTaskVerifiedDate);
+            lastTaskVerifiedDate,
+            isLegacyNonReceipt: true);
+
+        _adjustments.Add(adjustment);
+        return adjustment;
+    }
+
+    internal CarePlanAdjustment AddScheduledAdjustment(
+        Guid careActionId,
+        string originalRule,
+        string adjustedRule,
+        string reason,
+        DateOnly effectiveDate,
+        Guid targetCropSeasonStageId,
+        int? newCycleIntervalDays = null,
+        DateOnly? newOneTimeDate = null,
+        DateOnly? lastTaskVerifiedDate = null)
+    {
+        var adjustment = CarePlanAdjustment.Create(
+            Id,
+            careActionId,
+            originalRule,
+            adjustedRule,
+            reason,
+            effectiveDate,
+            newCycleIntervalDays,
+            lastTaskVerifiedDate,
+            targetCropSeasonStageId,
+            newOneTimeDate,
+            CarePlanAdjustmentStatus.Pending);
 
         _adjustments.Add(adjustment);
         return adjustment;

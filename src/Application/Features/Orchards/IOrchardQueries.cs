@@ -21,4 +21,13 @@ public interface IOrchardQueries
     Task<bool> ZoneBelongsToOrchardAsync(Guid orchardId, Guid zoneId, CancellationToken ct = default);
 
     Task<bool> OrchardBelongsToOwnerAsync(Guid orchardId, Guid ownerId, CancellationToken ct = default);
+
+    Task<Result<OrchardSpatialSummaryDto>> GetSpatialSummaryAsync(
+        Guid orchardId,
+        Guid ownerId,
+        Guid? zoneId,
+        Guid? varietyId,
+        string? fruitType,
+        bool includeRowBreakdown,
+        CancellationToken ct = default);
 }

@@ -28324,6 +28324,20 @@
             "schema": {
               "$ref": "#/components/schemas/InventoryItemStatus"
             }
+          },
+          {
+            "name": "sortBy",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/InventoryItemSortField"
+            }
+          },
+          {
+            "name": "sortDirection",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/SortDirection"
+            }
           }
         ],
         "responses": {
@@ -28338,7 +28352,7 @@
             }
           },
           "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.PageNumber.OutOfRange` (location: `validationErrorItem`): Page number must be greater than or equal to 1 and offset must not overflow. Conditions: Query parameter pageNumber is less than 1 or causes integer overflow when calculating offset.\n- `Common.PageSize.OutOfRange` (location: `validationErrorItem`): Page size must be between 1 and 100. Conditions: Query parameter pageSize is less than 1 or greater than 100.\n- `Common.SearchTerm.TooLong` (location: `validationErrorItem`): Search term must not exceed 100 characters. Conditions: Query parameter searchTerm exceeds the maximum length of 100 characters.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `InventoryItem.ItemType.InvalidValue` (location: `validationErrorItem`): Item type is invalid. Conditions: itemType (body or list filter) is outside ConsumableMaterial and ReusableTool.\n- `InventoryItem.OrchardId.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The route orchard identifier is an empty GUID.\n- `InventoryItem.Status.InvalidValue` (location: `validationErrorItem`): Status is invalid. Conditions: The optional status filter is outside Active and Retired.",
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.PageNumber.OutOfRange` (location: `validationErrorItem`): Page number must be greater than or equal to 1 and offset must not overflow. Conditions: Query parameter pageNumber is less than 1 or causes integer overflow when calculating offset.\n- `Common.PageSize.OutOfRange` (location: `validationErrorItem`): Page size must be between 1 and 100. Conditions: Query parameter pageSize is less than 1 or greater than 100.\n- `Common.SearchTerm.TooLong` (location: `validationErrorItem`): Search term must not exceed 100 characters. Conditions: Query parameter searchTerm exceeds the maximum length of 100 characters.\n- `Common.SortDirection.InvalidValue` (location: `validationErrorItem`): Sort direction is invalid. Conditions: Query parameter sortDirection is outside Asc and Desc.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `InventoryItem.ItemType.InvalidValue` (location: `validationErrorItem`): Item type is invalid. Conditions: itemType (body or list filter) is outside ConsumableMaterial and ReusableTool.\n- `InventoryItem.OrchardId.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The route orchard identifier is an empty GUID.\n- `InventoryItem.SortBy.InvalidValue` (location: `validationErrorItem`): Sort field is invalid. Conditions: sortBy is outside ItemName, ItemType, Status, OnHandQuantity and AvailableQuantity.\n- `InventoryItem.Status.InvalidValue` (location: `validationErrorItem`): Status is invalid. Conditions: The optional status filter is outside Active and Retired.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -28378,6 +28392,12 @@
                 "conditions": "Query parameter searchTerm exceeds the maximum length of 100 characters."
               },
               {
+                "code": "Common.SortDirection.InvalidValue",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Query parameter sortDirection is outside Asc and Desc."
+              },
+              {
                 "code": "Common.Validation",
                 "location": "validationErrorItem",
                 "source": "profile",
@@ -28400,6 +28420,12 @@
                 "location": "validationErrorItem",
                 "source": "operation",
                 "conditions": "The route orchard identifier is an empty GUID."
+              },
+              {
+                "code": "InventoryItem.SortBy.InvalidValue",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "sortBy is outside ItemName, ItemType, Status, OnHandQuantity and AvailableQuantity."
               },
               {
                 "code": "InventoryItem.Status.InvalidValue",
@@ -61614,6 +61640,16 @@
           }
         }
       },
+      "InventoryItemSortField": {
+        "enum": [
+          "ItemName",
+          "ItemType",
+          "Status",
+          "OnHandQuantity",
+          "AvailableQuantity",
+          null
+        ]
+      },
       "InventoryItemStatus": {
         "enum": [
           "Active",
@@ -67820,6 +67856,13 @@
             }
           }
         }
+      },
+      "SortDirection": {
+        "enum": [
+          "Asc",
+          "Desc",
+          null
+        ]
       },
       "SpatialFilterAppliedDto": {
         "required": [
@@ -76251,6 +76294,15 @@
         "conditions": "Query parameter pageSize is less than 1 or greater than 100.",
         "distinctions": "Applied to paginated query requests using strict 1..100 bounds."
       },
+      "Common.SortDirection.InvalidValue": {
+        "code": "Common.SortDirection.InvalidValue",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Sort direction is invalid.",
+        "conditions": "Query parameter sortDirection is outside Asc and Desc.",
+        "distinctions": "Unparsable query text is reported by Common.InvalidInputType during model binding, not by this code."
+      },
       "CropSeason.ZoneId.Required": {
         "code": "CropSeason.ZoneId.Required",
         "layer": "Application",
@@ -78320,6 +78372,15 @@
         "description": "Status is invalid.",
         "conditions": "The optional status filter is outside Active and Retired.",
         "distinctions": "Null means no status filter."
+      },
+      "InventoryItem.SortBy.InvalidValue": {
+        "code": "InventoryItem.SortBy.InvalidValue",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Sort field is invalid.",
+        "conditions": "sortBy is outside ItemName, ItemType, Status, OnHandQuantity and AvailableQuantity.",
+        "distinctions": "Unparsable query text is reported by Common.InvalidInputType during model binding, not by this code."
       },
       "InventoryItem.PageNumber.OutOfRange": {
         "code": "InventoryItem.PageNumber.OutOfRange",

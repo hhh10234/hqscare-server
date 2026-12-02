@@ -1,4 +1,5 @@
 using HQSCare.Application.Common.Models;
+using HQSCare.Application.Features.InventoryItems;
 using HQSCare.Application.Features.InventoryItems.Commands.CreateInventoryItem;
 using HQSCare.Application.Features.InventoryItems.Commands.CreateLocalMaterial;
 using HQSCare.Application.Features.InventoryItems.Commands.CreateLocalTool;
@@ -38,9 +39,11 @@ public sealed class InventoryItemsController : ApiControllerBase
         [FromQuery] string? searchTerm = null,
         [FromQuery] InventoryItemType? itemType = null,
         [FromQuery] InventoryItemStatus? status = null,
+        [FromQuery] InventoryItemSortField? sortBy = null,
+        [FromQuery] SortDirection? sortDirection = null,
         CancellationToken ct = default)
     {
-        var query = new GetInventoryItemsQuery(orchardId, pageNumber, pageSize, searchTerm, itemType, status);
+        var query = new GetInventoryItemsQuery(orchardId, pageNumber, pageSize, searchTerm, itemType, status, sortBy, sortDirection);
         return HandleResult(await Sender.Send(query, ct));
     }
 

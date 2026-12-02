@@ -1,6 +1,8 @@
 using System.Globalization;
 using FluentValidation.TestHelper;
+using HQSCare.Application.Common.Models;
 using HQSCare.Application.Common.Validation;
+using HQSCare.Application.Features.InventoryItems;
 using HQSCare.Application.Features.InventoryItems.Commands.CreateInventoryItem;
 using HQSCare.Application.Features.InventoryItems.Commands.UpdateInventoryItem;
 using HQSCare.Application.Features.InventoryItems.Commands.UpdateInventoryItemStatus;
@@ -393,6 +395,45 @@ public class InventoryItemValidatorTests
         new GetInventoryItemsQueryValidator().TestValidate(
             new GetInventoryItemsQuery(Guid.NewGuid()))
             .ShouldNotHaveAnyValidationErrors();
+    }
+
+    [Test]
+    public void GetItems_WhenSortByOutsideEnum_ReturnsSortByInvalidValue()
+    {
+        var result = new GetInventoryItemsQueryValidator().TestValidate(
+            new GetInventoryItemsQuery(Guid.NewGuid(), SortBy: (InventoryItemSortField)99));
+        result.ShouldHaveValidationErrorFor(x => x.SortBy)
+            .WithErrorCode(InventoryItemValidationCodes.SortByInvalidValue);
+    }
+
+    [Test]
+    public void GetItems_WhenSortDirectionOutsideEnum_ReturnsSortDirectionInvalidValue()
+    {
+        var result = new GetInventoryItemsQueryValidator().TestValidate(
+            new GetInventoryItemsQuery(Guid.NewGuid(), SortDirection: (SortDirection)99));
+        result.ShouldHaveValidationErrorFor(x => x.SortDirection)
+            .WithErrorCode(CommonValidationCodes.SortDirectionInvalidValue);
+    }
+
+    [TestCaseSource(nameof(DefinedSortCases))]
+    public void GetItems_WhenSortValuesDefined_IsValid(InventoryItemSortField? sortBy, SortDirection? sortDirection)
+    {
+        new GetInventoryItemsQueryValidator().TestValidate(
+            new GetInventoryItemsQuery(Guid.NewGuid(), SortBy: sortBy, SortDirection: sortDirection))
+            .ShouldNotHaveAnyValidationErrors();
+    }
+
+    private static IEnumerable<TestCaseData> DefinedSortCases()
+    {
+        yield return new TestCaseData((InventoryItemSortField?)null, (SortDirection?)null);
+
+        foreach (var field in Enum.GetValues<InventoryItemSortField>())
+        {
+            foreach (var direction in Enum.GetValues<SortDirection>())
+            {
+                yield return new TestCaseData((InventoryItemSortField?)field, (SortDirection?)direction);
+            }
+        }
     }
 
     // --- GetInventoryItemQueryValidator ---

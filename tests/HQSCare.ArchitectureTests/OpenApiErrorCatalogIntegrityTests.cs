@@ -34,11 +34,12 @@ public class OpenApiErrorCatalogIntegrityTests
         {
             // Union of develop (1094 codes, including FE-02, FE-03 and FE-04) and FE-06 (+29 codes, 0 overlap).
             // FE-06 adds UC-078 (2 Domain + 11 HarvestGrade validation codes) and UC-079 (2 Domain + 14 HarvestRecord validation codes).
+            // FE-05 inventory list sort adds 2 validation codes (InventoryItem.SortBy.InvalidValue, Common.SortDirection.InvalidValue).
             // Only the 4 reviewed G6 codes and 7 reviewed FE-02 staging codes are excluded from historical catalog counts.
-            Assert.That(fullCatalog, Has.Count.EqualTo(1123), "Error catalog must contain exactly 1123 unique codes.");
-            Assert.That(catalog, Has.Count.EqualTo(1112), "Non-G6, non-staging error catalog must contain exactly 1112 unique codes.");
+            Assert.That(fullCatalog, Has.Count.EqualTo(1125), "Error catalog must contain exactly 1125 unique codes.");
+            Assert.That(catalog, Has.Count.EqualTo(1114), "Non-G6, non-staging error catalog must contain exactly 1114 unique codes.");
             Assert.That(domainCount, Is.EqualTo(452), "Non-G6, non-staging Domain layer must declare exactly 452 error codes.");
-            Assert.That(appCount, Is.EqualTo(648), "Application layer must declare exactly 648 validation codes.");
+            Assert.That(appCount, Is.EqualTo(650), "Application layer must declare exactly 650 validation codes.");
             Assert.That(apiCount, Is.EqualTo(12), "Non-staging Api layer must declare exactly 12 error codes.");
         });
     }

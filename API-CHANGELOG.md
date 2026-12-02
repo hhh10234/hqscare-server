@@ -14,6 +14,24 @@
 
 ## [Chưa phát hành]
 
+### 2026-12-02 — FE-05: sắp xếp danh sách mặt hàng tồn kho (`InventoryItems_GetItems`)
+
+> Nhánh `feat/fe05-inventory-sort` (tách từ `develop` `27622ce`). SPEC `feat-inventory-costing` v1.12.0 §21.
+> **`openapi.json` SHA-256:** `36C15FDE73B22756DB71FAEAEA1A0C7891E9C4C99C71274B96559C33C6AAB229` (3,745,142 byte, 236 operation) — FE chỉ `api:sync` khi hash file nguồn trùng giá trị này. **Thay thế** hash `91A4BF8C…D095` của mục 2026-12-01 bên dưới.
+
+- ➕ **ADDED** 2 query tuỳ chọn cho `GET /api/orchards/{orchardId}/inventory-items` (`InventoryItems_GetItems`):
+  - `sortBy` — enum `InventoryItemSortField`: `ItemName`, `ItemType`, `Status`, `OnHandQuantity`, `AvailableQuantity`.
+  - `sortDirection` — enum `SortDirection`: `Asc`, `Desc`.
+  - Thiếu `sortBy` → `ItemName`; thiếu `sortDirection` → `Asc`. Không gửi cả hai → thứ tự cũ `ItemName ASC, Id ASC` (client hiện tại không đổi hành vi).
+  - Khoá phụ: với cột khác `ItemName`, xếp tiếp `itemName` tăng dần; cuối cùng `id` tăng dần. Khoá phụ **không** đổi theo `sortDirection`.
+  - `AvailableQuantity` xếp theo đúng giá trị `availableQuantity` trả về (vật tư = tồn − giữ chỗ; công cụ = pool khả dụng). Công cụ luôn có `onHandQuantity` = 0.
+  - Response, quyền (chỉ chủ vườn, vườn người khác 404) và các endpoint khác không đổi.
+- ➕ **ADDED** 2 mã validation (`validationErrors[].code`, kèm 400 `Common.ValidationFailed`): `InventoryItem.SortBy.InvalidValue`, `Common.SortDirection.InvalidValue`.
+  Giá trị chữ không thuộc enum (vd. `sortBy=Foo`, `sortDirection=Up`) bị model binding từ chối trước: `Common.InvalidInputType` với `field` = `sortBy`/`sortDirection`.
+- **Schema:** thêm `InventoryItemSortField`, `SortDirection`; danh sách `enum` của hai schema có phần tử `null` vì chỉ dùng ở tham số tuỳ chọn. Không operation, schema
+  hay mã lỗi nào bị xoá hoặc đổi tên; catalog lỗi 1.125 mã (+2, Application 650).
+- **FE:** `api:sync` theo hash trên. Màn danh sách kho gửi `sortBy`/`sortDirection` (map `'ASC'|'DESC'` của `app-filter` → `Asc`/`Desc`).
+
 ### 2026-12-01 — `feat/fe06-harvest` hợp nhất `develop` `24e167e` (PR #70: FE-03, FE-04, UC-064)
 
 > Endpoint FE-06 (UC-078, UC-079, UC-082) vẫn **chưa có trên `develop`** cho tới khi PR của nhánh `feat/fe06-harvest` được merge.

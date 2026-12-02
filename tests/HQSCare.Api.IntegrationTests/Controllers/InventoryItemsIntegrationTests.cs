@@ -174,6 +174,45 @@ public class InventoryItemsIntegrationTests
         return detail!;
     }
 
+    private static async Task<IReadOnlyList<InventoryItemDto>> GetListAsync(
+        HttpClient client, Guid orchardId, string query)
+    {
+        using var response = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items?{query}");
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var list = await response.Content.ReadFromJsonAsync<PaginatedList<InventoryItemDto>>(JsonOptions);
+        Assert.That(list, Is.Not.Null);
+        return list!.Items;
+    }
+
+    private static async Task ReceiveMaterialAsync(
+        HttpClient client, Guid orchardId, InventoryItemDto item, decimal packageQuantity)
+    {
+        var request = new RecordMaterialStockReceiptRequest(
+            new DateTimeOffset(2026, 11, 8, 14, 30, 0, TimeSpan.FromHours(7)),
+            packageQuantity,
+            20000m,
+            MovementSourceType.PrivatePurchase,
+            null,
+            item.RowVersion);
+        using var response = await client.PostAsJsonAsync(
+            $"/api/orchards/{orchardId}/inventory-items/{item.Id}/receipts", request, JsonOptions);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+    }
+
+    private static async Task PurchaseToolAsync(
+        HttpClient client, Guid orchardId, InventoryItemDto tool, int quantity)
+    {
+        var request = new RecordToolPurchaseRequest(
+            new DateTimeOffset(2026, 11, 8, 14, 30, 0, TimeSpan.FromHours(7)),
+            quantity,
+            500000m,
+            null,
+            tool.RowVersion);
+        using var response = await client.PostAsJsonAsync(
+            $"/api/orchards/{orchardId}/inventory-items/{tool.Id}/tool-purchases", request, JsonOptions);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+    }
+
     [Test]
     public async Task Create_LocalMaterial_Returns201AndDefaultsAndHistory()
     {
@@ -747,6 +786,153 @@ public class InventoryItemsIntegrationTests
             Assert.That(pagedList.Metadata.TotalCount, Is.EqualTo(3));
             Assert.That(pagedList.Metadata.HasNextPage, Is.True);
         });
+    }
+
+    [Test]
+    public async Task List_WhenSortByItemNameDescending_ReturnsNamesDescending()
+    {
+        var (client, orchardId, _, _) = await SetupOwnerAsync();
+        var unitId = await SeedUnitAsync();
+        var s = Guid.NewGuid().ToString("N")[..6];
+
+        var a = await CreateItemAsync(client, orchardId, new CreateInventoryItemRequest(
+            InventoryItemType.ConsumableMaterial, $"A_{s}", unitId, null, null, null));
+        var b = await CreateItemAsync(client, orchardId, new CreateInventoryItemRequest(
+            InventoryItemType.ConsumableMaterial, $"B_{s}", unitId, null, null, null));
+        var c = await CreateItemAsync(client, orchardId, new CreateInventoryItemRequest(
+            InventoryItemType.ConsumableMaterial, $"C_{s}", unitId, null, null, null));
+
+        var items = await GetListAsync(client, orchardId, "sortBy=ItemName&sortDirection=Desc");
+
+        Assert.That(items.Select(x => x.Id).ToArray(), Is.EqualTo(new[] { c.Id, b.Id, a.Id }));
+    }
+
+    [Test]
+    public async Task List_WhenSortByItemTypeOrStatus_OrdersByFieldThenItemNameAscending()
+    {
+        var (client, orchardId, _, _) = await SetupOwnerAsync();
+        var unitId = await SeedUnitAsync();
+        var s = Guid.NewGuid().ToString("N")[..6];
+
+        var bMat = await CreateItemAsync(client, orchardId, new CreateInventoryItemRequest(
+            InventoryItemType.ConsumableMaterial, $"B_{s}", unitId, null, null, null));
+        var dMat = await CreateItemAsync(client, orchardId, new CreateInventoryItemRequest(
+            InventoryItemType.ConsumableMaterial, $"D_{s}", unitId, null, null, null));
+        var aTool = await CreateItemAsync(client, orchardId, new CreateInventoryItemRequest(
+            InventoryItemType.ReusableTool, $"A_{s}", unitId, null, null, null));
+        var cTool = await CreateItemAsync(client, orchardId, new CreateInventoryItemRequest(
+            InventoryItemType.ReusableTool, $"C_{s}", unitId, null, null, null));
+
+        using var retireResp = await client.PutAsJsonAsync(
+            $"/api/orchards/{orchardId}/inventory-items/{dMat.Id}/status",
+            new UpdateInventoryItemStatusRequest(false, dMat.RowVersion));
+        Assert.That(retireResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+
+        var byTypeDesc = await GetListAsync(client, orchardId, "sortBy=ItemType&sortDirection=Desc");
+        var byStatusAsc = await GetListAsync(client, orchardId, "sortBy=Status");
+        var byStatusDesc = await GetListAsync(client, orchardId, "sortBy=Status&sortDirection=Desc");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(byTypeDesc.Select(x => x.Id).ToArray(), Is.EqualTo(new[] { aTool.Id, cTool.Id, bMat.Id, dMat.Id }));
+            Assert.That(byStatusAsc.Select(x => x.Id).ToArray(), Is.EqualTo(new[] { aTool.Id, bMat.Id, cTool.Id, dMat.Id }));
+            Assert.That(byStatusDesc.Select(x => x.Id).ToArray(), Is.EqualTo(new[] { dMat.Id, aTool.Id, bMat.Id, cTool.Id }));
+        });
+    }
+
+    [Test]
+    public async Task List_WhenSortByOnHandOrAvailableQuantity_OrdersByMatchingQuantity()
+    {
+        var (client, orchardId, _, _) = await SetupOwnerAsync();
+        var unitId = await SeedUnitAsync();
+        var s = Guid.NewGuid().ToString("N")[..6];
+
+        var m1 = await CreateItemAsync(client, orchardId, new CreateInventoryItemRequest(
+            InventoryItemType.ConsumableMaterial, $"A_{s}", unitId, null, null, null));
+        var m2 = await CreateItemAsync(client, orchardId, new CreateInventoryItemRequest(
+            InventoryItemType.ConsumableMaterial, $"B_{s}", unitId, null, null, null));
+        var t1 = await CreateItemAsync(client, orchardId, new CreateInventoryItemRequest(
+            InventoryItemType.ReusableTool, $"C_{s}", unitId, null, null, null));
+
+        await ReceiveMaterialAsync(client, orchardId, m1, 3m);
+        await ReceiveMaterialAsync(client, orchardId, m2, 7m);
+        await PurchaseToolAsync(client, orchardId, t1, 10);
+
+        var byOnHand = await GetListAsync(client, orchardId, "sortBy=OnHandQuantity");
+        var byAvailAsc = await GetListAsync(client, orchardId, "sortBy=AvailableQuantity");
+        var byAvailDesc = await GetListAsync(client, orchardId, "sortBy=AvailableQuantity&sortDirection=Desc");
+
+        var m1Item = byAvailAsc.Single(x => x.Id == m1.Id);
+        var m2Item = byAvailAsc.Single(x => x.Id == m2.Id);
+        var t1Item = byAvailAsc.Single(x => x.Id == t1.Id);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(byOnHand.Select(x => x.Id).ToArray(), Is.EqualTo(new[] { t1.Id, m1.Id, m2.Id }));
+            Assert.That(byAvailAsc.Select(x => x.Id).ToArray(), Is.EqualTo(new[] { m1.Id, m2.Id, t1.Id }));
+            Assert.That(byAvailDesc.Select(x => x.Id).ToArray(), Is.EqualTo(new[] { t1.Id, m2.Id, m1.Id }));
+
+            Assert.That(m1Item.OnHandQuantity, Is.EqualTo(3m));
+            Assert.That(m2Item.OnHandQuantity, Is.EqualTo(7m));
+            Assert.That(t1Item.OnHandQuantity, Is.EqualTo(0m));
+            Assert.That(m1Item.AvailableQuantity, Is.EqualTo(3m));
+            Assert.That(m2Item.AvailableQuantity, Is.EqualTo(7m));
+            Assert.That(t1Item.AvailableQuantity, Is.EqualTo(10m));
+        });
+    }
+
+    [Test]
+    public async Task List_WhenSortedFieldHasTies_PagesWithoutOverlapInItemNameOrder()
+    {
+        var (client, orchardId, _, _) = await SetupOwnerAsync();
+        var unitId = await SeedUnitAsync();
+        var s = Guid.NewGuid().ToString("N")[..6];
+
+        var c = await CreateItemAsync(client, orchardId, new CreateInventoryItemRequest(
+            InventoryItemType.ConsumableMaterial, $"C_{s}", unitId, null, null, null));
+        var a = await CreateItemAsync(client, orchardId, new CreateInventoryItemRequest(
+            InventoryItemType.ConsumableMaterial, $"A_{s}", unitId, null, null, null));
+        var b = await CreateItemAsync(client, orchardId, new CreateInventoryItemRequest(
+            InventoryItemType.ConsumableMaterial, $"B_{s}", unitId, null, null, null));
+
+        var route = $"/api/orchards/{orchardId}/inventory-items?sortBy=OnHandQuantity&sortDirection=Desc&pageSize=2";
+
+        using var page1Resp = await client.GetAsync($"{route}&pageNumber=1");
+        Assert.That(page1Resp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var page1 = await page1Resp.Content.ReadFromJsonAsync<PaginatedList<InventoryItemDto>>(JsonOptions);
+        Assert.That(page1, Is.Not.Null);
+
+        using var page2Resp = await client.GetAsync($"{route}&pageNumber=2");
+        Assert.That(page2Resp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var page2 = await page2Resp.Content.ReadFromJsonAsync<PaginatedList<InventoryItemDto>>(JsonOptions);
+        Assert.That(page2, Is.Not.Null);
+
+        var combinedIds = page1!.Items.Concat(page2!.Items).Select(x => x.Id).ToArray();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(page1.Metadata.TotalCount, Is.EqualTo(3));
+            Assert.That(combinedIds, Is.Unique);
+            Assert.That(combinedIds, Is.EqualTo(new[] { a.Id, b.Id, c.Id }));
+        });
+    }
+
+    [TestCase("sortBy", "Foo")]
+    [TestCase("sortDirection", "Up")]
+    public async Task List_WhenSortValueNotInEnum_Returns400InvalidInputType(string parameter, string value)
+    {
+        var (client, orchardId, _, _) = await SetupOwnerAsync();
+
+        using var resp = await client.GetAsync($"/api/orchards/{orchardId}/inventory-items?{parameter}={value}");
+        await AssertProblemAsync(resp, HttpStatusCode.BadRequest, "Common.ValidationFailed");
+
+        using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
+        var validationErrors = doc.RootElement.GetProperty("validationErrors").EnumerateArray().ToList();
+        Assert.That(
+            validationErrors.Any(e =>
+                e.GetProperty("field").GetString() == parameter
+                && e.GetProperty("code").GetString() == "Common.InvalidInputType"),
+            Is.True);
     }
 
     [Test]

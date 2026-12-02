@@ -32,5 +32,13 @@ internal sealed class GetInventoryItemsQueryValidator : AbstractValidator<GetInv
             .WithErrorCode(InventoryItemValidationCodes.StatusInvalidValue)
             .WithMessage("Status must be Active or Retired.")
             .When(x => x.Status.HasValue);
+        RuleFor(x => x.SortBy).IsInEnum()
+            .WithErrorCode(InventoryItemValidationCodes.SortByInvalidValue)
+            .WithMessage("Sort field must be ItemName, ItemType, Status, OnHandQuantity or AvailableQuantity.")
+            .When(x => x.SortBy.HasValue);
+        RuleFor(x => x.SortDirection).IsInEnum()
+            .WithErrorCode(CommonValidationCodes.SortDirectionInvalidValue)
+            .WithMessage("Sort direction must be Asc or Desc.")
+            .When(x => x.SortDirection.HasValue);
     }
 }

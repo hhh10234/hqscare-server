@@ -1,6 +1,6 @@
 # SPEC — Kho Vật Tư & Quản Lý Chi Phí Vận Hành (Inventory & Operational Expenses - feat-inventory-costing)
 
-> Version: 1.12.0 (APPROVED) | Owner: Backend Team | Ngày: 2026-12-02 (§21 — sắp xếp danh sách mặt hàng tồn kho, FE-05)
+> Version: 1.13.0 (APPROVED) | Owner: Backend Team | Ngày: 2026-12-03 (§22 — quy cách đóng gói có cấu trúc, cỡ bao khi nhập kho, khoá hệ số, chặn trùng tên, FE-05)
 > Status: APPROVED — Đặc tả kỹ thuật chính thức cho phân hệ Kho vật tư và Chi phí vận hành trực tiếp (Đợt 3 / Batch 3) đã được Navigator và Người dùng phê duyệt nghiệm thu (`BE-domain-batch3-decision-sync-acceptance-2026-10-23.md`).
 
 ## Lịch sử sửa đổi
@@ -20,6 +20,7 @@
 | 1.10.0 | 2026-11-12 | Claude (soạn SPEC/review), Gemini (triển khai/test) | Người dùng chốt D0–D15 của plan `2026-11-12-uc076-operational-cost-summary` bằng phản hồi "chốt" ngày 2026-11-12. Bổ sung **Mục 19**: một GET chỉ đọc tổng hợp chi phí vận hành ước tính theo phạm vi Task / Zone / Crop Season và khoảng ngày (UC-076, GBR-103), quy chi phí theo bảng §19.4, khối `unallocated` cho khoản không thuộc đích nào, tiền mua công cụ hiện riêng (GBR-99), Alt 4 = 200 + `hasCostData = false`. Công thức tiêu hao/nhân công/chi phí trực tiếp dẫn chiếu `feat-monitoring-reporting` §3.5 (không sửa SPEC đó). Enum công khai mới `CostSummaryScope`. §8 thêm ghi chú ⛔ cho UC-076. Không đổi Domain, persistence, dashboard hay contract cũ; không migration, không package. Cập nhật trước code; chưa nghiệm thu implementation. |
 | 1.11.0 | 2026-11-13 | Claude (soạn SPEC/review), Gemini (triển khai/test) | Người dùng chốt D0–D14 của plan `2026-11-13-uc077-material-consumption-report` bằng phản hồi "chot de xuat" ngày 2026-11-13. Bổ sung **Mục 20**: một GET chỉ đọc báo cáo lượng vật tư thực dùng (task `Verified`) và chi phí vật tư ước tính của vườn, lọc tuỳ chọn theo Crop Season / Zone / vật tư / khoảng ngày, một dòng một vật tư theo đơn vị tồn kho (UC-077, GBR-104); định nghĩa tiêu hao/đơn giá/kỳ dẫn chiếu §19.3/§19.5, tổng tiền khớp `consumableCost` của §19 cùng phạm vi; Alt 3 = 200 + `hasConsumption = false`. Không đổi Domain, persistence, migration, package hay contract cũ; không sửa truy vấn UC-076. Cập nhật trước code; chưa nghiệm thu implementation. |
 | 1.12.0 | 2026-12-02 | Claude (soạn SPEC/review), Gemini (triển khai/test) | Người dùng chọn 5 cột sắp xếp (AskUserQuestion 2026-12-02: "5 cột") và duyệt plan `2026-12-02-fe05-inventory-list-sort` bằng phản hồi "tạo nhánh mới, thực hiện các đề xuất của bạn" ngày 2026-12-02. Bổ sung **Mục 21**: query tuỳ chọn `sortBy`/`sortDirection` cho danh sách mặt hàng; §10.3 "sắp xếp tên → id" trở thành thứ tự mặc định. Không đổi Domain, persistence, migration, DTO hay mã lỗi cũ. Cập nhật trước code; chưa nghiệm thu implementation. |
+| 1.13.0 | 2026-12-03 | Claude (soạn SPEC/review), Gemini (triển khai/test) | Người dùng chốt quyết định 2026-12-02 (AskUserQuestion: một vật tư mỗi sản phẩm, cỡ bao chọn khi nhập kho; quy cách có cấu trúc + khoá hệ số sau lần nhập đầu; hoãn phân loại đơn vị) và duyệt D01–D13 của plan `2026-12-03-fe05-structured-purchase-package` bằng phản hồi "chốt" ngày 2026-12-03. Bổ sung **Mục 22**: đơn vị bao từ danh mục `Units` + hệ số; nhập kho UC-069 nhận cỡ bao tuỳ chọn và movement lưu cỡ bao của chính lần nhập; khoá hệ số mặc định sau movement `Receipt` đầu tiên; chặn trùng tên vật tư `Active` cùng vườn; `purchasePackage` chữ tự do chỉ còn đọc. **Đổi Domain/Persistence:** cột `InventoryItems.PurchasePackageUnitId`, `InventoryMovements.PackageUnitId`, `InventoryMovements.QuantityPerPackage` (migration mới, chỉ thêm cột + backfill). WAC giữ nguyên §3/Q4 theo đơn vị tồn. Ghi ⛔ tại §5.1 (`PurchasePackage`) và §11.2. Cập nhật trước code; chưa nghiệm thu implementation. |
 
 ---
 
@@ -192,6 +193,7 @@
 - `StockUnitId`: `uniqueidentifier`, FK trỏ `Units(Id)`, NOT NULL, `ON DELETE RESTRICT` (`GBR-84`, bất biến sau khi có movements)
 - `InputProductId`: `uniqueidentifier`, FK trỏ `InputProducts(Id)`, NULLABLE, `ON DELETE RESTRICT` (`GBR-83`)
 - `PurchasePackage`: `nvarchar(100)`, NULLABLE
+  > ⛔ **Từ v1.13.0 (§22):** chỉ còn đọc dữ liệu cũ; request ghi không nhận chữ tự do, quy cách mặc định là `PurchasePackageUnitId` + `ConversionFactor` (§22.2).
 - `ConversionFactor`: `decimal(18,4)`, NOT NULL, DEFAULT 1.0, CHK `[ConversionFactor] > 0` (ADR-019)
 - `OnHandQuantity`: `decimal(18,4)`, NOT NULL, DEFAULT 0 (**Cho phép âm per GBR-91; KHÔNG CÓ CHECK OnHand >= 0**)
 - `ReservedQuantity`: `decimal(18,4)`, NOT NULL, DEFAULT 0, CHK `[ReservedQuantity] >= 0` (Dùng chung: Giữ chỗ Material per GBR-87; Pool Reserved Tool per GBR-98)
@@ -505,6 +507,8 @@ Unit test: `InventoryItemEntityTests` (`UpdateDefinition`, `Reactivate`), `Inven
 | `rowVersion` | Bắt buộc, chuỗi base64 biểu diễn đúng 8 byte. |
 
 Route IDs là đối tượng đích. Body không định nghĩa actor, `sourceReferenceId`, hệ số quy đổi, tồn kho, WAC hoặc tổng tiền; trường actor gửi thêm không được dùng để xác định người thao tác hay audit.
+
+> ⛔ **Đã mở rộng bởi §22.4 (v1.13.0):** body nhận thêm cỡ bao tuỳ chọn `packageUnitId` + `quantityPerPackage`; không gửi thì dùng hệ số mặc định của mặt hàng như trên.
 
 ### 11.3 Quy tắc ghi kho, tiền và thời gian
 
@@ -1089,6 +1093,108 @@ Query — **mọi bộ lọc tuỳ chọn**, kết hợp theo **AND**: `cropSeas
   `MemberOrchardId` có index, số mặt hàng mỗi vườn nhỏ, cột tính không index được.
 - Chỉ đổi endpoint danh sách; `InventoryItemDto`, quyền (chỉ chủ vườn, vườn người khác 404) và các endpoint khác giữ nguyên.
   `feat-inventory-costing-api` §3.4 ("Order ổn định `ItemName ASC, Id ASC`") vẫn đúng cho thứ tự mặc định; SPEC đó không sửa.
+
+## 22. Bổ sung — Quy cách đóng gói có cấu trúc, cỡ bao khi nhập kho, khoá hệ số và chặn trùng tên (v1.13.0, 2026-12-03)
+
+> Căn cứ: quyết định người dùng 2026-12-02 và D01–D13 của plan `.sdd/plans/2026-12-03-fe05-structured-purchase-package.md`, duyệt bằng phản hồi
+> "chốt" ngày 2026-12-03. Mô hình: **một mặt hàng vật tư cho mỗi sản phẩm**, tồn dồn chung theo đơn vị tồn; cỡ bao chọn **khi nhập kho**.
+
+### 22.1 Actor, quyền và phạm vi
+
+- Quyền không đổi so với §10.1 / §11.1: chỉ `OrchardOwner` sở hữu vườn; vườn không tồn tại hoặc của người khác → 404 `MemberOrchard.NotFound`
+  (kiểm **trước** mọi tra cứu đơn vị, tên, sản phẩm); mặt hàng không thuộc vườn → 404 `InventoryItem.NotFound`; role khác 403; anonymous 401.
+- Áp dụng cho: `InventoryItems_CreateItem`, `InventoryItems_UpdateItem`, `InventoryItems_UpdateItemStatus`, `InventoryItems_RecordMaterialReceipt`,
+  `InventoryItems_CreateLocalMaterial`, `InventoryItems_CreateLocalTool` (chỉ §22.6), và DTO đọc của `InventoryItems_GetItems`, `InventoryItems_GetItem`,
+  `InventoryItems_GetMovements`.
+
+### 22.2 Quy cách mặc định của vật tư
+
+- Quy cách = `PurchasePackageUnitId` (đơn vị bao, FK `Units`, nullable, `ON DELETE RESTRICT`) + `ConversionFactor` (số đơn vị tồn trong một bao, giữ nghĩa
+  và miền §5.1 / §10.2).
+- WHERE request tạo/sửa vật tư không có đơn vị bao, THE hệ thống SHALL yêu cầu `conversionFactor` bằng 1 (mua theo đơn vị tồn) — validator 400
+  `InventoryItem.ConversionFactor.RequiresPackageUnit`. Quy tắc này chỉ ở tầng request: Domain vẫn chấp nhận trạng thái hệ số ≠ 1 không có đơn vị bao vì
+  dữ liệu cũ đang ở trạng thái đó (nhập kho của chúng vẫn chạy).
+- WHERE đơn vị bao trùng đơn vị tồn, THE hệ thống SHALL yêu cầu hệ số bằng 1 — 400 `InventoryItem.InvalidPackageSize`.
+- WHEN chọn **mới** một đơn vị bao, THE hệ thống SHALL yêu cầu đơn vị tồn tại (404 `Unit.NotFound`) và `Active` (409 `InventoryItem.PackageUnitInactive`).
+  Mặt hàng giữ được đơn vị bao đã ngưng dùng sau khi chọn (GBR-13). `purchasePackageUnitId` là Guid rỗng → 400 `InventoryItem.PurchasePackageUnitId.InvalidValue`.
+- Công cụ (`ReusableTool`) không có quy cách: gửi đơn vị bao → 400 `InventoryItem.InvalidItemType` (mở rộng §10.2, GBR-82).
+- Trường `purchasePackage` chữ tự do bị **bỏ khỏi body** create, update và `/materials`. Cột và field DTO đọc `purchasePackage` giữ để hiển thị dữ liệu cũ;
+  mặt hàng mới luôn `null`; mọi lần cập nhật định nghĩa thành công (PUT) đặt về `null` (ChangeHistory giữ giá trị cũ). Không chuyển đổi tự động chữ → đơn vị.
+- Mặt hàng cũ có hệ số ≠ 1 mà chưa có đơn vị bao: PUT phải gửi đơn vị bao và có thể giữ nguyên hệ số (không vướng §22.3).
+
+### 22.3 Khoá hệ số mặc định
+
+- WHILE mặt hàng đã có ít nhất một movement `MovementType = Receipt` (mọi nguồn, gồm `CooperativeHandover`), THE hệ thống SHALL từ chối đổi
+  `ConversionFactor` với 409 `InventoryItem.ConversionFactorLocked`. Kiểm bằng truy vấn EXISTS, không dựa vào collection `Movements` đã nạp; chỉ truy vấn khi
+  hệ số gửi lên khác hệ số hiện tại.
+- Đơn vị bao mặc định vẫn đổi được sau khoá; movement cũ giữ cỡ bao của chính nó (§22.5). Cỡ bao của từng lần nhập không bị khoá (§22.4).
+- Thứ tự lỗi của `UpdateDefinition`: `ItemRetired` → tên rỗng → hệ số ≤ 0 → `InvalidItemType` (công cụ) → `InvalidPackageSize` →
+  `UnitCannotBeChanged` → `ConversionFactorLocked`; sau đó mới kiểm tham chiếu (đơn vị tồn, đơn vị bao, sản phẩm) và trùng tên (§22.6).
+
+### 22.4 Nhập kho theo cỡ bao (UC-069)
+
+- Body `POST /api/orchards/{orchardId}/inventory-items/{itemId}/receipts` thêm hai field tuỳ chọn: `packageUnitId` (Guid) và `quantityPerPackage`
+  (decimal, > 0, ≤ `99999999999999.9999`, tối đa 4 chữ số thập phân). Gửi cả hai hoặc không gửi: thiếu một → 400 `InventoryItem.QuantityPerPackage.Required`
+  / `InventoryItem.PackageUnitId.Required`; Guid rỗng → `InventoryItem.PackageUnitId.InvalidValue`; ngoài miền → `InventoryItem.QuantityPerPackage.OutOfRange`.
+  Response vẫn 200 body rỗng. Field cũ giữ nguyên nghĩa.
+- Gọi `q` là cỡ bao hiệu lực: `q = quantityPerPackage` nếu gửi, ngược lại `q = ConversionFactor` của mặt hàng; đơn vị bao hiệu lực là `packageUnitId` nếu gửi,
+  ngược lại `PurchasePackageUnitId` của mặt hàng (có thể null).
+- WHEN có `packageUnitId`, THE hệ thống SHALL yêu cầu đơn vị tồn tại (404 `Unit.NotFound`) và `Active` (409 `InventoryItem.PackageUnitInactive`), kiểm sau
+  ownership/rowVersion/loại/trạng thái của §11.4 và trước tiền kiểm. Đơn vị bao hiệu lực trùng đơn vị tồn mà `q ≠ 1` → 400 `InventoryItem.InvalidPackageSize`.
+- Công thức §3 giữ nguyên, thay `ConversionFactor` bằng `q`: `stockQuantity = packageQuantity × q`, `unitPriceInStockUnit = packagePrice ÷ q`,
+  `Amount = round(packageQuantity × packagePrice, 2, ToEven)`. WAC theo §9 Q4 trên **đơn vị tồn**, làm tròn 4 chữ số ToEven ở bước cuối. Không gửi cỡ bao →
+  kết quả trùng khớp hành vi v1.12.0.
+- Tiền kiểm §11.3 áp dụng với `q` thay hệ số của mặt hàng (miền decimal(18,4), không mất chính xác ở scale 4, đơn giá sau làm tròn dương, WAC và tổng tiền trong miền)
+  → 400 `InventoryItem.ReceiptValueOutOfRange`.
+- Audit §11.4 giữ nguyên; snapshot sau thêm `QuantityPerPackage` và `PackageUnitId` của movement mới.
+
+### 22.5 Lưu trữ và migration
+
+- `InventoryItems.PurchasePackageUnitId uniqueidentifier NULL`, FK `Units(Id)` Restrict, index.
+- `InventoryMovements.PackageUnitId uniqueidentifier NULL`, FK `Units(Id)` Restrict, index; `InventoryMovements.QuantityPerPackage decimal(18,4) NULL`,
+  CHECK `CK_InventoryMovements_QuantityPerPackage_Positive` = `[QuantityPerPackage] IS NULL OR [QuantityPerPackage] > 0` (ADR-019).
+- Receipt UC-069 ghi `QuantityPerPackage = q` và `PackageUnitId` = đơn vị bao hiệu lực. Receipt nhận hàng HTX và movement loại khác ghi cả hai `null`.
+- Migration mới chỉ thêm cột/FK/index/CHECK; **backfill** `QuantityPerPackage = CAST(Quantity / PackageQuantity AS decimal(18,4))` cho Receipt cũ có
+  `PackageQuantity > 0` (giá trị thật của lần nhập, đúng cả khi hệ số mặt hàng đã bị sửa sau đó); `PackageUnitId` cũ để `null`. Không DROP/ALTER cột.
+
+### 22.6 Chặn trùng tên mặt hàng
+
+- Domain chuẩn hoá `ItemName` khi lưu: trim và gộp mọi chuỗi khoảng trắng liên tiếp thành một dấu cách.
+- WHEN tạo mặt hàng (create, `/materials`, `/tools`), đổi tên (PUT, chỉ khi tên chuẩn hoá khác tên hiện tại) hoặc dùng lại mặt hàng `Retired`, THE hệ thống SHALL
+  từ chối nếu đã có mặt hàng **`Active` khác** cùng vườn (mọi `ItemType`) cùng tên chuẩn hoá — 409 `InventoryItem.DuplicateName`. So sánh bằng `=` trong SQL theo
+  collation của DB (không phân biệt hoa thường, phân biệt dấu). Trùng với mặt hàng `Retired` được phép.
+- Không có unique index: dữ liệu cũ có thể đã trùng; hai request đồng thời cùng tên có thể cùng thành công (rủi ro chấp nhận). Cặp trùng cũ vẫn sửa được field khác.
+
+### 22.7 DTO đọc (➕ chỉ thêm field)
+
+- `InventoryItemDto`: `purchasePackageUnitId`, `purchasePackageUnitName`, `conversionFactorLocked` (true khi đã có movement `Receipt`).
+- `InventoryMovementDto`: `packageUnitId`, `packageUnitName`, `quantityPerPackage`.
+- `LocalInventoryItemDto` (`/materials`, `/tools`): `purchasePackageUnitId`.
+
+### 22.8 Lỗi công khai mới
+
+| HTTP | Mã | Khi nào |
+| --- | --- | --- |
+| 400 | `InventoryItem.InvalidPackageSize` | Đơn vị bao trùng đơn vị tồn mà hệ số / `q` ≠ 1; Domain nhận chỉ một trong hai thông tin cỡ bao |
+| 409 | `InventoryItem.ConversionFactorLocked` | §22.3 |
+| 409 | `InventoryItem.PackageUnitInactive` | §22.2, §22.4 |
+| 409 | `InventoryItem.DuplicateName` | §22.6 |
+| 400 (validation) | `InventoryItem.PurchasePackageUnitId.InvalidValue`, `InventoryItem.ConversionFactor.RequiresPackageUnit`, `InventoryItem.PackageUnitId.InvalidValue`, `InventoryItem.PackageUnitId.Required`, `InventoryItem.QuantityPerPackage.Required`, `InventoryItem.QuantityPerPackage.OutOfRange` | §22.2, §22.4 |
+
+Mã `InventoryItem.PurchasePackage.TooLong` giữ trong catalog nhưng không còn được trả về. 404 `Unit.NotFound` dùng lại cho đơn vị bao.
+
+### 22.9 Tiêu chí kiểm chứng
+
+Ma trận integration `IT-FE05B-01` … `IT-FE05B-19` của plan (tạo có/không đơn vị bao, nhập không gửi cỡ bao = hành vi cũ, nhập cỡ bao khác mặc định, lịch sử hai cỡ bao,
+khoá hệ số qua nhiều request riêng gồm khoá do nhận hàng HTX, dữ liệu cũ có `purchasePackage` chữ, trùng tên ở tạo/đổi tên/dùng lại/`/materials`/`/tools`,
+404 chủ vườn khác, 403/401, field actor thừa); unit Domain + validator + handler cho mỗi nhánh `Result.Failure`; mutation RED cho quy đổi giá theo `q`, tiền kiểm theo `q`,
+luật khoá hệ số và kiểm trùng tên.
+
+### 22.10 Ngoài phạm vi
+
+- Phân loại đơn vị (chặn công cụ dùng "kg", ràng buộc đơn vị bao cùng loại) — hoãn theo quyết định người dùng 2026-12-02.
+- `InputProduct.PurchasePackage` của danh mục HTX và luồng nhận hàng HTX (FE-01) — giữ nguyên.
+- Danh sách cỡ bao khai trước cho từng mặt hàng; frontend (plan riêng ở repo `code_fe`).
 
 ## Tình trạng phê duyệt & Hoàn tất đặc tả
 

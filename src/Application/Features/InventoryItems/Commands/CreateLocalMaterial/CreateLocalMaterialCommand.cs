@@ -9,4 +9,4 @@ public sealed record CreateLocalMaterialCommand(
     string ItemName,
     Guid StockUnitId,
     decimal? ConversionFactor,
-    string? PurchasePackage) : ICommand<Result<LocalInventoryItemDto>>;
+    Guid? PurchasePackageUnitId) : ICommand<Result<LocalInventoryItemDto>>;

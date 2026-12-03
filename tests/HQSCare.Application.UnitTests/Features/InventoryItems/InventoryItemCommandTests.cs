@@ -82,23 +82,23 @@ public class InventoryItemCommandTests
         InventoryItemType type = InventoryItemType.ConsumableMaterial,
         Guid? unitId = null,
         Guid? productId = null,
-        string? package = null,
+        Guid? packageUnitId = null,
         decimal? factor = null,
         Guid? orchardId = null) =>
-        new(orchardId ?? _orchard.Id, type, " Urea for trees ", unitId ?? _kilogram.Id, productId, package, factor);
+        new(orchardId ?? _orchard.Id, type, " Urea for trees ", unitId ?? _kilogram.Id, productId, packageUnitId, factor);
 
     private UpdateInventoryItemCommand UpdateOf(
         InventoryItem? item = null,
         string name = "Potash",
         Guid? unitId = null,
         Guid? productId = null,
-        string? package = null,
+        Guid? packageUnitId = null,
         decimal? factor = null,
         byte[]? version = null,
         Guid? orchardId = null)
     {
         var target = item ?? _material;
-        return new(orchardId ?? _orchard.Id, target.Id, name, unitId ?? target.StockUnitId, productId, package, factor,
+        return new(orchardId ?? _orchard.Id, target.Id, name, unitId ?? target.StockUnitId, productId, packageUnitId, factor,
             version ?? Version);
     }
 
@@ -129,17 +129,17 @@ public class InventoryItemCommandTests
     }
 
     [Test]
-    public async Task Create_MaterialMappedToActiveProduct_StoresMappingPackageAndFactor()
+    public async Task Create_MaterialMappedToActiveProduct_StoresMappingAndFactor()
     {
         var result = await _create.Handle(
-            CreateOf(productId: _urea.Id, package: " Bag 50 kg ", factor: 50m), CancellationToken.None);
+            CreateOf(productId: _urea.Id, factor: 50m), CancellationToken.None);
 
         Assert.That(result.IsSuccess, Is.True);
         var item = _items.Items.Single(i => i.Id == result.Value.Id);
         Assert.Multiple(() =>
         {
             Assert.That(item.InputProductId, Is.EqualTo(_urea.Id));
-            Assert.That(item.PurchasePackage, Is.EqualTo("Bag 50 kg"));
+            Assert.That(item.PurchasePackage, Is.Null);
             Assert.That(item.ConversionFactor, Is.EqualTo(50m));
         });
     }
@@ -160,15 +160,15 @@ public class InventoryItemCommandTests
         });
     }
 
-    [TestCase(true, null, null)]
-    [TestCase(false, "Box of 10", null)]
-    [TestCase(false, null, 10)]
+    [TestCase(true, false, null)]
+    [TestCase(false, true, null)]
+    [TestCase(false, false, 10)]
     public async Task Create_ToolWithPurchaseDetails_ReturnsInvalidItemTypeWithoutWriting(
-        bool withProduct, string? package, decimal? factor)
+        bool withProduct, bool withPackageUnit, decimal? factor)
     {
         var result = await _create.Handle(
-            CreateOf(type: InventoryItemType.ReusableTool, productId: withProduct ? _urea.Id : null, package: package,
-                factor: factor),
+            CreateOf(type: InventoryItemType.ReusableTool, productId: withProduct ? _urea.Id : null,
+                packageUnitId: withPackageUnit ? Guid.NewGuid() : null, factor: factor),
             CancellationToken.None);
 
         AssertFailureWithoutWrite(result, InventoryItemErrors.InvalidItemType.Code, expectedItems: 1);
@@ -257,10 +257,107 @@ public class InventoryItemCommandTests
     }
 
     [Test]
+    public async Task Create_WithPackageUnit_StoresPackageUnit()
+    {
+        var result = await _create.Handle(
+            CreateOf(packageUnitId: _bottle.Id, factor: 25m), CancellationToken.None);
+
+        Assert.That(result.IsSuccess, Is.True);
+        var item = _items.Items.Single(i => i.Id == result.Value.Id);
+        var history = _history.Entries.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(item.PurchasePackageUnitId, Is.EqualTo(_bottle.Id));
+            Assert.That(item.ConversionFactor, Is.EqualTo(25m));
+            Assert.That(history.NewValues, Does.Contain(_bottle.Id.ToString()));
+        });
+    }
+
+    [Test]
+    public async Task Create_PackageUnitMissing_ReturnsUnitNotFound()
+    {
+        var missing = Guid.NewGuid();
+
+        var result = await _create.Handle(
+            CreateOf(packageUnitId: missing, factor: 25m), CancellationToken.None);
+
+        AssertFailureWithoutWrite(result, UnitErrors.NotFound(missing).Code, expectedItems: 1);
+    }
+
+    [Test]
+    public async Task Create_PackageUnitInactive_ReturnsPackageUnitInactive()
+    {
+        Assert.That(_bottle.Retire().IsSuccess, Is.True);
+
+        var result = await _create.Handle(
+            CreateOf(packageUnitId: _bottle.Id, factor: 25m), CancellationToken.None);
+
+        AssertFailureWithoutWrite(result, InventoryItemErrors.PackageUnitInactive.Code, expectedItems: 1);
+    }
+
+    [Test]
+    public async Task Create_DuplicateActiveName_ReturnsDuplicateName()
+    {
+        _items.Items.Add(WithVersion(Valid(
+            InventoryItem.CreateConsumableMaterial(_orchard.Id, "urea FOR trees", _kilogram.Id))));
+
+        var result = await _create.Handle(CreateOf(), CancellationToken.None);
+
+        AssertFailureWithoutWrite(result, InventoryItemErrors.DuplicateName.Code, expectedItems: 2);
+    }
+
+    [Test]
+    public async Task Create_DuplicateNameOfRetiredItem_Succeeds()
+    {
+        var retired = WithVersion(Valid(
+            InventoryItem.CreateConsumableMaterial(_orchard.Id, "urea FOR trees", _kilogram.Id)));
+        Assert.That(retired.Retire().IsSuccess, Is.True);
+        _items.Items.Add(retired);
+
+        var result = await _create.Handle(CreateOf(), CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(_items.Items, Has.Count.EqualTo(3));
+        });
+    }
+
+    [Test]
+    public async Task Create_DuplicateNameInAnotherOrchard_Succeeds()
+    {
+        var otherOrchard = MemberOrchard.Create("VO-INV-02", "Orchard two", "Ben Tre", ownerId: _owner);
+        _orchards.Orchards.Add(otherOrchard);
+        _items.Items.Add(WithVersion(Valid(
+            InventoryItem.CreateConsumableMaterial(otherOrchard.Id, "Urea for trees", _kilogram.Id))));
+
+        var result = await _create.Handle(CreateOf(), CancellationToken.None);
+
+        Assert.That(result.IsSuccess, Is.True);
+    }
+
+    [Test]
+    public async Task Create_WhenOrchardBelongsToAnotherOwner_DoesNotLookUpUnitsOrNames()
+    {
+        var other = MemberOrchard.Create("VO-INV-02", "Orchard two", "Ben Tre", ownerId: Guid.NewGuid());
+        _orchards.Orchards.Add(other);
+
+        var result = await _create.Handle(
+            CreateOf(orchardId: other.Id, packageUnitId: _bottle.Id, factor: 25m), CancellationToken.None);
+
+        AssertFailureWithoutWrite(result, MemberOrchardErrors.NotFound(other.Id).Code, expectedItems: 1);
+        Assert.Multiple(() =>
+        {
+            Assert.That(_units.GetByIdCount, Is.EqualTo(0));
+            Assert.That(_items.NameQueryCount, Is.EqualTo(0));
+        });
+    }
+
+    [Test]
     public async Task Update_WhenValid_AppliesChangesAndRecordsChangedFields()
     {
         var result = await _update.Handle(
-            UpdateOf(name: " Potash 60% ", unitId: _bottle.Id, productId: _urea.Id, package: "Bag 25 kg", factor: 25m),
+            UpdateOf(name: " Potash 60% ", unitId: _bottle.Id, productId: _urea.Id, factor: 25m),
             CancellationToken.None);
 
         Assert.That(result.IsSuccess, Is.True);
@@ -270,13 +367,13 @@ public class InventoryItemCommandTests
             Assert.That(_material.ItemName, Is.EqualTo("Potash 60%"));
             Assert.That(_material.StockUnitId, Is.EqualTo(_bottle.Id));
             Assert.That(_material.InputProductId, Is.EqualTo(_urea.Id));
-            Assert.That(_material.PurchasePackage, Is.EqualTo("Bag 25 kg"));
+            Assert.That(_material.PurchasePackage, Is.Null);
             Assert.That(_material.ConversionFactor, Is.EqualTo(25m));
             Assert.That(_items.LastVersion, Is.EqualTo(Version));
             Assert.That(history.Action, Is.EqualTo("Update"));
             Assert.That(history.ChangedBy, Is.EqualTo(_owner));
             Assert.That(history.ChangedFields,
-                Is.EqualTo("ItemName,StockUnitId,InputProductId,PurchasePackage,ConversionFactor"));
+                Is.EqualTo("ItemName,StockUnitId,InputProductId,ConversionFactor"));
         });
     }
 
@@ -408,12 +505,12 @@ public class InventoryItemCommandTests
     public async Task Update_KeepingAProductThatBecameInactive_Succeeds()
     {
         var mapped = WithVersion(
-            Valid(InventoryItem.CreateConsumableMaterial(_orchard.Id, "Urea", _kilogram.Id, 50m, _urea.Id, "Bag 50 kg")));
+            Valid(InventoryItem.CreateConsumableMaterial(_orchard.Id, "Urea", _kilogram.Id, 50m, _urea.Id)));
         _items.Items.Add(mapped);
         Assert.That(_urea.Retire().IsSuccess, Is.True);
 
         var result = await _update.Handle(
-            UpdateOf(item: mapped, name: "Urea renamed", productId: _urea.Id, package: "Bag 50 kg", factor: 50m),
+            UpdateOf(item: mapped, name: "Urea renamed", productId: _urea.Id, factor: 50m),
             CancellationToken.None);
 
         Assert.Multiple(() =>
@@ -472,6 +569,177 @@ public class InventoryItemCommandTests
         {
             Assert.That(result.Error.Code, Is.EqualTo(InventoryItemErrors.InvalidItemType.Code));
             Assert.That(tool.InputProductId, Is.Null);
+        });
+    }
+
+    [Test]
+    public async Task Update_SetsPackageUnitAndRecordsChangedField()
+    {
+        var result = await _update.Handle(
+            UpdateOf(packageUnitId: _bottle.Id, factor: 25m), CancellationToken.None);
+
+        Assert.That(result.IsSuccess, Is.True);
+        var history = _history.Entries.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(_material.PurchasePackageUnitId, Is.EqualTo(_bottle.Id));
+            Assert.That(history.ChangedFields, Is.EqualTo("PurchasePackageUnitId,ConversionFactor"));
+        });
+    }
+
+    [Test]
+    public async Task Update_FactorChangedAfterReceipt_ReturnsConversionFactorLocked()
+    {
+        _items.ItemsWithReceipts.Add(_material.Id);
+
+        var result = await _update.Handle(
+            UpdateOf(packageUnitId: _bottle.Id, factor: 25m), CancellationToken.None);
+
+        AssertFailureKeepsItem(result, InventoryItemErrors.ConversionFactorLocked.Code);
+        Assert.Multiple(() =>
+        {
+            Assert.That(_material.ConversionFactor, Is.EqualTo(1m));
+            Assert.That(_material.PurchasePackageUnitId, Is.Null);
+        });
+    }
+
+    [Test]
+    public async Task Update_FactorUnchanged_DoesNotQueryReceipts()
+    {
+        _items.ItemsWithReceipts.Add(_material.Id);
+
+        var result = await _update.Handle(
+            UpdateOf(packageUnitId: _bottle.Id, factor: 1m), CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(_items.ReceiptQueryCount, Is.EqualTo(0));
+            Assert.That(_material.PurchasePackageUnitId, Is.EqualTo(_bottle.Id));
+        });
+    }
+
+    [Test]
+    public async Task Update_FactorChangedWithoutReceipts_QueriesReceiptsOnceAndSucceeds()
+    {
+        var result = await _update.Handle(
+            UpdateOf(packageUnitId: _bottle.Id, factor: 25m), CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(_items.ReceiptQueryCount, Is.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public async Task Update_NewPackageUnitMissing_ReturnsUnitNotFound()
+    {
+        var missing = Guid.NewGuid();
+
+        var result = await _update.Handle(
+            UpdateOf(packageUnitId: missing, factor: 25m), CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error.Code, Is.EqualTo(UnitErrors.NotFound(missing).Code));
+            Assert.That(_history.Entries, Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task Update_NewInactivePackageUnit_ReturnsPackageUnitInactive()
+    {
+        Assert.That(_bottle.Retire().IsSuccess, Is.True);
+
+        var result = await _update.Handle(
+            UpdateOf(packageUnitId: _bottle.Id, factor: 25m), CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error.Code, Is.EqualTo(InventoryItemErrors.PackageUnitInactive.Code));
+            Assert.That(_history.Entries, Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task Update_KeepInactivePackageUnit_Succeeds()
+    {
+        var lime = WithVersion(Valid(
+            InventoryItem.CreateConsumableMaterial(_orchard.Id, "Lime", _kilogram.Id, 25m, null, _bottle.Id)));
+        _items.Items.Add(lime);
+        Assert.That(_bottle.Retire().IsSuccess, Is.True);
+
+        var result = await _update.Handle(
+            UpdateOf(item: lime, name: "Lime", packageUnitId: _bottle.Id, factor: 25m), CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(_units.GetByIdCount, Is.EqualTo(0));
+        });
+    }
+
+    [Test]
+    public async Task Update_RenameToDuplicate_ReturnsDuplicateName()
+    {
+        _items.Items.Add(Valid(InventoryItem.CreateConsumableMaterial(_orchard.Id, "Urea", _kilogram.Id)));
+
+        var result = await _update.Handle(UpdateOf(name: " urea "), CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error.Code, Is.EqualTo(InventoryItemErrors.DuplicateName.Code));
+            Assert.That(_history.Entries, Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task Update_NameUnchangedWhileDuplicateExists_Succeeds()
+    {
+        _items.Items.Add(Valid(InventoryItem.CreateConsumableMaterial(_orchard.Id, "Potash", _kilogram.Id)));
+
+        var result = await _update.Handle(
+            UpdateOf(name: "Potash", factor: 1m, packageUnitId: _bottle.Id), CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(_items.NameQueryCount, Is.EqualTo(0));
+        });
+    }
+
+    [Test]
+    public async Task Update_CaseOnlyRename_ChecksDuplicateExcludingItself()
+    {
+        var result = await _update.Handle(UpdateOf(name: "POTASH"), CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(_items.NameQueryCount, Is.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public async Task Update_WhenOrchardBelongsToAnotherOwner_DoesNotQueryReceiptsUnitsOrNames()
+    {
+        var other = MemberOrchard.Create("VO-INV-02", "Orchard two", "Ben Tre", ownerId: Guid.NewGuid());
+        _orchards.Orchards.Add(other);
+
+        var result = await _update.Handle(
+            UpdateOf(orchardId: other.Id, packageUnitId: _bottle.Id, factor: 25m, name: "Other"),
+            CancellationToken.None);
+
+        AssertFailureKeepsItem(result, MemberOrchardErrors.NotFound(other.Id).Code);
+        Assert.Multiple(() =>
+        {
+            Assert.That(_items.ReceiptQueryCount, Is.EqualTo(0));
+            Assert.That(_units.GetByIdCount, Is.EqualTo(0));
+            Assert.That(_items.NameQueryCount, Is.EqualTo(0));
         });
     }
 
@@ -555,6 +823,39 @@ public class InventoryItemCommandTests
         {
             Assert.That(result.Error.Code, Is.EqualTo(CommonErrors.ConcurrencyConflict.Code));
             Assert.That(_material.Status, Is.EqualTo(InventoryItemStatus.Active));
+        });
+    }
+
+    [Test]
+    public async Task Status_ReactivateWithDuplicateName_ReturnsDuplicateName()
+    {
+        Assert.That(_material.Retire().IsSuccess, Is.True);
+        _items.Items.Add(Valid(InventoryItem.CreateConsumableMaterial(_orchard.Id, "POTASH", _kilogram.Id)));
+
+        var result = await _status.Handle(
+            new UpdateInventoryItemStatusCommand(_orchard.Id, _material.Id, true, Version), CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error.Code, Is.EqualTo(InventoryItemErrors.DuplicateName.Code));
+            Assert.That(_material.Status, Is.EqualTo(InventoryItemStatus.Retired));
+            Assert.That(_history.Entries, Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task Status_Retire_DoesNotCheckNames()
+    {
+        _items.Items.Add(Valid(InventoryItem.CreateConsumableMaterial(_orchard.Id, "Potash", _kilogram.Id)));
+
+        var result = await _status.Handle(
+            new UpdateInventoryItemStatusCommand(_orchard.Id, _material.Id, false, Version), CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(_items.NameQueryCount, Is.EqualTo(0));
         });
     }
 
@@ -654,7 +955,10 @@ public class InventoryItemCommandTests
     {
         public List<InventoryItem> Items { get; } = [];
         public HashSet<Guid> ItemsWithMovements { get; } = [];
+        public HashSet<Guid> ItemsWithReceipts { get; } = [];
         public byte[]? LastVersion { get; private set; }
+        public int ReceiptQueryCount { get; private set; }
+        public int NameQueryCount { get; private set; }
 
         public Task<InventoryItem?> GetByIdAsync(Guid id, CancellationToken ct = default)
         {
@@ -691,6 +995,24 @@ public class InventoryItemCommandTests
                 && i.Id != excludedItemId));
         }
 
+        public Task<bool> HasReceiptMovementsAsync(Guid id, CancellationToken ct = default)
+        {
+            ct.ThrowIfCancellationRequested();
+            ReceiptQueryCount++;
+            return Task.FromResult(ItemsWithReceipts.Contains(id));
+        }
+
+        public Task<bool> ExistsActiveWithNameAsync(
+            Guid memberOrchardId, string normalizedName, Guid? excludedItemId = null, CancellationToken ct = default)
+        {
+            ct.ThrowIfCancellationRequested();
+            NameQueryCount++;
+            return Task.FromResult(Items.Any(i => i.MemberOrchardId == memberOrchardId
+                && i.Status == InventoryItemStatus.Active
+                && string.Equals(i.ItemName, normalizedName, StringComparison.OrdinalIgnoreCase)
+                && i.Id != excludedItemId));
+        }
+
         public Task AddAsync(InventoryItem item, CancellationToken ct = default)
         {
             ct.ThrowIfCancellationRequested();
@@ -702,9 +1024,13 @@ public class InventoryItemCommandTests
     private sealed class FakeUnitRepository : IUnitRepository
     {
         public List<Unit> Items { get; } = [];
+        public int GetByIdCount { get; private set; }
 
-        public Task<Unit?> GetByIdAsync(Guid id, CancellationToken ct = default) =>
-            Task.FromResult(Items.FirstOrDefault(u => u.Id == id));
+        public Task<Unit?> GetByIdAsync(Guid id, CancellationToken ct = default)
+        {
+            GetByIdCount++;
+            return Task.FromResult(Items.FirstOrDefault(u => u.Id == id));
+        }
 
         public Task<Unit?> GetByCodeAsync(string code, CancellationToken ct = default) =>
             Task.FromResult(Items.FirstOrDefault(u => u.Code == code));

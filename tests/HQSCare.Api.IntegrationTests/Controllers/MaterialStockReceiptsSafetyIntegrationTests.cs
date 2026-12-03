@@ -180,6 +180,8 @@ public partial class MaterialStockReceiptsIntegrationTests
             20000m,
             MovementSourceType.PrivatePurchase,
             "Valid DI regression receipt",
+            null,
+            null,
             [1, 2, 3, 4, 5, 6, 7, 8]);
 
         var futureCommand = validCommand with
@@ -476,6 +478,13 @@ public partial class MaterialStockReceiptsIntegrationTests
         public Task<bool> ExistsForInputProductAsync(
             Guid memberOrchardId, Guid inputProductId, Guid? excludedItemId = null, CancellationToken ct = default)
             => inner.ExistsForInputProductAsync(memberOrchardId, inputProductId, excludedItemId, ct);
+
+        public Task<bool> HasReceiptMovementsAsync(Guid id, CancellationToken ct = default)
+            => inner.HasReceiptMovementsAsync(id, ct);
+
+        public Task<bool> ExistsActiveWithNameAsync(
+            Guid memberOrchardId, string normalizedName, Guid? excludedItemId = null, CancellationToken ct = default)
+            => inner.ExistsActiveWithNameAsync(memberOrchardId, normalizedName, excludedItemId, ct);
 
         public Task AddAsync(InventoryItem item, CancellationToken ct = default)
             => inner.AddAsync(item, ct);

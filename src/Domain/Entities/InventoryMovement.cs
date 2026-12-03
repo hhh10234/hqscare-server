@@ -23,7 +23,9 @@ public sealed partial class InventoryMovement : BaseEntity
         ToolStatus? fromToolStatus,
         ToolStatus? toToolStatus,
         string? reason,
-        string? note)
+        string? note,
+        decimal? quantityPerPackage = null,
+        Guid? packageUnitId = null)
         : base(id)
     {
         InventoryItemId = inventoryItemId;
@@ -31,6 +33,8 @@ public sealed partial class InventoryMovement : BaseEntity
         MovementDate = movementDate;
         Quantity = quantity;
         PackageQuantity = packageQuantity;
+        PackageUnitId = packageUnitId;
+        QuantityPerPackage = quantityPerPackage;
         UnitPrice = unitPrice;
         Amount = amount;
         SourceType = sourceType;
@@ -51,6 +55,10 @@ public sealed partial class InventoryMovement : BaseEntity
 
     public decimal? PackageQuantity { get; private set; }
 
+    public Guid? PackageUnitId { get; private set; }
+
+    public decimal? QuantityPerPackage { get; private set; }
+
     public decimal? UnitPrice { get; private set; }
 
     public decimal? Amount { get; private set; }
@@ -69,6 +77,8 @@ public sealed partial class InventoryMovement : BaseEntity
 
     public InventoryItem? InventoryItem { get; private set; }
 
+    public Unit? PackageUnit { get; private set; }
+
     internal static InventoryMovement CreateReceipt(
         Guid inventoryItemId,
         DateTimeOffset movementDate,
@@ -78,7 +88,9 @@ public sealed partial class InventoryMovement : BaseEntity
         decimal amount,
         MovementSourceType sourceType = MovementSourceType.PrivatePurchase,
         Guid? sourceReferenceId = null,
-        string? note = null)
+        string? note = null,
+        decimal? quantityPerPackage = null,
+        Guid? packageUnitId = null)
     {
         return new InventoryMovement(
             Guid.NewGuid(),
@@ -94,7 +106,9 @@ public sealed partial class InventoryMovement : BaseEntity
             fromToolStatus: null,
             toToolStatus: null,
             reason: null,
-            note: note);
+            note: note,
+            quantityPerPackage: quantityPerPackage,
+            packageUnitId: packageUnitId);
     }
 
     public static InventoryMovement CreateToolPurchase(

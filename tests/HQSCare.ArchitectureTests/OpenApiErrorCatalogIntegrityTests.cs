@@ -35,11 +35,13 @@ public class OpenApiErrorCatalogIntegrityTests
             // Union of develop (1094 codes, including FE-02, FE-03 and FE-04) and FE-06 (+29 codes, 0 overlap).
             // FE-06 adds UC-078 (2 Domain + 11 HarvestGrade validation codes) and UC-079 (2 Domain + 14 HarvestRecord validation codes).
             // FE-05 inventory list sort adds 2 validation codes (InventoryItem.SortBy.InvalidValue, Common.SortDirection.InvalidValue).
+            // FE-05 structured purchase package adds 4 Domain codes (InventoryItem.InvalidPackageSize, ConversionFactorLocked, PackageUnitInactive, DuplicateName).
+            // FE-05 structured purchase package adds 6 validation codes (PurchasePackageUnitId.InvalidValue, ConversionFactor.RequiresPackageUnit, PackageUnitId.InvalidValue/Required, QuantityPerPackage.Required/OutOfRange).
             // Only the 4 reviewed G6 codes and 7 reviewed FE-02 staging codes are excluded from historical catalog counts.
-            Assert.That(fullCatalog, Has.Count.EqualTo(1125), "Error catalog must contain exactly 1125 unique codes.");
-            Assert.That(catalog, Has.Count.EqualTo(1114), "Non-G6, non-staging error catalog must contain exactly 1114 unique codes.");
-            Assert.That(domainCount, Is.EqualTo(452), "Non-G6, non-staging Domain layer must declare exactly 452 error codes.");
-            Assert.That(appCount, Is.EqualTo(650), "Application layer must declare exactly 650 validation codes.");
+            Assert.That(fullCatalog, Has.Count.EqualTo(1135), "Error catalog must contain exactly 1135 unique codes.");
+            Assert.That(catalog, Has.Count.EqualTo(1124), "Non-G6, non-staging error catalog must contain exactly 1124 unique codes.");
+            Assert.That(domainCount, Is.EqualTo(456), "Non-G6, non-staging Domain layer must declare exactly 456 error codes.");
+            Assert.That(appCount, Is.EqualTo(656), "Application layer must declare exactly 656 validation codes.");
             Assert.That(apiCount, Is.EqualTo(12), "Non-staging Api layer must declare exactly 12 error codes.");
         });
     }
@@ -513,6 +515,10 @@ public class OpenApiErrorCatalogIntegrityTests
             "InventoryItem.AdjustmentValueOutOfRange",
             "InventoryItem.AdjustmentNoChange",
             "InventoryItem.ToolStatusValueOutOfRange",
+            "InventoryItem.InvalidPackageSize",
+            "InventoryItem.ConversionFactorLocked",
+            "InventoryItem.PackageUnitInactive",
+            "InventoryItem.DuplicateName",
             OperationalExpenseErrors.NotFoundCode,
             "OperationalExpense.InvalidAmount",
             "OperationalExpense.CategoryRequired",

@@ -42,6 +42,16 @@ internal sealed class CreateLocalMaterialCommandHandler(
             return Result.Failure<LocalInventoryItemDto>(InventoryItemErrors.StockUnitInactive);
         }
 
+        if (request.PurchasePackageUnitId.HasValue)
+        {
+            var packageUnitCheck = await InventoryItemReferenceRules.CheckPackageUnitAsync(
+                unitRepository, request.PurchasePackageUnitId.Value, ct);
+            if (packageUnitCheck.IsFailure)
+            {
+                return Result.Failure<LocalInventoryItemDto>(packageUnitCheck.Error);
+            }
+        }
+
         var factor = request.ConversionFactor ?? 1.0m;
         var createResult = InventoryItem.CreateConsumableMaterial(
             memberOrchardId: request.OrchardId,
@@ -49,7 +59,7 @@ internal sealed class CreateLocalMaterialCommandHandler(
             stockUnitId: request.StockUnitId,
             conversionFactor: factor,
             inputProductId: null,
-            purchasePackage: request.PurchasePackage);
+            purchasePackageUnitId: request.PurchasePackageUnitId);
 
         if (createResult.IsFailure)
         {
@@ -57,6 +67,13 @@ internal sealed class CreateLocalMaterialCommandHandler(
         }
 
         var item = createResult.Value;
+        var nameCheck = await InventoryItemReferenceRules.CheckDuplicateNameAsync(
+            inventoryItemRepository, request.OrchardId, item.ItemName, excludedItemId: null, ct);
+        if (nameCheck.IsFailure)
+        {
+            return Result.Failure<LocalInventoryItemDto>(nameCheck.Error);
+        }
+
         await inventoryItemRepository.AddAsync(item, ct);
 
         var newValues = JsonSerializer.Serialize(new
@@ -67,6 +84,7 @@ internal sealed class CreateLocalMaterialCommandHandler(
             StockUnitId = item.StockUnitId,
             ConversionFactor = item.ConversionFactor,
             PurchasePackage = item.PurchasePackage,
+            PurchasePackageUnitId = item.PurchasePackageUnitId,
             Status = item.Status.ToString()
         });
 
@@ -74,7 +92,7 @@ internal sealed class CreateLocalMaterialCommandHandler(
             entityType: "InventoryItem",
             entityId: item.Id,
             action: "Create",
-            changedFields: "MemberOrchardId,ItemType,ItemName,StockUnitId,ConversionFactor,PurchasePackage,Status",
+            changedFields: "MemberOrchardId,ItemType,ItemName,StockUnitId,ConversionFactor,PurchasePackage,PurchasePackageUnitId,Status",
             oldValues: null,
             newValues: newValues,
             reason: null,
@@ -95,6 +113,7 @@ internal sealed class CreateLocalMaterialCommandHandler(
             stockUnitName: unit.Name,
             conversionFactor: item.ConversionFactor,
             purchasePackage: item.PurchasePackage,
+            purchasePackageUnitId: item.PurchasePackageUnitId,
             onHandQuantity: item.OnHandQuantity,
             reservedQuantity: item.ReservedQuantity,
             availableQuantity: item.AvailableQuantity,

@@ -113,7 +113,7 @@ public class ToolPurchasesIntegrationTests
     private static async Task<InventoryItemDto> CreateMaterialItemAsync(
         HttpClient client, Guid orchardId, Guid unitId, string name = "Test Material")
     {
-        var request = new CreateLocalMaterialRequest(name, unitId, 1.0m, "Bag 25kg");
+        var request = new CreateLocalMaterialRequest(name, unitId, 1.0m, null);
         using var response = await client.PostAsJsonAsync(
             $"/api/orchards/{orchardId}/inventory-items/materials", request);
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));

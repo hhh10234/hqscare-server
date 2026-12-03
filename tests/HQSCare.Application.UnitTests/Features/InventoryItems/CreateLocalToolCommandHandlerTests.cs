@@ -176,4 +176,67 @@ public class CreateLocalToolCommandHandlerTests
             Assert.That(dto.RowVersion, Is.Not.Null);
         });
     }
+
+    [Test]
+    public async Task WhenActiveItemWithSameNormalizedNameExists_ShouldReturnDuplicateName()
+    {
+        var existingMaterial = InventoryItem.CreateConsumableMaterial(_orchard.Id, "keo", _unit.Id).Value;
+        _itemRepository.Items.Add(existingMaterial);
+        var handler = CreateHandler();
+        var countBefore = _itemRepository.Items.Count;
+        var command = new CreateLocalToolCommand(_orchard.Id, " KEO ", _unit.Id);
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error.Code, Is.EqualTo(InventoryItemErrors.DuplicateName.Code));
+            Assert.That(_itemRepository.Items, Has.Count.EqualTo(countBefore));
+            Assert.That(_historyRepository.Histories, Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task WhenOnlyRetiredItemHasSameName_ShouldSucceed()
+    {
+        var retiredTool = InventoryItem.CreateReusableTool(_orchard.Id, "Keo", _unit.Id).Value;
+        retiredTool.Retire();
+        _itemRepository.Items.Add(retiredTool);
+        var handler = CreateHandler();
+        var command = new CreateLocalToolCommand(_orchard.Id, "Keo", _unit.Id);
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(_itemRepository.Items, Has.Count.EqualTo(2));
+            Assert.That(_historyRepository.Histories, Has.Count.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public async Task WhenOrchardNotOwned_ShouldReturnOrchardNotFoundBeforeNameCheck()
+    {
+        var otherOrchard = MemberOrchard.Create("VO-02", "Other Orchard", "Tien Giang");
+        otherOrchard.AssignOwner(Guid.NewGuid());
+        _orchardRepository.Orchards.Add(otherOrchard);
+        var existingInOther = InventoryItem.CreateConsumableMaterial(otherOrchard.Id, "Keo", _unit.Id).Value;
+        _itemRepository.Items.Add(existingInOther);
+
+        var handler = CreateHandler();
+        var countBefore = _itemRepository.Items.Count;
+        var command = new CreateLocalToolCommand(otherOrchard.Id, "Keo", _unit.Id);
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error.Code, Is.EqualTo(MemberOrchardErrors.NotFoundCode));
+            Assert.That(_itemRepository.Items, Has.Count.EqualTo(countBefore));
+            Assert.That(_historyRepository.Histories, Is.Empty);
+        });
+    }
 }

@@ -14,6 +14,43 @@
 
 ## [Chưa phát hành]
 
+### 2026-12-03 — FE-05: quy cách đóng gói có cấu trúc, cỡ bao khi nhập kho, khoá hệ số, chặn trùng tên
+
+> Nhánh `feat/fe05-structured-package` (tách từ `feat/fe05-inventory-sort` `91aff36`; PR xếp chồng, merge task A trước). SPEC `feat-inventory-costing` v1.13.0 §22.
+> **`openapi.json` SHA-256:** `CC47271012A461708451670821F9CDDA5F273606E4AB6D643D0E18C257EE13E1` (3,762,600 byte, 236 operation) — FE chỉ `api:sync` khi hash file nguồn trùng giá trị này. **Thay thế** hash `36C15FDE…B229` của mục 2026-12-02 bên dưới.
+
+- 💥 **BREAKING** — bỏ field chữ tự do `purchasePackage` khỏi body `CreateInventoryItemRequest` (`InventoryItems_CreateItem`), `UpdateInventoryItemRequest`
+  (`InventoryItems_UpdateItem`), `CreateLocalMaterialRequest` (`InventoryItems_CreateLocalMaterial`); thay bằng `purchasePackageUnitId` (uuid, nullable — id đơn vị bao
+  trong danh mục `Units`). Client cũ vẫn gửi `purchasePackage` thì **không** bị 400 (field thừa bị bỏ qua) nhưng giá trị **không còn được lưu**.
+  - `conversionFactor` giữ nguyên nghĩa: số đơn vị tồn trong một bao mặc định.
+  - Vật tư không gửi `purchasePackageUnitId` → `conversionFactor` phải bằng 1, nếu không 400 `validationErrors[].code = InventoryItem.ConversionFactor.RequiresPackageUnit`.
+  - Đơn vị bao trùng đơn vị tồn mà hệ số ≠ 1 → 400 `InventoryItem.InvalidPackageSize`. Đơn vị bao không tồn tại → 404 `Unit.NotFound`; đơn vị bao mới chọn đang ngưng dùng
+    → 409 `InventoryItem.PackageUnitInactive` (đơn vị đang gắn sẵn thì giữ được). Công cụ gửi `purchasePackageUnitId` → 400 `InventoryItem.InvalidItemType`.
+  - Mỗi lần `PUT` thành công đặt `purchasePackage` (chữ cũ) về `null`; lịch sử thay đổi vẫn giữ giá trị cũ.
+- 💥 **BREAKING** — khoá hệ số: khi vật tư đã có ít nhất một lần nhập kho (UC-069 hoặc nhận hàng HTX), `PUT` đổi `conversionFactor` → 409 `InventoryItem.ConversionFactorLocked`.
+  Đơn vị bao mặc định vẫn đổi được.
+- 💥 **BREAKING** — chặn trùng tên: tên trùng một mặt hàng `Active` khác cùng vườn (mọi loại, không phân biệt hoa thường, đã gộp khoảng trắng) → 409 `InventoryItem.DuplicateName`
+  ở `InventoryItems_CreateItem`, `InventoryItems_CreateLocalMaterial`, `InventoryItems_CreateLocalTool`, `InventoryItems_UpdateItem` (chỉ khi tên đổi) và
+  `InventoryItems_UpdateItemStatus` (dùng lại `Retired` → `Active`).
+- ➕ **ADDED** — nhập kho theo cỡ bao (`InventoryItems_RecordMaterialReceipt`, `RecordMaterialStockReceiptRequest`): 2 field tuỳ chọn `packageUnitId` (uuid) và
+  `quantityPerPackage` (số đơn vị tồn mỗi bao, > 0, tối đa 4 chữ số thập phân). Gửi cả hai hoặc không gửi (400 `InventoryItem.PackageUnitId.Required` /
+  `InventoryItem.QuantityPerPackage.Required`); không gửi → dùng quy cách mặc định của vật tư (hành vi cũ). Số lượng tồn = `packageQuantity × quantityPerPackage`,
+  đơn giá vốn tính theo đơn vị tồn (WAC không đổi công thức). Đơn vị không tồn tại → 404 `Unit.NotFound`; ngưng dùng → 409 `InventoryItem.PackageUnitInactive`;
+  trùng đơn vị tồn mà `quantityPerPackage` ≠ 1 → 400 `InventoryItem.InvalidPackageSize`. Response vẫn 200 rỗng.
+- ➕ **ADDED** — field đọc: `InventoryItemDto` thêm `purchasePackageUnitId`, `purchasePackageUnitName`, `conversionFactorLocked` (boolean, `true` khi đã có lần nhập kho);
+  `InventoryMovementDto` thêm `packageUnitId`, `packageUnitName`, `quantityPerPackage` (lần nhập cũ có `packageQuantity`: `quantityPerPackage` được điền lại từ dữ liệu,
+  `packageUnitId` = `null`; nhận hàng HTX: cả hai `null`); `LocalInventoryItemDto` thêm `purchasePackageUnitId`. `purchasePackage` trong các DTO đọc giữ nguyên (dữ liệu cũ).
+- ➕ **ADDED** 10 mã lỗi: Domain `InventoryItem.ConversionFactorLocked` (409), `InventoryItem.DuplicateName` (409), `InventoryItem.InvalidPackageSize` (400),
+  `InventoryItem.PackageUnitInactive` (409); Application (`validationErrors[].code`) `InventoryItem.PurchasePackageUnitId.InvalidValue`,
+  `InventoryItem.ConversionFactor.RequiresPackageUnit`, `InventoryItem.PackageUnitId.InvalidValue`, `InventoryItem.PackageUnitId.Required`,
+  `InventoryItem.QuantityPerPackage.Required`, `InventoryItem.QuantityPerPackage.OutOfRange`.
+- 🔧 **CHANGED** — `InventoryItem.PurchasePackage.TooLong` không còn phát ra (field đã bỏ) và đã gỡ khỏi khai báo lỗi của các operation; mã vẫn còn trong catalog.
+- **Schema dùng chung:** không operation, schema hay mã lỗi nào bị xoá hoặc đổi tên. Đổi 7 schema: `CreateInventoryItemRequest`, `UpdateInventoryItemRequest`,
+  `CreateLocalMaterialRequest` (−`purchasePackage`, +`purchasePackageUnitId`), `RecordMaterialStockReceiptRequest`, `InventoryItemDto`, `InventoryMovementDto`,
+  `LocalInventoryItemDto` (chỉ thêm field). Khai báo lỗi đổi ở 6 operation `InventoryItems_*` nêu trên. Catalog lỗi 1.135 mã (+10: Domain +4, Application +6).
+- **FE:** `api:sync` theo hash trên. Form vật tư chọn đơn vị bao + nhập hệ số (khoá ô hệ số khi `conversionFactorLocked`); form nhập kho cho chọn cỡ bao khác mặc định;
+  hiển thị 409 `InventoryItem.DuplicateName`, `InventoryItem.ConversionFactorLocked`, `InventoryItem.PackageUnitInactive` theo `errorCode`.
+
 ### 2026-12-02 — FE-05: sắp xếp danh sách mặt hàng tồn kho (`InventoryItems_GetItems`)
 
 > Nhánh `feat/fe05-inventory-sort` (tách từ `develop` `27622ce`). SPEC `feat-inventory-costing` v1.12.0 §21.

@@ -28545,7 +28545,7 @@
             }
           },
           "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `InventoryItem.ConversionFactor.OutOfRange` (location: `validationErrorItem`): Conversion factor is out of range. Conditions: Not greater than zero, greater than 99999999999999.9999, or more than four decimal places.\n- `InventoryItem.InputProductId.InvalidValue` (location: `validationErrorItem`): Input product identifier is invalid. Conditions: inputProductId is provided as an empty GUID (omit or send null for a local item).\n- `InventoryItem.InvalidItemType` (location: `errorCode`): Operation is not supported for this inventory item type. Conditions: A reusable tool cannot have a shared product, a purchase package or a conversion factor other than 1.\n- `InventoryItem.ItemName.Required` (location: `validationErrorItem`): Item name is required. Conditions: Missing, empty, or whitespace.\n- `InventoryItem.ItemName.TooLong` (location: `validationErrorItem`): Item name exceeds maximum length. Conditions: Trimmed value exceeds 150 characters.\n- `InventoryItem.ItemType.InvalidValue` (location: `validationErrorItem`): Item type is invalid. Conditions: itemType (body or list filter) is outside ConsumableMaterial and ReusableTool.\n- `InventoryItem.ItemType.Required` (location: `validationErrorItem`): Item type is required. Conditions: itemType is missing or null when creating an item.\n- `InventoryItem.OrchardId.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The route orchard identifier is an empty GUID.\n- `InventoryItem.PurchasePackage.TooLong` (location: `validationErrorItem`): Purchase package exceeds maximum length. Conditions: Trimmed value exceeds 100 characters; optional.\n- `InventoryItem.StockUnitId.Required` (location: `validationErrorItem`): Stock unit identifier is required. Conditions: stockUnitId is missing or an empty GUID.",
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `InventoryItem.ConversionFactor.OutOfRange` (location: `validationErrorItem`): Conversion factor is out of range. Conditions: Not greater than zero, greater than 99999999999999.9999, or more than four decimal places.\n- `InventoryItem.ConversionFactor.RequiresPackageUnit` (location: `validationErrorItem`): Conversion factor requires a purchase package unit. Conditions: No purchase package unit is supplied while conversionFactor is supplied and not equal to 1.\n- `InventoryItem.InputProductId.InvalidValue` (location: `validationErrorItem`): Input product identifier is invalid. Conditions: inputProductId is provided as an empty GUID (omit or send null for a local item).\n- `InventoryItem.InvalidItemType` (location: `errorCode`): Operation is not supported for this inventory item type. Conditions: A reusable tool cannot have a shared product, a purchase package unit or a conversion factor other than 1.\n- `InventoryItem.InvalidPackageSize` (location: `errorCode`): Purchase package size is invalid. Conditions: The purchase package unit equals the stock unit while the conversion factor is not 1.\n- `InventoryItem.ItemName.Required` (location: `validationErrorItem`): Item name is required. Conditions: Missing, empty, or whitespace.\n- `InventoryItem.ItemName.TooLong` (location: `validationErrorItem`): Item name exceeds maximum length. Conditions: Trimmed value exceeds 150 characters.\n- `InventoryItem.ItemType.InvalidValue` (location: `validationErrorItem`): Item type is invalid. Conditions: itemType (body or list filter) is outside ConsumableMaterial and ReusableTool.\n- `InventoryItem.ItemType.Required` (location: `validationErrorItem`): Item type is required. Conditions: itemType is missing or null when creating an item.\n- `InventoryItem.OrchardId.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The route orchard identifier is an empty GUID.\n- `InventoryItem.PurchasePackageUnitId.InvalidValue` (location: `validationErrorItem`): Purchase package unit identifier is invalid. Conditions: purchasePackageUnitId is provided as an empty GUID.\n- `InventoryItem.StockUnitId.Required` (location: `validationErrorItem`): Stock unit identifier is required. Conditions: stockUnitId is missing or an empty GUID.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -28591,6 +28591,12 @@
                 "conditions": "Not greater than zero, greater than 99999999999999.9999, or more than four decimal places."
               },
               {
+                "code": "InventoryItem.ConversionFactor.RequiresPackageUnit",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "No purchase package unit is supplied while conversionFactor is supplied and not equal to 1."
+              },
+              {
                 "code": "InventoryItem.InputProductId.InvalidValue",
                 "location": "validationErrorItem",
                 "source": "operation",
@@ -28600,7 +28606,13 @@
                 "code": "InventoryItem.InvalidItemType",
                 "location": "errorCode",
                 "source": "operation",
-                "conditions": "A reusable tool cannot have a shared product, a purchase package or a conversion factor other than 1."
+                "conditions": "A reusable tool cannot have a shared product, a purchase package unit or a conversion factor other than 1."
+              },
+              {
+                "code": "InventoryItem.InvalidPackageSize",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The purchase package unit equals the stock unit while the conversion factor is not 1."
               },
               {
                 "code": "InventoryItem.ItemName.Required",
@@ -28633,10 +28645,10 @@
                 "conditions": "The route orchard identifier is an empty GUID."
               },
               {
-                "code": "InventoryItem.PurchasePackage.TooLong",
+                "code": "InventoryItem.PurchasePackageUnitId.InvalidValue",
                 "location": "validationErrorItem",
                 "source": "operation",
-                "conditions": "Trimmed value exceeds 100 characters; optional."
+                "conditions": "purchasePackageUnitId is provided as an empty GUID."
               },
               {
                 "code": "InventoryItem.StockUnitId.Required",
@@ -28693,7 +28705,7 @@
             ]
           },
           "404": {
-            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `InputProduct.NotFound` (location: `errorCode`): The input product was not found. Conditions: The shared input product does not exist.\n- `MemberOrchard.NotFound` (location: `errorCode`): The member orchard was not found. Conditions: The member orchard was not found or does not belong to the authenticated owner.\n- `Unit.NotFound` (location: `errorCode`): The unit was not found. Conditions: The stock unit does not exist.",
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `InputProduct.NotFound` (location: `errorCode`): The input product was not found. Conditions: The shared input product does not exist.\n- `MemberOrchard.NotFound` (location: `errorCode`): The member orchard was not found. Conditions: The member orchard was not found or does not belong to the authenticated owner.\n- `Unit.NotFound` (location: `errorCode`): The unit was not found. Conditions: The stock unit or the purchase package unit does not exist.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -28718,13 +28730,13 @@
                 "code": "Unit.NotFound",
                 "location": "errorCode",
                 "source": "operation",
-                "conditions": "The stock unit does not exist."
+                "conditions": "The stock unit or the purchase package unit does not exist."
               }
             ],
             "x-applied-profiles": [ ]
           },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `InventoryItem.InputProductInactive` (location: `errorCode`): Shared product is inactive and cannot be newly mapped. Conditions: The shared input product is inactive and cannot be mapped.\n- `InventoryItem.ProductAlreadyMapped` (location: `errorCode`): Shared product is already mapped to another item of the orchard. Conditions: The shared input product is already mapped to another inventory item of this orchard.\n- `InventoryItem.StockUnitInactive` (location: `errorCode`): Stock unit is inactive and cannot be newly selected. Conditions: The stock unit is inactive and cannot be selected.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `InventoryItem.DuplicateName` (location: `errorCode`): Inventory item name is already used. Conditions: Another active inventory item of this orchard already has this name.\n- `InventoryItem.InputProductInactive` (location: `errorCode`): Shared product is inactive and cannot be newly mapped. Conditions: The shared input product is inactive and cannot be mapped.\n- `InventoryItem.PackageUnitInactive` (location: `errorCode`): Purchase package unit is inactive. Conditions: The purchase package unit is inactive and cannot be selected.\n- `InventoryItem.ProductAlreadyMapped` (location: `errorCode`): Shared product is already mapped to another item of the orchard. Conditions: The shared input product is already mapped to another inventory item of this orchard.\n- `InventoryItem.StockUnitInactive` (location: `errorCode`): Stock unit is inactive and cannot be newly selected. Conditions: The stock unit is inactive and cannot be selected.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -28734,10 +28746,22 @@
             },
             "x-error-codes": [
               {
+                "code": "InventoryItem.DuplicateName",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Another active inventory item of this orchard already has this name."
+              },
+              {
                 "code": "InventoryItem.InputProductInactive",
                 "location": "errorCode",
                 "source": "operation",
                 "conditions": "The shared input product is inactive and cannot be mapped."
+              },
+              {
+                "code": "InventoryItem.PackageUnitInactive",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The purchase package unit is inactive and cannot be selected."
               },
               {
                 "code": "InventoryItem.ProductAlreadyMapped",
@@ -28973,7 +28997,7 @@
             "description": "OK"
           },
           "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `InventoryItem.ConversionFactor.OutOfRange` (location: `validationErrorItem`): Conversion factor is out of range. Conditions: Not greater than zero, greater than 99999999999999.9999, or more than four decimal places.\n- `InventoryItem.Id.Required` (location: `validationErrorItem`): Inventory item identifier is required. Conditions: The route item identifier is an empty GUID.\n- `InventoryItem.InputProductId.InvalidValue` (location: `validationErrorItem`): Input product identifier is invalid. Conditions: inputProductId is provided as an empty GUID (omit or send null for a local item).\n- `InventoryItem.InvalidItemType` (location: `errorCode`): Operation is not supported for this inventory item type. Conditions: A reusable tool cannot have a shared product, a purchase package or a conversion factor other than 1.\n- `InventoryItem.ItemName.Required` (location: `validationErrorItem`): Item name is required. Conditions: Missing, empty, or whitespace.\n- `InventoryItem.ItemName.TooLong` (location: `validationErrorItem`): Item name exceeds maximum length. Conditions: Trimmed value exceeds 150 characters.\n- `InventoryItem.OrchardId.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The route orchard identifier is an empty GUID.\n- `InventoryItem.PurchasePackage.TooLong` (location: `validationErrorItem`): Purchase package exceeds maximum length. Conditions: Trimmed value exceeds 100 characters; optional.\n- `InventoryItem.RowVersion.InvalidFormat` (location: `validationErrorItem`): Row version has an invalid length. Conditions: The decoded version does not contain exactly eight bytes.\n- `InventoryItem.RowVersion.Required` (location: `validationErrorItem`): Row version is required. Conditions: The original version is missing, null, or empty.\n- `InventoryItem.StockUnitId.Required` (location: `validationErrorItem`): Stock unit identifier is required. Conditions: stockUnitId is missing or an empty GUID.",
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `InventoryItem.ConversionFactor.OutOfRange` (location: `validationErrorItem`): Conversion factor is out of range. Conditions: Not greater than zero, greater than 99999999999999.9999, or more than four decimal places.\n- `InventoryItem.ConversionFactor.RequiresPackageUnit` (location: `validationErrorItem`): Conversion factor requires a purchase package unit. Conditions: No purchase package unit is supplied while conversionFactor is supplied and not equal to 1.\n- `InventoryItem.Id.Required` (location: `validationErrorItem`): Inventory item identifier is required. Conditions: The route item identifier is an empty GUID.\n- `InventoryItem.InputProductId.InvalidValue` (location: `validationErrorItem`): Input product identifier is invalid. Conditions: inputProductId is provided as an empty GUID (omit or send null for a local item).\n- `InventoryItem.InvalidItemType` (location: `errorCode`): Operation is not supported for this inventory item type. Conditions: A reusable tool cannot have a shared product, a purchase package unit or a conversion factor other than 1.\n- `InventoryItem.InvalidPackageSize` (location: `errorCode`): Purchase package size is invalid. Conditions: The purchase package unit equals the stock unit while the conversion factor is not 1.\n- `InventoryItem.ItemName.Required` (location: `validationErrorItem`): Item name is required. Conditions: Missing, empty, or whitespace.\n- `InventoryItem.ItemName.TooLong` (location: `validationErrorItem`): Item name exceeds maximum length. Conditions: Trimmed value exceeds 150 characters.\n- `InventoryItem.OrchardId.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The route orchard identifier is an empty GUID.\n- `InventoryItem.PurchasePackageUnitId.InvalidValue` (location: `validationErrorItem`): Purchase package unit identifier is invalid. Conditions: purchasePackageUnitId is provided as an empty GUID.\n- `InventoryItem.RowVersion.InvalidFormat` (location: `validationErrorItem`): Row version has an invalid length. Conditions: The decoded version does not contain exactly eight bytes.\n- `InventoryItem.RowVersion.Required` (location: `validationErrorItem`): Row version is required. Conditions: The original version is missing, null, or empty.\n- `InventoryItem.StockUnitId.Required` (location: `validationErrorItem`): Stock unit identifier is required. Conditions: stockUnitId is missing or an empty GUID.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -29019,6 +29043,12 @@
                 "conditions": "Not greater than zero, greater than 99999999999999.9999, or more than four decimal places."
               },
               {
+                "code": "InventoryItem.ConversionFactor.RequiresPackageUnit",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "No purchase package unit is supplied while conversionFactor is supplied and not equal to 1."
+              },
+              {
                 "code": "InventoryItem.Id.Required",
                 "location": "validationErrorItem",
                 "source": "operation",
@@ -29034,7 +29064,13 @@
                 "code": "InventoryItem.InvalidItemType",
                 "location": "errorCode",
                 "source": "operation",
-                "conditions": "A reusable tool cannot have a shared product, a purchase package or a conversion factor other than 1."
+                "conditions": "A reusable tool cannot have a shared product, a purchase package unit or a conversion factor other than 1."
+              },
+              {
+                "code": "InventoryItem.InvalidPackageSize",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The purchase package unit equals the stock unit while the conversion factor is not 1."
               },
               {
                 "code": "InventoryItem.ItemName.Required",
@@ -29055,10 +29091,10 @@
                 "conditions": "The route orchard identifier is an empty GUID."
               },
               {
-                "code": "InventoryItem.PurchasePackage.TooLong",
+                "code": "InventoryItem.PurchasePackageUnitId.InvalidValue",
                 "location": "validationErrorItem",
                 "source": "operation",
-                "conditions": "Trimmed value exceeds 100 characters; optional."
+                "conditions": "purchasePackageUnitId is provided as an empty GUID."
               },
               {
                 "code": "InventoryItem.RowVersion.InvalidFormat",
@@ -29127,7 +29163,7 @@
             ]
           },
           "404": {
-            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `InputProduct.NotFound` (location: `errorCode`): The input product was not found. Conditions: The newly mapped shared input product does not exist.\n- `InventoryItem.NotFound` (location: `errorCode`): The inventory item was not found. Conditions: The inventory item was not found or does not belong to the orchard.\n- `MemberOrchard.NotFound` (location: `errorCode`): The member orchard was not found. Conditions: The member orchard was not found or does not belong to the authenticated owner.\n- `Unit.NotFound` (location: `errorCode`): The unit was not found. Conditions: The newly selected stock unit does not exist.",
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `InputProduct.NotFound` (location: `errorCode`): The input product was not found. Conditions: The newly mapped shared input product does not exist.\n- `InventoryItem.NotFound` (location: `errorCode`): The inventory item was not found. Conditions: The inventory item was not found or does not belong to the orchard.\n- `MemberOrchard.NotFound` (location: `errorCode`): The member orchard was not found. Conditions: The member orchard was not found or does not belong to the authenticated owner.\n- `Unit.NotFound` (location: `errorCode`): The unit was not found. Conditions: The newly selected stock unit or purchase package unit does not exist.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -29158,13 +29194,13 @@
                 "code": "Unit.NotFound",
                 "location": "errorCode",
                 "source": "operation",
-                "conditions": "The newly selected stock unit does not exist."
+                "conditions": "The newly selected stock unit or purchase package unit does not exist."
               }
             ],
             "x-applied-profiles": [ ]
           },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `InventoryItem.InputProductInactive` (location: `errorCode`): Shared product is inactive and cannot be newly mapped. Conditions: The newly mapped shared input product is inactive.\n- `InventoryItem.ItemRetired` (location: `errorCode`): Retired inventory item cannot be modified. Conditions: The inventory item is retired; reactivate it before changing it.\n- `InventoryItem.ProductAlreadyMapped` (location: `errorCode`): Shared product is already mapped to another item of the orchard. Conditions: The shared input product is already mapped to another inventory item of this orchard.\n- `InventoryItem.StockUnitInactive` (location: `errorCode`): Stock unit is inactive and cannot be newly selected. Conditions: The newly selected stock unit is inactive.\n- `InventoryItem.UnitCannotBeChanged` (location: `errorCode`): Stock unit cannot be changed after movements. Conditions: The stock unit cannot change once the item has stock movements.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `InventoryItem.ConversionFactorLocked` (location: `errorCode`): Conversion factor is locked. Conditions: The default conversion factor cannot change after the first stock receipt.\n- `InventoryItem.DuplicateName` (location: `errorCode`): Inventory item name is already used. Conditions: Another active inventory item of this orchard already has this name.\n- `InventoryItem.InputProductInactive` (location: `errorCode`): Shared product is inactive and cannot be newly mapped. Conditions: The newly mapped shared input product is inactive.\n- `InventoryItem.ItemRetired` (location: `errorCode`): Retired inventory item cannot be modified. Conditions: The inventory item is retired; reactivate it before changing it.\n- `InventoryItem.PackageUnitInactive` (location: `errorCode`): Purchase package unit is inactive. Conditions: The newly selected purchase package unit is inactive.\n- `InventoryItem.ProductAlreadyMapped` (location: `errorCode`): Shared product is already mapped to another item of the orchard. Conditions: The shared input product is already mapped to another inventory item of this orchard.\n- `InventoryItem.StockUnitInactive` (location: `errorCode`): Stock unit is inactive and cannot be newly selected. Conditions: The newly selected stock unit is inactive.\n- `InventoryItem.UnitCannotBeChanged` (location: `errorCode`): Stock unit cannot be changed after movements. Conditions: The stock unit cannot change once the item has stock movements.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -29180,6 +29216,18 @@
                 "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
               },
               {
+                "code": "InventoryItem.ConversionFactorLocked",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The default conversion factor cannot change after the first stock receipt."
+              },
+              {
+                "code": "InventoryItem.DuplicateName",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Another active inventory item of this orchard already has this name."
+              },
+              {
                 "code": "InventoryItem.InputProductInactive",
                 "location": "errorCode",
                 "source": "operation",
@@ -29190,6 +29238,12 @@
                 "location": "errorCode",
                 "source": "operation",
                 "conditions": "The inventory item is retired; reactivate it before changing it."
+              },
+              {
+                "code": "InventoryItem.PackageUnitInactive",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The newly selected purchase package unit is inactive."
               },
               {
                 "code": "InventoryItem.ProductAlreadyMapped",
@@ -29510,7 +29564,7 @@
             }
           },
           "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `InventoryItem.ConversionFactor.OutOfRange` (location: `validationErrorItem`): Conversion factor is out of range. Conditions: Not greater than zero, greater than 99999999999999.9999, or more than four decimal places.\n- `InventoryItem.ConversionFactor.Positive` (location: `validationErrorItem`): Conversion factor must be positive. Conditions: Conversion factor is less than or equal to zero.\n- `InventoryItem.ConversionFactor.PrecisionInvalid` (location: `validationErrorItem`): Conversion factor precision is invalid. Conditions: Conversion factor has more than 4 meaningful decimal digits.\n- `InventoryItem.ConversionFactor.Required` (location: `validationErrorItem`): Conversion factor is required. Conditions: Conversion factor is explicitly null in material request.\n- `InventoryItem.ItemName.Required` (location: `validationErrorItem`): Item name is required. Conditions: Missing, empty, or whitespace.\n- `InventoryItem.ItemName.TooLong` (location: `validationErrorItem`): Item name exceeds maximum length. Conditions: Trimmed value exceeds 150 characters.\n- `InventoryItem.OrchardId.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The route orchard identifier is an empty GUID.\n- `InventoryItem.PurchasePackage.TooLong` (location: `validationErrorItem`): Purchase package exceeds maximum length. Conditions: Trimmed value exceeds 100 characters; optional.\n- `InventoryItem.StockUnitId.Required` (location: `validationErrorItem`): Stock unit identifier is required. Conditions: stockUnitId is missing or an empty GUID.",
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `InventoryItem.ConversionFactor.OutOfRange` (location: `validationErrorItem`): Conversion factor is out of range. Conditions: Not greater than zero, greater than 99999999999999.9999, or more than four decimal places.\n- `InventoryItem.ConversionFactor.Positive` (location: `validationErrorItem`): Conversion factor must be positive. Conditions: Conversion factor is less than or equal to zero.\n- `InventoryItem.ConversionFactor.PrecisionInvalid` (location: `validationErrorItem`): Conversion factor precision is invalid. Conditions: Conversion factor has more than 4 meaningful decimal digits.\n- `InventoryItem.ConversionFactor.Required` (location: `validationErrorItem`): Conversion factor is required. Conditions: Conversion factor is explicitly null in material request.\n- `InventoryItem.ConversionFactor.RequiresPackageUnit` (location: `validationErrorItem`): Conversion factor requires a purchase package unit. Conditions: No purchase package unit is supplied while conversionFactor is supplied and not equal to 1.\n- `InventoryItem.InvalidPackageSize` (location: `errorCode`): Purchase package size is invalid. Conditions: The purchase package unit equals the stock unit while the conversion factor is not 1.\n- `InventoryItem.ItemName.Required` (location: `validationErrorItem`): Item name is required. Conditions: Missing, empty, or whitespace.\n- `InventoryItem.ItemName.TooLong` (location: `validationErrorItem`): Item name exceeds maximum length. Conditions: Trimmed value exceeds 150 characters.\n- `InventoryItem.OrchardId.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The route orchard identifier is an empty GUID.\n- `InventoryItem.PurchasePackageUnitId.InvalidValue` (location: `validationErrorItem`): Purchase package unit identifier is invalid. Conditions: purchasePackageUnitId is provided as an empty GUID.\n- `InventoryItem.StockUnitId.Required` (location: `validationErrorItem`): Stock unit identifier is required. Conditions: stockUnitId is missing or an empty GUID.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -29574,6 +29628,18 @@
                 "conditions": "Conversion factor is explicitly null in material request."
               },
               {
+                "code": "InventoryItem.ConversionFactor.RequiresPackageUnit",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "No purchase package unit is supplied while conversionFactor is supplied and not equal to 1."
+              },
+              {
+                "code": "InventoryItem.InvalidPackageSize",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The purchase package unit equals the stock unit while the conversion factor is not 1."
+              },
+              {
                 "code": "InventoryItem.ItemName.Required",
                 "location": "validationErrorItem",
                 "source": "operation",
@@ -29592,10 +29658,10 @@
                 "conditions": "The route orchard identifier is an empty GUID."
               },
               {
-                "code": "InventoryItem.PurchasePackage.TooLong",
+                "code": "InventoryItem.PurchasePackageUnitId.InvalidValue",
                 "location": "validationErrorItem",
                 "source": "operation",
-                "conditions": "Trimmed value exceeds 100 characters; optional."
+                "conditions": "purchasePackageUnitId is provided as an empty GUID."
               },
               {
                 "code": "InventoryItem.StockUnitId.Required",
@@ -29652,7 +29718,7 @@
             ]
           },
           "404": {
-            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `MemberOrchard.NotFound` (location: `errorCode`): The member orchard was not found. Conditions: The member orchard was not found or does not belong to the authenticated owner.\n- `Unit.NotFound` (location: `errorCode`): The unit was not found. Conditions: The requested unit does not exist.",
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `MemberOrchard.NotFound` (location: `errorCode`): The member orchard was not found. Conditions: The member orchard was not found or does not belong to the authenticated owner.\n- `Unit.NotFound` (location: `errorCode`): The unit was not found. Conditions: The stock unit or the purchase package unit does not exist.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -29671,13 +29737,13 @@
                 "code": "Unit.NotFound",
                 "location": "errorCode",
                 "source": "operation",
-                "conditions": "The requested unit does not exist."
+                "conditions": "The stock unit or the purchase package unit does not exist."
               }
             ],
             "x-applied-profiles": [ ]
           },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `InventoryItem.StockUnitInactive` (location: `errorCode`): Stock unit is inactive and cannot be newly selected. Conditions: The stock unit is inactive and cannot be selected.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `InventoryItem.DuplicateName` (location: `errorCode`): Inventory item name is already used. Conditions: Another active inventory item of this orchard already has this name.\n- `InventoryItem.PackageUnitInactive` (location: `errorCode`): Purchase package unit is inactive. Conditions: The purchase package unit is inactive and cannot be selected.\n- `InventoryItem.StockUnitInactive` (location: `errorCode`): Stock unit is inactive and cannot be newly selected. Conditions: The stock unit is inactive and cannot be selected.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -29686,6 +29752,18 @@
               }
             },
             "x-error-codes": [
+              {
+                "code": "InventoryItem.DuplicateName",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Another active inventory item of this orchard already has this name."
+              },
+              {
+                "code": "InventoryItem.PackageUnitInactive",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The purchase package unit is inactive and cannot be selected."
+              },
               {
                 "code": "InventoryItem.StockUnitInactive",
                 "location": "errorCode",
@@ -29900,7 +29978,7 @@
             "x-applied-profiles": [ ]
           },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `InventoryItem.StockUnitInactive` (location: `errorCode`): Stock unit is inactive and cannot be newly selected. Conditions: The stock unit is inactive and cannot be selected.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `InventoryItem.DuplicateName` (location: `errorCode`): Inventory item name is already used. Conditions: Another active inventory item of this orchard already has this name.\n- `InventoryItem.StockUnitInactive` (location: `errorCode`): Stock unit is inactive and cannot be newly selected. Conditions: The stock unit is inactive and cannot be selected.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -29909,6 +29987,12 @@
               }
             },
             "x-error-codes": [
+              {
+                "code": "InventoryItem.DuplicateName",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Another active inventory item of this orchard already has this name."
+              },
               {
                 "code": "InventoryItem.StockUnitInactive",
                 "location": "errorCode",
@@ -30131,7 +30215,7 @@
             "x-applied-profiles": [ ]
           },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `InventoryItem.AlreadyActive` (location: `errorCode`): Inventory item is already active. Conditions: The inventory item is already active.\n- `InventoryItem.AlreadyRetired` (location: `errorCode`): Inventory item is already retired. Conditions: The inventory item is already retired.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `InventoryItem.AlreadyActive` (location: `errorCode`): Inventory item is already active. Conditions: The inventory item is already active.\n- `InventoryItem.AlreadyRetired` (location: `errorCode`): Inventory item is already retired. Conditions: The inventory item is already retired.\n- `InventoryItem.DuplicateName` (location: `errorCode`): Inventory item name is already used. Conditions: Reactivating would create a second active item with the same name in this orchard.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -30157,6 +30241,12 @@
                 "location": "errorCode",
                 "source": "operation",
                 "conditions": "The inventory item is already retired."
+              },
+              {
+                "code": "InventoryItem.DuplicateName",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Reactivating would create a second active item with the same name in this orchard."
               }
             ],
             "x-applied-profiles": [
@@ -30233,7 +30323,7 @@
             "description": "OK"
           },
           "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `InventoryItem.Id.Required` (location: `validationErrorItem`): Inventory item identifier is required. Conditions: The route item identifier is an empty GUID.\n- `InventoryItem.InvalidConversionFactor` (location: `errorCode`): Invalid conversion factor. Conditions: The conversion factor of the inventory item must be greater than zero.\n- `InventoryItem.InvalidItemType` (location: `errorCode`): Operation is not supported for this inventory item type. Conditions: Only consumable materials can record stock receipts.\n- `InventoryItem.InvalidReceiptPrice` (location: `errorCode`): Invalid receipt quantity or price. Conditions: Package quantity and package price must be greater than zero.\n- `InventoryItem.Note.TooLong` (location: `validationErrorItem`): Note exceeds maximum length. Conditions: Trimmed note exceeds 500 characters.\n- `InventoryItem.OrchardId.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The route orchard identifier is an empty GUID.\n- `InventoryItem.PackagePrice.OutOfRange` (location: `validationErrorItem`): Package price is out of range. Conditions: packagePrice is not greater than zero, exceeds 99999999999999.9999, or has more than four decimal places.\n- `InventoryItem.PackagePrice.Required` (location: `validationErrorItem`): Package price is required. Conditions: packagePrice is missing or null.\n- `InventoryItem.PackageQuantity.OutOfRange` (location: `validationErrorItem`): Package quantity is out of range. Conditions: packageQuantity is not greater than zero, exceeds 99999999999999.9999, or has more than four decimal places.\n- `InventoryItem.PackageQuantity.Required` (location: `validationErrorItem`): Package quantity is required. Conditions: packageQuantity is missing or null.\n- `InventoryItem.ReceiptValueOutOfRange` (location: `errorCode`): Derived stock receipt quantity, price, or cost is out of range. Conditions: Derived stock receipt quantity, price, or cost exceeds supported range or precision.\n- `InventoryItem.ReceivedAt.OutOfRange` (location: `validationErrorItem`): Receipt timestamp is out of range. Conditions: receivedAt is DateTimeOffset.MinValue in UTC or later than current system time.\n- `InventoryItem.ReceivedAt.Required` (location: `validationErrorItem`): Receipt timestamp is required. Conditions: receivedAt is missing or null.\n- `InventoryItem.RowVersion.InvalidFormat` (location: `validationErrorItem`): Row version has an invalid length. Conditions: The decoded version does not contain exactly eight bytes.\n- `InventoryItem.RowVersion.Required` (location: `validationErrorItem`): Row version is required. Conditions: The original version is missing, null, or empty.\n- `InventoryItem.SourceType.InvalidValue` (location: `validationErrorItem`): Movement source type is invalid. Conditions: sourceType is not MovementSourceType.PrivatePurchase or is an undefined enum value.\n- `InventoryItem.SourceType.Required` (location: `validationErrorItem`): Movement source type is required. Conditions: sourceType is missing or null.",
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `InventoryItem.Id.Required` (location: `validationErrorItem`): Inventory item identifier is required. Conditions: The route item identifier is an empty GUID.\n- `InventoryItem.InvalidConversionFactor` (location: `errorCode`): Invalid conversion factor. Conditions: The conversion factor of the inventory item must be greater than zero.\n- `InventoryItem.InvalidItemType` (location: `errorCode`): Operation is not supported for this inventory item type. Conditions: Only consumable materials can record stock receipts.\n- `InventoryItem.InvalidPackageSize` (location: `errorCode`): Purchase package size is invalid. Conditions: The package unit equals the stock unit while the quantity per package is not 1.\n- `InventoryItem.InvalidReceiptPrice` (location: `errorCode`): Invalid receipt quantity or price. Conditions: Package quantity and package price must be greater than zero.\n- `InventoryItem.Note.TooLong` (location: `validationErrorItem`): Note exceeds maximum length. Conditions: Trimmed note exceeds 500 characters.\n- `InventoryItem.OrchardId.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The route orchard identifier is an empty GUID.\n- `InventoryItem.PackagePrice.OutOfRange` (location: `validationErrorItem`): Package price is out of range. Conditions: packagePrice is not greater than zero, exceeds 99999999999999.9999, or has more than four decimal places.\n- `InventoryItem.PackagePrice.Required` (location: `validationErrorItem`): Package price is required. Conditions: packagePrice is missing or null.\n- `InventoryItem.PackageQuantity.OutOfRange` (location: `validationErrorItem`): Package quantity is out of range. Conditions: packageQuantity is not greater than zero, exceeds 99999999999999.9999, or has more than four decimal places.\n- `InventoryItem.PackageQuantity.Required` (location: `validationErrorItem`): Package quantity is required. Conditions: packageQuantity is missing or null.\n- `InventoryItem.PackageUnitId.InvalidValue` (location: `validationErrorItem`): Package unit identifier is invalid. Conditions: packageUnitId is provided as an empty GUID on a stock receipt.\n- `InventoryItem.PackageUnitId.Required` (location: `validationErrorItem`): Package unit identifier is required. Conditions: quantityPerPackage is supplied on a stock receipt without packageUnitId.\n- `InventoryItem.QuantityPerPackage.OutOfRange` (location: `validationErrorItem`): Quantity per package is out of range. Conditions: Not greater than zero, greater than 99999999999999.9999, or more than four decimal places.\n- `InventoryItem.QuantityPerPackage.Required` (location: `validationErrorItem`): Quantity per package is required. Conditions: packageUnitId is supplied on a stock receipt without quantityPerPackage.\n- `InventoryItem.ReceiptValueOutOfRange` (location: `errorCode`): Derived stock receipt quantity, price, or cost is out of range. Conditions: Derived stock receipt quantity, price, or cost exceeds supported range or precision.\n- `InventoryItem.ReceivedAt.OutOfRange` (location: `validationErrorItem`): Receipt timestamp is out of range. Conditions: receivedAt is DateTimeOffset.MinValue in UTC or later than current system time.\n- `InventoryItem.ReceivedAt.Required` (location: `validationErrorItem`): Receipt timestamp is required. Conditions: receivedAt is missing or null.\n- `InventoryItem.RowVersion.InvalidFormat` (location: `validationErrorItem`): Row version has an invalid length. Conditions: The decoded version does not contain exactly eight bytes.\n- `InventoryItem.RowVersion.Required` (location: `validationErrorItem`): Row version is required. Conditions: The original version is missing, null, or empty.\n- `InventoryItem.SourceType.InvalidValue` (location: `validationErrorItem`): Movement source type is invalid. Conditions: sourceType is not MovementSourceType.PrivatePurchase or is an undefined enum value.\n- `InventoryItem.SourceType.Required` (location: `validationErrorItem`): Movement source type is required. Conditions: sourceType is missing or null.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -30291,6 +30381,12 @@
                 "conditions": "Only consumable materials can record stock receipts."
               },
               {
+                "code": "InventoryItem.InvalidPackageSize",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The package unit equals the stock unit while the quantity per package is not 1."
+              },
+              {
                 "code": "InventoryItem.InvalidReceiptPrice",
                 "location": "errorCode",
                 "source": "operation",
@@ -30331,6 +30427,30 @@
                 "location": "validationErrorItem",
                 "source": "operation",
                 "conditions": "packageQuantity is missing or null."
+              },
+              {
+                "code": "InventoryItem.PackageUnitId.InvalidValue",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "packageUnitId is provided as an empty GUID on a stock receipt."
+              },
+              {
+                "code": "InventoryItem.PackageUnitId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "quantityPerPackage is supplied on a stock receipt without packageUnitId."
+              },
+              {
+                "code": "InventoryItem.QuantityPerPackage.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Not greater than zero, greater than 99999999999999.9999, or more than four decimal places."
+              },
+              {
+                "code": "InventoryItem.QuantityPerPackage.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "packageUnitId is supplied on a stock receipt without quantityPerPackage."
               },
               {
                 "code": "InventoryItem.ReceiptValueOutOfRange",
@@ -30423,7 +30543,7 @@
             ]
           },
           "404": {
-            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `InventoryItem.NotFound` (location: `errorCode`): The inventory item was not found. Conditions: The inventory item was not found or does not belong to the orchard.\n- `MemberOrchard.NotFound` (location: `errorCode`): The member orchard was not found. Conditions: The member orchard was not found or does not belong to the authenticated owner.",
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `InventoryItem.NotFound` (location: `errorCode`): The inventory item was not found. Conditions: The inventory item was not found or does not belong to the orchard.\n- `MemberOrchard.NotFound` (location: `errorCode`): The member orchard was not found. Conditions: The member orchard was not found or does not belong to the authenticated owner.\n- `Unit.NotFound` (location: `errorCode`): The unit was not found. Conditions: The selected package unit does not exist.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -30443,12 +30563,18 @@
                 "location": "errorCode",
                 "source": "operation",
                 "conditions": "The member orchard was not found or does not belong to the authenticated owner."
+              },
+              {
+                "code": "Unit.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The selected package unit does not exist."
               }
             ],
             "x-applied-profiles": [ ]
           },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `InventoryItem.ItemRetired` (location: `errorCode`): Retired inventory item cannot be modified. Conditions: The inventory item is retired; reactivate it before recording receipts.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `InventoryItem.ItemRetired` (location: `errorCode`): Retired inventory item cannot be modified. Conditions: The inventory item is retired; reactivate it before recording receipts.\n- `InventoryItem.PackageUnitInactive` (location: `errorCode`): Purchase package unit is inactive. Conditions: The selected package unit is inactive.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -30468,6 +30594,12 @@
                 "location": "errorCode",
                 "source": "operation",
                 "conditions": "The inventory item is retired; reactivate it before recording receipts."
+              },
+              {
+                "code": "InventoryItem.PackageUnitInactive",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The selected package unit is inactive."
               }
             ],
             "x-applied-profiles": [
@@ -58438,7 +58570,7 @@
           "itemName",
           "stockUnitId",
           "inputProductId",
-          "purchasePackage",
+          "purchasePackageUnitId",
           "conversionFactor"
         ],
         "type": "object",
@@ -58467,11 +58599,12 @@
             ],
             "format": "uuid"
           },
-          "purchasePackage": {
+          "purchasePackageUnitId": {
             "type": [
               "null",
               "string"
-            ]
+            ],
+            "format": "uuid"
           },
           "conversionFactor": {
             "type": [
@@ -58549,11 +58682,12 @@
             "format": "double",
             "default": 1
           },
-          "purchasePackage": {
+          "purchasePackageUnitId": {
             "type": [
               "null",
               "string"
-            ]
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -61543,7 +61677,10 @@
           "inputProductId",
           "inputProductName",
           "purchasePackage",
+          "purchasePackageUnitId",
+          "purchasePackageUnitName",
           "conversionFactor",
+          "conversionFactorLocked",
           "onHandQuantity",
           "reservedQuantity",
           "availableQuantity",
@@ -61596,9 +61733,25 @@
               "string"
             ]
           },
+          "purchasePackageUnitId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "purchasePackageUnitName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "conversionFactor": {
             "type": "number",
             "format": "double"
+          },
+          "conversionFactorLocked": {
+            "type": "boolean"
           },
           "onHandQuantity": {
             "type": "number",
@@ -61669,6 +61822,9 @@
           "movementDate",
           "quantity",
           "packageQuantity",
+          "packageUnitId",
+          "packageUnitName",
+          "quantityPerPackage",
           "unitPrice",
           "amount",
           "sourceType",
@@ -61696,6 +61852,26 @@
             "format": "double"
           },
           "packageQuantity": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "packageUnitId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "packageUnitName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "quantityPerPackage": {
             "type": [
               "null",
               "number"
@@ -61864,6 +62040,13 @@
               "null",
               "string"
             ]
+          },
+          "purchasePackageUnitId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           },
           "onHandQuantity": {
             "type": "number",
@@ -65723,6 +65906,20 @@
           "rowVersion": {
             "type": "string",
             "format": "byte"
+          },
+          "packageUnitId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "quantityPerPackage": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
           }
         }
       },
@@ -69300,7 +69497,7 @@
           "itemName",
           "stockUnitId",
           "inputProductId",
-          "purchasePackage",
+          "purchasePackageUnitId",
           "conversionFactor",
           "rowVersion"
         ],
@@ -69320,11 +69517,12 @@
             ],
             "format": "uuid"
           },
-          "purchasePackage": {
+          "purchasePackageUnitId": {
             "type": [
               "null",
               "string"
-            ]
+            ],
+            "format": "uuid"
           },
           "conversionFactor": {
             "type": [
@@ -73044,6 +73242,42 @@
         "description": "Tool status pool quantity is out of range.",
         "conditions": "The current source or destination pool is negative, exceeds 99999999999999.9999, or has more than four decimal places, or the destination pool plus the moved quantity exceeds 99999999999999.9999.",
         "distinctions": "Guards against decimal overflow before mutating tool status pools; an insufficient source pool is reported as InventoryItem.InsufficientSourcePool instead."
+      },
+      "InventoryItem.InvalidPackageSize": {
+        "code": "InventoryItem.InvalidPackageSize",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Purchase package size is invalid.",
+        "conditions": "Only one of package unit and quantity per package was supplied, or the package unit equals the stock unit while the quantity per package is not 1.",
+        "distinctions": "Distinct from InventoryItem.InvalidConversionFactor, which covers a factor that is not greater than zero (SPEC §22.2, §22.4)."
+      },
+      "InventoryItem.ConversionFactorLocked": {
+        "code": "InventoryItem.ConversionFactorLocked",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "Conversion factor is locked.",
+        "conditions": "The item already has at least one Receipt movement and the requested default conversion factor differs from the stored one.",
+        "distinctions": "The package size of each receipt can still differ (SPEC §22.3); the default package unit can still change."
+      },
+      "InventoryItem.PackageUnitInactive": {
+        "code": "InventoryItem.PackageUnitInactive",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "Purchase package unit is inactive.",
+        "conditions": "A newly selected purchase package unit (item default or receipt package unit) exists but is not Active.",
+        "distinctions": "A missing unit returns Unit.NotFound; an item keeps a package unit that became inactive after it was chosen (GBR-13)."
+      },
+      "InventoryItem.DuplicateName": {
+        "code": "InventoryItem.DuplicateName",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "Inventory item name is already used.",
+        "conditions": "Another Active inventory item of the same orchard has the same normalized name (case-insensitive by database collation).",
+        "distinctions": "Retired items do not block the name (SPEC §22.6)."
       },
       "InventoryItem.NotFound": {
         "code": "InventoryItem.NotFound",
@@ -78651,6 +78885,60 @@
         "description": "Period end date is before the start date.",
         "conditions": "Both fromDate and toDate are supplied within the supported range and toDate is earlier than fromDate.",
         "distinctions": "Equal dates are valid and select a single day."
+      },
+      "InventoryItem.PurchasePackageUnitId.InvalidValue": {
+        "code": "InventoryItem.PurchasePackageUnitId.InvalidValue",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Purchase package unit identifier is invalid.",
+        "conditions": "purchasePackageUnitId is provided as an empty GUID.",
+        "distinctions": "Omit or send null when the material is bought in its stock unit."
+      },
+      "InventoryItem.ConversionFactor.RequiresPackageUnit": {
+        "code": "InventoryItem.ConversionFactor.RequiresPackageUnit",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Conversion factor requires a purchase package unit.",
+        "conditions": "No purchase package unit is supplied while conversionFactor is supplied and not equal to 1.",
+        "distinctions": "Without a package unit the material is bought in its stock unit, so the factor must be 1."
+      },
+      "InventoryItem.PackageUnitId.InvalidValue": {
+        "code": "InventoryItem.PackageUnitId.InvalidValue",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Package unit identifier is invalid.",
+        "conditions": "packageUnitId is provided as an empty GUID on a stock receipt.",
+        "distinctions": "Omit both package fields to use the item's default package."
+      },
+      "InventoryItem.PackageUnitId.Required": {
+        "code": "InventoryItem.PackageUnitId.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Package unit identifier is required.",
+        "conditions": "quantityPerPackage is supplied on a stock receipt without packageUnitId.",
+        "distinctions": "Send both package fields or neither."
+      },
+      "InventoryItem.QuantityPerPackage.Required": {
+        "code": "InventoryItem.QuantityPerPackage.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Quantity per package is required.",
+        "conditions": "packageUnitId is supplied on a stock receipt without quantityPerPackage.",
+        "distinctions": "Send both package fields or neither."
+      },
+      "InventoryItem.QuantityPerPackage.OutOfRange": {
+        "code": "InventoryItem.QuantityPerPackage.OutOfRange",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Quantity per package is out of range.",
+        "conditions": "Not greater than zero, greater than 99999999999999.9999, or more than four decimal places.",
+        "distinctions": "Stock units contained in one package of this receipt, within decimal(18,4) bounds."
       },
       "MaterialConsumption.OrchardId.Required": {
         "code": "MaterialConsumption.OrchardId.Required",

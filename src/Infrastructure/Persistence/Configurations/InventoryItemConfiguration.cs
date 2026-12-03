@@ -45,6 +45,8 @@ internal sealed class InventoryItemConfiguration : IEntityTypeConfiguration<Inve
         builder.Property(x => x.PurchasePackage)
             .HasMaxLength(InventoryItem.MaxPurchasePackageLength);
 
+        builder.Property(x => x.PurchasePackageUnitId);
+
         builder.Property(x => x.ConversionFactor)
             .HasPrecision(18, 4)
             .HasDefaultValue(1.0m)
@@ -103,6 +105,7 @@ internal sealed class InventoryItemConfiguration : IEntityTypeConfiguration<Inve
         builder.HasIndex(x => x.MemberOrchardId);
         builder.HasIndex(x => x.StockUnitId);
         builder.HasIndex(x => x.InputProductId);
+        builder.HasIndex(x => x.PurchasePackageUnitId);
 
         builder.HasOne(x => x.MemberOrchard)
             .WithMany()
@@ -112,6 +115,11 @@ internal sealed class InventoryItemConfiguration : IEntityTypeConfiguration<Inve
         builder.HasOne(x => x.StockUnit)
             .WithMany()
             .HasForeignKey(x => x.StockUnitId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(x => x.PurchasePackageUnit)
+            .WithMany()
+            .HasForeignKey(x => x.PurchasePackageUnitId)
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasOne(x => x.InputProduct)

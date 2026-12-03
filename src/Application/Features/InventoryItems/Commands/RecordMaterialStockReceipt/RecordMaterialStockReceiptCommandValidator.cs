@@ -77,5 +77,25 @@ internal sealed class RecordMaterialStockReceiptCommandValidator : AbstractValid
             .Must(value => value is null || value.Trim().Length <= MaxNoteLength)
             .WithErrorCode(InventoryItemValidationCodes.NoteTooLong)
             .WithMessage($"Note must not exceed {MaxNoteLength} characters.");
+
+        RuleFor(x => x.PackageUnitId)
+            .Must(value => value is null || value.Value != Guid.Empty)
+            .WithErrorCode(InventoryItemValidationCodes.PackageUnitIdInvalidValue)
+            .WithMessage("Package unit identifier must not be an empty GUID; omit both package fields to use the item's default package.");
+        RuleFor(x => x.PackageUnitId)
+            .NotNull()
+            .When(x => x.QuantityPerPackage.HasValue)
+            .WithErrorCode(InventoryItemValidationCodes.PackageUnitIdRequired)
+            .WithMessage("Package unit identifier is required when quantity per package is supplied.");
+
+        RuleFor(x => x.QuantityPerPackage)
+            .NotNull()
+            .When(x => x.PackageUnitId.HasValue)
+            .WithErrorCode(InventoryItemValidationCodes.QuantityPerPackageRequired)
+            .WithMessage("Quantity per package is required when a package unit is supplied.");
+        RuleFor(x => x.QuantityPerPackage)
+            .Must(value => !value.HasValue || (value.Value > 0m && value.Value <= MaterialStockReceiptRules.MaxDecimal184 && Math.Round(value.Value, 4, MidpointRounding.ToEven) == value.Value))
+            .WithErrorCode(InventoryItemValidationCodes.QuantityPerPackageOutOfRange)
+            .WithMessage("Quantity per package must be greater than zero, at most 99999999999999.9999, with at most four decimal places.");
     }
 }

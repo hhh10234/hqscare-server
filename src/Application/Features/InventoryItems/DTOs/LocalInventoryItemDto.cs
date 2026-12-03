@@ -16,6 +16,7 @@ public sealed record LocalInventoryItemDto
     public string StockUnitName { get; init; } = string.Empty;
     public decimal ConversionFactor { get; init; }
     public string? PurchasePackage { get; init; }
+    public Guid? PurchasePackageUnitId { get; init; }
     public decimal OnHandQuantity { get; init; }
     public decimal ReservedQuantity { get; init; }
     public decimal AvailableQuantity { get; init; }
@@ -41,6 +42,7 @@ public sealed record LocalInventoryItemDto
         string stockUnitName,
         decimal conversionFactor,
         string? purchasePackage,
+        Guid? purchasePackageUnitId,
         decimal onHandQuantity,
         decimal reservedQuantity,
         decimal availableQuantity,
@@ -57,6 +59,7 @@ public sealed record LocalInventoryItemDto
         StockUnitName = stockUnitName;
         ConversionFactor = conversionFactor;
         PurchasePackage = purchasePackage;
+        PurchasePackageUnitId = purchasePackageUnitId;
         OnHandQuantity = onHandQuantity;
         ReservedQuantity = reservedQuantity;
         AvailableQuantity = availableQuantity;
@@ -75,6 +78,7 @@ public sealed record LocalInventoryItemDto
         string stockUnitName,
         decimal conversionFactor,
         string? purchasePackage,
+        Guid? purchasePackageUnitId,
         decimal onHandQuantity,
         decimal reservedQuantity,
         decimal availableQuantity,
@@ -91,6 +95,7 @@ public sealed record LocalInventoryItemDto
         StockUnitName = stockUnitName;
         ConversionFactor = conversionFactor;
         PurchasePackage = purchasePackage;
+        PurchasePackageUnitId = purchasePackageUnitId;
         OnHandQuantity = onHandQuantity;
         ReservedQuantity = reservedQuantity;
         AvailableQuantity = availableQuantity;

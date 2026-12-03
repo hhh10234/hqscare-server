@@ -22,6 +22,7 @@ public class MaterialStockReceiptCommandTests
 
     private FakeMemberOrchardRepository _orchards = null!;
     private FakeInventoryItemRepository _items = null!;
+    private CountingUnitRepository _units = null!;
     private FakeChangeHistoryRepository _history = null!;
     private FakeCurrentUser _currentUser = null!;
     private FakeClientIpProvider _clientIpProvider = null!;
@@ -38,6 +39,7 @@ public class MaterialStockReceiptCommandTests
         _owner = Guid.NewGuid();
         _orchards = new FakeMemberOrchardRepository();
         _items = new FakeInventoryItemRepository();
+        _units = new CountingUnitRepository();
         _history = new FakeChangeHistoryRepository();
         _currentUser = new FakeCurrentUser(_owner);
         _clientIpProvider = new FakeClientIpProvider("192.168.1.100");
@@ -56,6 +58,7 @@ public class MaterialStockReceiptCommandTests
         _handler = new RecordMaterialStockReceiptCommandHandler(
             _orchards,
             _items,
+            _units,
             _history,
             _currentUser,
             _clientIpProvider,
@@ -83,6 +86,8 @@ public class MaterialStockReceiptCommandTests
         decimal? packagePrice = 50_000m,
         MovementSourceType? sourceType = MovementSourceType.PrivatePurchase,
         string? note = "Valid receipt note",
+        Guid? packageUnitId = null,
+        decimal? quantityPerPackage = null,
         byte[]? rowVersion = null) =>
         new(
             orchardId ?? _orchard.Id,
@@ -92,7 +97,28 @@ public class MaterialStockReceiptCommandTests
             packagePrice,
             sourceType,
             note,
+            packageUnitId,
+            quantityPerPackage,
             rowVersion ?? DefaultRowVersion.ToArray());
+
+    private (InventoryItem Item, Unit StockUnit, Unit Bag25, Unit Bag50) AddMaterialWithDefaultBag()
+    {
+        var kg = Unit.Create("KG", "Kilogram");
+        var bag25 = Unit.Create("BAG25", "Bag 25 kg");
+        var bag50 = Unit.Create("BAG50", "Bag 50 kg");
+        _units.Units.AddRange([kg, bag25, bag50]);
+
+        var item = WithVersion(Valid(InventoryItem.CreateConsumableMaterial(
+            _orchard.Id,
+            "Urea",
+            kg.Id,
+            25m,
+            null,
+            bag25.Id)));
+        _items.Items.Add(item);
+
+        return (item, kg, bag25, bag50);
+    }
 
     // --- Failure branch tests ---
 
@@ -264,6 +290,143 @@ public class MaterialStockReceiptCommandTests
             Assert.That(_material.OnHandQuantity, Is.EqualTo(0m));
             Assert.That(_material.WeightedAverageCost, Is.Null);
             Assert.That(_material.Movements, Is.Empty);
+            Assert.That(_history.Histories, Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task Handle_PackageUnitMissing_ReturnsUnitNotFound()
+    {
+        var (item, _, _, _) = AddMaterialWithDefaultBag();
+        var command = CreateCommand(itemId: item.Id, packageUnitId: Guid.NewGuid(), quantityPerPackage: 50m);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error.Code, Is.EqualTo(UnitErrors.NotFoundCode));
+            Assert.That(_units.GetByIdCallCount, Is.EqualTo(1));
+            Assert.That(item.Movements, Is.Empty);
+            Assert.That(item.OnHandQuantity, Is.EqualTo(0m));
+            Assert.That(item.WeightedAverageCost, Is.Null);
+            Assert.That(_history.Histories, Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task Handle_PackageUnitInactive_ReturnsPackageUnitInactive()
+    {
+        var (item, _, _, bag50) = AddMaterialWithDefaultBag();
+        var retireResult = bag50.Retire();
+        Assert.That(retireResult.IsSuccess, Is.True);
+
+        var command = CreateCommand(itemId: item.Id, packageUnitId: bag50.Id, quantityPerPackage: 50m);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error.Code, Is.EqualTo(InventoryItemErrors.PackageUnitInactive.Code));
+            Assert.That(_units.GetByIdCallCount, Is.EqualTo(1));
+            Assert.That(item.Movements, Is.Empty);
+            Assert.That(item.OnHandQuantity, Is.EqualTo(0m));
+            Assert.That(item.WeightedAverageCost, Is.Null);
+            Assert.That(_history.Histories, Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task Handle_OverrideUnitEqualsStockUnitNotOne_ReturnsInvalidPackageSize()
+    {
+        var (item, kg, _, _) = AddMaterialWithDefaultBag();
+        var command = CreateCommand(itemId: item.Id, packageUnitId: kg.Id, quantityPerPackage: 50m);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error.Code, Is.EqualTo(InventoryItemErrors.InvalidPackageSize.Code));
+            Assert.That(item.Movements, Is.Empty);
+            Assert.That(item.OnHandQuantity, Is.EqualTo(0m));
+            Assert.That(item.WeightedAverageCost, Is.Null);
+            Assert.That(_history.Histories, Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task Handle_OverrideCausesPrecisionLoss_ReturnsReceiptValueOutOfRange()
+    {
+        var (item, _, _, bag50) = AddMaterialWithDefaultBag();
+        var command = CreateCommand(
+            itemId: item.Id,
+            packageQuantity: 0.0001m,
+            packagePrice: 1m,
+            packageUnitId: bag50.Id,
+            quantityPerPackage: 0.0003m);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error.Code, Is.EqualTo(InventoryItemErrors.ReceiptValueOutOfRange.Code));
+            Assert.That(item.Movements, Is.Empty);
+            Assert.That(item.OnHandQuantity, Is.EqualTo(0m));
+            Assert.That(item.WeightedAverageCost, Is.Null);
+            Assert.That(_history.Histories, Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task Handle_OtherOwner_ReturnsOrchardNotFoundWithoutUnitLookup()
+    {
+        var (item, _, _, _) = AddMaterialWithDefaultBag();
+        var otherOrchard = MemberOrchard.Create("VO-INV-98", "Other Orchard", "Ben Tre", ownerId: Guid.NewGuid());
+        _orchards.Orchards.Add(otherOrchard);
+
+        var command = CreateCommand(
+            orchardId: otherOrchard.Id,
+            itemId: item.Id,
+            packageUnitId: Guid.NewGuid(),
+            quantityPerPackage: 50m);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error.Code, Is.EqualTo(MemberOrchardErrors.NotFoundCode));
+            Assert.That(_units.GetByIdCallCount, Is.EqualTo(0));
+            Assert.That(_items.GetForUpdateCallCount, Is.EqualTo(0));
+            Assert.That(item.Movements, Is.Empty);
+            Assert.That(item.OnHandQuantity, Is.EqualTo(0m));
+            Assert.That(item.WeightedAverageCost, Is.Null);
+            Assert.That(_history.Histories, Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task Handle_RetiredItemWithPackageOverride_ReturnsItemRetiredWithoutUnitLookup()
+    {
+        var (item, _, _, bag50) = AddMaterialWithDefaultBag();
+        var retireResult = item.Retire();
+        Assert.That(retireResult.IsSuccess, Is.True);
+
+        var command = CreateCommand(itemId: item.Id, packageUnitId: bag50.Id, quantityPerPackage: 50m);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error.Code, Is.EqualTo(InventoryItemErrors.ItemRetired.Code));
+            Assert.That(_units.GetByIdCallCount, Is.EqualTo(0));
+            Assert.That(item.Movements, Is.Empty);
+            Assert.That(item.OnHandQuantity, Is.EqualTo(0m));
+            Assert.That(item.WeightedAverageCost, Is.Null);
             Assert.That(_history.Histories, Is.Empty);
         });
     }
@@ -476,6 +639,145 @@ public class MaterialStockReceiptCommandTests
     }
 
     [Test]
+    public async Task Handle_WithoutPackageFields_UsesItemDefaultFactor()
+    {
+        var (item, _, bag25, _) = AddMaterialWithDefaultBag();
+        var command = CreateCommand(itemId: item.Id, packageQuantity: 2m, packagePrice: 500_000m);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(item.OnHandQuantity, Is.EqualTo(50m));
+            Assert.That(item.WeightedAverageCost, Is.EqualTo(20_000m));
+            Assert.That(item.Movements, Has.Count.EqualTo(1));
+            var movement = item.Movements.Single();
+            Assert.That(movement.Quantity, Is.EqualTo(50m));
+            Assert.That(movement.UnitPrice, Is.EqualTo(20_000m));
+            Assert.That(movement.Amount, Is.EqualTo(1_000_000m));
+            Assert.That(movement.QuantityPerPackage, Is.EqualTo(25m));
+            Assert.That(movement.PackageUnitId, Is.EqualTo(bag25.Id));
+            Assert.That(_units.GetByIdCallCount, Is.EqualTo(0));
+        });
+    }
+
+    [Test]
+    public async Task Handle_WithPackageOverride_ConvertsQuantityAndUnitPrice()
+    {
+        var (item, _, bag25, bag50) = AddMaterialWithDefaultBag();
+        var command = CreateCommand(
+            itemId: item.Id,
+            packageQuantity: 2m,
+            packagePrice: 600_000m,
+            packageUnitId: bag50.Id,
+            quantityPerPackage: 50m);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(item.OnHandQuantity, Is.EqualTo(100m));
+            Assert.That(item.WeightedAverageCost, Is.EqualTo(12_000m));
+            Assert.That(item.Movements, Has.Count.EqualTo(1));
+            var movement = item.Movements.Single();
+            Assert.That(movement.Quantity, Is.EqualTo(100m));
+            Assert.That(movement.PackageQuantity, Is.EqualTo(2m));
+            Assert.That(movement.UnitPrice, Is.EqualTo(12_000m));
+            Assert.That(movement.Amount, Is.EqualTo(1_200_000m));
+            Assert.That(movement.QuantityPerPackage, Is.EqualTo(50m));
+            Assert.That(movement.PackageUnitId, Is.EqualTo(bag50.Id));
+            Assert.That(item.ConversionFactor, Is.EqualTo(25m));
+            Assert.That(item.PurchasePackageUnitId, Is.EqualTo(bag25.Id));
+        });
+    }
+
+    [Test]
+    public async Task Handle_WithPackageOverride_AfterPriorStock_AveragesWacPerStockUnit()
+    {
+        var (item, _, bag25, bag50) = AddMaterialWithDefaultBag();
+
+        var firstResult = await _handler.Handle(
+            CreateCommand(itemId: item.Id, packageQuantity: 2m, packagePrice: 500_000m),
+            CancellationToken.None);
+
+        var secondResult = await _handler.Handle(
+            CreateCommand(
+                itemId: item.Id,
+                packageQuantity: 1m,
+                packagePrice: 600_000m,
+                packageUnitId: bag50.Id,
+                quantityPerPackage: 50m),
+            CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(firstResult.IsSuccess, Is.True);
+            Assert.That(secondResult.IsSuccess, Is.True);
+            Assert.That(item.OnHandQuantity, Is.EqualTo(100m));
+            Assert.That(item.WeightedAverageCost, Is.EqualTo(16_000m));
+            Assert.That(item.Movements, Has.Count.EqualTo(2));
+            Assert.That(item.Movements.ElementAt(0).QuantityPerPackage, Is.EqualTo(25m));
+            Assert.That(item.Movements.ElementAt(0).PackageUnitId, Is.EqualTo(bag25.Id));
+            Assert.That(item.Movements.ElementAt(1).QuantityPerPackage, Is.EqualTo(50m));
+            Assert.That(item.Movements.ElementAt(1).PackageUnitId, Is.EqualTo(bag50.Id));
+        });
+    }
+
+    [Test]
+    public async Task Handle_Success_AuditSnapshotContainsPackageSize()
+    {
+        var (item, _, _, bag50) = AddMaterialWithDefaultBag();
+        var command = CreateCommand(
+            itemId: item.Id,
+            packageQuantity: 2m,
+            packagePrice: 600_000m,
+            packageUnitId: bag50.Id,
+            quantityPerPackage: 50m);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(_history.Histories, Has.Count.EqualTo(1));
+
+            var history = _history.Histories.Single();
+            Assert.That(history.ChangedBy, Is.EqualTo(_owner));
+
+            using var oldDoc = JsonDocument.Parse(history.OldValues!);
+            Assert.That(oldDoc.RootElement.TryGetProperty("QuantityPerPackage", out _), Is.False);
+            Assert.That(oldDoc.RootElement.TryGetProperty("PackageUnitId", out _), Is.False);
+
+            using var newDoc = JsonDocument.Parse(history.NewValues!);
+            Assert.That(newDoc.RootElement.GetProperty("QuantityPerPackage").GetDecimal(), Is.EqualTo(50m));
+            Assert.That(newDoc.RootElement.GetProperty("PackageUnitId").GetGuid(), Is.EqualTo(bag50.Id));
+        });
+    }
+
+    [Test]
+    public async Task Handle_WithPackageOverride_ForwardsCancellationTokenToUnitRepository()
+    {
+        var (item, _, _, bag50) = AddMaterialWithDefaultBag();
+        using var cts = new CancellationTokenSource();
+        var ct = cts.Token;
+
+        var command = CreateCommand(itemId: item.Id, packageUnitId: bag50.Id, quantityPerPackage: 50m);
+
+        var result = await _handler.Handle(command, ct);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(_units.LastCt, Is.EqualTo(ct));
+            Assert.That(_orchards.LastCt, Is.EqualTo(ct));
+            Assert.That(_items.LastCt, Is.EqualTo(ct));
+            Assert.That(_history.LastCt, Is.EqualTo(ct));
+        });
+    }
+
+    [Test]
     public void Handle_WhenHistoryRepositoryThrows_PropagatesException()
     {
         _history.ShouldThrowOnAdd = true;
@@ -565,6 +867,13 @@ public class MaterialStockReceiptCommandTests
             Guid memberOrchardId, Guid inputProductId, Guid? excludedItemId = null, CancellationToken ct = default) =>
             Task.FromResult(false);
 
+        public Task<bool> HasReceiptMovementsAsync(Guid id, CancellationToken ct = default) =>
+            Task.FromResult(false);
+
+        public Task<bool> ExistsActiveWithNameAsync(
+            Guid memberOrchardId, string normalizedName, Guid? excludedItemId = null, CancellationToken ct = default) =>
+            Task.FromResult(false);
+
         public Task AddAsync(InventoryItem item, CancellationToken ct = default)
         {
             ct.ThrowIfCancellationRequested();
@@ -597,5 +906,32 @@ public class MaterialStockReceiptCommandTests
             Histories.AddRange(histories);
             return Task.CompletedTask;
         }
+    }
+
+    private sealed class CountingUnitRepository : IUnitRepository
+    {
+        public List<Unit> Units { get; } = [];
+        public int GetByIdCallCount { get; private set; }
+        public CancellationToken LastCt { get; private set; }
+
+        public Task<Unit?> GetByIdAsync(Guid id, CancellationToken ct = default)
+        {
+            GetByIdCallCount++;
+            LastCt = ct;
+            ct.ThrowIfCancellationRequested();
+            return Task.FromResult(Units.FirstOrDefault(u => u.Id == id));
+        }
+
+        public Task<Unit?> GetByCodeAsync(string code, CancellationToken ct = default) =>
+            throw new NotImplementedException();
+
+        public Task<Unit?> GetByNameAsync(string name, Guid? excludedId = null, CancellationToken ct = default) =>
+            throw new NotImplementedException();
+
+        public Task<Unit?> GetForUpdateAsync(Guid id, byte[] originalRowVersion, CancellationToken ct = default) =>
+            throw new NotImplementedException();
+
+        public Task AddAsync(Unit unit, CancellationToken ct = default) =>
+            throw new NotImplementedException();
     }
 }

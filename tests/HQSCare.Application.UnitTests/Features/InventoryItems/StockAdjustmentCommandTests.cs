@@ -617,6 +617,13 @@ public class StockAdjustmentCommandTests
             Guid memberOrchardId, Guid inputProductId, Guid? excludedItemId = null, CancellationToken ct = default) =>
             Task.FromResult(false);
 
+        public Task<bool> HasReceiptMovementsAsync(Guid id, CancellationToken ct = default) =>
+            Task.FromResult(false);
+
+        public Task<bool> ExistsActiveWithNameAsync(
+            Guid memberOrchardId, string normalizedName, Guid? excludedItemId = null, CancellationToken ct = default) =>
+            Task.FromResult(false);
+
         public Task AddAsync(InventoryItem item, CancellationToken ct = default)
         {
             ct.ThrowIfCancellationRequested();

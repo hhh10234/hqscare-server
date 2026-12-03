@@ -100,7 +100,7 @@ public class StockAdjustmentsSafetyIntegrationTests
     private static async Task<InventoryItemDto> CreateMaterialItemAsync(
         HttpClient client, Guid orchardId, Guid unitId, string name = "Test Material")
     {
-        var request = new CreateLocalMaterialRequest(name, unitId, 1.0m, "Bag 25kg");
+        var request = new CreateLocalMaterialRequest(name, unitId, 1.0m, null);
         using var response = await client.PostAsJsonAsync(
             $"/api/orchards/{orchardId}/inventory-items/materials", request);
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
@@ -527,6 +527,13 @@ public class StockAdjustmentsSafetyIntegrationTests
         public Task<bool> ExistsForInputProductAsync(
             Guid memberOrchardId, Guid inputProductId, Guid? excludedItemId = null, CancellationToken ct = default)
             => inner.ExistsForInputProductAsync(memberOrchardId, inputProductId, excludedItemId, ct);
+
+        public Task<bool> HasReceiptMovementsAsync(Guid id, CancellationToken ct = default)
+            => inner.HasReceiptMovementsAsync(id, ct);
+
+        public Task<bool> ExistsActiveWithNameAsync(
+            Guid memberOrchardId, string normalizedName, Guid? excludedItemId = null, CancellationToken ct = default)
+            => inner.ExistsActiveWithNameAsync(memberOrchardId, normalizedName, excludedItemId, ct);
 
         public Task AddAsync(InventoryItem item, CancellationToken ct = default)
             => inner.AddAsync(item, ct);

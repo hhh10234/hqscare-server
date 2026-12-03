@@ -13,6 +13,7 @@ public class InventoryItemDtoTests
         var id = Guid.NewGuid();
         var orchardId = Guid.NewGuid();
         var unitId = Guid.NewGuid();
+        var packageUnitId = Guid.NewGuid();
 
         var dto = new LocalInventoryItemDto
         {
@@ -25,6 +26,7 @@ public class InventoryItemDtoTests
             StockUnitName = "Bag 50kg",
             ConversionFactor = 1.5000m,
             PurchasePackage = "Bag 50kg",
+            PurchasePackageUnitId = packageUnitId,
             OnHandQuantity = 100m,
             ReservedQuantity = 20m,
             AvailableQuantity = 80m,
@@ -44,6 +46,7 @@ public class InventoryItemDtoTests
             Assert.That(dto.StockUnitName, Is.EqualTo("Bag 50kg"));
             Assert.That(dto.ConversionFactor, Is.EqualTo(1.5000m));
             Assert.That(dto.PurchasePackage, Is.EqualTo("Bag 50kg"));
+            Assert.That(dto.PurchasePackageUnitId, Is.EqualTo(packageUnitId));
             Assert.That(dto.OnHandQuantity, Is.EqualTo(100m));
             Assert.That(dto.ReservedQuantity, Is.EqualTo(20m));
             Assert.That(dto.AvailableQuantity, Is.EqualTo(80m));
@@ -72,6 +75,7 @@ public class InventoryItemDtoTests
             "Piece",
             1.0m,
             null,
+            null,
             0m,
             0m,
             0m,
@@ -95,6 +99,7 @@ public class InventoryItemDtoTests
             Assert.That(dto.StockUnitName, Is.EqualTo("Piece"));
             Assert.That(dto.ConversionFactor, Is.EqualTo(1.0m));
             Assert.That(dto.PurchasePackage, Is.Null);
+            Assert.That(dto.PurchasePackageUnitId, Is.Null);
             Assert.That(dto.OnHandQuantity, Is.EqualTo(0m));
             Assert.That(dto.ReservedQuantity, Is.EqualTo(0m));
             Assert.That(dto.AvailableQuantity, Is.EqualTo(0m));
@@ -111,6 +116,7 @@ public class InventoryItemDtoTests
         var id = Guid.NewGuid();
         var orchardId = Guid.NewGuid();
         var unitId = Guid.NewGuid();
+        var packageUnitId = Guid.NewGuid();
         var token = "AAAAAAAAB9M=";
 
         var dto = new LocalInventoryItemDto(
@@ -123,6 +129,7 @@ public class InventoryItemDtoTests
             "Bag",
             1.0m,
             null,
+            packageUnitId,
             0m,
             0m,
             0m,
@@ -130,6 +137,10 @@ public class InventoryItemDtoTests
             InventoryItemStatus.Active,
             rowVersion: token);
 
-        Assert.That(dto.RowVersion, Is.EqualTo(token));
+        Assert.Multiple(() =>
+        {
+            Assert.That(dto.PurchasePackageUnitId, Is.EqualTo(packageUnitId));
+            Assert.That(dto.RowVersion, Is.EqualTo(token));
+        });
     }
 }

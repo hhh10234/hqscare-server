@@ -95,6 +95,20 @@ public class LocalInventoryItemsIntegrationTests
         return (orchard, unit, auth.Token, auth.UserId);
     }
 
+    private async Task<Guid> SeedUnitAsync(bool active = true)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var unit = Unit.Create($"U{Guid.NewGuid():N}"[..10], $"Unit {Guid.NewGuid():N}"[..20]);
+        if (!active)
+        {
+            Assert.That(unit.Retire().IsSuccess, Is.True, "Test unit must retire.");
+        }
+        db.Units.Add(unit);
+        await db.SaveChangesAsync();
+        return unit.Id;
+    }
+
     private static async Task AssertProblemDetailsAsync(
         HttpResponseMessage response,
         HttpStatusCode expectedStatus,
@@ -130,13 +144,14 @@ public class LocalInventoryItemsIntegrationTests
     public async Task CreateLocalMaterial_Success_ShouldReturn201WithLocationAndDeferredRowVersionAndAudit()
     {
         var (orchard, unit, token, userId) = await SeedOrchardAndUnitAsync("VO-MAT-01", "KG-01");
+        var packageUnitId = await SeedUnitAsync();
         SetAuthorizationHeader(token);
 
         var request = new CreateLocalMaterialRequest(
             "Organic NPK Fertilizer",
             unit.Id,
             1.5000m,
-            "Bag 50kg");
+            packageUnitId);
 
         var response = await _client.PostAsJsonAsync(
             $"/api/orchards/{orchard.Id}/inventory-items/materials",
@@ -155,7 +170,8 @@ public class LocalInventoryItemsIntegrationTests
             Assert.That(dto.StockUnitId, Is.EqualTo(unit.Id));
             Assert.That(dto.StockUnitCode, Is.EqualTo(unit.Code));
             Assert.That(dto.ConversionFactor, Is.EqualTo(1.5000m));
-            Assert.That(dto.PurchasePackage, Is.EqualTo("Bag 50kg"));
+            Assert.That(dto.PurchasePackage, Is.Null);
+            Assert.That(dto.PurchasePackageUnitId, Is.EqualTo(packageUnitId));
             Assert.That(dto.OnHandQuantity, Is.EqualTo(0m));
             Assert.That(dto.ReservedQuantity, Is.EqualTo(0m));
             Assert.That(dto.AvailableQuantity, Is.EqualTo(0m));
@@ -281,6 +297,7 @@ public class LocalInventoryItemsIntegrationTests
     public async Task CreateLocalMaterial_WhenPreCommitFaultOccurs_ShouldRollbackBothItemAndAudit()
     {
         var (orchard, unit, token, _) = await SeedOrchardAndUnitAsync("VO-ROLLBACK-01", "UNIT-RB-01");
+        var packageUnitId = await SeedUnitAsync();
         SetAuthorizationHeader(token);
 
         _factory.PublicationInterceptor.Reset();
@@ -317,7 +334,7 @@ public class LocalInventoryItemsIntegrationTests
                 "Rollback Test Material",
                 unit.Id,
                 2.0m,
-                "Bag 25kg");
+                packageUnitId);
 
             var response = await _client.PostAsJsonAsync(
                 $"/api/orchards/{orchard.Id}/inventory-items/materials",
@@ -535,9 +552,10 @@ public class LocalInventoryItemsIntegrationTests
     public async Task CreateLocalMaterial_WhenTrailingZeros_ShouldPassValidation()
     {
         var (orchard, unit, token, _) = await SeedOrchardAndUnitAsync("VO-TRAIL-01", "UNIT-TR-01");
+        var packageUnitId = await SeedUnitAsync();
         SetAuthorizationHeader(token);
 
-        var json = $"{{\"itemName\": \"Trailing Zero Material\", \"stockUnitId\": \"{unit.Id}\", \"conversionFactor\": 1.50000}}";
+        var json = $"{{\"itemName\": \"Trailing Zero Material\", \"stockUnitId\": \"{unit.Id}\", \"conversionFactor\": 1.50000, \"purchasePackageUnitId\": \"{packageUnitId}\"}}";
         var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
 
         var response = await _client.PostAsync(
@@ -601,9 +619,10 @@ public class LocalInventoryItemsIntegrationTests
     public async Task GetById_Success_ShouldReturnExpectedDto()
     {
         var (orchard, unit, token, _) = await SeedOrchardAndUnitAsync("VO-GETBYID-01", "UNIT-GBI-01");
+        var packageUnitId = await SeedUnitAsync();
         SetAuthorizationHeader(token);
 
-        var matRequest = new CreateLocalMaterialRequest("Detail Test Material", unit.Id, 1.25m, "Pack 10kg");
+        var matRequest = new CreateLocalMaterialRequest("Detail Test Material", unit.Id, 1.25m, packageUnitId);
         var createResponse = await _client.PostAsJsonAsync($"/api/orchards/{orchard.Id}/inventory-items/materials", matRequest);
         var createdItem = await createResponse.Content.ReadFromJsonAsync<LocalInventoryItemDto>(JsonOptions);
 
@@ -619,7 +638,8 @@ public class LocalInventoryItemsIntegrationTests
             Assert.That(dto.ItemName, Is.EqualTo("Detail Test Material"));
             Assert.That(dto.StockUnitName, Is.EqualTo(unit.Name));
             Assert.That(dto.ConversionFactor, Is.EqualTo(1.25m));
-            Assert.That(dto.PurchasePackage, Is.EqualTo("Pack 10kg"));
+            Assert.That(dto.PurchasePackage, Is.Null);
+            Assert.That(dto.PurchasePackageUnitId, Is.EqualTo(packageUnitId));
             Assert.That(dto.RowVersion, Is.Not.Null.And.Not.Empty);
         });
     }
@@ -628,6 +648,7 @@ public class LocalInventoryItemsIntegrationTests
     public async Task GetPaged_ShouldFilterByStatusAndSearchTerm_AndEnforceStableOrderingWithPagination()
     {
         var (orchard, unit, token, _) = await SeedOrchardAndUnitAsync("VO-PAGED-01", "UNIT-PG-01");
+        var packageUnitId = await SeedUnitAsync();
         SetAuthorizationHeader(token);
 
         // Seed 4 items:
@@ -644,10 +665,19 @@ public class LocalInventoryItemsIntegrationTests
         var item2 = await item2Response.Content.ReadFromJsonAsync<LocalInventoryItemDto>(JsonOptions);
 
         // Item 3: Name "Beta Tool", Material, Active (same name to test secondary sort by Id ASC!)
+        // The API now rejects a second active item with the same name (SPEC §22.6), but rows saved before that rule
+        // can still share a name, so the tie-break is still needed: create it under another name, then rename it in SQL.
         var item3Response = await _client.PostAsJsonAsync(
             $"/api/orchards/{orchard.Id}/inventory-items/materials",
-            new CreateLocalMaterialRequest("Beta Tool", unit.Id, 2.0m, null));
+            new CreateLocalMaterialRequest("Beta Tool legacy", unit.Id, 2.0m, packageUnitId));
+        Assert.That(item3Response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
         var item3 = await item3Response.Content.ReadFromJsonAsync<LocalInventoryItemDto>(JsonOptions);
+        using (var renameScope = _factory.Services.CreateScope())
+        {
+            var db = renameScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"UPDATE [InventoryItems] SET [ItemName] = N'Beta Tool' WHERE [Id] = {item3!.Id}");
+        }
 
         // Item 4: Name "Gamma Retired", Tool, then retired in DB
         var item4Response = await _client.PostAsJsonAsync(

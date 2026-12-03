@@ -214,4 +214,40 @@ public static class InventoryItemErrors
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error ToolStatusValueOutOfRange =
         Error.Validation("InventoryItem.ToolStatusValueOutOfRange", "Tool status pool quantity exceeds supported range or precision.");
+
+    [ErrorMetadata(
+        Description = "Purchase package size is invalid.",
+        Conditions = "Only one of package unit and quantity per package was supplied, or the package unit equals the stock unit while the quantity per package is not 1.",
+        Distinctions = "Distinct from InventoryItem.InvalidConversionFactor, which covers a factor that is not greater than zero (SPEC §22.2, §22.4).",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error InvalidPackageSize =
+        Error.Validation("InventoryItem.InvalidPackageSize", "Package unit and quantity per package must be sent together, and a package unit equal to the stock unit must hold exactly 1.");
+
+    [ErrorMetadata(
+        Description = "Conversion factor is locked.",
+        Conditions = "The item already has at least one Receipt movement and the requested default conversion factor differs from the stored one.",
+        Distinctions = "The package size of each receipt can still differ (SPEC §22.3); the default package unit can still change.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error ConversionFactorLocked =
+        Error.Conflict("InventoryItem.ConversionFactorLocked", "The default conversion factor cannot change after the first stock receipt.");
+
+    [ErrorMetadata(
+        Description = "Purchase package unit is inactive.",
+        Conditions = "A newly selected purchase package unit (item default or receipt package unit) exists but is not Active.",
+        Distinctions = "A missing unit returns Unit.NotFound; an item keeps a package unit that became inactive after it was chosen (GBR-13).",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error PackageUnitInactive =
+        Error.Conflict("InventoryItem.PackageUnitInactive", "The selected purchase package unit is inactive.");
+
+    [ErrorMetadata(
+        Description = "Inventory item name is already used.",
+        Conditions = "Another Active inventory item of the same orchard has the same normalized name (case-insensitive by database collation).",
+        Distinctions = "Retired items do not block the name (SPEC §22.6).",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error DuplicateName =
+        Error.Conflict("InventoryItem.DuplicateName", "Another active inventory item in this orchard already has this name.");
 }

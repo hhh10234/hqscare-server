@@ -37,6 +37,17 @@ internal sealed class UpdateInventoryItemStatusCommandHandler(
         }
 
         var previous = item.Status;
+        // Bringing a retired item back must not create a second active item with the same name (SPEC §22.6).
+        if (active && item.Status == InventoryItemStatus.Retired)
+        {
+            var nameCheck = await InventoryItemReferenceRules.CheckDuplicateNameAsync(
+                itemRepository, orchard.Id, item.ItemName, item.Id, cancellationToken);
+            if (nameCheck.IsFailure)
+            {
+                return nameCheck;
+            }
+        }
+
         // Retiring keeps every movement and history record of the item (GBR-13).
         var transition = active ? item.Reactivate() : item.Retire();
         if (transition.IsFailure)

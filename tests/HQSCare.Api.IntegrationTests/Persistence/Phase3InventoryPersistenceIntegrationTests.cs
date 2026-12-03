@@ -71,8 +71,7 @@ public class Phase3InventoryPersistenceIntegrationTests
                 "Phân bón NPK 20-20-15",
                 unitId,
                 conversionFactor: 50m,
-                inputProductId: null,
-                purchasePackage: "Bao 50kg").Value;
+                inputProductId: null).Value;
 
             material.RecordStockReceipt(10m, 500000m, _now);
             material.AdjustStock(520m, "Kiểm kê tăng thực tế", _now.AddDays(1));

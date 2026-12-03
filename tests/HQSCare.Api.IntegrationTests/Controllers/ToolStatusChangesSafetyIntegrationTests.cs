@@ -574,6 +574,13 @@ public class ToolStatusChangesSafetyIntegrationTests
             Guid memberOrchardId, Guid inputProductId, Guid? excludedItemId = null, CancellationToken ct = default)
             => inner.ExistsForInputProductAsync(memberOrchardId, inputProductId, excludedItemId, ct);
 
+        public Task<bool> HasReceiptMovementsAsync(Guid id, CancellationToken ct = default)
+            => inner.HasReceiptMovementsAsync(id, ct);
+
+        public Task<bool> ExistsActiveWithNameAsync(
+            Guid memberOrchardId, string normalizedName, Guid? excludedItemId = null, CancellationToken ct = default)
+            => inner.ExistsActiveWithNameAsync(memberOrchardId, normalizedName, excludedItemId, ct);
+
         public Task AddAsync(InventoryItem item, CancellationToken ct = default)
             => inner.AddAsync(item, ct);
     }

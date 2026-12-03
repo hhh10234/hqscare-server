@@ -2026,6 +2026,9 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<Guid?>("PurchasePackageUnitId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<decimal>("ReservedQuantity")
                         .ValueGeneratedOnAdd()
                         .HasPrecision(18, 4)
@@ -2064,6 +2067,8 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.HasIndex("InputProductId");
 
                     b.HasIndex("MemberOrchardId");
+
+                    b.HasIndex("PurchasePackageUnitId");
 
                     b.HasIndex("StockUnitId");
 
@@ -2128,7 +2133,14 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
 
+                    b.Property<Guid?>("PackageUnitId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<decimal?>("QuantityPerPackage")
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
 
@@ -2160,11 +2172,15 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("MovementDate");
 
+                    b.HasIndex("PackageUnitId");
+
                     b.ToTable("InventoryMovements", null, t =>
                         {
                             t.HasCheckConstraint("CK_InventoryMovements_Amount_NonNegative", "[Amount] IS NULL OR [Amount] >= 0");
 
                             t.HasCheckConstraint("CK_InventoryMovements_MovementType", "[MovementType] IN ('Receipt', 'ToolPurchase', 'Reservation', 'Release', 'Consumption', 'Return', 'Adjustment', 'ToolStatusChange')");
+
+                            t.HasCheckConstraint("CK_InventoryMovements_QuantityPerPackage_Positive", "[QuantityPerPackage] IS NULL OR [QuantityPerPackage] > 0");
 
                             t.HasCheckConstraint("CK_InventoryMovements_UnitPrice_NonNegative", "[UnitPrice] IS NULL OR [UnitPrice] >= 0");
                         });
@@ -4650,6 +4666,11 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("HQSCare.Domain.Entities.Unit", "PurchasePackageUnit")
+                        .WithMany()
+                        .HasForeignKey("PurchasePackageUnitId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("HQSCare.Domain.Entities.Unit", "StockUnit")
                         .WithMany()
                         .HasForeignKey("StockUnitId")
@@ -4659,6 +4680,8 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.Navigation("InputProduct");
 
                     b.Navigation("MemberOrchard");
+
+                    b.Navigation("PurchasePackageUnit");
 
                     b.Navigation("StockUnit");
                 });
@@ -4671,7 +4694,14 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("HQSCare.Domain.Entities.Unit", "PackageUnit")
+                        .WithMany()
+                        .HasForeignKey("PackageUnitId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("InventoryItem");
+
+                    b.Navigation("PackageUnit");
                 });
 
             modelBuilder.Entity("HQSCare.Domain.Entities.LifecycleStage", b =>

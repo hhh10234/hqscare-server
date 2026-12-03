@@ -314,7 +314,7 @@ public class InputProductsIntegrationTests
             var unit = Unit.Create($"U-{Guid.NewGuid():N}"[..8], $"Kilogram {Guid.NewGuid():N}", "kg");
             db.MemberOrchards.Add(orchard);
             db.Units.Add(unit);
-            var item = InventoryItem.CreateConsumableMaterial(orchard.Id, "Mapped material", unit.Id, 50m, product.Id, "Bag 50 kg");
+            var item = InventoryItem.CreateConsumableMaterial(orchard.Id, "Mapped material", unit.Id, 50m, product.Id);
             Assert.That(item.IsSuccess, Is.True, "Test inventory item must be valid.");
             db.InventoryItems.Add(item.Value);
             await db.SaveChangesAsync();
@@ -426,7 +426,7 @@ public class InputProductsIntegrationTests
             var unit = Unit.Create($"U-{Guid.NewGuid():N}"[..8], $"Kilogram {Guid.NewGuid():N}", "kg");
             db.MemberOrchards.Add(orchard);
             db.Units.Add(unit);
-            var item = InventoryItem.CreateConsumableMaterial(orchard.Id, "Referenced material", unit.Id, 25m, product.Id, "Bag");
+            var item = InventoryItem.CreateConsumableMaterial(orchard.Id, "Referenced material", unit.Id, 25m, product.Id);
             Assert.That(item.IsSuccess, Is.True);
             db.InventoryItems.Add(item.Value);
             await db.SaveChangesAsync();

@@ -1624,6 +1624,12 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("CampaignCode")
+                        .IsRequired()
+                        .HasMaxLength(35)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(35)");
+
                     b.Property<string>("CampaignName")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -1638,6 +1644,9 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.Property<string>("DeliveryWindowNote")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateOnly?>("ExpectedDeliveryDate")
+                        .HasColumnType("date");
 
                     b.Property<int>("Mode")
                         .HasColumnType("int");
@@ -1655,6 +1664,9 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.Property<DateOnly>("RegistrationDeadline")
                         .HasColumnType("date");
 
+                    b.Property<DateOnly?>("RegistrationStartDate")
+                        .HasColumnType("date");
+
                     b.Property<int>("Status")
                         .HasColumnType("int");
 
@@ -1665,7 +1677,14 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("InputCampaigns", (string)null);
+                    b.HasIndex("CampaignCode")
+                        .IsUnique()
+                        .HasDatabaseName("UX_InputCampaigns_CampaignCode");
+
+                    b.ToTable("InputCampaigns", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_InputCampaigns_RegistrationPeriod", "[RegistrationStartDate] IS NULL OR [RegistrationStartDate] <= [RegistrationDeadline]");
+                        });
                 });
 
             modelBuilder.Entity("HQSCare.Domain.Entities.InputDemand", b =>
@@ -3441,7 +3460,6 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("HQSCare.Domain.Entities.TaskResource", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<decimal?>("ActualQuantityUsed")

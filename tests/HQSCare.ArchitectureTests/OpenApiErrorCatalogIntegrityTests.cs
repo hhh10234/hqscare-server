@@ -35,11 +35,12 @@ public class OpenApiErrorCatalogIntegrityTests
             // Union of develop (1094 codes, including FE-02, FE-03 and FE-04) and FE-06 (+29 codes, 0 overlap).
             // FE-06 adds UC-078 (2 Domain + 11 HarvestGrade validation codes) and UC-079 (2 Domain + 14 HarvestRecord validation codes).
             // Only the 4 reviewed G6 codes and 7 reviewed FE-02 staging codes are excluded from historical catalog counts.
-            Assert.That(fullCatalog, Has.Count.EqualTo(1123), "Error catalog must contain exactly 1123 unique codes.");
-            Assert.That(catalog, Has.Count.EqualTo(1112), "Non-G6, non-staging error catalog must contain exactly 1112 unique codes.");
-            Assert.That(domainCount, Is.EqualTo(452), "Non-G6, non-staging Domain layer must declare exactly 452 error codes.");
-            Assert.That(appCount, Is.EqualTo(648), "Application layer must declare exactly 648 validation codes.");
-            Assert.That(apiCount, Is.EqualTo(12), "Non-staging Api layer must declare exactly 12 error codes.");
+            // FE-01 follow-ups add 9 document identities and 4 UC-014 identities to main.
+            Assert.That(fullCatalog, Has.Count.EqualTo(1123 + 9 + 4), "Main and FE-01 must retain their complete union of identities.");
+            Assert.That(catalog, Has.Count.EqualTo(1112 + 9 + 4), "Only the existing reviewed G6 and staging identities are excluded.");
+            Assert.That(domainCount, Is.EqualTo(452 + 3 + 2), "Main plus document and UC-014 business errors must be present.");
+            Assert.That(appCount, Is.EqualTo(648 + 6 + 2), "Main plus document and UC-014 validation identities must be present.");
+            Assert.That(apiCount, Is.EqualTo(12), "Non-staging Api identities are unchanged by FE-01 follow-ups.");
         });
     }
 

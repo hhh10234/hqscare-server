@@ -19,6 +19,10 @@ internal sealed class CreateCampaignInputValidator : AbstractValidator<CreateCam
             .WithErrorCode(InputCoordinationValidationCodes.InputCampaignSupplierArrangementTooLong).WithMessage("SupplierArrangement must not exceed 250 characters.");
         RuleFor(x => x.RegistrationDeadline).NotNull()
             .WithErrorCode(InputCoordinationValidationCodes.InputCampaignRegistrationDeadlineRequired).WithMessage("RegistrationDeadline is required.");
+        RuleFor(x => x.RegistrationStartDate).NotNull()
+            .WithErrorCode(InputCoordinationValidationCodes.RegistrationStartDateRequired).WithMessage("RegistrationStartDate is required.");
+        RuleFor(x => x.RegistrationStartDate).Must((body, start) => !start.HasValue || !body.RegistrationDeadline.HasValue || start <= body.RegistrationDeadline)
+            .WithErrorCode(InputCoordinationValidationCodes.RegistrationStartDateOutOfRange).WithMessage("RegistrationStartDate must not be after RegistrationDeadline.");
         RuleFor(x => x.DeliveryWindowNote).Must(v => v is null || v.Trim().Length <= 500)
             .WithErrorCode(InputCoordinationValidationCodes.InputCampaignDeliveryWindowNoteTooLong).WithMessage("DeliveryWindowNote must not exceed 500 characters.");
         RuleFor(x => x.Notes).Must(v => v is null || v.Trim().Length <= 1000)

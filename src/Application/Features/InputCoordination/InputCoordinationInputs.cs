@@ -3,7 +3,7 @@ using HQSCare.Domain.Enums;
 namespace HQSCare.Application.Features.InputCoordination;
 
 public sealed record CampaignItemInput(Guid InputProductId, Guid UnitId, decimal? EstimatedUnitPrice, decimal? OfferedQuantity = null);
-public sealed record CreateCampaignInput(string? CampaignName, InputCampaignMode Mode, string? SupplierArrangement, DateOnly? RegistrationDeadline, IReadOnlyList<CampaignItemInput>? Items, string? DeliveryWindowNote = null, string? Notes = null);
+public sealed record CreateCampaignInput(string? CampaignName, InputCampaignMode Mode, string? SupplierArrangement, DateOnly? RegistrationDeadline, IReadOnlyList<CampaignItemInput>? Items, string? DeliveryWindowNote = null, string? Notes = null, DateOnly? RegistrationStartDate = null, DateOnly? ExpectedDeliveryDate = null);
 public sealed record CampaignVersionInput(byte[]? ExpectedVersion);
 public sealed record RegisterDemandInput(Guid TargetOrchardId, Guid CampaignItemId, decimal? RequestedQuantity);
 public sealed record UpdateDemandInput(decimal? RequestedQuantity, string? Reason, byte[]? ExpectedVersion);

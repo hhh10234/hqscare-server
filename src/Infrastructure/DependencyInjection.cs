@@ -154,6 +154,10 @@ public static class DependencyInjection
         services.AddHostedService<SecurityOperationReconciliationWorker>();
         services.AddScoped<IInputCoordinationRepository, InputCoordinationRepository>();
         services.AddScoped<IInputCoordinationQueries, InputCoordinationQueries>();
+        services.AddScoped<IInputCoordinationExports, InputCoordinationExportQueries>();
+        services.AddScoped<ICoordinationDocuments, CoordinationDocuments>();
+        services.AddScoped<IExpiredInputCampaigns, ExpiredInputCampaigns>();
+        services.AddHostedService<InputCampaignClosureWorker>();
         services.AddScoped<IInputCoordinationTransactionManager, InputCoordinationTransactionManager>();
         services.AddScoped<IAuditIpRetentionStore, AuditIpRetentionStore>();
         services.AddScoped<AuditIpRetentionCoordinator>();
@@ -430,6 +434,10 @@ public static class DependencyInjection
         services.AddScoped<ISmtpEmailSender, SmtpEmailSender>();
         services.AddScoped<IAccessResetTokenService, RedisAccessResetTokenService>();
         services.AddScoped<IAccessResetMail, AccessResetMail>();
+        services.AddScoped<ICampaignPublicationEmailDelivery, CampaignPublicationEmailDelivery>();
+        services.AddSingleton<CampaignPublicationEmailWorker>();
+        services.AddSingleton<ICampaignPublicationEmails>(sp => sp.GetRequiredService<CampaignPublicationEmailWorker>());
+        services.AddHostedService(sp => sp.GetRequiredService<CampaignPublicationEmailWorker>());
         services.AddHostedService<PasswordResetDeliveryWorker>();
         services.AddScoped<ISeasonalCarePlanAdjustmentCoordinationLock, RedisSeasonalCarePlanAdjustmentCoordinationLock>();
         services.AddScoped<ISeasonalCarePlanAdjustmentCycleExecutor, SeasonalCarePlanAdjustmentCycleExecutor>();

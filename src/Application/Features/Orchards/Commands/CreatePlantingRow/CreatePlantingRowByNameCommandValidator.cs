@@ -22,6 +22,10 @@ internal sealed class CreatePlantingRowByNameCommandValidator : AbstractValidato
             .WithErrorCode(PlantingRowValidationCodes.RowNameTooLong)
             .WithMessage($"Row name must not exceed {PlantingRow.MaxRowNameLength} characters.")
             .When(x => !string.IsNullOrWhiteSpace(x.RowName));
+        RuleFor(x => x.RowName)
+            .Must(name => name is null || !name.Contains('￾'))
+            .WithErrorCode(PlantingRowValidationCodes.RowNameInvalidUnicode)
+            .WithMessage("Row name must not contain U+FFFE.");
         RuleFor(x => x.RowLineGeometry).NotNull()
             .WithErrorCode(PlantingRowValidationCodes.RowLineGeometryRequired)
             .WithMessage("Planting row line geometry is required.");

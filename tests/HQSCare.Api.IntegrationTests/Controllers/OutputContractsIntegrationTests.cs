@@ -4,7 +4,9 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using HQSCare.Api.IntegrationTests.Common;
+#if !NAME_KEY_DROP
 using HQSCare.Application.Common.Models;
+#endif
 using HQSCare.Application.Common.Time;
 using HQSCare.Application.Features.OutputContracts.Commands.CreateOutputContract;
 using HQSCare.Application.Features.OutputContracts.DTOs;
@@ -203,8 +205,12 @@ public class OutputContractsIntegrationTests
         await LoginAsync(Roles.CooperativeRepresentative);
         var command = await CommandAsync();
         var uploadId = Guid.NewGuid();
-        command = command with { CommercialUploadIds = [uploadId], UploadRowVersions = new Dictionary<string, string>
-            { [uploadId.ToString("D")] = Convert.ToBase64String(new byte[8]) } };
+        command = command with
+        {
+            CommercialUploadIds = [uploadId],
+            UploadRowVersions = new Dictionary<string, string>
+            { [uploadId.ToString("D")] = Convert.ToBase64String(new byte[8]) }
+        };
         await AssertProblemAsync(await _client.PostAsJsonAsync("/api/output-contracts", command), HttpStatusCode.NotFound, "Attachment.UploadNotFound");
         using var scope = _factory.Services.CreateScope();
         Assert.That(await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().OutputContracts
@@ -256,8 +262,12 @@ public class OutputContractsIntegrationTests
             var second = Guid.NewGuid(); var secondKey = "fe02-qa/claim-tests/" + Guid.NewGuid().ToString("N");
             await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO StagedUploads (Id,BlobObjectKey,BlobETag,OriginalFileName,ContentType,FileSize,UploadedBy,Purpose,Status,CreatedAt,ExpiresAt) VALUES ({second},{secondKey},'etag','second.pdf','application/pdf',10,{actor},'Commercial','Staged',{created},{expiry})");
             var secondToken = await db.Database.SqlQuery<byte[]>($"SELECT RowVersion AS Value FROM StagedUploads WHERE Id={second}").SingleAsync();
-            command = command with { CommercialUploadIds = [id, second], UploadRowVersions = new Dictionary<string, string>
-                { [id.ToString("D")] = Convert.ToBase64String(token), [second.ToString("D")] = Convert.ToBase64String(secondToken) } };
+            command = command with
+            {
+                CommercialUploadIds = [id, second],
+                UploadRowVersions = new Dictionary<string, string>
+                { [id.ToString("D")] = Convert.ToBase64String(token), [second.ToString("D")] = Convert.ToBase64String(secondToken) }
+            };
         }
         if (variant == "duplicate-code")
         {
@@ -343,12 +353,17 @@ public class OutputContractsIntegrationTests
         var fruit = FruitType.Create($"Contract fruit {suffix}");
         var unit = Unit.Create($"CU-{suffix}", $"Contract unit {suffix}");
         await db.AddRangeAsync(fruit, unit);
+#if !NAME_KEY_DROP
         db.Entry(fruit).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"CF-{suffix}");
+#endif
         await db.SaveChangesAsync();
         var today = TimeProvider.System.GetVietnamToday();
         return new CreateOutputContractCommand
         {
-            ContractCode = $"UC023-{suffix}", BuyerName = "Private Buyer", SigningDate = today, ExpiryDate = today.AddMonths(1),
+            ContractCode = $"UC023-{suffix}",
+            BuyerName = "Private Buyer",
+            SigningDate = today,
+            ExpiryDate = today.AddMonths(1),
             Items = [new CreateOutputContractItem(fruit.Id, null, unit.Id, "Grade A", null, 100m, 1000m, today)]
         };
     }

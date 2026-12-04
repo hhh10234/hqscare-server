@@ -1,14 +1,14 @@
 using System.Globalization;
 using HQSCare.Api.IntegrationTests.Common;
+#if !NAME_KEY_DROP
 using HQSCare.Application.Common.Models;
+#endif
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Infrastructure.Persistence;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
@@ -40,34 +40,6 @@ public class Phase2SpatialPersistenceIntegrationTests
     public void SetUp()
     {
         _factory = new MigrationTestWebApplicationFactory();
-    }
-
-    private static async Task ResetAndMigrateToAsync(ApplicationDbContext db, string? targetMigration = null)
-    {
-        CustomWebApplicationFactory.AssertSafeIntegrationTestDatabase(db.Database.GetConnectionString()!);
-        await db.Database.ExecuteSqlRawAsync(@"
-            DECLARE @sql NVARCHAR(MAX) = N'';
-            SELECT @sql += N'ALTER TABLE ' + QUOTENAME(s.name) + N'.' + QUOTENAME(t.name) +
-                           N' DROP CONSTRAINT ' + QUOTENAME(fk.name) + N';' + CHAR(13)
-            FROM sys.foreign_keys fk
-            JOIN sys.tables t ON fk.parent_object_id = t.object_id
-            JOIN sys.schemas s ON t.schema_id = s.schema_id;
-
-            SELECT @sql += N'DROP TABLE ' + QUOTENAME(s.name) + N'.' + QUOTENAME(t.name) + N';' + CHAR(13)
-            FROM sys.tables t
-            JOIN sys.schemas s ON t.schema_id = s.schema_id;
-
-            EXEC sp_executesql @sql;");
-
-        var migrator = db.GetService<IMigrator>();
-        if (targetMigration != null)
-        {
-            await migrator.MigrateAsync(targetMigration);
-        }
-        else
-        {
-            await migrator.MigrateAsync();
-        }
     }
 
     [TearDown]
@@ -106,32 +78,35 @@ public class Phase2SpatialPersistenceIntegrationTests
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-        var orchardLegacyCode = $"VO-{Guid.NewGuid():N}"[..10].Trim().ToUpperInvariant();
         var orchard = MemberOrchard.Create(
             "Vườn Cam Test",
             "Bắc Ninh",
             1000m);
         orchard.UpdateBoundary(CreatePolygon(106.0, 10.0, 106.5, 10.5));
         await db.MemberOrchards.AddAsync(orchard);
-        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
+#if !NAME_KEY_DROP
+        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = LegacyCatalogCode.Normalize($"VO-{Guid.NewGuid():N}"[..10]);
+#endif
 
         var fruitType = FruitType.Create($"Fruit {Guid.NewGuid():N}");
         await db.FruitTypes.AddAsync(fruitType);
+#if !NAME_KEY_DROP
         db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT-{Guid.NewGuid():N}"[..10]);
+#endif
 
         var variety = Variety.Create(fruitType.Id, "Cam Sành");
         await db.Varieties.AddAsync(variety);
+#if !NAME_KEY_DROP
         db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR-{Guid.NewGuid():N}"[..10]);
+#endif
 
-        var zoneLegacyCode = "ZN-01";
         var zone = Zone.Create(orchard.Id, "Khu Vực 1", CreatePolygon(106.1, 10.1, 106.3, 10.3));
-        await db.Zones.AddAsync(zone);
-        db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
-
-        var rowLegacyCode = "ROW-01";
         var row = PlantingRow.Create(zone.Id, "Hàng 1", CreateLineString(106.12, 10.12, 106.28, 10.28));
-        await db.PlantingRows.AddAsync(row);
-        db.Entry(row).Property<string>("RowCode").CurrentValue = rowLegacyCode;
+        await db.AddRangeAsync(zone, row);
+#if !NAME_KEY_DROP
+        db.Entry(zone).Property<string>("ZoneCode").CurrentValue = "ZN-01";
+        db.Entry(row).Property<string>("RowCode").CurrentValue = "ROW-01";
+#endif
 
         var position = PlantPosition.Create(row.Id, 1, CreatePoint(106.15, 10.15));
         await db.PlantPositions.AddAsync(position);
@@ -143,20 +118,40 @@ public class Phase2SpatialPersistenceIntegrationTests
 
         // Reload
         var loadedZone = await db.Zones.AsNoTracking().Where(z => z.Id == zone.Id)
-            .Select(z => new { ZoneCode = EF.Property<string>(z, "ZoneCode"), z.ZonePolygon }).FirstOrDefaultAsync();
+            .Select(z => new
+            {
+#if NAME_KEY_DROP
+                NameKey = EF.Property<byte[]>(z, "NormalizedNameKey"),
+#else
+                ZoneCode = EF.Property<string>(z, "ZoneCode"),
+#endif
+                z.ZonePolygon
+            }).FirstOrDefaultAsync();
         var loadedRow = await db.PlantingRows.AsNoTracking().Where(r => r.Id == row.Id)
-            .Select(r => new { RowCode = EF.Property<string>(r, "RowCode"), r.RowLineGeometry }).FirstOrDefaultAsync();
+            .Select(r => new
+            {
+#if NAME_KEY_DROP
+                NameKey = EF.Property<byte[]>(r, "NormalizedNameKey"),
+#else
+                RowCode = EF.Property<string>(r, "RowCode"),
+#endif
+                r.RowLineGeometry
+            }).FirstOrDefaultAsync();
         var loadedPosition = await db.PlantPositions.AsNoTracking().FirstOrDefaultAsync(p => p.Id == position.Id);
         var loadedPlant = await db.Plants.AsNoTracking().FirstOrDefaultAsync(p => p.Id == plant.Id);
 
         Assert.Multiple(() =>
         {
             Assert.That(loadedZone, Is.Not.Null);
-            Assert.That(loadedZone!.ZoneCode, Is.EqualTo("ZN-01"));
-            Assert.That(loadedZone.ZonePolygon.SRID, Is.EqualTo(4326));
-
             Assert.That(loadedRow, Is.Not.Null);
+#if NAME_KEY_DROP
+            Assert.That(loadedZone!.NameKey, Is.EqualTo(NormalizedNameKey.Encode("Khu Vực 1")));
+            Assert.That(loadedRow!.NameKey, Is.EqualTo(NormalizedNameKey.Encode("Hàng 1")));
+#else
+            Assert.That(loadedZone!.ZoneCode, Is.EqualTo("ZN-01"));
             Assert.That(loadedRow!.RowCode, Is.EqualTo("ROW-01"));
+#endif
+            Assert.That(loadedZone.ZonePolygon.SRID, Is.EqualTo(4326));
             Assert.That(loadedRow.RowLineGeometry.SRID, Is.EqualTo(4326));
 
             Assert.That(loadedPosition, Is.Not.Null);
@@ -175,28 +170,31 @@ public class Phase2SpatialPersistenceIntegrationTests
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-        var orchardLegacyCode = $"VO-{Guid.NewGuid():N}"[..10].Trim().ToUpperInvariant();
         var orchard = MemberOrchard.Create("Vườn Test", "Địa chỉ");
         await db.MemberOrchards.AddAsync(orchard);
-        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
+#if !NAME_KEY_DROP
+        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = LegacyCatalogCode.Normalize($"VO-{Guid.NewGuid():N}"[..10]);
+#endif
 
         var fruitType = FruitType.Create($"Fruit {Guid.NewGuid():N}");
         await db.FruitTypes.AddAsync(fruitType);
+#if !NAME_KEY_DROP
         db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT-{Guid.NewGuid():N}"[..10]);
+#endif
 
         var variety = Variety.Create(fruitType.Id, "Bưởi Da Xanh");
         await db.Varieties.AddAsync(variety);
+#if !NAME_KEY_DROP
         db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR-{Guid.NewGuid():N}"[..10]);
+#endif
 
-        var zoneLegacyCode = "ZN-02";
         var zone = Zone.Create(orchard.Id, "Khu Vực 2", CreatePolygon(106.1, 10.1, 106.3, 10.3));
-        await db.Zones.AddAsync(zone);
-        db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
-
-        var rowLegacyCode = "ROW-02";
         var row = PlantingRow.Create(zone.Id, "Hàng 2", CreateLineString(106.12, 10.12, 106.28, 10.28));
-        await db.PlantingRows.AddAsync(row);
-        db.Entry(row).Property<string>("RowCode").CurrentValue = rowLegacyCode;
+        await db.AddRangeAsync(zone, row);
+#if !NAME_KEY_DROP
+        db.Entry(zone).Property<string>("ZoneCode").CurrentValue = "ZN-02";
+        db.Entry(row).Property<string>("RowCode").CurrentValue = "ROW-02";
+#endif
 
         var position = PlantPosition.Create(row.Id, 1, CreatePoint(106.15, 10.15));
         await db.PlantPositions.AddAsync(position);
@@ -235,45 +233,54 @@ public class Phase2SpatialPersistenceIntegrationTests
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-        var orchardLegacyCode = $"VO-{Guid.NewGuid():N}"[..10].Trim().ToUpperInvariant();
         var orchard = MemberOrchard.Create("Vườn Composite", "Địa chỉ");
         await db.MemberOrchards.AddAsync(orchard);
-        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
+#if !NAME_KEY_DROP
+        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = LegacyCatalogCode.Normalize($"VO-{Guid.NewGuid():N}"[..10]);
+#endif
 
-        var zoneLegacyCode = "ZN-COMP";
         var zone = Zone.Create(orchard.Id, "Zone Comp", CreatePolygon(106.1, 10.1, 106.3, 10.3));
-        await db.Zones.AddAsync(zone);
-        db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
-
-        var rowLegacyCode = "ROW-COMP";
         var row = PlantingRow.Create(zone.Id, "Row Comp", CreateLineString(106.12, 10.12, 106.28, 10.28));
-        await db.PlantingRows.AddAsync(row);
-        db.Entry(row).Property<string>("RowCode").CurrentValue = rowLegacyCode;
+        await db.AddRangeAsync(zone, row);
+#if !NAME_KEY_DROP
+        db.Entry(zone).Property<string>("ZoneCode").CurrentValue = "ZN-COMP";
+        db.Entry(row).Property<string>("RowCode").CurrentValue = "ROW-COMP";
+#endif
 
         var position = PlantPosition.Create(row.Id, 10, CreatePoint(106.15, 10.15));
         await db.PlantPositions.AddAsync(position);
         await db.SaveChangesAsync();
 
-        // 1. Duplicate ZoneCode in same Orchard -> IX_Zones_MemberOrchardId_ZoneCode
-        var dupZoneLegacyCode = "ZN-COMP";
+#if NAME_KEY_DROP
+        const string zoneConflictIndex = "UX_Zones_MemberOrchardId_NormalizedNameKey";
+        var dupZone = Zone.Create(orchard.Id, "ZONE  COMP", CreatePolygon(106.4, 10.4, 106.6, 10.6));
+        await db.Zones.AddAsync(dupZone);
+#else
+        const string zoneConflictIndex = "IX_Zones_MemberOrchardId_ZoneCode";
         var dupZone = Zone.Create(orchard.Id, "Zone Comp Duplicate", CreatePolygon(106.4, 10.4, 106.6, 10.6));
         await db.Zones.AddAsync(dupZone);
-        db.Entry(dupZone).Property<string>("ZoneCode").CurrentValue = dupZoneLegacyCode;
+        db.Entry(dupZone).Property<string>("ZoneCode").CurrentValue = "ZN-COMP";
+#endif
         var exZone = Assert.ThrowsAsync<DbUpdateException>(async () => await db.SaveChangesAsync());
         var sqlExZone = exZone?.InnerException as SqlException;
         Assert.That(sqlExZone?.Number, Is.EqualTo(2601).Or.EqualTo(2627));
-        Assert.That(sqlExZone?.Message, Does.Contain("IX_Zones_MemberOrchardId_ZoneCode"));
+        Assert.That(sqlExZone?.Message, Does.Contain(zoneConflictIndex));
         db.Entry(dupZone).State = EntityState.Detached;
 
-        // 2. Duplicate RowCode in same Zone -> IX_PlantingRows_ZoneId_RowCode
-        var dupRowLegacyCode = "ROW-COMP";
+#if NAME_KEY_DROP
+        const string rowConflictIndex = "UX_PlantingRows_ZoneId_NormalizedNameKey";
+        var dupRow = PlantingRow.Create(zone.Id, "ROW  COMP", CreateLineString(106.15, 10.15, 106.25, 10.25));
+        await db.PlantingRows.AddAsync(dupRow);
+#else
+        const string rowConflictIndex = "IX_PlantingRows_ZoneId_RowCode";
         var dupRow = PlantingRow.Create(zone.Id, "Row Comp Duplicate", CreateLineString(106.15, 10.15, 106.25, 10.25));
         await db.PlantingRows.AddAsync(dupRow);
-        db.Entry(dupRow).Property<string>("RowCode").CurrentValue = dupRowLegacyCode;
+        db.Entry(dupRow).Property<string>("RowCode").CurrentValue = "ROW-COMP";
+#endif
         var exRow = Assert.ThrowsAsync<DbUpdateException>(async () => await db.SaveChangesAsync());
         var sqlExRow = exRow?.InnerException as SqlException;
         Assert.That(sqlExRow?.Number, Is.EqualTo(2601).Or.EqualTo(2627));
-        Assert.That(sqlExRow?.Message, Does.Contain("IX_PlantingRows_ZoneId_RowCode"));
+        Assert.That(sqlExRow?.Message, Does.Contain(rowConflictIndex));
         db.Entry(dupRow).State = EntityState.Detached;
 
         // 3. Duplicate PositionCode in same Row -> IX_PlantPositions_PlantingRowId_PositionCode
@@ -287,25 +294,129 @@ public class Phase2SpatialPersistenceIntegrationTests
     }
 
     [Test]
+    public async Task ZoneCode_WhenSharedAcrossOrchards_PersistsBothZonesWithTheirOwnScope()
+    {
+        var ct = TestContext.CurrentContext.CancellationToken;
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var firstOrchard = MemberOrchard.Create("First zone code scope orchard", "Test address");
+        var secondOrchard = MemberOrchard.Create("Second zone code scope orchard", "Test address");
+        await db.MemberOrchards.AddRangeAsync([firstOrchard, secondOrchard], ct);
+#if NAME_KEY_DROP
+        const string secondZoneName = "FIRST  ZONE";
+#else
+        const string secondZoneName = "Second zone";
+        db.Entry(firstOrchard).Property<string>("OrchardCode").CurrentValue = $"VO-{Guid.NewGuid():N}"[..10].ToUpperInvariant();
+        db.Entry(secondOrchard).Property<string>("OrchardCode").CurrentValue = $"VO-{Guid.NewGuid():N}"[..10].ToUpperInvariant();
+#endif
+        var firstZone = Zone.Create(firstOrchard.Id, "First zone", CreatePolygon(106.1, 10.1, 106.3, 10.3));
+        var secondZone = Zone.Create(secondOrchard.Id, secondZoneName, CreatePolygon(106.4, 10.4, 106.6, 10.6));
+        await db.Zones.AddRangeAsync([firstZone, secondZone], ct);
+#if !NAME_KEY_DROP
+        const string sharedZoneCode = "ZN-SCOPE-SHARED";
+        db.Entry(firstZone).Property<string>("ZoneCode").CurrentValue = sharedZoneCode;
+        db.Entry(secondZone).Property<string>("ZoneCode").CurrentValue = sharedZoneCode;
+#endif
+        await db.SaveChangesAsync(ct);
+
+        var persisted = await db.Zones.AsNoTracking()
+            .Where(zone => zone.Id == firstZone.Id || zone.Id == secondZone.Id)
+            .Select(zone => new
+            {
+                zone.Id,
+                zone.MemberOrchardId,
+#if NAME_KEY_DROP
+                Key = EF.Property<byte[]>(zone, "NormalizedNameKey")
+#else
+                Code = EF.Property<string>(zone, "ZoneCode")
+#endif
+            })
+            .ToListAsync(ct);
+        (Guid, Guid)[] expectedParents = [(firstZone.Id, firstOrchard.Id), (secondZone.Id, secondOrchard.Id)];
+        Assert.Multiple(() =>
+        {
+            Assert.That(persisted.Select(zone => (zone.Id, zone.MemberOrchardId)), Is.EquivalentTo(expectedParents));
+#if NAME_KEY_DROP
+            Assert.That(persisted.Select(zone => zone.Key), Is.All.EqualTo(NormalizedNameKey.Encode("First zone")));
+#else
+            Assert.That(persisted.Select(zone => zone.Code), Is.All.EqualTo(sharedZoneCode));
+#endif
+        });
+    }
+
+    [Test]
+    public async Task RowCode_WhenSharedAcrossZones_PersistsBothRowsWithTheirOwnScope()
+    {
+        var ct = TestContext.CurrentContext.CancellationToken;
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var orchard = MemberOrchard.Create("Row code scope orchard", "Test address");
+        await db.MemberOrchards.AddAsync(orchard, ct);
+        var firstZone = Zone.Create(orchard.Id, "First zone", CreatePolygon(106.1, 10.1, 106.3, 10.3));
+        var secondZone = Zone.Create(orchard.Id, "Second zone", CreatePolygon(106.4, 10.4, 106.6, 10.6));
+        await db.Zones.AddRangeAsync([firstZone, secondZone], ct);
+#if NAME_KEY_DROP
+        const string secondRowName = "FIRST  ROW";
+#else
+        const string secondRowName = "Second row";
+        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = $"VO-{Guid.NewGuid():N}"[..10].ToUpperInvariant();
+        db.Entry(firstZone).Property<string>("ZoneCode").CurrentValue = "ZN-SCOPE-01";
+        db.Entry(secondZone).Property<string>("ZoneCode").CurrentValue = "ZN-SCOPE-02";
+#endif
+        var firstRow = PlantingRow.Create(firstZone.Id, "First row", CreateLineString(106.12, 10.12, 106.28, 10.28));
+        var secondRow = PlantingRow.Create(secondZone.Id, secondRowName, CreateLineString(106.42, 10.42, 106.58, 10.58));
+        await db.PlantingRows.AddRangeAsync([firstRow, secondRow], ct);
+#if !NAME_KEY_DROP
+        const string sharedRowCode = "ROW-SCOPE-SHARED";
+        db.Entry(firstRow).Property<string>("RowCode").CurrentValue = sharedRowCode;
+        db.Entry(secondRow).Property<string>("RowCode").CurrentValue = sharedRowCode;
+#endif
+        await db.SaveChangesAsync(ct);
+
+        var persisted = await db.PlantingRows.AsNoTracking()
+            .Where(row => row.Id == firstRow.Id || row.Id == secondRow.Id)
+            .Select(row => new
+            {
+                row.Id,
+                row.ZoneId,
+#if NAME_KEY_DROP
+                Key = EF.Property<byte[]>(row, "NormalizedNameKey")
+#else
+                Code = EF.Property<string>(row, "RowCode")
+#endif
+            })
+            .ToListAsync(ct);
+        (Guid, Guid)[] expectedParents = [(firstRow.Id, firstZone.Id), (secondRow.Id, secondZone.Id)];
+        Assert.Multiple(() =>
+        {
+            Assert.That(persisted.Select(row => (row.Id, row.ZoneId)), Is.EquivalentTo(expectedParents));
+#if NAME_KEY_DROP
+            Assert.That(persisted.Select(row => row.Key), Is.All.EqualTo(NormalizedNameKey.Encode("First row")));
+#else
+            Assert.That(persisted.Select(row => row.Code), Is.All.EqualTo(sharedRowCode));
+#endif
+        });
+    }
+
+    [Test]
     public async Task CascadeDelete_Zone_ShouldCascadeToPlantingRowsAndPositions()
     {
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-        var orchardLegacyCode = $"VO-{Guid.NewGuid():N}"[..10].Trim().ToUpperInvariant();
         var orchard = MemberOrchard.Create("Vườn Test Cascade", "Địa chỉ");
         await db.MemberOrchards.AddAsync(orchard);
-        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
+#if !NAME_KEY_DROP
+        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = LegacyCatalogCode.Normalize($"VO-{Guid.NewGuid():N}"[..10]);
+#endif
 
-        var zoneLegacyCode = "ZN-03";
         var zone = Zone.Create(orchard.Id, "Khu Vực 3", CreatePolygon(106.1, 10.1, 106.3, 10.3));
-        await db.Zones.AddAsync(zone);
-        db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
-
-        var rowLegacyCode = "ROW-03";
         var row = PlantingRow.Create(zone.Id, "Hàng 3", CreateLineString(106.12, 10.12, 106.28, 10.28));
-        await db.PlantingRows.AddAsync(row);
-        db.Entry(row).Property<string>("RowCode").CurrentValue = rowLegacyCode;
+        await db.AddRangeAsync(zone, row);
+#if !NAME_KEY_DROP
+        db.Entry(zone).Property<string>("ZoneCode").CurrentValue = "ZN-03";
+        db.Entry(row).Property<string>("RowCode").CurrentValue = "ROW-03";
+#endif
 
         var position = PlantPosition.Create(row.Id, 1, CreatePoint(106.15, 10.15));
         await db.PlantPositions.AddAsync(position);
@@ -336,28 +447,31 @@ public class Phase2SpatialPersistenceIntegrationTests
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-        var orchardLegacyCode = $"VO-{Guid.NewGuid():N}"[..10].Trim().ToUpperInvariant();
         var orchard = MemberOrchard.Create("Vườn Test Restrict", "Địa chỉ");
         await db.MemberOrchards.AddAsync(orchard);
-        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
+#if !NAME_KEY_DROP
+        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = LegacyCatalogCode.Normalize($"VO-{Guid.NewGuid():N}"[..10]);
+#endif
 
         var fruitType = FruitType.Create($"Fruit {Guid.NewGuid():N}");
         await db.FruitTypes.AddAsync(fruitType);
+#if !NAME_KEY_DROP
         db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT-{Guid.NewGuid():N}"[..10]);
+#endif
 
         var variety = Variety.Create(fruitType.Id, "Cam Xã Đoài");
         await db.Varieties.AddAsync(variety);
+#if !NAME_KEY_DROP
         db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR-{Guid.NewGuid():N}"[..10]);
+#endif
 
-        var zoneLegacyCode = "ZN-04";
         var zone = Zone.Create(orchard.Id, "Khu Vực 4", CreatePolygon(106.1, 10.1, 106.3, 10.3));
-        await db.Zones.AddAsync(zone);
-        db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
-
-        var rowLegacyCode = "ROW-04";
         var row = PlantingRow.Create(zone.Id, "Hàng 4", CreateLineString(106.12, 10.12, 106.28, 10.28));
-        await db.PlantingRows.AddAsync(row);
-        db.Entry(row).Property<string>("RowCode").CurrentValue = rowLegacyCode;
+        await db.AddRangeAsync(zone, row);
+#if !NAME_KEY_DROP
+        db.Entry(zone).Property<string>("ZoneCode").CurrentValue = "ZN-04";
+        db.Entry(row).Property<string>("RowCode").CurrentValue = "ROW-04";
+#endif
 
         var position = PlantPosition.Create(row.Id, 1, CreatePoint(106.15, 10.15));
         await db.PlantPositions.AddAsync(position);
@@ -408,28 +522,31 @@ public class Phase2SpatialPersistenceIntegrationTests
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-        var orchardLegacyCode = $"VO-{Guid.NewGuid():N}"[..10].Trim().ToUpperInvariant();
         var orchard = MemberOrchard.Create("Vườn NoAction", "Địa chỉ");
         await db.MemberOrchards.AddAsync(orchard);
-        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
+#if !NAME_KEY_DROP
+        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = LegacyCatalogCode.Normalize($"VO-{Guid.NewGuid():N}"[..10]);
+#endif
 
         var fruitType = FruitType.Create($"Fruit {Guid.NewGuid():N}");
         await db.FruitTypes.AddAsync(fruitType);
+#if !NAME_KEY_DROP
         db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT-{Guid.NewGuid():N}"[..10]);
+#endif
 
         var variety = Variety.Create(fruitType.Id, "Bưởi Phúc Trạch");
         await db.Varieties.AddAsync(variety);
+#if !NAME_KEY_DROP
         db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR-{Guid.NewGuid():N}"[..10]);
+#endif
 
-        var zoneLegacyCode = "ZN-NOACT";
         var zone = Zone.Create(orchard.Id, "Khu NoAction", CreatePolygon(106.1, 10.1, 106.3, 10.3));
-        await db.Zones.AddAsync(zone);
-        db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
-
-        var rowLegacyCode = "ROW-NOACT";
         var row = PlantingRow.Create(zone.Id, "Hàng NoAction", CreateLineString(106.12, 10.12, 106.28, 10.28));
-        await db.PlantingRows.AddAsync(row);
-        db.Entry(row).Property<string>("RowCode").CurrentValue = rowLegacyCode;
+        await db.AddRangeAsync(zone, row);
+#if !NAME_KEY_DROP
+        db.Entry(zone).Property<string>("ZoneCode").CurrentValue = "ZN-NOACT";
+        db.Entry(row).Property<string>("RowCode").CurrentValue = "ROW-NOACT";
+#endif
 
         var position = PlantPosition.Create(row.Id, 1, CreatePoint(106.15, 10.15));
         await db.PlantPositions.AddAsync(position);
@@ -633,7 +750,8 @@ public class Phase2SpatialPersistenceIntegrationTests
         var pendingMigrations = await db.Database.GetPendingMigrationsAsync();
         Assert.That(pendingMigrations, Is.Empty, "Database should have no pending migrations.");
 
-        var hasModelChanges = db.Database.HasPendingModelChanges();
+        await using var expand = new ApplicationDbContext(HistoricalMigrationDatabase.CreateOptions());
+        var hasModelChanges = expand.Database.HasPendingModelChanges();
         Assert.That(hasModelChanges, Is.False, "Current model must match snapshot with no pending changes.");
     }
 
@@ -642,10 +760,8 @@ public class Phase2SpatialPersistenceIntegrationTests
     {
         var uniqueSuffix = Guid.NewGuid().ToString("N")[..8];
 
-        using var scope = _factory.Services.CreateScope();
-        var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var connStr = context.Database.GetConnectionString()!;
-        CustomWebApplicationFactory.AssertSafeIntegrationTestDatabase(connStr);
+        await using var context = new ApplicationDbContext(HistoricalMigrationDatabase.CreateOptions());
+        var ct = TestContext.CurrentContext.CancellationToken;
 
         var baselineUserId = Guid.NewGuid();
         var baselineEmail = $"baseline_{uniqueSuffix}@hqscare.com";
@@ -664,11 +780,9 @@ public class Phase2SpatialPersistenceIntegrationTests
         PlantPosition? position = null;
         Plant? plant = null;
 
+        await using var lease = await HistoricalMigrationDatabase.ResetAndMigrateAsync(context, "20261021150000_Phase1B_Auth_Evolution_Username_And_Roles");
         try
         {
-            // 1. Establish clean baseline schema and migrate UP to Phase 1B (Auth Evolution) baseline migration
-            await ResetAndMigrateToAsync(context, "20261021150000_Phase1B_Auth_Evolution_Username_And_Roles");
-
             // 2. Seed baseline data in exact Phase 1B schema (Users with Username & Role, RefreshTokens, FruitTypes, Varieties, MemberOrchards)
             await context.Database.ExecuteSqlRawAsync(
                 @"INSERT INTO Users (Id, Email, PasswordHash, FullName, Role, IsActive, IsDeleted, CreatedAt, RowVersion, Username)
@@ -696,7 +810,9 @@ public class Phase2SpatialPersistenceIntegrationTests
                 orchardId, orchardCode, "Vườn Test Baseline", "123 Đường Tỉnh 884, Châu Thành, Bến Tre", 5000.0000m, baselineUserId, "Active");
 
             // 3. Upgrade to latest migration (Batch 2 AddSpatialHierarchyAndPlants)
-            await context.Database.MigrateAsync();
+            await lease.VerifyAsync(ct);
+            await context.Database.MigrateAsync(ct);
+            await lease.VerifyAsync(ct);
 
             // 4. Verify baseline data preserved intact via untracked queries
             context.ChangeTracker.Clear();
@@ -790,7 +906,7 @@ public class Phase2SpatialPersistenceIntegrationTests
             finally
             {
                 // Restore full schema to latest migration without silent catch
-                await ResetAndMigrateToAsync(context);
+                await lease.ResetAndMigrateAsync();
             }
         }
     }

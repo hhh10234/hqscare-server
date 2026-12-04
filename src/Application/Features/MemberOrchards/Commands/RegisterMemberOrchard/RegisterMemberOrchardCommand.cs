@@ -5,7 +5,6 @@ using HQSCare.Domain.Common;
 namespace HQSCare.Application.Features.MemberOrchards.Commands.RegisterMemberOrchard;
 
 public sealed record RegisterMemberOrchardCommand(
-    string? OrchardCode,
     string OrchardName,
     string Address,
     decimal? ApproximateArea,

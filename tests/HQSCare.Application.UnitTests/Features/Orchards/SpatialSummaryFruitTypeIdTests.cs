@@ -7,20 +7,18 @@ namespace HQSCare.Application.UnitTests.Features.Orchards;
 [TestFixture]
 public sealed class SpatialSummaryFruitTypeIdTests
 {
-    [TestCase(null)]
-    [TestCase("MANGO")]
-    public void UnboundedSummary_WithFruitTypeId_PreservesPlantFiltersOnly(string? legacyCode)
+    [Test]
+    public void UnboundedSummary_WithFruitTypeId_PreservesPlantFiltersOnly()
     {
         var fruitTypeId = Guid.NewGuid();
         var summary = OrchardSpatialSummaryCalculator.BuildUnboundedSummary(
-            Guid.NewGuid(), "Orchard", null, null, legacyCode, fruitTypeId);
+            Guid.NewGuid(), "Orchard", null, null, fruitTypeId);
         var metrics = summary.FilteredPlantMetrics.MatchingPlantsLifecycleBreakdown;
 
         Assert.Multiple(() =>
         {
             Assert.That(summary.FilterApplied.FruitTypeId, Is.EqualTo(fruitTypeId));
             Assert.That(metrics.DeadPlantsLocateCriteria.FruitTypeId, Is.EqualTo(fruitTypeId));
-            Assert.That(metrics.DeadPlantsLocateCriteria.FruitType, Is.EqualTo(legacyCode));
             Assert.That(metrics.RemovedPlantsLocateCriteria.FruitTypeId, Is.EqualTo(fruitTypeId));
             Assert.That(metrics.EndedPlantsLocateCriteria.FruitTypeId, Is.EqualTo(fruitTypeId));
             Assert.That(summary.PhysicalMetrics.EmptyPositionsLocateCriteria.FruitTypeId, Is.Null);
@@ -29,12 +27,18 @@ public sealed class SpatialSummaryFruitTypeIdTests
     }
 
     [Test]
-    public void UnboundedSummary_WithLegacyCodeOnly_OmitsFruitTypeIdFromJson()
+    public void UnboundedSummary_WithoutPlantFilters_UsesNullableGuidAndOmitsLegacyKey()
     {
         var summary = OrchardSpatialSummaryCalculator.BuildUnboundedSummary(
-            Guid.NewGuid(), "Orchard", null, null, "MANGO");
+            Guid.NewGuid(), "Orchard", null, null);
         var json = JsonSerializer.Serialize(summary, JsonSerializerOptions.Web);
 
-        Assert.That(json, Does.Not.Contain("\"fruitTypeId\""));
+        using var document = JsonDocument.Parse(json);
+        var filters = document.RootElement.GetProperty("filterApplied");
+        Assert.Multiple(() =>
+        {
+            Assert.That(filters.GetProperty("fruitTypeId").ValueKind, Is.EqualTo(JsonValueKind.Null));
+            Assert.That(json, Does.Not.Contain("\"fruitType\""));
+        });
     }
 }

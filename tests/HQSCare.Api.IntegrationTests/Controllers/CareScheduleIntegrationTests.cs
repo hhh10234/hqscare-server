@@ -795,9 +795,9 @@ public sealed class CareScheduleIntegrationTests
                 new DateOnly(2026, 11, 24), cropSeason: seasonZ2, cropSeasonStage: activeZ2, targetPlantId: plantZ2.Id, targetPlant: plantZ2).Value;
 
             db.Zones.Add(zoneZ2);
-            db.Entry(zoneZ2).Property<string>("ZoneCode").CurrentValue = zoneZ2LegacyCode;
+            db.Entry(zoneZ2).SetLegacyCatalogCode("ZoneCode", zoneZ2LegacyCode);
             db.PlantingRows.Add(rowZ2);
-            db.Entry(rowZ2).Property<string>("RowCode").CurrentValue = rowZ2LegacyCode;
+            db.Entry(rowZ2).SetLegacyCatalogCode("RowCode", rowZ2LegacyCode);
             db.PlantPositions.Add(posZ2);
             db.Plants.Add(plantZ2);
             db.VarietyLifecycles.Add(lifecycle);
@@ -1675,13 +1675,23 @@ public sealed class CareScheduleIntegrationTests
     private static async Task SetDatabaseSnapshotIsolationAsync(string connectionString, bool enabled)
     {
         SqlConnection.ClearAllPools();
+        var ct = TestContext.CurrentContext.CancellationToken;
+#if NAME_KEY_DROP || NAME_KEY_ENFORCE
+        connectionString = new SqlConnectionStringBuilder(connectionString) { Pooling = false, ConnectRetryCount = 0 }.ConnectionString;
+#endif
         await using var conn = new SqlConnection(connectionString);
-        await conn.OpenAsync();
+        await conn.OpenAsync(ct);
+#if NAME_KEY_DROP || NAME_KEY_ENFORCE
+        await IntegrationTestSetup.VerifyDropDdlTargetAsync(conn, ct);
+#endif
         await using var cmd = conn.CreateCommand();
         cmd.CommandText = enabled
-            ? "ALTER DATABASE [HQSCareDb_IntegrationTests] SET ALLOW_SNAPSHOT_ISOLATION ON;"
-            : "ALTER DATABASE [HQSCareDb_IntegrationTests] SET ALLOW_SNAPSHOT_ISOLATION OFF;";
-        await cmd.ExecuteNonQueryAsync();
+            ? "ALTER DATABASE CURRENT SET ALLOW_SNAPSHOT_ISOLATION ON;"
+            : "ALTER DATABASE CURRENT SET ALLOW_SNAPSHOT_ISOLATION OFF;";
+        await cmd.ExecuteNonQueryAsync(ct);
+#if NAME_KEY_DROP || NAME_KEY_ENFORCE
+        await IntegrationTestSetup.VerifyDropDdlTargetAsync(conn, ct);
+#endif
         SqlConnection.ClearAllPools();
     }
 
@@ -1804,9 +1814,9 @@ public sealed class CareScheduleIntegrationTests
         var actC1 = sStageC1.AddCareAction("Basal Dressing", CareActionRecurrence.OneTime, null, "Bud break").Value;
 
         db.Zones.Add(zoneZ2);
-        db.Entry(zoneZ2).Property<string>("ZoneCode").CurrentValue = zoneZ2LegacyCode;
+        db.Entry(zoneZ2).SetLegacyCatalogCode("ZoneCode", zoneZ2LegacyCode);
         db.PlantingRows.Add(rowZ2);
-        db.Entry(rowZ2).Property<string>("RowCode").CurrentValue = rowZ2LegacyCode;
+        db.Entry(rowZ2).SetLegacyCatalogCode("RowCode", rowZ2LegacyCode);
         db.PlantPositions.Add(posZ2);
         db.Plants.Add(plantZ2);
         db.VarietyLifecycles.Add(lifecycle);

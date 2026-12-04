@@ -33,7 +33,6 @@ public interface IOrchardQueries
         Guid ownerId,
         Guid? zoneId,
         Guid? varietyId,
-        string? fruitType,
         bool includeRowBreakdown,
         Guid? fruitTypeId,
         CancellationToken ct = default);

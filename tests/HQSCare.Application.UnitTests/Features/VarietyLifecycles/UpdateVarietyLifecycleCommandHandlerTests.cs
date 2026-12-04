@@ -45,7 +45,6 @@ public sealed class UpdateVarietyLifecycleCommandHandlerTests
             _varietyId,
             Guid.NewGuid(),
             "Fruit",
-            "VAR-01",
             "Mango Variety",
             "Description",
             HQSCare.Domain.Enums.MasterDataStatus.Active,

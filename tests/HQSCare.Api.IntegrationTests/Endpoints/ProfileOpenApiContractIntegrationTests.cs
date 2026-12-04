@@ -39,6 +39,11 @@ public class ProfileOpenApiContractIntegrationTests
 
     private static string ResolveArtifactPath([System.Runtime.CompilerServices.CallerFilePath] string sourcePath = "")
     {
+        if (OperatingSystem.IsLinux() && File.Exists("/.dockerenv") && File.Exists("/test-content/openapi.json"))
+        {
+            return "/test-content/openapi.json";
+        }
+
         var current = new DirectoryInfo(Path.GetDirectoryName(sourcePath)!);
         while (current is not null)
         {

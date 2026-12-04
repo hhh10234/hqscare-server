@@ -11,7 +11,7 @@ public sealed record CampaignDetailDto(Guid Id, string CampaignName, InputCampai
 public sealed record CampaignItemDto(Guid Id, Guid InputProductId, string ProductName, Guid UnitId,
     string UnitCode, string UnitName, decimal EstimatedUnitPrice, decimal? OfferedQuantity,
     decimal? PurchasedQuantity, decimal? UnitPrice, string? SupplierReference, DateOnly? ExpectedDeliveryDate);
-public sealed record InputDemandDto(Guid Id, Guid CampaignItemId, Guid TargetOrchardId, string OrchardCode,
+public sealed record InputDemandDto(Guid Id, Guid CampaignItemId, Guid TargetOrchardId,
     string OrchardName, decimal RequestedQuantity, decimal? AllocatedQuantity, DateOnly RegistrationDate, byte[] Version);
 public sealed record CampaignItemBalanceDto(Guid Id, string ProductName, Guid UnitId, string UnitName,
     decimal RequestedTotal, decimal AllocatedTotal, decimal? PurchasedQuantity, decimal SupplierReceivedTotal,
@@ -20,7 +20,7 @@ public sealed record SupplierDeliveryDto(Guid Id, Guid CampaignId, string Delive
     DateOnly DeliveryDate, string? Note, int LineCount);
 public sealed record SupplierDeliveryLineDto(Guid Id, Guid CampaignItemId, string ProductName,
     Guid UnitId, string UnitName, decimal ReceivedQuantity, string? Note);
-public sealed record InputHandoverDto(Guid Id, Guid CampaignId, Guid TargetOrchardId, string OrchardCode,
+public sealed record InputHandoverDto(Guid Id, Guid CampaignId, Guid TargetOrchardId,
     string OrchardName, string HandoverCode, DateOnly HandoverDate, string? Notes,
     HandoverStatus Status, Guid? ConfirmedBy, DateTimeOffset? ConfirmedAt, byte[] Version, int LineCount);
 public sealed record InputHandoverLineDto(Guid Id, Guid CampaignItemId, string ProductName, Guid UnitId,

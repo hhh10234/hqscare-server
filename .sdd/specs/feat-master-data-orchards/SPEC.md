@@ -61,12 +61,14 @@ Cung cấp nền tảng quản lý danh mục nông nghiệp chuẩn hóa cấp 
 
 ### 3.1. API danh mục theo tên — FruitType/Variety, Issue #48 (thiết kế APPROVED)
 
-- Đại diện HTX tạo theo tên qua `POST /api/fruit-types/by-name` và `POST /api/varieties/by-name`. Không yêu cầu mã; tạo giống phải gửi `fruitTypeId` hợp lệ. Thành công trả 201, ID và Location. Khi sửa tên, xác định bản ghi bằng ID và kiểm `rowVersion`; không cần mã, không đổi ID, liên kết hay mã kỹ thuật cũ. Giữ validation tên/mô tả, quyền (§2), concurrency và audit cùng giao dịch. Các POST/PUT cũ và hợp đồng phản hồi hiện có vẫn tương thích.
-- `GET /api/fruit-types/name-options` và `GET /api/varieties/name-options` phục vụ HTX và chủ vườn: tìm theo tên, phân trang và sắp theo tên rồi ID; khi chọn giống theo `fruitTypeId` chỉ trả giống thuộc đúng loại. Trả ID/tên và thông tin cần cho chọn/sửa (gồm rowVersion cho sửa), không trả mã trên các danh sách mới. Mã khớp nhưng tên không khớp không được tính là kết quả. Luồng spatial/map nhận ID theo SPEC `feat-orchard-spatial`, không dùng tên làm khóa.
-- Tên sau chuẩn hóa NFC, chữ thường invariant, trim và gộp khoảng trắng, giữ dấu: không trùng toàn danh mục loại quả hoặc trong cùng loại đối với giống. Không tái dùng tên inactive/đã xóa mềm; khi đổi tên loại trừ chính ID. Hai loại khác nhau có thể có giống cùng tên. Lỗi validation 400, trùng tên 409; không lưu bản ghi hay audit khi thất bại. Cột/index mã cũ chỉ là tương thích nội bộ, không chứng minh uniqueness tên; bảo đảm cạnh tranh ở DB còn cần gate schema/dữ liệu riêng trước nghiệm thu cuối.
+- Đại diện HTX tạo theo tên qua `POST /api/fruit-types/by-name` và `POST /api/varieties/by-name`. Không yêu cầu mã; tạo giống phải gửi `fruitTypeId` hợp lệ. Thành công trả 201, ID và Location. Khi sửa tên, xác định bản ghi bằng ID và kiểm `rowVersion`; không cần mã, giữ ID và liên kết; trên schema Drop không đọc/ghi mã kỹ thuật. Giữ validation tên/mô tả, quyền (§2), concurrency và audit cùng giao dịch. Cả POST gốc và by-name, PUT và DTO đọc đều không nhận/trả mã nghiệp vụ; áp dụng trực tiếp, không tạo /v2. Trường JSON thừa không được bind hoặc chi phối giá trị lưu.
+- `GET /api/fruit-types/name-options` và `GET /api/varieties/name-options` phục vụ HTX và chủ vườn: tìm theo tên, phân trang và sắp theo tên rồi ID; khi chọn giống theo `fruitTypeId` chỉ trả giống thuộc đúng loại. Trả ID/tên và thông tin cần cho chọn/sửa (gồm rowVersion cho sửa), không trả mã trên cả danh sách gốc, chi tiết và name-options. Mã khớp nhưng tên không khớp không được tính là kết quả. Luồng spatial/map nhận ID theo SPEC `feat-orchard-spatial`, không dùng tên làm khóa.
+- Tên sau chuẩn hóa NFC, chữ thường invariant, trim và gộp khoảng trắng, giữ dấu: không trùng toàn danh mục loại quả hoặc trong cùng loại đối với giống. Không tái dùng tên inactive/đã xóa mềm; khi đổi tên loại trừ chính ID. Hai loại khác nhau có thể có giống cùng tên. Lỗi validation 400, trùng tên 409; không lưu bản ghi hay audit khi thất bại. Trước Drop, cột/index mã chỉ phục vụ tương thích nội bộ. Sau Drop không còn năm cột mã hay allocator; `NormalizedNameKey` V1 và index tương ứng vẫn chống trùng; ở schema đích Issue #48, DB SHALL bảo vệ khóa tên chuẩn hóa khi tạo/đổi tên đồng thời: vườn toàn HTX, khu theo vườn, luống theo khu, loại quả toàn danh mục và giống theo loại quả. Cùng khóa và cùng phạm vi chỉ một giao dịch được commit; bên thua trả 409 đúng đối tượng, không ghi bản ghi hay audit thừa. Giữ phân biệt dấu, ranh giới từ và tên hiển thị. Tên của hàng inactive/soft-deleted còn lưu vẫn được giữ; đổi tên loại trừ chính ID. Không dùng mã khác hay owner khác để vượt quy tắc trong cùng phạm vi. Kiểm trên SQL Server cách ly; không coi precheck ứng dụng là bằng chứng uniqueness tại DB.
+
+- Khi tạo hoặc đổi một trong năm tên trên qua route cũ hoặc mới, nếu chuỗi đã qua model binding nhưng chứa U+FFFE, API SHALL trả 400 ProblemDetails theo trường tên với mã `<Aggregate>.<NameField>.InvalidUnicode`, thay vì 409 hoặc lỗi persistence. Quy tắc nằm ở bước validation tên hiện có; không đổi thứ tự xác thực, phân quyền, kiểm ownership/parent hay rowVersion của route, không tra DB để phân loại ký tự. JSON/escape bị binder từ chối vẫn dùng lỗi binding hiện hành. Không cấm mọi noncharacter hoặc ký tự U+FFFD hợp lệ; không tự thay ký tự trong tên. Không ghi dữ liệu nghiệp vụ hoặc audit khi từ chối.
 
 ### Theo sự kiện (Event-driven)
-- WHEN Đại diện HTX đăng ký Vườn mới (UC-010), THE hệ thống SHALL kiểm tra Mã vườn (`OrchardCode`) không trùng lặp toàn hệ thống, gán trạng thái khởi tạo `Active`, chỉ tiếp nhận thông tin hành chính cơ sở và khởi tạo ranh giới không gian `Boundary` mang giá trị `NULL`; không tiếp nhận dữ liệu không gian ranh giới tại bước đăng ký này (GBR-03).
+- WHEN Đại diện HTX đăng ký Vườn mới (UC-010), THE hệ thống SHALL nhận tên và ID chủ đích theo UC-010, không cấp hoặc tra `OrchardCode` trên schema Drop (chỉ baseline còn cấp mã SQL); không nhận hoặc trả mã, gán trạng thái khởi tạo `Active`, chỉ tiếp nhận thông tin hành chính cơ sở và khởi tạo ranh giới không gian `Boundary` mang giá trị `NULL`; không tiếp nhận dữ liệu không gian ranh giới tại bước đăng ký này (GBR-03).
 - WHEN Đại diện HTX cập nhật thông tin vườn (UC-011), THE hệ thống SHALL chỉ cho phép cập nhật thông tin hành chính (Tên, Địa chỉ, Liên hệ), từ chối mọi yêu cầu thay đổi đa giác ranh giới không gian (`BoundaryPolygon`).
 - WHEN Đại diện HTX tạo tài khoản Chủ vườn cho Vườn thành viên (UC-006), THE hệ thống SHALL kiểm tra vườn hiện chưa có chủ (`OwnerId IS NULL`), tạo `User` mới với vai trò `OrchardOwner`, và cập nhật nguyên tử `MemberOrchards.OwnerId = newUser.Id`.
 - WHEN Chủ vườn cập nhật toạ độ ranh giới thửa đất (UC-033), THE hệ thống SHALL kiểm tra đa giác hình học NetTopologySuite `Polygon` có SRID = 4326 (WGS 84), toạ độ `(Longitude, Latitude)` và tính hợp lệ hình học (`polygon.IsValid == true`).
@@ -76,12 +78,12 @@ Cung cấp nền tảng quản lý danh mục nông nghiệp chuẩn hóa cấp 
 - WHILE Sản phẩm vật tư ở trạng thái `Inactive`, THE hệ thống SHALL ngăn chặn việc đưa vật tư này vào các kế hoạch mùa vụ hoặc chiến dịch thu mua mới.
 
 ### Xử lý lỗi & edge case (Unwanted)
-- WHERE Mã vườn gửi lên đã tồn tại, THE hệ thống SHALL trả về HTTP 409 Conflict với mã lỗi `Orchard.CodeAlreadyExists`.
+- WHERE tên vườn trùng khóa V1 trong HTX, trả 409 `MemberOrchard.NameAlreadyExists`; không đưa mã đã lưu vào lỗi.
 - WHERE Vườn thành viên đã có Chủ vườn mà có yêu cầu gán thêm, THE hệ thống SHALL trả về HTTP 409 Conflict với mã lỗi `Orchard.AlreadyHasOwner` (GBR-12).
 - WHERE Đại diện HTX gửi yêu cầu thay đổi ranh giới không gian của Vườn, THE hệ thống SHALL trả về HTTP 403 Forbidden với mã lỗi `Orchard.BoundaryModificationForbidden`.
 - WHERE Đa giác ranh giới không gian rỗng, không khép kín hoặc tự cắt (invalid geometry), THE hệ thống SHALL trả về lỗi với mã `MemberOrchard.InvalidBoundaryGeometry`.
 - WHERE Toạ độ ranh giới không gian sử dụng sai hệ quy chiếu toạ độ (khác SRID 4326), THE hệ thống SHALL trả về lỗi với mã `MemberOrchard.InvalidBoundarySrid`.
-- WHERE Mã giống hoặc tên danh mục bị trùng lặp trong cùng phạm vi, THE hệ thống SHALL trả về HTTP 409 Conflict với mã lỗi tương ứng (`Variety.CodeAlreadyExists`, `Unit.NameAlreadyExists`).
+- WHERE trùng tên giống trong loại quả, trả 409 `Variety.NameAlreadyExists`; trùng tên loại quả trả `FruitType.NameAlreadyExists`. Lỗi tên đơn vị `Unit.NameAlreadyExists` giữ nguyên.
 
 ---
 
@@ -102,14 +104,14 @@ Cung cấp nền tảng quản lý danh mục nông nghiệp chuẩn hóa cấp 
 
 ### 5.1. Bảng `FruitTypes` (Loại quả)
 - `Id` (Guid, PK)
-- `Name` (nvarchar(100), NOT NULL, Unique)
+- `Name` (nvarchar(100), NOT NULL); trên Enforce/Drop, `IX_FruitTypes_Name` không unique. Unique toàn danh mục áp trên `NormalizedNameKey` V1 (varbinary(1683), NOT NULL). Sau Drop không có `FruitTypes.Code` hoặc `IX_FruitTypes_Code`.
 - `Description` (nvarchar(500), NULL)
 - `CreatedAt`, `CreatedBy`, `ModifiedAt`, `ModifiedBy`, `RowVersion`
 
 ### 5.2. Bảng `Varieties` (Giống cây)
 - `Id` (Guid, PK)
 - `FruitTypeId` (Guid, FK -> FruitTypes(Id), NOT NULL, Index)
-- `Code` (varchar(50), NOT NULL, Unique)
+- Sau Drop: không có `Varieties.Code` hoặc `UQ_Varieties_FruitType_Code`; giữ `NormalizedNameKey` V1 NOT NULL và unique trên `(FruitTypeId, NormalizedNameKey)`.
 - `Name` (nvarchar(100), NOT NULL)
 - `Description` (nvarchar(500), NULL)
 - `CreatedAt`, `CreatedBy`, `ModifiedAt`, `ModifiedBy`, `RowVersion`
@@ -135,7 +137,7 @@ Cung cấp nền tảng quản lý danh mục nông nghiệp chuẩn hóa cấp 
 
 ### 5.5. Bảng `MemberOrchards` (Vườn thành viên)
 - `Id` (Guid, PK)
-- `Code` (varchar(50), NOT NULL, Unique Index)
+- Sau Drop: không có `MemberOrchards.OrchardCode` hoặc `IX_MemberOrchards_OrchardCode`; giữ `NormalizedNameKey` V1 NOT NULL và unique toàn HTX.
 - `Name` (nvarchar(200), NOT NULL)
 - `Address` (nvarchar(500), NULL)
 - `Province` (nvarchar(100), NULL)
@@ -204,12 +206,14 @@ Cung cấp nền tảng quản lý danh mục nông nghiệp chuẩn hóa cấp 
 
 ## 7. Tiêu chí nghiệm thu
 
-- [ ] `FruitType`: Đại diện HTX tạo không gửi mã, sửa tên theo ID/rowVersion; giữ ID, audit, ràng buộc tên toàn danh mục và cấu hình nvarchar. Token cũ không ghi đè. Client cũ giữ hành vi hiện tại.
-- [ ] `Variety`: tạo không gửi mã, bắt buộc loại quả hợp lệ; sửa tên giữ ID/FK và tham chiếu hiện hữu. Tên chuẩn hóa trùng trong cùng loại (kể cả tên inactive) bị từ chối; khác loại được dùng cùng tên. Index mã kỹ thuật legacy không thay cho kiểm tên khi ghi đồng thời.
-- [ ] `Lookup và liên kết`: tìm theo tên, phân trang theo tên/ID, không khớp chỉ vì trùng mã; chọn bằng GUID và lọc giống đúng loại. HTX ghi, chủ vườn chỉ đọc, không token bị từ chối. Kiểm cả luồng mới và contract cũ; không suy từ unit test thành đã kiểm HTTP/DB.
+- [ ] `FruitType`: Đại diện HTX tạo không gửi mã, sửa tên theo ID/rowVersion; giữ ID, audit, ràng buộc tên toàn danh mục và cấu hình nvarchar. Token cũ không ghi đè. Trên schema Drop, tạo/đổi tên không chiếu hoặc ghi `FruitTypes.Code`. POST gốc và by-name đều không nhận hay trả `code`.
+- [ ] `Variety`: tạo không gửi mã, bắt buộc loại quả hợp lệ; sửa tên giữ ID/FK và tham chiếu hiện hữu. Tên chuẩn hóa trùng trong cùng loại (kể cả tên inactive) bị từ chối; khác loại được dùng cùng tên. Trên schema Drop, không có `Varieties.Code`; ghi đồng thời vẫn do index V1 phân xử.
+- [ ] `Lookup và liên kết`: tìm theo tên, phân trang theo tên/ID, không khớp chỉ vì trùng mã; chọn bằng GUID và lọc giống đúng loại. HTX ghi, chủ vườn chỉ đọc, không token bị từ chối. Kiểm cả route gốc và name-options theo cùng hợp đồng không mã; không suy từ unit test thành đã kiểm HTTP/DB.
 - [ ] `Unit Invariants`: Tên đơn vị duy nhất, ký hiệu bắt buộc.
 - [ ] `InputProduct Schema & Unfiltered Unique`: Quản lý vật tư với ProductName, Category, PurchasePackage, Brand, Manufacturer, ActiveIngredient, Status (Active/Inactive), RowVersion; ràng buộc `UQ_InputProducts_Name_Manufacturer` unfiltered enforce cấm trùng tên khi Manufacturer null.
-- [ ] `MemberOrchard Unique Code`: Mã vườn sinh theo UC-010 duy nhất; trùng mã trả 409.
+- [ ] `Issue #48 — DB unique name`: kiểm khóa tên §3.1 đúng phạm vi cho cả năm bảng khi tạo/đổi tên đồng thời trên SQL Server; giữ tên inactive/soft-deleted còn lưu, khác cha hợp lệ, không để audit mồ côi. Vườn trùng tên khác chủ/khác mã vẫn trả 409 `MemberOrchard.NameAlreadyExists` ở schema đích. Giữ FK/index owner; ở đích Drop các index mã cũ không còn.
+- [ ] `Issue #48 — tên không mã hóa được`: kiểm HTTP create/rename với U+FFFE dạng literal/escape trên các đường ghi có liên quan; khi tới validation tên, trả 400 đúng trường, không ghi thay đổi/audit. Giữ lỗi binding cho JSON bị từ chối, precedence của route và đối chứng U+FFFD hợp lệ. Không dùng kết quả codec làm bằng chứng HTTP.
+- [ ] `UC-010`: tạo bằng tên và ID chủ đích, đọc/lọc/chọn vườn bằng tên/GUID, không trả mã ở danh sách hoặc chi tiết; trên schema Drop tạo/đọc/đổi tên không cần mã SQL, giữ audit cùng transaction.
 - [ ] `MemberOrchard Owner Single Association`: OwnerId là FK tới Users với Filtered Unique Index; vườn đã có chủ từ chối gán thêm (409).
 - [ ] `MemberOrchard Geometry Persistence & Area`: ApproximateArea lưu kiểu decimal(18,4) NULL đơn vị mét vuông $m^2$; BoundaryPolygon lưu và truy vấn chính xác dưới dạng `geometry` SRID 4326; từ chối khi cập nhật ranh giới sai SRID (`MemberOrchard.InvalidBoundarySrid`) hoặc hình học không hợp lệ (`MemberOrchard.InvalidBoundaryGeometry`); đăng ký vườn không nhận toạ độ ranh giới.
 - [ ] `MemberOrchard Machine Status`: Trạng thái Active/Inactive hoạt động chính xác; không chứa cột `IsDeleted`.
@@ -225,7 +229,8 @@ Cung cấp nền tảng quản lý danh mục nông nghiệp chuẩn hóa cấp 
 
 - KHÔNG triển khai use case `UC-014` (Tạo chiến dịch gom mua vật tư) trong phân hệ này (thuộc Đợt 8 FE-01).
 - KHÔNG quản lý Dụng cụ làm vườn (Tool) trong `InputProducts` (dụng cụ thuộc quản lý kho vườn `InventoryItems` theo UC-068).
-- Giới hạn Domain/Persistence của đợt nền không cấp API chung cho mọi danh mục. Ngoại lệ đã duyệt: InputProducts (§9), và riêng Issue #48: quản lý FruitType/Variety theo tên, chọn theo ID (§3.1 và §7). Không mở rộng quyền ghi của owner, không mở VarietyLifecycle, migration hay xóa dữ liệu.
+- Giới hạn Domain/Persistence của đợt nền không cấp API chung cho mọi danh mục. Ngoại lệ đã duyệt: InputProducts (§9), và riêng Issue #48: quản lý FruitType/Variety theo tên, chọn theo ID (§3.1 và §7). Ngoại lệ schema Issue #48 gồm khóa tên §3.1 và thiết kế gói Drop tường minh theo plan §3.4, ngoài startup. Duyệt SPEC/NUnit không cho phép tạo hoặc chạy gói DDL. Không cấp quyền triển khai migration/backfill lên DB đang dùng, xóa/đổi tên dữ liệu xung đột, đổi quyền ghi của owner hoặc mở VarietyLifecycle.
+- B6 sửa trực tiếp wire của năm loại: áp dụng cả DTO lồng và lỗi trả client, không đổi dữ liệu, mã đơn vị, số vị trí, audit hoặc phiên bản API.
 - KHÔNG sửa đổi thực thể `User` hay `RefreshToken` ở lượt này.
 
 ---

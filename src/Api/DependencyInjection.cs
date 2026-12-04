@@ -99,12 +99,6 @@ public static class DependencyInjection
             {
                 if (document.Components?.Schemas != null)
                 {
-                    if (document.Components.Schemas.TryGetValue("CreateZoneRequest", out var zoneSchema) &&
-                        zoneSchema is Microsoft.OpenApi.OpenApiSchema zoneReqSchema)
-                    {
-                        zoneReqSchema.Required?.Remove("zoneCode");
-                    }
-
                     if (document.Components.Schemas.TryGetValue("UpdateVarietyLifecycleRequest", out var lifecycleSchema) &&
                         lifecycleSchema is Microsoft.OpenApi.OpenApiSchema lifecycleReqSchema)
                     {

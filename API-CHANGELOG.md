@@ -14,6 +14,28 @@
 
 ## [Chưa phát hành]
 
+### 2026-11-30 — Issue #48 (B6): Bỏ năm mã danh mục khỏi hợp đồng hiện tại
+
+- 💥 **BREAKING:** API hiện tại không còn nhận hoặc trả mã nghiệp vụ vườn, khu, luống, loại quả và giống. Điều này áp dụng cả route cũ lẫn các response lồng trong bản đồ, thống kê, cây/lịch sử, nhu cầu/phân bổ/giao nhận, danh sách chăm sóc, chi phí, dashboard và cổng nhân công. Dùng tên để hiển thị/tìm kiếm; dùng GUID làm giá trị chọn, bộ lọc, quan hệ và liên kết. `Location` tiếp tục trỏ đến chi tiết theo GUID. Không có `/v2` hoặc route thay thế nhận mã.
+- POST cấp mã nội bộ; trường JSON cũ gửi thừa không đổi mã đã lưu và không còn lỗi validation theo các field mã đã bỏ. Xung đột tên trả `409` với `*.NameAlreadyExists` theo danh mục/phạm vi áp dụng, không tiết lộ mã đã cấp. Các route `by-name` và `name-options` hiện có vẫn dùng được; giữ `rowVersion` và quyền hiện có.
+- `GET /api/orchardmap/search` và `GET /api/orchards/{orchardId}/spatial-summary` chỉ lọc loại quả bằng `fruitTypeId` (GUID, kết hợp AND). Tham số cũ `fruitType` trả `400` ProblemDetails với `Common.FruitType.Unsupported` trong `validationErrors` trên request hợp lệ đã qua phân quyền và kiểm quyền sở hữu khi áp dụng. GUID hợp lệ nhưng không tồn tại trả nhóm rỗng ở search, hoặc `404 FruitType.NotFound` ở summary. `filterApplied` và `locateCriteria` dùng `fruitTypeId` cho bộ lọc cây; cập nhật cả URL lưu sẵn và luồng summary → locate.
+- `UnpublishedOrchards` dùng tên vườn, không dùng mã ở `subtitle`. Danh sách và kết quả tìm kiếm liên quan dùng thứ tự theo tên và ID thay cho mã; kiểm lại vị trí phân trang sau khi nâng cấp. Không đổi mã đơn vị/lô/chứng từ, `positionCode` hoặc `plantCode` biểu diễn số vị trí. Cột SQL, allocator và lịch sử vẫn giữ nội bộ.
+- Mục này thay các mô tả giữ tương thích mã trên hợp đồng của năm danh mục ở các mục 27–29/11 dưới đây. Chưa phát hành hay đồng bộ FE.
+
+### 2026-11-29 — Issue #48: Xung đột tên chuẩn hóa khi bật ràng buộc Enforce
+
+- ➕ **ADDED:** Schema Enforce trả `409 application/problem+json` với `MemberOrchard.NameAlreadyExists` khi POST `/api/member-orchards-register` hoặc PUT `/api/member-orchards/{id}` trùng tên toàn HTX; `Zone.NameAlreadyExists` khi tạo hoặc đổi tên khu trong cùng vườn; `PlantingRow.NameAlreadyExists` khi tạo luống qua route legacy/by-name hoặc đổi tên luống trong cùng khu.
+- `FruitType.NameAlreadyExists` và `Variety.NameAlreadyExists` giữ nguyên mã. Không thay route, shape lỗi hay mã lỗi legacy; xung đột chỉ về tên không tiết lộ mã tự sinh trên luồng tạo theo tên. Các ràng buộc tên mới chưa bật khi chỉ chạy schema Expand/Bridge.
+
+### 2026-11-29 — Issue #48: Từ chối U+FFFE trong tên tạo/đổi
+
+- 🔧 **CHANGED:** Các route tạo/đổi tên vườn, khu, luống, loại quả và giống (gồm route legacy và theo tên) trả `400 application/problem+json` khi tên chứa U+FFFE sau model binding. Root vẫn là `Common.ValidationFailed`; `validationErrors[]` dùng mã theo trường:
+  - `orchardName`: `MemberOrchard.OrchardName.InvalidUnicode`
+  - `zoneName`: `Zone.ZoneName.InvalidUnicode`
+  - `rowName`: `PlantingRow.RowName.InvalidUnicode`
+  - `name`: `FruitType.Name.InvalidUnicode` hoặc `Variety.Name.InvalidUnicode`.
+- Không đổi route, schema response, quy tắc binding hay quyền. U+FFFD hợp lệ không bị từ chối bởi quy tắc mới.
+
 ### 2026-11-28 — Issue #48: Tạo và chọn loại quả, giống theo tên
 
 - 💥 **BREAKING theo quy ước thêm route; không đổi client cũ:** `POST /api/fruit-types/by-name` và `POST /api/varieties/by-name` dành cho Đại diện HTX, không nhận mã; tạo giống cần `fruitTypeId` hợp lệ. Thành công trả `201`, ID và `Location` trỏ tới chi tiết hiện có.

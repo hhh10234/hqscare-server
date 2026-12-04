@@ -5,12 +5,17 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+#if !NAME_KEY_DROP
 using System.Text.RegularExpressions;
+#endif
 using HQSCare.Api.Controllers;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Common.Validation;
+#if !NAME_KEY_DROP
+using HQSCare.Application.Features.MemberOrchards;
+#endif
 using HQSCare.Application.Features.Orchards;
 using HQSCare.Application.Features.Orchards.DTOs;
 using HQSCare.Domain.Common;
@@ -18,6 +23,9 @@ using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
+#if NAME_KEY_DROP
+using HQSCare.Domain.Repositories;
+#endif
 using HQSCare.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -100,7 +108,6 @@ public class OrchardBoundaryAndZonesIntegrationTests
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
         var suffix = Guid.NewGuid().ToString("N")[..8];
-        var orchardLegacyCode = $"VO_{suffix}".Trim().ToUpperInvariant();
         var orchard = MemberOrchard.Create(
             $"Vườn {suffix}",
             "Bến Tre",
@@ -114,7 +121,9 @@ public class OrchardBoundaryAndZonesIntegrationTests
         }
 
         db.MemberOrchards.Add(orchard);
-        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
+#if !NAME_KEY_DROP
+        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = LegacyCatalogCode.Normalize($"VO_{suffix}");
+#endif
         await db.SaveChangesAsync();
 
         return (client, orchard, ownerId);
@@ -215,7 +224,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
             var zoneLegacyCode = "ZN-01";
             var zone = Zone.Create(orchard.Id, "Khu 1", CreateNtsPolygon(105.72, 10.02, 105.74, 10.04));
             db.Zones.Add(zone);
-            db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
+            db.Entry(zone).SetLegacyCatalogCode("ZoneCode", zoneLegacyCode);
             await db.SaveChangesAsync();
         }
 
@@ -282,7 +291,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
             var zoneLegacyCode = "ZN-EAST";
             var zone = Zone.Create(orchard.Id, "Khu Phía Đông", CreateNtsPolygon(105.76, 10.06, 105.79, 10.09));
             db.Zones.Add(zone);
-            db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
+            db.Entry(zone).SetLegacyCatalogCode("ZoneCode", zoneLegacyCode);
             await db.SaveChangesAsync();
         }
 
@@ -363,7 +372,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
         var (client, orchard, ownerId) = await SetupOwnerAndOrchardAsync(withBoundary: true);
 
         var zonePolygon = CreateGeoJsonPolygon(105.71, 10.01, 105.74, 10.04);
-        var request = new CreateZoneRequest("ZN-A", "Khu Vực A", zonePolygon);
+        var request = new CreateZoneRequest("Khu Vực A", zonePolygon);
 
         // Act
         var response = await client.PostAsJsonAsync($"/api/orchards/{orchard.Id}/zones", request);
@@ -381,7 +390,6 @@ public class OrchardBoundaryAndZonesIntegrationTests
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
             Assert.That(zoneDto, Is.Not.Null);
             Assert.That(zoneDto!.OrchardId, Is.EqualTo(orchard.Id));
-            Assert.That(zoneDto.ZoneCode, Is.EqualTo("ZN-A"));
             Assert.That(zoneDto.ZoneName, Is.EqualTo("Khu Vực A"));
             Assert.That(zoneDto.RowVersion, Is.Not.Null.And.Not.Empty);
             Assert.That(locationHeader, Is.EqualTo($"/api/orchards/{orchard.Id}/zones/{zoneDto.Id}"));
@@ -399,7 +407,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
         var (client, orchard, _) = await SetupOwnerAndOrchardAsync(withBoundary: false);
 
         var zonePolygon = CreateGeoJsonPolygon(105.71, 10.01, 105.74, 10.04);
-        var request = new CreateZoneRequest("ZN-B", "Khu Vực B", zonePolygon);
+        var request = new CreateZoneRequest("Khu Vực B", zonePolygon);
 
         // Act
         var response = await client.PostAsJsonAsync($"/api/orchards/{orchard.Id}/zones", request);
@@ -421,7 +429,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
         var (client, orchard, _) = await SetupOwnerAndOrchardAsync(withBoundary: true);
 
         var outsidePolygon = CreateGeoJsonPolygon(105.85, 10.01, 105.90, 10.04);
-        var request = new CreateZoneRequest("ZN-OUT", "Khu Ngoài Vườn", outsidePolygon);
+        var request = new CreateZoneRequest("Khu Ngoài Vườn", outsidePolygon);
 
         // Act
         var response = await client.PostAsJsonAsync($"/api/orchards/{orchard.Id}/zones", request);
@@ -437,33 +445,38 @@ public class OrchardBoundaryAndZonesIntegrationTests
     }
 
     [Test]
-    public async Task CreateZone_WhenDuplicateZoneCodeInSameOrchard_Returns409ZoneCodeAlreadyExists()
+    public async Task CreateZone_WhenObsoleteCodeMatchesExistingZone_AllocatesItsOwnCode()
     {
-        // Arrange
         var (client, orchard, _) = await SetupOwnerAndOrchardAsync(withBoundary: true);
+        const string existingCode = "ZN-01";
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var zone = Zone.Create(orchard.Id, "Existing zone", CreateNtsPolygon(105.71, 10.01, 105.73, 10.03));
+        db.Zones.Add(zone);
+        db.Entry(zone).SetLegacyCatalogCode("ZoneCode", existingCode);
+        await db.SaveChangesAsync();
 
-        using (var scope = _factory.Services.CreateScope())
+        using var response = await client.PostAsJsonAsync($"/api/orchards/{orchard.Id}/zones", new
         {
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var zoneLegacyCode = "ZN-01";
-            var zone = Zone.Create(orchard.Id, "Khu 1", CreateNtsPolygon(105.71, 10.01, 105.73, 10.03));
-            db.Zones.Add(zone);
-            db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
-            await db.SaveChangesAsync();
-        }
-
-        var request = new CreateZoneRequest("zn-01", "Khu Trùng Mã", CreateGeoJsonPolygon(105.74, 10.01, 105.76, 10.03));
-
-        // Act
-        var response = await client.PostAsJsonAsync($"/api/orchards/{orchard.Id}/zones", request);
-        var problem = await response.Content.ReadFromJsonAsync<JsonDocument>();
-
-        // Assert
+            ZoneCode = existingCode,
+            ZoneName = "New zone",
+            ZonePolygon = CreateGeoJsonPolygon(105.74, 10.01, 105.76, 10.03)
+        });
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var id = body.RootElement.GetProperty("id").GetGuid();
+        var stored = await db.Zones.FindAsync(id);
+        Assert.That(stored, Is.Not.Null);
         Assert.Multiple(() =>
         {
-            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
-            Assert.That(problem, Is.Not.Null);
-            Assert.That(problem!.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo(ZoneErrors.ZoneCodeAlreadyExists.Code));
+            Assert.That(id, Is.Not.EqualTo(zone.Id));
+            Assert.That(body.RootElement.GetProperty("zoneName").GetString(), Is.EqualTo("New zone"));
+            Assert.That(body.RootElement.TryGetProperty("zoneCode", out _), Is.False);
+#if NAME_KEY_DROP
+            db.Entry(stored!).AssertV1NameKey("New zone");
+#else
+            Assert.That(db.Entry(stored!).Property<string>("ZoneCode").CurrentValue, Does.Match("^ZN-[0-9A-F]{32}$"));
+#endif
         });
     }
 
@@ -479,12 +492,12 @@ public class OrchardBoundaryAndZonesIntegrationTests
             var zoneLegacyCode = "ZN-01";
             var zone = Zone.Create(orchard.Id, "Khu 1", CreateNtsPolygon(105.71, 10.01, 105.74, 10.04));
             db.Zones.Add(zone);
-            db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
+            db.Entry(zone).SetLegacyCatalogCode("ZoneCode", zoneLegacyCode);
             await db.SaveChangesAsync();
         }
 
         var overlappingPolygon = CreateGeoJsonPolygon(105.73, 10.02, 105.76, 10.05);
-        var request = new CreateZoneRequest("ZN-02", "Khu Đè Lấn", overlappingPolygon);
+        var request = new CreateZoneRequest("Khu Đè Lấn", overlappingPolygon);
 
         // Act
         var response = await client.PostAsJsonAsync($"/api/orchards/{orchard.Id}/zones", request);
@@ -511,12 +524,12 @@ public class OrchardBoundaryAndZonesIntegrationTests
             var zoneLegacyCode = "ZN-01";
             var zone = Zone.Create(orchard.Id, "Khu 1", CreateNtsPolygon(105.71, 10.01, 105.74, 10.04));
             db.Zones.Add(zone);
-            db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
+            db.Entry(zone).SetLegacyCatalogCode("ZoneCode", zoneLegacyCode);
             await db.SaveChangesAsync();
         }
 
         var touchingPolygon = CreateGeoJsonPolygon(105.74, 10.01, 105.77, 10.04);
-        var request = new CreateZoneRequest("ZN-TOUCH", "Khu Chạm Biên", touchingPolygon);
+        var request = new CreateZoneRequest("Khu Chạm Biên", touchingPolygon);
 
         // Act
         var response = await client.PostAsJsonAsync($"/api/orchards/{orchard.Id}/zones", request);
@@ -526,7 +539,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
     }
 
     [Test]
-    public async Task GetZones_WhenZonesExist_Returns200WithPaginatedListOrderedByZoneCodeThenId()
+    public async Task GetZones_WhenZonesExist_Returns200WithPaginatedListOrderedByNameThenId()
     {
         // Arrange
         var (client, orchard, _) = await SetupOwnerAndOrchardAsync(withBoundary: true);
@@ -534,16 +547,16 @@ public class OrchardBoundaryAndZonesIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var zone3LegacyCode = "ZN-03";
+            var zone3LegacyCode = "ZN-01";
             var zone3 = Zone.Create(orchard.Id, "Khu 3", CreateNtsPolygon(105.71, 10.01, 105.72, 10.02));
-            var zone1LegacyCode = "ZN-01";
+            var zone1LegacyCode = "ZN-03";
             var zone1 = Zone.Create(orchard.Id, "Khu 1", CreateNtsPolygon(105.73, 10.01, 105.74, 10.02));
             var zone2LegacyCode = "ZN-02";
             var zone2 = Zone.Create(orchard.Id, "Khu 2", CreateNtsPolygon(105.75, 10.01, 105.76, 10.02));
             await db.Zones.AddRangeAsync(zone3, zone1, zone2);
-            db.Entry(zone1).Property<string>("ZoneCode").CurrentValue = zone1LegacyCode;
-            db.Entry(zone2).Property<string>("ZoneCode").CurrentValue = zone2LegacyCode;
-            db.Entry(zone3).Property<string>("ZoneCode").CurrentValue = zone3LegacyCode;
+            db.Entry(zone1).SetLegacyCatalogCode("ZoneCode", zone1LegacyCode);
+            db.Entry(zone2).SetLegacyCatalogCode("ZoneCode", zone2LegacyCode);
+            db.Entry(zone3).SetLegacyCatalogCode("ZoneCode", zone3LegacyCode);
             await db.SaveChangesAsync();
         }
 
@@ -557,9 +570,9 @@ public class OrchardBoundaryAndZonesIntegrationTests
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             Assert.That(pagedResult, Is.Not.Null);
             Assert.That(pagedResult!.Items.Count, Is.EqualTo(3));
-            Assert.That(pagedResult.Items[0].ZoneCode, Is.EqualTo("ZN-01"));
-            Assert.That(pagedResult.Items[1].ZoneCode, Is.EqualTo("ZN-02"));
-            Assert.That(pagedResult.Items[2].ZoneCode, Is.EqualTo("ZN-03"));
+            Assert.That(pagedResult.Items[0].ZoneName, Is.EqualTo("Khu 1"));
+            Assert.That(pagedResult.Items[1].ZoneName, Is.EqualTo("Khu 2"));
+            Assert.That(pagedResult.Items[2].ZoneName, Is.EqualTo("Khu 3"));
         });
     }
 
@@ -576,7 +589,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
             var zoneLegacyCode = "ZN-DETAIL";
             var zone = Zone.Create(orchard.Id, "Khu Chi Tiết", CreateNtsPolygon(105.71, 10.01, 105.74, 10.04));
             db.Zones.Add(zone);
-            db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
+            db.Entry(zone).SetLegacyCatalogCode("ZoneCode", zoneLegacyCode);
             await db.SaveChangesAsync();
             zoneId = zone.Id;
         }
@@ -591,7 +604,6 @@ public class OrchardBoundaryAndZonesIntegrationTests
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             Assert.That(zoneDto, Is.Not.Null);
             Assert.That(zoneDto!.Id, Is.EqualTo(zoneId));
-            Assert.That(zoneDto.ZoneCode, Is.EqualTo("ZN-DETAIL"));
             Assert.That(zoneDto.ZoneName, Is.EqualTo("Khu Chi Tiết"));
         });
     }
@@ -609,7 +621,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
             var zoneLegacyCode = "ZN-01";
             var zone = Zone.Create(orchard.Id, "Khu Cũ", CreateNtsPolygon(105.71, 10.01, 105.74, 10.04));
             db.Zones.Add(zone);
-            db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
+            db.Entry(zone).SetLegacyCatalogCode("ZoneCode", zoneLegacyCode);
             await db.SaveChangesAsync();
             zoneId = zone.Id;
         }
@@ -656,8 +668,8 @@ public class OrchardBoundaryAndZonesIntegrationTests
             var zone2LegacyCode = "ZN-02";
             var zone2 = Zone.Create(orchard.Id, "Khu 2", CreateNtsPolygon(105.75, 10.01, 105.77, 10.03));
             await db.Zones.AddRangeAsync(zone1, zone2);
-            db.Entry(zone1).Property<string>("ZoneCode").CurrentValue = zone1LegacyCode;
-            db.Entry(zone2).Property<string>("ZoneCode").CurrentValue = zone2LegacyCode;
+            db.Entry(zone1).SetLegacyCatalogCode("ZoneCode", zone1LegacyCode);
+            db.Entry(zone2).SetLegacyCatalogCode("ZoneCode", zone2LegacyCode);
             await db.SaveChangesAsync();
             zone1Id = zone1.Id;
         }
@@ -694,7 +706,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
             var zoneLegacyCode = "ZN-SELF";
             var zone = Zone.Create(orchard.Id, "Khu Tự Giao", CreateNtsPolygon(105.71, 10.01, 105.74, 10.04));
             db.Zones.Add(zone);
-            db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
+            db.Entry(zone).SetLegacyCatalogCode("ZoneCode", zoneLegacyCode);
             await db.SaveChangesAsync();
             zoneId = zone.Id;
         }
@@ -725,7 +737,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
             var zoneLegacyCode = "ZN-ROW-GUARD";
             var zone = Zone.Create(orchard.Id, "Khu Có Luống Cây", CreateNtsPolygon(105.71, 10.01, 105.74, 10.04));
             db.Zones.Add(zone);
-            db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
+            db.Entry(zone).SetLegacyCatalogCode("ZoneCode", zoneLegacyCode);
             await db.SaveChangesAsync();
             zoneId = zone.Id;
 
@@ -733,7 +745,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
             var rowLegacyCode = "ROW-GUARD-01";
             var row = PlantingRow.Create(zoneId, "Hàng Cam 1", CreateNtsLineString(105.73, 10.02, 105.73, 10.03));
             db.PlantingRows.Add(row);
-            db.Entry(row).Property<string>("RowCode").CurrentValue = rowLegacyCode;
+            db.Entry(row).SetLegacyCatalogCode("RowCode", rowLegacyCode);
             await db.SaveChangesAsync();
         }
 
@@ -777,7 +789,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
             var zoneLegacyCode = "ZN-01";
             var zone = Zone.Create(orchard.Id, "Khu 1", CreateNtsPolygon(105.71, 10.01, 105.74, 10.04));
             db.Zones.Add(zone);
-            db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
+            db.Entry(zone).SetLegacyCatalogCode("ZoneCode", zoneLegacyCode);
             await db.SaveChangesAsync();
             zoneId = zone.Id;
         }
@@ -818,7 +830,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
             var zoneLegacyCode = "ZN-DEL-STALE";
             var zone = Zone.Create(orchard.Id, "Khu Xoá Stale", CreateNtsPolygon(105.71, 10.01, 105.74, 10.04));
             db.Zones.Add(zone);
-            db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
+            db.Entry(zone).SetLegacyCatalogCode("ZoneCode", zoneLegacyCode);
             await db.SaveChangesAsync();
             zoneId = zone.Id;
         }
@@ -858,7 +870,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
             var zoneLegacyCode = "ZN-DEL";
             var zone = Zone.Create(orchard.Id, "Khu Sắp Xoá", CreateNtsPolygon(105.71, 10.01, 105.74, 10.04));
             db.Zones.Add(zone);
-            db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
+            db.Entry(zone).SetLegacyCatalogCode("ZoneCode", zoneLegacyCode);
             await db.SaveChangesAsync();
             zoneId = zone.Id;
         }
@@ -898,14 +910,14 @@ public class OrchardBoundaryAndZonesIntegrationTests
             var zoneLegacyCode = "ZN-ROW";
             var zone = Zone.Create(orchard.Id, "Khu Có Luống", CreateNtsPolygon(105.71, 10.01, 105.74, 10.04));
             db.Zones.Add(zone);
-            db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
+            db.Entry(zone).SetLegacyCatalogCode("ZoneCode", zoneLegacyCode);
             await db.SaveChangesAsync();
             zoneId = zone.Id;
 
             var rowLegacyCode = "ROW-01";
             var row = PlantingRow.Create(zoneId, "Hàng Cam 1", CreateNtsLineString(105.71, 10.01, 105.72, 10.02));
             db.PlantingRows.Add(row);
-            db.Entry(row).Property<string>("RowCode").CurrentValue = rowLegacyCode;
+            db.Entry(row).SetLegacyCatalogCode("RowCode", rowLegacyCode);
             await db.SaveChangesAsync();
         }
 
@@ -946,7 +958,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
             var zoneLegacyCode = "ZN-HIST";
             var zone = Zone.Create(orchard.Id, "Khu Có Lịch Sử", CreateNtsPolygon(105.71, 10.01, 105.74, 10.04));
             db.Zones.Add(zone);
-            db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
+            db.Entry(zone).SetLegacyCatalogCode("ZoneCode", zoneLegacyCode);
             await db.SaveChangesAsync();
             zoneId = zone.Id;
 
@@ -1003,7 +1015,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
             var zoneLegacyCode = "ZN-EXP";
             var zone = Zone.Create(orchard.Id, "Khu Có Chi Phí", CreateNtsPolygon(105.71, 10.01, 105.74, 10.04));
             db.Zones.Add(zone);
-            db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
+            db.Entry(zone).SetLegacyCatalogCode("ZoneCode", zoneLegacyCode);
             await db.SaveChangesAsync();
             zoneId = zone.Id;
 
@@ -1061,7 +1073,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
             var zoneLegacyCode = "ZN-FIND";
             var zone = Zone.Create(orchard.Id, "Khu Có Ghi Nhận", CreateNtsPolygon(105.71, 10.01, 105.74, 10.04));
             db.Zones.Add(zone);
-            db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
+            db.Entry(zone).SetLegacyCatalogCode("ZoneCode", zoneLegacyCode);
             await db.SaveChangesAsync();
             zoneId = zone.Id;
 
@@ -1117,7 +1129,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
             var zoneLegacyCode = "ZN-INSP";
             var zone = Zone.Create(orchard.Id, "Khu Có Giám Sát", CreateNtsPolygon(105.71, 10.01, 105.74, 10.04));
             db.Zones.Add(zone);
-            db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
+            db.Entry(zone).SetLegacyCatalogCode("ZoneCode", zoneLegacyCode);
             await db.SaveChangesAsync();
             zoneId = zone.Id;
 
@@ -1171,17 +1183,17 @@ public class OrchardBoundaryAndZonesIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var zoneLegacyCode = "ZN-CROP";
             var zone = Zone.Create(orchard.Id, "Khu Có Mùa Vụ", CreateNtsPolygon(105.71, 10.01, 105.74, 10.04));
-            db.Zones.Add(zone);
-            db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
-
             var fruitType = FruitType.Create($"Fruit {Guid.NewGuid():N}");
-            db.FruitTypes.Add(fruitType);
-            db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT-{Guid.NewGuid():N}"[..10]);
             var variety = Variety.Create(fruitType.Id, "Da Xanh");
+            db.Zones.Add(zone);
+            db.FruitTypes.Add(fruitType);
             db.Varieties.Add(variety);
+#if !NAME_KEY_DROP
+            db.Entry(zone).Property<string>("ZoneCode").CurrentValue = "ZN-CROP";
+            db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT-{Guid.NewGuid():N}"[..10]);
             db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR-{Guid.NewGuid():N}"[..10]);
+#endif
 
             var lifecycle = VarietyLifecycle.Create(orchard.Id, variety.Id, new DateOnly(2026, 10, 30), 1).Value;
             var lStage = lifecycle.AddLifecycleStage(1, "Kinh doanh").Value;
@@ -1246,9 +1258,9 @@ public class OrchardBoundaryAndZonesIntegrationTests
             var otherZoneLegacyCode = "ZN-OTHER";
             var otherZone = Zone.Create(orchard.Id, "Khu Tham Chiếu", CreateNtsPolygon(105.75, 10.01, 105.78, 10.04));
             db.Zones.Add(zone);
-            db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
+            db.Entry(zone).SetLegacyCatalogCode("ZoneCode", zoneLegacyCode);
             db.Zones.Add(otherZone);
-            db.Entry(otherZone).Property<string>("ZoneCode").CurrentValue = otherZoneLegacyCode;
+            db.Entry(otherZone).SetLegacyCatalogCode("ZoneCode", otherZoneLegacyCode);
 
             // Create finding linked to otherZone (Scope = Zone, affectedZoneId = otherZone.Id)
             var finding = Finding.Create(
@@ -1316,17 +1328,17 @@ public class OrchardBoundaryAndZonesIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var zoneLegacyCode = "ZN-REV";
             var zone = Zone.Create(orchard.Id, "Khu Có Giao Dịch", CreateNtsPolygon(105.71, 10.01, 105.74, 10.04));
-            db.Zones.Add(zone);
-            db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
-
             var fruitType = FruitType.Create($"Fruit {Guid.NewGuid():N}");
-            db.FruitTypes.Add(fruitType);
-            db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT-{Guid.NewGuid():N}"[..10]);
             var variety = Variety.Create(fruitType.Id, "Cát Chu");
+            db.Zones.Add(zone);
+            db.FruitTypes.Add(fruitType);
             db.Varieties.Add(variety);
+#if !NAME_KEY_DROP
+            db.Entry(zone).Property<string>("ZoneCode").CurrentValue = "ZN-REV";
+            db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT-{Guid.NewGuid():N}"[..10]);
             db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR-{Guid.NewGuid():N}"[..10]);
+#endif
 
             var lifecycle = VarietyLifecycle.Create(orchard.Id, variety.Id, new DateOnly(2026, 10, 30), 1).Value;
             var lStage = lifecycle.AddLifecycleStage(1, "Kinh doanh").Value;
@@ -1398,17 +1410,17 @@ public class OrchardBoundaryAndZonesIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var zoneLegacyCode = "ZN-HARV";
             var zone = Zone.Create(orchard.Id, "Khu Có Thu Hoạch", CreateNtsPolygon(105.71, 10.01, 105.74, 10.04));
-            db.Zones.Add(zone);
-            db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
-
             var fruitType = FruitType.Create($"Fruit {Guid.NewGuid():N}");
-            db.FruitTypes.Add(fruitType);
-            db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT-{Guid.NewGuid():N}"[..10]);
             var variety = Variety.Create(fruitType.Id, "An Phước");
+            db.Zones.Add(zone);
+            db.FruitTypes.Add(fruitType);
             db.Varieties.Add(variety);
+#if !NAME_KEY_DROP
+            db.Entry(zone).Property<string>("ZoneCode").CurrentValue = "ZN-HARV";
+            db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT-{Guid.NewGuid():N}"[..10]);
             db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR-{Guid.NewGuid():N}"[..10]);
+#endif
 
             var lifecycle = VarietyLifecycle.Create(orchard.Id, variety.Id, new DateOnly(2026, 10, 30), 1).Value;
             var lStage = lifecycle.AddLifecycleStage(1, "Kinh doanh").Value;
@@ -1484,17 +1496,17 @@ public class OrchardBoundaryAndZonesIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var zoneLegacyCode = "ZN-LOT";
             var zone = Zone.Create(orchard.Id, "Khu Có Lô Giao", CreateNtsPolygon(105.71, 10.01, 105.74, 10.04));
-            db.Zones.Add(zone);
-            db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
-
             var fruitType = FruitType.Create($"Fruit {Guid.NewGuid():N}");
-            db.FruitTypes.Add(fruitType);
-            db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT-{Guid.NewGuid():N}"[..10]);
             var variety = Variety.Create(fruitType.Id, "Xuồng");
+            db.Zones.Add(zone);
+            db.FruitTypes.Add(fruitType);
             db.Varieties.Add(variety);
+#if !NAME_KEY_DROP
+            db.Entry(zone).Property<string>("ZoneCode").CurrentValue = "ZN-LOT";
+            db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT-{Guid.NewGuid():N}"[..10]);
             db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR-{Guid.NewGuid():N}"[..10]);
+#endif
 
             var lifecycle = VarietyLifecycle.Create(orchard.Id, variety.Id, new DateOnly(2026, 10, 30), 1).Value;
             var lStage = lifecycle.AddLifecycleStage(1, "Kinh doanh").Value;
@@ -1719,7 +1731,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
             var zoneLegacyCode = "ZN-HOLE-01";
             var zone = Zone.Create(orchard.Id, "Khu Có Lỗ Thủng", polygonWithHole);
             db.Zones.Add(zone);
-            db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
+            db.Entry(zone).SetLegacyCatalogCode("ZoneCode", zoneLegacyCode);
             await db.SaveChangesAsync();
             createdZoneId = zone.Id;
         }
@@ -1742,7 +1754,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
             Assert.That(dto!.Items, Has.Count.EqualTo(1));
 
             var item = dto.Items[0];
-            Assert.That(item.ZoneCode, Is.EqualTo("ZN-HOLE-01"));
+            Assert.That(item.ZoneName, Is.EqualTo("Khu Có Lỗ Thủng"));
             Assert.That(item.ZonePolygon.Type, Is.EqualTo("Polygon"));
             Assert.That(item.ZonePolygon.Coordinates, Has.Length.EqualTo(2), "Must contain outer shell and 1 interior hole ring.");
 
@@ -1764,39 +1776,104 @@ public class OrchardBoundaryAndZonesIntegrationTests
     }
 
     [Test]
-    public async Task GetAllZones_WhenOrchardHasMoreThan10Zones_ReturnsAllZonesSortedByZoneCodeThenId()
+    public async Task GetAllZones_WhenOrchardHasMoreThan10Zones_SortsByNameInsteadOfLegacyCode()
     {
+        const int zoneCount = 12;
         var (client, orchard, _) = await SetupOwnerAndOrchardAsync(withBoundary: true);
 
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            for (var i = 12; i >= 1; i--)
+            for (var i = zoneCount; i >= 1; i--)
             {
                 var col = (i - 1) % 4;
                 var row = (i - 1) / 4;
                 var minLon = 105.705 + (col * 0.02);
                 var minLat = 10.005 + (row * 0.02);
                 var polygon = CreateNtsPolygon(minLon, minLat, minLon + 0.01, minLat + 0.01);
-                db.Zones.Add(Zone.Create(orchard.Id, $"Khu {i:D2}", polygon)).Property<string>("ZoneCode").CurrentValue = ($"ZN-{i:D2}").Trim().ToUpperInvariant();
+                // Reverse the code order so a regression to sorting by code cannot satisfy the name assertion.
+                var legacyCode = $"ZN-{zoneCount + 1 - i:D2}";
+                db.Zones.Add(Zone.Create(orchard.Id, $"Khu {i:D2}", polygon)).SetLegacyCatalogCode("ZoneCode", legacyCode);
             }
 
             await db.SaveChangesAsync();
         }
 
-        var response = await client.GetAsync($"/api/orchards/{orchard.Id}/zones/all");
+        using var response = await client.GetAsync($"/api/orchards/{orchard.Id}/zones/all");
         var dto = await response.Content.ReadFromJsonAsync<ZoneMapListDto>(JsonOptions);
 
         Assert.Multiple(() =>
         {
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             Assert.That(dto, Is.Not.Null);
-            Assert.That(dto!.Items, Has.Count.EqualTo(12));
-            Assert.That(dto.Items.Select(z => z.ZoneCode), Is.EqualTo(
-                Enumerable.Range(1, 12).Select(i => $"ZN-{i:D2}")));
+            Assert.That(dto!.Items, Has.Count.EqualTo(zoneCount));
+            Assert.That(dto.Items.Select(z => z.ZoneName), Is.EqualTo(
+                Enumerable.Range(1, zoneCount).Select(i => $"Khu {i:D2}")));
             Assert.That(dto.Items.All(z => !string.IsNullOrWhiteSpace(z.RowVersion)), Is.True);
             Assert.That(dto.Items.All(z => z.ZonePolygon.Type == "Polygon" && z.ZonePolygon.Coordinates.Length == 1), Is.True);
         });
+    }
+
+    [Test]
+    public async Task GetAllZones_WhenDistinctNameKeysTieUnderSqlCollation_SortsById()
+    {
+        var ct = TestContext.CurrentContext.CancellationToken;
+        var (ownerClient, orchard, _) = await SetupOwnerAndOrchardAsync(withBoundary: true);
+        var first = Zone.Create(orchard.Id, "Zone A", CreateNtsPolygon(105.71, 10.01, 105.73, 10.03));
+        var second = Zone.Create(orchard.Id, "Zone Ａ", CreateNtsPolygon(105.74, 10.01, 105.76, 10.03));
+        var bySqlId = new[] { first, second }.OrderBy(zone => new System.Data.SqlTypes.SqlGuid(zone.Id)).ToArray();
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var highIdEntry = await db.Zones.AddAsync(bySqlId[1], ct);
+            highIdEntry.SetLegacyCatalogCode("ZoneCode", "ZN-TIE-01");
+            var lowIdEntry = await db.Zones.AddAsync(bySqlId[0], ct);
+            lowIdEntry.SetLegacyCatalogCode("ZoneCode", "ZN-TIE-02");
+            await db.SaveChangesAsync(ct);
+
+            var validTie = await db.Database.SqlQuery<int>($"""
+                SELECT COUNT(*) AS [Value]
+                FROM dbo.Zones AS a CROSS JOIN dbo.Zones AS b
+                WHERE a.Id = {first.Id} AND b.Id = {second.Id}
+                    AND a.ZoneName = b.ZoneName
+                    AND a.NormalizedNameKey <> b.NormalizedNameKey
+                """).SingleAsync(ct);
+            Assert.That(validTie, Is.EqualTo(1), "Seed names must tie under the persisted ZoneName collation and have distinct stored keys.");
+        }
+
+        var order = new ZoneListOrderInterceptor();
+        await using var observedFactory = _factory.WithWebHostBuilder(builder =>
+            builder.ConfigureServices(services => services.AddSingleton<IInterceptor>(order)));
+        using var client = observedFactory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = ownerClient.DefaultRequestHeaders.Authorization;
+        using var response = await client.GetAsync($"/api/orchards/{orchard.Id}/zones/all", ct);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var dto = await response.Content.ReadFromJsonAsync<ZoneMapListDto>(JsonOptions, ct);
+        Assert.That(dto, Is.Not.Null);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(dto!.Items.Select(zone => zone.Id), Is.EqualTo(bySqlId.Select(zone => zone.Id)));
+            Assert.That(order.ProjectionSql, Does.Match(@"ORDER BY \[\w+\]\.\[ZoneName\], \[\w+\]\.\[Id\]\s*;?\s*$"),
+                "The projection must request the ID tie-break rather than relying on the current access path.");
+        }
+    }
+
+    private sealed class ZoneListOrderInterceptor : DbCommandInterceptor
+    {
+        public string? ProjectionSql { get; private set; }
+
+        public override ValueTask<DbDataReader> ReaderExecutedAsync(
+            DbCommand command, CommandExecutedEventData eventData, DbDataReader result, CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.Contains("[ZonePolygon]", StringComparison.Ordinal) &&
+                command.CommandText.Contains("[RowVersion]", StringComparison.Ordinal))
+            {
+                ProjectionSql = command.CommandText;
+            }
+
+            return base.ReaderExecutedAsync(command, eventData, result, cancellationToken);
+        }
     }
 
     [Test]
@@ -1814,7 +1891,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
                 var centerLon = 105.705 + (col * 0.0035);
                 var centerLat = 10.005 + (row * 0.0085);
                 var polygon = CreateValidCirclePolygon(centerLon, centerLat, radius: 0.001, totalSqlPoints: 80);
-                db.Zones.Add(Zone.Create(orchard.Id, $"Khu {i + 1:D3}", polygon)).Property<string>("ZoneCode").CurrentValue = ($"ZN-{i + 1:D3}").Trim().ToUpperInvariant();
+                db.Zones.Add(Zone.Create(orchard.Id, $"Khu {i + 1:D3}", polygon)).SetLegacyCatalogCode("ZoneCode", ($"ZN-{i + 1:D3}").Trim().ToUpperInvariant());
             }
 
             await db.SaveChangesAsync();
@@ -1849,7 +1926,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
                 var minLon = 105.702 + (col * 0.0035);
                 var minLat = 10.002 + (row * 0.0085);
                 var polygon = CreateNtsPolygon(minLon, minLat, minLon + 0.002, minLat + 0.002);
-                db.Zones.Add(Zone.Create(orchard.Id, $"Khu {i + 1:D3}", polygon)).Property<string>("ZoneCode").CurrentValue = ($"ZN-{i + 1:D3}").Trim().ToUpperInvariant();
+                db.Zones.Add(Zone.Create(orchard.Id, $"Khu {i + 1:D3}", polygon)).SetLegacyCatalogCode("ZoneCode", ($"ZN-{i + 1:D3}").Trim().ToUpperInvariant());
             }
 
             await db.SaveChangesAsync();
@@ -1894,7 +1971,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
                 var pointCount = i == 19 ? 1001 : 1000;
                 var polygon = CreateValidCirclePolygon(centerLon, centerLat, radius: 0.004, totalSqlPoints: pointCount);
                 Assert.That(polygon.IsValid, Is.True, $"Generated {pointCount}-point polygon must be OGC valid.");
-                db.Zones.Add(Zone.Create(orchard.Id, $"Khu Đa Đỉnh {i + 1:D2}", polygon)).Property<string>("ZoneCode").CurrentValue = ($"ZN-PT-{i + 1:D2}").Trim().ToUpperInvariant();
+                db.Zones.Add(Zone.Create(orchard.Id, $"Khu Đa Đỉnh {i + 1:D2}", polygon)).SetLegacyCatalogCode("ZoneCode", ($"ZN-PT-{i + 1:D2}").Trim().ToUpperInvariant());
             }
 
             await db.SaveChangesAsync();
@@ -1934,7 +2011,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            db.Zones.Add(Zone.Create(orchard.Id, "Khu Kiểm Tra Byte Seam", CreateNtsPolygon(105.71, 10.01, 105.74, 10.04))).Property<string>("ZoneCode").CurrentValue = "ZN-BYTE-01";
+            db.Zones.Add(Zone.Create(orchard.Id, "Khu Kiểm Tra Byte Seam", CreateNtsPolygon(105.71, 10.01, 105.74, 10.04))).SetLegacyCatalogCode("ZoneCode", "ZN-BYTE-01");
             await db.SaveChangesAsync();
         }
 
@@ -1971,8 +2048,8 @@ public class OrchardBoundaryAndZonesIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            db.Zones.Add(Zone.Create(orchard.Id, "Khu Snapshot 1", CreateNtsPolygon(105.71, 10.01, 105.73, 10.03))).Property<string>("ZoneCode").CurrentValue = "ZN-SNAP-01";
-            db.Zones.Add(Zone.Create(orchard.Id, "Khu Snapshot 2", CreateNtsPolygon(105.74, 10.01, 105.76, 10.03))).Property<string>("ZoneCode").CurrentValue = "ZN-SNAP-02";
+            db.Zones.Add(Zone.Create(orchard.Id, "Khu Snapshot 1", CreateNtsPolygon(105.71, 10.01, 105.73, 10.03))).SetLegacyCatalogCode("ZoneCode", "ZN-SNAP-01");
+            db.Zones.Add(Zone.Create(orchard.Id, "Khu Snapshot 2", CreateNtsPolygon(105.74, 10.01, 105.76, 10.03))).SetLegacyCatalogCode("ZoneCode", "ZN-SNAP-02");
             await db.SaveChangesAsync();
         }
 
@@ -1997,7 +2074,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
                 .Options;
 
             await using var writerDb = new ApplicationDbContext(options);
-            writerDb.Zones.Add(Zone.Create(orchard.Id, "Khu Chèn Đồng Thời", CreateNtsPolygon(105.71, 10.05, 105.73, 10.07))).Property<string>("ZoneCode").CurrentValue = "ZN-SNAP-03";
+            writerDb.Zones.Add(Zone.Create(orchard.Id, "Khu Chèn Đồng Thời", CreateNtsPolygon(105.71, 10.05, 105.73, 10.07))).SetLegacyCatalogCode("ZoneCode", "ZN-SNAP-03");
             await writerDb.SaveChangesAsync();
         });
 
@@ -2065,9 +2142,13 @@ public class OrchardBoundaryAndZonesIntegrationTests
     }
 
     [Test]
+#if NAME_KEY_DROP || NAME_KEY_ENFORCE
+    public async Task CreateZone_WhenConcurrentNamesNormalizeToSameKey_OnlyWinnerPersistsWithAudit()
+#else
     public async Task CreateZone_WhenConcurrentAutoCreateWithOmittedZoneCodeOnSameOrchard_SucceedsWithDistinctGeneratedCodes()
+#endif
     {
-        var (client, orchard, _) = await SetupOwnerAndOrchardAsync(withBoundary: true);
+        var (client, orchard, ownerId) = await SetupOwnerAndOrchardAsync(withBoundary: true);
 
         using var content1 = new StringContent(
             """
@@ -2099,6 +2180,35 @@ public class OrchardBoundaryAndZonesIntegrationTests
         var task2 = client.PostAsync($"/api/orchards/{orchard.Id}/zones", content2);
 
         var responses = await Task.WhenAll(task1, task2);
+#if NAME_KEY_DROP || NAME_KEY_ENFORCE
+        HttpStatusCode[] expectedStatuses = [HttpStatusCode.Created, HttpStatusCode.Conflict];
+        Assert.That(responses.Select(response => response.StatusCode), Is.EquivalentTo(expectedStatuses));
+        using var created = responses.Single(response => response.StatusCode == HttpStatusCode.Created);
+        using var conflict = responses.Single(response => response.StatusCode == HttpStatusCode.Conflict);
+        var winner = await created.Content.ReadFromJsonAsync<ZoneDto>(JsonOptions);
+        using var problem = await conflict.Content.ReadFromJsonAsync<JsonDocument>();
+        Assert.That(problem!.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo(ZoneErrors.NameAlreadyExists.Code));
+        Assert.That(winner, Is.Not.Null);
+        using var verifyScope = _factory.Services.CreateScope();
+        var verifyDb = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var persisted = await verifyDb.Zones.SingleAsync(z => z.MemberOrchardId == orchard.Id);
+        var histories = await verifyDb.ChangeHistories.Where(h =>
+            h.EntityType == nameof(Zone) && h.ChangedBy == ownerId && h.Action == "Create").ToListAsync();
+        Assert.That(histories, Has.Count.EqualTo(1));
+        var audit = histories.Single();
+        using var snapshot = JsonDocument.Parse(audit.NewValues!);
+        Assert.Multiple(() =>
+        {
+            Assert.That(persisted.Id, Is.EqualTo(winner!.Id));
+            verifyDb.Entry(persisted).AssertV1NameKey("Khu Đồng Thời Cùng Tên");
+            Assert.That(audit.EntityId, Is.EqualTo(persisted.Id));
+#if NAME_KEY_DROP
+            Assert.That(snapshot.RootElement.TryGetProperty("ZoneCode", out _), Is.False);
+#else
+            Assert.That(snapshot.RootElement.TryGetProperty("ZoneCode", out _), Is.True);
+#endif
+        });
+#else
         var dto1 = await responses[0].Content.ReadFromJsonAsync<ZoneDto>(JsonOptions);
         var dto2 = await responses[1].Content.ReadFromJsonAsync<ZoneDto>(JsonOptions);
 
@@ -2106,7 +2216,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
         var verifyDb = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var persistedZones = await verifyDb.Zones.AsNoTracking()
             .Where(z => z.MemberOrchardId == orchard.Id && (z.Id == dto1!.Id || z.Id == dto2!.Id))
-            .ToListAsync();
+            .Select(z => EF.Property<string>(z, "ZoneCode")).ToListAsync();
         var histories = await verifyDb.ChangeHistories.AsNoTracking()
             .Where(h => h.EntityType == "Zone" && (h.EntityId == dto1!.Id || h.EntityId == dto2!.Id) && h.Action == "Create")
             .ToListAsync();
@@ -2117,20 +2227,18 @@ public class OrchardBoundaryAndZonesIntegrationTests
             Assert.That(responses[1].StatusCode, Is.EqualTo(HttpStatusCode.Created));
             Assert.That(dto1, Is.Not.Null);
             Assert.That(dto2, Is.Not.Null);
-            Assert.That(dto1!.ZoneCode, Has.Length.EqualTo(35));
-            Assert.That(dto2!.ZoneCode, Has.Length.EqualTo(35));
-            Assert.That(Regex.IsMatch(dto1.ZoneCode, "^ZN-[0-9A-F]{32}$"), Is.True);
-            Assert.That(Regex.IsMatch(dto2.ZoneCode, "^ZN-[0-9A-F]{32}$"), Is.True);
-            Assert.That(dto1.ZoneCode, Is.Not.EqualTo(dto2.ZoneCode), "Concurrent auto-creation on the same orchard must generate distinct codes.");
+            Assert.That(persistedZones.All(code => Regex.IsMatch(code, "^ZN-[0-9A-F]{32}$")), Is.True);
+            Assert.That(persistedZones, Is.Unique);
             Assert.That(persistedZones, Has.Count.EqualTo(2));
             Assert.That(histories, Has.Count.EqualTo(2));
         });
+#endif
     }
 
     [Test]
     public async Task CreateZone_WhenZoneCodeOmittedOrNull_GeneratesUppercaseHexCodeAndPersistsAudit()
     {
-        var (client, orchard, _) = await SetupOwnerAndOrchardAsync(withBoundary: true);
+        var (client, orchard, ownerId) = await SetupOwnerAndOrchardAsync(withBoundary: true);
 
         using var omittedJsonContent = new StringContent(
             """
@@ -2148,16 +2256,25 @@ public class OrchardBoundaryAndZonesIntegrationTests
         var omittedResponse = await client.PostAsync($"/api/orchards/{orchard.Id}/zones", omittedJsonContent);
         var omittedDto = await omittedResponse.Content.ReadFromJsonAsync<ZoneDto>(JsonOptions);
 
-        var nullRequest = new CreateZoneRequest(
-            null,
-            "Khu Tự Sinh Khi ZoneCode Null",
-            CreateGeoJsonPolygon(105.74, 10.01, 105.76, 10.03));
+        var nullRequest = new
+        {
+            ZoneCode = (string?)null,
+            ZoneName = "Zone with obsolete null code",
+            ZonePolygon = CreateGeoJsonPolygon(105.74, 10.01, 105.76, 10.03)
+        };
 
         var nullResponse = await client.PostAsJsonAsync($"/api/orchards/{orchard.Id}/zones", nullRequest);
         var nullDto = await nullResponse.Content.ReadFromJsonAsync<ZoneDto>(JsonOptions);
 
         using var verifyScope = _factory.Services.CreateScope();
         var verifyDb = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+#if NAME_KEY_DROP
+        var omittedZone = await verifyDb.Zones.SingleAsync(z => z.Id == omittedDto!.Id);
+        var nullZone = await verifyDb.Zones.SingleAsync(z => z.Id == nullDto!.Id);
+#else
+        var omittedCode = await verifyDb.Zones.Where(z => z.Id == omittedDto!.Id).Select(z => EF.Property<string>(z, "ZoneCode")).SingleAsync();
+        var nullCode = await verifyDb.Zones.Where(z => z.Id == nullDto!.Id).Select(z => EF.Property<string>(z, "ZoneCode")).SingleAsync();
+#endif
         var omittedHistory = await verifyDb.ChangeHistories.AsNoTracking()
             .FirstOrDefaultAsync(h => h.EntityType == "Zone" && h.EntityId == omittedDto!.Id && h.Action == "Create");
         var nullHistory = await verifyDb.ChangeHistories.AsNoTracking()
@@ -2167,88 +2284,100 @@ public class OrchardBoundaryAndZonesIntegrationTests
         {
             Assert.That(omittedResponse.StatusCode, Is.EqualTo(HttpStatusCode.Created));
             Assert.That(omittedDto, Is.Not.Null);
-            Assert.That(omittedDto!.ZoneCode, Has.Length.EqualTo(35));
-            Assert.That(Regex.IsMatch(omittedDto.ZoneCode, "^ZN-[0-9A-F]{32}$"), Is.True);
             Assert.That(omittedHistory, Is.Not.Null);
-            Assert.That(omittedHistory!.NewValues, Does.Contain(omittedDto.ZoneCode));
+#if NAME_KEY_DROP
+            verifyDb.Entry(omittedZone).AssertV1NameKey("Khu Tự Sinh Khi Bỏ Qua ZoneCode");
+            using var omittedAudit = JsonDocument.Parse(omittedHistory!.NewValues!);
+            Assert.That(omittedHistory.ChangedBy, Is.EqualTo(ownerId));
+            Assert.That(omittedAudit.RootElement.TryGetProperty("ZoneCode", out _), Is.False);
+#else
+            Assert.That(omittedCode, Has.Length.EqualTo(35));
+            Assert.That(Regex.IsMatch(omittedCode, "^ZN-[0-9A-F]{32}$"), Is.True);
+            Assert.That(omittedHistory!.NewValues, Does.Contain(omittedCode));
+#endif
 
             Assert.That(nullResponse.StatusCode, Is.EqualTo(HttpStatusCode.Created));
             Assert.That(nullDto, Is.Not.Null);
-            Assert.That(nullDto!.ZoneCode, Has.Length.EqualTo(35));
-            Assert.That(Regex.IsMatch(nullDto.ZoneCode, "^ZN-[0-9A-F]{32}$"), Is.True);
-            Assert.That(nullDto.ZoneCode, Is.Not.EqualTo(omittedDto.ZoneCode));
             Assert.That(nullHistory, Is.Not.Null);
-            Assert.That(nullHistory!.NewValues, Does.Contain(nullDto.ZoneCode));
+#if NAME_KEY_DROP
+            verifyDb.Entry(nullZone).AssertV1NameKey(nullRequest.ZoneName);
+            using var nullAudit = JsonDocument.Parse(nullHistory!.NewValues!);
+            Assert.That(nullHistory.ChangedBy, Is.EqualTo(ownerId));
+            Assert.That(nullAudit.RootElement.TryGetProperty("ZoneCode", out _), Is.False);
+#else
+            Assert.That(nullCode, Has.Length.EqualTo(35));
+            Assert.That(Regex.IsMatch(nullCode, "^ZN-[0-9A-F]{32}$"), Is.True);
+            Assert.That(nullCode, Is.Not.EqualTo(omittedCode));
+            Assert.That(nullHistory!.NewValues, Does.Contain(nullCode));
+#endif
         });
     }
 
-    [TestCase("", ZoneValidationCodes.ZoneCodeRequired)]
-    [TestCase("   ", ZoneValidationCodes.ZoneCodeRequired)]
-    [TestCase("ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ", ZoneValidationCodes.ZoneCodeTooLong)]
-    public async Task CreateZone_WhenZoneCodeEmptyWhitespaceOrTooLong_Returns400WithExpectedValidationCode(
-        string invalidCode,
-        string expectedValidationCode)
+    [TestCase("")]
+    [TestCase("   ")]
+    [TestCase("ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ")]
+    public async Task CreateZone_WhenObsoleteCodeIsPresent_IgnoresItsValue(string obsoleteCode)
     {
         var (client, orchard, _) = await SetupOwnerAndOrchardAsync(withBoundary: true);
-        var request = new CreateZoneRequest(
-            invalidCode,
-            "Khu Mã Lỗi",
-            CreateGeoJsonPolygon(105.71, 10.01, 105.73, 10.03));
-
-        var response = await client.PostAsJsonAsync($"/api/orchards/{orchard.Id}/zones", request);
-        var problem = await response.Content.ReadFromJsonAsync<JsonDocument>();
-
-        Assert.Multiple(() =>
+        var request = new
         {
-            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
-            Assert.That(problem, Is.Not.Null);
-            var validationErrors = problem!.RootElement.GetProperty("validationErrors");
-            Assert.That(validationErrors.EnumerateArray().Any(e =>
-                e.GetProperty("code").GetString() == expectedValidationCode), Is.True);
-        });
+            ZoneCode = obsoleteCode,
+            ZoneName = "New zone",
+            ZonePolygon = CreateGeoJsonPolygon(105.71, 10.01, 105.73, 10.03)
+        };
+
+        using var response = await client.PostAsJsonAsync($"/api/orchards/{orchard.Id}/zones", request);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        using var payload = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.That(payload.RootElement.TryGetProperty("zoneCode", out _), Is.False);
+        var zoneId = payload.RootElement.GetProperty("id").GetGuid();
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+#if NAME_KEY_DROP
+        var stored = await db.Zones.SingleAsync(z => z.Id == zoneId);
+        db.Entry(stored).AssertV1NameKey(request.ZoneName);
+#else
+        var code = await db.Zones.Where(z => z.Id == zoneId).Select(z => EF.Property<string>(z, "ZoneCode")).SingleAsync();
+        Assert.That(code, Does.Match("^ZN-[0-9A-F]{32}$").And.Not.EqualTo(obsoleteCode));
+#endif
     }
 
     [Test]
-    public async Task CreateZone_WhenExplicitZoneCodeHasSurroundingWhitespace_TrimsAndPersistsTrimmedCode()
-    {
-        var (client, orchard, _) = await SetupOwnerAndOrchardAsync(withBoundary: true);
-        var request = new CreateZoneRequest(
-            "   ZN-TRIM-01   ",
-            "Khu Mã Có Khoảng Trắng",
-            CreateGeoJsonPolygon(105.71, 10.01, 105.73, 10.03));
-
-        var response = await client.PostAsJsonAsync($"/api/orchards/{orchard.Id}/zones", request);
-        var dto = await response.Content.ReadFromJsonAsync<ZoneDto>(JsonOptions);
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-            Assert.That(dto, Is.Not.Null);
-            Assert.That(dto!.ZoneCode, Is.EqualTo("ZN-TRIM-01"));
-        });
-    }
-
-    [Test]
+#if NAME_KEY_DROP
+    public async Task CreateZone_WhenConcurrentInsertTriggersSqlNameIndex_ReturnsNameConflictAndRollsBackAudit()
+#else
     public async Task CreateZone_WhenConcurrentInsertTriggersSqlUniqueIndexOnZoneCode_Returns409ZoneCodeAlreadyExistsAndRollsBackAuditAtomically()
+#endif
     {
         var (ownerClient, orchard, _) = await SetupOwnerAndOrchardAsync(withBoundary: true);
         var ownerToken = ownerClient.DefaultRequestHeaders.Authorization!.Parameter!;
-        const string competingCode = "ZN-RACE-2601";
+        const string attemptName = "Khu Đua Unique Index";
+#if NAME_KEY_DROP
+        const string competitor = "KHU  ĐUA UNIQUE INDEX";
+#else
+        var candidate = Guid.NewGuid();
+        var competitor = $"ZN-{candidate:N}".ToUpperInvariant();
+#endif
 
         var raceInterceptor = new CompetingZoneInsertBeforeSaveInterceptor(
             _factory.Services,
             orchard.Id,
-            competingCode,
+            competitor,
             CreateNtsPolygon(105.76, 10.06, 105.78, 10.08));
 
-        await using var raceFactory = CreateFactoryWithInterceptor(raceInterceptor);
+        await using var intercepted = CreateFactoryWithInterceptor(raceInterceptor);
+#if NAME_KEY_DROP
+        using var raceClient = intercepted.CreateClient();
+#else
+        await using var raceFactory = intercepted.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+            services.AddSingleton<Func<Guid>>(() => candidate)));
 
         using var raceClient = raceFactory.CreateClient();
+#endif
         raceClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
 
         var request = new CreateZoneRequest(
-            competingCode,
-            "Khu Đua Unique Index",
+            attemptName,
             CreateGeoJsonPolygon(105.71, 10.01, 105.73, 10.03));
 
         var response = await raceClient.PostAsJsonAsync($"/api/orchards/{orchard.Id}/zones", request);
@@ -2257,10 +2386,14 @@ public class OrchardBoundaryAndZonesIntegrationTests
         using var verifyScope = _factory.Services.CreateScope();
         var verifyDb = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var zonesWithCode = await verifyDb.Zones.AsNoTracking()
-            .Where(z => z.MemberOrchardId == orchard.Id && EF.Property<string>(z, "ZoneCode") == competingCode)
+#if NAME_KEY_DROP
+            .Where(z => z.MemberOrchardId == orchard.Id)
+#else
+            .Where(z => z.MemberOrchardId == orchard.Id && EF.Property<string>(z, "ZoneCode") == competitor)
+#endif
             .ToListAsync();
         var leakedHistories = await verifyDb.ChangeHistories.AsNoTracking()
-            .Where(h => h.EntityType == "Zone" && h.Action == "Create" && h.NewValues != null && h.NewValues.Contains("Khu Đua Unique Index"))
+            .Where(h => h.EntityType == "Zone" && h.Action == "Create" && h.NewValues != null && h.NewValues.Contains(attemptName))
             .ToListAsync();
 
         Assert.Multiple(() =>
@@ -2269,40 +2402,86 @@ public class OrchardBoundaryAndZonesIntegrationTests
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
             Assert.That(problem, Is.Not.Null);
             Assert.That(problem!.RootElement.GetProperty("errorCode").GetString(),
+#if NAME_KEY_DROP
+                Is.EqualTo(ZoneErrors.NameAlreadyExists.Code));
+            Assert.That(zonesWithCode.Single().ZoneName, Is.EqualTo(competitor));
+#else
                 Is.EqualTo(ZoneErrors.ZoneCodeAlreadyExists.Code));
+#endif
             Assert.That(zonesWithCode, Has.Count.EqualTo(1), "Only the winning competing Zone row may exist.");
             Assert.That(leakedHistories, Is.Empty, "Failed Zone creation must atomically roll back its pending ChangeHistory row.");
         });
     }
 
+#if NAME_KEY_DROP
     [Test]
-    public async Task UnitOfWork_WhenNonZoneUniqueIndexViolated_DoesNotMisclassifyAsZoneCodeAlreadyExists()
+    public async Task UnitOfWork_WhenOrchardNameIndexIsViolated_ReturnsOrchardNameConflict()
     {
-        var dupCode = $"VO-{Guid.NewGuid():N}"[..10];
+        var ct = TestContext.CurrentContext.CancellationToken;
+        var suffix = Guid.NewGuid();
+        var existing = MemberOrchard.Create($"Orchard {suffix:N}", "Original address");
+        var duplicate = MemberOrchard.Create($"ORCHARD  {suffix:N}", "Competing address");
+
+        using (var seedScope = _factory.Services.CreateScope())
+        {
+            var db = seedScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            db.MemberOrchards.Add(existing);
+            await db.SaveChangesAsync(ct);
+        }
+
+        using var actScope = _factory.Services.CreateScope();
+        var repository = actScope.ServiceProvider.GetRequiredService<IMemberOrchardRepository>();
+        var uow = actScope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+        await repository.AddAsync(duplicate, ct);
+        var result = await uow.SaveChangesAsync(ct);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error.Code, Is.EqualTo(MemberOrchardErrors.NameAlreadyExists.Code));
+            Assert.That(result.Error.Code, Is.Not.EqualTo(ZoneErrors.NameAlreadyExists.Code));
+        });
+
+        using var verifyScope = _factory.Services.CreateScope();
+        var verifyDb = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var persisted = await verifyDb.MemberOrchards.AsNoTracking()
+            .SingleAsync(o => o.Id == existing.Id || o.Id == duplicate.Id, ct);
+        Assert.That(persisted.Id, Is.EqualTo(existing.Id));
+        Assert.That(persisted.OrchardName, Is.EqualTo(existing.OrchardName));
+    }
+#else
+    [TestCase(true, MemberOrchardErrors.CodeAlreadyExistsCode)]
+    [TestCase(false, "Common.UniqueConstraintViolation")]
+    public async Task UnitOfWork_WhenNonZoneUniqueIndexViolated_DoesNotMisclassifyAsZoneCodeAlreadyExists(bool codeWasSupplied, string expectedErrorCode)
+    {
+        var dupCode = $"VO-{Guid.NewGuid():N}"[..10].ToUpperInvariant();
 
         using (var seedScope = _factory.Services.CreateScope())
         {
             var seedDb = seedScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             seedDb.MemberOrchards.Add(MemberOrchard.Create($"Orchard Seed {Guid.NewGuid():N}", "Bến Tre"))
-                .Property<string>("OrchardCode").CurrentValue = dupCode.Trim().ToUpperInvariant();
+                .Property<string>("OrchardCode").CurrentValue = dupCode;
             await seedDb.SaveChangesAsync();
         }
 
         using var actScope = _factory.Services.CreateScope();
-        var actDb = actScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var codes = actScope.ServiceProvider.GetRequiredService<IMemberOrchardLegacyCodes>();
         var uow = actScope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+        var ct = TestContext.CurrentContext.CancellationToken;
 
-        actDb.MemberOrchards.Add(MemberOrchard.Create($"Orchard Dup {Guid.NewGuid():N}", "Bến Tre"))
-                .Property<string>("OrchardCode").CurrentValue = dupCode.Trim().ToUpperInvariant();
-        var saveResult = await uow.SaveChangesAsync(CancellationToken.None);
+        await codes.AddAsync(MemberOrchard.Create($"Orchard Dup {Guid.NewGuid():N}", "Orchard Address"),
+            dupCode, codeWasSupplied, ct);
+        var saveResult = await uow.SaveChangesAsync(ct);
 
         Assert.Multiple(() =>
         {
             Assert.That(saveResult.IsFailure, Is.True);
-            Assert.That(saveResult.Error.Code, Is.EqualTo(MemberOrchardErrors.CodeAlreadyExists(string.Empty, string.Empty).Code));
+            Assert.That(saveResult.Error.Code, Is.EqualTo(expectedErrorCode));
             Assert.That(saveResult.Error.Code, Is.Not.EqualTo(ZoneErrors.ZoneCodeAlreadyExists.Code));
+            Assert.That(saveResult.Error.Description, codeWasSupplied ? Does.Contain(dupCode) : Does.Not.Contain(dupCode));
         });
     }
+#endif
 
     [Test]
     public async Task UnitOfWork_WhenGenericUniqueIndexViolated_FallsBackToCommonErrorAndEvaluatesZoneIndexFalse()
@@ -2334,7 +2513,11 @@ public class OrchardBoundaryAndZonesIntegrationTests
     [Test]
     public async Task UnitOfWork_WhenZoneUniqueIndexViolatedWithoutZoneEntityInEntries_FallsBackToCommonError()
     {
+#if NAME_KEY_DROP
+        const string existingZoneCode = "SEED  ZONE";
+#else
         var existingZoneCode = $"ZN-{Guid.NewGuid():N}"[..15].ToUpperInvariant();
+#endif
         Guid orchardId;
 
         using (var seedScope = _factory.Services.CreateScope())
@@ -2343,9 +2526,9 @@ public class OrchardBoundaryAndZonesIntegrationTests
             var orchardLegacyCode = $"MO-{Guid.NewGuid():N}"[..10].Trim().ToUpperInvariant();
             var orchard = MemberOrchard.Create("Seed Orchard", "Bến Tre");
             seedDb.MemberOrchards.Add(orchard);
-            seedDb.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
+            seedDb.Entry(orchard).SetLegacyCatalogCode("OrchardCode", orchardLegacyCode);
             orchardId = orchard.Id;
-            seedDb.Zones.Add(Zone.Create(orchardId, "Seed Zone", CreateValidCirclePolygon(106.5, 10.5, 0.001, 10))).Property<string>("ZoneCode").CurrentValue = (existingZoneCode).Trim().ToUpperInvariant();
+            seedDb.Zones.Add(Zone.Create(orchardId, "Seed Zone", CreateValidCirclePolygon(106.5, 10.5, 0.001, 10))).SetLegacyCatalogCode("ZoneCode", (existingZoneCode).Trim().ToUpperInvariant());
             await seedDb.SaveChangesAsync();
         }
 
@@ -2404,13 +2587,22 @@ public class OrchardBoundaryAndZonesIntegrationTests
                 command.Parameters.Add(pOrchardId);
 
                 var pCode = command.CreateParameter();
+#if NAME_KEY_DROP
+                pCode.ParameterName = "@injected_name_key";
+                pCode.Value = NormalizedNameKey.Encode(existingCode);
+#else
                 pCode.ParameterName = "@injected_zone_code";
                 pCode.Value = existingCode;
+#endif
                 command.Parameters.Add(pCode);
 
                 var pName = command.CreateParameter();
                 pName.ParameterName = "@injected_zone_name";
+#if NAME_KEY_DROP
+                pName.Value = existingCode;
+#else
                 pName.Value = "InjectedDup";
+#endif
                 command.Parameters.Add(pName);
 
                 var pWkt = command.CreateParameter();
@@ -2418,7 +2610,17 @@ public class OrchardBoundaryAndZonesIntegrationTests
                 pWkt.Value = "POLYGON((106.0 10.0, 106.1 10.0, 106.1 10.1, 106.0 10.1, 106.0 10.0))";
                 command.Parameters.Add(pWkt);
 
+#if NAME_KEY_DROP
+                const string duplicateInsert = "INSERT INTO [Zones] ([Id], [MemberOrchardId], [NormalizedNameKey], [ZoneName], [ZonePolygon]) VALUES (@injected_zone_id, @injected_orchard_id, @injected_name_key, @injected_zone_name, geometry::STGeomFromText(@injected_zone_wkt, 4326));\r\n";
+#elif NAME_KEY_ENFORCE
+                var pNameKey = command.CreateParameter();
+                pNameKey.ParameterName = "@injected_name_key";
+                pNameKey.Value = NormalizedNameKey.Encode("InjectedDup");
+                command.Parameters.Add(pNameKey);
+                const string duplicateInsert = "INSERT INTO [Zones] ([Id], [MemberOrchardId], [ZoneCode], [ZoneName], [ZonePolygon], [NormalizedNameKey]) VALUES (@injected_zone_id, @injected_orchard_id, @injected_zone_code, @injected_zone_name, geometry::STGeomFromText(@injected_zone_wkt, 4326), @injected_name_key);\r\n";
+#else
                 const string duplicateInsert = "INSERT INTO [Zones] ([Id], [MemberOrchardId], [ZoneCode], [ZoneName], [ZonePolygon]) VALUES (@injected_zone_id, @injected_orchard_id, @injected_zone_code, @injected_zone_name, geometry::STGeomFromText(@injected_zone_wkt, 4326));\r\n";
+#endif
                 command.CommandText = duplicateInsert + command.CommandText;
             }
         }
@@ -2583,7 +2785,7 @@ public class OrchardBoundaryAndZonesIntegrationTests
     private sealed class CompetingZoneInsertBeforeSaveInterceptor(
         IServiceProvider rootServices,
         Guid orchardId,
-        string competingZoneCode,
+        string competitor,
         Polygon competingPolygon) : SaveChangesInterceptor
     {
         private int _triggered;
@@ -2596,12 +2798,21 @@ public class OrchardBoundaryAndZonesIntegrationTests
             CancellationToken cancellationToken = default)
         {
             if (eventData.Context is ApplicationDbContext db
-                && db.ChangeTracker.Entries<Zone>().Any(e => e.State == EntityState.Added && e.Property<string>("ZoneCode").CurrentValue == competingZoneCode)
+                && db.ChangeTracker.Entries<Zone>().Any(e => e.State == EntityState.Added && e.Entity.MemberOrchardId == orchardId
+#if NAME_KEY_DROP
+                    && NormalizedNameKey.Encode(e.Entity.ZoneName).SequenceEqual(NormalizedNameKey.Encode(competitor)))
+#else
+                    && e.Property<string>("ZoneCode").CurrentValue == competitor)
+#endif
                 && Interlocked.Exchange(ref _triggered, 1) == 0)
             {
                 using var competingScope = rootServices.CreateScope();
                 var competingDb = competingScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-                competingDb.Zones.Add(Zone.Create(orchardId, "Competing Winner Zone", competingPolygon)).Property<string>("ZoneCode").CurrentValue = (competingZoneCode).Trim().ToUpperInvariant();
+#if NAME_KEY_DROP
+                competingDb.Zones.Add(Zone.Create(orchardId, competitor, competingPolygon));
+#else
+                competingDb.Zones.Add(Zone.Create(orchardId, "Competing Winner Zone", competingPolygon)).SetLegacyCatalogCode("ZoneCode", competitor.Trim().ToUpperInvariant());
+#endif
                 await competingDb.SaveChangesAsync(cancellationToken);
             }
 

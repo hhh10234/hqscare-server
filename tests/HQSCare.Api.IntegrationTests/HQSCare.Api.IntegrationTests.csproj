@@ -4,6 +4,9 @@
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(NameKeyReleaseProfile)' == 'Enforce'">
+    <DefineConstants>$(DefineConstants);NAME_KEY_ENFORCE</DefineConstants>
+  </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Api\HQSCare.Api.csproj" />

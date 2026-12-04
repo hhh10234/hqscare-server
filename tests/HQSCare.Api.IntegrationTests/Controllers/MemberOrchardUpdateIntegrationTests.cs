@@ -50,19 +50,23 @@ public class MemberOrchardUpdateIntegrationTests
     {
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var orchardLegacyCode = $"UPDATE_{Guid.NewGuid():N}".Trim().ToUpperInvariant();
-        var orchard = MemberOrchard.Create("Original", "Address", 100m, "Contact");
+        var orchard = MemberOrchard.Create($"Original {Guid.NewGuid():N}", "Address", 100m, "Contact");
+        var orchardLegacyCode = SeedCode(orchard.Id);
         db.MemberOrchards.Add(orchard);
-        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
+        db.Entry(orchard).SetLegacyCatalogCode("OrchardCode", orchardLegacyCode);
         await db.SaveChangesAsync();
         return orchard;
     }
+
+    private static string SeedCode(Guid id) => $"UPDATE_{id:N}".ToUpperInvariant();
 
     private async Task<MemberOrchardDetailDto> GetDetailAsync(Guid id)
     {
         using var response = await _client.GetAsync($"/api/member-orchards/{id}");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var detail = await response.Content.ReadFromJsonAsync<MemberOrchardDetailDto>(JsonOptions);
+        using var payload = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.That(payload.RootElement.TryGetProperty("orchardCode", out _), Is.False);
+        var detail = payload.RootElement.Deserialize<MemberOrchardDetailDto>(JsonOptions);
         Assert.That(detail, Is.Not.Null);
         Assert.That(detail!.RowVersion, Has.Length.EqualTo(8));
         return detail;
@@ -85,10 +89,14 @@ public class MemberOrchardUpdateIntegrationTests
         var updated = await GetDetailAsync(orchard.Id);
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+#if NAME_KEY_DROP
+        var persisted = await db.MemberOrchards.SingleAsync(o => o.Id == orchard.Id);
+#else
         var persistedCode = await db.MemberOrchards.AsNoTracking()
             .Where(o => o.Id == orchard.Id)
             .Select(o => EF.Property<string>(o, "OrchardCode"))
             .SingleAsync();
+#endif
         var history = await db.ChangeHistories.AsNoTracking()
             .SingleAsync(h => h.EntityId == orchard.Id && h.Action == "Update");
         var actor = await db.Users.AsNoTracking()
@@ -99,8 +107,11 @@ public class MemberOrchardUpdateIntegrationTests
             Assert.That(updated.Address, Is.EqualTo("Updated Address"));
             Assert.That(updated.ApproximateArea, Is.EqualTo(250.1234m));
             Assert.That(updated.ContactInformation, Is.Null);
-            Assert.That(updated.OrchardCode, Is.EqualTo(original.OrchardCode));
-            Assert.That(persistedCode, Is.EqualTo(original.OrchardCode));
+#if NAME_KEY_DROP
+            db.Entry(persisted).AssertV1NameKey(updatedName);
+#else
+            Assert.That(persistedCode, Is.EqualTo(SeedCode(orchard.Id)));
+#endif
             Assert.That(updated.Status, Is.EqualTo(original.Status));
             Assert.That(updated.RowVersion, Is.Not.EqualTo(original.RowVersion));
             Assert.That(history.ChangedBy, Is.EqualTo(actor.Id));
@@ -109,8 +120,12 @@ public class MemberOrchardUpdateIntegrationTests
         });
         using var before = JsonDocument.Parse(history.OldValues!);
         using var after = JsonDocument.Parse(history.NewValues!);
-        Assert.That(before.RootElement.GetProperty("OrchardName").GetString(), Is.EqualTo("Original"));
+        Assert.That(before.RootElement.GetProperty("OrchardName").GetString(), Is.EqualTo(orchard.OrchardName));
         Assert.That(after.RootElement.GetProperty("OrchardName").GetString(), Is.EqualTo(updatedName));
+#if NAME_KEY_DROP
+        Assert.That(before.RootElement.TryGetProperty("OrchardCode", out _), Is.False);
+        Assert.That(after.RootElement.TryGetProperty("OrchardCode", out _), Is.False);
+#endif
     }
 
     [TestCase("boundaryPolygon", "null")]
@@ -168,11 +183,7 @@ public class MemberOrchardUpdateIntegrationTests
 
         Assert.That(deactivated.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var inactive = await GetDetailAsync(orchard.Id);
-        Assert.Multiple(() =>
-        {
-            Assert.That(inactive.Status, Is.EqualTo(OrchardStatus.Inactive));
-            Assert.That(inactive.OrchardCode, Is.EqualTo(original.OrchardCode));
-        });
+        Assert.That(inactive.Status, Is.EqualTo(OrchardStatus.Inactive));
         using var activated = await _client.PutAsJsonAsync(
             $"/api/member-orchards/{orchard.Id}/status",
             new UpdateMemberOrchardStatusRequest(true, inactive.RowVersion));
@@ -181,16 +192,23 @@ public class MemberOrchardUpdateIntegrationTests
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+#if NAME_KEY_DROP
+        var persisted = await db.MemberOrchards.SingleAsync(o => o.Id == orchard.Id);
+#else
         var persisted = await db.MemberOrchards.AsNoTracking()
             .Where(o => o.Id == orchard.Id)
             .Select(o => new { o.Status, OrchardCode = EF.Property<string>(o, "OrchardCode") })
             .SingleAsync();
+#endif
         Assert.Multiple(() =>
         {
             Assert.That(active.Status, Is.EqualTo(OrchardStatus.Active));
-            Assert.That(active.OrchardCode, Is.EqualTo(original.OrchardCode));
             Assert.That(persisted.Status, Is.EqualTo(OrchardStatus.Active));
-            Assert.That(persisted.OrchardCode, Is.EqualTo(original.OrchardCode));
+#if NAME_KEY_DROP
+            db.Entry(persisted).AssertV1NameKey(orchard.OrchardName);
+#else
+            Assert.That(persisted.OrchardCode, Is.EqualTo(SeedCode(orchard.Id)));
+#endif
         });
         var history = await db.ChangeHistories.AsNoTracking()
             .Where(h => h.EntityId == orchard.Id).ToListAsync();
@@ -263,7 +281,11 @@ public class MemberOrchardUpdateIntegrationTests
     }
 
     [Test]
+#if NAME_KEY_DROP || NAME_KEY_ENFORCE
+    public async Task Information_WhenAnotherOrchardReservesTheName_Returns409WithoutUpdateOrAudit()
+#else
     public async Task Information_WhenNameUsedByAnotherOrchard_UpdatesAndRecordsHistory()
+#endif
     {
         await AuthenticateAsync();
         var first = await SeedAsync();
@@ -280,6 +302,19 @@ public class MemberOrchardUpdateIntegrationTests
 
         using var response = await _client.PutAsJsonAsync($"/api/member-orchards/{second.Id}",
             new UpdateMemberOrchardInformationRequest(
+#if NAME_KEY_DROP || NAME_KEY_ENFORCE
+                sharedName.ToUpperInvariant(), detail.Address, detail.ApproximateArea, detail.ContactInformation, detail.RowVersion));
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+        using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.That(problem.RootElement.GetProperty("errorCode").GetString(), Is.EqualTo("MemberOrchard.NameAlreadyExists"));
+        var unchanged = await GetDetailAsync(second.Id);
+        Assert.That(unchanged.OrchardName, Is.EqualTo(detail.OrchardName));
+        Assert.That(unchanged.RowVersion, Is.EqualTo(detail.RowVersion));
+        using var verificationScope = _factory.Services.CreateScope();
+        var verificationDb = verificationScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.That(await verificationDb.MemberOrchards.CountAsync(o => o.OrchardName == sharedName), Is.EqualTo(1));
+        Assert.That(await verificationDb.ChangeHistories.AnyAsync(h => h.EntityId == second.Id), Is.False);
+#else
                 sharedName, detail.Address, detail.ApproximateArea, detail.ContactInformation, detail.RowVersion));
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
@@ -288,6 +323,7 @@ public class MemberOrchardUpdateIntegrationTests
         var verificationDb = verificationScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         Assert.That(await verificationDb.MemberOrchards.CountAsync(o => o.OrchardName == sharedName), Is.EqualTo(2));
         Assert.That(await verificationDb.ChangeHistories.CountAsync(h => h.EntityId == second.Id), Is.EqualTo(1));
+#endif
     }
 
     [TestCase(false)]
@@ -479,6 +515,10 @@ public class MemberOrchardUpdateIntegrationTests
     private sealed class GatedOrchardRepository(
         IMemberOrchardRepository inner, UpdateGate gate) : IMemberOrchardRepository
     {
+#if NAME_KEY_DROP
+        public Task AddAsync(MemberOrchard orchard, CancellationToken ct) => inner.AddAsync(orchard, ct);
+#endif
+
         public void SetOriginalRowVersion(MemberOrchard orchard, byte[] rowVersion)
             => inner.SetOriginalRowVersion(orchard, rowVersion);
 

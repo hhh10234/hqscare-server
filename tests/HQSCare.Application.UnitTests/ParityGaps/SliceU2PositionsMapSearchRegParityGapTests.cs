@@ -1307,13 +1307,13 @@ public sealed class SliceU2PositionsMapSearchRegParityGapTests
     {
         var ownerId = Guid.NewGuid();
         var orchardId = Guid.NewGuid();
-        var zone = new MapZoneDto(Guid.NewGuid(), "ZN-01", "Zone 1", _mapBoundaryDto, 1, 0);
+        var zone = new MapZoneDto(Guid.NewGuid(), "Zone 1", _mapBoundaryDto, 1, 0);
         var queries = new FakeOrchardMapQueries
         {
             LayersResult = new OrchardMapLayersDto([zone], [], [], [])
         };
         queries.OrchardsByOwnerId[ownerId] =
-            new OrchardMapHeaderDto(orchardId, "ORC-INACT", "Dormant Orchard", OrchardStatus.Inactive, _mapBoundaryDto);
+            new OrchardMapHeaderDto(orchardId, "Dormant Orchard", OrchardStatus.Inactive, _mapBoundaryDto);
 
         var handler = new GetOrchardMapQueryHandler(queries, new FakeCurrentUser(ownerId), new FakeTimeProvider(_fixedUtcNow));
         var result = await handler.Handle(new GetOrchardMapQuery(null, null, null, null, null), CancellationToken.None);
@@ -1412,18 +1412,18 @@ public sealed class SliceU2PositionsMapSearchRegParityGapTests
         var lineDto = new MapGeoJsonLineStringDto("LineString", [[106.1, 10.1], [106.2, 10.2]]);
         var pointDto = new MapGeoJsonPointDto("Point", [106.15, 10.15]);
         var plantDto = new MapPlantDto(plantId, varietyId, "Pomelo", PlantLifecycleStatus.Active, _defaultPlantingDate);
-        var zoneDto = new MapZoneDto(zoneId, "ZN-01", "North", _mapBoundaryDto, 2, 1);
-        var rowDto = new MapRowDto(rowId, zoneId, "RW-01", "Row 1", lineDto, 1, 0);
+        var zoneDto = new MapZoneDto(zoneId, "North", _mapBoundaryDto, 2, 1);
+        var rowDto = new MapRowDto(rowId, zoneId, "Row 1", lineDto, 1, 0);
         var posWithPlant = new MapPositionDto(posId1, rowId, 1, pointDto, plantDto, 1, 0);
         var posWithoutPlant = new MapPositionDto(posId2, rowId, 2, pointDto, null, 0, 0);
         var layersDto = new OrchardMapLayersDto([zoneDto], [rowDto], [posWithPlant, posWithoutPlant], [OrchardMapLayer.Positions]);
         var bbox = new MapBoundingBox(106.1, 10.1, 106.4, 10.4);
 
         var populatedMap = new OrchardMapDto(
-            orchardId, "ORCH-01", "Orchard 1", OrchardStatus.Active, true, _mapBoundaryDto,
+            orchardId, "Orchard 1", OrchardStatus.Active, true, _mapBoundaryDto,
             [zoneDto], [rowDto], [posWithPlant, posWithoutPlant], [OrchardMapLayer.Positions]);
         var emptyMap = new OrchardMapDto(
-            orchardId, "ORCH-01", "Orchard 1", OrchardStatus.Inactive, false, null, [], [], [], []);
+            orchardId, "Orchard 1", OrchardStatus.Inactive, false, null, [], [], [], []);
 
         var renamedMap = populatedMap with { OrchardName = "Renamed Orchard" };
         var clearedPosition = posWithPlant with { CurrentPlant = null };
@@ -1447,7 +1447,6 @@ public sealed class SliceU2PositionsMapSearchRegParityGapTests
             Assert.That(emptyMap.TruncatedLayers, Is.Empty);
 
             Assert.That(renamedMap.OrchardName, Is.EqualTo("Renamed Orchard"));
-            Assert.That(renamedMap.OrchardCode, Is.EqualTo("ORCH-01"));
             Assert.That(renamedMap.Boundary, Is.SameAs(_mapBoundaryDto));
             Assert.That(clearedPosition.CurrentPlant, Is.Null);
             Assert.That(clearedPosition.Id, Is.EqualTo(posId1));
@@ -1465,14 +1464,14 @@ public sealed class SliceU2PositionsMapSearchRegParityGapTests
         var ownerId = Guid.NewGuid();
         var orchardId = Guid.NewGuid();
         var rowLine = new MapGeoJsonLineStringDto("LineString", [[106.1, 10.1], [106.2, 10.2]]);
-        var matchingRow = new MapSearchRowDto(Guid.NewGuid(), Guid.NewGuid(), "ZN-01", "ROW-01", "Row One", rowLine);
+        var matchingRow = new MapSearchRowDto(Guid.NewGuid(), Guid.NewGuid(), "Zone 1", "Row One", rowLine);
 
         var queries = new FakeOrchardMapQueries
         {
             SearchResult = new MapSearchItemsDto([], [matchingRow], [], [], [])
         };
         queries.OrchardsByOwnerId[ownerId] =
-            new OrchardMapHeaderDto(orchardId, "ORC-INACT", "Dormant Orchard", OrchardStatus.Inactive, _mapBoundaryDto);
+            new OrchardMapHeaderDto(orchardId, "Dormant Orchard", OrchardStatus.Inactive, _mapBoundaryDto);
 
         var handler = new SearchOrchardObjectsQueryHandler(queries, new FakeCurrentUser(ownerId));
         var result = await handler.Handle(
@@ -1550,15 +1549,15 @@ public sealed class SliceU2PositionsMapSearchRegParityGapTests
         var lineDto = new MapGeoJsonLineStringDto("LineString", [[106.1, 10.1], [106.2, 10.2]]);
         var pointDto = new MapGeoJsonPointDto("Point", [106.15, 10.15]);
         var currentPlant = new MapPlantDto(plantId, varietyId, "Pomelo", PlantLifecycleStatus.Active, plantingDate);
-        var searchZone = new MapSearchZoneDto(zoneId, "ZN-01", "Zone 1", _mapBoundaryDto);
-        var searchRow = new MapSearchRowDto(rowId, zoneId, "ZN-01", "RW-01", "Row 1", lineDto);
-        var searchPosWithPlant = new MapSearchPositionDto(posId1, zoneId, "ZN-01", rowId, "RW-01", 1, pointDto, currentPlant);
-        var searchPosNoPlant = new MapSearchPositionDto(posId2, zoneId, "ZN-01", rowId, "RW-01", 2, pointDto, null);
+        var searchZone = new MapSearchZoneDto(zoneId, "Zone 1", _mapBoundaryDto);
+        var searchRow = new MapSearchRowDto(rowId, zoneId, "Zone 1", "Row 1", lineDto);
+        var searchPosWithPlant = new MapSearchPositionDto(posId1, zoneId, "Zone 1", rowId, "Row 1", 1, pointDto, currentPlant);
+        var searchPosNoPlant = new MapSearchPositionDto(posId2, zoneId, "Zone 1", rowId, "Row 1", 2, pointDto, null);
         var searchPlantActive = new MapSearchPlantDto(
-            plantId, zoneId, "ZN-01", rowId, "RW-01", posId1, 1, varietyId, "VR-01", "Pomelo",
+            plantId, zoneId, "Zone 1", rowId, "Row 1", posId1, 1, varietyId, "Pomelo",
             PlantLifecycleStatus.Active, plantingDate, plantingDate, pointDto);
         var searchPlantRemoved = new MapSearchPlantDto(
-            Guid.NewGuid(), zoneId, "ZN-01", rowId, "RW-01", posId2, 2, varietyId, "VR-01", "Pomelo",
+            Guid.NewGuid(), zoneId, "Zone 1", rowId, "Row 1", posId2, 2, varietyId, "Pomelo",
             PlantLifecycleStatus.Removed, plantingDate, effectiveDate, pointDto);
 
         var searchCriteria = new OrchardSearchCriteria(

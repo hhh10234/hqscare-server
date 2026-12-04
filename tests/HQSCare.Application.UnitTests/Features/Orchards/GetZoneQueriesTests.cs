@@ -77,7 +77,6 @@ public class GetZoneQueriesTests
         var zoneDto = new ZoneDto(
             Guid.NewGuid(),
             orchardId,
-            "ZN-01",
             "Khu 1",
             new GeoJsonPolygonDto("Polygon", []),
             "token");
@@ -97,7 +96,7 @@ public class GetZoneQueriesTests
             Assert.That(result.IsSuccess, Is.True);
             Assert.That(result.Value.Metadata.TotalCount, Is.EqualTo(1));
             Assert.That(result.Value.Items.Count, Is.EqualTo(1));
-            Assert.That(result.Value.Items[0].ZoneCode, Is.EqualTo("ZN-01"));
+            Assert.That(result.Value.Items[0], Is.EqualTo(zoneDto));
         });
     }
 
@@ -168,7 +167,6 @@ public class GetZoneQueriesTests
         var zoneDto = new ZoneDto(
             Guid.NewGuid(),
             orchardId,
-            "ZN-01",
             "Khu 1",
             new GeoJsonPolygonDto("Polygon", []),
             "token");
@@ -203,7 +201,6 @@ public class GetZoneQueriesTests
         var zoneDto = new ZoneDto(
             Guid.NewGuid(),
             orchardId,
-            "ZN-01",
             "Khu 1",
             new GeoJsonPolygonDto("Polygon", []),
             "token");
@@ -223,7 +220,7 @@ public class GetZoneQueriesTests
         {
             Assert.That(result.IsSuccess, Is.True);
             Assert.That(result.Value.Items, Has.Count.EqualTo(1));
-            Assert.That(result.Value.Items[0].ZoneCode, Is.EqualTo("ZN-01"));
+            Assert.That(result.Value.Items[0], Is.EqualTo(zoneDto));
             Assert.That(queries.LastRequestedOrchardId, Is.EqualTo(orchardId));
             Assert.That(queries.LastRequestedOwnerId, Is.EqualTo(ownerId));
             Assert.That(budgetGuard.CallCount, Is.EqualTo(1));

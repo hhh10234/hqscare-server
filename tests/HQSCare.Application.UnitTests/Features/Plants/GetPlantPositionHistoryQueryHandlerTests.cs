@@ -35,7 +35,7 @@ public class GetPlantPositionHistoryQueryHandlerTests
     private static PlantPositionHistoryDto History(Guid positionId)
     {
         var location = new PlantLocationDto(
-            positionId, 1, Guid.NewGuid(), "ROW-01", "Row 1", Guid.NewGuid(), "ZN-01", "Zone 1",
+            positionId, 1, Guid.NewGuid(), "Row 1", Guid.NewGuid(), "Zone 1",
             new GeoJsonPointDto("Point", [106.15, 10.15]));
         return new PlantPositionHistoryDto(location, [], 0);
     }

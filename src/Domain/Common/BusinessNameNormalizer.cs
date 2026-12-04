@@ -22,7 +22,8 @@ public static partial class BusinessNameNormalizer
 
         var normalized = trimmed.Normalize(NormalizationForm.FormC);
         var collapsed = WhitespaceRegex().Replace(normalized, " ");
-        return collapsed.ToLowerInvariant();
+        // Lowercasing can make a previously uncomposable sequence eligible for NFC composition.
+        return collapsed.ToLowerInvariant().Normalize(NormalizationForm.FormC);
     }
 
     [GeneratedRegex(@"\s+")]

@@ -55,7 +55,7 @@ internal static class TaskLaborCostTestData
             "Test Address",
             ownerId: ownerId);
         db.MemberOrchards.Add(orchard);
-        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
+        db.Entry(orchard).SetLegacyCatalogCode("OrchardCode", orchardLegacyCode);
         await db.SaveChangesAsync();
         return orchard.Id;
     }
@@ -73,9 +73,9 @@ internal static class TaskLaborCostTestData
 
         var polygon = MonitoringReportingTestHelpers.CreatePolygon(106.1, 10.1, 106.2, 10.2);
         var zoneLegacyCode = ($"Z_{Guid.NewGuid():N}"[..10]).Trim().ToUpperInvariant();
-        var zone = Zone.Create(orchardId, "Task Zone", polygon);
+        var zone = Zone.Create(orchardId, $"Task Zone {Guid.NewGuid():N}", polygon);
         await db.Zones.AddAsync(zone);
-        db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
+        db.Entry(zone).SetLegacyCatalogCode("ZoneCode", zoneLegacyCode);
 
         var findingRes = Finding.Create(
             orchardId,

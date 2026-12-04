@@ -518,6 +518,13 @@ public class MaterialStockReceiptCommandTests
             ct.ThrowIfCancellationRequested();
             return Task.FromResult(Orchards.FirstOrDefault(o => o.OwnerId == ownerId));
         }
+
+        public Task AddAsync(MemberOrchard orchard, CancellationToken ct = default)
+        {
+            ct.ThrowIfCancellationRequested();
+            Orchards.Add(orchard);
+            return Task.CompletedTask;
+        }
     }
 
     private sealed class FakeInventoryItemRepository : IInventoryItemRepository

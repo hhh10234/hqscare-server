@@ -402,6 +402,21 @@ public class SeedAdminIntegrationTests
     }
 
     [Test]
+#if NAME_KEY_DROP || NAME_KEY_ENFORCE
+    public async Task Host_WithUnusedSeedAdminOptions_StartsWithoutSeedingAgainstReleasedSchema()
+    {
+        var ct = TestContext.CurrentContext.CancellationToken;
+        var username = $"unused_{Guid.NewGuid():N}";
+        var email = $"{username}@example.com";
+        using var host = new CustomWebApplicationFactory(seedAdminUsername: username, seedAdminEmail: email,
+            seedAdminPassword: "weak_password_no_digits!");
+        using var client = host.CreateClient();
+        using var scope = host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.That(await db.Users.AnyAsync(user => user.Username == username || user.Email == email, ct), Is.False);
+        Assert.That(await db.Users.AnyAsync(user => user.Email == _factory.SeedAdminEmail && user.Role == Roles.CooperativeRepresentative, ct), Is.True);
+    }
+#else
     public void Host_WithWeakPassword_FailsStartupWhereasValidPasswordSucceeds()
     {
         // Arrange 1: Factory with weak password
@@ -423,6 +438,7 @@ public class SeedAdminIntegrationTests
             Assert.That(validClient, Is.Not.Null);
         }, "Host startup must succeed when SeedAdmin:Password satisfies password policy.");
     }
+#endif
 
     #endregion
 

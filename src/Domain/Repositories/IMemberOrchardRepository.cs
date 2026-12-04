@@ -4,6 +4,9 @@ namespace HQSCare.Domain.Repositories;
 
 public interface IMemberOrchardRepository
 {
+#if NAME_KEY_DROP
+    Task AddAsync(MemberOrchard orchard, CancellationToken ct);
+#endif
     Task<MemberOrchard?> GetByIdAsync(Guid id, CancellationToken ct = default);
 
     Task<MemberOrchard?> GetByIdAsNoTrackingAsync(Guid id, CancellationToken ct = default) => GetByIdAsync(id, ct);

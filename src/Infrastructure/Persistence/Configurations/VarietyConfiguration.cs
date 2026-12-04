@@ -19,11 +19,16 @@ internal sealed class VarietyConfiguration : IEntityTypeConfiguration<Variety>
         builder.Property(x => x.FruitTypeId)
             .IsRequired();
 
+#if NAME_KEY_DROP
+        NormalizedNameKeyConfiguration.Configure(builder, "UX_Varieties_FruitTypeId_NormalizedNameKey", nameof(Variety.FruitTypeId));
+#else
         LegacyCatalogCodeConfiguration.Configure(builder, LegacyCatalogCodeConfiguration.Code);
 
         builder.HasIndex(nameof(Variety.FruitTypeId), LegacyCatalogCodeConfiguration.Code)
             .IsUnique()
             .HasDatabaseName("UQ_Varieties_FruitType_Code");
+        NormalizedNameKeyConfiguration.Configure(builder);
+#endif
 
         builder.Property(x => x.Name)
             .HasMaxLength(Variety.MaxNameLength)

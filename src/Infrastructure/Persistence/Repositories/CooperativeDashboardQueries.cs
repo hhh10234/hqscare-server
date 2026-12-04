@@ -2,7 +2,6 @@ using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.Dashboards.CooperativeCoordination;
 using HQSCare.Application.Features.Dashboards.CooperativeCoordination.DTOs;
 using HQSCare.Domain.Enums;
-using HQSCare.Infrastructure.Persistence.Configurations;
 using Microsoft.EntityFrameworkCore;
 
 namespace HQSCare.Infrastructure.Persistence.Repositories;
@@ -166,8 +165,7 @@ internal sealed class CooperativeDashboardQueries(ApplicationDbContext context) 
             .Take(boundedLimit)
             .Select(o => new UnpublishedOrchardSummaryDto(
                 o.Id,
-                o.OrchardName,
-                EF.Property<string>(o, LegacyCatalogCodeConfiguration.OrchardCode)))
+                o.OrchardName))
             .ToListAsync(ct);
 
         return new CooperativeCoordinationDashboardDto(
@@ -419,7 +417,7 @@ internal sealed class CooperativeDashboardQueries(ApplicationDbContext context) 
                 o.OrchardName,
                 "Unshared",
                 null,
-                EF.Property<string>(o, LegacyCatalogCodeConfiguration.OrchardCode),
+                null,
                 "No published summaries"))
             .ToListAsync(ct);
 

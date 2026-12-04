@@ -2,7 +2,9 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using HQSCare.Api.IntegrationTests.Common;
+#if !NAME_KEY_DROP
 using HQSCare.Application.Common.Models;
+#endif
 using HQSCare.Application.Features.Allocations;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
@@ -59,8 +61,7 @@ public class AllocationsIntegrationTests
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var suffix = Guid.NewGuid().ToString("N");
             var day = new DateOnly(2026, 11, 17);
-            var orchardLegacyCode = $"AP-{suffix}".Trim().ToUpperInvariant();
-            var orchard = MemberOrchard.Create("Allocation Orchard", "Test Address");
+            var orchard = MemberOrchard.Create($"Allocation Orchard {suffix}", "Test Address");
             orchard.AssignOwner(actor);
             var fruit = FruitType.Create($"Allocation Fruit {suffix}");
             var unit = Unit.Create($"AU-{suffix}", $"Allocation Unit {suffix}");
@@ -70,8 +71,10 @@ public class AllocationsIntegrationTests
             supplyId = request.AddItem(item.Id, 100m, "Grade A", day.AddDays(2), day.AddDays(10)).Value.Id;
             request.Publish(day);
             await db.AddRangeAsync(orchard, fruit, unit, contract, request);
-            db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
+#if !NAME_KEY_DROP
+            db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = $"AP-{suffix}".Trim().ToUpperInvariant();
             db.Entry(fruit).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"AF-{suffix}");
+#endif
             await db.SaveChangesAsync();
             contractId = contract.Id;
             orchardId = orchard.Id;
@@ -96,7 +99,11 @@ public class AllocationsIntegrationTests
         var applyPath = $"/api/output-contracts/{contractId}/allocations";
         var unconfirmed = await _client.PutAsJsonAsync(applyPath, new
         {
-            pairs, preview.SnapshotToken, preview.RowVersion, confirmBelowTarget = false, confirmAboveCommitment = false
+            pairs,
+            preview.SnapshotToken,
+            preview.RowVersion,
+            confirmBelowTarget = false,
+            confirmAboveCommitment = false
         });
         Assert.That(unconfirmed.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
         var applyBody = new { pairs, preview.SnapshotToken, preview.RowVersion, confirmBelowTarget = true, confirmAboveCommitment = true };

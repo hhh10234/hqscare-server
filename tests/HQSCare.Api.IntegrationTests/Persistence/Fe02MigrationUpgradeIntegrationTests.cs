@@ -1,14 +1,7 @@
 using HQSCare.Api.IntegrationTests.Common;
-using HQSCare.Application.Common.Models;
 using HQSCare.Domain.Entities;
 using HQSCare.Infrastructure.Persistence;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Migrations;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Hosting;
 using NUnit.Framework;
 
 namespace HQSCare.Api.IntegrationTests.Persistence;
@@ -17,31 +10,18 @@ namespace HQSCare.Api.IntegrationTests.Persistence;
 [NonParallelizable]
 public class Fe02MigrationUpgradeIntegrationTests
 {
-    private sealed class UpgradeFactory : CustomWebApplicationFactory
-    {
-        protected override void ConfigureWebHost(IWebHostBuilder builder)
-        {
-            base.ConfigureWebHost(builder);
-            builder.ConfigureServices(services => services.RemoveAll<IHostedService>());
-        }
-    }
-
     [Test]
     public async Task Upgrade_ResponseInformation_PreservesLegacyAndRequiresExplicitNewContent()
     {
-        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseSqlServer(CustomWebApplicationFactory.GetIntegrationConnectionString(), sql => sql.UseNetTopologySuite())
-            .Options;
+        var ct = TestContext.CurrentContext.CancellationToken;
+        var options = HistoricalMigrationDatabase.CreateOptions();
         await using var db = new ApplicationDbContext(options);
-        CustomWebApplicationFactory.AssertSafeIntegrationTestDatabase(db.Database.GetConnectionString()!);
-        var migrator = db.GetService<IMigrator>();
+        await using var lease = await HistoricalMigrationDatabase.ResetAndMigrateAsync(db, "20261116022135_AddFe02TechnicalLedgers");
         var day = new DateOnly(2026, 11, 16);
         var now = new DateTimeOffset(2026, 11, 16, 8, 0, 0, TimeSpan.Zero);
         var legacyId = Guid.NewGuid();
         try
         {
-            await Phase7SupplyChainPersistenceIntegrationTests.ResetAndMigrateToAsync(
-                db, "20261116022135_AddFe02TechnicalLedgers");
             var fruit = FruitType.Create("Information Test Fruit");
             var unit = Unit.Create("INFO-UNIT", "Information Test Unit");
             var orchardLegacyCode = "INFO-ORCHARD".Trim().ToUpperInvariant();
@@ -51,9 +31,9 @@ public class Fe02MigrationUpgradeIntegrationTests
             var contract = created.Value;
             var item = contract.AddItem(fruit.Id, unit.Id, "Grade A", 100m, 1000m, day.AddDays(10));
             Assert.That(item.IsSuccess, Is.True);
-            await db.AddRangeAsync(fruit, unit, orchard);
-            db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
-            db.Entry(fruit).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize("INFO-FRUIT");
+            await HistoricalMigrationDatabase.InsertFruitAsync(db, fruit, "INFO-FRUIT", ct);
+            await HistoricalMigrationDatabase.InsertOrchardAsync(db, orchard, orchardLegacyCode, ct);
+            await db.Units.AddAsync(unit, ct);
             await Phase7SupplyChainPersistenceIntegrationTests.InsertLegacyContractAsync(db, contract, now);
             await db.SaveChangesAsync();
             await db.Database.ExecuteSqlInterpolatedAsync($"""
@@ -61,7 +41,7 @@ public class Fe02MigrationUpgradeIntegrationTests
                     (Id,ContractItemId,MemberOrchardId,AdditionalQuantity,RequestDate,DeliveryDeadline,Status,Notes,CreatedAt)
                 VALUES ({legacyId},{item.Value.Id},{orchard.Id},{10m},{day},{day.AddDays(5)},{1},{"Legacy note"},{now});
                 """);
-            await migrator.MigrateAsync();
+            await lease.MigrateAsync(ct);
 
             await using var readDb = new ApplicationDbContext(options);
             var legacy = await readDb.SupplementaryRequests.AsNoTracking().SingleAsync(x => x.Id == legacyId);
@@ -100,18 +80,17 @@ public class Fe02MigrationUpgradeIntegrationTests
         finally
         {
             db.ChangeTracker.Clear();
-            await migrator.MigrateAsync();
+            await lease.MigrateAsync(ct);
         }
     }
 
     [Test]
     public async Task Upgrade_SeededBaseline_PreservesBusinessRowsAndAddsConcurrency()
     {
-        await using var factory = new UpgradeFactory();
-        using var scope = factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        CustomWebApplicationFactory.AssertSafeIntegrationTestDatabase(db.Database.GetConnectionString()!);
-        var migrator = db.GetService<IMigrator>();
+        var ct = TestContext.CurrentContext.CancellationToken;
+        var options = HistoricalMigrationDatabase.CreateOptions();
+        await using var db = new ApplicationDbContext(options);
+        await using var lease = await HistoricalMigrationDatabase.ResetAndMigrateAsync(db, "20261109102616_AddDurableSecurityOperationAudit");
         var now = new DateTimeOffset(2026, 11, 9, 8, 0, 0, TimeSpan.Zero);
         var day = new DateOnly(2026, 11, 9);
         var contractId = Guid.NewGuid();
@@ -122,16 +101,13 @@ public class Fe02MigrationUpgradeIntegrationTests
         var allocationId = Guid.NewGuid();
         try
         {
-            // Rebuild only the allowlisted test database: no downgrade through the new migration's Down.
-            await Phase7SupplyChainPersistenceIntegrationTests.ResetAndMigrateToAsync(
-                db, "20261109102616_AddDurableSecurityOperationAudit");
             var fruit = FruitType.Create("Upgrade Test Fruit");
             var unit = Unit.Create("UPGRADE-UNIT", "Upgrade Test Unit");
             var orchardLegacyCode = "UPGRADE-ORCHARD".Trim().ToUpperInvariant();
             var orchard = MemberOrchard.Create("Upgrade Test Orchard", "Test Address");
-            await db.AddRangeAsync(fruit, unit, orchard);
-            db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
-            db.Entry(fruit).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize("UPGRADE-FRUIT");
+            await HistoricalMigrationDatabase.InsertFruitAsync(db, fruit, "UPGRADE-FRUIT", ct);
+            await HistoricalMigrationDatabase.InsertOrchardAsync(db, orchard, orchardLegacyCode, ct);
+            await db.Units.AddAsync(unit, ct);
             await db.SaveChangesAsync();
             await db.Database.ExecuteSqlInterpolatedAsync($"""
                 INSERT INTO OutputContracts (Id,ContractCode,BuyerName,SigningDate,ExpiryDate,Status,Notes,CreatedAt)
@@ -150,10 +126,9 @@ public class Fe02MigrationUpgradeIntegrationTests
                 INSERT INTO ContractAllocations (Id,MemberOrchardId,SupplyRequestItemId,AllocatedQuantity,AllocationDate,Notes,CreatedAt)
                 VALUES ({allocationId},{orchard.Id},{supplyItemId},{15m},{day},{"Legacy allocation note"},{now});
                 """);
-            await migrator.MigrateAsync("20261115155143_AddFe02ConcurrencyAndCommitmentWithdrawal");
+            await lease.MigrateAsync(ct, "20261115155143_AddFe02ConcurrencyAndCommitmentWithdrawal");
 
-            using var read = factory.Services.CreateScope();
-            var readDb = read.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            await using var readDb = new ApplicationDbContext(options);
             // Project legacy columns only: this schema predates the completion columns of the current model.
             var contract = await readDb.OutputContracts.AsNoTracking().Where(x => x.Id == contractId)
                 .Select(x => new { x.BuyerName, x.Notes, x.SigningDate, x.RowVersion }).SingleAsync();
@@ -194,7 +169,7 @@ public class Fe02MigrationUpgradeIntegrationTests
         finally
         {
             db.ChangeTracker.Clear();
-            await migrator.MigrateAsync();
+            await lease.MigrateAsync(ct);
         }
         Assert.That(await db.Database.GetPendingMigrationsAsync(), Is.Empty);
     }

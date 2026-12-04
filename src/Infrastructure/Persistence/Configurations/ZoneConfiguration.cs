@@ -19,7 +19,13 @@ internal sealed class ZoneConfiguration : IEntityTypeConfiguration<Zone>
         builder.Property(x => x.MemberOrchardId)
             .IsRequired();
 
+#if NAME_KEY_DROP
+        NormalizedNameKeyConfiguration.Configure(builder, "UX_Zones_MemberOrchardId_NormalizedNameKey", nameof(Zone.MemberOrchardId));
+#else
         LegacyCatalogCodeConfiguration.Configure(builder, LegacyCatalogCodeConfiguration.ZoneCode);
+        builder.HasIndex(nameof(Zone.MemberOrchardId), LegacyCatalogCodeConfiguration.ZoneCode).IsUnique();
+        NormalizedNameKeyConfiguration.Configure(builder);
+#endif
 
         builder.Property(x => x.ZoneName)
             .HasMaxLength(Zone.MaxZoneNameLength)
@@ -31,9 +37,6 @@ internal sealed class ZoneConfiguration : IEntityTypeConfiguration<Zone>
 
         builder.Property(x => x.RowVersion)
             .IsRowVersion();
-
-        builder.HasIndex(nameof(Zone.MemberOrchardId), LegacyCatalogCodeConfiguration.ZoneCode)
-            .IsUnique();
 
         builder.HasOne(x => x.MemberOrchard)
             .WithMany(x => x.Zones)

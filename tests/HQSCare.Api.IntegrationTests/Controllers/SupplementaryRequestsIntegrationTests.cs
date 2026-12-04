@@ -3,7 +3,9 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using HQSCare.Api.IntegrationTests.Common;
+#if !NAME_KEY_DROP
 using HQSCare.Application.Common.Models;
+#endif
 using HQSCare.Application.Common.Time;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
@@ -60,23 +62,29 @@ public class SupplementaryRequestsIntegrationTests
             var db = setup.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var suffix = Guid.NewGuid().ToString("N");
             var day = TimeProvider.System.GetVietnamToday();
-            var orchardLegacyCode = $"SUP-{suffix}".Trim().ToUpperInvariant();
-            var orchard = MemberOrchard.Create("Supplement Orchard", "Test Address");
+            var orchard = MemberOrchard.Create($"Supplement Orchard {suffix}", "Test Address");
             orchard.AssignOwner(owner);
             var fruit = FruitType.Create($"Supplement Fruit {suffix}");
             var unit = Unit.Create($"SU-{suffix}", $"Supplement Unit {suffix}");
             var contract = OutputContract.Create($"SC-{suffix}", "Private Buyer", day, day.AddMonths(1)).Value;
             var item = contract.AddItem(fruit.Id, unit.Id, "Grade A", 100m, 1000m, day.AddDays(10)).Value;
             await db.AddRangeAsync(orchard, fruit, unit, contract);
-            db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
+#if !NAME_KEY_DROP
+            db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = $"SUP-{suffix}".Trim().ToUpperInvariant();
             db.Entry(fruit).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"SF-{suffix}");
+#endif
             await db.SaveChangesAsync();
             orchardId = orchard.Id; contractId = contract.Id; itemId = item.Id;
         }
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", htxToken);
         var path = $"/api/output-contracts/{contractId}/items/{itemId}/supplementary-requests";
-        var body = new { recipients = new[] { new { memberOrchardId = orchardId, additionalQuantity = 60m } },
-            deliveryDeadline = TimeProvider.System.GetVietnamToday().AddDays(2), responseInformation = "Arrange replacement delivery", notes = "Separate internal note" };
+        var body = new
+        {
+            recipients = new[] { new { memberOrchardId = orchardId, additionalQuantity = 60m } },
+            deliveryDeadline = TimeProvider.System.GetVietnamToday().AddDays(2),
+            responseInformation = "Arrange replacement delivery",
+            notes = "Separate internal note"
+        };
         var mixed = await _client.PostAsJsonAsync(path, body with
         {
             recipients = [body.recipients[0] with { additionalQuantity = 10m }, new { memberOrchardId = Guid.NewGuid(), additionalQuantity = 10m }]

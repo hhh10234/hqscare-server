@@ -99,15 +99,16 @@ public class PlantDetailQueriesIntegrationTests
             Assert.That(detail.RowVersion, Has.Length.EqualTo(8));
             Assert.That(detail.Location.PositionId, Is.EqualTo(seeded.PositionId));
             Assert.That(detail.Location.PositionCode, Is.EqualTo(1));
-            Assert.That(detail.Location.RowCode, Is.EqualTo("ROW-01"));
+            Assert.That(detail.Location.RowId, Is.Not.EqualTo(Guid.Empty));
             Assert.That(detail.Location.RowName, Is.EqualTo("Row 1"));
-            Assert.That(detail.Location.ZoneCode, Is.EqualTo("ZN-01"));
+            Assert.That(detail.Location.ZoneId, Is.Not.EqualTo(Guid.Empty));
             Assert.That(detail.Location.ZoneName, Is.EqualTo("Zone 1"));
             Assert.That(detail.Location.Location.Type, Is.EqualTo("Point"));
             Assert.That(detail.Location.Location.Coordinates[0], Is.EqualTo(106.15).Within(1e-9), "GeoJSON x must be longitude.");
             Assert.That(detail.Location.Location.Coordinates[1], Is.EqualTo(10.15).Within(1e-9), "GeoJSON y must be latitude.");
             Assert.That(detail.VarietyId, Is.EqualTo(seeded.VarietyId));
-            Assert.That(detail.VarietyCode, Does.StartWith("VR"));
+            Assert.That(detail.PositionHistory[0].VarietyId, Is.EqualTo(seeded.VarietyId));
+            Assert.That(detail.PositionHistory[0].VarietyName, Is.EqualTo("Cam Sanh"));
             Assert.That(detail.VarietyName, Is.EqualTo("Cam Sanh"));
             Assert.That(detail.PlantingDate, Is.EqualTo(seeded.PlantingDate));
             Assert.That(detail.LifecycleStatus, Is.EqualTo(PlantLifecycleStatus.Active));
@@ -556,8 +557,9 @@ public class PlantDetailQueriesIntegrationTests
         Assert.Multiple(() =>
         {
             Assert.That(history!.Location.PositionId, Is.EqualTo(seeded.PositionId));
-            Assert.That(history.Location.RowCode, Is.EqualTo("ROW-01"));
-            Assert.That(history.Location.ZoneCode, Is.EqualTo("ZN-01"));
+            Assert.That(history.Location.RowName, Is.EqualTo("Row 1"));
+            Assert.That(history.Location.ZoneName, Is.EqualTo("Zone 1"));
+            Assert.That(history.Plants[0].VarietyId, Is.EqualTo(seeded.VarietyId));
             Assert.That(history.Plants.Select(p => p.PlantId), Is.EqualTo(new[] { seeded.PlantId }));
             Assert.That(history.Plants[0].LifecycleStatus, Is.EqualTo(PlantLifecycleStatus.Removed));
             Assert.That(history.Plants[0].StatusReason, Is.EqualTo("Removed earlier."));

@@ -75,7 +75,7 @@ public class InventoryItemsIntegrationTests
             "Test Address",
             ownerId: ownerId);
         db.MemberOrchards.Add(orchard);
-        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
+        db.Entry(orchard).SetLegacyCatalogCode("OrchardCode", orchardLegacyCode);
         await db.SaveChangesAsync();
 
         return (client, orchard.Id, ownerId, token);

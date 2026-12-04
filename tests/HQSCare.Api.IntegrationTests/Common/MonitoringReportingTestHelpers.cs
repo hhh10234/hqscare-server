@@ -1,4 +1,6 @@
+#if !NAME_KEY_DROP
 using HQSCare.Application.Common.Models;
+#endif
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Infrastructure.Persistence;
@@ -27,9 +29,7 @@ internal static class MonitoringReportingTestHelpers
         var suffix = Guid.NewGuid().ToString("N")[..8];
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
 
-        var cleanPrefix = prefix.Replace("!", "", StringComparison.Ordinal);
         var orchardName = prefix.StartsWith('!') ? $"{prefix} {suffix}" : $"Vườn {prefix} {suffix}";
-        var orchardLegacyCode = $"VO_{cleanPrefix}_{suffix}".Trim().ToUpperInvariant();
         var orchard = MemberOrchard.Create(
             orchardName,
             "Tiền Giang",
@@ -37,20 +37,22 @@ internal static class MonitoringReportingTestHelpers
             contactInformation: "0901234567",
             ownerId: ownerId);
         db.MemberOrchards.Add(orchard);
-        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
 
         var fruitType = FruitType.Create($"Fruit {suffix}");
         db.FruitTypes.Add(fruitType);
-        db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT_{suffix}"[..10]);
 
         var variety = Variety.Create(fruitType.Id, "Cat Hoa Loc");
         db.Varieties.Add(variety);
-        db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR_{suffix}"[..10]);
 
-        var zoneLegacyCode = ($"ZN_{suffix}"[..10]).Trim().ToUpperInvariant();
         var zone = Zone.Create(orchard.Id, $"Khu {suffix}", CreatePolygon(106.1, 10.1, 106.2, 10.2));
         db.Zones.Add(zone);
-        db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
+#if !NAME_KEY_DROP
+        var cleanPrefix = prefix.Replace("!", "", StringComparison.Ordinal);
+        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = $"VO_{cleanPrefix}_{suffix}".Trim().ToUpperInvariant();
+        db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT_{suffix}"[..10]);
+        db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR_{suffix}"[..10]);
+        db.Entry(zone).Property<string>("ZoneCode").CurrentValue = ($"ZN_{suffix}"[..10]).Trim().ToUpperInvariant();
+#endif
 
         var unit = Unit.Create($"U_{suffix}"[..8], "Kilogram", "KG");
         db.Units.Add(unit);

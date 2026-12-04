@@ -1,10 +1,7 @@
 using HQSCare.Api.IntegrationTests.Common;
-using HQSCare.Application.Common.Models;
 using HQSCare.Domain.Entities;
 using HQSCare.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Migrations;
 using NetTopologySuite.Geometries;
 using NUnit.Framework;
 
@@ -17,18 +14,15 @@ public class DeliveryInformationMigrationIntegrationTests
     [Test]
     public async Task Upgrade_PreservesLegacyDeliveryAndRequiresExplicitInformation()
     {
-        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseSqlServer(CustomWebApplicationFactory.GetIntegrationConnectionString(), sql => sql.UseNetTopologySuite()).Options;
+        var ct = TestContext.CurrentContext.CancellationToken;
+        var options = HistoricalMigrationDatabase.CreateOptions();
         await using var db = new ApplicationDbContext(options);
-        CustomWebApplicationFactory.AssertSafeIntegrationTestDatabase(db.Database.GetConnectionString()!);
-        var migrator = db.GetService<IMigrator>();
+        await using var lease = await HistoricalMigrationDatabase.ResetAndMigrateAsync(db, "20261116143512_AddSupplementaryResponseInformation");
         var day = new DateOnly(2026, 11, 16);
         var now = new DateTimeOffset(2026, 11, 16, 8, 0, 0, TimeSpan.Zero);
         var lotId = Guid.NewGuid();
         try
         {
-            await Phase7SupplyChainPersistenceIntegrationTests.ResetAndMigrateToAsync(db,
-                "20261116143512_AddSupplementaryResponseInformation");
             var fruit = FruitType.Create("Delivery Test Fruit");
             var unit = Unit.Create("DI-UNIT", "Delivery Test Unit");
             var variety = Variety.Create(fruit.Id, "Delivery Test Variety");
@@ -48,19 +42,20 @@ public class DeliveryInformationMigrationIntegrationTests
             var item = contract.AddItem(fruit.Id, unit.Id, "Grade A", 100m, 1000m, day.AddDays(10)).Value;
             var request = OrchardSupplyRequest.Create(contract.Id, "DI-REQUEST").Value;
             var supply = request.AddItem(item.Id, 100m, "Grade A", day, day.AddDays(10)).Value;
+            await HistoricalMigrationDatabase.InsertFruitAsync(db, fruit, "DI-FRUIT", ct);
+            await HistoricalMigrationDatabase.InsertVarietyAsync(db, variety, "DI-VARIETY", ct);
+            await HistoricalMigrationDatabase.InsertOrchardAsync(db, orchard, orchardLegacyCode, ct);
+            await HistoricalMigrationDatabase.InsertZoneAsync(db, zone, zoneLegacyCode, ct);
+            db.Attach(zone);
             await Phase7SupplyChainPersistenceIntegrationTests.InsertLegacyContractAsync(db, contract, now);
-            await db.AddRangeAsync(fruit, unit, variety, orchard, zone, lifecycle, season, request);
-            db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
-            db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
-            db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize("DI-VARIETY");
-            db.Entry(fruit).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize("DI-FRUIT");
+            await db.AddRangeAsync([unit, lifecycle, season, request], ct);
             await db.SaveChangesAsync();
             await db.Database.ExecuteSqlInterpolatedAsync($"""
                 INSERT INTO DeliveryLots (Id,LotCode,MemberOrchardId,SupplyRequestItemId,CropSeasonId,ZoneId,
                     DeliveryDate,DeliveredQuantity,DeliveredAt,Status,CreatedAt)
                 VALUES ({lotId},{"DI-LEGACY"},{orchard.Id},{supply.Id},{season.Id},{zone.Id},{day},{10m},{now},{1},{now});
                 """);
-            await migrator.MigrateAsync();
+            await lease.MigrateAsync(ct);
             await using var readDb = new ApplicationDbContext(options);
             var lot = await readDb.DeliveryLots.AsNoTracking().SingleAsync(x => x.Id == lotId);
             var defaults = await readDb.Database.SqlQuery<int>($"""
@@ -101,7 +96,7 @@ public class DeliveryInformationMigrationIntegrationTests
         finally
         {
             db.ChangeTracker.Clear();
-            await migrator.MigrateAsync();
+            await lease.MigrateAsync(ct);
         }
     }
 }

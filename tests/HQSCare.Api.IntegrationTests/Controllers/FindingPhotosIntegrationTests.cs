@@ -699,9 +699,9 @@ public sealed class FindingPhotosIntegrationTests
         }
 
         db.MemberOrchards.Add(orchard);
-        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
+        db.Entry(orchard).SetLegacyCatalogCode("OrchardCode", orchardLegacyCode);
         db.Zones.Add(zone);
-        db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
+        db.Entry(zone).SetLegacyCatalogCode("ZoneCode", zoneLegacyCode);
         db.Findings.Add(finding);
         await db.SaveChangesAsync();
 

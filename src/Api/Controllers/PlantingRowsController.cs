@@ -64,7 +64,7 @@ public sealed class PlantingRowsController : ApiControllerBase
         [FromBody] CreatePlantingRowRequest request,
         CancellationToken ct)
     {
-        var command = new CreatePlantingRowCommand(orchardId, zoneId, request.RowCode, request.RowName, request.RowLineGeometry);
+        var command = new CreatePlantingRowCommand(orchardId, zoneId, request.RowName, request.RowLineGeometry);
         var result = await Sender.Send(command, ct);
         var location = result.IsSuccess ? $"/api/orchards/{orchardId}/zones/{zoneId}/rows/{result.Value.Id}" : null;
         return HandleCreatedResult(result, location);

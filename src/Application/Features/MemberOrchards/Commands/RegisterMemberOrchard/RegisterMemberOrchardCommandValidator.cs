@@ -1,5 +1,4 @@
 using FluentValidation;
-using HQSCare.Application.Common.Models;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Domain.Entities;
 
@@ -15,17 +14,6 @@ internal sealed class RegisterMemberOrchardCommandValidator
             .WithErrorCode(MemberOrchardValidationCodes.TargetOwnerIdRequired)
             .WithMessage("Target orchard owner ID is required.");
 
-        RuleFor(x => x.OrchardCode)
-            .NotEmpty()
-            .WithErrorCode(MemberOrchardValidationCodes.OrchardCodeRequired)
-            .WithMessage("Orchard code is required.")
-            .When(x => x.OrchardCode is not null);
-
-        RuleFor(x => x.OrchardCode)
-            .Must(value => value is null || value.Trim().Length <= LegacyCatalogCode.MaxLength)
-            .WithErrorCode(MemberOrchardValidationCodes.OrchardCodeTooLong)
-            .WithMessage($"Orchard code must not exceed {LegacyCatalogCode.MaxLength} characters.");
-
         RuleFor(x => x.OrchardName)
             .NotEmpty()
             .WithErrorCode(MemberOrchardValidationCodes.OrchardNameRequired)
@@ -35,6 +23,11 @@ internal sealed class RegisterMemberOrchardCommandValidator
             .Must(value => value is null || value.Trim().Length <= MemberOrchard.MaxOrchardNameLength)
             .WithErrorCode(MemberOrchardValidationCodes.OrchardNameTooLong)
             .WithMessage($"Orchard name must not exceed {MemberOrchard.MaxOrchardNameLength} characters.");
+
+        RuleFor(x => x.OrchardName)
+            .Must(name => name is null || !name.Contains('￾'))
+            .WithErrorCode(MemberOrchardValidationCodes.OrchardNameInvalidUnicode)
+            .WithMessage("Orchard name must not contain U+FFFE.");
 
         RuleFor(x => x.Address)
             .NotEmpty()

@@ -10,6 +10,11 @@
     <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>
 
+  <!-- Drop is an artifact choice, not a mutable startup setting. Unqualified builds retain the historical baseline. -->
+  <PropertyGroup Condition="'$(NameKeyReleaseProfile)' == 'Drop'">
+    <DefineConstants>$(DefineConstants);NAME_KEY_DROP</DefineConstants>
+  </PropertyGroup>
+
   <PropertyGroup Condition="$(MSBuildProjectName.EndsWith('Tests'))">
     <!-- CA1707: Test methods use underscores per naming convention Method_Condition_Expected (.rules/nunit.md) -->
     <!-- VSTHRD200: Test methods do not require Async suffix -->

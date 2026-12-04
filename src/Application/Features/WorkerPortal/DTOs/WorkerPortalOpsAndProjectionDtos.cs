@@ -7,7 +7,7 @@ public sealed record WorkerTaskTargetDto(
     Guid? TargetZoneId,
     string? ZoneName,
     Guid? TargetRowId,
-    string? RowCode,
+    string? RowName,
     Guid? TargetPlantId,
     string? PlantCode);
 
@@ -100,7 +100,7 @@ public sealed record WorkerResourceItemDto(
 public sealed record WorkerTargetPlantItemDto(
     Guid PlantId,
     string PlantCode,
-    string? RowCode,
+    string? RowName,
     string? ZoneName);
 
 public sealed record WorkerCompletionTextDescriptorDto(

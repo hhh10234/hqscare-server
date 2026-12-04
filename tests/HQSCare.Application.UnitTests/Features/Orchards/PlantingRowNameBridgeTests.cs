@@ -32,7 +32,13 @@ public sealed class PlantingRowNameBridgeTests
         typeof(PlantingRow).GetProperty(nameof(PlantingRow.RowVersion))!.SetValue(row, version);
         Assert.Multiple(() =>
         {
+#if NAME_KEY_DROP
+            Assert.That(fixture.Rows.LegacyCodes, Is.Empty);
+            Assert.That(history.NewValues, Does.Not.Contain("RowCode"));
+#else
             Assert.That(fixture.Rows.GetTrackedCode(row), Does.Match("^ROW_[0-9A-F]{32}$"));
+            Assert.That(history.NewValues, Does.Contain(fixture.Rows.GetTrackedCode(row)));
+#endif
             Assert.That(row.ZoneId, Is.EqualTo(fixture.ZoneId));
             Assert.That(result.Value.Id, Is.EqualTo(row.Id));
             Assert.That(result.Value.RowName, Is.EqualTo("North Row"));
@@ -40,7 +46,6 @@ public sealed class PlantingRowNameBridgeTests
             Assert.That(result.Value.RowVersion, Is.EqualTo(Convert.ToBase64String(version)));
             Assert.That(history.ChangedBy, Is.EqualTo(fixture.OwnerId));
             Assert.That(history.EntityId, Is.EqualTo(row.Id));
-            Assert.That(history.NewValues, Does.Contain(fixture.Rows.GetTrackedCode(row)));
         });
     }
 

@@ -1,3 +1,4 @@
+#if !NAME_KEY_DROP
 using HQSCare.Domain.Entities;
 
 namespace HQSCare.Application.Features.Varieties;
@@ -10,3 +11,4 @@ public interface IVarietyLegacyCodes
 }
 
 public sealed record VarietyNameMatch(string Name, string Code);
+#endif

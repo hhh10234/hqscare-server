@@ -38,32 +38,94 @@ public class Phase6HarvestPersistenceIntegrationTests
         await _factory.DisposeAsync();
     }
 
-    public static async Task ResetAndMigrateToAsync(ApplicationDbContext db, string? targetMigration = null)
+    private static async Task SeedRuntimeCatalogAsync(
+        ApplicationDbContext db,
+        Guid orchardId,
+        Guid varietyId,
+        string orchardName,
+        decimal area,
+        string orchardCode,
+        string fruitCode,
+        string varietyCode,
+        Guid? zoneId = null,
+        string? zoneName = null,
+        string? zoneCode = null)
     {
-        CustomWebApplicationFactory.AssertSafeIntegrationTestDatabase(db.Database.GetConnectionString()!);
-        await db.Database.ExecuteSqlRawAsync(@"
-            DECLARE @sql NVARCHAR(MAX) = N'';
-            SELECT @sql += N'ALTER TABLE ' + QUOTENAME(s.name) + N'.' + QUOTENAME(t.name) +
-                           N' DROP CONSTRAINT ' + QUOTENAME(fk.name) + N';' + CHAR(13)
-            FROM sys.foreign_keys fk
-            JOIN sys.tables t ON fk.parent_object_id = t.object_id
-            JOIN sys.schemas s ON t.schema_id = s.schema_id;
-
-            SELECT @sql += N'DROP TABLE ' + QUOTENAME(s.name) + N'.' + QUOTENAME(t.name) + N';' + CHAR(13)
-            FROM sys.tables t
-            JOIN sys.schemas s ON t.schema_id = s.schema_id;
-
-            EXEC sp_executesql @sql;");
-
-        var migrator = db.GetService<IMigrator>();
-        if (targetMigration != null)
+        var ct = TestContext.CurrentContext.CancellationToken;
+        var fruitId = Guid.NewGuid();
+        var fruitName = $"Fruit {fruitId:D}";
+        const string varietyName = "Bưởi Da Xanh";
+        const string polygon = "POLYGON((106.1 10.1, 106.2 10.1, 106.2 10.2, 106.1 10.2, 106.1 10.1))";
+#if NAME_KEY_DROP
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO MemberOrchards (Id, OrchardName, Address, ApproximateArea, Status, NormalizedNameKey)
+            VALUES ({orchardId}, {orchardName}, N'Bến Tre', {area}, 'Active', {NormalizedNameKey.Encode(orchardName)});
+            INSERT INTO FruitTypes (Id, Name, NormalizedNameKey)
+            VALUES ({fruitId}, {fruitName}, {NormalizedNameKey.Encode(fruitName)});
+            INSERT INTO Varieties (Id, FruitTypeId, Name, NormalizedNameKey)
+            VALUES ({varietyId}, {fruitId}, {varietyName}, {NormalizedNameKey.Encode(varietyName)});
+            """, ct);
+        if (zoneId is { } id)
         {
-            await migrator.MigrateAsync(targetMigration);
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO Zones (Id, MemberOrchardId, ZoneName, ZonePolygon, NormalizedNameKey)
+                VALUES ({id}, {orchardId}, {zoneName!}, geometry::STGeomFromText({polygon}, 4326), {NormalizedNameKey.Encode(zoneName!)});
+                """, ct);
         }
-        else
+#elif NAME_KEY_ENFORCE
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO MemberOrchards (Id, OrchardCode, OrchardName, Address, ApproximateArea, Status, NormalizedNameKey)
+            VALUES ({orchardId}, {orchardCode}, {orchardName}, N'Bến Tre', {area}, 'Active', {NormalizedNameKey.Encode(orchardName)});
+            INSERT INTO FruitTypes (Id, Code, Name, NormalizedNameKey)
+            VALUES ({fruitId}, {fruitCode}, {fruitName}, {NormalizedNameKey.Encode(fruitName)});
+            INSERT INTO Varieties (Id, FruitTypeId, Code, Name, NormalizedNameKey)
+            VALUES ({varietyId}, {fruitId}, {varietyCode}, {varietyName}, {NormalizedNameKey.Encode(varietyName)});
+            """, ct);
+        if (zoneId is { } id)
         {
-            await migrator.MigrateAsync();
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO Zones (Id, MemberOrchardId, ZoneCode, ZoneName, ZonePolygon, NormalizedNameKey)
+                VALUES ({id}, {orchardId}, {zoneCode!}, {zoneName!}, geometry::STGeomFromText({polygon}, 4326), {NormalizedNameKey.Encode(zoneName!)});
+                """, ct);
         }
+#else
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO MemberOrchards (Id, OrchardCode, OrchardName, Address, ApproximateArea, Status)
+            VALUES ({orchardId}, {orchardCode}, {orchardName}, N'Bến Tre', {area}, 'Active');
+            INSERT INTO FruitTypes (Id, Code, Name)
+            VALUES ({fruitId}, {fruitCode}, {fruitName});
+            INSERT INTO Varieties (Id, FruitTypeId, Code, Name)
+            VALUES ({varietyId}, {fruitId}, {varietyCode}, {varietyName});
+            """, ct);
+        if (zoneId is { } id)
+        {
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO Zones (Id, MemberOrchardId, ZoneCode, ZoneName, ZonePolygon)
+                VALUES ({id}, {orchardId}, {zoneCode!}, {zoneName!}, geometry::STGeomFromText({polygon}, 4326));
+                """, ct);
+        }
+#endif
+    }
+
+    private static async Task<Guid> SeedRuntimeSeasonAsync(
+        ApplicationDbContext db, Guid orchardId, Guid varietyId, Guid zoneId, string suffix, Guid? seasonId = null)
+    {
+        await SeedRuntimeCatalogAsync(db, orchardId, varietyId, $"Vườn {suffix}", 1000m,
+            $"ORC-{suffix.ToUpperInvariant()}", $"FT-{suffix.ToUpperInvariant()}", $"VAR-{suffix.ToUpperInvariant()}",
+            zoneId, $"Khu {suffix}", $"Z-{suffix.ToUpperInvariant()}");
+        var id = seasonId ?? Guid.NewGuid();
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            DECLARE @lifecycleId uniqueidentifier = NEWID(), @stageId uniqueidentifier = NEWID(), @seasonalId uniqueidentifier = NEWID();
+            INSERT INTO VarietyLifecycles (Id, MemberOrchardId, VarietyId, EffectiveDate, Version, IsCurrent)
+            VALUES (@lifecycleId, {orchardId}, {varietyId}, '2026-01-01', 1, 1);
+            INSERT INTO LifecycleStages (Id, VarietyLifecycleId, StageOrder, StageName)
+            VALUES (@stageId, @lifecycleId, 1, {$"Giai đoạn {suffix}"});
+            INSERT INTO SeasonalStages (Id, LifecycleStageId, StageOrder, StageName)
+            VALUES (@seasonalId, @stageId, 1, {$"Mùa {suffix}"});
+            INSERT INTO CropSeasons (Id, ZoneId, VarietyId, SeasonName, StartDate, EndDate, Status, BaselineLifecycleId, CurrentLifecycleStageId, InitialSeasonalStageId)
+            VALUES ({id}, {zoneId}, {varietyId}, {$"Vụ {suffix}"}, '2026-10-01', NULL, 'Active', @lifecycleId, @stageId, @seasonalId);
+            """, TestContext.CurrentContext.CancellationToken);
+        return id;
     }
 
     // =========================================================================
@@ -84,16 +146,10 @@ public class Phase6HarvestPersistenceIntegrationTests
         var userId = Guid.NewGuid();
 
         // 1. Seed baseline prerequisite entities via raw SQL
+        await SeedRuntimeCatalogAsync(db, orchardId, varietyId, "Vườn Mẫu", 5000m,
+            "ORC-001", "FT-01", "VAR-01", zoneId, "Khu 1", "Z-01");
         await db.Database.ExecuteSqlRawAsync(
-            @"INSERT INTO MemberOrchards (Id, OrchardCode, OrchardName, Address, ApproximateArea, Status)
-              VALUES (@p0, 'ORC-001', N'Vườn Mẫu', N'Bến Tre', 5000.0000, 'Active');
-              INSERT INTO FruitTypes (Id, Code, Name)
-              VALUES (NEWID(), 'FT-01', N'Fruit ' + CONVERT(nvarchar(36), NEWID()));
-              INSERT INTO Varieties (Id, FruitTypeId, Code, Name)
-              SELECT @p1, Id, 'VAR-01', N'Bưởi Da Xanh' FROM FruitTypes WHERE Code = 'FT-01';
-              INSERT INTO Zones (Id, MemberOrchardId, ZoneCode, ZoneName, ZonePolygon)
-              VALUES (@p2, @p0, 'Z-01', N'Khu 1', geometry::STGeomFromText('POLYGON((106.1 10.1, 106.2 10.1, 106.2 10.2, 106.1 10.2, 106.1 10.1))', 4326));
-              INSERT INTO Units (Id, Code, Name, Description, Status)
+            @"INSERT INTO Units (Id, Code, Name, Description, Status)
               VALUES (@p3, 'KG-RT', N'Kilogram', N'Đơn vị đo khối lượng', 'Active');
               INSERT INTO Users (Id, Username, Email, PasswordHash, FullName, Role, IsActive, IsDeleted, CreatedAt)
               VALUES (@p4, 'testuser', 'user@test.com', 'pwd_hash', N'Nguyễn Văn A', 'OrchardOwner', 1, 0, @p5);
@@ -280,13 +336,7 @@ public class Phase6HarvestPersistenceIntegrationTests
         var orchardId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
 
-        await db.Database.ExecuteSqlRawAsync(
-            @"INSERT INTO MemberOrchards (Id, OrchardCode, OrchardName, Address, ApproximateArea, Status)
-              VALUES (@p0, 'ORC-UQ1', N'Vườn UQ', N'Bến Tre', 1000.0000, 'Active');
-              INSERT INTO FruitTypes (Id, Code, Name) VALUES (NEWID(), 'FT-UQ1', N'Fruit ' + CONVERT(nvarchar(36), NEWID()));
-              INSERT INTO Varieties (Id, FruitTypeId, Code, Name)
-              SELECT @p1, Id, 'VAR-UQ1', N'Bưởi Da Xanh' FROM FruitTypes WHERE Code = 'FT-UQ1';",
-            orchardId, varietyId);
+        await SeedRuntimeCatalogAsync(db, orchardId, varietyId, "Vườn UQ", 1000m, "ORC-UQ1", "FT-UQ1", "VAR-UQ1");
 
         var grade1 = HarvestGrade.Create(orchardId, varietyId, "Loại Đặc Biệt", 1).Value;
         var grade2 = HarvestGrade.Create(orchardId, varietyId, "Loại Đặc Biệt", 2).Value;
@@ -309,37 +359,18 @@ public class Phase6HarvestPersistenceIntegrationTests
         var recordId = Guid.NewGuid();
         var gradeId = Guid.NewGuid();
 
-        await db.Database.ExecuteSqlRawAsync(
-            @"INSERT INTO MemberOrchards (Id, OrchardCode, OrchardName, Address, ApproximateArea, Status)
-              VALUES (NEWID(), 'ORC-UQ2', N'Vườn UQ2', N'Bến Tre', 1000.0000, 'Active');
-              INSERT INTO FruitTypes (Id, Code, Name) VALUES (NEWID(), 'FT-UQ2', N'Fruit ' + CONVERT(nvarchar(36), NEWID()));
-              INSERT INTO Varieties (Id, FruitTypeId, Code, Name)
-              SELECT NEWID(), Id, 'VAR-UQ2', N'Bưởi Da Xanh' FROM FruitTypes WHERE Code = 'FT-UQ2';
-              INSERT INTO HarvestGrades (Id, MemberOrchardId, VarietyId, GradeName, GradeOrder, Status)
-              SELECT @p0, o.Id, v.Id, N'Hạng UQ', 1, 'Active'
-              FROM MemberOrchards o, Varieties v WHERE o.OrchardCode = 'ORC-UQ2' AND v.Code = 'VAR-UQ2';
-              INSERT INTO Zones (Id, MemberOrchardId, ZoneCode, ZoneName, ZonePolygon)
-              SELECT NEWID(), Id, 'Z-UQ2', N'Khu UQ2', geometry::STGeomFromText('POLYGON((106.1 10.1, 106.2 10.1, 106.2 10.2, 106.1 10.2, 106.1 10.1))', 4326)
-              FROM MemberOrchards WHERE OrchardCode = 'ORC-UQ2';
-              INSERT INTO Units (Id, Code, Name, Description, Status) VALUES (NEWID(), 'KG-UQ2', N'Kilogram', N'kg', 'Active');
-              INSERT INTO VarietyLifecycles (Id, MemberOrchardId, VarietyId, EffectiveDate, Version, IsCurrent)
-              SELECT NEWID(), o.Id, v.Id, '2026-01-01', 1, 1
-              FROM MemberOrchards o, Varieties v WHERE o.OrchardCode = 'ORC-UQ2' AND v.Code = 'VAR-UQ2';
-              INSERT INTO LifecycleStages (Id, VarietyLifecycleId, StageOrder, StageName)
-              SELECT NEWID(), vl.Id, 1, N'Giai đoạn UQ2' FROM VarietyLifecycles vl
-              JOIN MemberOrchards o ON vl.MemberOrchardId = o.Id WHERE o.OrchardCode = 'ORC-UQ2';
-              INSERT INTO SeasonalStages (Id, LifecycleStageId, StageOrder, StageName)
-              SELECT NEWID(), ls.Id, 1, N'Mùa UQ2' FROM LifecycleStages ls
-              JOIN VarietyLifecycles vl ON ls.VarietyLifecycleId = vl.Id
-              JOIN MemberOrchards o ON vl.MemberOrchardId = o.Id WHERE o.OrchardCode = 'ORC-UQ2';
-              INSERT INTO CropSeasons (Id, ZoneId, VarietyId, SeasonName, StartDate, EndDate, Status, BaselineLifecycleId, CurrentLifecycleStageId, InitialSeasonalStageId)
-              SELECT NEWID(), z.Id, v.Id, N'Vụ UQ2', '2026-10-01', NULL, 'Active', vl.Id, ls.Id, ss.Id
-              FROM Zones z, Varieties v, VarietyLifecycles vl, LifecycleStages ls, SeasonalStages ss
-              WHERE z.ZoneCode = 'Z-UQ2' AND v.Code = 'VAR-UQ2' AND vl.VarietyId = v.Id AND ls.VarietyLifecycleId = vl.Id AND ss.LifecycleStageId = ls.Id;
-              INSERT INTO HarvestRecords (Id, CropSeasonId, ZoneId, MeasurementUnitId, HarvestDate, EnteredQuantity, TotalHarvestedQuantity)
-              SELECT @p1, cs.Id, cs.ZoneId, u.Id, '2026-10-26', 100.0000, 100.0000
-              FROM CropSeasons cs, Units u WHERE cs.SeasonName = N'Vụ UQ2' AND u.Code = 'KG-UQ2';",
-            gradeId, recordId);
+        var orchardId = Guid.NewGuid();
+        var varietyId = Guid.NewGuid();
+        var zoneId = Guid.NewGuid();
+        var seasonId = await SeedRuntimeSeasonAsync(db, orchardId, varietyId, zoneId, "UQ2");
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            DECLARE @unitId uniqueidentifier = NEWID();
+            INSERT INTO Units (Id, Code, Name, Description, Status) VALUES (@unitId, 'KG-UQ2', N'Kilogram', N'kg', 'Active');
+            INSERT INTO HarvestGrades (Id, MemberOrchardId, VarietyId, GradeName, GradeOrder, Status)
+            VALUES ({gradeId}, {orchardId}, {varietyId}, N'Hạng UQ', 1, 'Active');
+            INSERT INTO HarvestRecords (Id, CropSeasonId, ZoneId, MeasurementUnitId, HarvestDate, EnteredQuantity, TotalHarvestedQuantity)
+            VALUES ({recordId}, {seasonId}, {zoneId}, @unitId, '2026-10-26', 100.0000, 100.0000);
+            """);
 
         var child1Result = HarvestGradeQuantity.Create(recordId, gradeId, 50.0000m);
         Assert.That(child1Result.IsSuccess, Is.True);
@@ -367,32 +398,11 @@ public class Phase6HarvestPersistenceIntegrationTests
         var seasonId = Guid.NewGuid();
         var userId = Guid.NewGuid();
 
-        await db.Database.ExecuteSqlRawAsync(
-            @"INSERT INTO MemberOrchards (Id, OrchardCode, OrchardName, Address, ApproximateArea, Status)
-              VALUES (NEWID(), 'ORC-UQ3', N'Vườn UQ3', N'Bến Tre', 1000.0000, 'Active');
-              INSERT INTO FruitTypes (Id, Code, Name) VALUES (NEWID(), 'FT-UQ3', N'Fruit ' + CONVERT(nvarchar(36), NEWID()));
-              INSERT INTO Varieties (Id, FruitTypeId, Code, Name)
-              SELECT NEWID(), Id, 'VAR-UQ3', N'Bưởi Da Xanh' FROM FruitTypes WHERE Code = 'FT-UQ3';
-              INSERT INTO Zones (Id, MemberOrchardId, ZoneCode, ZoneName, ZonePolygon)
-              SELECT NEWID(), Id, 'Z-UQ3', N'Khu UQ3', geometry::STGeomFromText('POLYGON((106.1 10.1, 106.2 10.1, 106.2 10.2, 106.1 10.2, 106.1 10.1))', 4326)
-              FROM MemberOrchards WHERE OrchardCode = 'ORC-UQ3';
-              INSERT INTO VarietyLifecycles (Id, MemberOrchardId, VarietyId, EffectiveDate, Version, IsCurrent)
-              SELECT NEWID(), o.Id, v.Id, '2026-01-01', 1, 1
-              FROM MemberOrchards o, Varieties v WHERE o.OrchardCode = 'ORC-UQ3' AND v.Code = 'VAR-UQ3';
-              INSERT INTO LifecycleStages (Id, VarietyLifecycleId, StageOrder, StageName)
-              SELECT NEWID(), vl.Id, 1, N'Giai đoạn UQ3' FROM VarietyLifecycles vl
-              JOIN MemberOrchards o ON vl.MemberOrchardId = o.Id WHERE o.OrchardCode = 'ORC-UQ3';
-              INSERT INTO SeasonalStages (Id, LifecycleStageId, StageOrder, StageName)
-              SELECT NEWID(), ls.Id, 1, N'Mùa UQ3' FROM LifecycleStages ls
-              JOIN VarietyLifecycles vl ON ls.VarietyLifecycleId = vl.Id
-              JOIN MemberOrchards o ON vl.MemberOrchardId = o.Id WHERE o.OrchardCode = 'ORC-UQ3';
-              INSERT INTO CropSeasons (Id, ZoneId, VarietyId, SeasonName, StartDate, EndDate, Status, BaselineLifecycleId, CurrentLifecycleStageId, InitialSeasonalStageId)
-              SELECT @p0, z.Id, v.Id, N'Vụ UQ3', '2026-10-01', NULL, 'Active', vl.Id, ls.Id, ss.Id
-              FROM Zones z, Varieties v, VarietyLifecycles vl, LifecycleStages ls, SeasonalStages ss
-              WHERE z.ZoneCode = 'Z-UQ3' AND v.Code = 'VAR-UQ3' AND vl.VarietyId = v.Id AND ls.VarietyLifecycleId = vl.Id AND ss.LifecycleStageId = ls.Id;
-              INSERT INTO Users (Id, Username, Email, PasswordHash, FullName, Role, IsActive, IsDeleted, CreatedAt)
-              VALUES (@p1, 'user_uq3', 'user_uq3@test.com', 'pwd_hash', N'User UQ3', 'OrchardOwner', 1, 0, @p2);",
-            seasonId, userId, _now);
+        await SeedRuntimeSeasonAsync(db, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "UQ3", seasonId);
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO Users (Id, Username, Email, PasswordHash, FullName, Role, IsActive, IsDeleted, CreatedAt)
+            VALUES ({userId}, 'user_uq3', 'user_uq3@test.com', 'pwd_hash', N'User UQ3', 'OrchardOwner', 1, 0, {_now});
+            """);
 
         var summary1 = SeasonProductionSummary.Create(seasonId, 100.0000m, _today, _now, userId, [], true).Value;
         var summary2 = SeasonProductionSummary.Create(seasonId, 120.0000m, _today, _now, userId, [], true).Value;
@@ -415,38 +425,18 @@ public class Phase6HarvestPersistenceIntegrationTests
         var summaryId = Guid.NewGuid();
         var gradeId = Guid.NewGuid();
 
-        await db.Database.ExecuteSqlRawAsync(
-            @"INSERT INTO MemberOrchards (Id, OrchardCode, OrchardName, Address, ApproximateArea, Status)
-              VALUES (NEWID(), 'ORC-UQ4', N'Vườn UQ4', N'Bến Tre', 1000.0000, 'Active');
-              INSERT INTO FruitTypes (Id, Code, Name) VALUES (NEWID(), 'FT-UQ4', N'Fruit ' + CONVERT(nvarchar(36), NEWID()));
-              INSERT INTO Varieties (Id, FruitTypeId, Code, Name)
-              SELECT NEWID(), Id, 'VAR-UQ4', N'Bưởi Da Xanh' FROM FruitTypes WHERE Code = 'FT-UQ4';
-              INSERT INTO HarvestGrades (Id, MemberOrchardId, VarietyId, GradeName, GradeOrder, Status)
-              SELECT @p0, o.Id, v.Id, N'Hạng UQ4', 1, 'Active'
-              FROM MemberOrchards o, Varieties v WHERE o.OrchardCode = 'ORC-UQ4' AND v.Code = 'VAR-UQ4';
-              INSERT INTO Zones (Id, MemberOrchardId, ZoneCode, ZoneName, ZonePolygon)
-              SELECT NEWID(), Id, 'Z-UQ4', N'Khu UQ4', geometry::STGeomFromText('POLYGON((106.1 10.1, 106.2 10.1, 106.2 10.2, 106.1 10.2, 106.1 10.1))', 4326)
-              FROM MemberOrchards WHERE OrchardCode = 'ORC-UQ4';
-              INSERT INTO VarietyLifecycles (Id, MemberOrchardId, VarietyId, EffectiveDate, Version, IsCurrent)
-              SELECT NEWID(), o.Id, v.Id, '2026-01-01', 1, 1
-              FROM MemberOrchards o, Varieties v WHERE o.OrchardCode = 'ORC-UQ4' AND v.Code = 'VAR-UQ4';
-              INSERT INTO LifecycleStages (Id, VarietyLifecycleId, StageOrder, StageName)
-              SELECT NEWID(), vl.Id, 1, N'Giai đoạn UQ4' FROM VarietyLifecycles vl
-              JOIN MemberOrchards o ON vl.MemberOrchardId = o.Id WHERE o.OrchardCode = 'ORC-UQ4';
-              INSERT INTO SeasonalStages (Id, LifecycleStageId, StageOrder, StageName)
-              SELECT NEWID(), ls.Id, 1, N'Mùa UQ4' FROM LifecycleStages ls
-              JOIN VarietyLifecycles vl ON ls.VarietyLifecycleId = vl.Id
-              JOIN MemberOrchards o ON vl.MemberOrchardId = o.Id WHERE o.OrchardCode = 'ORC-UQ4';
-              INSERT INTO CropSeasons (Id, ZoneId, VarietyId, SeasonName, StartDate, EndDate, Status, BaselineLifecycleId, CurrentLifecycleStageId, InitialSeasonalStageId)
-              SELECT NEWID(), z.Id, v.Id, N'Vụ UQ4', '2026-10-01', NULL, 'Active', vl.Id, ls.Id, ss.Id
-              FROM Zones z, Varieties v, VarietyLifecycles vl, LifecycleStages ls, SeasonalStages ss
-              WHERE z.ZoneCode = 'Z-UQ4' AND v.Code = 'VAR-UQ4' AND vl.VarietyId = v.Id AND ls.VarietyLifecycleId = vl.Id AND ss.LifecycleStageId = ls.Id;
-              INSERT INTO Users (Id, Username, Email, PasswordHash, FullName, Role, IsActive, IsDeleted, CreatedAt)
-              VALUES (NEWID(), 'user_uq4', 'user_uq4@test.com', 'pwd_hash', N'User UQ4', 'OrchardOwner', 1, 0, '2026-10-26');
-              INSERT INTO SeasonProductionSummaries (Id, CropSeasonId, TotalYield, PublicationDate, PublishedAt, PublishedByUserId, IsPublished)
-              SELECT @p1, cs.Id, 100.0000, '2026-10-26', SYSDATETIMEOFFSET(), u.Id, 1
-              FROM CropSeasons cs, Users u WHERE cs.SeasonName = N'Vụ UQ4' AND u.Username = 'user_uq4';",
-            gradeId, summaryId);
+        var orchardId = Guid.NewGuid();
+        var varietyId = Guid.NewGuid();
+        var seasonId = await SeedRuntimeSeasonAsync(db, orchardId, varietyId, Guid.NewGuid(), "UQ4");
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            DECLARE @userId uniqueidentifier = NEWID();
+            INSERT INTO HarvestGrades (Id, MemberOrchardId, VarietyId, GradeName, GradeOrder, Status)
+            VALUES ({gradeId}, {orchardId}, {varietyId}, N'Hạng UQ4', 1, 'Active');
+            INSERT INTO Users (Id, Username, Email, PasswordHash, FullName, Role, IsActive, IsDeleted, CreatedAt)
+            VALUES (@userId, 'user_uq4', 'user_uq4@test.com', 'pwd_hash', N'User UQ4', 'OrchardOwner', 1, 0, '2026-10-26');
+            INSERT INTO SeasonProductionSummaries (Id, CropSeasonId, TotalYield, PublicationDate, PublishedAt, PublishedByUserId, IsPublished)
+            VALUES ({summaryId}, {seasonId}, 100.0000, '2026-10-26', SYSDATETIMEOFFSET(), @userId, 1);
+            """);
 
         var child1 = SeasonProductionSummaryGrades.Create(summaryId, gradeId, "Hạng A", 50.0000m).Value;
         var child2 = SeasonProductionSummaryGrades.Create(summaryId, gradeId, "Hạng A", 50.0000m).Value;
@@ -497,39 +487,20 @@ public class Phase6HarvestPersistenceIntegrationTests
         var recordId = Guid.NewGuid();
         var gradeId = Guid.NewGuid();
 
-        await db.Database.ExecuteSqlRawAsync(
-            @"INSERT INTO MemberOrchards (Id, OrchardCode, OrchardName, Address, ApproximateArea, Status)
-              VALUES (NEWID(), 'ORC-CAS1', N'Vườn Cas1', N'Bến Tre', 1000.0000, 'Active');
-              INSERT INTO FruitTypes (Id, Code, Name) VALUES (NEWID(), 'FT-CAS1', N'Fruit ' + CONVERT(nvarchar(36), NEWID()));
-              INSERT INTO Varieties (Id, FruitTypeId, Code, Name)
-              SELECT NEWID(), Id, 'VAR-CAS1', N'Bưởi Da Xanh' FROM FruitTypes WHERE Code = 'FT-CAS1';
-              INSERT INTO HarvestGrades (Id, MemberOrchardId, VarietyId, GradeName, GradeOrder, Status)
-              SELECT @p0, o.Id, v.Id, N'Hạng Cas1', 1, 'Active'
-              FROM MemberOrchards o, Varieties v WHERE o.OrchardCode = 'ORC-CAS1' AND v.Code = 'VAR-CAS1';
-              INSERT INTO Zones (Id, MemberOrchardId, ZoneCode, ZoneName, ZonePolygon)
-              SELECT NEWID(), Id, 'Z-CAS1', N'Khu Cas1', geometry::STGeomFromText('POLYGON((106.1 10.1, 106.2 10.1, 106.2 10.2, 106.1 10.2, 106.1 10.1))', 4326)
-              FROM MemberOrchards WHERE OrchardCode = 'ORC-CAS1';
-              INSERT INTO Units (Id, Code, Name, Description, Status) VALUES (NEWID(), 'KG-CAS1', N'Kilogram', N'kg', 'Active');
-              INSERT INTO VarietyLifecycles (Id, MemberOrchardId, VarietyId, EffectiveDate, Version, IsCurrent)
-              SELECT NEWID(), o.Id, v.Id, '2026-01-01', 1, 1
-              FROM MemberOrchards o, Varieties v WHERE o.OrchardCode = 'ORC-CAS1' AND v.Code = 'VAR-CAS1';
-              INSERT INTO LifecycleStages (Id, VarietyLifecycleId, StageOrder, StageName)
-              SELECT NEWID(), vl.Id, 1, N'Giai đoạn Cas1' FROM VarietyLifecycles vl
-              JOIN MemberOrchards o ON vl.MemberOrchardId = o.Id WHERE o.OrchardCode = 'ORC-CAS1';
-              INSERT INTO SeasonalStages (Id, LifecycleStageId, StageOrder, StageName)
-              SELECT NEWID(), ls.Id, 1, N'Mùa Cas1' FROM LifecycleStages ls
-              JOIN VarietyLifecycles vl ON ls.VarietyLifecycleId = vl.Id
-              JOIN MemberOrchards o ON vl.MemberOrchardId = o.Id WHERE o.OrchardCode = 'ORC-CAS1';
-              INSERT INTO CropSeasons (Id, ZoneId, VarietyId, SeasonName, StartDate, EndDate, Status, BaselineLifecycleId, CurrentLifecycleStageId, InitialSeasonalStageId)
-              SELECT NEWID(), z.Id, v.Id, N'Vụ Cas1', '2026-10-01', NULL, 'Active', vl.Id, ls.Id, ss.Id
-              FROM Zones z, Varieties v, VarietyLifecycles vl, LifecycleStages ls, SeasonalStages ss
-              WHERE z.ZoneCode = 'Z-CAS1' AND v.Code = 'VAR-CAS1' AND vl.VarietyId = v.Id AND ls.VarietyLifecycleId = vl.Id AND ss.LifecycleStageId = ls.Id;
-              INSERT INTO HarvestRecords (Id, CropSeasonId, ZoneId, MeasurementUnitId, HarvestDate, EnteredQuantity, TotalHarvestedQuantity)
-              SELECT @p1, cs.Id, cs.ZoneId, u.Id, '2026-10-26', 100.0000, 100.0000
-              FROM CropSeasons cs, Units u WHERE cs.SeasonName = N'Vụ Cas1' AND u.Code = 'KG-CAS1';
-              INSERT INTO HarvestGradeQuantities (Id, HarvestRecordId, HarvestGradeId, Quantity)
-              VALUES (NEWID(), @p1, @p0, 80.0000);",
-            gradeId, recordId);
+        var orchardId = Guid.NewGuid();
+        var varietyId = Guid.NewGuid();
+        var zoneId = Guid.NewGuid();
+        var seasonId = await SeedRuntimeSeasonAsync(db, orchardId, varietyId, zoneId, "Cas1");
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            DECLARE @unitId uniqueidentifier = NEWID();
+            INSERT INTO Units (Id, Code, Name, Description, Status) VALUES (@unitId, 'KG-CAS1', N'Kilogram', N'kg', 'Active');
+            INSERT INTO HarvestGrades (Id, MemberOrchardId, VarietyId, GradeName, GradeOrder, Status)
+            VALUES ({gradeId}, {orchardId}, {varietyId}, N'Hạng Cas1', 1, 'Active');
+            INSERT INTO HarvestRecords (Id, CropSeasonId, ZoneId, MeasurementUnitId, HarvestDate, EnteredQuantity, TotalHarvestedQuantity)
+            VALUES ({recordId}, {seasonId}, {zoneId}, @unitId, '2026-10-26', 100.0000, 100.0000);
+            INSERT INTO HarvestGradeQuantities (Id, HarvestRecordId, HarvestGradeId, Quantity)
+            VALUES (NEWID(), {recordId}, {gradeId}, 80.0000);
+            """);
 
         var record = await db.HarvestRecords.FindAsync(recordId);
         Assert.That(record, Is.Not.Null);
@@ -550,40 +521,20 @@ public class Phase6HarvestPersistenceIntegrationTests
         var summaryId = Guid.NewGuid();
         var gradeId = Guid.NewGuid();
 
-        await db.Database.ExecuteSqlRawAsync(
-            @"INSERT INTO MemberOrchards (Id, OrchardCode, OrchardName, Address, ApproximateArea, Status)
-              VALUES (NEWID(), 'ORC-CAS2', N'Vườn Cas2', N'Bến Tre', 1000.0000, 'Active');
-              INSERT INTO FruitTypes (Id, Code, Name) VALUES (NEWID(), 'FT-CAS2', N'Fruit ' + CONVERT(nvarchar(36), NEWID()));
-              INSERT INTO Varieties (Id, FruitTypeId, Code, Name)
-              SELECT NEWID(), Id, 'VAR-CAS2', N'Bưởi Da Xanh' FROM FruitTypes WHERE Code = 'FT-CAS2';
-              INSERT INTO HarvestGrades (Id, MemberOrchardId, VarietyId, GradeName, GradeOrder, Status)
-              SELECT @p0, o.Id, v.Id, N'Hạng Cas2', 1, 'Active'
-              FROM MemberOrchards o, Varieties v WHERE o.OrchardCode = 'ORC-CAS2' AND v.Code = 'VAR-CAS2';
-              INSERT INTO Zones (Id, MemberOrchardId, ZoneCode, ZoneName, ZonePolygon)
-              SELECT NEWID(), Id, 'Z-CAS2', N'Khu Cas2', geometry::STGeomFromText('POLYGON((106.1 10.1, 106.2 10.1, 106.2 10.2, 106.1 10.2, 106.1 10.1))', 4326)
-              FROM MemberOrchards WHERE OrchardCode = 'ORC-CAS2';
-              INSERT INTO VarietyLifecycles (Id, MemberOrchardId, VarietyId, EffectiveDate, Version, IsCurrent)
-              SELECT NEWID(), o.Id, v.Id, '2026-01-01', 1, 1
-              FROM MemberOrchards o, Varieties v WHERE o.OrchardCode = 'ORC-CAS2' AND v.Code = 'VAR-CAS2';
-              INSERT INTO LifecycleStages (Id, VarietyLifecycleId, StageOrder, StageName)
-              SELECT NEWID(), vl.Id, 1, N'Giai đoạn Cas2' FROM VarietyLifecycles vl
-              JOIN MemberOrchards o ON vl.MemberOrchardId = o.Id WHERE o.OrchardCode = 'ORC-CAS2';
-              INSERT INTO SeasonalStages (Id, LifecycleStageId, StageOrder, StageName)
-              SELECT NEWID(), ls.Id, 1, N'Mùa Cas2' FROM LifecycleStages ls
-              JOIN VarietyLifecycles vl ON ls.VarietyLifecycleId = vl.Id
-              JOIN MemberOrchards o ON vl.MemberOrchardId = o.Id WHERE o.OrchardCode = 'ORC-CAS2';
-              INSERT INTO CropSeasons (Id, ZoneId, VarietyId, SeasonName, StartDate, EndDate, Status, BaselineLifecycleId, CurrentLifecycleStageId, InitialSeasonalStageId)
-              SELECT NEWID(), z.Id, v.Id, N'Vụ Cas2', '2026-10-01', NULL, 'Active', vl.Id, ls.Id, ss.Id
-              FROM Zones z, Varieties v, VarietyLifecycles vl, LifecycleStages ls, SeasonalStages ss
-              WHERE z.ZoneCode = 'Z-CAS2' AND v.Code = 'VAR-CAS2' AND vl.VarietyId = v.Id AND ls.VarietyLifecycleId = vl.Id AND ss.LifecycleStageId = ls.Id;
-              INSERT INTO Users (Id, Username, Email, PasswordHash, FullName, Role, IsActive, IsDeleted, CreatedAt)
-              VALUES (NEWID(), 'user_cas2', 'user_cas2@test.com', 'pwd_hash', N'User Cas2', 'OrchardOwner', 1, 0, '2026-10-26');
-              INSERT INTO SeasonProductionSummaries (Id, CropSeasonId, TotalYield, PublicationDate, PublishedAt, PublishedByUserId, IsPublished)
-              SELECT @p1, cs.Id, 100.0000, '2026-10-26', SYSDATETIMEOFFSET(), u.Id, 1
-              FROM CropSeasons cs, Users u WHERE cs.SeasonName = N'Vụ Cas2' AND u.Username = 'user_cas2';
-              INSERT INTO SeasonProductionSummaryGrades (Id, SeasonProductionSummaryId, HarvestGradeId, GradeName, Quantity)
-              VALUES (NEWID(), @p1, @p0, N'Hạng Cas2', 75.0000);",
-            gradeId, summaryId);
+        var orchardId = Guid.NewGuid();
+        var varietyId = Guid.NewGuid();
+        var seasonId = await SeedRuntimeSeasonAsync(db, orchardId, varietyId, Guid.NewGuid(), "Cas2");
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            DECLARE @userId uniqueidentifier = NEWID();
+            INSERT INTO HarvestGrades (Id, MemberOrchardId, VarietyId, GradeName, GradeOrder, Status)
+            VALUES ({gradeId}, {orchardId}, {varietyId}, N'Hạng Cas2', 1, 'Active');
+            INSERT INTO Users (Id, Username, Email, PasswordHash, FullName, Role, IsActive, IsDeleted, CreatedAt)
+            VALUES (@userId, 'user_cas2', 'user_cas2@test.com', 'pwd_hash', N'User Cas2', 'OrchardOwner', 1, 0, '2026-10-26');
+            INSERT INTO SeasonProductionSummaries (Id, CropSeasonId, TotalYield, PublicationDate, PublishedAt, PublishedByUserId, IsPublished)
+            VALUES ({summaryId}, {seasonId}, 100.0000, '2026-10-26', SYSDATETIMEOFFSET(), @userId, 1);
+            INSERT INTO SeasonProductionSummaryGrades (Id, SeasonProductionSummaryId, HarvestGradeId, GradeName, Quantity)
+            VALUES (NEWID(), {summaryId}, {gradeId}, N'Hạng Cas2', 75.0000);
+            """);
 
         var summary = await db.SeasonProductionSummaries.FindAsync(summaryId);
         Assert.That(summary, Is.Not.Null);
@@ -603,39 +554,20 @@ public class Phase6HarvestPersistenceIntegrationTests
 
         var gradeId = Guid.NewGuid();
 
-        await db.Database.ExecuteSqlRawAsync(
-            @"INSERT INTO MemberOrchards (Id, OrchardCode, OrchardName, Address, ApproximateArea, Status)
-              VALUES (NEWID(), 'ORC-RES1', N'Vườn Res1', N'Bến Tre', 1000.0000, 'Active');
-              INSERT INTO FruitTypes (Id, Code, Name) VALUES (NEWID(), 'FT-RES1', N'Fruit ' + CONVERT(nvarchar(36), NEWID()));
-              INSERT INTO Varieties (Id, FruitTypeId, Code, Name)
-              SELECT NEWID(), Id, 'VAR-RES1', N'Bưởi Da Xanh' FROM FruitTypes WHERE Code = 'FT-RES1';
-              INSERT INTO HarvestGrades (Id, MemberOrchardId, VarietyId, GradeName, GradeOrder, Status)
-              SELECT @p0, o.Id, v.Id, N'Hạng Res1', 1, 'Active'
-              FROM MemberOrchards o, Varieties v WHERE o.OrchardCode = 'ORC-RES1' AND v.Code = 'VAR-RES1';
-              INSERT INTO Zones (Id, MemberOrchardId, ZoneCode, ZoneName, ZonePolygon)
-              SELECT NEWID(), Id, 'Z-RES1', N'Khu Res1', geometry::STGeomFromText('POLYGON((106.1 10.1, 106.2 10.1, 106.2 10.2, 106.1 10.2, 106.1 10.1))', 4326)
-              FROM MemberOrchards WHERE OrchardCode = 'ORC-RES1';
-              INSERT INTO Units (Id, Code, Name, Description, Status) VALUES (NEWID(), 'KG-RES1', N'Kilogram', N'kg', 'Active');
-              INSERT INTO VarietyLifecycles (Id, MemberOrchardId, VarietyId, EffectiveDate, Version, IsCurrent)
-              SELECT NEWID(), o.Id, v.Id, '2026-01-01', 1, 1
-              FROM MemberOrchards o, Varieties v WHERE o.OrchardCode = 'ORC-RES1' AND v.Code = 'VAR-RES1';
-              INSERT INTO LifecycleStages (Id, VarietyLifecycleId, StageOrder, StageName)
-              SELECT NEWID(), vl.Id, 1, N'Giai đoạn Res1' FROM VarietyLifecycles vl
-              JOIN MemberOrchards o ON vl.MemberOrchardId = o.Id WHERE o.OrchardCode = 'ORC-RES1';
-              INSERT INTO SeasonalStages (Id, LifecycleStageId, StageOrder, StageName)
-              SELECT NEWID(), ls.Id, 1, N'Mùa Res1' FROM LifecycleStages ls
-              JOIN VarietyLifecycles vl ON ls.VarietyLifecycleId = vl.Id
-              JOIN MemberOrchards o ON vl.MemberOrchardId = o.Id WHERE o.OrchardCode = 'ORC-RES1';
-              INSERT INTO CropSeasons (Id, ZoneId, VarietyId, SeasonName, StartDate, EndDate, Status, BaselineLifecycleId, CurrentLifecycleStageId, InitialSeasonalStageId)
-              SELECT NEWID(), z.Id, v.Id, N'Vụ Res1', '2026-10-01', NULL, 'Active', vl.Id, ls.Id, ss.Id
-              FROM Zones z, Varieties v, VarietyLifecycles vl, LifecycleStages ls, SeasonalStages ss
-              WHERE z.ZoneCode = 'Z-RES1' AND v.Code = 'VAR-RES1' AND vl.VarietyId = v.Id AND ls.VarietyLifecycleId = vl.Id AND ss.LifecycleStageId = ls.Id;
-              INSERT INTO HarvestRecords (Id, CropSeasonId, ZoneId, MeasurementUnitId, HarvestDate, EnteredQuantity, TotalHarvestedQuantity)
-              SELECT NEWID(), cs.Id, cs.ZoneId, u.Id, '2026-10-26', 100.0000, 100.0000
-              FROM CropSeasons cs, Units u WHERE cs.SeasonName = N'Vụ Res1' AND u.Code = 'KG-RES1';
-              INSERT INTO HarvestGradeQuantities (Id, HarvestRecordId, HarvestGradeId, Quantity)
-              SELECT NEWID(), hr.Id, @p0, 50.0000 FROM HarvestRecords hr WHERE hr.EnteredQuantity = 100.0000;",
-            gradeId);
+        var orchardId = Guid.NewGuid();
+        var varietyId = Guid.NewGuid();
+        var zoneId = Guid.NewGuid();
+        var seasonId = await SeedRuntimeSeasonAsync(db, orchardId, varietyId, zoneId, "Res1");
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            DECLARE @unitId uniqueidentifier = NEWID(), @recordId uniqueidentifier = NEWID();
+            INSERT INTO Units (Id, Code, Name, Description, Status) VALUES (@unitId, 'KG-RES1', N'Kilogram', N'kg', 'Active');
+            INSERT INTO HarvestGrades (Id, MemberOrchardId, VarietyId, GradeName, GradeOrder, Status)
+            VALUES ({gradeId}, {orchardId}, {varietyId}, N'Hạng Res1', 1, 'Active');
+            INSERT INTO HarvestRecords (Id, CropSeasonId, ZoneId, MeasurementUnitId, HarvestDate, EnteredQuantity, TotalHarvestedQuantity)
+            VALUES (@recordId, {seasonId}, {zoneId}, @unitId, '2026-10-26', 100.0000, 100.0000);
+            INSERT INTO HarvestGradeQuantities (Id, HarvestRecordId, HarvestGradeId, Quantity)
+            VALUES (NEWID(), @recordId, {gradeId}, 50.0000);
+            """);
 
         var grade = await db.HarvestGrades.FindAsync(gradeId);
         Assert.That(grade, Is.Not.Null);
@@ -661,16 +593,11 @@ public class Phase6HarvestPersistenceIntegrationTests
         var gradeId = Guid.NewGuid();
         var userId = Guid.NewGuid();
 
+        await SeedRuntimeCatalogAsync(db, orchardId, varietyId, "Vườn Aud1", 1000m,
+            "ORC-AUD1", "FT-AUD1", "VAR-AUD1", zoneId, "Khu Aud1", "Z-AUD1");
         await db.Database.ExecuteSqlRawAsync(
-            @"INSERT INTO MemberOrchards (Id, OrchardCode, OrchardName, Address, ApproximateArea, Status)
-              VALUES (@p0, 'ORC-AUD1', N'Vườn Aud1', N'Bến Tre', 1000.0000, 'Active');
-              INSERT INTO FruitTypes (Id, Code, Name) VALUES (NEWID(), 'FT-AUD1', N'Fruit ' + CONVERT(nvarchar(36), NEWID()));
-              INSERT INTO Varieties (Id, FruitTypeId, Code, Name)
-              SELECT @p1, Id, 'VAR-AUD1', N'Bưởi Da Xanh' FROM FruitTypes WHERE Code = 'FT-AUD1';
-              INSERT INTO HarvestGrades (Id, MemberOrchardId, VarietyId, GradeName, GradeOrder, Status)
+            @"INSERT INTO HarvestGrades (Id, MemberOrchardId, VarietyId, GradeName, GradeOrder, Status)
               VALUES (@p2, @p0, @p1, N'Hạng Aud1', 1, 'Active');
-              INSERT INTO Zones (Id, MemberOrchardId, ZoneCode, ZoneName, ZonePolygon)
-              VALUES (@p3, @p0, 'Z-AUD1', N'Khu Aud1', geometry::STGeomFromText('POLYGON((106.1 10.1, 106.2 10.1, 106.2 10.2, 106.1 10.2, 106.1 10.1))', 4326));
               INSERT INTO Units (Id, Code, Name, Description, Status) VALUES (@p4, 'KG-AUD1', N'Kilogram', N'kg', 'Active');
               INSERT INTO Users (Id, Username, Email, PasswordHash, FullName, Role, IsActive, IsDeleted, CreatedAt)
               VALUES (@p5, 'user_aud1', 'user_aud1@test.com', 'pwd_hash', N'Auditor User', 'OrchardOwner', 1, 0, @p6);
@@ -840,16 +767,10 @@ public class Phase6HarvestPersistenceIntegrationTests
         var orchardId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
 
+        await SeedRuntimeCatalogAsync(db1, orchardId, varietyId, "Vườn Occ1", 1000m,
+            "ORC-OCC1", "FT-OCC1", "VAR-OCC1", zoneId, "Khu Occ1", "Z-OCC1");
         await db1.Database.ExecuteSqlRawAsync(
-            @"INSERT INTO MemberOrchards (Id, OrchardCode, OrchardName, Address, ApproximateArea, Status)
-              VALUES (@p0, 'ORC-OCC1', N'Vườn Occ1', N'Bến Tre', 1000.0000, 'Active');
-              INSERT INTO FruitTypes (Id, Code, Name) VALUES (NEWID(), 'FT-OCC1', N'Fruit ' + CONVERT(nvarchar(36), NEWID()));
-              INSERT INTO Varieties (Id, FruitTypeId, Code, Name)
-              SELECT @p1, Id, 'VAR-OCC1', N'Bưởi Da Xanh' FROM FruitTypes WHERE Code = 'FT-OCC1';
-              INSERT INTO Zones (Id, MemberOrchardId, ZoneCode, ZoneName, ZonePolygon)
-              SELECT @p2, Id, 'Z-OCC1', N'Khu Occ1', geometry::STGeomFromText('POLYGON((106.1 10.1, 106.2 10.1, 106.2 10.2, 106.1 10.2, 106.1 10.1))', 4326)
-              FROM MemberOrchards WHERE OrchardCode = 'ORC-OCC1';
-              INSERT INTO Units (Id, Code, Name, Description, Status) VALUES (@p3, 'KG-OCC1', N'Kilogram', N'kg', 'Active');
+            @"INSERT INTO Units (Id, Code, Name, Description, Status) VALUES (@p3, 'KG-OCC1', N'Kilogram', N'kg', 'Active');
               INSERT INTO VarietyLifecycles (Id, MemberOrchardId, VarietyId, EffectiveDate, Version, IsCurrent)
               VALUES (NEWID(), @p0, @p1, '2026-01-01', 1, 1);
               INSERT INTO LifecycleStages (Id, VarietyLifecycleId, StageOrder, StageName)
@@ -891,11 +812,10 @@ public class Phase6HarvestPersistenceIntegrationTests
     [Test]
     public async Task Phase6_Migration_Group1_FreshDatabase()
     {
-        using var scope = _factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await using var db = new ApplicationDbContext(HistoricalMigrationDatabase.CreateOptions());
 
-        // Recreate fresh database by resetting all tables and applying full migration chain from scratch
-        await ResetAndMigrateToAsync(db);
+        // Apply the full EF migration chain on the historical schema, not on the released runtime schema.
+        await using var lease = await HistoricalMigrationDatabase.ResetAndMigrateAsync(db);
 
         var pendingMigrations = await db.Database.GetPendingMigrationsAsync();
         Assert.That(pendingMigrations, Is.Empty, "All migrations must be applied on fresh database.");
@@ -913,11 +833,11 @@ public class Phase6HarvestPersistenceIntegrationTests
     [Test]
     public async Task Phase6_Migration_Group2_UpgradePath()
     {
-        using var scope = _factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await using var db = new ApplicationDbContext(HistoricalMigrationDatabase.CreateOptions());
+        var ct = TestContext.CurrentContext.CancellationToken;
 
         // 1. Revert to initial Auth baseline (20260929044954_RemoveRefreshTokenCreatedByIp)
-        await ResetAndMigrateToAsync(db, "20260929044954_RemoveRefreshTokenCreatedByIp");
+        await using var lease = await HistoricalMigrationDatabase.ResetAndMigrateAsync(db, "20260929044954_RemoveRefreshTokenCreatedByIp");
 
         var userId = Guid.NewGuid();
         var email = $"auth_base_{Guid.NewGuid():N}@test.com";
@@ -934,7 +854,9 @@ public class Phase6HarvestPersistenceIntegrationTests
 
         // 3. Migrate forward to intermediate checkpoint where Batches 1–5 exist (pre-Batch 6)
         var migrator = db.GetService<IMigrator>();
-        await migrator.MigrateAsync("20261026014946_AddTaskResourceReservedQuantity");
+        await lease.VerifyAsync(ct);
+        await migrator.MigrateAsync("20261026014946_AddTaskResourceReservedQuantity", ct);
+        await lease.VerifyAsync(ct);
 
         // 4. Seed Batches 1–5 baseline data and relationships at this schema checkpoint
         var orchardId = Guid.NewGuid();
@@ -988,7 +910,9 @@ public class Phase6HarvestPersistenceIntegrationTests
             seasonId, careTaskId, taskResourceId, _now);
 
         // 5. Migrate forward across all migrations to latest (Batch 6)
-        await migrator.MigrateAsync();
+        await lease.VerifyAsync(ct);
+        await migrator.MigrateAsync(cancellationToken: ct);
+        await lease.VerifyAsync(ct);
 
         // 6. Verify baseline user, role evolution, username generation, and token continuity are fully preserved
         var loadedUser = await db.Users.Include(u => u.RefreshTokens).FirstOrDefaultAsync(u => u.Id == userId);
@@ -1181,7 +1105,8 @@ public class Phase6HarvestPersistenceIntegrationTests
         var pendingMigrations = await db.Database.GetPendingMigrationsAsync();
         Assert.That(pendingMigrations, Is.Empty, "There must be no pending unapplied migrations.");
 
-        var hasModelDifferences = db.Database.HasPendingModelChanges();
+        await using var expandDb = new ApplicationDbContext(HistoricalMigrationDatabase.CreateOptions());
+        var hasModelDifferences = expandDb.Database.HasPendingModelChanges();
         Assert.That(hasModelDifferences, Is.False, "Model snapshot must match entity configurations 100% with no model drift.");
     }
 

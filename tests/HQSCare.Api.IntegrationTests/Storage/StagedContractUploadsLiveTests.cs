@@ -5,7 +5,9 @@ using System.Text.Json;
 using Azure.Identity;
 using Azure.Storage.Blobs;
 using HQSCare.Api.IntegrationTests.Common;
+#if !NAME_KEY_DROP
 using HQSCare.Application.Common.Models;
+#endif
 using HQSCare.Domain.Constants;
 using HQSCare.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -158,7 +160,9 @@ public class StagedContractUploadsLiveTests
             var fruit = HQSCare.Domain.Entities.FruitType.Create("QA fruit " + Guid.NewGuid().ToString("N"));
             var unit = HQSCare.Domain.Entities.Unit.Create("T04-" + Guid.NewGuid().ToString("N"), "QA unit " + Guid.NewGuid().ToString("N"));
             await db.AddRangeAsync(fruit, unit);
+#if !NAME_KEY_DROP
             db.Entry(fruit).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize("T04-" + Guid.NewGuid().ToString("N"));
+#endif
             await db.SaveChangesAsync();
             using var receiptResponse = await client.GetAsync($"/api/contract-document-uploads/{id}");
             using var receiptJson = JsonDocument.Parse(await receiptResponse.Content.ReadAsStringAsync());
@@ -166,9 +170,13 @@ public class StagedContractUploadsLiveTests
             var today = DateOnly.FromDateTime(TimeProvider.System.GetUtcNow().UtcDateTime).AddDays(1);
             var command = new HQSCare.Application.Features.OutputContracts.Commands.CreateOutputContract.CreateOutputContractCommand
             {
-                ContractCode = "T04-" + Guid.NewGuid().ToString("N"), BuyerName = "QA buyer", SigningDate = today, ExpiryDate = today.AddMonths(1),
+                ContractCode = "T04-" + Guid.NewGuid().ToString("N"),
+                BuyerName = "QA buyer",
+                SigningDate = today,
+                ExpiryDate = today.AddMonths(1),
                 Items = [new(fruit.Id, null, unit.Id, "QA quality", null, 10m, 1m, today.AddDays(1))],
-                CommercialUploadIds = [id], UploadRowVersions = new Dictionary<string, string> { [id.ToString("D")] = version! }
+                CommercialUploadIds = [id],
+                UploadRowVersions = new Dictionary<string, string> { [id.ToString("D")] = version! }
             };
             using var contractResponse = await client.PostAsJsonAsync("/api/output-contracts", command);
             Assert.That(contractResponse.StatusCode, Is.EqualTo(HttpStatusCode.Created), await contractResponse.Content.ReadAsStringAsync());

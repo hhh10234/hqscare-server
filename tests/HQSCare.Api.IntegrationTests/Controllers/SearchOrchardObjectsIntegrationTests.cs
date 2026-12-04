@@ -69,7 +69,7 @@ public class SearchOrchardObjectsIntegrationTests
         var orchardLegacyCode = $"ORC_{suffix}".Trim().ToUpperInvariant();
         var orchard = MemberOrchard.Create($"Orchard {suffix}", $"Address {suffix}", ownerId: ownerId);
         db.MemberOrchards.Add(orchard);
-        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
+        db.Entry(orchard).SetLegacyCatalogCode("OrchardCode", orchardLegacyCode);
         await db.SaveChangesAsync();
         return orchard.Id;
     }
@@ -109,11 +109,17 @@ public class SearchOrchardObjectsIntegrationTests
 
             var plant = plants[0];
             Assert.That(plant.GetProperty("id").GetGuid(), Is.EqualTo(seeded.PlantId));
-            Assert.That(plant.GetProperty("zoneCode").GetString(), Is.EqualTo("ZN-01"));
-            Assert.That(plant.GetProperty("rowCode").GetString(), Is.EqualTo("ROW-01"));
+            Assert.That(plant.GetProperty("zoneId").GetGuid(), Is.EqualTo(seeded.ZoneId));
+            Assert.That(plant.GetProperty("zoneName").GetString(), Is.EqualTo("Zone 1"));
+            Assert.That(plant.GetProperty("rowId").GetGuid(), Is.EqualTo(seeded.RowId));
+            Assert.That(plant.GetProperty("rowName").GetString(), Is.EqualTo("Row 1"));
+            Assert.That(plant.TryGetProperty("zoneCode", out _), Is.False);
+            Assert.That(plant.TryGetProperty("rowCode", out _), Is.False);
             Assert.That(plant.GetProperty("positionId").GetGuid(), Is.EqualTo(seeded.PositionId));
             Assert.That(plant.GetProperty("positionCode").GetInt32(), Is.EqualTo(1));
+            Assert.That(plant.GetProperty("varietyId").GetGuid(), Is.EqualTo(seeded.VarietyId));
             Assert.That(plant.GetProperty("varietyName").GetString(), Is.EqualTo("Cam Sanh"));
+            Assert.That(plant.TryGetProperty("varietyCode", out _), Is.False);
             Assert.That(plant.GetProperty("lifecycleStatus").GetString(), Is.EqualTo("Active"));
 
             var location = plant.GetProperty("location");
@@ -130,9 +136,9 @@ public class SearchOrchardObjectsIntegrationTests
     public async Task Search_BySearchTerm_ReturnsMatchingZoneAndRowWithGeometry()
     {
         var owner = await _client.CreateAndLoginUserAsync(_factory);
-        await PlantSpatialSeeder.SeedPlantAsync(_factory.Services, owner.UserId);
+        var seeded = await PlantSpatialSeeder.SeedPlantAsync(_factory.Services, owner.UserId);
 
-        var response = await SearchAsync(owner.Token, "?searchTerm=01&objectTypes=Zone&objectTypes=Row");
+        var response = await SearchAsync(owner.Token, "?searchTerm=1&objectTypes=Zone&objectTypes=Row");
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
@@ -143,13 +149,19 @@ public class SearchOrchardObjectsIntegrationTests
         {
             var zones = root.GetProperty("zones").EnumerateArray().ToList();
             Assert.That(zones, Has.Count.EqualTo(1));
-            Assert.That(zones[0].GetProperty("zoneCode").GetString(), Is.EqualTo("ZN-01"));
+            Assert.That(zones[0].GetProperty("id").GetGuid(), Is.EqualTo(seeded.ZoneId));
+            Assert.That(zones[0].GetProperty("zoneName").GetString(), Is.EqualTo("Zone 1"));
+            Assert.That(zones[0].TryGetProperty("zoneCode", out _), Is.False);
             Assert.That(zones[0].GetProperty("polygon").GetProperty("type").GetString(), Is.EqualTo("Polygon"));
 
             var rows = root.GetProperty("rows").EnumerateArray().ToList();
             Assert.That(rows, Has.Count.EqualTo(1));
-            Assert.That(rows[0].GetProperty("rowCode").GetString(), Is.EqualTo("ROW-01"));
-            Assert.That(rows[0].GetProperty("zoneCode").GetString(), Is.EqualTo("ZN-01"));
+            Assert.That(rows[0].GetProperty("id").GetGuid(), Is.EqualTo(seeded.RowId));
+            Assert.That(rows[0].GetProperty("rowName").GetString(), Is.EqualTo("Row 1"));
+            Assert.That(rows[0].GetProperty("zoneId").GetGuid(), Is.EqualTo(seeded.ZoneId));
+            Assert.That(rows[0].GetProperty("zoneName").GetString(), Is.EqualTo("Zone 1"));
+            Assert.That(rows[0].TryGetProperty("rowCode", out _), Is.False);
+            Assert.That(rows[0].TryGetProperty("zoneCode", out _), Is.False);
             Assert.That(rows[0].GetProperty("line").GetProperty("type").GetString(), Is.EqualTo("LineString"));
 
             Assert.That(root.GetProperty("positions").GetArrayLength(), Is.EqualTo(0));

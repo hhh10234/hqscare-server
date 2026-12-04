@@ -20,10 +20,12 @@ internal sealed class SpatialTransactionManager(ApplicationDbContext context) : 
             {
                 await transaction.RollbackAsync(CancellationToken.None);
                 await transaction.DisposeAsync();
-                return new SpatialTransactionScope(transaction, isAcquired: false);
+                return new SpatialTransactionScope(context, transaction, isAcquired: false);
             }
 
-            return new SpatialTransactionScope(transaction, isAcquired: true);
+            var scope = new SpatialTransactionScope(context, transaction, isAcquired: true);
+            context.ActiveSpatialTransaction = scope;
+            return scope;
         }
         catch
         {
@@ -83,6 +85,7 @@ internal sealed class SpatialTransactionManager(ApplicationDbContext context) : 
     }
 
     private sealed class SpatialTransactionScope(
+        ApplicationDbContext context,
         IDbContextTransaction transaction,
         bool isAcquired) : ISpatialTransactionScope
     {
@@ -127,6 +130,10 @@ internal sealed class SpatialTransactionManager(ApplicationDbContext context) : 
             }
 
             _disposed = true;
+            if (ReferenceEquals(context.ActiveSpatialTransaction, this))
+            {
+                context.ActiveSpatialTransaction = null;
+            }
 
             if (!_completed && isAcquired)
             {

@@ -90,7 +90,7 @@ public class UpdatePlantingRowTests
         var historyRepo = new FakeChangeHistoryRepository();
         var calculator = new FakeGeodeticDistanceCalculator();
         var currentUser = new FakeCurrentUser(Guid.NewGuid());
-        var handler = new UpdatePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, rowRepo, historyRepo, calculator, currentUser, TimeProvider.System);
+        var handler = new UpdatePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, historyRepo, calculator, currentUser, TimeProvider.System);
 
         var command = new UpdatePlantingRowCommand(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "Hàng mới", CreateValidLineStringDto(), ValidRowVersion);
         var result = await handler.Handle(command, CancellationToken.None);
@@ -130,7 +130,7 @@ public class UpdatePlantingRowTests
         var historyRepo = new FakeChangeHistoryRepository();
         var calculator = new FakeGeodeticDistanceCalculator();
         var currentUser = new FakeCurrentUser(ownerId);
-        var handler = new UpdatePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, rowRepo, historyRepo, calculator, currentUser, TimeProvider.System);
+        var handler = new UpdatePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, historyRepo, calculator, currentUser, TimeProvider.System);
 
         var command = new UpdatePlantingRowCommand(orchard.Id, zone.Id, Guid.NewGuid(), "Hàng mới", CreateValidLineStringDto(), ValidRowVersion);
         var result = await handler.Handle(command, CancellationToken.None);
@@ -179,7 +179,7 @@ public class UpdatePlantingRowTests
         var historyRepo = new FakeChangeHistoryRepository();
         var calculator = new FakeGeodeticDistanceCalculator();
         var currentUser = new FakeCurrentUser(callerUserId);
-        var handler = new UpdatePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, rowRepo, historyRepo, calculator, currentUser, TimeProvider.System);
+        var handler = new UpdatePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, historyRepo, calculator, currentUser, TimeProvider.System);
 
         var command = new UpdatePlantingRowCommand(orchard.Id, zone.Id, row.Id, "Hàng mới", CreateValidLineStringDto(), ValidRowVersion);
         var result = await handler.Handle(command, CancellationToken.None);
@@ -233,7 +233,7 @@ public class UpdatePlantingRowTests
         var historyRepo = new FakeChangeHistoryRepository();
         var calculator = new FakeGeodeticDistanceCalculator();
         var currentUser = new FakeCurrentUser(ownerId);
-        var handler = new UpdatePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, rowRepo, historyRepo, calculator, currentUser, TimeProvider.System);
+        var handler = new UpdatePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, historyRepo, calculator, currentUser, TimeProvider.System);
 
         var command = new UpdatePlantingRowCommand(orchard.Id, zoneInOtherOrchard.Id, row.Id, "Hàng mới", CreateValidLineStringDto(), ValidRowVersion);
         var result = await handler.Handle(command, CancellationToken.None);
@@ -286,7 +286,7 @@ public class UpdatePlantingRowTests
         var historyRepo = new FakeChangeHistoryRepository();
         var calculator = new FakeGeodeticDistanceCalculator();
         var currentUser = new FakeCurrentUser(ownerId);
-        var handler = new UpdatePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, rowRepo, historyRepo, calculator, currentUser, TimeProvider.System);
+        var handler = new UpdatePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, historyRepo, calculator, currentUser, TimeProvider.System);
 
         var command = new UpdatePlantingRowCommand(orchard.Id, zone1.Id, rowInOtherZone.Id, "Hàng mới", CreateValidLineStringDto(), ValidRowVersion);
         var result = await handler.Handle(command, CancellationToken.None);
@@ -336,7 +336,7 @@ public class UpdatePlantingRowTests
         var historyRepo = new FakeChangeHistoryRepository();
         var calculator = new FakeGeodeticDistanceCalculator();
         var currentUser = new FakeCurrentUser(ownerId);
-        var handler = new UpdatePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, rowRepo, historyRepo, calculator, currentUser, TimeProvider.System);
+        var handler = new UpdatePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, historyRepo, calculator, currentUser, TimeProvider.System);
 
         // Line extending outside the zone polygon
         var outsideLineDto = new GeoJsonLineStringDto(
@@ -402,7 +402,7 @@ public class UpdatePlantingRowTests
         };
 
         var currentUser = new FakeCurrentUser(ownerId);
-        var handler = new UpdatePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, rowRepo, historyRepo, calculator, currentUser, TimeProvider.System);
+        var handler = new UpdatePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, historyRepo, calculator, currentUser, TimeProvider.System);
 
         var command = new UpdatePlantingRowCommand(orchard.Id, zone.Id, row.Id, "Hàng mới", CreateValidLineStringDto(), ValidRowVersion);
         var result = await handler.Handle(command, CancellationToken.None);
@@ -467,7 +467,7 @@ public class UpdatePlantingRowTests
         };
 
         var currentUser = new FakeCurrentUser(ownerId);
-        var handler = new UpdatePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, rowRepo, historyRepo, calculator, currentUser, TimeProvider.System);
+        var handler = new UpdatePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, historyRepo, calculator, currentUser, TimeProvider.System);
 
         var command = new UpdatePlantingRowCommand(orchard.Id, zone.Id, row.Id, "Hàng cập nhật", CreateValidLineStringDto(), ValidRowVersion);
         var result = await handler.Handle(command, CancellationToken.None);
@@ -561,7 +561,7 @@ public class UpdatePlantingRowTests
         };
 
         var currentUser = new FakeCurrentUser(ownerId);
-        var handler = new UpdatePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, rowRepo, historyRepo, calculator, currentUser, TimeProvider.System);
+        var handler = new UpdatePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, historyRepo, calculator, currentUser, TimeProvider.System);
 
         var command = new UpdatePlantingRowCommand(orchard.Id, zone.Id, row.Id, "Hàng cập nhật", CreateValidLineStringDto(), ValidRowVersion);
         var result = await handler.Handle(command, CancellationToken.None);
@@ -595,7 +595,6 @@ public class UpdatePlantingRowTests
         var dto = new PlantingRowDto(
             Guid.NewGuid(),
             Guid.NewGuid(),
-            "ROW-01",
             "Hàng 1",
             CreateValidLineStringDto(),
             () => rowVersionBase64);
@@ -611,7 +610,7 @@ public class UpdatePlantingRowTests
         using var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
         Assert.That(root.GetProperty("RowVersion").GetString(), Is.EqualTo(rowVersionBase64));
-        Assert.That(root.GetProperty("RowCode").GetString(), Is.EqualTo("ROW-01"));
+        Assert.That(root.TryGetProperty("RowCode", out _), Is.False);
         Assert.That(root.GetProperty("RowName").GetString(), Is.EqualTo("Hàng 1"));
     }
 
@@ -622,7 +621,6 @@ public class UpdatePlantingRowTests
         var dto = new UpdatePlantingRowResponseDto(
             Guid.NewGuid(),
             Guid.NewGuid(),
-            "ROW-01",
             "Hàng 1",
             CreateValidLineStringDto(),
             () => rowVersionBase64,
@@ -639,6 +637,7 @@ public class UpdatePlantingRowTests
         using var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
         Assert.That(root.GetProperty("RowVersion").GetString(), Is.EqualTo(rowVersionBase64));
+        Assert.That(root.TryGetProperty("RowCode", out _), Is.False);
         Assert.That(root.GetProperty("HasFarPositions").GetBoolean(), Is.False);
     }
 
@@ -659,7 +658,6 @@ public class UpdatePlantingRowTests
         {
             Id = id,
             ZoneId = zoneId,
-            RowCode = "ROW-INIT-1",
             RowName = "Hàng Init 1",
             RowLineGeometry = geom,
             RowVersion = "AAAA",
@@ -671,7 +669,6 @@ public class UpdatePlantingRowTests
         {
             Assert.That(dto1.Id, Is.EqualTo(id));
             Assert.That(dto1.ZoneId, Is.EqualTo(zoneId));
-            Assert.That(dto1.RowCode, Is.EqualTo("ROW-INIT-1"));
             Assert.That(dto1.RowName, Is.EqualTo("Hàng Init 1"));
             Assert.That(dto1.RowLineGeometry, Is.EqualTo(geom));
             Assert.That(dto1.RowVersion, Is.EqualTo("AAAA"));
@@ -684,7 +681,6 @@ public class UpdatePlantingRowTests
         var dto2 = new UpdatePlantingRowResponseDto(
             id,
             zoneId,
-            "ROW-POS-2",
             "Hàng Pos 2",
             geom,
             "BBBB",
@@ -695,7 +691,6 @@ public class UpdatePlantingRowTests
         {
             Assert.That(dto2.Id, Is.EqualTo(id));
             Assert.That(dto2.ZoneId, Is.EqualTo(zoneId));
-            Assert.That(dto2.RowCode, Is.EqualTo("ROW-POS-2"));
             Assert.That(dto2.RowName, Is.EqualTo("Hàng Pos 2"));
             Assert.That(dto2.RowLineGeometry, Is.EqualTo(geom));
             Assert.That(dto2.RowVersion, Is.EqualTo("BBBB"));
@@ -707,7 +702,6 @@ public class UpdatePlantingRowTests
         var dto3 = new UpdatePlantingRowResponseDto(
             id,
             zoneId,
-            "ROW-PROV-3",
             "Hàng Prov 3",
             geom,
             () => "CCCC",
@@ -718,7 +712,6 @@ public class UpdatePlantingRowTests
         {
             Assert.That(dto3.Id, Is.EqualTo(id));
             Assert.That(dto3.ZoneId, Is.EqualTo(zoneId));
-            Assert.That(dto3.RowCode, Is.EqualTo("ROW-PROV-3"));
             Assert.That(dto3.RowName, Is.EqualTo("Hàng Prov 3"));
             Assert.That(dto3.RowLineGeometry, Is.EqualTo(geom));
             Assert.That(dto3.RowVersion, Is.EqualTo("CCCC"));
@@ -739,7 +732,6 @@ public class UpdatePlantingRowTests
         {
             Id = id,
             ZoneId = zoneId,
-            RowCode = "ROW-INIT-1",
             RowName = "Hàng Init 1",
             RowLineGeometry = geom,
             RowVersion = "AAAA"
@@ -749,7 +741,6 @@ public class UpdatePlantingRowTests
         {
             Assert.That(dto1.Id, Is.EqualTo(id));
             Assert.That(dto1.ZoneId, Is.EqualTo(zoneId));
-            Assert.That(dto1.RowCode, Is.EqualTo("ROW-INIT-1"));
             Assert.That(dto1.RowName, Is.EqualTo("Hàng Init 1"));
             Assert.That(dto1.RowLineGeometry, Is.EqualTo(geom));
             Assert.That(dto1.RowVersion, Is.EqualTo("AAAA"));
@@ -759,7 +750,6 @@ public class UpdatePlantingRowTests
         var dto2 = new PlantingRowDto(
             id,
             zoneId,
-            "ROW-POS-2",
             "Hàng Pos 2",
             geom,
             "BBBB");
@@ -768,7 +758,6 @@ public class UpdatePlantingRowTests
         {
             Assert.That(dto2.Id, Is.EqualTo(id));
             Assert.That(dto2.ZoneId, Is.EqualTo(zoneId));
-            Assert.That(dto2.RowCode, Is.EqualTo("ROW-POS-2"));
             Assert.That(dto2.RowName, Is.EqualTo("Hàng Pos 2"));
             Assert.That(dto2.RowLineGeometry, Is.EqualTo(geom));
             Assert.That(dto2.RowVersion, Is.EqualTo("BBBB"));
@@ -778,7 +767,6 @@ public class UpdatePlantingRowTests
         var dto3 = new PlantingRowDto(
             id,
             zoneId,
-            "ROW-PROV-3",
             "Hàng Prov 3",
             geom,
             () => "CCCC");
@@ -787,7 +775,6 @@ public class UpdatePlantingRowTests
         {
             Assert.That(dto3.Id, Is.EqualTo(id));
             Assert.That(dto3.ZoneId, Is.EqualTo(zoneId));
-            Assert.That(dto3.RowCode, Is.EqualTo("ROW-PROV-3"));
             Assert.That(dto3.RowName, Is.EqualTo("Hàng Prov 3"));
             Assert.That(dto3.RowLineGeometry, Is.EqualTo(geom));
             Assert.That(dto3.RowVersion, Is.EqualTo("CCCC"));
@@ -830,7 +817,7 @@ public class UpdatePlantingRowTests
         var historyRepo = new FakeChangeHistoryRepository();
         var calculator = new FakeGeodeticDistanceCalculator();
         var currentUser = new FakeCurrentUser(ownerId);
-        var handler = new UpdatePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, rowRepo, historyRepo, calculator, currentUser, TimeProvider.System);
+        var handler = new UpdatePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, historyRepo, calculator, currentUser, TimeProvider.System);
 
         var command = new UpdatePlantingRowCommand(orchard.Id, zone.Id, row.Id, "Hàng mới", CreateValidLineStringDto(), "not-base-64!!!");
         var result = await handler.Handle(command, CancellationToken.None);
@@ -880,7 +867,7 @@ public class UpdatePlantingRowTests
         var historyRepo = new FakeChangeHistoryRepository();
         var calculator = new FakeGeodeticDistanceCalculator();
         var currentUser = new FakeCurrentUser(ownerId);
-        var handler = new UpdatePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, rowRepo, historyRepo, calculator, currentUser, TimeProvider.System);
+        var handler = new UpdatePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, historyRepo, calculator, currentUser, TimeProvider.System);
 
         // Single-coordinate LineString is invalid geometry
         var invalidLineDto = new GeoJsonLineStringDto(

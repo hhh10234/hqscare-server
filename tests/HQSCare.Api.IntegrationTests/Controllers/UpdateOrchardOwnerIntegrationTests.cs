@@ -78,7 +78,7 @@ public class UpdateOrchardOwnerIntegrationTests
             ownerId: user.Id);
 
         db.MemberOrchards.Add(orchard);
-        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
+        db.Entry(orchard).SetLegacyCatalogCode("OrchardCode", orchardLegacyCode);
         await db.SaveChangesAsync();
 
         return (user, orchard);

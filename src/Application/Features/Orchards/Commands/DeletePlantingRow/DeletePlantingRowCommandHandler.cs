@@ -15,7 +15,9 @@ internal sealed class DeletePlantingRowCommandHandler(
     IMemberOrchardRepository memberOrchardRepository,
     IZoneRepository zoneRepository,
     IPlantingRowRepository plantingRowRepository,
+#if !NAME_KEY_DROP
     IPlantingRowLegacyCodes legacyCodes,
+#endif
     IChangeHistoryRepository changeHistoryRepository,
     ICurrentUser currentUser,
     TimeProvider timeProvider)
@@ -62,6 +64,27 @@ internal sealed class DeletePlantingRowCommandHandler(
             return Result.Failure(PlantingRowErrors.CannotDeleteWithHistory);
         }
 
+#if NAME_KEY_DROP
+        var oldValues = JsonSerializer.Serialize(new
+        {
+            row.RowName,
+            RowLineGeometry = GeoJsonLineStringParser.FromLineString(row.RowLineGeometry)
+        });
+
+        plantingRowRepository.Remove(row);
+
+        var history = ChangeHistory.Create(
+            entityType: "PlantingRow",
+            entityId: row.Id,
+            action: "Delete",
+            changedFields: "RowName,RowLineGeometry",
+            oldValues: oldValues,
+            newValues: null,
+            reason: null,
+            changedBy: currentUser.Id,
+            actorType: ActorType.User,
+            changedAt: timeProvider.GetUtcNow());
+#else
         var oldValues = JsonSerializer.Serialize(new
         {
             RowCode = legacyCodes.GetTrackedCode(row),
@@ -82,6 +105,7 @@ internal sealed class DeletePlantingRowCommandHandler(
             changedBy: currentUser.Id,
             actorType: ActorType.User,
             changedAt: timeProvider.GetUtcNow());
+#endif
 
         await changeHistoryRepository.AddAsync(history, ct);
 

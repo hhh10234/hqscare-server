@@ -437,7 +437,7 @@ public sealed class InspectionCommandAndQueryTests
             Notes = "Hydrated note",
             CreatedAt = FixedUtcNow
         };
-        _inspectionQueries.Details[( _primaryOrchard.Id, inspectionId )] = detail;
+        _inspectionQueries.Details[(_primaryOrchard.Id, inspectionId)] = detail;
 
         var handler = new GetInspectionByIdQueryHandler(_orchardRepo, _inspectionQueries, _currentUser);
         var result = await handler.Handle(new GetInspectionByIdQuery(_primaryOrchard.Id, inspectionId), CancellationToken.None);
@@ -538,6 +538,9 @@ public sealed class InspectionCommandAndQueryTests
 
         public Task<MemberOrchard?> GetByOwnerIdAsync(Guid ownerId, CancellationToken ct = default) =>
             _inner.GetByOwnerIdAsync(ownerId, ct);
+
+        public Task AddAsync(MemberOrchard orchard, CancellationToken ct = default) =>
+            _inner.AddAsync(orchard, ct);
     }
 
     private sealed class TrackingZoneRepository : IZoneRepository
@@ -570,6 +573,9 @@ public sealed class InspectionCommandAndQueryTests
 
         public void SetOriginalRowVersion(Zone zone, byte[] rowVersion) =>
             _inner.SetOriginalRowVersion(zone, rowVersion);
+
+        public Task AddAsync(Zone zone, CancellationToken ct = default) =>
+            _inner.AddAsync(zone, ct);
     }
 
     private sealed class TrackingPlantingRowRepository : IPlantingRowRepository
@@ -602,6 +608,9 @@ public sealed class InspectionCommandAndQueryTests
 
         public void SetOriginalRowVersion(PlantingRow plantingRow, byte[] rowVersion) =>
             _inner.SetOriginalRowVersion(plantingRow, rowVersion);
+
+        public Task AddAsync(PlantingRow plantingRow, CancellationToken ct = default) =>
+            _inner.AddAsync(plantingRow, ct);
     }
 
     private sealed class TrackingPlantRepository : IPlantRepository

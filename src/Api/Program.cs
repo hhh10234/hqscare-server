@@ -59,7 +59,11 @@ try
         .Enrich.FromLogContext());
 
     builder.Services.AddApplication();
+#if NAME_KEY_ENFORCE
+    builder.Services.AddNameKeyEnforceInfrastructure(builder.Configuration, builder.Environment, isDocumentGenerationRun);
+#else
     builder.Services.AddInfrastructure(builder.Configuration, builder.Environment, isDocumentGenerationRun);
+#endif
     builder.Services.AddPresentation(builder.Configuration);
 
     var app = builder.Build();
@@ -125,11 +129,20 @@ try
 
         DatabaseConfigurationValidator.ValidateDefaultConnection(app.Configuration);
 
+#if NAME_KEY_DROP
+        await NameKeyDropStartup.VerifyAsync(app.Services, app.Lifetime.ApplicationStopping);
+#elif NAME_KEY_ENFORCE
+        await NameKeyEnforceStartup.VerifyAsync(app.Services, app.Lifetime.ApplicationStopping);
+#else
+        await NameKeyBridgeStartup.VerifyAsync(app.Services, app.Lifetime.ApplicationStopping);
+#endif
         _ = app.Services.GetRequiredService<StackExchange.Redis.IConnectionMultiplexer>();
 
         using var scope = app.Services.CreateScope();
+#if !NAME_KEY_ENFORCE && !NAME_KEY_DROP
         var initialiser = scope.ServiceProvider.GetRequiredService<ApplicationDbContextInitialiser>();
         await initialiser.InitialiseAsync();
+#endif
 
         var retention = scope.ServiceProvider.GetRequiredService<AuditIpRetentionCoordinator>();
         await retention.EnsureStartupAsync(app.Lifetime.ApplicationStopping);

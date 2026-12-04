@@ -1,5 +1,6 @@
 using System.Data;
 using System.Globalization;
+using System.Linq.Expressions;
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Features.CareTasks.Commands.CompleteCareTask;
 using HQSCare.Application.Features.InputCoordination;
@@ -7,7 +8,9 @@ using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
+#if !NAME_KEY_DROP
 using HQSCare.Infrastructure.Persistence.Configurations;
+#endif
 using HQSCare.Infrastructure.Persistence.Services;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -366,6 +369,7 @@ internal sealed class UnitOfWork(
             return OutputContractErrors.CodeAlreadyExists;
         }
 
+#if !NAME_KEY_DROP
         if (sqlException.Message.Contains("'IX_FruitTypes_Code'", StringComparison.Ordinal))
         {
             var entry = exception.Entries.FirstOrDefault(e => e.Entity is FruitType);
@@ -385,20 +389,27 @@ internal sealed class UnitOfWork(
                 }
             }
         }
+#endif
 
+        var nameConflict = await ResolveNormalizedNameConflictAsync(exception, sqlException, ct);
+        if (nameConflict is not null)
+        {
+            return nameConflict;
+        }
+
+#if !NAME_KEY_DROP
         if (sqlException.Message.Contains("'IX_FruitTypes_Name'", StringComparison.Ordinal))
         {
             var candidate = exception.Entries.Select(e => e.Entity).OfType<FruitType>().FirstOrDefault();
             if (candidate is not null)
             {
-                var existing = await context.FruitTypes.AsNoTracking()
+                var existingName = await context.FruitTypes.AsNoTracking()
                     .Where(f => f.Name == candidate.Name)
-                    .Select(f => new { f.Name, Code = EF.Property<string>(f, LegacyCatalogCodeConfiguration.Code) })
+                    .Select(f => f.Name)
                     .FirstOrDefaultAsync(ct);
-                if (existing is not null)
+                if (existingName is not null)
                 {
-                    var discloseCode = !context.FruitTypeInsertsWithoutCodeDisclosure.Contains(candidate.Id);
-                    return FruitTypeErrors.NameAlreadyExists(existing.Name, discloseCode ? existing.Code : null);
+                    return FruitTypeErrors.NameAlreadyExists(existingName);
                 }
             }
         }
@@ -406,7 +417,7 @@ internal sealed class UnitOfWork(
         if (sqlException.Message.Contains("'IX_MemberOrchards_OrchardCode'", StringComparison.Ordinal))
         {
             var entry = exception.Entries.FirstOrDefault(e => e.Entity is MemberOrchard);
-            if (entry?.Property(LegacyCatalogCodeConfiguration.OrchardCode).CurrentValue is string code)
+            if (entry is not null && HasExplicitCode(entry, LegacyCatalogCodeConfiguration.OrchardCode, out var code))
             {
                 var name = await context.MemberOrchards.AsNoTracking()
                     .Where(o => EF.Property<string>(o, LegacyCatalogCodeConfiguration.OrchardCode) == code)
@@ -417,6 +428,7 @@ internal sealed class UnitOfWork(
                 }
             }
         }
+#endif
 
         if (sqlException.Message.Contains("'IX_Units_Code'", StringComparison.Ordinal))
         {
@@ -432,6 +444,7 @@ internal sealed class UnitOfWork(
             }
         }
 
+#if !NAME_KEY_DROP
         if (sqlException.Message.Contains("'UQ_Varieties_FruitType_Code'", StringComparison.Ordinal))
         {
             var entry = exception.Entries.FirstOrDefault(e => e.Entity is Variety);
@@ -453,6 +466,7 @@ internal sealed class UnitOfWork(
                 }
             }
         }
+#endif
 
         if (sqlException.Message.Contains("'UQ_InputProducts_Name_Manufacturer'", StringComparison.Ordinal))
         {
@@ -476,6 +490,7 @@ internal sealed class UnitOfWork(
             return InventoryItemErrors.ProductAlreadyMapped;
         }
 
+#if !NAME_KEY_DROP
         if (sqlException.Message.Contains("'IX_Zones_MemberOrchardId_ZoneCode'", StringComparison.Ordinal))
         {
             var candidate = exception.Entries.Select(e => e.Entity).OfType<Zone>().FirstOrDefault();
@@ -484,6 +499,7 @@ internal sealed class UnitOfWork(
                 return ZoneErrors.ZoneCodeAlreadyExists;
             }
         }
+#endif
 
         if (sqlException.Message.Contains("'UQ_SeasonProductionSummaries_CropSeason'", StringComparison.Ordinal))
         {
@@ -549,6 +565,150 @@ internal sealed class UnitOfWork(
         }
 
         return CommonErrors.UniqueConstraintViolation;
+    }
+
+    private async Task<Error?> ResolveNormalizedNameConflictAsync(
+        DbUpdateException exception, SqlException sqlException, CancellationToken ct)
+    {
+        foreach (var entry in exception.Entries)
+        {
+            if (entry.State is not (EntityState.Added or EntityState.Modified))
+            {
+                continue;
+            }
+
+            switch (entry.Entity)
+            {
+                case MemberOrchard when MatchesIndex("UX_MemberOrchards_NormalizedNameKey"):
+#if !NAME_KEY_DROP
+                    if (HasExplicitCode(entry, LegacyCatalogCodeConfiguration.OrchardCode, out var orchardCode))
+                    {
+                        var name = await context.MemberOrchards.AsNoTracking()
+                            .Where(o => EF.Property<string>(o, LegacyCatalogCodeConfiguration.OrchardCode) == orchardCode)
+                            .Select(o => o.OrchardName).FirstOrDefaultAsync(ct);
+                        if (name is not null)
+                        {
+                            return MemberOrchardErrors.CodeAlreadyExists(orchardCode, name);
+                        }
+                    }
+#endif
+
+                    return MemberOrchardErrors.NameAlreadyExists;
+
+                case Zone zone when MatchesIndex("UX_Zones_MemberOrchardId_NormalizedNameKey"):
+                    await RollbackSpatialNameConflictAsync();
+#if !NAME_KEY_DROP
+                    if (HasExplicitCode(entry, LegacyCatalogCodeConfiguration.ZoneCode, out var zoneCode) &&
+                        await context.Zones.AnyAsync(z => z.MemberOrchardId == zone.MemberOrchardId &&
+                            EF.Property<string>(z, LegacyCatalogCodeConfiguration.ZoneCode) == zoneCode, ct))
+                    {
+                        return ZoneErrors.ZoneCodeAlreadyExists;
+                    }
+#endif
+
+                    return ZoneErrors.NameAlreadyExists;
+
+                case PlantingRow row when MatchesIndex("UX_PlantingRows_ZoneId_NormalizedNameKey"):
+                    await RollbackSpatialNameConflictAsync();
+#if !NAME_KEY_DROP
+                    if (HasExplicitCode(entry, LegacyCatalogCodeConfiguration.RowCode, out var rowCode) &&
+                        await context.PlantingRows.AnyAsync(r => r.ZoneId == row.ZoneId &&
+                            EF.Property<string>(r, LegacyCatalogCodeConfiguration.RowCode) == rowCode, ct))
+                    {
+                        return PlantingRowErrors.RowCodeAlreadyExists;
+                    }
+#endif
+
+                    return PlantingRowErrors.NameAlreadyExists;
+
+                case FruitType fruit when MatchesIndex("UX_FruitTypes_NormalizedNameKey"):
+#if NAME_KEY_DROP
+                    return await ResolveCatalogNameConflictAsync(context.FruitTypes.Where(f => f.Id != fruit.Id), fruit.Name,
+                        f => f.Name, FruitTypeErrors.NameAlreadyExists, ct);
+#else
+                    var discloseFruitCode = !context.FruitTypeInsertsWithoutCodeDisclosure.Contains(fruit.Id);
+                    return await ResolveCatalogNameConflictAsync(entry, context.FruitTypes.Where(f => f.Id != fruit.Id), fruit.Name,
+                        f => f.Name,
+                        discloseFruitCode, FruitTypeErrors.CodeAlreadyExists, FruitTypeErrors.NameAlreadyExists, ct);
+#endif
+
+                case Variety variety when MatchesIndex("UX_Varieties_FruitTypeId_NormalizedNameKey"):
+#if NAME_KEY_DROP
+                    return await ResolveCatalogNameConflictAsync(
+                        context.Varieties.Where(v => v.FruitTypeId == variety.FruitTypeId && v.Id != variety.Id), variety.Name,
+                        v => v.Name, VarietyErrors.NameAlreadyExists, ct);
+#else
+                    var discloseVarietyCode = !context.VarietyInsertsWithoutCodeDisclosure.Contains(variety.Id);
+                    return await ResolveCatalogNameConflictAsync(entry,
+                        context.Varieties.Where(v => v.FruitTypeId == variety.FruitTypeId && v.Id != variety.Id), variety.Name,
+                        v => v.Name,
+                        discloseVarietyCode, VarietyErrors.CodeAlreadyExists, VarietyErrors.NameAlreadyExists, ct);
+#endif
+            }
+        }
+
+        return null;
+
+        bool MatchesIndex(string index) => sqlException.Message.Contains($"'{index}'", StringComparison.Ordinal);
+    }
+
+#if NAME_KEY_DROP
+    private static async Task<Error> ResolveCatalogNameConflictAsync<TEntity>(IQueryable<TEntity> scope,
+        string candidateName, Expression<Func<TEntity, string>> selectName,
+        Func<string, Error> nameConflict, CancellationToken ct)
+        where TEntity : class
+    {
+        var key = NormalizedNameKey.Encode(candidateName);
+        var match = await scope.AsNoTracking().Where(item => EF.Property<byte[]>(item, "NormalizedNameKey") == key)
+            .Select(selectName).FirstOrDefaultAsync(ct);
+        return nameConflict(match ?? candidateName);
+    }
+#else
+    private static async Task<Error> ResolveCatalogNameConflictAsync<TEntity>(EntityEntry entry, IQueryable<TEntity> scope,
+        string candidateName, Expression<Func<TEntity, string>> selectName,
+        bool discloseCode, Func<string, string, Error> codeConflict, Func<string, Error> nameConflict, CancellationToken ct)
+        where TEntity : class
+    {
+        scope = scope.AsNoTracking();
+        // SQL can report either index when both the submitted legacy code and name are taken.
+        if (discloseCode && entry.State == EntityState.Added &&
+            entry.Property(LegacyCatalogCodeConfiguration.Code).CurrentValue is string code)
+        {
+            var codeMatch = await scope.Where(item => EF.Property<string>(item, LegacyCatalogCodeConfiguration.Code) == code)
+                .Select(selectName).FirstOrDefaultAsync(ct);
+            if (codeMatch is not null)
+            {
+                return codeConflict(code, codeMatch);
+            }
+        }
+
+        var key = NormalizedNameKey.Encode(candidateName);
+        var match = await scope.Where(item => EF.Property<byte[]>(item, "NormalizedNameKey") == key)
+            .Select(selectName).FirstOrDefaultAsync(ct);
+        return nameConflict(match ?? candidateName);
+    }
+
+    private bool HasExplicitCode(EntityEntry entry, string propertyName, out string code)
+    {
+        if (entry.State == EntityState.Added && entry.Entity is BaseEntity entity &&
+            context.CatalogInsertsWithExplicitCode.Contains(entity) && entry.Property(propertyName).CurrentValue is string value)
+        {
+            code = value;
+            return true;
+        }
+
+        code = string.Empty;
+        return false;
+    }
+#endif
+
+    private async Task RollbackSpatialNameConflictAsync()
+    {
+        // With MARS, EF does not create a savepoint. End the spatial transaction before querying the winner.
+        if (context.ActiveSpatialTransaction is { } scope)
+        {
+            await scope.RollbackAsync(CancellationToken.None);
+        }
     }
 
     private async Task<bool> HasConcurrentCarePlanConflictAsync(Guid targetCropSeasonId, CancellationToken ct)

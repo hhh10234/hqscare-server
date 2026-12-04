@@ -4,7 +4,6 @@ using HQSCare.Application.Common.Time;
 using HQSCare.Application.Features.OperationalCostSummaries;
 using HQSCare.Application.Features.OperationalCostSummaries.DTOs;
 using HQSCare.Domain.Enums;
-using HQSCare.Infrastructure.Persistence.Configurations;
 using Microsoft.EntityFrameworkCore;
 
 namespace HQSCare.Infrastructure.Persistence.Repositories;
@@ -49,7 +48,6 @@ internal sealed class OperationalCostSummaryQueries(ApplicationDbContext context
         public CareTaskStatus? TaskStatus { get; init; }
         public DateOnly? ExecutionDate { get; init; }
         public Guid? ZoneId { get; init; }
-        public string? ZoneCode { get; init; }
         public string? ZoneName { get; init; }
         public Guid? CropSeasonId { get; init; }
         public string? CropSeasonName { get; init; }
@@ -176,7 +174,6 @@ internal sealed class OperationalCostSummaryQueries(ApplicationDbContext context
                                     : null,
                                 CropSeasonId = t.CropSeasonId,
                                 CropSeasonName = t.CropSeason != null ? t.CropSeason.SeasonName : null,
-                                ZoneCode = null,
                                 CropSeasonStatus = null,
                                 StartDate = null,
                                 EndDate = null
@@ -212,7 +209,6 @@ internal sealed class OperationalCostSummaryQueries(ApplicationDbContext context
                                 TaskStatus = null,
                                 ExecutionDate = null,
                                 ZoneId = z.Id,
-                                ZoneCode = EF.Property<string>(z, LegacyCatalogCodeConfiguration.ZoneCode),
                                 ZoneName = z.ZoneName,
                                 CropSeasonId = null,
                                 CropSeasonName = null,
@@ -251,7 +247,6 @@ internal sealed class OperationalCostSummaryQueries(ApplicationDbContext context
                                 TaskStatus = null,
                                 ExecutionDate = null,
                                 ZoneId = s.ZoneId,
-                                ZoneCode = null,
                                 ZoneName = s.Zone != null ? s.Zone.ZoneName : null,
                                 CropSeasonId = s.Id,
                                 CropSeasonName = s.SeasonName,
@@ -636,7 +631,6 @@ internal sealed class OperationalCostSummaryQueries(ApplicationDbContext context
                 label.TaskStatus,
                 label.ExecutionDate,
                 label.ZoneId,
-                label.ZoneCode,
                 label.ZoneName,
                 label.CropSeasonId,
                 label.CropSeasonName,

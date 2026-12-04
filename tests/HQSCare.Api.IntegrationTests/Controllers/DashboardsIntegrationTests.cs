@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.Dashboards.Common.DTOs;
@@ -177,11 +178,15 @@ public class DashboardsIntegrationTests
             var suffix = Guid.NewGuid().ToString("N")[..8];
             var fruitType = FruitType.Create($"Fruit {suffix}");
             db.FruitTypes.Add(fruitType);
+#if !NAME_KEY_DROP
             db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT_{suffix}"[..10]);
+#endif
 
             var variety2 = Variety.Create(fruitType.Id, "Ri6");
             db.Varieties.Add(variety2);
+#if !NAME_KEY_DROP
             db.Entry(variety2).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR_{suffix}"[..10]);
+#endif
 
             var today = DateOnly.FromDateTime(DateTime.UtcNow);
             var lifecycle2 = VarietyLifecycle.Create(orchard.Id, variety2.Id, today, version: 1).Value;
@@ -367,22 +372,129 @@ public class DashboardsIntegrationTests
 
         var (_, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
 
+        Guid orchardId;
+        string orchardName;
+#if !NAME_KEY_DROP
+        string legacyCode;
+#endif
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            // Seed active orchard with private season, but NO published summary (prefix with '!' to ensure top alphabetical ordering in bounded list)
-            await MonitoringReportingTestHelpers.SeedOrchardHierarchyAsync(db, ownerId, "!000_PRIV");
+            // Keep the orchard near the beginning of each bounded list.
+            var (orchard, _, _, _, _, _) = await MonitoringReportingTestHelpers.SeedOrchardHierarchyAsync(db, ownerId, "!000_PRIV");
+            orchardId = orchard.Id;
+            orchardName = orchard.OrchardName;
+#if !NAME_KEY_DROP
+            legacyCode = db.Entry(orchard).Property<string>("OrchardCode").CurrentValue!;
+#endif
         }
 
-        var response = await _client.GetAsync("/api/dashboards/cooperative-coordination?boundedLimit=50");
-
+        using var response = await _client.GetAsync("/api/dashboards/cooperative-coordination?boundedLimit=50");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var dashboard = await response.Content.ReadFromJsonAsync<CooperativeCoordinationDashboardDto>(TestJsonOptions.CaseInsensitive);
-        Assert.That(dashboard, Is.Not.Null);
+        using var dashboard = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var unpublished = dashboard.RootElement.GetProperty("unpublishedOrchards").GetProperty("items").EnumerateArray()
+            .Single(item => item.GetProperty("orchardId").GetGuid() == orchardId);
 
-        var unpublished = dashboard!.UnpublishedOrchards.Items.FirstOrDefault(o => o.OrchardName.Contains("000_PRIV"));
-        Assert.That(unpublished, Is.Not.Null);
-        Assert.That(unpublished!.OrchardName, Does.Contain("000_PRIV"));
+        using var drilldownResponse = await _client.GetAsync(
+            $"/api/dashboards/cooperative-coordination/indicators/{CooperativeDashboardIndicators.UnpublishedOrchards}?pageNumber=1&pageSize=50");
+        Assert.That(drilldownResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        using var drilldown = JsonDocument.Parse(await drilldownResponse.Content.ReadAsStringAsync());
+        var item = drilldown.RootElement.GetProperty("items").EnumerateArray()
+            .Single(candidate => candidate.GetProperty("id").GetGuid() == orchardId);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(unpublished.GetProperty("orchardName").GetString(), Is.EqualTo(orchardName));
+            Assert.That(unpublished.TryGetProperty("orchardCode", out _), Is.False);
+            Assert.That(item.GetProperty("title").GetString(), Is.EqualTo(orchardName));
+            Assert.That(item.GetProperty("subtitle").ValueKind, Is.EqualTo(JsonValueKind.Null));
+#if !NAME_KEY_DROP
+            Assert.That(item.GetRawText(), Does.Not.Contain(legacyCode));
+#endif
+        });
+    }
+
+    [Test]
+    public async Task InputCoordinationReads_KeepOrchardIdentityAndIndependentBusinessCodes()
+    {
+        var (ownerToken, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (cooperativeToken, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
+        var suffix = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
+        var today = PlantSpatialSeeder.VietnamToday();
+        var orchard = MemberOrchard.Create($"Input test orchard {suffix}", "Test address", ownerId: ownerId);
+#if !NAME_KEY_DROP
+        var legacyCode = $"LEGACY_{suffix}";
+#endif
+        var unit = Unit.Create($"U{suffix}", "Kilogram");
+        var product = InputProduct.Create($"Test fertilizer {suffix}", "Fertilizer", "Bag");
+        var campaign = InputCampaign.Create($"Input test campaign {suffix}", InputCampaignMode.DemandCollection,
+            "Test supplier", today.AddDays(30)).Value;
+        var campaignItem = campaign.AddItem(product.Id, unit.Id, 10m).Value;
+        Assert.That(campaign.Publish(today).IsSuccess, Is.True);
+        Assert.That(campaignItem.RecordPurchase(20m, 10m).IsSuccess, Is.True);
+        var demand = InputDemand.Create(campaign.Id, campaignItem.Id, orchard.Id, 15m, today, campaign).Value;
+        Assert.That(demand.Allocate(12m, campaignItem, []).IsSuccess, Is.True);
+        var handover = InputHandover.Create(campaign.Id, orchard.Id, $"HO-{suffix}", today).Value;
+        Assert.That(handover.AddLine(campaignItem.Id, 10m, 12m, 12m).IsSuccess, Is.True);
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            db.MemberOrchards.Add(orchard);
+#if !NAME_KEY_DROP
+            db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = legacyCode;
+#endif
+            db.Units.Add(unit);
+            db.InputProducts.Add(product);
+            db.InputCampaigns.Add(campaign);
+            db.InputDemands.Add(demand);
+            db.InputHandovers.Add(handover);
+            await db.SaveChangesAsync();
+        }
+
+        var campaignPath = $"/api/input-campaigns/{campaign.Id}";
+        var orchardFilter = $"targetOrchardId={orchard.Id}";
+        foreach (var (route, token) in new[] { ("my-demands", ownerToken), ("demands", cooperativeToken), ("allocations", cooperativeToken) })
+        {
+            using var page = await ReadAsAsync($"{campaignPath}/{route}?{orchardFilter}", token);
+            var item = page.RootElement.GetProperty("items").EnumerateArray().Single();
+            AssertOrchard(item, demand.Id);
+            Assert.That(item.GetProperty("allocatedQuantity").GetDecimal(), Is.EqualTo(12m));
+        }
+
+        using var handovers = await ReadAsAsync($"/api/input-handovers?campaignId={campaign.Id}&{orchardFilter}", ownerToken);
+        using var handoverDetail = await ReadAsAsync($"/api/input-handovers/{handover.Id}", ownerToken);
+        foreach (var item in new[] { handovers.RootElement.GetProperty("items").EnumerateArray().Single(), handoverDetail.RootElement })
+        {
+            AssertOrchard(item, handover.Id);
+            Assert.That(item.GetProperty("handoverCode").GetString(), Is.EqualTo(handover.HandoverCode));
+        }
+
+        using var campaignItems = await ReadAsAsync($"{campaignPath}/items", ownerToken);
+        var campaignItemResponse = campaignItems.RootElement.GetProperty("items").EnumerateArray().Single();
+        Assert.That(campaignItemResponse.GetProperty("id").GetGuid(), Is.EqualTo(campaignItem.Id));
+        Assert.That(campaignItemResponse.GetProperty("unitCode").GetString(), Is.EqualTo(unit.Code));
+
+        async Task<JsonDocument> ReadAsAsync(string path, string token)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, path);
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            using var result = await _client.SendAsync(request);
+            Assert.That(result.StatusCode, Is.EqualTo(HttpStatusCode.OK), path);
+            return JsonDocument.Parse(await result.Content.ReadAsStringAsync());
+        }
+
+        void AssertOrchard(JsonElement item, Guid id)
+        {
+            Assert.That(item.GetProperty("id").GetGuid(), Is.EqualTo(id));
+            Assert.That(item.GetProperty("targetOrchardId").GetGuid(), Is.EqualTo(orchard.Id));
+            Assert.That(item.GetProperty("orchardName").GetString(), Is.EqualTo(orchard.OrchardName));
+            Assert.That(Convert.FromBase64String(item.GetProperty("version").GetString()!), Is.Not.Empty);
+            Assert.That(item.TryGetProperty("orchardCode", out _), Is.False);
+#if !NAME_KEY_DROP
+            Assert.That(item.GetRawText(), Does.Not.Contain(legacyCode));
+#endif
+        }
     }
 
     [TestCase(CooperativeDashboardIndicators.ActiveCampaigns)]
@@ -933,7 +1045,9 @@ public class DashboardsIntegrationTests
 
             var fruitType = FruitType.Create($"Fruit {suffix}");
             db.FruitTypes.Add(fruitType);
+#if !NAME_KEY_DROP
             db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT_{suffix}"[..10]);
+#endif
 
             var cItem = contract.AddItem(fruitType.Id, unit.Id, "Tiêu chuẩn loại 1", 1000m, 50000m, today.AddMonths(2)).Value;
             var supp = SupplementaryRequest.Create(
@@ -983,10 +1097,11 @@ public class DashboardsIntegrationTests
             Zone? z6 = null;
             for (int i = 2; i <= 6; i++)
             {
-                var ziLegacyCode = ($"Z{i}_{Guid.NewGuid():N}"[..10]).Trim().ToUpperInvariant();
                 var zi = Zone.Create(orchard.Id, $"Khu {i}", MonitoringReportingTestHelpers.CreatePolygon(106.1 + (i * 0.01), 10.1, 106.2 + (i * 0.01), 10.2));
                 db.Zones.Add(zi);
-                db.Entry(zi).Property<string>("ZoneCode").CurrentValue = ziLegacyCode;
+#if !NAME_KEY_DROP
+                db.Entry(zi).Property<string>("ZoneCode").CurrentValue = ($"Z{i}_{Guid.NewGuid():N}"[..10]).Trim().ToUpperInvariant();
+#endif
                 var s = CropSeason.Create(
                     zi.Id,
                     variety.Id,
@@ -1074,7 +1189,6 @@ public class DashboardsIntegrationTests
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-            var orchardLegacyCode = $"VO_DEM_{suffix}".Trim().ToUpperInvariant();
             var orchard = MemberOrchard.Create(
                 $"Vườn Nhu Cầu {suffix}",
                 "Tiền Giang",
@@ -1082,7 +1196,9 @@ public class DashboardsIntegrationTests
                 contactInformation: "0901234567",
                 ownerId: adminId);
             db.MemberOrchards.Add(orchard);
-            db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
+#if !NAME_KEY_DROP
+            db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = $"VO_DEM_{suffix}".Trim().ToUpperInvariant();
+#endif
 
             var unit1 = Unit.Create($"U1_{suffix}"[..8], "Kilogram", "KG");
             var unit2 = Unit.Create($"U2_{suffix}"[..8], "Chai 500ml", "CHAI");

@@ -65,9 +65,9 @@
 - THE hệ thống SHALL sử dụng `RowVersion` làm concurrency token trên cả 4 bảng: `Zones`, `PlantingRows`, `PlantPositions`, `Plants`.
 
 ### Theo sự kiện (Event-driven)
-- WHEN tạo mới một Phân vùng (`Zone`), THE hệ thống SHALL kiểm tra `ZonePolygon` là đa giác hợp lệ (`IsValid`, `!IsEmpty`, SRID 4326), nằm trọn vẹn trong ranh giới vườn `MemberOrchard.Boundary` (`UC-034 step 4`), không đè lấn lên các Zone khác trong cùng vườn, và có `ZoneCode` duy nhất trong vườn (`UQ_Zones_MemberOrchard_ZoneCode`).
+- WHEN tạo mới một Phân vùng (`Zone`), THE hệ thống SHALL kiểm tra `ZonePolygon` là đa giác hợp lệ (`IsValid`, `!IsEmpty`, SRID 4326), nằm trọn vẹn trong ranh giới vườn `MemberOrchard.Boundary` (`UC-034 step 4`), không đè lấn lên các Zone khác trong cùng vườn, và sau Drop có `NormalizedNameKey` duy nhất trong vườn; không cấp hoặc kiểm `ZoneCode`.
 - WHEN cập nhật đa giác của một Phân vùng (`ZonePolygon`), THE hệ thống SHALL kiểm tra đa giác sửa đổi nằm trong ranh giới vườn, không đè lấn Zone khác, VÀ bắt buộc phải tiếp tục chứa trọn vẹn toàn bộ các Luống cây hiện hữu (`PlantingRows`) thuộc Zone đó (`UC-034 alt flow 1.1`, `GBR-35`).
-- WHEN tạo mới hoặc sửa đổi một Luống cây (`PlantingRow`), THE hệ thống SHALL kiểm tra `RowLineGeometry` là `LineString` hợp lệ (SRID 4326, tối thiểu 2 điểm), nằm trọn vẹn trong đa giác của Zone (`UC-035 step 4`, `GBR-35`), và có `RowCode` duy nhất trong Zone (`UQ_PlantingRows_Zone_RowCode`).
+- WHEN tạo mới hoặc sửa đổi một Luống cây (`PlantingRow`), THE hệ thống SHALL kiểm tra `RowLineGeometry` là `LineString` hợp lệ (SRID 4326, tối thiểu 2 điểm), nằm trọn vẹn trong đa giác của Zone (`UC-035 step 4`, `GBR-35`), và sau Drop có `NormalizedNameKey` duy nhất trong Zone; không cấp hoặc kiểm `RowCode`.
 - WHEN cập nhật đường luống (`RowLineGeometry`), THE hệ thống SHALL bảo toàn quan hệ thuộc luống (`Row membership`) cho các `PlantPositions` hiện hữu (`UC-035 alt flow 1.1`, `GBR-39`).
 - WHEN tạo mới hoặc hiệu chỉnh toạ độ vị trí gốc cây (`PlantPosition.Coordinates`), THE hệ thống SHALL kiểm tra toạ độ vị trí nằm trong đa giác của Zone chứa luống (`UC-036:464`), `PositionCode` là số nguyên dương duy nhất trong luống (`UQ_PlantPositions_Row_PositionCode`), và giữ nguyên định danh vị trí (`GBR-36`, `GBR-39`).
 - WHEN đăng ký hoặc khởi tạo bản ghi cây trồng (`UC-037`, `conceptual:348`), THE hệ thống SHALL hỗ trợ khởi tạo kỹ thuật thông qua factory `Plant.Create` (mặc định `Active`, `StatusEffectiveDate = PlantingDate`) hoặc `Plant.CreateHistorical` (tiếp nhận `initialStatus` bất kỳ trong bộ 4 trạng thái schema kèm `StatusEffectiveDate` tường minh per Duyệt Navigator 2026-10-22), bảo đảm đủ 3 ràng buộc ngày độc lập: `PlantingDate <= today`, `PlantingDate <= StatusEffectiveDate`, và `StatusEffectiveDate <= today`; bắt buộc có `StatusReason` nếu `initialStatus` khác `Active`.
@@ -110,24 +110,26 @@
 ### Bảng `Zones`
 - `Id`: `uniqueidentifier`, PK, NOT NULL
 - `MemberOrchardId`: `uniqueidentifier`, FK trỏ `MemberOrchards(Id)`, NOT NULL, `ON DELETE RESTRICT`
-- `ZoneCode`: `varchar(50)`, NOT NULL
+- `NormalizedNameKey`: V1, `varbinary(1683) NOT NULL` trên Enforce/Drop.
+  - `ZoneCode` chỉ ở persistence trước Drop; sau Drop không có cột mã.
 - `ZoneName`: `nvarchar(100)`, NOT NULL
 - `ZonePolygon`: `geometry` (Polygon SRID 4326), NOT NULL
 - `RowVersion`: `rowversion`, NOT NULL
 - Ràng buộc & Chỉ mục:
-  - `UQ_Zones_MemberOrchard_ZoneCode` on `(MemberOrchardId, ZoneCode)`
+  - Sau Drop: unique `(MemberOrchardId, NormalizedNameKey)`, không còn index mã khu.
   - FK Index: `IX_Zones_MemberOrchardId` on `(MemberOrchardId)`
   - Spatial Index: `SI_Zones_ZonePolygon` trên `ZonePolygon` (ADR-020:35–37; cấu hình `BOUNDING_BOX = (xmin = 102.0, ymin = 8.0, xmax = 110.0, ymax = 24.0)` đã được Navigator duyệt kỹ thuật theo Duyệt 2026-10-22)
 
 ### Bảng `PlantingRows`
 - `Id`: `uniqueidentifier`, PK, NOT NULL
 - `ZoneId`: `uniqueidentifier`, FK trỏ `Zones(Id)`, NOT NULL, `ON DELETE CASCADE`
-- `RowCode`: `varchar(50)`, NOT NULL
+- `NormalizedNameKey`: V1, `varbinary(1683) NOT NULL` trên Enforce/Drop.
+  - `RowCode` chỉ ở persistence trước Drop; sau Drop không có cột mã.
 - `RowName`: `nvarchar(100)`, NOT NULL
 - `RowLineGeometry`: `geometry` (LineString SRID 4326), NOT NULL
 - `RowVersion`: `rowversion`, NOT NULL
 - Ràng buộc & Chỉ mục:
-  - `UQ_PlantingRows_Zone_RowCode` on `(ZoneId, RowCode)`
+  - Sau Drop: unique `(ZoneId, NormalizedNameKey)`, không còn index mã luống.
   - FK Index: `IX_PlantingRows_ZoneId` on `(ZoneId)`
   - Spatial Index cho `RowLineGeometry`: Hoãn lại (deferred) theo ADR-020:35–37 và Duyệt Navigator 2026-10-22 (ghi nhận tại Mục 8 Ngoài phạm vi)
 
@@ -199,17 +201,17 @@
 
 ## 7. Tiêu chí nghiệm thu (Phạm vi Domain & Persistence Đợt 2)
 
-- [ ] TC-01: Entity `Zone` xác thực `ZonePolygon` là NTS `Polygon` hợp lệ, SRID 4326. `ZoneCode` chuẩn hóa in hoa, duy nhất trong vườn.
+- [ ] TC-01: Entity `Zone` xác thực `ZonePolygon` là NTS `Polygon` hợp lệ, SRID 4326. Sau Drop không có `ZoneCode`; tên khu duy nhất theo V1 trong vườn.
 - [ ] TC-02: Cập nhật `ZonePolygon` từ chối nếu đa giác mới không chứa toàn bộ `PlantingRows` hiện hữu của Zone (`UC-034 alt 1.1`, `GBR-35`).
 - [ ] TC-03: Xóa `Zone` bị từ chối ở tầng nghiệp vụ khi Zone còn `PlantingRows` hoặc có bất kỳ lịch sử liên kết nào (`GBR-13`, `UC-034 alt 1.2`).
-- [ ] TC-04: Entity `PlantingRow` xác thực `RowLineGeometry` là `LineString` hợp lệ, SRID 4326, tối thiểu 2 điểm. `RowCode` chuẩn hóa in hoa, duy nhất trong Zone.
+- [ ] TC-04: Entity `PlantingRow` xác thực `RowLineGeometry` là `LineString` hợp lệ, SRID 4326, tối thiểu 2 điểm. Sau Drop không có `RowCode`; tên luống duy nhất theo V1 trong Zone.
 - [ ] TC-05: Cập nhật `RowLineGeometry` bảo toàn `Row membership` cho các `PlantPositions` hiện hữu (`UC-035 alt 1.1`, `GBR-39`). Xóa Row bị từ chối ở tầng nghiệp vụ khi còn `PlantPositions` (`GBR-13`, `GBR-35`).
 - [ ] TC-06: Entity `PlantPosition` xác thực `PositionCode` kiểu int dương (`PositionCode > 0`), toạ độ `Coordinates` là Point SRID 4326. Định danh vị trí ổn định khi cây bị thay thế (`GBR-36`).
 - [ ] TC-07: Entity `Plant` xác thực `PlantingDate <= today`, `StatusEffectiveDate >= PlantingDate` và `<= today`. Khởi tạo mặc định `LifecycleStatus = 'Active'`.
 - [ ] TC-08: Thay cây khi cây cũ Active: Chuyển cây cũ sang `Removed`/`Ended`, cập nhật `StatusEffectiveDate` và `StatusReason`, giữ nguyên bản ghi; tạo cây mới liên kết `ReplacesPlantId = oldPlant.Id`, có `PlantingDate >= oldPlant.StatusEffectiveDate` và `<= today` (`UC-040`, `GBR-38`).
 - [ ] TC-09: Thay cây khi cây cũ đã terminal (`Dead`/`Removed`/`Ended`): Không kết thúc lại cây cũ, giữ nguyên trạng thái/ngày/lý do cũ; chỉ tạo cây mới liên kết `ReplacesPlantId = oldPlant.Id`, có `PlantingDate >= oldPlant.StatusEffectiveDate` của cây cũ (`UC-040 alt flow 1.1`).
 - [ ] TC-10: Filtered Unique Index `UQ_Plants_ActivePlant_Per_Position` trên SQL Server cho phép nhiều bản ghi cây kết thúc (`Dead`/`Removed`/`Ended`) tại cùng một vị trí, nhưng chặn đứng ngay lập tức nếu chèn bản ghi cây thứ hai ở trạng thái `Active` (`GBR-37`).
-- [ ] TC-11: Cấu hình ánh xạ EF Core 4 bảng khớp schema 4.5; Composite Unique Constraints trên `(MemberOrchardId, ZoneCode)`, `(ZoneId, RowCode)`, `(PlantingRowId, PositionCode)` hoạt động chính xác.
+- [ ] TC-11: Cấu hình ánh xạ EF Core 4 bảng khớp schema 4.5; Composite Unique Constraints trên `(MemberOrchardId, NormalizedNameKey)`, `(ZoneId, NormalizedNameKey)` trên schema Drop, `(PlantingRowId, PositionCode)` hoạt động chính xác.
 - [ ] TC-12: Khóa ngoại CASCADE vật lý từ Zone sang Row và Position; RESTRICT vật lý từ MemberOrchard sang Zone, Variety sang Plant, PlantPosition sang Plant; NO ACTION vật lý trên self-referencing FK `ReplacesPlantId` hoạt động chính xác trên SQL Server (bảo toàn tính toàn vẹn khi có cây tham chiếu; giải phóng liên kết tự động qua EF Core `ClientSetNull` khi các dependents được theo dõi trong ChangeTracker).
 - [ ] TC-13: Spatial Index cho `Zones.ZonePolygon` theo ADR-020 được thiết lập qua migration tường minh kèm cấu hình Bounding Box `(xmin = 102.0, ymin = 8.0, xmax = 110.0, ymax = 24.0)` đã được Navigator duyệt kỹ thuật.
 
@@ -612,8 +614,9 @@ Không có migration mới.
 ### 12.4 Hợp đồng API
 
 - `GET /api/orchardmap` — operationId `OrchardMap_GetMap`; tham số query `layers` (lặp lại), `minLongitude`, `minLatitude`,
-  `maxLongitude`, `maxLatitude`; thành công **200** `OrchardMapDto` `{ orchardId, orchardCode, orchardName, status, hasBoundary, boundary,
+  `maxLongitude`, `maxLatitude`; thành công **200** `OrchardMapDto` `{ orchardId, orchardName, status, hasBoundary, boundary,
   zones[], rows[], positions[], truncatedLayers[] }`.
+- `zones[]` và `rows[]` trả tên/GUID thay mã, kể cả dữ liệu lồng. Số vị trí, SRID, cap và hình học không đổi.
 - **Hình học = đối tượng GeoJSON geometry** (RFC 7946) `{ type: "Polygon" | "LineString" | "Point", coordinates }`, điểm `[kinh độ, vĩ độ]`
   (ADR-020: X = kinh độ, Y = vĩ độ). Dựng tay trong `GeoJsonGeometryMapper` (Application) — **không thêm NuGet**. Đổi hình học sang
   GeoJSON chạy sau khi đọc từ DB (SQL không sinh được GeoJSON); lọc, sắp xếp, giới hạn và đếm chỉ báo đều trong SQL.
@@ -650,6 +653,8 @@ Không có migration, không cache (ADR-012: chỉ báo phụ thuộc "hôm nay"
 | TC-41-10 | Chưa có ranh giới → 200 "No spatial data" | `GetMap_WhenBoundaryNotConfigured_Returns200WithNoSpatialData`, `GetOrchardByOwnerIdAsync_WhenBoundaryNotConfigured_ReturnsNullBoundary`, `Handle_WhenBoundaryMissing_ReturnsNoSpatialDataWithoutQueryingLayers` |
 | TC-41-11 | Tham số sai → 400 | `GetMap_WithUnknownLayerName_Returns400InvalidInputType`, `GetMap_WithIncompleteArea_Returns400Required`; `GetOrchardMapQueryValidatorTests` (13 unit) |
 
+
+- [ ] **B6 — chưa nghiệm thu:** UC-041: kiểm raw JSON và OpenAPI cả lớp cha/lồng, không trả mã vườn/khu/luống; giữ hình học, quyền và giới hạn.
 ### 12.7 Độ lệch so với thiết kế (Report-3, drawio "fixed") — đã chốt 2026-10-30
 
 1. **Đường đọc và tên:** sequence gọi `ZoneRepository.GetMapAsync(orchardId, layers, area)`; code giữ `ZoneRepository` nhưng qua interface
@@ -1400,21 +1405,21 @@ Navigator phê duyệt thiết kế ngày2026-11-06 sau reviewR3 và snapshotpla
 ### 15.3 Yêu cầu chức năng (EARS)
 
 - WHEN Chủ vườn tìm đối tượng, THE hệ thống SHALL trả các Zone, Luống, Vị trí và Cây khớp tiêu chí trong vườn của người gọi, nhóm theo loại,
-  mỗi kết quả kèm hình học GeoJSON để định vị (Zone → `Polygon`, Luống → `LineString`, Vị trí và Cây → `Point` của vị trí) và mã/tên cấp cha.
-- THE hệ thống SHALL khớp từ khoá với **chữ của chính đối tượng**: Zone theo mã/tên, Luống theo mã/tên, Vị trí theo số vị trí (chỉ khi từ khoá
-  là số nguyên), Cây theo mã/tên giống; không phân biệt hoa thường; tên **không phân biệt dấu** (kể cả "đ"/"d"); ký tự `%`, `_`, `[` là ký tự
+  mỗi kết quả kèm hình học GeoJSON để định vị (Zone → `Polygon`, Luống → `LineString`, Vị trí và Cây → `Point` của vị trí) và ID/tên cấp cha.
+- THE hệ thống SHALL khớp từ khoá với **chữ của chính đối tượng**: Zone theo tên, Luống theo tên, Vị trí theo số vị trí (chỉ khi từ khoá
+  là số nguyên), Cây theo tên giống; không phân biệt hoa thường; tên **không phân biệt dấu** (kể cả "đ"/"d"); ký tự `%`, `_`, `[` là ký tự
   thường. Lọc, sắp xếp và giới hạn đều trong SQL.
 - WHERE một tiêu chí đã cho không áp dụng cho một loại đối tượng, THE hệ thống SHALL trả loại đó rỗng: `rowId` không áp dụng cho Zone;
-  `varietyId`, `lifecycleStatuses`, `fruitType` chỉ áp dụng cho Cây; `isEmptyPosition` chỉ áp dụng cho Vị trí; từ khoá không phải số không áp dụng cho Vị trí. Các tiêu chí được kết hợp AND. Vì vậy `isEmptyPosition` cùng variety/fruit/lifecycle không có loại đối tượng chung và trả các nhóm rỗng, không bỏ qua tiêu chí để mở rộng kết quả.
-- **Delta thiết kế 2026-11-22, chưa implementation acceptance:** `isEmptyPosition=true` lọc Position không có bất kỳ Plant Active nào; `false` lọc Position có Active; null/bỏ qua không lọc occupancy. Plant Dead/Removed/Ended không chiếm chỗ. `fruitType` khớp `Plant.Variety.FruitType.Code`, trim + ToUpperInvariant, blank thành null, tối đa50ký tự sau trim; quá50 →400 validation `OrchardMap.FruitType.TooLong` (code mới được duyệt thiết kế). Mã không khớp/không tồn tại →200rỗng; không lookup catalog404 cho search. Giữ phạm vi caller, historical lifecycle, SQL filtering/ordering và cap200 mỗi loại.
-- **Issue #48 — lọc theo ID, thiết kế duyệt 2026-11-27:** map search nhận thêm `fruitTypeId` (GUID tùy chọn) để lọc cây theo FK của loại, tương tự phạm vi của `fruitType`. Không tìm bằng tên/mã thay cho ID. Không gửi ID thì giữ nguyên kết quả cũ. Nếu gửi cả ID và bộ lọc cũ thì áp dụng AND, không bỏ một điều kiện để mở rộng kết quả. ID hợp lệ về cú pháp nhưng không khớp trả 200 rỗng theo semantics search; giữ phân quyền, ownership, giới hạn và quy tắc riêng từng loại đối tượng.
+  `varietyId`, `lifecycleStatuses`, `fruitTypeId` chỉ áp dụng cho Cây; `isEmptyPosition` chỉ áp dụng cho Vị trí; từ khoá không phải số không áp dụng cho Vị trí. Các tiêu chí được kết hợp AND. Vì vậy `isEmptyPosition` cùng variety/fruit/lifecycle không có loại đối tượng chung và trả các nhóm rỗng, không bỏ qua tiêu chí để mở rộng kết quả.
+- **Delta thiết kế 2026-11-22, chưa implementation acceptance:** `isEmptyPosition=true` lọc Position không có bất kỳ Plant Active nào; `false` lọc Position có Active; null/bỏ qua không lọc occupancy. Plant Dead/Removed/Ended không chiếm chỗ.
+- `fruitTypeId` là GUID của loại, lọc cây theo FK và AND với các tiêu chí áp dụng. ID hợp lệ không khớp trả 200 rỗng. Sau auth/ownership, có query `fruitType` cũ (kể cả đi kèm ID) thì trả 400 ProblemDetails, không chạy truy vấn không lọc.
 - THE hệ thống SHALL trả cả cây đã kết thúc (`Dead`/`Removed`/`Ended`) trừ khi `lifecycleStatuses` lọc; cây đã kết thúc định vị tại điểm của vị
   trí cũ (`GBR-36`).
-- THE hệ thống SHALL giới hạn mỗi loại 200 kết quả, thứ tự ổn định theo mã (Zone → Luống → số vị trí; cây `Active` trước, rồi ngày trồng mới
+- THE hệ thống SHALL giới hạn mỗi loại 200 kết quả, thứ tự ổn định theo tên khu → tên luống → số vị trí, phân xử hòa bằng ID tương ứng (cây `Active` trước, rồi ngày trồng mới
   nhất, rồi id); WHERE vượt giới hạn, THE hệ thống SHALL trả đúng giới hạn và ghi loại đó vào `truncatedTypes`.
 - WHERE không có kết quả (UC-042 alt "No matching object"), THE hệ thống SHALL trả 200 với các danh sách rỗng (không phải 404).
 - WHERE vườn chưa có ranh giới, THE hệ thống SHALL trả 200 với `hasBoundary = false` và danh sách rỗng, không truy vấn.
-- WHERE request không có tiêu chí nào (`searchTerm` rỗng sau trim và không có `zoneId`/`rowId`/`varietyId`/`lifecycleStatuses`, `isEmptyPosition` null và `fruitType` rỗng sau chuẩn hóa), THE hệ thống
+- WHERE request không có tiêu chí nào (`searchTerm` rỗng sau trim và không có `zoneId`/`rowId`/`varietyId`/`lifecycleStatuses`, `isEmptyPosition` null và `fruitTypeId` không được gửi), THE hệ thống
   SHALL từ chối với 400 `OrchardMap.SearchTerm.Required` (`objectTypes` không tính là tiêu chí; isEmptyPosition=false vẫn là tiêu chí). WHERE `searchTerm` > 100 ký tự → 400
   `Common.SearchTerm.TooLong`. Tại HTTP query binding, giá trị số ngoài định nghĩa enum, tên enum hoặc uuid sai dạng → 400
   `Common.InvalidInputType` (model binding, ADR-016 §4); request bị chặn trước pipeline Application. Khi query được gọi trực tiếp qua
@@ -1425,7 +1430,7 @@ Navigator phê duyệt thiết kế ngày2026-11-06 sau reviewR3 và snapshotpla
 - `GET /api/orchardmap/search` — operationId `OrchardMap_Search`; tham số query `searchTerm`, `zoneId`, `rowId`, `varietyId`,
   `lifecycleStatuses` (lặp lại; `Active` | `Dead` | `Removed` | `Ended`), `objectTypes` (lặp lại; `Zone` | `Row` | `Position` | `Plant`; bỏ
   trống = cả 4); thành công **200** `MapSearchResultDto` `{ hasBoundary, zones[], rows[], positions[], plants[], truncatedTypes[] }`.
-- **Delta approved-design 2026-11-22:** thêm `isEmptyPosition` bool? mặc định null và `fruitType` string? (FruitType.Code,max50). Query arrays lặp key, ví dụ `?objectTypes=Plant&lifecycleStatuses=Active&lifecycleStatuses=Dead&fruitType=DURIAN`; scalar được URL-encode, null bỏ khỏi query. Boolean sai dạng →400 `Common.ValidationFailed` với `Common.InvalidInputType` trong validationErrors; fruit quá50 →400 cùng root với `OrchardMap.FruitType.TooLong`. Không đổi DTO response/owner scope/cap200. Các tên tham số mới chưa có bằng chứng OpenAPI/runtime đã hỗ trợ.
+- `fruitTypeId` GUID?, `isEmptyPosition` bool?; arrays lặp key, bỏ null. Binding sai dùng 400 Common.ValidationFailed/Common.InvalidInputType. Không công bố query alias `fruitType`.
 - Mã lỗi: 400 (`Common.ValidationFailed` + `Common.InvalidInputType`; `OrchardMap.SearchTerm.Required`, `Common.SearchTerm.TooLong`,
   `OrchardMap.LifecycleStatuses.InvalidValue`, `OrchardMap.ObjectTypes.InvalidValue`), 401, 403, 404 (`MemberOrchard.NotFoundForOwner`).
   Chi tiết shape trong `API-CHANGELOG.md` (entry 2026-10-31 UC-042).
@@ -1435,7 +1440,7 @@ Navigator phê duyệt thiết kế ngày2026-11-06 sau reviewR3 và snapshotpla
 | Tầng | Thành phần |
 | --- | --- |
 | Application | `Features/OrchardMap/`: `IOrchardMapQueries.SearchAsync`, `OrchardObjectType`, `OrchardSearchCriteria`, `SearchOrchardObjectsQuery` + `Validator` + `Handler`, DTO (`MapSearchResultDto`, `MapSearchItemsDto`, `MapSearchZoneDto`, `MapSearchRowDto`, `MapSearchPositionDto`, `MapSearchPlantDto`); `OrchardMapValidationCodes` +3 mã; dùng lại `CommonValidationCodes.SearchTermTooLong` |
-| Infrastructure | `ZoneRepository.SearchAsync` (mỗi loại một truy vấn; khớp tên bằng `EF.Functions.Collate(…, "Latin1_General_100_CI_AI")`, mã bằng từ khoá in hoa) |
+| Infrastructure | `ZoneRepository.SearchAsync` (mỗi loại một truy vấn; khớp tên bằng `EF.Functions.Collate(…, "Latin1_General_100_CI_AI")`; số vị trí so bằng số) |
 | Api | `OrchardMapController.SearchAsync`, `SearchOrchardObjectsRequest`; mapping lỗi trong `OpenApiErrorMappingRegistry` |
 
 Không có migration, không cache (ADR-012), không index mới: `LIKE '%…%'` không dùng index nhưng mọi truy vấn luôn giới hạn trong một vườn và
@@ -1450,14 +1455,14 @@ khớp "duong" với "Đường". Collation chỉ dùng để so khớp, không 
 
 | # | Tiêu chí | Test |
 | --- | --- | --- |
-| TC-42-01 | Đường thành công: 200, nhóm theo loại, GeoJSON `[kinh độ, vĩ độ]`, mã cấp cha | `Search_ByVarietyId_Returns200WithPlantsAndPointLocation`, `Search_BySearchTerm_ReturnsMatchingZoneAndRowWithGeometry` (integration); `SearchAsync_ReturnsGeometryAsLongitudeLatitude`; `Handle_ReturnsItemsAndTruncatedTypesFromQueries` |
+| TC-42-01 | Đường thành công: 200, nhóm theo loại, GeoJSON `[kinh độ, vĩ độ]`, tên/ID cấp cha | `Search_ByVarietyId_Returns200WithPlantsAndPointLocation`, `Search_BySearchTerm_ReturnsMatchingZoneAndRowWithGeometry` (integration); `SearchAsync_ReturnsGeometryAsLongitudeLatitude`; `Handle_ReturnsItemsAndTruncatedTypesFromQueries` |
 | TC-42-02 | Chỉ vườn của người gọi; id vườn khác → rỗng; chưa có vườn → 404 | `Search_DoesNotReturnAnotherOwnersObjects`, `Search_WhenOwnerHasNoOrchard_Returns404NotFoundForOwner`; `SearchAsync_DoesNotReturnAnotherOrchardsObjects`, `SearchAsync_ByZoneIdOfAnotherOrchard_ReturnsEmpty`; `Handle_UsesCurrentUserIdToFindOrchard`, `Handle_SearchesInCallersOrchard`, `Handle_WhenCallerHasNoOrchard_ReturnsNotFoundForOwner`; kiểm thử đột biến bỏ lọc vườn ở từng truy vấn Zone/Row/Position/Plant → test đỏ cả 4 lần; handler dùng sai id → 7 test đỏ |
 | TC-42-03 | Không token → 401; role khác → 403 | `Search_WithoutToken_Returns401`, `Search_WhenCallerIsCooperativeRepresentative_Returns403` |
-| TC-42-04 | Khớp chữ của chính đối tượng; hoa thường; số vị trí; `%`/`_` là ký tự thường | `SearchAsync_BySearchTerm_MatchesZoneAndRowCodesCaseInsensitively`, `SearchAsync_BySearchTerm_MatchesOnlyTheObjectsOwnText`, `SearchAsync_ByNumericSearchTerm_MatchesPositionCode`, `SearchAsync_ByNonNumericSearchTerm_ReturnsNoPositions`, `SearchAsync_BySearchTermWithLikeWildcard_TreatsWildcardLiterally`; `Handle_TrimsAndNormalizesSearchTermToFormC`, `Handle_WhenSearchTermIsWhitespace_PassesNullSearchTerm` |
+| TC-42-04 | Khớp chữ của chính đối tượng; hoa thường; số vị trí; `%`/`_` là ký tự thường | `SearchAsync_BySearchTerm_MatchesOnlyTheObjectsOwnText`, `SearchAsync_ByNumericSearchTerm_MatchesPositionCode`, `SearchAsync_ByNonNumericSearchTerm_ReturnsNoPositions`, `SearchAsync_BySearchTermWithLikeWildcard_TreatsWildcardLiterally`; `Handle_TrimsAndNormalizesSearchTermToFormC`, `Handle_WhenSearchTermIsWhitespace_PassesNullSearchTerm` |
 | TC-42-05 | Không phân biệt dấu tiếng Việt | `SearchAsync_BySearchTermWithoutDiacritics_MatchesVarietyNameWithDiacritics`, `SearchAsync_BySearchTermWithDiacritics_MatchesVarietyName`, `Search_BySearchTermWithoutDiacritics_FindsVarietyWithDiacritics`; đột biến bỏ `Collate` → test đỏ |
 | TC-42-06 | Tiêu chí theo loại; lọc loại | `SearchAsync_ByZoneId_ReturnsZoneWithItsRowsPositionsAndPlants`, `SearchAsync_ByRowId_ReturnsRowPositionsAndPlantsButNoZones`, `SearchAsync_ByVarietyAndLifecycleStatus_ReturnsOnlyMatchingPlants`, `SearchAsync_WithObjectTypesFilter_ReturnsOnlyRequestedTypes`; `Handle_WhenObjectTypesEmpty_SearchesAllFourTypes`, `Handle_WhenObjectTypesRepeated_PassesDistinctTypes` |
 | TC-42-07 | Cây đã kết thúc tìm được, định vị tại vị trí cũ; `lifecycleStatuses` lặp lại | `SearchAsync_ByLifecycleStatus_ReturnsEndedPlantAtItsPosition`, `Search_WithRepeatedLifecycleStatuses_ReturnsPlantsOfEitherStatus`; `Handle_WhenLifecycleStatusesRepeated_PassesDistinctStatuses` |
-| TC-42-08 | Giới hạn 200 + `truncatedTypes`; thứ tự ổn định | `SearchAsync_WhenPlantsExceedLimit_ReturnsLimitAndMarksPlantsTruncated` (201 cây), `SearchAsync_ReturnsPositionsInStableCodeOrder` |
+| TC-42-08 | Giới hạn 200 + `truncatedTypes`; thứ tự ổn định | `SearchAsync_WhenPlantsExceedLimit_ReturnsLimitAndMarksPlantsTruncated` (201 cây), kiểm thứ tự tên/ID và số vị trí (B6 chưa chạy) |
 | TC-42-09 | Không có kết quả → 200 rỗng; chưa có ranh giới → `hasBoundary = false` | `Search_WhenNothingMatches_Returns200WithEmptyGroups`, `Search_WhenBoundaryNotConfigured_Returns200WithHasBoundaryFalse`; `Handle_WhenBoundaryMissing_ReturnsHasBoundaryFalseWithoutSearching` |
 | TC-42-10 | Tham số sai → 400 | `Search_WithoutCriteria_Returns400SearchTermRequired`, `Search_WithUnknownLifecycleStatusName_Returns400InvalidInputType`, `Search_WithTooLongSearchTerm_Returns400SearchTermTooLong`; `SearchOrchardObjectsQueryValidatorTests` (11 unit) |
 
@@ -1466,7 +1471,7 @@ khớp "duong" với "Đường". Collation chỉ dùng để so khớp, không 
 | # | Tiêu chí delta UC044 | Trạng thái kiểm chứng |
 | --- | --- | --- |
 | TC-42-11 | isEmptyPosition=true/false là criteria độc lập; chỉ Position, occupancy xét mọi Active; historical terminal không chiếm chỗ; conjunction không áp dụng trả nhóm rỗng; bool sai400; null khônglọc | Not Run; cần test docs/source triển khai riêng |
-| TC-42-12 | fruitType theo Code trim/uppercase/blank/max50; unknown200rỗng; chỉPlant, giữ zone/variety/lifecycle intersection; fruit-only không400 no-criteria; query arrays lặpkey, SQL cap/truncated và auth cũ giữ nguyên | Not Run; cần test docs/source triển khai riêng |
+| TC-42-12 | Chỉ lọc loại theo `fruitTypeId`; GUID không khớp trả 200 rỗng. Query `fruitType` cũ trả 400 sau quyền, kể cả khi có ID. Giữ intersection, cap và repeated keys. | Not Run |
 
 ### 15.7 Độ lệch so với thiết kế (Report-3, drawio "fixed", Report-5.1 UTC001–UTC023) — đã chốt 2026-10-31
 
@@ -1485,7 +1490,7 @@ khớp "duong" với "Đường". Collation chỉ dùng để so khớp, không 
 
 ### 15.8 Còn mở / việc tiếp theo
 
-- UC-044 (alt4.1 Locate a summary item): thiết kế seam `isEmptyPosition`/`fruitType` đã chốt trong thân §15.3/.4/.6 và §18 ngày2026-11-22. **Đã đóng design dependency, chưa đóng implementation/test/publication dependency**; không nhận search runtime có tham số mới. Zone/Row locate cấu trúc khác filtered Plant locate; totals summary không tính từ map bị truncate.
+- UC-044 (alt4.1 Locate a summary item): thiết kế seam `isEmptyPosition`/`fruitTypeId` đã chốt trong thân §15.3/.4/.6 và §18 ngày2026-11-22. **Đã đóng design dependency, chưa đóng implementation/test/publication dependency**; không nhận search runtime có tham số mới. Zone/Row locate cấu trúc khác filtered Plant locate; totals summary không tính từ map bị truncate.
 - UC-043: kết quả Cây chỉ mang `plantId`; chi tiết cây qua `GET /api/plants/{id}` (chưa có). **Đã có ở 1.7.0** (§16).
 - Diagram (class + "Sq - Search and Locate Orchard Objects") sẽ cập nhật theo code.
 
@@ -1540,11 +1545,12 @@ khớp "duong" với "Đường". Collation chỉ dùng để so khớp, không 
 ### 16.4 Hợp đồng API
 
 - `GET /api/plants/{id}` — operationId `Plants_GetById`; thành công **200** `PlantDetailDto` `{ id, rowVersion, location, varietyId,
-  varietyCode, varietyName, plantingDate, lifecycleStatus, isEnded, statusEffectiveDate, statusReason, notes, replacesPlantId, statusHistory[],
+  varietyName, plantingDate, lifecycleStatus, isEnded, statusEffectiveDate, statusReason, notes, replacesPlantId, statusHistory[],
   positionHistory[], positionHistoryCount, linkedHistory }`; `linkedHistory` = `{ careTasks[], careTaskCount, correctiveTasks[],
   correctiveTaskCount, inspections[], inspectionCount, findings[], findingCount, harvestHistoryAvailable }`.
 - `GET /api/plants/positions/{positionId}/history` — operationId `Plants_GetPositionHistory`; thành công **200** `PlantPositionHistoryDto`
   `{ location, plants[], plantCount }`.
+- `location` và lịch sử lồng trả tên/ID khu, luống, giống; giữ `positionCode` và thứ tự lịch sử.
 - Mã lỗi: 400 (`Common.ValidationFailed` + `Plant.Id.Required` / `Plant.PlantPositionId.Required`), 401, 403, 404 (`Plant.NotFound` /
   `PlantPosition.NotFound`). **Không có mã lỗi mới.** Chi tiết shape trong `API-CHANGELOG.md` (entry 2026-11-02 UC-043).
 - `rowVersion` chỉ trả ra; chưa request nào nhận lại (§16.8).
@@ -1577,6 +1583,8 @@ HarvestRecord (chỉ đọc bảng). Khi tìm thấy cây thuộc chủ sở h�
 | TC-43-10 | Lịch sử theo vị trí: chỉ còn cây đã kết thúc; chưa từng có cây | `GetPositionHistory_WhenAllPlantsEnded_Returns200WithEndedPlants`, `GetPositionHistory_WhenPositionNeverHadPlant_Returns200WithEmptyList`; `GetPositionHistoryAsync_WhenPositionOwnedByCaller_ReturnsLocationAndEndedPlants`, `GetPositionHistoryAsync_WhenPositionNeverHadPlant_ReturnsEmptyList` |
 | TC-43-11 | id rỗng → 400 mã 3 đoạn | `GetById_WithEmptyGuid_Returns400IdRequired`; `GetPlantDetailQueryValidatorTests`, `GetPlantPositionHistoryQueryValidatorTests` (4 unit) |
 | TC-43-12 | Hợp đồng OpenAPI: 2 operation, mã lỗi khai đủ | `OpenApiErrorMappingIntegrityTests`, `OpenApiContractIntegrationTests`, `OpenApiDiskArtifactTests` (26 operation) |
+
+- [ ] **B6 — chưa nghiệm thu:** UC-043: so raw JSON chi tiết/lịch sử và OpenAPI, không có mã giống/khu/luống kể cả location hoặc item lồng.
 
 ### 16.7 Độ lệch so với thiết kế (Report-3, drawio "fixed", Report-5.1 UTC001–UTC017) — đã chốt 2026-11-02
 
@@ -1690,26 +1698,26 @@ Plan phải nêu exactallowlist/teststrategy/evidence/risks/rollback và estimat
 ### 18.1 Actor, route, request và lỗi
 
 - THE hệ thống SHALL cung cấp `GET /api/orchards/{orchardId}/spatial-summary`,200 JSON `OrchardSpatialSummaryDto`, chỉ JWT OrchardOwner. Actor lấy từ ICurrentUser; MemberOrchard.OwnerId phải bằng actor. Missing/foreign orchard cùng404 MemberOrchard.NotFound; Inactive vẫn đọc. Không mutation/audit write hoặc cache mới.
-- Issue #48 (thiết kế APPROVED): thêm `fruitTypeId` GUID tùy chọn cho spatial summary. Sau kiểm ownership, ID không tồn tại dùng cùng 404 `FruitType.NotFound` của summary; ID tồn tại kết hợp với các filter khác theo AND. Không có cây khớp trả 200 với thống kê lọc bằng 0, không đổi physical occupancy. AC map/summary: so kết quả theo ID với loại tương ứng, thử ID không tồn tại đúng semantics từng endpoint, kết hợp điều kiện không khớp, và hồi quy khi không gửi ID; không thay `fruitType` legacy bằng ID trong cùng tham số.
-- Route orchardId Guid. Query zoneId Guid?, varietyId Guid?, fruitType string? và includeRowBreakdown bool mặc địnhfalse. Null query bỏlọc; fruitType là FruitType.Code, trim+ToUpperInvariant, blank→null, max50 sau trim. Variety/FruitType là shared catalog, kể cả inactive đã có lịch sử vẫn có thể lọc; không dùng Name làm identity.
-- Precedence: auth401/role403 → HTTPbinding400 → Application field validation400 → orchard ownership404 → Zone.NotFound404 nếu missing/foreign → Variety.NotFound404 nếu id không tồn tại → FruitType.NotFound404 nếu code không tồn tại. Valid catalog nhưng không có cây hoặc variety/fruit không khớp nhau →200 filtered zero, physical khôngđổi. Guid.Empty được coi là id không khớp trong lookup tương ứng, không mở scope.
-- Binding UUID/bool sai: root Common.ValidationFailed, validationErrors code Common.InvalidInputType, xảy ra trước MediatR. Fruit>50: cùng root, code mới Orchard.FruitType.TooLong (field fruitType); không lookup unknown trước lỗi độdài. ProblemDetails application/problem+json/errorCode/traceId theo API rule; không tự thêm Auth.Forbidden vào catalog, role403 dùng auth middleware hiện hành. Không error chứa input nhạy cảm.
+- `fruitTypeId` GUID? lọc theo FK, kết hợp AND; ID không tồn tại trả 404 `FruitType.NotFound` sau ownership. Có query `fruitType` cũ thì trả 400 ProblemDetails sau auth/ownership dù có cả GUID; không coi là bỏ lọc.
+- Route orchardId Guid; query zoneId Guid?, varietyId Guid?, fruitTypeId Guid?, includeRowBreakdown bool mặc định false. Lọc được catalog inactive đang có lịch sử. Không dùng tên hay mã làm identity.
+- Precedence: auth401/role403 → HTTPbinding400 → Application field validation400 → orchard ownership404 → Zone.NotFound404 nếu missing/foreign → Variety.NotFound404 nếu id không tồn tại → FruitType.NotFound404 nếu ID loại không tồn tại. Valid catalog nhưng không có cây hoặc variety/fruit không khớp nhau →200 filtered zero, physical khôngđổi. Guid.Empty được coi là id không khớp trong lookup tương ứng, không mở scope.
+- Binding UUID/bool sai: root Common.ValidationFailed, validationErrors code Common.InvalidInputType, xảy ra trước MediatR. ProblemDetails application/problem+json/errorCode/traceId theo API rule; không tự thêm Auth.Forbidden vào catalog, role403 dùng auth middleware hiện hành. Không error chứa input nhạy cảm.
 
 ### 18.2 DTO và oracle
 
-Mọi field dưới đây luôn hiện diện; strings/ids khôngnull trừ nullable filters/locate query. Counts là integer khôngâm, percentages JSONnumber làm tròn2chữ số (midpoint-to-even), arrays khôngnull. Typed locate criteria có zoneId/rowId/varietyId Guid?, fruitType string?, isEmptyPosition bool?, lifecycleStatuses string-enum[] và objectTypes string-enum[] theo §15; chỉ các field áp dụng mới được đưa vào query, null bỏqua.
+Mọi field dưới đây luôn hiện diện; strings/ids khôngnull trừ nullable filters/locate query. Counts là integer khôngâm, percentages JSONnumber làm tròn2chữ số (midpoint-to-even), arrays khôngnull. Typed locate criteria có zoneId/rowId/varietyId Guid?, fruitTypeId Guid?, isEmptyPosition bool?, lifecycleStatuses string-enum[] và objectTypes string-enum[] theo §15; chỉ các field áp dụng mới được đưa vào query, null bỏqua.
 
 | Field / typed item | Nội dung và scope |
 | --- | --- |
 | orchardId Guid, orchardName string, hasBoundary bool, hasSpatialData bool | Orchard đã xác thực; hasSpatialData=true khi boundary có và có ít nhất1Zone trong structural scope |
-| filterApplied {zoneId Guid?,varietyId Guid?,fruitType string?} | Các giá trị sau chuẩn hóa |
+| filterApplied {zoneId Guid?,varietyId Guid?,fruitTypeId Guid?} | Các giá trị sau chuẩn hóa |
 | physicalMetrics {totalZones,totalPlantingRows,totalTreePositions,physicalOccupiedPositions,physicalEmptyPositions,physicalOccupancyRatePercentage,emptyPositionsLocateCriteria} | Structural scope S=orchard hoặc đúng zoneId; độc lập variety/fruit. totalZones bằng sốZone trong S (lọc1Zone→1); totalRows/positions đếm cấp con. Occupied là DISTINCT Position có bất kỳ Plant Active; empty=positions-occupied; rate=occupied/positions*100, positions0→0. Khôngclamp hoặc che inconsistent data. Empty locate chỉ structural zone+isEmptyPosition=true+objectTypes=Position |
-| filteredPlantMetrics {matchingActivePlantsCount,matchingPlantsLifecycleBreakdown} | P=cây gắn vị trí thuộc S, AND varietyId/fruitType nếucó; cả cây historical. matchingActive bằng activeCount trong lifecycle |
+| filteredPlantMetrics {matchingActivePlantsCount,matchingPlantsLifecycleBreakdown} | P=cây gắn vị trí thuộc S, AND varietyId/fruitTypeId nếucó; cả cây historical. matchingActive bằng activeCount trong lifecycle |
 | matchingPlantsLifecycleBreakdown {activeCount,deadCount,removedCount,endedCount,totalHistoricalPlantsCount,deadPlantsLocateCriteria,removedPlantsLocateCriteria,endedPlantsLocateCriteria} | Đúng4PlantLifecycleStatus, totalHistorical=sum4. Locate từng trạng thái giữ toàn bộ plant filters và objectTypes=Plant; Active locate dùng cùng quy tắc với lifecycleStatuses=Active |
-| varietyBreakdown[] {varietyId,varietyCode,varietyName,fruitTypeCode,fruitTypeName,activePlantCount,percentageOfActivePlants,locateCriteria} | Chỉ nhóm có Active trong P; không trả zero-group catalog. Count Active theo VarietyId; labels từ catalog. Locate giữ zone, variety nhóm, fruitcode và mọi plantfilter đang áp dụng |
-| fruitTypeBreakdown[] {fruitTypeCode,fruitTypeName,activePlantCount,percentageOfActivePlants,varietyCount,locateCriteria} | Nhóm Active trong P theo FruitTypeId/code; varietyCount=distinct VarietyId có Active trong nhóm P. Locate giữ **varietyId đang lọc** nếucó, zone, fruitcode nhóm và lifecycle Active |
-| zoneBreakdown[] {zoneId,zoneCode,zoneName,rowCount,totalPositions,occupiedPositions,emptyPositions,activePlantCount,locateCriteria} | MọiZone thuộc S kể cả khôngRow/cây; rowCount/positions/occupied/empty là physical củaZone, activePlantCount là Active trong P thuộcZone. Locate chỉzoneId+objectTypes=Zone, highlight geometry không phải filteredplants |
-| rowBreakdown[] {rowId,zoneId,zoneCode,rowCode,rowName,totalPositions,occupiedPositions,emptyPositions,activePlantCount,locateCriteria} | MọiRow thuộcS kể cả khôngPosition/cây; physical và filtered count nhưZone. Locate chỉzoneId+rowId+objectTypes=Row |
+| varietyBreakdown[] {varietyId,varietyName,fruitTypeId,fruitTypeName,activePlantCount,percentageOfActivePlants,locateCriteria} | Chỉ nhóm có Active trong P; không trả zero-group catalog. Count Active theo VarietyId; labels từ catalog. Locate giữ zone, variety nhóm, fruitTypeId và mọi plantfilter đang áp dụng |
+| fruitTypeBreakdown[] {fruitTypeId,fruitTypeName,activePlantCount,percentageOfActivePlants,varietyCount,locateCriteria} | Nhóm Active trong P theo FruitTypeId; varietyCount=distinct VarietyId có Active trong nhóm P. Locate giữ **varietyId đang lọc** nếucó, zone, fruitTypeId nhóm và lifecycle Active |
+| zoneBreakdown[] {zoneId,zoneName,rowCount,totalPositions,occupiedPositions,emptyPositions,activePlantCount,locateCriteria} | MọiZone thuộc S kể cả khôngRow/cây; rowCount/positions/occupied/empty là physical củaZone, activePlantCount là Active trong P thuộcZone. Locate chỉzoneId+objectTypes=Zone, highlight geometry không phải filteredplants |
+| rowBreakdown[] {rowId,zoneId,zoneName,rowName,totalPositions,occupiedPositions,emptyPositions,activePlantCount,locateCriteria} | MọiRow thuộcS kể cả khôngPosition/cây; physical và filtered count nhưZone. Locate chỉzoneId+rowId+objectTypes=Row |
 | totalZonesInScope,totalRowsInScope,totalVarietiesInScope,totalFruitTypesInScope | Counts độc lập của tập item đầyđủ trước cap. Zone/Row physical, Variety/Fruit theo Active trongP; không count sharedcatalog ngoàiP |
 | isZoneBreakdownTruncated,isRowBreakdownTruncated,isVarietyBreakdownTruncated,isFruitTypeBreakdownTruncated bool | Metadata cap theo §18.3 |
 
@@ -1718,7 +1726,7 @@ THE hệ thống SHALL tính percentageOfActivePlants của cả variety/fruit t
 ### 18.3 Hierarchy, bounds, consistency và locate
 
 - Boundary absent:200 hasBoundary=false/hasSpatialData=false, tấtcảcount/percentage/totalmetadata0, arrays[], truncatedflagsfalse; locate criteria không làm phát sinh dữ liệu, search cùngcaller cũng rỗng theo §15. Boundary có nhưng khôngZone trongS: hasBoundary=true/hasSpatialData=false, các cấp rỗngzero. Có2Zone chưaRow: totalZones=2, zoneBreakdown có2item physicalzero; hasSpatialData=true. CóRow chưaPosition: giữZone/Row, chỉpositions/câyzero. CóPosition chưaActive: empty=positions; không xoá lịch sử terminal nếu vẫn có. Rules này áp dụng sau auth/validation/lookups; không bỏ qua foreignzone check vì boundarymissing.
-- Bounded breakdown: Zone cap50 orderZoneCode,Id ASC; Variety cap50 orderactivePlantCount DESC,VarietyName ASC,VarietyId ASC; Fruit cap20 orderactivePlantCount DESC,FruitTypeName ASC,FruitTypeCode ASC; Row cap200 orderZoneCode,RowCode,Id ASC. SQL filter/group/order/cap; tổng tính từ fullscope không từ map hoặc array bịcap. Không lấy all rồi cắt memory. Bounds là guard thiết kế, chưa performance evidence.
+- Bounded breakdown: Zone cap50 orderZoneName,Id ASC; Variety cap50 orderactivePlantCount DESC,VarietyName ASC,VarietyId ASC; Fruit cap20 orderactivePlantCount DESC,FruitTypeName ASC,FruitTypeId ASC; Row cap200 orderZoneName,RowName,Id ASC. SQL filter/group/order/cap; tổng tính từ fullscope không từ map hoặc array bịcap. Không lấy all rồi cắt memory. Bounds là guard thiết kế, chưa performance evidence.
 - Cácflags bằng total vượtcap; riêng includeRowBreakdown=false trảrowBreakdown[], totalRowsInScope vẫnđúng, isRowBreakdownTruncated=false. true trảtốiđa200/flag theo total>200. Không silentlytruncate thiếumetadata.
 - THE hệ thống SHALL tạo toànresponse (ownership/scope/catalog/counts/breakdowns) từ **một point-in-time read snapshot nhấtquán**. Triển khai phải chứngminh transaction SNAPSHOT hoặc cơchế thực sự tươngđương; AsNoTracking/single roundtrip/multipleSELECT READ COMMITTED khôngđủ. SQL snapshot options hiện tại UNVERIFIED; cấuhình DB/permission/deployment là dependency implementation phải duyệt riêng, không tự bật hoặc fallback dữliệu mâu thuẫn. Không nhận READ_COMMITTED_SNAPSHOT per-statement là snapshot chung cho nhiềuSELECT.
 - Locate dùng duy nhất `/api/orchardmap/search`, vườn từcaller; structural Zone/Row chỉgeometry, physicalempty khôngplantfilters; filteredPlant locates giữ ANDzone/variety/fruit/lifecycle. FE encode scalars/arrays theo §15.4; mapcap200/truncatedTypes không giới hạn tổng summary. Summary không claim cùng snapshot với request search xảyra sau: dữliệu có thể đổi giữa2request. Plantlocate fruitgroup đanglọcvariety phải giữvarietyId, không literalnull như vídụ proposal cũ.
@@ -1730,11 +1738,13 @@ THE hệ thống SHALL tính percentageOfActivePlants của cả variety/fruit t
 | AC44-01 | JWT401/role403, missing/foreign masked404, actor OwnerId, Inactive read; khôngmutation/crossowner leak | Not Run |
 | AC44-02 | Boundary/noZone/Zone-noRow/Row-noPosition/positions-noActive; giữ cấpcha/totals/historical, zonefilter đúngscope | Not Run |
 | AC44-03 | 10positions4A6B oracle; physical độc lập filters, filtered AND/zero, occupancy DISTINCT Active và khôngclamp | Not Run |
-| AC44-04 | Lifecycle4state/historysum, replacement cùngposition; fruitCode canonical, labels, distinctvariety và physical percentages/zero | Not Run |
+| AC44-04 | Lifecycle4state/historysum, replacement cùngposition; fruitTypeId theo GUID, labels, distinctvariety và physical percentages/zero | Not Run |
 | AC44-05 | Locate hierarchy khác filteredset; fruit giữvariety/zone; lifecycle và emptycriteria; UC042 delta TC42-11/12, không tổngtừmaptruncated | Not Run |
 | AC44-06 | Zone51/Variety51/Fruit21/Row201 cap/total/flags/orderties; includeRowBreakdown=false vẫntotal,flagfalse | Not Run |
-| AC44-07 | Binding/malformed/bool, fruitblank/case/max50/51; validation trướclookup; missingcatalog404 summary khác unknownfruit200 search; ProblemDetails theo rule | Not Run |
+| AC44-07 | Binding/malformed/bool, query `fruitType` cũ (kể cả có ID) trả 400 sau quyền; validation trướclookup; missingcatalog404 summary khác unknownfruit200 search; ProblemDetails theo rule | Not Run |
 | AC44-08 | Concurrent mutation không tạo aggregate mâu thuẫn trongresponse; fullscope SQL projection/bounds; snapshot prerequisite chưaverified không được claim runtime đạt | Not Run |
+
+- [ ] **B6 — chưa nghiệm thu:** Raw JSON, OpenAPI và mọi locate/filterApplied/breakdown chỉ dùng GUID và tên, không lộ mã hoặc alias cũ; giữ scope vật lý và `varietyId` trong locate loại quả.
 
 Author test documents theo Report5.0–5.5 và dedup baseline đã nhận; Pending/Not Run/Not Executed, không suitePASS→casePASS. NUnit/source/runtime, DB options, OpenAPI/API-CHANGELOG publication và các gate performance/security cần plan/quyền riêng; không dùng bảng AC này để tự tickDONE. Chưa claim FE đãsinhclient hoặc endpoint live.
 

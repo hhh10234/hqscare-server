@@ -1,4 +1,7 @@
 using System.Text.Json;
+#if NAME_KEY_DROP
+using HQSCare.Application.Common.Interfaces;
+#endif
 using HQSCare.Application.Features.MemberOrchards.Commands.RegisterMemberOrchard;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Constants;
@@ -32,16 +35,20 @@ public class RegisterMemberOrchardCommandTests
         _histories = new RecordingChangeHistoryRepository();
         _actorId = Guid.NewGuid();
         _clock = new FakeTimeProvider(new DateTimeOffset(2026, 10, 27, 8, 0, 0, TimeSpan.Zero));
+#if NAME_KEY_DROP
+        _handler = new RegisterMemberOrchardCommandHandler(
+            _orchards, _users, _histories, new FakeCurrentUser(_actorId), _clock);
+#else
         _handler = new RegisterMemberOrchardCommandHandler(
             _orchards, _orchards, _users, _histories, new FakeCurrentUser(_actorId), _clock);
+#endif
     }
 
-    [TestCase(" orchard-001 ")]
-    [TestCase(null)]
-    public async Task Handle_WhenValid_RegistersNormalizedAssignedOrchardAndActorHistory(string? code)
+#if !NAME_KEY_DROP
+    [Test]
+    public async Task Handle_WhenValid_RegistersNormalizedAssignedOrchardAndActorHistory()
     {
-        var command = new RegisterMemberOrchardCommand(
-            code, " Example Orchard ", " Example Address ", 1500.25m, "  ", _owner.Id);
+        var command = new RegisterMemberOrchardCommand(" Example Orchard ", " Example Address ", 1500.25m, "  ", _owner.Id);
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -50,19 +57,10 @@ public class RegisterMemberOrchardCommandTests
         var history = _histories.Histories.Single();
         using var snapshot = JsonDocument.Parse(history.NewValues!);
 
-        if (code is null)
-        {
-            Assert.That(_orchards.LegacyCodes[orchard.Id], Does.Match("^BRIDGED_[0-9A-F]{32}$"));
-        }
-        else
-        {
-            Assert.That(_orchards.LegacyCodes[orchard.Id], Is.EqualTo("ORCHARD-001"));
-        }
-
         Assert.Multiple(() =>
         {
+            Assert.That(_orchards.LegacyCodes[orchard.Id], Does.Match("^BRIDGED_[0-9A-F]{32}$"));
             Assert.That(result.Value.Id, Is.EqualTo(orchard.Id).And.Not.EqualTo(Guid.Empty));
-            Assert.That(result.Value.OrchardCode, Is.EqualTo(_orchards.LegacyCodes[orchard.Id]));
             Assert.That(result.Value.Status, Is.EqualTo(OrchardStatus.Active));
             Assert.That(orchard.OrchardName, Is.EqualTo("Example Orchard"));
             Assert.That(orchard.Address, Is.EqualTo("Example Address"));
@@ -82,25 +80,51 @@ public class RegisterMemberOrchardCommandTests
             Assert.That(snapshot.RootElement.GetProperty("TargetOwnerId").GetGuid(), Is.EqualTo(_owner.Id));
         });
     }
+#endif
 
+#if NAME_KEY_DROP
     [Test]
-    public async Task Handle_WhenNormalizedCodeExists_ReturnsConflictWithoutAddingHistory()
+    public async Task Handle_WhenLegacyAdapterIsAbsent_StagesAssignedOrchardAndCodeFreeAudit()
     {
-        await _orchards.AddAsync(MemberOrchard.Create("Existing", "Address"), "ORCHARD-001", CancellationToken.None);
-        var command = new RegisterMemberOrchardCommand(" orchard-001 ", "New", "Address", null, null, _owner.Id);
+        var services = new TestServiceProvider()
+            .Register<IMemberOrchardRepository>(_orchards)
+            .Register<IUserRepository>(_users)
+            .Register<IChangeHistoryRepository>(_histories)
+            .Register<ICurrentUser>(new FakeCurrentUser(_actorId))
+            .Register<TimeProvider>(_clock);
+        var handler = TestHandlerFactory.Create<RegisterMemberOrchardCommandHandler>(services);
+        var command = new RegisterMemberOrchardCommand(" Example Orchard ", " Example Address ", 1500.25m, "  ", _owner.Id);
 
-        var result = await _handler.Handle(command, CancellationToken.None);
+        var result = await handler.Handle(command, CancellationToken.None);
 
+        Assert.That(result.IsSuccess, Is.True);
+        var orchard = _orchards.Orchards.Single();
+        var history = _histories.Histories.Single();
+        using var snapshot = JsonDocument.Parse(history.NewValues!);
+        var saved = snapshot.RootElement.GetProperty("Orchard");
         Assert.Multiple(() =>
         {
-            Assert.That(result.IsFailure, Is.True);
-            Assert.That(result.Error.Code, Is.EqualTo(MemberOrchardErrors.CodeAlreadyExistsCode));
-            Assert.That(result.Error.Description, Does.Contain("ORCHARD-001").And.Contain("Existing"));
-            Assert.That(_orchards.Orchards, Has.Count.EqualTo(1));
-            Assert.That(_histories.Histories, Is.Empty);
+            Assert.That(result.Value.Id, Is.EqualTo(orchard.Id).And.Not.EqualTo(Guid.Empty));
+            Assert.That(orchard.OrchardName, Is.EqualTo("Example Orchard"));
+            Assert.That(orchard.Status, Is.EqualTo(OrchardStatus.Active));
+            Assert.That(orchard.OwnerId, Is.EqualTo(_owner.Id));
+            Assert.That(orchard.Boundary, Is.Null);
+            Assert.That(_orchards.LegacyCodes, Is.Empty);
+            Assert.That(history.EntityId, Is.EqualTo(orchard.Id));
+            Assert.That(history.EntityType, Is.EqualTo(nameof(MemberOrchard)));
+            Assert.That(history.ChangedBy, Is.EqualTo(_actorId));
+            Assert.That(history.ActorType, Is.EqualTo(ActorType.User));
+            Assert.That(history.Action, Is.EqualTo("Create"));
+            Assert.That(history.OldValues, Is.Null);
+            Assert.That(saved.GetProperty("Id").GetGuid(), Is.EqualTo(orchard.Id));
+            Assert.That(saved.GetProperty("OrchardName").GetString(), Is.EqualTo(orchard.OrchardName));
+            Assert.That(saved.TryGetProperty("OrchardCode", out _), Is.False);
+            Assert.That(snapshot.RootElement.GetProperty("TargetOwnerId").GetGuid(), Is.EqualTo(_owner.Id));
         });
     }
+#endif
 
+#if !NAME_KEY_DROP
     [Test]
     public async Task Handle_WhenGeneratedCodeCollides_UsesNextAvailableCode()
     {
@@ -110,7 +134,7 @@ public class RegisterMemberOrchardCommandTests
         await _orchards.AddAsync(MemberOrchard.Create("Existing", "Address"), firstCode, CancellationToken.None);
         var handler = new RegisterMemberOrchardCommandHandler(
             _orchards, _orchards, _users, _histories, new FakeCurrentUser(_actorId), _clock, candidates.Dequeue);
-        var command = new RegisterMemberOrchardCommand(null, "New", "Address", null, null, _owner.Id);
+        var command = new RegisterMemberOrchardCommand("New", "Address", null, null, _owner.Id);
 
         var result = await handler.Handle(command, CancellationToken.None);
 
@@ -119,7 +143,6 @@ public class RegisterMemberOrchardCommandTests
         var history = _histories.Histories.Single();
         Assert.Multiple(() =>
         {
-            Assert.That(result.Value.OrchardCode, Is.EqualTo(secondCode));
             Assert.That(_orchards.LegacyCodes[orchard.Id], Is.EqualTo(secondCode));
             Assert.That(orchard.OwnerId, Is.EqualTo(_owner.Id));
             Assert.That(history.EntityId, Is.EqualTo(orchard.Id));
@@ -142,7 +165,7 @@ public class RegisterMemberOrchardCommandTests
 
         var handler = new RegisterMemberOrchardCommandHandler(
             _orchards, _orchards, _users, _histories, new FakeCurrentUser(_actorId), _clock, NextGuid);
-        var command = new RegisterMemberOrchardCommand(null, "New", "Address", null, null, _owner.Id);
+        var command = new RegisterMemberOrchardCommand("New", "Address", null, null, _owner.Id);
 
         var result = await handler.Handle(command, CancellationToken.None);
 
@@ -161,20 +184,21 @@ public class RegisterMemberOrchardCommandTests
     {
         await _orchards.AddAsync(MemberOrchard.Create("Existing Orchard", "Address"), "EXISTING", CancellationToken.None);
         var result = await _handler.Handle(
-            new RegisterMemberOrchardCommand("NEW", " Existing Orchard ", "Address", null, null, _owner.Id),
+            new RegisterMemberOrchardCommand(" Existing Orchard ", "Address", null, null, _owner.Id),
             CancellationToken.None);
         Assert.That(result.IsSuccess, Is.True);
         Assert.That(_orchards.Orchards, Has.Count.EqualTo(2));
         Assert.That(_orchards.Orchards.Last().OrchardName, Is.EqualTo("Existing Orchard"));
         Assert.That(_histories.Histories, Has.Count.EqualTo(1));
     }
+#endif
 
     [Test]
     public void Handle_WhenCancelled_DoesNotAddOrchardOrHistory()
     {
         using var source = new CancellationTokenSource();
         source.Cancel();
-        var command = new RegisterMemberOrchardCommand("NEW", "New", "Address", null, null, _owner.Id);
+        var command = new RegisterMemberOrchardCommand("New", "Address", null, null, _owner.Id);
 
         Assert.ThrowsAsync<OperationCanceledException>(
             async () => await _handler.Handle(command, source.Token));
@@ -185,17 +209,12 @@ public class RegisterMemberOrchardCommandTests
         });
     }
 
-    [TestCase("missing", "NEW")]
-    [TestCase("deleted", "NEW")]
-    [TestCase("wrong-role", "NEW")]
-    [TestCase("inactive", "NEW")]
-    [TestCase("assigned", "NEW")]
-    [TestCase("missing", null)]
-    [TestCase("deleted", null)]
-    [TestCase("wrong-role", null)]
-    [TestCase("inactive", null)]
-    [TestCase("assigned", null)]
-    public async Task Handle_WhenTargetIneligible_RejectsWithoutOrchardOrHistory(string state, string? code)
+    [TestCase("missing")]
+    [TestCase("deleted")]
+    [TestCase("wrong-role")]
+    [TestCase("inactive")]
+    [TestCase("assigned")]
+    public async Task Handle_WhenTargetIneligible_RejectsWithoutOrchardOrHistory(string state)
     {
         var targetId = _owner.Id;
         var expected = UserErrors.NotFound(targetId);
@@ -219,14 +238,14 @@ public class RegisterMemberOrchardCommandTests
                 break;
             case "assigned":
                 await _orchards.AddAsync(MemberOrchard.Create("Existing", "Address", ownerId: targetId),
-                    "EXISTING", CancellationToken.None);
+                    CancellationToken.None);
                 expected = MemberOrchardErrors.OwnerAlreadyAssigned;
                 break;
         }
 
         var beforeCount = _orchards.Orchards.Count;
         var result = await _handler.Handle(
-            new RegisterMemberOrchardCommand(code, "New", "Address", null, null, targetId), CancellationToken.None);
+            new RegisterMemberOrchardCommand("New", "Address", null, null, targetId), CancellationToken.None);
 
         Assert.Multiple(() =>
         {

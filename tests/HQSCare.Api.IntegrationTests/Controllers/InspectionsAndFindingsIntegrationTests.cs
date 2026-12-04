@@ -6,7 +6,9 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using HQSCare.Api.IntegrationTests.Common;
+#if !NAME_KEY_DROP
 using HQSCare.Application.Common.Models;
+#endif
 using HQSCare.Application.Common.Time;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
@@ -2567,12 +2569,9 @@ public sealed class InspectionsAndFindingsIntegrationTests
         var fruitType = FruitType.Create($"Fruit {suffix}");
         var variety = Variety.Create(fruitType.Id, $"Variety {suffix}");
 
-        var orchardALegacyCode = $"OA_{suffix}".Trim().ToUpperInvariant();
         var orchardA = MemberOrchard.Create($"Orchard A {suffix}", "Ben Tre", ownerId: ownerAId);
         orchardA.UpdateBoundary(CreatePolygon(106.0, 10.0, 106.5, 10.5));
-        var zoneALegacyCode = "ZN-01";
         var zoneA = Zone.Create(orchardA.Id, "Zone North", CreatePolygon(106.1, 10.1, 106.3, 10.3));
-        var rowALegacyCode = "RW-01";
         var rowA = PlantingRow.Create(zoneA.Id, "Row 1", GeometryFactory.CreateLineString([new Coordinate(106.12, 10.12), new Coordinate(106.28, 10.28)]));
         var posA = PlantPosition.Create(rowA.Id, 1, GeometryFactory.CreatePoint(new Coordinate(106.15, 10.15)));
         var plantA = Plant.Create(posA.Id, variety.Id, today.AddDays(-30), today).Value;
@@ -2582,12 +2581,9 @@ public sealed class InspectionsAndFindingsIntegrationTests
         var sStageA = lStageA.AddSeasonalStage(1, "Flush").Value;
         var careActionA = sStageA.AddCareAction("Canopy check", CareActionRecurrence.Recurring, 7, null).Value;
 
-        var orchardBLegacyCode = $"OB_{suffix}".Trim().ToUpperInvariant();
         var orchardB = MemberOrchard.Create($"Orchard B {suffix}", "Tien Giang", ownerId: ownerBId);
         orchardB.UpdateBoundary(CreatePolygon(106.6, 10.6, 106.9, 10.9));
-        var zoneBLegacyCode = "ZN-01";
         var zoneB = Zone.Create(orchardB.Id, "Foreign Zone", CreatePolygon(106.65, 10.65, 106.85, 10.85));
-        var rowBLegacyCode = "RW-01";
         var rowB = PlantingRow.Create(zoneB.Id, "Foreign Row", GeometryFactory.CreateLineString([new Coordinate(106.66, 10.66), new Coordinate(106.84, 10.84)]));
         var posB = PlantPosition.Create(rowB.Id, 1, GeometryFactory.CreatePoint(new Coordinate(106.7, 10.7)));
         var plantB = Plant.Create(posB.Id, variety.Id, today.AddDays(-30), today).Value;
@@ -2597,19 +2593,17 @@ public sealed class InspectionsAndFindingsIntegrationTests
         var sStageB = lStageB.AddSeasonalStage(1, "Flush").Value;
         var careActionB = sStageB.AddCareAction("Foreign check", CareActionRecurrence.Recurring, 7, null).Value;
 
-        db.FruitTypes.Add(fruitType);
+        await db.AddRangeAsync(fruitType, variety, orchardA, orchardB, zoneA, zoneB, rowA, rowB);
+#if !NAME_KEY_DROP
         db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT_{suffix}");
-        db.Varieties.Add(variety);
         db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR_{suffix}");
-        await db.MemberOrchards.AddRangeAsync(orchardA, orchardB);
-        db.Entry(orchardA).Property<string>("OrchardCode").CurrentValue = orchardALegacyCode;
-        db.Entry(orchardB).Property<string>("OrchardCode").CurrentValue = orchardBLegacyCode;
-        await db.Zones.AddRangeAsync(zoneA, zoneB);
-        db.Entry(zoneA).Property<string>("ZoneCode").CurrentValue = zoneALegacyCode;
-        db.Entry(zoneB).Property<string>("ZoneCode").CurrentValue = zoneBLegacyCode;
-        await db.PlantingRows.AddRangeAsync(rowA, rowB);
-        db.Entry(rowA).Property<string>("RowCode").CurrentValue = rowALegacyCode;
-        db.Entry(rowB).Property<string>("RowCode").CurrentValue = rowBLegacyCode;
+        db.Entry(orchardA).Property<string>("OrchardCode").CurrentValue = $"OA_{suffix}".ToUpperInvariant();
+        db.Entry(orchardB).Property<string>("OrchardCode").CurrentValue = $"OB_{suffix}".ToUpperInvariant();
+        db.Entry(zoneA).Property<string>("ZoneCode").CurrentValue = "ZN-01";
+        db.Entry(zoneB).Property<string>("ZoneCode").CurrentValue = "ZN-01";
+        db.Entry(rowA).Property<string>("RowCode").CurrentValue = "RW-01";
+        db.Entry(rowB).Property<string>("RowCode").CurrentValue = "RW-01";
+#endif
         await db.PlantPositions.AddRangeAsync(posA, posB);
         await db.Plants.AddRangeAsync(plantA, plantB);
         await db.VarietyLifecycles.AddRangeAsync(lifecycleA, lifecycleB);

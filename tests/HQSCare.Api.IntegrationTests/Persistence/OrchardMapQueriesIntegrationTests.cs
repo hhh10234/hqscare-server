@@ -1,10 +1,13 @@
 using HQSCare.Api.IntegrationTests.Common;
+#if !NAME_KEY_DROP
 using HQSCare.Application.Common.Models;
+#endif
 using HQSCare.Application.Features.OrchardMap;
 using HQSCare.Application.Features.OrchardMap.DTOs;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NetTopologySuite.Geometries;
 using NUnit.Framework;
@@ -48,8 +51,7 @@ public class OrchardMapQueriesIntegrationTests
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-        var orchardLegacyCode = $"MAP-{Guid.NewGuid():N}"[..10].Trim().ToUpperInvariant();
-        var orchard = MemberOrchard.Create("Map Orchard", "Map Address", ownerId: ownerId);
+        var orchard = MemberOrchard.Create($"Map Orchard {ownerId:N}", "Map Address", ownerId: ownerId);
         if (boundary is not null)
         {
             var result = orchard.UpdateBoundary(boundary);
@@ -57,7 +59,9 @@ public class OrchardMapQueriesIntegrationTests
         }
 
         await db.MemberOrchards.AddAsync(orchard);
-        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
+#if !NAME_KEY_DROP
+        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = $"MAP-{Guid.NewGuid():N}"[..10].Trim().ToUpperInvariant();
+#endif
         await db.SaveChangesAsync();
         return orchard.Id;
     }
@@ -81,7 +85,7 @@ public class OrchardMapQueriesIntegrationTests
         Assert.Multiple(() =>
         {
             Assert.That(header!.OrchardId, Is.EqualTo(orchardId));
-            Assert.That(header.OrchardName, Is.EqualTo("Map Orchard"));
+            Assert.That(header.OrchardName, Is.EqualTo($"Map Orchard {ownerId:N}"));
             Assert.That(header.Status, Is.EqualTo(OrchardStatus.Active));
             Assert.That(header.Boundary, Is.Not.Null);
             Assert.That(header.Boundary!.Type, Is.EqualTo("Polygon"));
@@ -141,21 +145,17 @@ public class OrchardMapQueriesIntegrationTests
 
         var fruitType = FruitType.Create($"Fruit {Guid.NewGuid():N}");
         var variety = Variety.Create(fruitType.Id, "Phuc Trach Pomelo");
-        var zoneLegacyCode = ($"ZN-{suffix}").Trim().ToUpperInvariant();
-        var zone = Zone.Create(orchardId, "Zone 1", CreatePolygon(x, y, x + 0.05, y + 0.05));
-        var rowLegacyCode = ($"ROW-{suffix}").Trim().ToUpperInvariant();
+        var zone = Zone.Create(orchardId, $"Zone {suffix}", CreatePolygon(x, y, x + 0.05, y + 0.05));
         var row = PlantingRow.Create(zone.Id, "Row 1", CreateLineString(x + 0.01, y + 0.01, x + 0.04, y + 0.04));
         var position = PlantPosition.Create(row.Id, 1, CreatePoint(x + 0.02, y + 0.02));
 
-        db.FruitTypes.Add(fruitType);
+        await db.AddRangeAsync(fruitType, variety, zone, row, position);
+#if !NAME_KEY_DROP
         db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT-{suffix}");
-        db.Varieties.Add(variety);
         db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR-{suffix}");
-        db.Zones.Add(zone);
-        db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
-        db.PlantingRows.Add(row);
-        db.Entry(row).Property<string>("RowCode").CurrentValue = rowLegacyCode;
-        db.PlantPositions.Add(position);
+        db.Entry(zone).Property<string>("ZoneCode").CurrentValue = $"ZN-{suffix}".Trim().ToUpperInvariant();
+        db.Entry(row).Property<string>("RowCode").CurrentValue = $"ROW-{suffix}".Trim().ToUpperInvariant();
+#endif
 
         Guid? plantId = null;
         var today = PlantSpatialSeeder.VietnamToday();
@@ -332,10 +332,11 @@ public class OrchardMapQueriesIntegrationTests
             {
                 var x = 106.0 + (i % 30) * 0.002;
                 var y = 10.0 + (i / 30) * 0.002;
-                var zoneLegacyCode = ($"ZN-{i:D3}").Trim().ToUpperInvariant();
                 var zone = Zone.Create(orchardId, $"Zone {i}", CreatePolygon(x, y, x + 0.001, y + 0.001));
                 db.Zones.Add(zone);
-                db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
+#if !NAME_KEY_DROP
+                db.Entry(zone).Property<string>("ZoneCode").CurrentValue = ($"ZN-{i:D3}").Trim().ToUpperInvariant();
+#endif
             }
 
             await db.SaveChangesAsync();
@@ -347,6 +348,102 @@ public class OrchardMapQueriesIntegrationTests
         {
             Assert.That(result.Zones, Has.Count.EqualTo(500));
             Assert.That(result.TruncatedLayers, Is.EquivalentTo([OrchardMapLayer.Zones]));
+        });
+    }
+
+    [Test]
+    public async Task GetMapLayersAsync_WhenPositionsExceedLimitWithActivePlants_Returns5000WithIndicatorsAndMarksPositionsTruncated()
+    {
+        var ownerId = await SeedOwnerAsync();
+        var orchardId = await SeedOrchardAsync(ownerId, CreatePolygon(106.0, 10.0, 107.0, 11.0));
+        var today = PlantSpatialSeeder.VietnamToday();
+
+        Guid pos1Id;
+        Guid pos5001Id;
+        Guid plant1Id;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            db.Database.SetCommandTimeout(180);
+
+            var fruitType = FruitType.Create($"Fruit {Guid.NewGuid():N}");
+            var variety = Variety.Create(fruitType.Id, "Cat Hoa Loc");
+            var zone = Zone.Create(orchardId, "Zone 1", CreatePolygon(106.05, 10.05, 106.95, 10.95));
+            var row = PlantingRow.Create(zone.Id, "Row 1", CreateLineString(106.1, 10.1, 106.9, 10.1));
+            await db.AddRangeAsync(fruitType, variety, zone, row);
+#if !NAME_KEY_DROP
+            var suffix = Guid.NewGuid().ToString("N")[..8];
+            db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT-{suffix}");
+            db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR-{suffix}");
+            db.Entry(zone).Property<string>("ZoneCode").CurrentValue = "ZN-001";
+            db.Entry(row).Property<string>("RowCode").CurrentValue = "ROW-0001";
+#endif
+            await db.SaveChangesAsync();
+
+            var firstPos = default(PlantPosition);
+            var lastPos = default(PlantPosition);
+            for (var i = 1; i <= 5001; i++)
+            {
+                var pos = PlantPosition.Create(row.Id, i, CreatePoint(106.1 + (i * 0.0001), 10.1));
+                db.PlantPositions.Add(pos);
+                if (i == 1)
+                {
+                    firstPos = pos;
+                }
+                else if (i == 5001)
+                {
+                    lastPos = pos;
+                }
+
+                if (i % 500 == 0 || i == 5001)
+                {
+                    await db.SaveChangesAsync();
+                    db.ChangeTracker.Clear();
+                }
+            }
+
+            pos1Id = firstPos!.Id;
+            pos5001Id = lastPos!.Id;
+
+            var plant1 = Plant.Create(pos1Id, variety.Id, today.AddDays(-10), today).Value;
+            var plant5001 = Plant.Create(pos5001Id, variety.Id, today.AddDays(-10), today).Value;
+            await db.Plants.AddRangeAsync(plant1, plant5001);
+            await db.SaveChangesAsync();
+            plant1Id = plant1.Id;
+
+            var loadedZone = await db.Zones.SingleAsync(z => z.Id == zone.Id);
+            var loadedPlant1 = await db.Plants
+                .Include(p => p.PlantPosition!).ThenInclude(pp => pp.PlantingRow!).ThenInclude(r => r.Zone)
+                .SingleAsync(p => p.Id == plant1Id);
+            var loadedPlant5001 = await db.Plants
+                .Include(p => p.PlantPosition!).ThenInclude(pp => pp.PlantingRow!).ThenInclude(r => r.Zone)
+                .SingleAsync(p => p.Id == plant5001.Id);
+
+            var finding1 = Finding.Create(orchardId, today, InspectionScope.Plant, "Finding on first position.", affectedPlantId: loadedPlant1.Id, affectedPlant: loadedPlant1).Value;
+            var task1 = CareTask.CreateCorrective(orchardId, finding1.Id, "Task on first position.", CareTaskTargetScope.Plant, today, finding: finding1, targetPlantId: loadedPlant1.Id, targetPlant: loadedPlant1).Value;
+
+            var finding5001 = Finding.Create(orchardId, today, InspectionScope.Plant, "Finding on truncated position.", affectedPlantId: loadedPlant5001.Id, affectedPlant: loadedPlant5001).Value;
+            var task5001 = CareTask.CreateCorrective(
+                orchardId, finding5001.Id, "Task on truncated position.", CareTaskTargetScope.SpecificPlants, today,
+                targetZoneId: loadedZone.Id, targetZone: loadedZone, finding: finding5001, specificPlants: [loadedPlant5001]).Value;
+
+            await db.Findings.AddRangeAsync(finding1, finding5001);
+            await db.CareTasks.AddRangeAsync(task1, task5001);
+            await db.SaveChangesAsync();
+        }
+
+        var result = await GetMapLayersAsync(orchardId, [OrchardMapLayer.Positions]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Positions, Has.Count.EqualTo(5000));
+            Assert.That(result.TruncatedLayers, Is.EquivalentTo([OrchardMapLayer.Positions]));
+            Assert.That(result.Positions[0].Id, Is.EqualTo(pos1Id));
+            Assert.That(result.Positions[0].CurrentPlant?.Id, Is.EqualTo(plant1Id));
+            Assert.That(result.Positions[0].CareAttentionCount, Is.EqualTo(1));
+            Assert.That(result.Positions[0].UnresolvedFindingCount, Is.EqualTo(1));
+            Assert.That(result.Positions[^1].PositionCode, Is.EqualTo(5000));
+            Assert.That(result.Positions.All(p => p.Id != pos5001Id), Is.True);
         });
     }
 }

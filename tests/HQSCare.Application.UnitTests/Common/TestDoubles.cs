@@ -1,6 +1,8 @@
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Models;
+#if !NAME_KEY_DROP
 using HQSCare.Application.Features.MemberOrchards;
+#endif
 using HQSCare.Application.Features.Orchards;
 using HQSCare.Application.Features.Orchards.DTOs;
 using HQSCare.Application.Features.Orchards.Queries.GetOrchardSpatialSummary;
@@ -70,7 +72,11 @@ public sealed class FakeUserRepository : IUserRepository
     }
 }
 
+#if NAME_KEY_DROP
+public sealed class FakeMemberOrchardRepository : IMemberOrchardRepository
+#else
 public sealed class FakeMemberOrchardRepository : IMemberOrchardRepository, IMemberOrchardLegacyCodes
+#endif
 {
     public List<MemberOrchard> Orchards { get; } = [];
     public Dictionary<Guid, string> LegacyCodes { get; } = [];
@@ -90,11 +96,24 @@ public sealed class FakeMemberOrchardRepository : IMemberOrchardRepository, IMem
 
     public byte[]? LastOriginalRowVersion { get; private set; }
 
+#if !NAME_KEY_DROP
     public Task<string?> FindNameByCodeAsync(string code, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         return Task.FromResult(Orchards.FirstOrDefault(o => LegacyCodes.GetValueOrDefault(o.Id) == code)?.OrchardName);
     }
+#endif
+
+    public Task AddAsync(MemberOrchard orchard, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        Orchards.Add(orchard);
+        return Task.CompletedTask;
+    }
+
+#if !NAME_KEY_DROP
+    Task IMemberOrchardLegacyCodes.AddAsync(MemberOrchard orchard, string code, bool codeWasSupplied, CancellationToken ct) =>
+        AddAsync(orchard, code, ct);
 
     public Task AddAsync(MemberOrchard orchard, string code, CancellationToken ct)
     {
@@ -103,6 +122,7 @@ public sealed class FakeMemberOrchardRepository : IMemberOrchardRepository, IMem
         LegacyCodes.Add(orchard.Id, code);
         return Task.CompletedTask;
     }
+#endif
 
     public Task<MemberOrchard?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
@@ -130,7 +150,11 @@ public sealed class FakeMemberOrchardRepository : IMemberOrchardRepository, IMem
     }
 }
 
+#if NAME_KEY_DROP
+public sealed class FakeZoneRepository : IZoneRepository
+#else
 public sealed class FakeZoneRepository : IZoneRepository, IZoneLegacyCodes
+#endif
 {
     public List<Zone> Zones { get; } = [];
     public Dictionary<Guid, string> LegacyCodes { get; } = [];
@@ -154,6 +178,7 @@ public sealed class FakeZoneRepository : IZoneRepository, IZoneLegacyCodes
         return Task.FromResult(list);
     }
 
+#if !NAME_KEY_DROP
     public Task<bool> ExistsByCodeAsync(Guid memberOrchardId, string normalizedCode, CancellationToken ct = default)
     {
         var exists = Zones.Any(z =>
@@ -161,6 +186,7 @@ public sealed class FakeZoneRepository : IZoneRepository, IZoneLegacyCodes
             LegacyCodes.GetValueOrDefault(z.Id) == normalizedCode);
         return Task.FromResult(exists);
     }
+#endif
 
     public Task<bool> HasAssociatedHistoryAsync(Guid zoneId, CancellationToken ct = default)
     {
@@ -178,19 +204,28 @@ public sealed class FakeZoneRepository : IZoneRepository, IZoneLegacyCodes
         return Task.FromResult(zone?.ZonePolygon?.NumPoints);
     }
 
-    public Task AddAsync(Zone zone, string code, CancellationToken ct)
+    public Task AddAsync(Zone zone, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        Zones.Add(zone);
+        return Task.CompletedTask;
+    }
+
+#if !NAME_KEY_DROP
+    public Task AddAsync(Zone zone, string code, bool codeWasSupplied, CancellationToken ct)
     {
         Seed(zone, code);
         return Task.CompletedTask;
     }
+
+    public string GetTrackedCode(Zone zone) => LegacyCodes[zone.Id];
+#endif
 
     public void Seed(Zone zone, string code)
     {
         Zones.Add(zone);
         LegacyCodes.Add(zone.Id, code);
     }
-
-    public string GetTrackedCode(Zone zone) => LegacyCodes[zone.Id];
 
     public void Remove(Zone zone)
     {
@@ -249,7 +284,7 @@ public sealed class FakeOrchardQueries : IOrchardQueries
     public Guid? LastSpatialSummaryOwnerId { get; private set; }
     public Guid? LastSpatialSummaryZoneId { get; private set; }
     public Guid? LastSpatialSummaryVarietyId { get; private set; }
-    public string? LastSpatialSummaryFruitType { get; private set; }
+    public Guid? LastSpatialSummaryFruitTypeId { get; private set; }
     public bool? LastSpatialSummaryIncludeRowBreakdown { get; private set; }
     public CancellationToken LastSpatialSummaryCancellationToken { get; private set; }
 
@@ -326,7 +361,6 @@ public sealed class FakeOrchardQueries : IOrchardQueries
         Guid ownerId,
         Guid? zoneId,
         Guid? varietyId,
-        string? fruitType,
         bool includeRowBreakdown,
         Guid? fruitTypeId,
         CancellationToken ct = default)
@@ -338,7 +372,7 @@ public sealed class FakeOrchardQueries : IOrchardQueries
         LastSpatialSummaryOwnerId = ownerId;
         LastSpatialSummaryZoneId = zoneId;
         LastSpatialSummaryVarietyId = varietyId;
-        LastSpatialSummaryFruitType = fruitType;
+        LastSpatialSummaryFruitTypeId = fruitTypeId;
         LastSpatialSummaryIncludeRowBreakdown = includeRowBreakdown;
         LastSpatialSummaryCancellationToken = ct;
 
@@ -354,7 +388,6 @@ public sealed class FakeOrchardQueries : IOrchardQueries
                 "Test Orchard",
                 zoneId,
                 varietyId,
-                OrchardSpatialSummaryCalculator.NormalizeFruitType(fruitType),
                 fruitTypeId)));
     }
 }
@@ -373,7 +406,11 @@ public sealed class FakeZoneMapPayloadBudgetGuard : IZoneMapPayloadBudgetGuard
     }
 }
 
+#if NAME_KEY_DROP
+public sealed class FakePlantingRowRepository : IPlantingRowRepository
+#else
 public sealed class FakePlantingRowRepository : IPlantingRowRepository, IPlantingRowLegacyCodes
+#endif
 {
     public List<PlantingRow> PlantingRows { get; } = [];
     public Dictionary<Guid, string> LegacyCodes { get; } = [];
@@ -402,11 +439,13 @@ public sealed class FakePlantingRowRepository : IPlantingRowRepository, IPlantin
         return Task.FromResult(list);
     }
 
+#if !NAME_KEY_DROP
     public Task<bool> ExistsByCodeAsync(Guid zoneId, string normalizedCode, CancellationToken ct = default)
     {
         var exists = PlantingRows.Any(r => r.ZoneId == zoneId && LegacyCodes.GetValueOrDefault(r.Id) == normalizedCode);
         return Task.FromResult(exists);
     }
+#endif
 
     public Task<bool> HasAssociatedHistoryAsync(Guid plantingRowId, CancellationToken ct = default)
     {
@@ -424,19 +463,28 @@ public sealed class FakePlantingRowRepository : IPlantingRowRepository, IPlantin
         return Task.FromResult(row?.RowLineGeometry?.NumPoints);
     }
 
-    public Task AddAsync(PlantingRow plantingRow, string code, CancellationToken ct)
+    public Task AddAsync(PlantingRow plantingRow, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        PlantingRows.Add(plantingRow);
+        return Task.CompletedTask;
+    }
+
+#if !NAME_KEY_DROP
+    public Task AddAsync(PlantingRow plantingRow, string code, bool codeWasSupplied, CancellationToken ct)
     {
         Seed(plantingRow, code);
         return Task.CompletedTask;
     }
+
+    public string GetTrackedCode(PlantingRow plantingRow) => LegacyCodes[plantingRow.Id];
+#endif
 
     public void Seed(PlantingRow plantingRow, string code)
     {
         PlantingRows.Add(plantingRow);
         LegacyCodes.Add(plantingRow.Id, code);
     }
-
-    public string GetTrackedCode(PlantingRow plantingRow) => LegacyCodes[plantingRow.Id];
 
     public void Remove(PlantingRow plantingRow)
     {

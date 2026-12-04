@@ -17777,7 +17777,7 @@
             }
           },
           "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `FruitType.Code.Required` (location: `validationErrorItem`): Code is required. Conditions: Code is missing, empty, or whitespace.\n- `FruitType.Code.TooLong` (location: `validationErrorItem`): Code exceeds the maximum length. Conditions: Trimmed code exceeds 50 characters.\n- `FruitType.Description.TooLong` (location: `validationErrorItem`): Description exceeds the maximum length. Conditions: Trimmed description exceeds 500 characters.\n- `FruitType.Name.Required` (location: `validationErrorItem`): Name is required. Conditions: Name is missing, empty, or whitespace.\n- `FruitType.Name.TooLong` (location: `validationErrorItem`): Name exceeds the maximum length. Conditions: Trimmed name exceeds 150 characters.",
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `FruitType.Description.TooLong` (location: `validationErrorItem`): Description exceeds the maximum length. Conditions: Trimmed description exceeds 500 characters.\n- `FruitType.Name.InvalidUnicode` (location: `validationErrorItem`): Name contains a disallowed Unicode character. Conditions: The bound name contains U+FFFE.\n- `FruitType.Name.Required` (location: `validationErrorItem`): Name is required. Conditions: Name is missing, empty, or whitespace.\n- `FruitType.Name.TooLong` (location: `validationErrorItem`): Name exceeds the maximum length. Conditions: Trimmed name exceeds 150 characters.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17817,22 +17817,16 @@
                 "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
               },
               {
-                "code": "FruitType.Code.Required",
-                "location": "validationErrorItem",
-                "source": "operation",
-                "conditions": "Code is missing, empty, or whitespace."
-              },
-              {
-                "code": "FruitType.Code.TooLong",
-                "location": "validationErrorItem",
-                "source": "operation",
-                "conditions": "Trimmed code exceeds 50 characters."
-              },
-              {
                 "code": "FruitType.Description.TooLong",
                 "location": "validationErrorItem",
                 "source": "operation",
                 "conditions": "Trimmed description exceeds 500 characters."
+              },
+              {
+                "code": "FruitType.Name.InvalidUnicode",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The bound name contains U+FFFE."
               },
               {
                 "code": "FruitType.Name.Required",
@@ -17895,7 +17889,7 @@
             ]
           },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.UniqueConstraintViolation` (location: `errorCode`): A record with the same unique key already exists. Conditions: Database unique constraint violation (SQL Server error 2601 or 2627) on insert or update.\n- `FruitType.CodeAlreadyExists` (location: `errorCode`): The fruit type code already exists. Conditions: The request conflicts with an existing fruit type.\n- `FruitType.NameAlreadyExists` (location: `errorCode`): The fruit type name already exists. Conditions: The request conflicts with an existing fruit type.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.UniqueConstraintViolation` (location: `errorCode`): A record with the same unique key already exists. Conditions: Database unique constraint violation (SQL Server error 2601 or 2627) on insert or update.\n- `FruitType.NameAlreadyExists` (location: `errorCode`): The fruit type name already exists. Conditions: The request conflicts with an existing fruit type.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17909,12 +17903,6 @@
                 "location": "errorCode",
                 "source": "profile",
                 "conditions": "Database unique constraint violation (SQL Server error 2601 or 2627) on insert or update."
-              },
-              {
-                "code": "FruitType.CodeAlreadyExists",
-                "location": "errorCode",
-                "source": "operation",
-                "conditions": "The request conflicts with an existing fruit type."
               },
               {
                 "code": "FruitType.NameAlreadyExists",
@@ -18116,7 +18104,7 @@
             "description": "OK"
           },
           "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `FruitType.Description.TooLong` (location: `validationErrorItem`): Description exceeds the maximum length. Conditions: Trimmed description exceeds 500 characters.\n- `FruitType.Id.Required` (location: `validationErrorItem`): Fruit type identifier is required. Conditions: The route identifier is an empty GUID.\n- `FruitType.Name.Required` (location: `validationErrorItem`): Name is required. Conditions: Name is missing, empty, or whitespace.\n- `FruitType.Name.TooLong` (location: `validationErrorItem`): Name exceeds the maximum length. Conditions: Trimmed name exceeds 150 characters.\n- `FruitType.RowVersion.InvalidFormat` (location: `validationErrorItem`): Row version has an invalid length. Conditions: A non-empty decoded version does not contain exactly eight bytes.\n- `FruitType.RowVersion.Required` (location: `validationErrorItem`): Row version is required. Conditions: The original version is missing, null, or empty.",
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `FruitType.Description.TooLong` (location: `validationErrorItem`): Description exceeds the maximum length. Conditions: Trimmed description exceeds 500 characters.\n- `FruitType.Id.Required` (location: `validationErrorItem`): Fruit type identifier is required. Conditions: The route identifier is an empty GUID.\n- `FruitType.Name.InvalidUnicode` (location: `validationErrorItem`): Name contains a disallowed Unicode character. Conditions: The bound name contains U+FFFE.\n- `FruitType.Name.Required` (location: `validationErrorItem`): Name is required. Conditions: Name is missing, empty, or whitespace.\n- `FruitType.Name.TooLong` (location: `validationErrorItem`): Name exceeds the maximum length. Conditions: Trimmed name exceeds 150 characters.\n- `FruitType.RowVersion.InvalidFormat` (location: `validationErrorItem`): Row version has an invalid length. Conditions: A non-empty decoded version does not contain exactly eight bytes.\n- `FruitType.RowVersion.Required` (location: `validationErrorItem`): Row version is required. Conditions: The original version is missing, null, or empty.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -18166,6 +18154,12 @@
                 "location": "validationErrorItem",
                 "source": "operation",
                 "conditions": "The route identifier is an empty GUID."
+              },
+              {
+                "code": "FruitType.Name.InvalidUnicode",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The bound name contains U+FFFE."
               },
               {
                 "code": "FruitType.Name.Required",
@@ -18342,7 +18336,7 @@
             }
           },
           "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `FruitType.Description.TooLong` (location: `validationErrorItem`): Description exceeds the maximum length. Conditions: Trimmed description exceeds 500 characters.\n- `FruitType.Name.Required` (location: `validationErrorItem`): Name is required. Conditions: Name is missing, empty, or whitespace.\n- `FruitType.Name.TooLong` (location: `validationErrorItem`): Name exceeds the maximum length. Conditions: Trimmed name exceeds 150 characters.",
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `FruitType.Description.TooLong` (location: `validationErrorItem`): Description exceeds the maximum length. Conditions: Trimmed description exceeds 500 characters.\n- `FruitType.Name.InvalidUnicode` (location: `validationErrorItem`): Name contains a disallowed Unicode character. Conditions: The bound name contains U+FFFE.\n- `FruitType.Name.Required` (location: `validationErrorItem`): Name is required. Conditions: Name is missing, empty, or whitespace.\n- `FruitType.Name.TooLong` (location: `validationErrorItem`): Name exceeds the maximum length. Conditions: Trimmed name exceeds 150 characters.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -18386,6 +18380,12 @@
                 "location": "validationErrorItem",
                 "source": "operation",
                 "conditions": "Trimmed description exceeds 500 characters."
+              },
+              {
+                "code": "FruitType.Name.InvalidUnicode",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The bound name contains U+FFFE."
               },
               {
                 "code": "FruitType.Name.Required",
@@ -29883,7 +29883,7 @@
             "description": "OK"
           },
           "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `MemberOrchard.Address.Required` (location: `validationErrorItem`): Address is required. Conditions: Address is missing, empty, or whitespace.\n- `MemberOrchard.Address.TooLong` (location: `validationErrorItem`): Address exceeds the maximum length. Conditions: Trimmed address exceeds 250 characters.\n- `MemberOrchard.ApproximateArea.OutOfRange` (location: `validationErrorItem`): Approximate area is outside the supported range. Conditions: Area is negative, exceeds decimal(18,4), or has more than four significant decimal places.\n- `MemberOrchard.ContactInformation.TooLong` (location: `validationErrorItem`): Contact information exceeds the maximum length. Conditions: Trimmed contact information exceeds 250 characters.\n- `MemberOrchard.Id.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The route identifier is an empty GUID.\n- `MemberOrchard.OrchardName.Required` (location: `validationErrorItem`): Orchard name is required. Conditions: Orchard name is missing, empty, or whitespace.\n- `MemberOrchard.OrchardName.TooLong` (location: `validationErrorItem`): Orchard name exceeds the maximum length. Conditions: Trimmed orchard name exceeds 150 characters.\n- `MemberOrchard.RowVersion.InvalidFormat` (location: `validationErrorItem`): Row version has an invalid length. Conditions: The non-empty row version contains a number of bytes other than eight.\n- `MemberOrchard.RowVersion.Required` (location: `validationErrorItem`): Row version is required. Conditions: The original row version is missing, null, or empty.",
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `MemberOrchard.Address.Required` (location: `validationErrorItem`): Address is required. Conditions: Address is missing, empty, or whitespace.\n- `MemberOrchard.Address.TooLong` (location: `validationErrorItem`): Address exceeds the maximum length. Conditions: Trimmed address exceeds 250 characters.\n- `MemberOrchard.ApproximateArea.OutOfRange` (location: `validationErrorItem`): Approximate area is outside the supported range. Conditions: Area is negative, exceeds decimal(18,4), or has more than four significant decimal places.\n- `MemberOrchard.ContactInformation.TooLong` (location: `validationErrorItem`): Contact information exceeds the maximum length. Conditions: Trimmed contact information exceeds 250 characters.\n- `MemberOrchard.Id.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The route identifier is an empty GUID.\n- `MemberOrchard.OrchardName.InvalidUnicode` (location: `validationErrorItem`): Orchard name contains a disallowed Unicode character. Conditions: The bound orchard name contains U+FFFE.\n- `MemberOrchard.OrchardName.Required` (location: `validationErrorItem`): Orchard name is required. Conditions: Orchard name is missing, empty, or whitespace.\n- `MemberOrchard.OrchardName.TooLong` (location: `validationErrorItem`): Orchard name exceeds the maximum length. Conditions: Trimmed orchard name exceeds 150 characters.\n- `MemberOrchard.RowVersion.InvalidFormat` (location: `validationErrorItem`): Row version has an invalid length. Conditions: The non-empty row version contains a number of bytes other than eight.\n- `MemberOrchard.RowVersion.Required` (location: `validationErrorItem`): Row version is required. Conditions: The original row version is missing, null, or empty.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -29951,6 +29951,12 @@
                 "location": "validationErrorItem",
                 "source": "operation",
                 "conditions": "The route identifier is an empty GUID."
+              },
+              {
+                "code": "MemberOrchard.OrchardName.InvalidUnicode",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The bound orchard name contains U+FFFE."
               },
               {
                 "code": "MemberOrchard.OrchardName.Required",
@@ -30050,7 +30056,7 @@
             "x-applied-profiles": [ ]
           },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `MemberOrchard.NameAlreadyExists` (location: `errorCode`): The member orchard name already exists. Conditions: The normalized orchard name is already in use under the enforced name key.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -30064,6 +30070,12 @@
                 "location": "errorCode",
                 "source": "profile",
                 "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              },
+              {
+                "code": "MemberOrchard.NameAlreadyExists",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The normalized orchard name is already in use under the enforced name key."
               }
             ],
             "x-applied-profiles": [
@@ -30369,7 +30381,7 @@
             }
           },
           "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `MemberOrchard.Address.Required` (location: `validationErrorItem`): Address is required. Conditions: Address is missing, empty, or whitespace.\n- `MemberOrchard.Address.TooLong` (location: `validationErrorItem`): Address exceeds the maximum length. Conditions: Trimmed address exceeds 250 characters.\n- `MemberOrchard.ApproximateArea.OutOfRange` (location: `validationErrorItem`): Approximate area is outside the supported range. Conditions: Area is negative, exceeds decimal(18,4), or has more than four significant decimal places.\n- `MemberOrchard.ContactInformation.TooLong` (location: `validationErrorItem`): Contact information exceeds the maximum length. Conditions: Trimmed contact information exceeds 250 characters.\n- `MemberOrchard.OrchardCode.Required` (location: `validationErrorItem`): Orchard code is required. Conditions: Orchard code is missing, empty, or whitespace.\n- `MemberOrchard.OrchardCode.TooLong` (location: `validationErrorItem`): Orchard code exceeds the maximum length. Conditions: Trimmed orchard code exceeds 50 characters.\n- `MemberOrchard.OrchardName.Required` (location: `validationErrorItem`): Orchard name is required. Conditions: Orchard name is missing, empty, or whitespace.\n- `MemberOrchard.OrchardName.TooLong` (location: `validationErrorItem`): Orchard name exceeds the maximum length. Conditions: Trimmed orchard name exceeds 150 characters.\n- `MemberOrchard.TargetOwnerId.Required` (location: `validationErrorItem`): Target orchard owner identifier is required. Conditions: Target owner ID is missing or an empty GUID when registering an orchard.",
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `MemberOrchard.Address.Required` (location: `validationErrorItem`): Address is required. Conditions: Address is missing, empty, or whitespace.\n- `MemberOrchard.Address.TooLong` (location: `validationErrorItem`): Address exceeds the maximum length. Conditions: Trimmed address exceeds 250 characters.\n- `MemberOrchard.ApproximateArea.OutOfRange` (location: `validationErrorItem`): Approximate area is outside the supported range. Conditions: Area is negative, exceeds decimal(18,4), or has more than four significant decimal places.\n- `MemberOrchard.ContactInformation.TooLong` (location: `validationErrorItem`): Contact information exceeds the maximum length. Conditions: Trimmed contact information exceeds 250 characters.\n- `MemberOrchard.OrchardName.InvalidUnicode` (location: `validationErrorItem`): Orchard name contains a disallowed Unicode character. Conditions: The bound orchard name contains U+FFFE.\n- `MemberOrchard.OrchardName.Required` (location: `validationErrorItem`): Orchard name is required. Conditions: Orchard name is missing, empty, or whitespace.\n- `MemberOrchard.OrchardName.TooLong` (location: `validationErrorItem`): Orchard name exceeds the maximum length. Conditions: Trimmed orchard name exceeds 150 characters.\n- `MemberOrchard.TargetOwnerId.Required` (location: `validationErrorItem`): Target orchard owner identifier is required. Conditions: Target owner ID is missing or an empty GUID when registering an orchard.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -30433,16 +30445,10 @@
                 "conditions": "Trimmed contact information exceeds 250 characters."
               },
               {
-                "code": "MemberOrchard.OrchardCode.Required",
+                "code": "MemberOrchard.OrchardName.InvalidUnicode",
                 "location": "validationErrorItem",
                 "source": "operation",
-                "conditions": "Orchard code is missing, empty, or whitespace."
-              },
-              {
-                "code": "MemberOrchard.OrchardCode.TooLong",
-                "location": "validationErrorItem",
-                "source": "operation",
-                "conditions": "Trimmed orchard code exceeds 50 characters."
+                "conditions": "The bound orchard name contains U+FFFE."
               },
               {
                 "code": "MemberOrchard.OrchardName.Required",
@@ -30530,7 +30536,7 @@
             "x-applied-profiles": [ ]
           },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.UniqueConstraintViolation` (location: `errorCode`): A record with the same unique key already exists. Conditions: Database unique constraint violation (SQL Server error 2601 or 2627) on insert or update.\n- `MemberOrchard.CodeAlreadyExists` (location: `errorCode`): The orchard code already exists. Conditions: The normalized orchard code is already in use.\n- `MemberOrchard.OwnerAlreadyAssigned` (location: `errorCode`): The selected owner already has an orchard. Conditions: The selected owner already has an orchard.\n- `MemberOrchard.OwnerInactive` (location: `errorCode`): The selected orchard owner account is inactive. Conditions: The selected orchard owner is inactive.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.UniqueConstraintViolation` (location: `errorCode`): A record with the same unique key already exists. Conditions: Database unique constraint violation (SQL Server error 2601 or 2627) on insert or update.\n- `MemberOrchard.NameAlreadyExists` (location: `errorCode`): The member orchard name already exists. Conditions: The normalized orchard name is already in use under the enforced name key.\n- `MemberOrchard.OwnerAlreadyAssigned` (location: `errorCode`): The selected owner already has an orchard. Conditions: The selected owner already has an orchard.\n- `MemberOrchard.OwnerInactive` (location: `errorCode`): The selected orchard owner account is inactive. Conditions: The selected orchard owner is inactive.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -30546,10 +30552,10 @@
                 "conditions": "Database unique constraint violation (SQL Server error 2601 or 2627) on insert or update."
               },
               {
-                "code": "MemberOrchard.CodeAlreadyExists",
+                "code": "MemberOrchard.NameAlreadyExists",
                 "location": "errorCode",
                 "source": "operation",
-                "conditions": "The normalized orchard code is already in use."
+                "conditions": "The normalized orchard name is already in use under the enforced name key."
               },
               {
                 "code": "MemberOrchard.OwnerAlreadyAssigned",
@@ -32037,13 +32043,6 @@
             }
           },
           {
-            "name": "FruitType",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
             "name": "FruitTypeId",
             "in": "query",
             "schema": {
@@ -32064,7 +32063,7 @@
             }
           },
           "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.SearchTerm.TooLong` (location: `validationErrorItem`): Search term must not exceed 100 characters. Conditions: Query parameter searchTerm exceeds the maximum length of 100 characters.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `OrchardMap.FruitType.TooLong` (location: `validationErrorItem`): Fruit type code exceeds the maximum allowed length. Conditions: The trimmed fruitType query value exceeds 50 characters.\n- `OrchardMap.LifecycleStatuses.InvalidValue` (location: `validationErrorItem`): Plant lifecycle status is not a supported value. Conditions: A lifecycleStatuses item is not one of Active, Dead, Removed, Ended.\n- `OrchardMap.ObjectTypes.InvalidValue` (location: `validationErrorItem`): Orchard object type is not a supported value. Conditions: An objectTypes item is not one of Zone, Row, Position, Plant.\n- `OrchardMap.SearchTerm.Required` (location: `validationErrorItem`): A search term or at least one search criterion is required. Conditions: searchTerm is empty or whitespace and zoneId, rowId, varietyId and lifecycleStatuses are all absent.",
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.FruitType.Unsupported` (location: `validationErrorItem`): The fruit type code filter is no longer supported. Use fruitTypeId instead. Conditions: The obsolete fruit type query key is present on orchard search or spatial summary after ownership is verified.\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.SearchTerm.TooLong` (location: `validationErrorItem`): Search term must not exceed 100 characters. Conditions: Query parameter searchTerm exceeds the maximum length of 100 characters.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `OrchardMap.LifecycleStatuses.InvalidValue` (location: `validationErrorItem`): Plant lifecycle status is not a supported value. Conditions: A lifecycleStatuses item is not one of Active, Dead, Removed, Ended.\n- `OrchardMap.ObjectTypes.InvalidValue` (location: `validationErrorItem`): Orchard object type is not a supported value. Conditions: An objectTypes item is not one of Zone, Row, Position, Plant.\n- `OrchardMap.SearchTerm.Required` (location: `validationErrorItem`): A search term or at least one search criterion is required. Conditions: searchTerm is empty or whitespace and zoneId, rowId, varietyId and lifecycleStatuses are all absent.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -32073,6 +32072,12 @@
               }
             },
             "x-error-codes": [
+              {
+                "code": "Common.FruitType.Unsupported",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The obsolete fruit type query key is present on orchard search or spatial summary after ownership is verified."
+              },
               {
                 "code": "Common.InvalidInput",
                 "location": "validationErrorItem",
@@ -32102,12 +32107,6 @@
                 "location": "errorCode",
                 "source": "profile",
                 "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
-              },
-              {
-                "code": "OrchardMap.FruitType.TooLong",
-                "location": "validationErrorItem",
-                "source": "operation",
-                "conditions": "The trimmed fruitType query value exceeds 50 characters."
               },
               {
                 "code": "OrchardMap.LifecycleStatuses.InvalidValue",
@@ -32777,7 +32776,7 @@
             }
           },
           "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `Zone.NotWithinOrchardBoundary` (location: `errorCode`): Zone polygon is not within member orchard boundary. Conditions: The zone polygon is not within the orchard boundary.\n- `Zone.OrchardId.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The orchard ID is Guid.Empty.\n- `Zone.ZoneCode.Required` (location: `validationErrorItem`): Zone code is required. Conditions: Zone code field is missing, null, or whitespace.\n- `Zone.ZoneCode.TooLong` (location: `validationErrorItem`): Zone code must not exceed 50 characters. Conditions: Zone code length exceeds 50 characters.\n- `Zone.ZoneName.Required` (location: `validationErrorItem`): Zone name is required. Conditions: Zone name field is missing, null, or whitespace.\n- `Zone.ZoneName.TooLong` (location: `validationErrorItem`): Zone name must not exceed 100 characters. Conditions: Zone name length exceeds 100 characters.\n- `Zone.ZonePolygon.InvalidFormat` (location: `validationErrorItem`): Zone polygon GeoJSON format is invalid. Conditions: Zone polygon does not match RFC 7946 GeoJSON Polygon format or coordinate ranges.\n- `Zone.ZonePolygon.Required` (location: `validationErrorItem`): Zone polygon is required. Conditions: Zone polygon payload is null or omitted.",
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `Zone.NotWithinOrchardBoundary` (location: `errorCode`): Zone polygon is not within member orchard boundary. Conditions: The zone polygon is not within the orchard boundary.\n- `Zone.OrchardId.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The orchard ID is Guid.Empty.\n- `Zone.ZoneName.InvalidUnicode` (location: `validationErrorItem`): Zone name contains a disallowed Unicode character. Conditions: The bound zone name contains U+FFFE.\n- `Zone.ZoneName.Required` (location: `validationErrorItem`): Zone name is required. Conditions: Zone name field is missing, null, or whitespace.\n- `Zone.ZoneName.TooLong` (location: `validationErrorItem`): Zone name must not exceed 100 characters. Conditions: Zone name length exceeds 100 characters.\n- `Zone.ZonePolygon.InvalidFormat` (location: `validationErrorItem`): Zone polygon GeoJSON format is invalid. Conditions: Zone polygon does not match RFC 7946 GeoJSON Polygon format or coordinate ranges.\n- `Zone.ZonePolygon.Required` (location: `validationErrorItem`): Zone polygon is required. Conditions: Zone polygon payload is null or omitted.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -32829,16 +32828,10 @@
                 "conditions": "The orchard ID is Guid.Empty."
               },
               {
-                "code": "Zone.ZoneCode.Required",
+                "code": "Zone.ZoneName.InvalidUnicode",
                 "location": "validationErrorItem",
                 "source": "operation",
-                "conditions": "Zone code field is missing, null, or whitespace."
-              },
-              {
-                "code": "Zone.ZoneCode.TooLong",
-                "location": "validationErrorItem",
-                "source": "operation",
-                "conditions": "Zone code length exceeds 50 characters."
+                "conditions": "The bound zone name contains U+FFFE."
               },
               {
                 "code": "Zone.ZoneName.Required",
@@ -32932,7 +32925,7 @@
             "x-applied-profiles": [ ]
           },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: A concurrency conflict occurred.\n- `Zone.OrchardBoundaryRequired` (location: `errorCode`): Orchard boundary is required before configuring zones. Conditions: The member orchard must have a configured boundary before zones can be created or updated.\n- `Zone.OverlapsWithExistingZone` (location: `errorCode`): Zone polygon overlaps with an existing zone. Conditions: The zone polygon overlaps with an existing zone in the member orchard.\n- `Zone.ZoneCodeAllocationFailed` (location: `errorCode`): Unable to allocate a unique server-generated zone code within the bounded attempt limit. Conditions: Unable to allocate a unique zone code after the maximum number of attempts.\n- `Zone.ZoneCodeAlreadyExists` (location: `errorCode`): Zone code already exists in the orchard. Conditions: A zone with the specified code already exists in this orchard.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: A concurrency conflict occurred.\n- `Zone.NameAlreadyExists` (location: `errorCode`): The zone name already exists within the orchard. Conditions: The normalized zone name is already in use in the orchard under the enforced name key.\n- `Zone.OrchardBoundaryRequired` (location: `errorCode`): Orchard boundary is required before configuring zones. Conditions: The member orchard must have a configured boundary before zones can be created or updated.\n- `Zone.OverlapsWithExistingZone` (location: `errorCode`): Zone polygon overlaps with an existing zone. Conditions: The zone polygon overlaps with an existing zone in the member orchard.\n- `Zone.ZoneCodeAllocationFailed` (location: `errorCode`): Unable to allocate a unique server-generated zone code within the bounded attempt limit. Conditions: Unable to allocate a unique zone code after the maximum number of attempts.\n- `Zone.ZoneCodeAlreadyExists` (location: `errorCode`): Zone code already exists in the orchard. Conditions: A zone with the specified code already exists in this orchard.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -32946,6 +32939,12 @@
                 "location": "errorCode",
                 "source": "operation",
                 "conditions": "A concurrency conflict occurred."
+              },
+              {
+                "code": "Zone.NameAlreadyExists",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The normalized zone name is already in use in the orchard under the enforced name key."
               },
               {
                 "code": "Zone.OrchardBoundaryRequired",
@@ -33373,13 +33372,6 @@
             }
           },
           {
-            "name": "fruitType",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
             "name": "includeRowBreakdown",
             "in": "query",
             "schema": {
@@ -33408,7 +33400,7 @@
             }
           },
           "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `Orchard.FruitType.TooLong` (location: `validationErrorItem`): Fruit type code exceeds the maximum allowed length. Conditions: The trimmed fruitType query value exceeds 50 characters.",
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.FruitType.Unsupported` (location: `validationErrorItem`): The fruit type code filter is no longer supported. Use fruitTypeId instead. Conditions: The obsolete fruit type query key is present on orchard search or spatial summary after ownership is verified.\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -33417,6 +33409,12 @@
               }
             },
             "x-error-codes": [
+              {
+                "code": "Common.FruitType.Unsupported",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The obsolete fruit type query key is present on orchard search or spatial summary after ownership is verified."
+              },
               {
                 "code": "Common.InvalidInput",
                 "location": "validationErrorItem",
@@ -33440,12 +33438,6 @@
                 "location": "errorCode",
                 "source": "profile",
                 "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
-              },
-              {
-                "code": "Orchard.FruitType.TooLong",
-                "location": "validationErrorItem",
-                "source": "operation",
-                "conditions": "The trimmed fruitType query value exceeds 50 characters."
               }
             ],
             "x-applied-profiles": [
@@ -33737,7 +33729,7 @@
             }
           },
           "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `Zone.DoesNotContainAllPlantingRows` (location: `errorCode`): Zone polygon does not contain all existing planting rows. Conditions: The updated zone polygon must continue to contain all existing planting rows.\n- `Zone.NotWithinOrchardBoundary` (location: `errorCode`): Zone polygon is not within member orchard boundary. Conditions: The zone polygon is not within the orchard boundary.\n- `Zone.OrchardId.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The orchard ID is Guid.Empty.\n- `Zone.RowVersion.InvalidFormat` (location: `validationErrorItem`): Row version token format is invalid. Conditions: RowVersion string is not valid base64 or does not decode to exactly 8 bytes.\n- `Zone.RowVersion.Required` (location: `validationErrorItem`): Row version token is required. Conditions: RowVersion field is missing, null, or empty string.\n- `Zone.ZoneId.Required` (location: `validationErrorItem`): Zone identifier is required. Conditions: The zone ID is Guid.Empty.\n- `Zone.ZoneName.Required` (location: `validationErrorItem`): Zone name is required. Conditions: Zone name field is missing, null, or whitespace.\n- `Zone.ZoneName.TooLong` (location: `validationErrorItem`): Zone name must not exceed 100 characters. Conditions: Zone name length exceeds 100 characters.\n- `Zone.ZonePolygon.InvalidFormat` (location: `validationErrorItem`): Zone polygon GeoJSON format is invalid. Conditions: Zone polygon does not match RFC 7946 GeoJSON Polygon format or coordinate ranges.\n- `Zone.ZonePolygon.Required` (location: `validationErrorItem`): Zone polygon is required. Conditions: Zone polygon payload is null or omitted.",
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `Zone.DoesNotContainAllPlantingRows` (location: `errorCode`): Zone polygon does not contain all existing planting rows. Conditions: The updated zone polygon must continue to contain all existing planting rows.\n- `Zone.NotWithinOrchardBoundary` (location: `errorCode`): Zone polygon is not within member orchard boundary. Conditions: The zone polygon is not within the orchard boundary.\n- `Zone.OrchardId.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The orchard ID is Guid.Empty.\n- `Zone.RowVersion.InvalidFormat` (location: `validationErrorItem`): Row version token format is invalid. Conditions: RowVersion string is not valid base64 or does not decode to exactly 8 bytes.\n- `Zone.RowVersion.Required` (location: `validationErrorItem`): Row version token is required. Conditions: RowVersion field is missing, null, or empty string.\n- `Zone.ZoneId.Required` (location: `validationErrorItem`): Zone identifier is required. Conditions: The zone ID is Guid.Empty.\n- `Zone.ZoneName.InvalidUnicode` (location: `validationErrorItem`): Zone name contains a disallowed Unicode character. Conditions: The bound zone name contains U+FFFE.\n- `Zone.ZoneName.Required` (location: `validationErrorItem`): Zone name is required. Conditions: Zone name field is missing, null, or whitespace.\n- `Zone.ZoneName.TooLong` (location: `validationErrorItem`): Zone name must not exceed 100 characters. Conditions: Zone name length exceeds 100 characters.\n- `Zone.ZonePolygon.InvalidFormat` (location: `validationErrorItem`): Zone polygon GeoJSON format is invalid. Conditions: Zone polygon does not match RFC 7946 GeoJSON Polygon format or coordinate ranges.\n- `Zone.ZonePolygon.Required` (location: `validationErrorItem`): Zone polygon is required. Conditions: Zone polygon payload is null or omitted.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -33811,6 +33803,12 @@
                 "location": "validationErrorItem",
                 "source": "operation",
                 "conditions": "The zone ID is Guid.Empty."
+              },
+              {
+                "code": "Zone.ZoneName.InvalidUnicode",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The bound zone name contains U+FFFE."
               },
               {
                 "code": "Zone.ZoneName.Required",
@@ -33910,7 +33908,7 @@
             "x-applied-profiles": [ ]
           },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: A concurrency conflict occurred.\n- `Zone.OrchardBoundaryRequired` (location: `errorCode`): Orchard boundary is required before configuring zones. Conditions: The member orchard must have a configured boundary before zones can be created or updated.\n- `Zone.OverlapsWithExistingZone` (location: `errorCode`): Zone polygon overlaps with an existing zone. Conditions: The zone polygon overlaps with an existing zone in the member orchard.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: A concurrency conflict occurred.\n- `Zone.NameAlreadyExists` (location: `errorCode`): The zone name already exists within the orchard. Conditions: The normalized zone name is already in use in the orchard under the enforced name key.\n- `Zone.OrchardBoundaryRequired` (location: `errorCode`): Orchard boundary is required before configuring zones. Conditions: The member orchard must have a configured boundary before zones can be created or updated.\n- `Zone.OverlapsWithExistingZone` (location: `errorCode`): Zone polygon overlaps with an existing zone. Conditions: The zone polygon overlaps with an existing zone in the member orchard.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -33924,6 +33922,12 @@
                 "location": "errorCode",
                 "source": "operation",
                 "conditions": "A concurrency conflict occurred."
+              },
+              {
+                "code": "Zone.NameAlreadyExists",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The normalized zone name is already in use in the orchard under the enforced name key."
               },
               {
                 "code": "Zone.OrchardBoundaryRequired",
@@ -36001,7 +36005,7 @@
             }
           },
           "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `PlantingRow.InvalidGeometry` (location: `errorCode`): Invalid planting row line geometry. Conditions: The planting row geometry is invalid or empty.\n- `PlantingRow.NotWithinZonePolygon` (location: `errorCode`): Planting row is not within zone polygon. Conditions: The planting row is not within the zone polygon.\n- `PlantingRow.OrchardId.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The orchard ID is Guid.Empty.\n- `PlantingRow.RowCode.Required` (location: `validationErrorItem`): Row code is required. Conditions: Row code field is missing, null, or whitespace.\n- `PlantingRow.RowCode.TooLong` (location: `validationErrorItem`): Row code must not exceed 50 characters. Conditions: Row code length exceeds 50 characters.\n- `PlantingRow.RowLineGeometry.InvalidFormat` (location: `validationErrorItem`): Planting row line geometry format is invalid. Conditions: Planting row line geometry does not match RFC 7946 GeoJSON LineString format or coordinate ranges.\n- `PlantingRow.RowLineGeometry.Required` (location: `validationErrorItem`): Planting row line geometry is required. Conditions: Planting row line geometry payload is null or omitted.\n- `PlantingRow.RowName.Required` (location: `validationErrorItem`): Row name is required. Conditions: Row name field is missing, null, or whitespace.\n- `PlantingRow.RowName.TooLong` (location: `validationErrorItem`): Row name must not exceed 100 characters. Conditions: Row name length exceeds 100 characters.\n- `PlantingRow.ZoneId.Required` (location: `validationErrorItem`): Zone identifier is required. Conditions: The zone ID is Guid.Empty.",
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `PlantingRow.InvalidGeometry` (location: `errorCode`): Invalid planting row line geometry. Conditions: The planting row geometry is invalid or empty.\n- `PlantingRow.NotWithinZonePolygon` (location: `errorCode`): Planting row is not within zone polygon. Conditions: The planting row is not within the zone polygon.\n- `PlantingRow.OrchardId.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The orchard ID is Guid.Empty.\n- `PlantingRow.RowLineGeometry.InvalidFormat` (location: `validationErrorItem`): Planting row line geometry format is invalid. Conditions: Planting row line geometry does not match RFC 7946 GeoJSON LineString format or coordinate ranges.\n- `PlantingRow.RowLineGeometry.Required` (location: `validationErrorItem`): Planting row line geometry is required. Conditions: Planting row line geometry payload is null or omitted.\n- `PlantingRow.RowName.InvalidUnicode` (location: `validationErrorItem`): Row name contains a disallowed Unicode character. Conditions: The bound row name contains U+FFFE.\n- `PlantingRow.RowName.Required` (location: `validationErrorItem`): Row name is required. Conditions: Row name field is missing, null, or whitespace.\n- `PlantingRow.RowName.TooLong` (location: `validationErrorItem`): Row name must not exceed 100 characters. Conditions: Row name length exceeds 100 characters.\n- `PlantingRow.ZoneId.Required` (location: `validationErrorItem`): Zone identifier is required. Conditions: The zone ID is Guid.Empty.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -36059,18 +36063,6 @@
                 "conditions": "The orchard ID is Guid.Empty."
               },
               {
-                "code": "PlantingRow.RowCode.Required",
-                "location": "validationErrorItem",
-                "source": "operation",
-                "conditions": "Row code field is missing, null, or whitespace."
-              },
-              {
-                "code": "PlantingRow.RowCode.TooLong",
-                "location": "validationErrorItem",
-                "source": "operation",
-                "conditions": "Row code length exceeds 50 characters."
-              },
-              {
                 "code": "PlantingRow.RowLineGeometry.InvalidFormat",
                 "location": "validationErrorItem",
                 "source": "operation",
@@ -36081,6 +36073,12 @@
                 "location": "validationErrorItem",
                 "source": "operation",
                 "conditions": "Planting row line geometry payload is null or omitted."
+              },
+              {
+                "code": "PlantingRow.RowName.InvalidUnicode",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The bound row name contains U+FFFE."
               },
               {
                 "code": "PlantingRow.RowName.Required",
@@ -36174,7 +36172,7 @@
             "x-applied-profiles": [ ]
           },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: A concurrency conflict occurred.\n- `PlantingRow.RowCodeAlreadyExists` (location: `errorCode`): Planting row code already exists in zone. Conditions: A planting row with this row code already exists in the zone.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: A concurrency conflict occurred.\n- `Common.UniqueConstraintViolation` (location: `errorCode`): A record with the same unique key already exists. Conditions: Database unique constraint violation (SQL Server error 2601 or 2627) on insert or update.\n- `PlantingRow.NameAlreadyExists` (location: `errorCode`): The planting row name already exists within the zone. Conditions: The normalized planting row name is already in use in the zone under the enforced name key.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -36190,14 +36188,21 @@
                 "conditions": "A concurrency conflict occurred."
               },
               {
-                "code": "PlantingRow.RowCodeAlreadyExists",
+                "code": "Common.UniqueConstraintViolation",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Database unique constraint violation (SQL Server error 2601 or 2627) on insert or update."
+              },
+              {
+                "code": "PlantingRow.NameAlreadyExists",
                 "location": "errorCode",
                 "source": "operation",
-                "conditions": "A planting row with this row code already exists in the zone."
+                "conditions": "The normalized planting row name is already in use in the zone under the enforced name key."
               }
             ],
             "x-applied-profiles": [
-              "common-uow-concurrency"
+              "common-uow-concurrency",
+              "common-uow-unique-constraint"
             ]
           },
           "415": {
@@ -36456,7 +36461,7 @@
             }
           },
           "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `PlantingRow.InvalidGeometry` (location: `errorCode`): Invalid planting row line geometry. Conditions: The planting row geometry is invalid or empty.\n- `PlantingRow.NotWithinZonePolygon` (location: `errorCode`): Planting row is not within zone polygon. Conditions: The planting row is not within the zone polygon.\n- `PlantingRow.OrchardId.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The orchard ID is Guid.Empty.\n- `PlantingRow.RowId.Required` (location: `validationErrorItem`): Planting row identifier is required. Conditions: The planting row ID is Guid.Empty.\n- `PlantingRow.RowLineGeometry.InvalidFormat` (location: `validationErrorItem`): Planting row line geometry format is invalid. Conditions: Planting row line geometry does not match RFC 7946 GeoJSON LineString format or coordinate ranges.\n- `PlantingRow.RowLineGeometry.Required` (location: `validationErrorItem`): Planting row line geometry is required. Conditions: Planting row line geometry payload is null or omitted.\n- `PlantingRow.RowName.Required` (location: `validationErrorItem`): Row name is required. Conditions: Row name field is missing, null, or whitespace.\n- `PlantingRow.RowName.TooLong` (location: `validationErrorItem`): Row name must not exceed 100 characters. Conditions: Row name length exceeds 100 characters.\n- `PlantingRow.RowVersion.InvalidFormat` (location: `validationErrorItem`): Row version token format is invalid. Conditions: RowVersion string is not valid base64 or does not decode to exactly 8 bytes.\n- `PlantingRow.RowVersion.Required` (location: `validationErrorItem`): Row version token is required. Conditions: RowVersion field is missing, null, or empty string.\n- `PlantingRow.ZoneId.Required` (location: `validationErrorItem`): Zone identifier is required. Conditions: The zone ID is Guid.Empty.",
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `PlantingRow.InvalidGeometry` (location: `errorCode`): Invalid planting row line geometry. Conditions: The planting row geometry is invalid or empty.\n- `PlantingRow.NotWithinZonePolygon` (location: `errorCode`): Planting row is not within zone polygon. Conditions: The planting row is not within the zone polygon.\n- `PlantingRow.OrchardId.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The orchard ID is Guid.Empty.\n- `PlantingRow.RowId.Required` (location: `validationErrorItem`): Planting row identifier is required. Conditions: The planting row ID is Guid.Empty.\n- `PlantingRow.RowLineGeometry.InvalidFormat` (location: `validationErrorItem`): Planting row line geometry format is invalid. Conditions: Planting row line geometry does not match RFC 7946 GeoJSON LineString format or coordinate ranges.\n- `PlantingRow.RowLineGeometry.Required` (location: `validationErrorItem`): Planting row line geometry is required. Conditions: Planting row line geometry payload is null or omitted.\n- `PlantingRow.RowName.InvalidUnicode` (location: `validationErrorItem`): Row name contains a disallowed Unicode character. Conditions: The bound row name contains U+FFFE.\n- `PlantingRow.RowName.Required` (location: `validationErrorItem`): Row name is required. Conditions: Row name field is missing, null, or whitespace.\n- `PlantingRow.RowName.TooLong` (location: `validationErrorItem`): Row name must not exceed 100 characters. Conditions: Row name length exceeds 100 characters.\n- `PlantingRow.RowVersion.InvalidFormat` (location: `validationErrorItem`): Row version token format is invalid. Conditions: RowVersion string is not valid base64 or does not decode to exactly 8 bytes.\n- `PlantingRow.RowVersion.Required` (location: `validationErrorItem`): Row version token is required. Conditions: RowVersion field is missing, null, or empty string.\n- `PlantingRow.ZoneId.Required` (location: `validationErrorItem`): Zone identifier is required. Conditions: The zone ID is Guid.Empty.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -36530,6 +36535,12 @@
                 "location": "validationErrorItem",
                 "source": "operation",
                 "conditions": "Planting row line geometry payload is null or omitted."
+              },
+              {
+                "code": "PlantingRow.RowName.InvalidUnicode",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The bound row name contains U+FFFE."
               },
               {
                 "code": "PlantingRow.RowName.Required",
@@ -36641,7 +36652,7 @@
             "x-applied-profiles": [ ]
           },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: A concurrency conflict occurred.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: A concurrency conflict occurred.\n- `PlantingRow.NameAlreadyExists` (location: `errorCode`): The planting row name already exists within the zone. Conditions: The normalized planting row name is already in use in the zone under the enforced name key.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -36655,6 +36666,12 @@
                 "location": "errorCode",
                 "source": "operation",
                 "conditions": "A concurrency conflict occurred."
+              },
+              {
+                "code": "PlantingRow.NameAlreadyExists",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The normalized planting row name is already in use in the zone under the enforced name key."
               }
             ],
             "x-applied-profiles": [
@@ -37192,7 +37209,7 @@
             }
           },
           "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `PlantingRow.InvalidGeometry` (location: `errorCode`): Invalid planting row line geometry. Conditions: The planting row geometry is invalid or empty.\n- `PlantingRow.NotWithinZonePolygon` (location: `errorCode`): Planting row is not within zone polygon. Conditions: The planting row is not within the zone polygon.\n- `PlantingRow.OrchardId.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The orchard ID is Guid.Empty.\n- `PlantingRow.RowLineGeometry.InvalidFormat` (location: `validationErrorItem`): Planting row line geometry format is invalid. Conditions: Planting row line geometry does not match RFC 7946 GeoJSON LineString format or coordinate ranges.\n- `PlantingRow.RowLineGeometry.Required` (location: `validationErrorItem`): Planting row line geometry is required. Conditions: Planting row line geometry payload is null or omitted.\n- `PlantingRow.RowName.Required` (location: `validationErrorItem`): Row name is required. Conditions: Row name field is missing, null, or whitespace.\n- `PlantingRow.RowName.TooLong` (location: `validationErrorItem`): Row name must not exceed 100 characters. Conditions: Row name length exceeds 100 characters.\n- `PlantingRow.ZoneId.Required` (location: `validationErrorItem`): Zone identifier is required. Conditions: The zone ID is Guid.Empty.",
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `PlantingRow.InvalidGeometry` (location: `errorCode`): Invalid planting row line geometry. Conditions: The planting row geometry is invalid or empty.\n- `PlantingRow.NotWithinZonePolygon` (location: `errorCode`): Planting row is not within zone polygon. Conditions: The planting row is not within the zone polygon.\n- `PlantingRow.OrchardId.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The orchard ID is Guid.Empty.\n- `PlantingRow.RowLineGeometry.InvalidFormat` (location: `validationErrorItem`): Planting row line geometry format is invalid. Conditions: Planting row line geometry does not match RFC 7946 GeoJSON LineString format or coordinate ranges.\n- `PlantingRow.RowLineGeometry.Required` (location: `validationErrorItem`): Planting row line geometry is required. Conditions: Planting row line geometry payload is null or omitted.\n- `PlantingRow.RowName.InvalidUnicode` (location: `validationErrorItem`): Row name contains a disallowed Unicode character. Conditions: The bound row name contains U+FFFE.\n- `PlantingRow.RowName.Required` (location: `validationErrorItem`): Row name is required. Conditions: Row name field is missing, null, or whitespace.\n- `PlantingRow.RowName.TooLong` (location: `validationErrorItem`): Row name must not exceed 100 characters. Conditions: Row name length exceeds 100 characters.\n- `PlantingRow.ZoneId.Required` (location: `validationErrorItem`): Zone identifier is required. Conditions: The zone ID is Guid.Empty.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -37260,6 +37277,12 @@
                 "location": "validationErrorItem",
                 "source": "operation",
                 "conditions": "Planting row line geometry payload is null or omitted."
+              },
+              {
+                "code": "PlantingRow.RowName.InvalidUnicode",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The bound row name contains U+FFFE."
               },
               {
                 "code": "PlantingRow.RowName.Required",
@@ -37353,7 +37376,7 @@
             "x-applied-profiles": [ ]
           },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: A concurrency conflict occurred.\n- `PlantingRow.RowCodeAlreadyExists` (location: `errorCode`): Planting row code already exists in zone. Conditions: An internally generated planting row code already exists in the zone.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: A concurrency conflict occurred.\n- `Common.UniqueConstraintViolation` (location: `errorCode`): A record with the same unique key already exists. Conditions: Database unique constraint violation (SQL Server error 2601 or 2627) on insert or update.\n- `PlantingRow.NameAlreadyExists` (location: `errorCode`): The planting row name already exists within the zone. Conditions: The normalized planting row name is already in use in the zone under the enforced name key.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -37369,14 +37392,21 @@
                 "conditions": "A concurrency conflict occurred."
               },
               {
-                "code": "PlantingRow.RowCodeAlreadyExists",
+                "code": "Common.UniqueConstraintViolation",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Database unique constraint violation (SQL Server error 2601 or 2627) on insert or update."
+              },
+              {
+                "code": "PlantingRow.NameAlreadyExists",
                 "location": "errorCode",
                 "source": "operation",
-                "conditions": "An internally generated planting row code already exists in the zone."
+                "conditions": "The normalized planting row name is already in use in the zone under the enforced name key."
               }
             ],
             "x-applied-profiles": [
-              "common-uow-concurrency"
+              "common-uow-concurrency",
+              "common-uow-unique-constraint"
             ]
           },
           "415": {
@@ -46204,7 +46234,7 @@
             }
           },
           "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `Variety.Code.Required` (location: `validationErrorItem`): Code is required. Conditions: Code is missing, empty, or whitespace.\n- `Variety.Code.TooLong` (location: `validationErrorItem`): Code exceeds the maximum length. Conditions: Trimmed code exceeds 50 characters.\n- `Variety.Description.TooLong` (location: `validationErrorItem`): Description exceeds the maximum length. Conditions: Trimmed description exceeds 500 characters.\n- `Variety.FruitTypeId.Required` (location: `validationErrorItem`): Fruit type identifier is required. Conditions: Creating a variety with an empty parent ID, or filtering with an empty parent ID.\n- `Variety.Name.Required` (location: `validationErrorItem`): Name is required. Conditions: Name is missing, empty, or whitespace.\n- `Variety.Name.TooLong` (location: `validationErrorItem`): Name exceeds the maximum length. Conditions: Trimmed name exceeds 150 characters.",
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `Variety.Description.TooLong` (location: `validationErrorItem`): Description exceeds the maximum length. Conditions: Trimmed description exceeds 500 characters.\n- `Variety.FruitTypeId.Required` (location: `validationErrorItem`): Fruit type identifier is required. Conditions: Creating a variety with an empty parent ID, or filtering with an empty parent ID.\n- `Variety.Name.InvalidUnicode` (location: `validationErrorItem`): Name contains a disallowed Unicode character. Conditions: The bound name contains U+FFFE.\n- `Variety.Name.Required` (location: `validationErrorItem`): Name is required. Conditions: Name is missing, empty, or whitespace.\n- `Variety.Name.TooLong` (location: `validationErrorItem`): Name exceeds the maximum length. Conditions: Trimmed name exceeds 150 characters.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -46244,18 +46274,6 @@
                 "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
               },
               {
-                "code": "Variety.Code.Required",
-                "location": "validationErrorItem",
-                "source": "operation",
-                "conditions": "Code is missing, empty, or whitespace."
-              },
-              {
-                "code": "Variety.Code.TooLong",
-                "location": "validationErrorItem",
-                "source": "operation",
-                "conditions": "Trimmed code exceeds 50 characters."
-              },
-              {
                 "code": "Variety.Description.TooLong",
                 "location": "validationErrorItem",
                 "source": "operation",
@@ -46266,6 +46284,12 @@
                 "location": "validationErrorItem",
                 "source": "operation",
                 "conditions": "Creating a variety with an empty parent ID, or filtering with an empty parent ID."
+              },
+              {
+                "code": "Variety.Name.InvalidUnicode",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The bound name contains U+FFFE."
               },
               {
                 "code": "Variety.Name.Required",
@@ -46347,7 +46371,7 @@
             "x-applied-profiles": [ ]
           },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.UniqueConstraintViolation` (location: `errorCode`): A record with the same unique key already exists. Conditions: Database unique constraint violation (SQL Server error 2601 or 2627) on insert or update.\n- `Variety.CodeAlreadyExists` (location: `errorCode`): The variety code already exists within the selected fruit type. Conditions: The request conflicts with an existing variety.\n- `Variety.NameAlreadyExists` (location: `errorCode`): The variety name already exists within the selected fruit type. Conditions: The request conflicts with an existing variety.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.UniqueConstraintViolation` (location: `errorCode`): A record with the same unique key already exists. Conditions: Database unique constraint violation (SQL Server error 2601 or 2627) on insert or update.\n- `Variety.NameAlreadyExists` (location: `errorCode`): The variety name already exists within the selected fruit type. Conditions: The request conflicts with an existing variety.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -46361,12 +46385,6 @@
                 "location": "errorCode",
                 "source": "profile",
                 "conditions": "Database unique constraint violation (SQL Server error 2601 or 2627) on insert or update."
-              },
-              {
-                "code": "Variety.CodeAlreadyExists",
-                "location": "errorCode",
-                "source": "operation",
-                "conditions": "The request conflicts with an existing variety."
               },
               {
                 "code": "Variety.NameAlreadyExists",
@@ -46568,7 +46586,7 @@
             "description": "OK"
           },
           "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `Variety.Description.TooLong` (location: `validationErrorItem`): Description exceeds the maximum length. Conditions: Trimmed description exceeds 500 characters.\n- `Variety.Id.Required` (location: `validationErrorItem`): Variety identifier is required. Conditions: The route identifier is an empty GUID.\n- `Variety.Name.Required` (location: `validationErrorItem`): Name is required. Conditions: Name is missing, empty, or whitespace.\n- `Variety.Name.TooLong` (location: `validationErrorItem`): Name exceeds the maximum length. Conditions: Trimmed name exceeds 150 characters.\n- `Variety.RowVersion.InvalidFormat` (location: `validationErrorItem`): Row version has an invalid length. Conditions: A non-empty decoded version does not contain exactly eight bytes.\n- `Variety.RowVersion.Required` (location: `validationErrorItem`): Row version is required. Conditions: The original version is missing, null, or empty.",
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `Variety.Description.TooLong` (location: `validationErrorItem`): Description exceeds the maximum length. Conditions: Trimmed description exceeds 500 characters.\n- `Variety.Id.Required` (location: `validationErrorItem`): Variety identifier is required. Conditions: The route identifier is an empty GUID.\n- `Variety.Name.InvalidUnicode` (location: `validationErrorItem`): Name contains a disallowed Unicode character. Conditions: The bound name contains U+FFFE.\n- `Variety.Name.Required` (location: `validationErrorItem`): Name is required. Conditions: Name is missing, empty, or whitespace.\n- `Variety.Name.TooLong` (location: `validationErrorItem`): Name exceeds the maximum length. Conditions: Trimmed name exceeds 150 characters.\n- `Variety.RowVersion.InvalidFormat` (location: `validationErrorItem`): Row version has an invalid length. Conditions: A non-empty decoded version does not contain exactly eight bytes.\n- `Variety.RowVersion.Required` (location: `validationErrorItem`): Row version is required. Conditions: The original version is missing, null, or empty.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -46618,6 +46636,12 @@
                 "location": "validationErrorItem",
                 "source": "operation",
                 "conditions": "The route identifier is an empty GUID."
+              },
+              {
+                "code": "Variety.Name.InvalidUnicode",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The bound name contains U+FFFE."
               },
               {
                 "code": "Variety.Name.Required",
@@ -46794,7 +46818,7 @@
             }
           },
           "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `Variety.Description.TooLong` (location: `validationErrorItem`): Description exceeds the maximum length. Conditions: Trimmed description exceeds 500 characters.\n- `Variety.FruitTypeId.Required` (location: `validationErrorItem`): Fruit type identifier is required. Conditions: Creating a variety with an empty parent ID, or filtering with an empty parent ID.\n- `Variety.Name.Required` (location: `validationErrorItem`): Name is required. Conditions: Name is missing, empty, or whitespace.\n- `Variety.Name.TooLong` (location: `validationErrorItem`): Name exceeds the maximum length. Conditions: Trimmed name exceeds 150 characters.",
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `Variety.Description.TooLong` (location: `validationErrorItem`): Description exceeds the maximum length. Conditions: Trimmed description exceeds 500 characters.\n- `Variety.FruitTypeId.Required` (location: `validationErrorItem`): Fruit type identifier is required. Conditions: Creating a variety with an empty parent ID, or filtering with an empty parent ID.\n- `Variety.Name.InvalidUnicode` (location: `validationErrorItem`): Name contains a disallowed Unicode character. Conditions: The bound name contains U+FFFE.\n- `Variety.Name.Required` (location: `validationErrorItem`): Name is required. Conditions: Name is missing, empty, or whitespace.\n- `Variety.Name.TooLong` (location: `validationErrorItem`): Name exceeds the maximum length. Conditions: Trimmed name exceeds 150 characters.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -46844,6 +46868,12 @@
                 "location": "validationErrorItem",
                 "source": "operation",
                 "conditions": "Creating a variety with an empty parent ID, or filtering with an empty parent ID."
+              },
+              {
+                "code": "Variety.Name.InvalidUnicode",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The bound name contains U+FFFE."
               },
               {
                 "code": "Variety.Name.Required",
@@ -56737,7 +56767,6 @@
           "taskStatus",
           "executionDate",
           "zoneId",
-          "zoneCode",
           "zoneName",
           "cropSeasonId",
           "cropSeasonName",
@@ -56793,12 +56822,6 @@
               "string"
             ],
             "format": "uuid"
-          },
-          "zoneCode": {
-            "type": [
-              "null",
-              "string"
-            ]
           },
           "zoneName": {
             "type": [
@@ -57344,15 +57367,11 @@
       },
       "CreateFruitTypeCommand": {
         "required": [
-          "code",
           "name",
           "description"
         ],
         "type": "object",
         "properties": {
-          "code": {
-            "type": "string"
-          },
           "name": {
             "type": "string"
           },
@@ -57958,15 +57977,11 @@
       },
       "CreatePlantingRowRequest": {
         "required": [
-          "rowCode",
           "rowName",
           "rowLineGeometry"
         ],
         "type": "object",
         "properties": {
-          "rowCode": {
-            "type": "string"
-          },
           "rowName": {
             "type": "string"
           },
@@ -58320,7 +58335,6 @@
       "CreateVarietyCommand": {
         "required": [
           "fruitTypeId",
-          "code",
           "name",
           "description"
         ],
@@ -58329,9 +58343,6 @@
           "fruitTypeId": {
             "type": "string",
             "format": "uuid"
-          },
-          "code": {
-            "type": "string"
           },
           "name": {
             "type": "string"
@@ -58451,12 +58462,6 @@
         ],
         "type": "object",
         "properties": {
-          "zoneCode": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
           "zoneName": {
             "type": "string"
           },
@@ -59108,10 +59113,8 @@
           "cropSeasonId",
           "cropSeasonName",
           "zoneId",
-          "zoneCode",
           "zoneName",
           "rowId",
-          "rowCode",
           "rowName",
           "plantId",
           "plantPositionCode",
@@ -59172,9 +59175,6 @@
             "type": "string",
             "format": "uuid"
           },
-          "zoneCode": {
-            "type": "string"
-          },
           "zoneName": {
             "type": "string"
           },
@@ -59184,12 +59184,6 @@
               "string"
             ],
             "format": "uuid"
-          },
-          "rowCode": {
-            "type": [
-              "null",
-              "string"
-            ]
           },
           "rowName": {
             "type": [
@@ -59569,7 +59563,6 @@
       "FruitTypeDto": {
         "required": [
           "id",
-          "code",
           "name",
           "description",
           "status",
@@ -59580,9 +59573,6 @@
           "id": {
             "type": "string",
             "format": "uuid"
-          },
-          "code": {
-            "type": "string"
           },
           "name": {
             "type": "string"
@@ -59840,7 +59830,6 @@
           "id",
           "campaignItemId",
           "targetOrchardId",
-          "orchardCode",
           "orchardName",
           "requestedQuantity",
           "allocatedQuantity",
@@ -59860,9 +59849,6 @@
           "targetOrchardId": {
             "type": "string",
             "format": "uuid"
-          },
-          "orchardCode": {
-            "type": "string"
           },
           "orchardName": {
             "type": "string"
@@ -59893,7 +59879,6 @@
           "id",
           "campaignId",
           "targetOrchardId",
-          "orchardCode",
           "orchardName",
           "handoverCode",
           "handoverDate",
@@ -59917,9 +59902,6 @@
           "targetOrchardId": {
             "type": "string",
             "format": "uuid"
-          },
-          "orchardCode": {
-            "type": "string"
           },
           "orchardName": {
             "type": "string"
@@ -60772,7 +60754,6 @@
         "required": [
           "id",
           "zoneId",
-          "rowCode",
           "rowName",
           "line",
           "careAttentionCount",
@@ -60787,9 +60768,6 @@
           "zoneId": {
             "type": "string",
             "format": "uuid"
-          },
-          "rowCode": {
-            "type": "string"
           },
           "rowName": {
             "type": "string"
@@ -60811,13 +60789,12 @@
         "required": [
           "id",
           "zoneId",
-          "zoneCode",
+          "zoneName",
           "rowId",
-          "rowCode",
+          "rowName",
           "positionId",
           "positionCode",
           "varietyId",
-          "varietyCode",
           "varietyName",
           "lifecycleStatus",
           "plantingDate",
@@ -60834,14 +60811,14 @@
             "type": "string",
             "format": "uuid"
           },
-          "zoneCode": {
+          "zoneName": {
             "type": "string"
           },
           "rowId": {
             "type": "string",
             "format": "uuid"
           },
-          "rowCode": {
+          "rowName": {
             "type": "string"
           },
           "positionId": {
@@ -60855,9 +60832,6 @@
           "varietyId": {
             "type": "string",
             "format": "uuid"
-          },
-          "varietyCode": {
-            "type": "string"
           },
           "varietyName": {
             "type": "string"
@@ -60882,9 +60856,9 @@
         "required": [
           "id",
           "zoneId",
-          "zoneCode",
+          "zoneName",
           "rowId",
-          "rowCode",
+          "rowName",
           "positionCode",
           "location",
           "currentPlant"
@@ -60899,14 +60873,14 @@
             "type": "string",
             "format": "uuid"
           },
-          "zoneCode": {
+          "zoneName": {
             "type": "string"
           },
           "rowId": {
             "type": "string",
             "format": "uuid"
           },
-          "rowCode": {
+          "rowName": {
             "type": "string"
           },
           "positionCode": {
@@ -60978,8 +60952,7 @@
         "required": [
           "id",
           "zoneId",
-          "zoneCode",
-          "rowCode",
+          "zoneName",
           "rowName",
           "line"
         ],
@@ -60993,10 +60966,7 @@
             "type": "string",
             "format": "uuid"
           },
-          "zoneCode": {
-            "type": "string"
-          },
-          "rowCode": {
+          "zoneName": {
             "type": "string"
           },
           "rowName": {
@@ -61010,7 +60980,6 @@
       "MapSearchZoneDto": {
         "required": [
           "id",
-          "zoneCode",
           "zoneName",
           "polygon"
         ],
@@ -61019,9 +60988,6 @@
           "id": {
             "type": "string",
             "format": "uuid"
-          },
-          "zoneCode": {
-            "type": "string"
           },
           "zoneName": {
             "type": "string"
@@ -61034,7 +61000,6 @@
       "MapZoneDto": {
         "required": [
           "id",
-          "zoneCode",
           "zoneName",
           "polygon",
           "careAttentionCount",
@@ -61045,9 +61010,6 @@
           "id": {
             "type": "string",
             "format": "uuid"
-          },
-          "zoneCode": {
-            "type": "string"
           },
           "zoneName": {
             "type": "string"
@@ -61213,7 +61175,6 @@
       "MemberOrchardDetailDto": {
         "required": [
           "id",
-          "orchardCode",
           "orchardName",
           "address",
           "approximateArea",
@@ -61226,9 +61187,6 @@
           "id": {
             "type": "string",
             "format": "uuid"
-          },
-          "orchardCode": {
-            "type": "string"
           },
           "orchardName": {
             "type": "string"
@@ -61261,7 +61219,6 @@
       "MemberOrchardDto": {
         "required": [
           "id",
-          "orchardCode",
           "orchardName",
           "address",
           "approximateArea",
@@ -61274,9 +61231,6 @@
           "id": {
             "type": "string",
             "format": "uuid"
-          },
-          "orchardCode": {
-            "type": "string"
           },
           "orchardName": {
             "type": "string"
@@ -61939,7 +61893,6 @@
       "OrchardMapDto": {
         "required": [
           "orchardId",
-          "orchardCode",
           "orchardName",
           "status",
           "hasBoundary",
@@ -61954,9 +61907,6 @@
           "orchardId": {
             "type": "string",
             "format": "uuid"
-          },
-          "orchardCode": {
-            "type": "string"
           },
           "orchardName": {
             "type": "string"
@@ -63535,7 +63485,6 @@
           "rowVersion",
           "location",
           "varietyId",
-          "varietyCode",
           "varietyName",
           "plantingDate",
           "lifecycleStatus",
@@ -63565,9 +63514,6 @@
           "varietyId": {
             "type": "string",
             "format": "uuid"
-          },
-          "varietyCode": {
-            "type": "string"
           },
           "varietyName": {
             "type": "string"
@@ -63728,9 +63674,6 @@
             "type": "string",
             "format": "uuid"
           },
-          "rowCode": {
-            "type": "string"
-          },
           "rowName": {
             "type": "string"
           },
@@ -63870,10 +63813,8 @@
           "positionId",
           "positionCode",
           "rowId",
-          "rowCode",
           "rowName",
           "zoneId",
-          "zoneCode",
           "zoneName",
           "location"
         ],
@@ -63891,18 +63832,12 @@
             "type": "string",
             "format": "uuid"
           },
-          "rowCode": {
-            "type": "string"
-          },
           "rowName": {
             "type": "string"
           },
           "zoneId": {
             "type": "string",
             "format": "uuid"
-          },
-          "zoneCode": {
-            "type": "string"
           },
           "zoneName": {
             "type": "string"
@@ -63966,7 +63901,6 @@
         "required": [
           "plantId",
           "varietyId",
-          "varietyCode",
           "varietyName",
           "plantingDate",
           "lifecycleStatus",
@@ -63983,9 +63917,6 @@
           "varietyId": {
             "type": "string",
             "format": "uuid"
-          },
-          "varietyCode": {
-            "type": "string"
           },
           "varietyName": {
             "type": "string"
@@ -64751,12 +64682,6 @@
         ],
         "type": "object",
         "properties": {
-          "orchardCode": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
           "orchardName": {
             "type": "string"
           },
@@ -64785,7 +64710,6 @@
       "RegisterMemberOrchardResponseDto": {
         "required": [
           "id",
-          "orchardCode",
           "orchardName",
           "address",
           "approximateArea",
@@ -64797,9 +64721,6 @@
           "id": {
             "type": "string",
             "format": "uuid"
-          },
-          "orchardCode": {
-            "type": "string"
           },
           "orchardName": {
             "type": "string"
@@ -66662,8 +66583,7 @@
       "SpatialFilterAppliedDto": {
         "required": [
           "zoneId",
-          "varietyId",
-          "fruitType"
+          "varietyId"
         ],
         "type": "object",
         "properties": {
@@ -66680,12 +66600,6 @@
               "string"
             ],
             "format": "uuid"
-          },
-          "fruitType": {
-            "type": [
-              "null",
-              "string"
-            ]
           },
           "fruitTypeId": {
             "type": [
@@ -66714,7 +66628,7 @@
       },
       "SpatialFruitTypeBreakdownDto": {
         "required": [
-          "fruitTypeCode",
+          "fruitTypeId",
           "fruitTypeName",
           "activePlantCount",
           "percentageOfActivePlants",
@@ -66723,8 +66637,9 @@
         ],
         "type": "object",
         "properties": {
-          "fruitTypeCode": {
-            "type": "string"
+          "fruitTypeId": {
+            "type": "string",
+            "format": "uuid"
           },
           "fruitTypeName": {
             "type": "string"
@@ -66751,7 +66666,6 @@
           "zoneId",
           "rowId",
           "varietyId",
-          "fruitType",
           "isEmptyPosition",
           "lifecycleStatuses",
           "objectTypes"
@@ -66778,12 +66692,6 @@
               "string"
             ],
             "format": "uuid"
-          },
-          "fruitType": {
-            "type": [
-              "null",
-              "string"
-            ]
           },
           "isEmptyPosition": {
             "type": [
@@ -66901,8 +66809,7 @@
         "required": [
           "rowId",
           "zoneId",
-          "zoneCode",
-          "rowCode",
+          "zoneName",
           "rowName",
           "totalPositions",
           "occupiedPositions",
@@ -66920,10 +66827,7 @@
             "type": "string",
             "format": "uuid"
           },
-          "zoneCode": {
-            "type": "string"
-          },
-          "rowCode": {
+          "zoneName": {
             "type": "string"
           },
           "rowName": {
@@ -66953,9 +66857,8 @@
       "SpatialVarietyBreakdownDto": {
         "required": [
           "varietyId",
-          "varietyCode",
           "varietyName",
-          "fruitTypeCode",
+          "fruitTypeId",
           "fruitTypeName",
           "activePlantCount",
           "percentageOfActivePlants",
@@ -66967,14 +66870,12 @@
             "type": "string",
             "format": "uuid"
           },
-          "varietyCode": {
-            "type": "string"
-          },
           "varietyName": {
             "type": "string"
           },
-          "fruitTypeCode": {
-            "type": "string"
+          "fruitTypeId": {
+            "type": "string",
+            "format": "uuid"
           },
           "fruitTypeName": {
             "type": "string"
@@ -66995,7 +66896,6 @@
       "SpatialZoneBreakdownDto": {
         "required": [
           "zoneId",
-          "zoneCode",
           "zoneName",
           "rowCount",
           "totalPositions",
@@ -67009,9 +66909,6 @@
           "zoneId": {
             "type": "string",
             "format": "uuid"
-          },
-          "zoneCode": {
-            "type": "string"
           },
           "zoneName": {
             "type": "string"
@@ -67819,8 +67716,7 @@
       "UnpublishedOrchardSummaryDto": {
         "required": [
           "orchardId",
-          "orchardName",
-          "orchardCode"
+          "orchardName"
         ],
         "type": "object",
         "properties": {
@@ -67830,12 +67726,6 @@
           },
           "orchardName": {
             "type": "string"
-          },
-          "orchardCode": {
-            "type": [
-              "null",
-              "string"
-            ]
           }
         }
       },
@@ -68275,9 +68165,6 @@
             "type": "string",
             "format": "uuid"
           },
-          "rowCode": {
-            "type": "string"
-          },
           "rowName": {
             "type": "string"
           },
@@ -68619,7 +68506,6 @@
           "id",
           "fruitTypeId",
           "fruitTypeName",
-          "code",
           "name",
           "description",
           "status",
@@ -68636,9 +68522,6 @@
             "format": "uuid"
           },
           "fruitTypeName": {
-            "type": "string"
-          },
-          "code": {
             "type": "string"
           },
           "name": {
@@ -69547,7 +69430,7 @@
         "required": [
           "plantId",
           "plantCode",
-          "rowCode",
+          "rowName",
           "zoneName"
         ],
         "type": "object",
@@ -69559,7 +69442,7 @@
           "plantCode": {
             "type": "string"
           },
-          "rowCode": {
+          "rowName": {
             "type": [
               "null",
               "string"
@@ -69641,7 +69524,7 @@
           "targetZoneId",
           "zoneName",
           "targetRowId",
-          "rowCode",
+          "rowName",
           "targetPlantId",
           "plantCode"
         ],
@@ -69670,7 +69553,7 @@
             ],
             "format": "uuid"
           },
-          "rowCode": {
+          "rowName": {
             "type": [
               "null",
               "string"
@@ -69701,9 +69584,6 @@
           "orchardId": {
             "type": "string",
             "format": "uuid"
-          },
-          "zoneCode": {
-            "type": "string"
           },
           "zoneName": {
             "type": "string"
@@ -70950,8 +70830,8 @@
         "defaultHttpStatus": 409,
         "defaultLocation": "errorCode",
         "description": "The fruit type name already exists.",
-        "conditions": "The trimmed name is already used by another fruit type, including inactive entries.",
-        "distinctions": "Name comparison follows the existing database collation; application check has no unique name constraint."
+        "conditions": "Another fruit type, including an inactive one, matches the name in the legacy check or holds the enforced normalized name key.",
+        "distinctions": "The legacy display-name check uses database collation; the enforced key uses normalized byte equality."
       },
       "FruitType.NotFound": {
         "code": "FruitType.NotFound",
@@ -71862,6 +71742,15 @@
         "conditions": "Registering an orchard for an owner already linked to an active or inactive orchard.",
         "distinctions": "Rejects assigning a second orchard to an existing owner."
       },
+      "MemberOrchard.NameAlreadyExists": {
+        "code": "MemberOrchard.NameAlreadyExists",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "The member orchard name already exists.",
+        "conditions": "A create or rename conflicts with the normalized name of another member orchard under the enforced name key.",
+        "distinctions": "Name uniqueness is cooperative-wide, regardless of owner or status, and is separate from legacy code uniqueness."
+      },
       "MemberOrchard.AlreadyHasOwner": {
         "code": "MemberOrchard.AlreadyHasOwner",
         "layer": "Domain",
@@ -72545,6 +72434,15 @@
         "description": "Planting row code already exists in zone.",
         "conditions": "A planting row with the same normalized code already exists in the same zone.",
         "distinctions": "Enforces row code uniqueness per zone under GBR-35 and UC-035."
+      },
+      "PlantingRow.NameAlreadyExists": {
+        "code": "PlantingRow.NameAlreadyExists",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "The planting row name already exists within the zone.",
+        "conditions": "A create or rename conflicts with the normalized name of another planting row in the same zone under the enforced name key.",
+        "distinctions": "The same name in a different zone is allowed; this conflict is separate from legacy row code uniqueness."
       },
       "PlantingRow.DistanceCalculationFailed": {
         "code": "PlantingRow.DistanceCalculationFailed",
@@ -73578,8 +73476,8 @@
         "defaultHttpStatus": 409,
         "defaultLocation": "errorCode",
         "description": "The variety name already exists within the selected fruit type.",
-        "conditions": "The trimmed name is used by another variety with the same FruitTypeId, including inactive entries.",
-        "distinctions": "Names under different fruit types are allowed; comparison follows the current database collation."
+        "conditions": "Another variety with the same FruitTypeId, including an inactive one, matches the name in the legacy check or holds the enforced normalized name key.",
+        "distinctions": "Names under different fruit types are allowed. The legacy check uses database collation; the enforced key uses normalized byte equality."
       },
       "Variety.NotFound": {
         "code": "Variety.NotFound",
@@ -73976,6 +73874,15 @@
         "description": "Zone code already exists in the orchard.",
         "conditions": "Attempting to create a zone with a code that already exists in the same member orchard.",
         "distinctions": "Enforces uniqueness of zone code within orchard per UC-034."
+      },
+      "Zone.NameAlreadyExists": {
+        "code": "Zone.NameAlreadyExists",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "The zone name already exists within the orchard.",
+        "conditions": "A create or rename conflicts with the normalized name of another zone in the same orchard under the enforced name key.",
+        "distinctions": "The same name in a different orchard is allowed; this conflict is separate from code uniqueness and geometry checks."
       },
       "Zone.CannotDeleteWithHistory": {
         "code": "Zone.CannotDeleteWithHistory",
@@ -74976,6 +74883,15 @@
         "conditions": "Optional supply item filter is empty.",
         "distinctions": "Omitted filter selects all active commitments."
       },
+      "Common.FruitType.Unsupported": {
+        "code": "Common.FruitType.Unsupported",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "The fruit type code filter is no longer supported. Use fruitTypeId instead.",
+        "conditions": "The obsolete fruit type query key is present on orchard search or spatial summary after ownership is verified.",
+        "distinctions": "Distinct from an invalid or unknown fruitTypeId."
+      },
       "Common.Page.Required": {
         "code": "Common.Page.Required",
         "layer": "Application",
@@ -75659,6 +75575,15 @@
         "description": "Name exceeds the maximum length.",
         "conditions": "Trimmed name exceeds 150 characters.",
         "distinctions": "Uses the existing database storage limit."
+      },
+      "FruitType.Name.InvalidUnicode": {
+        "code": "FruitType.Name.InvalidUnicode",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Name contains a disallowed Unicode character.",
+        "conditions": "The bound name contains U+FFFE.",
+        "distinctions": "Malformed JSON is handled by model binding instead."
       },
       "FruitType.Description.TooLong": {
         "code": "FruitType.Description.TooLong",
@@ -77397,6 +77322,15 @@
         "conditions": "Trimmed orchard name exceeds 150 characters.",
         "distinctions": "Validates the existing orchard name storage limit."
       },
+      "MemberOrchard.OrchardName.InvalidUnicode": {
+        "code": "MemberOrchard.OrchardName.InvalidUnicode",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Orchard name contains a disallowed Unicode character.",
+        "conditions": "The bound orchard name contains U+FFFE.",
+        "distinctions": "Malformed JSON is handled by model binding instead."
+      },
       "MemberOrchard.Address.Required": {
         "code": "MemberOrchard.Address.Required",
         "layer": "Application",
@@ -78035,6 +77969,15 @@
         "description": "Row name must not exceed 100 characters.",
         "conditions": "Row name length exceeds 100 characters.",
         "distinctions": "Field-level validation error for maximum planting row name length."
+      },
+      "PlantingRow.RowName.InvalidUnicode": {
+        "code": "PlantingRow.RowName.InvalidUnicode",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Row name contains a disallowed Unicode character.",
+        "conditions": "The bound row name contains U+FFFE.",
+        "distinctions": "Malformed JSON is handled by model binding instead."
       },
       "PlantingRow.RowLineGeometry.Required": {
         "code": "PlantingRow.RowLineGeometry.Required",
@@ -79233,6 +79176,15 @@
         "conditions": "Trimmed name exceeds 150 characters.",
         "distinctions": "Uses the existing database storage limit."
       },
+      "Variety.Name.InvalidUnicode": {
+        "code": "Variety.Name.InvalidUnicode",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Name contains a disallowed Unicode character.",
+        "conditions": "The bound name contains U+FFFE.",
+        "distinctions": "Malformed JSON is handled by model binding instead."
+      },
       "Variety.Description.TooLong": {
         "code": "Variety.Description.TooLong",
         "layer": "Application",
@@ -79583,6 +79535,15 @@
         "description": "Zone name must not exceed 100 characters.",
         "conditions": "Zone name length exceeds 100 characters.",
         "distinctions": "Field-level validation error for maximum zone name length."
+      },
+      "Zone.ZoneName.InvalidUnicode": {
+        "code": "Zone.ZoneName.InvalidUnicode",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Zone name contains a disallowed Unicode character.",
+        "conditions": "The bound zone name contains U+FFFE.",
+        "distinctions": "Malformed JSON is handled by model binding instead."
       },
       "Zone.ZonePolygon.Required": {
         "code": "Zone.ZonePolygon.Required",

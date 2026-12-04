@@ -49,8 +49,8 @@ public sealed class OrchardMapController : ApiControllerBase
             request.LifecycleStatuses,
             request.ObjectTypes,
             request.IsEmptyPosition,
-            request.FruitType,
-            request.FruitTypeId);
+            request.FruitTypeId,
+            HasObsoleteFruitTypeQuery: Request.Query.ContainsKey("fruitType"));
 
         var result = await Sender.Send(query, cancellationToken);
         return HandleResult(result);

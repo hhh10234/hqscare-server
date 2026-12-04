@@ -19,7 +19,13 @@ internal sealed class PlantingRowConfiguration : IEntityTypeConfiguration<Planti
         builder.Property(x => x.ZoneId)
             .IsRequired();
 
+#if NAME_KEY_DROP
+        NormalizedNameKeyConfiguration.Configure(builder, "UX_PlantingRows_ZoneId_NormalizedNameKey", nameof(PlantingRow.ZoneId));
+#else
         LegacyCatalogCodeConfiguration.Configure(builder, LegacyCatalogCodeConfiguration.RowCode);
+        builder.HasIndex(nameof(PlantingRow.ZoneId), LegacyCatalogCodeConfiguration.RowCode).IsUnique();
+        NormalizedNameKeyConfiguration.Configure(builder);
+#endif
 
         builder.Property(x => x.RowName)
             .HasMaxLength(PlantingRow.MaxRowNameLength)
@@ -31,9 +37,6 @@ internal sealed class PlantingRowConfiguration : IEntityTypeConfiguration<Planti
 
         builder.Property(x => x.RowVersion)
             .IsRowVersion();
-
-        builder.HasIndex(nameof(PlantingRow.ZoneId), LegacyCatalogCodeConfiguration.RowCode)
-            .IsUnique();
 
         builder.HasOne(x => x.Zone)
             .WithMany(x => x.PlantingRows)

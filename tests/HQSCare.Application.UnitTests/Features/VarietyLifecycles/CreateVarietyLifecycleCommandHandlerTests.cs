@@ -41,7 +41,6 @@ public sealed class CreateVarietyLifecycleCommandHandlerTests
             _varietyId,
             Guid.NewGuid(),
             "Fruit",
-            "VAR-01",
             "Mango Variety",
             "Description",
             MasterDataStatus.Active,

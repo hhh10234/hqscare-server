@@ -1,6 +1,8 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
+#if !NAME_KEY_DROP
 using HQSCare.Application.Common.Models;
+#endif
 using HQSCare.Application.Features.Orchards.Common;
 using HQSCare.Application.Features.Orchards.DTOs;
 using HQSCare.Domain.Common;
@@ -15,7 +17,11 @@ namespace HQSCare.Application.Features.Orchards.Commands.CreatePlantingRow;
 internal sealed class CreatePlantingRowCommandHandler(
     IMemberOrchardRepository memberOrchardRepository,
     IZoneRepository zoneRepository,
+#if NAME_KEY_DROP
+    IPlantingRowRepository plantingRowRepository,
+#else
     IPlantingRowLegacyCodes legacyCodes,
+#endif
     IChangeHistoryRepository changeHistoryRepository,
     ICurrentUser currentUser,
     TimeProvider timeProvider)
@@ -23,11 +29,11 @@ internal sealed class CreatePlantingRowCommandHandler(
       IRequestHandler<CreatePlantingRowByNameCommand, Result<PlantingRowNameOptionDto>>
 {
     public Task<Result<PlantingRowDto>> Handle(CreatePlantingRowCommand request, CancellationToken ct) =>
-        CreateAsync(request.OrchardId, request.ZoneId, request.RowCode, request.RowName, request.RowLineGeometry, ct);
+        CreateAsync(request.OrchardId, request.ZoneId, request.RowName, request.RowLineGeometry, ct);
 
     public async Task<Result<PlantingRowNameOptionDto>> Handle(CreatePlantingRowByNameCommand request, CancellationToken ct)
     {
-        var result = await CreateAsync(request.OrchardId, request.ZoneId, $"ROW_{Guid.NewGuid():N}", request.RowName, request.RowLineGeometry, ct);
+        var result = await CreateAsync(request.OrchardId, request.ZoneId, request.RowName, request.RowLineGeometry, ct);
         if (result.IsFailure)
         {
             return Result.Failure<PlantingRowNameOptionDto>(result.Error);
@@ -38,7 +44,7 @@ internal sealed class CreatePlantingRowCommandHandler(
     }
 
     private async Task<Result<PlantingRowDto>> CreateAsync(
-        Guid orchardId, Guid zoneId, string rowCode, string rowName, GeoJsonLineStringDto geometry, CancellationToken ct)
+        Guid orchardId, Guid zoneId, string rowName, GeoJsonLineStringDto geometry, CancellationToken ct)
     {
         var orchard = await memberOrchardRepository.GetByIdAsync(orchardId, ct);
         if (orchard is null || orchard.OwnerId != currentUser.Id)
@@ -52,12 +58,6 @@ internal sealed class CreatePlantingRowCommandHandler(
             return Result.Failure<PlantingRowDto>(ZoneErrors.NotFound(zoneId));
         }
 
-        var normalizedCode = LegacyCatalogCode.Normalize(rowCode);
-        if (await legacyCodes.ExistsByCodeAsync(zone.Id, normalizedCode, ct))
-        {
-            return Result.Failure<PlantingRowDto>(PlantingRowErrors.RowCodeAlreadyExists);
-        }
-
         if (!GeoJsonLineStringParser.TryParse(geometry, out var lineString))
         {
             return Result.Failure<PlantingRowDto>(PlantingRowErrors.InvalidGeometry);
@@ -69,8 +69,31 @@ internal sealed class CreatePlantingRowCommandHandler(
             return Result.Failure<PlantingRowDto>(withinResult.Error);
         }
 
+#if NAME_KEY_DROP
         var plantingRow = PlantingRow.Create(zone.Id, rowName, lineString);
-        await legacyCodes.AddAsync(plantingRow, normalizedCode, ct);
+        await plantingRowRepository.AddAsync(plantingRow, ct);
+
+        var newValues = JsonSerializer.Serialize(new
+        {
+            plantingRow.RowName,
+            RowLineGeometry = geometry
+        });
+
+        var history = ChangeHistory.Create(
+            entityType: "PlantingRow",
+            entityId: plantingRow.Id,
+            action: "Create",
+            changedFields: "RowName,RowLineGeometry",
+            oldValues: null,
+            newValues: newValues,
+            reason: null,
+            changedBy: currentUser.Id,
+            actorType: ActorType.User,
+            changedAt: timeProvider.GetUtcNow());
+#else
+        var normalizedCode = LegacyCatalogCode.Normalize($"ROW_{Guid.NewGuid():N}");
+        var plantingRow = PlantingRow.Create(zone.Id, rowName, lineString);
+        await legacyCodes.AddAsync(plantingRow, normalizedCode, codeWasSupplied: false, ct);
 
         var newValues = JsonSerializer.Serialize(new
         {
@@ -90,13 +113,13 @@ internal sealed class CreatePlantingRowCommandHandler(
             changedBy: currentUser.Id,
             actorType: ActorType.User,
             changedAt: timeProvider.GetUtcNow());
+#endif
 
         await changeHistoryRepository.AddAsync(history, ct);
 
         return Result.Success(new PlantingRowDto(
             plantingRow.Id,
             plantingRow.ZoneId,
-            normalizedCode,
             plantingRow.RowName,
             geometry,
             () => RowVersionHelper.ToBase64(plantingRow.RowVersion)));

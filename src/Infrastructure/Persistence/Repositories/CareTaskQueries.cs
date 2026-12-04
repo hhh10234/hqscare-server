@@ -2,7 +2,6 @@ using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.CareTasks;
 using HQSCare.Application.Features.CareTasks.DTOs;
 using HQSCare.Domain.Enums;
-using HQSCare.Infrastructure.Persistence.Configurations;
 using Microsoft.EntityFrameworkCore;
 
 namespace HQSCare.Infrastructure.Persistence.Repositories;
@@ -352,16 +351,11 @@ internal sealed class CareTaskQueries(ApplicationDbContext context) : ICareTaskQ
                 t.TargetZone != null ? t.TargetZone.Id
                     : t.TargetRow != null ? t.TargetRow.ZoneId
                     : t.TargetPlant!.PlantPosition!.PlantingRow!.ZoneId,
-                t.TargetZone != null ? EF.Property<string>(t.TargetZone, LegacyCatalogCodeConfiguration.ZoneCode)
-                    : t.TargetRow != null ? EF.Property<string>(t.TargetRow.Zone!, LegacyCatalogCodeConfiguration.ZoneCode)
-                    : EF.Property<string>(t.TargetPlant!.PlantPosition!.PlantingRow!.Zone!, LegacyCatalogCodeConfiguration.ZoneCode),
                 t.TargetZone != null ? t.TargetZone.ZoneName
                     : t.TargetRow != null ? t.TargetRow.Zone!.ZoneName
                     : t.TargetPlant!.PlantPosition!.PlantingRow!.Zone!.ZoneName,
                 t.TargetRow != null ? t.TargetRow.Id
                     : t.TargetPlant != null ? t.TargetPlant.PlantPosition!.PlantingRowId : (Guid?)null,
-                t.TargetRow != null ? EF.Property<string>(t.TargetRow, LegacyCatalogCodeConfiguration.RowCode)
-                    : t.TargetPlant != null ? EF.Property<string>(t.TargetPlant.PlantPosition!.PlantingRow!, LegacyCatalogCodeConfiguration.RowCode) : null,
                 t.TargetRow != null ? t.TargetRow.RowName
                     : t.TargetPlant != null ? t.TargetPlant.PlantPosition!.PlantingRow!.RowName : null,
                 t.TargetPlantId,

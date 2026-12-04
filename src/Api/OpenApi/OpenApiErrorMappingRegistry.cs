@@ -588,6 +588,7 @@ public sealed partial class OpenApiErrorMappingRegistry
                     VarietyValidationCodes.FruitTypeIdRequired,
                     VarietyValidationCodes.NameRequired,
                     VarietyValidationCodes.NameTooLong,
+                    VarietyValidationCodes.NameInvalidUnicode,
                     VarietyValidationCodes.DescriptionTooLong);
                 mapping.AddOperationError(
                     StatusCodes.Status404NotFound, FruitTypeErrors.NotFoundCode,
@@ -628,17 +629,13 @@ public sealed partial class OpenApiErrorMappingRegistry
                 mapping.AddOperationErrors(
                     StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
                     VarietyValidationCodes.FruitTypeIdRequired,
-                    VarietyValidationCodes.CodeRequired,
-                    VarietyValidationCodes.CodeTooLong,
                     VarietyValidationCodes.NameRequired,
                     VarietyValidationCodes.NameTooLong,
+                    VarietyValidationCodes.NameInvalidUnicode,
                     VarietyValidationCodes.DescriptionTooLong);
                 mapping.AddOperationError(
                     StatusCodes.Status404NotFound, FruitTypeErrors.NotFoundCode,
                     ErrorPayloadLocation.ErrorCode, "The selected fruit type does not exist.");
-                mapping.AddOperationError(
-                    StatusCodes.Status409Conflict, VarietyErrors.CodeAlreadyExistsCode,
-                    ErrorPayloadLocation.ErrorCode, "The request conflicts with an existing variety.");
                 mapping.AddOperationError(
                     StatusCodes.Status409Conflict, VarietyErrors.NameAlreadyExistsCode,
                     ErrorPayloadLocation.ErrorCode, "The request conflicts with an existing variety.");
@@ -660,6 +657,7 @@ public sealed partial class OpenApiErrorMappingRegistry
                     VarietyValidationCodes.IdRequired,
                     VarietyValidationCodes.NameRequired,
                     VarietyValidationCodes.NameTooLong,
+                    VarietyValidationCodes.NameInvalidUnicode,
                     VarietyValidationCodes.DescriptionTooLong,
                     VarietyValidationCodes.RowVersionRequired,
                     VarietyValidationCodes.RowVersionInvalidFormat);
@@ -749,6 +747,7 @@ public sealed partial class OpenApiErrorMappingRegistry
                     StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
                     FruitTypeValidationCodes.NameRequired,
                     FruitTypeValidationCodes.NameTooLong,
+                    FruitTypeValidationCodes.NameInvalidUnicode,
                     FruitTypeValidationCodes.DescriptionTooLong);
                 mapping.AddOperationError(
                     StatusCodes.Status409Conflict, FruitTypeErrors.NameAlreadyExistsCode,
@@ -785,14 +784,10 @@ public sealed partial class OpenApiErrorMappingRegistry
                 mapping.ApplyProfile("common-content-negotiation");
                 mapping.AddOperationErrors(
                     StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
-                    FruitTypeValidationCodes.CodeRequired,
-                    FruitTypeValidationCodes.CodeTooLong,
                     FruitTypeValidationCodes.NameRequired,
                     FruitTypeValidationCodes.NameTooLong,
+                    FruitTypeValidationCodes.NameInvalidUnicode,
                     FruitTypeValidationCodes.DescriptionTooLong);
-                mapping.AddOperationError(
-                    StatusCodes.Status409Conflict, FruitTypeErrors.CodeAlreadyExistsCode,
-                    ErrorPayloadLocation.ErrorCode, "The request conflicts with an existing fruit type.");
                 mapping.AddOperationError(
                     StatusCodes.Status409Conflict, FruitTypeErrors.NameAlreadyExistsCode,
                     ErrorPayloadLocation.ErrorCode, "The request conflicts with an existing fruit type.");
@@ -814,6 +809,7 @@ public sealed partial class OpenApiErrorMappingRegistry
                     FruitTypeValidationCodes.IdRequired,
                     FruitTypeValidationCodes.NameRequired,
                     FruitTypeValidationCodes.NameTooLong,
+                    FruitTypeValidationCodes.NameInvalidUnicode,
                     FruitTypeValidationCodes.DescriptionTooLong,
                     FruitTypeValidationCodes.RowVersionRequired,
                     FruitTypeValidationCodes.RowVersionInvalidFormat);
@@ -1713,6 +1709,7 @@ public sealed partial class OpenApiErrorMappingRegistry
                     MemberOrchardValidationCodes.RowVersionInvalidFormat,
                     MemberOrchardValidationCodes.OrchardNameRequired,
                     MemberOrchardValidationCodes.OrchardNameTooLong,
+                    MemberOrchardValidationCodes.OrchardNameInvalidUnicode,
                     MemberOrchardValidationCodes.AddressRequired,
                     MemberOrchardValidationCodes.AddressTooLong,
                     MemberOrchardValidationCodes.ApproximateAreaOutOfRange,
@@ -1722,6 +1719,8 @@ public sealed partial class OpenApiErrorMappingRegistry
                     OrchardErrors.BoundaryModificationForbidden.Code,
                     ErrorPayloadLocation.ErrorCode,
                     "The administrative update includes a boundaryPolygon property.");
+                mapping.AddOperationError(StatusCodes.Status409Conflict, MemberOrchardErrors.NameAlreadyExists.Code,
+                    ErrorPayloadLocation.ErrorCode, "The normalized orchard name is already in use under the enforced name key.");
                 mapping.AddOperationError(
                     StatusCodes.Status404NotFound,
                     MemberOrchardErrors.NotFoundCode,
@@ -1786,10 +1785,9 @@ public sealed partial class OpenApiErrorMappingRegistry
                     StatusCodes.Status400BadRequest,
                     ErrorPayloadLocation.ValidationErrorItem,
                     MemberOrchardValidationCodes.TargetOwnerIdRequired,
-                    MemberOrchardValidationCodes.OrchardCodeRequired,
-                    MemberOrchardValidationCodes.OrchardCodeTooLong,
                     MemberOrchardValidationCodes.OrchardNameRequired,
                     MemberOrchardValidationCodes.OrchardNameTooLong,
+                    MemberOrchardValidationCodes.OrchardNameInvalidUnicode,
                     MemberOrchardValidationCodes.AddressRequired,
                     MemberOrchardValidationCodes.AddressTooLong,
                     MemberOrchardValidationCodes.ApproximateAreaOutOfRange,
@@ -1800,11 +1798,8 @@ public sealed partial class OpenApiErrorMappingRegistry
                     ErrorPayloadLocation.ErrorCode, "The selected orchard owner is inactive.");
                 mapping.AddOperationError(StatusCodes.Status409Conflict, MemberOrchardErrors.OwnerAlreadyAssigned.Code,
                     ErrorPayloadLocation.ErrorCode, "The selected owner already has an orchard.");
-                mapping.AddOperationError(
-                    StatusCodes.Status409Conflict,
-                    MemberOrchardErrors.CodeAlreadyExistsCode,
-                    ErrorPayloadLocation.ErrorCode,
-                    "The normalized orchard code is already in use.");
+                mapping.AddOperationError(StatusCodes.Status409Conflict, MemberOrchardErrors.NameAlreadyExists.Code,
+                    ErrorPayloadLocation.ErrorCode, "The normalized orchard name is already in use under the enforced name key.");
             });
 
         // 1. Users_CreateOrchardOwner
@@ -2570,7 +2565,7 @@ public sealed partial class OpenApiErrorMappingRegistry
                 mapping.AddOperationErrors(
                     StatusCodes.Status400BadRequest,
                     ErrorPayloadLocation.ValidationErrorItem,
-                    OrchardValidationCodes.FruitTypeTooLong);
+                    CommonValidationCodes.FruitTypeUnsupported);
                 mapping.AddOperationError(
                     StatusCodes.Status404NotFound,
                     MemberOrchardErrors.NotFoundCode,
@@ -2634,10 +2629,9 @@ public sealed partial class OpenApiErrorMappingRegistry
                 mapping.AddOperationErrors(
                     StatusCodes.Status400BadRequest,
                     ErrorPayloadLocation.ValidationErrorItem,
-                    ZoneValidationCodes.ZoneCodeRequired,
-                    ZoneValidationCodes.ZoneCodeTooLong,
                     ZoneValidationCodes.ZoneNameRequired,
                     ZoneValidationCodes.ZoneNameTooLong,
+                    ZoneValidationCodes.ZoneNameInvalidUnicode,
                     ZoneValidationCodes.ZonePolygonRequired,
                     ZoneValidationCodes.ZonePolygonInvalidFormat,
                     ZoneValidationCodes.OrchardIdRequired);
@@ -2671,6 +2665,8 @@ public sealed partial class OpenApiErrorMappingRegistry
                     ZoneErrors.OverlapsWithExistingZone.Code,
                     ErrorPayloadLocation.ErrorCode,
                     "The zone polygon overlaps with an existing zone in the member orchard.");
+                mapping.AddOperationError(StatusCodes.Status409Conflict, ZoneErrors.NameAlreadyExists.Code,
+                    ErrorPayloadLocation.ErrorCode, "The normalized zone name is already in use in the orchard under the enforced name key.");
                 mapping.AddOperationError(
                     StatusCodes.Status409Conflict,
                     CommonErrors.ConcurrencyConflict.Code,
@@ -2695,6 +2691,7 @@ public sealed partial class OpenApiErrorMappingRegistry
                     ErrorPayloadLocation.ValidationErrorItem,
                     ZoneValidationCodes.ZoneNameRequired,
                     ZoneValidationCodes.ZoneNameTooLong,
+                    ZoneValidationCodes.ZoneNameInvalidUnicode,
                     ZoneValidationCodes.ZonePolygonRequired,
                     ZoneValidationCodes.ZonePolygonInvalidFormat,
                     ZoneValidationCodes.RowVersionRequired,
@@ -2731,6 +2728,8 @@ public sealed partial class OpenApiErrorMappingRegistry
                     ZoneErrors.OverlapsWithExistingZone.Code,
                     ErrorPayloadLocation.ErrorCode,
                     "The zone polygon overlaps with an existing zone in the member orchard.");
+                mapping.AddOperationError(StatusCodes.Status409Conflict, ZoneErrors.NameAlreadyExists.Code,
+                    ErrorPayloadLocation.ErrorCode, "The normalized zone name is already in use in the orchard under the enforced name key.");
                 mapping.AddOperationError(
                     StatusCodes.Status409Conflict,
                     CommonErrors.ConcurrencyConflict.Code,
@@ -3660,6 +3659,7 @@ public sealed partial class OpenApiErrorMappingRegistry
                 mapping.AddOperationErrors(StatusCodes.Status400BadRequest, ErrorPayloadLocation.ValidationErrorItem,
                     PlantingRowValidationCodes.OrchardIdRequired, PlantingRowValidationCodes.ZoneIdRequired,
                     PlantingRowValidationCodes.RowNameRequired, PlantingRowValidationCodes.RowNameTooLong,
+                    PlantingRowValidationCodes.RowNameInvalidUnicode,
                     PlantingRowValidationCodes.RowLineGeometryRequired, PlantingRowValidationCodes.RowLineGeometryInvalidFormat);
                 mapping.AddOperationError(StatusCodes.Status400BadRequest, PlantingRowErrors.InvalidGeometry.Code,
                     ErrorPayloadLocation.ErrorCode, "The planting row geometry is invalid or empty.");
@@ -3669,8 +3669,9 @@ public sealed partial class OpenApiErrorMappingRegistry
                     ErrorPayloadLocation.ErrorCode, "The member orchard was not found or does not belong to the authenticated owner.");
                 mapping.AddOperationError(StatusCodes.Status404NotFound, ZoneErrors.NotFoundCode,
                     ErrorPayloadLocation.ErrorCode, "The zone was not found or does not belong to the orchard.");
-                mapping.AddOperationError(StatusCodes.Status409Conflict, PlantingRowErrors.RowCodeAlreadyExists.Code,
-                    ErrorPayloadLocation.ErrorCode, "An internally generated planting row code already exists in the zone.");
+                mapping.ApplyProfile("common-uow-unique-constraint");
+                mapping.AddOperationError(StatusCodes.Status409Conflict, PlantingRowErrors.NameAlreadyExists.Code,
+                    ErrorPayloadLocation.ErrorCode, "The normalized planting row name is already in use in the zone under the enforced name key.");
                 mapping.AddOperationError(StatusCodes.Status409Conflict, CommonErrors.ConcurrencyConflict.Code,
                     ErrorPayloadLocation.ErrorCode, "A concurrency conflict occurred.");
             });
@@ -3724,10 +3725,9 @@ public sealed partial class OpenApiErrorMappingRegistry
                     ErrorPayloadLocation.ValidationErrorItem,
                     PlantingRowValidationCodes.OrchardIdRequired,
                     PlantingRowValidationCodes.ZoneIdRequired,
-                    PlantingRowValidationCodes.RowCodeRequired,
-                    PlantingRowValidationCodes.RowCodeTooLong,
                     PlantingRowValidationCodes.RowNameRequired,
                     PlantingRowValidationCodes.RowNameTooLong,
+                    PlantingRowValidationCodes.RowNameInvalidUnicode,
                     PlantingRowValidationCodes.RowLineGeometryRequired,
                     PlantingRowValidationCodes.RowLineGeometryInvalidFormat);
                 mapping.AddOperationError(
@@ -3750,11 +3750,9 @@ public sealed partial class OpenApiErrorMappingRegistry
                     ZoneErrors.NotFoundCode,
                     ErrorPayloadLocation.ErrorCode,
                     "The zone was not found or does not belong to the orchard.");
-                mapping.AddOperationError(
-                    StatusCodes.Status409Conflict,
-                    PlantingRowErrors.RowCodeAlreadyExists.Code,
-                    ErrorPayloadLocation.ErrorCode,
-                    "A planting row with this row code already exists in the zone.");
+                mapping.ApplyProfile("common-uow-unique-constraint");
+                mapping.AddOperationError(StatusCodes.Status409Conflict, PlantingRowErrors.NameAlreadyExists.Code,
+                    ErrorPayloadLocation.ErrorCode, "The normalized planting row name is already in use in the zone under the enforced name key.");
                 mapping.AddOperationError(
                     StatusCodes.Status409Conflict,
                     CommonErrors.ConcurrencyConflict.Code,
@@ -3782,6 +3780,7 @@ public sealed partial class OpenApiErrorMappingRegistry
                     PlantingRowValidationCodes.RowIdRequired,
                     PlantingRowValidationCodes.RowNameRequired,
                     PlantingRowValidationCodes.RowNameTooLong,
+                    PlantingRowValidationCodes.RowNameInvalidUnicode,
                     PlantingRowValidationCodes.RowLineGeometryRequired,
                     PlantingRowValidationCodes.RowLineGeometryInvalidFormat,
                     PlantingRowValidationCodes.RowVersionRequired,
@@ -3821,6 +3820,8 @@ public sealed partial class OpenApiErrorMappingRegistry
                     PlantingRowErrors.DistanceCalculationFailed.Code,
                     ErrorPayloadLocation.ErrorCode,
                     "Geodetic distance calculation failed due to resource or time limit exhaustion.");
+                mapping.AddOperationError(StatusCodes.Status409Conflict, PlantingRowErrors.NameAlreadyExists.Code,
+                    ErrorPayloadLocation.ErrorCode, "The normalized planting row name is already in use in the zone under the enforced name key.");
             });
 
         // 26. PlantingRows_DeleteRow
@@ -4152,7 +4153,7 @@ public sealed partial class OpenApiErrorMappingRegistry
                     CommonValidationCodes.SearchTermTooLong,
                     OrchardMapValidationCodes.LifecycleStatusesInvalidValue,
                     OrchardMapValidationCodes.ObjectTypesInvalidValue,
-                    OrchardMapValidationCodes.FruitTypeTooLong);
+                    CommonValidationCodes.FruitTypeUnsupported);
                 mapping.AddOperationError(
                     StatusCodes.Status404NotFound,
                     MemberOrchardErrors.NotFoundForOwner.Code,

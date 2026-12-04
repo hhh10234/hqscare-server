@@ -8,6 +8,7 @@ using HQSCare.Application.Common.Models;
 using HQSCare.Application.Features.MemberOrchards.DTOs;
 using HQSCare.Domain.Entities;
 using HQSCare.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
 
@@ -65,8 +66,8 @@ public class MemberOrchardListIntegrationTests
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             await db.MemberOrchards.AddRangeAsync(first, second);
-            db.Entry(first).Property<string>("OrchardCode").CurrentValue = firstLegacyCode;
-            db.Entry(second).Property<string>("OrchardCode").CurrentValue = secondLegacyCode;
+            db.Entry(first).SetLegacyCatalogCode("OrchardCode", firstLegacyCode);
+            db.Entry(second).SetLegacyCatalogCode("OrchardCode", secondLegacyCode);
             await db.SaveChangesAsync();
         }
 
@@ -89,10 +90,11 @@ public class MemberOrchardListIntegrationTests
 
         var active = await GetPageAsync($"SearchTerm={marker}&Status=Active");
         var inactive = await GetPageAsync($"SearchTerm={marker}&Status=Inactive");
-        var byCode = await GetPageAsync($"SearchTerm={firstLegacyCode}");
+        var codeOnly = await GetPageAsync($"SearchTerm={firstLegacyCode}");
         Assert.That(active.Items.Single().Id, Is.EqualTo(first.Id));
         Assert.That(inactive.Items.Single().Id, Is.EqualTo(second.Id));
-        Assert.That(byCode.Items.Single().Id, Is.EqualTo(first.Id));
+        Assert.That(codeOnly.Items, Is.Empty);
+        Assert.That(codeOnly.Metadata.TotalCount, Is.Zero);
         var beyond = await GetPageAsync($"SearchTerm={marker}&PageNumber=2");
         Assert.That(beyond.Items, Is.Empty);
         Assert.That(beyond.Metadata.TotalCount, Is.EqualTo(2));
@@ -104,16 +106,33 @@ public class MemberOrchardListIntegrationTests
         await AuthenticateAsync();
         var marker = Guid.NewGuid().ToString("N");
         var firstLegacyCode = $"A_{marker}".Trim().ToUpperInvariant();
+#if NAME_KEY_DROP || NAME_KEY_ENFORCE
+        var first = MemberOrchard.Create($"Anchor {marker}", "Address");
+#else
         var first = MemberOrchard.Create(marker, "Address");
+#endif
         var secondLegacyCode = $"B_{marker}".Trim().ToUpperInvariant();
-        var second = MemberOrchard.Create(marker, "Address");
+        List<Guid> expectedOrder;
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+#if NAME_KEY_DROP || NAME_KEY_ENFORCE
+            var ct = TestContext.CurrentContext.CancellationToken;
+            db.MemberOrchards.Add(first);
+            db.Entry(first).SetLegacyCatalogCode("OrchardCode", firstLegacyCode);
+            await db.SaveChangesAsync(ct);
+            var tiedName = await LegacyCatalogSeedExtensions.FindDisplayNameTieAsync(db, first, ct);
+            var second = MemberOrchard.Create(tiedName, "Address");
+            db.MemberOrchards.Add(second);
+#else
+            var second = MemberOrchard.Create(marker, "Address");
             await db.MemberOrchards.AddRangeAsync(first, second);
-            db.Entry(first).Property<string>("OrchardCode").CurrentValue = firstLegacyCode;
-            db.Entry(second).Property<string>("OrchardCode").CurrentValue = secondLegacyCode;
+            db.Entry(first).SetLegacyCatalogCode("OrchardCode", firstLegacyCode);
+#endif
+            db.Entry(second).SetLegacyCatalogCode("OrchardCode", secondLegacyCode);
             await db.SaveChangesAsync();
+            expectedOrder = await db.MemberOrchards.Where(orchard => orchard.Id == first.Id || orchard.Id == second.Id)
+                .OrderBy(orchard => orchard.Id).Select(orchard => orchard.Id).ToListAsync();
         }
 
         var complete = await GetPageAsync($"SearchTerm={marker}");
@@ -121,6 +140,7 @@ public class MemberOrchardListIntegrationTests
         var next = await GetPageAsync($"SearchTerm={marker}&PageSize=1&PageNumber=2");
         var repeated = await GetPageAsync($"SearchTerm={marker}&PageSize=1");
         Assert.That(complete.Items, Has.Count.EqualTo(2));
+        Assert.That(complete.Items.Select(orchard => orchard.Id), Is.EqualTo(expectedOrder));
         Assert.That(page.Items.Single().Id, Is.EqualTo(complete.Items[0].Id));
         Assert.That(next.Items.Single().Id, Is.EqualTo(complete.Items[1].Id));
         Assert.That(repeated.Items.Single().Id, Is.EqualTo(page.Items.Single().Id));

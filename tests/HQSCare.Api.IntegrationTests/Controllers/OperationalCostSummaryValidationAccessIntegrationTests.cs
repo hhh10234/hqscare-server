@@ -35,7 +35,7 @@ public class OperationalCostSummaryValidationAccessIntegrationTests
 
     private static readonly string[] ExpectedRowProperties =
     [
-        "targetId", "taskType", "taskStatus", "executionDate", "zoneId", "zoneCode", "zoneName", "cropSeasonId", "cropSeasonName",
+        "targetId", "taskType", "taskStatus", "executionDate", "zoneId", "zoneName", "cropSeasonId", "cropSeasonName",
         "cropSeasonStatus", "startDate", "endDate", "consumableCost", "laborCost", "directExpenses", "estimatedOperationalCost",
         "taskCount", "unrecordedLaborTaskCount", "hasUnknownConsumableCost", "hasUnrecordedLaborCost", "hasInconsistentAttribution"
     ];

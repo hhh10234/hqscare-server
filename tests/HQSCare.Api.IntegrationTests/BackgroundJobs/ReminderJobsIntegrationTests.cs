@@ -2102,7 +2102,6 @@ public sealed class ReminderJobsIntegrationTests
             ?? await db.MemberOrchards.FirstOrDefaultAsync(o => o.OwnerId == ownerId);
         if (orchard is null)
         {
-            var orchardLegacyCode = $"RMJ_{suffix}".Trim().ToUpperInvariant();
             orchard = MemberOrchard.Create(
                 $"Orchard {suffix}",
                 "Tien Giang",
@@ -2110,21 +2109,20 @@ public sealed class ReminderJobsIntegrationTests
                 contactInformation: "0901234567",
                 ownerId: ownerId);
             db.MemberOrchards.Add(orchard);
-            db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
+#if !NAME_KEY_DROP
+            db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = $"RMJ_{suffix}".Trim().ToUpperInvariant();
+#endif
         }
 
         var fruitType = FruitType.Create($"Fruit {suffix}");
-        db.FruitTypes.Add(fruitType);
-        db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT_{suffix}"[..10]);
-
         var variety = Variety.Create(fruitType.Id, "Cat Hoa Loc");
-        db.Varieties.Add(variety);
-        db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR_{suffix}"[..10]);
-
-        var zoneLegacyCode = ($"ZN_{suffix}"[..10]).Trim().ToUpperInvariant();
         var zone = Zone.Create(orchard.Id, $"Zone {suffix}", CreateTestPolygon());
-        db.Zones.Add(zone);
-        db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
+        await db.AddRangeAsync(fruitType, variety, zone);
+#if !NAME_KEY_DROP
+        db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT_{suffix}"[..10]);
+        db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR_{suffix}"[..10]);
+        db.Entry(zone).Property<string>("ZoneCode").CurrentValue = ($"ZN_{suffix}"[..10]).Trim().ToUpperInvariant();
+#endif
 
         var lifecycle = VarietyLifecycle.Create(orchard.Id, variety.Id, startDate, version: 1).Value;
         var lStage = lifecycle.AddLifecycleStage(10, "Production").Value;

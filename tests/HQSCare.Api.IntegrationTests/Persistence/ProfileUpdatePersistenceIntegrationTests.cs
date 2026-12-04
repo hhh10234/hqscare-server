@@ -284,7 +284,7 @@ public class ProfileUpdatePersistenceIntegrationTests
                 ownerId: userId);
 
             db.MemberOrchards.Add(orchard);
-            db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
+            db.Entry(orchard).SetLegacyCatalogCode("OrchardCode", orchardLegacyCode);
             var saveResult = await uow.SaveChangesAsync(CancellationToken.None);
             Assert.That(saveResult.IsSuccess, Is.True);
             orchardId = orchard.Id;

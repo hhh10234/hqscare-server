@@ -4,7 +4,6 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using HQSCare.Api.IntegrationTests.Common;
-using HQSCare.Application.Common.Models;
 using HQSCare.Application.Common.Time;
 using HQSCare.Application.Features.CropSeasons.DTOs;
 using HQSCare.Domain.Constants;
@@ -14,11 +13,12 @@ using HQSCare.Infrastructure.Persistence;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Hosting;
+#if !NAME_KEY_DROP
+using HQSCare.Infrastructure.Services;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+#endif
 using NUnit.Framework;
 
 namespace HQSCare.Api.IntegrationTests.Controllers;
@@ -1346,12 +1346,9 @@ public sealed class CropSeasonCarePlanIntegrationTests
     [NonParallelizable]
     public async Task TC_UC049_021_IT_FailClosedMigration_AbortsWithSqlError51000WhenLegacyAdjustmentsExist()
     {
-        await using var migrationFactory = new MigrationTestWebApplicationFactory();
-        using var scope = migrationFactory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var connStr = db.Database.GetConnectionString()!;
-        CustomWebApplicationFactory.AssertSafeIntegrationTestDatabase(connStr);
-        var migrator = db.GetService<IMigrator>();
+        var ct = TestContext.CurrentContext.CancellationToken;
+        await using var db = new ApplicationDbContext(HistoricalMigrationDatabase.CreateOptions());
+        await using var lease = await HistoricalMigrationDatabase.ResetAndMigrateAsync(db, "20261116154227_AddDeliveryInformation");
         var today = TimeProvider.System.GetVietnamToday();
         var startDate = today.AddDays(-5);
         var endDate = today.AddDays(30);
@@ -1359,9 +1356,6 @@ public sealed class CropSeasonCarePlanIntegrationTests
 
         try
         {
-            await HQSCare.Api.IntegrationTests.Persistence.Phase7SupplyChainPersistenceIntegrationTests
-                .ResetAndMigrateToAsync(db, "20261116154227_AddDeliveryInformation");
-
             var fruitType = FruitType.Create("Migration Test Fruit");
             var variety = Variety.Create(fruitType.Id, "Migration Test Variety");
             var orchardLegacyCode = $"MO_{suffix}".Trim().ToUpperInvariant();
@@ -1384,11 +1378,12 @@ public sealed class CropSeasonCarePlanIntegrationTests
             var recurringAction = seasonalStage1.AddCareAction("Watering", CareActionRecurrence.Recurring, 7, null, "Routine irrigation").Value;
             var oneTimeAction = seasonalStage1.AddCareAction("Fertilizing", CareActionRecurrence.OneTime, null, "Stage start", "Basal fertilizer").Value;
 
-            await db.AddRangeAsync(fruitType, variety, orchard, zone, lifecycle);
-            db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
-            db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
-            db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"MV_{suffix}");
-            db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"MF_{suffix}");
+            await HistoricalMigrationDatabase.InsertFruitAsync(db, fruitType, $"MF_{suffix}".ToUpperInvariant(), ct);
+            await HistoricalMigrationDatabase.InsertVarietyAsync(db, variety, $"MV_{suffix}".ToUpperInvariant(), ct);
+            await HistoricalMigrationDatabase.InsertOrchardAsync(db, orchard, orchardLegacyCode, ct);
+            await HistoricalMigrationDatabase.InsertZoneAsync(db, zone, zoneLegacyCode, ct);
+            db.Attach(zone);
+            await db.VarietyLifecycles.AddAsync(lifecycle, ct);
             await db.SaveChangesAsync();
 
             var season = CropSeason.Create(
@@ -1432,7 +1427,7 @@ public sealed class CropSeasonCarePlanIntegrationTests
             SqlException? caught = null;
             try
             {
-                await migrator.MigrateAsync("20261118041500_AddCarePlanAdjustmentReceipts");
+                await lease.MigrateAsync(ct, "20261118041500_AddCarePlanAdjustmentReceipts");
             }
             catch (SqlException ex)
             {
@@ -1449,10 +1444,17 @@ public sealed class CropSeasonCarePlanIntegrationTests
         finally
         {
             db.ChangeTracker.Clear();
-            await HQSCare.Api.IntegrationTests.Persistence.Phase7SupplyChainPersistenceIntegrationTests
-                .ResetAndMigrateToAsync(db);
-            var initialiser = scope.ServiceProvider.GetRequiredService<ApplicationDbContextInitialiser>();
-            await initialiser.SeedAsync();
+            await lease.ResetAndMigrateAsync();
+#if !NAME_KEY_DROP
+            // The default suite still uses its common database for this migration test.
+            var initialiser = new ApplicationDbContextInitialiser(db, new PasswordHasher(), Options.Create(new SeedAdminOptions
+            {
+                Username = CustomWebApplicationFactory.DefaultTestAdminUsername,
+                Email = CustomWebApplicationFactory.DefaultTestAdminEmail,
+                Password = CustomWebApplicationFactory.DefaultTestAdminPassword,
+            }), NullLogger<ApplicationDbContextInitialiser>.Instance);
+            await initialiser.SeedAsync(ct);
+#endif
         }
     }
 
@@ -1743,15 +1745,4 @@ public sealed class CropSeasonCarePlanIntegrationTests
         }
     }
 
-    private sealed class MigrationTestWebApplicationFactory : CustomWebApplicationFactory
-    {
-        protected override void ConfigureWebHost(Microsoft.AspNetCore.Hosting.IWebHostBuilder builder)
-        {
-            base.ConfigureWebHost(builder);
-            builder.ConfigureServices(services =>
-            {
-                services.RemoveAll<IHostedService>();
-            });
-        }
-    }
 }

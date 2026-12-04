@@ -8,6 +8,5 @@ namespace HQSCare.Application.Features.Orchards.Commands.CreatePlantingRow;
 public sealed record CreatePlantingRowCommand(
     Guid OrchardId,
     Guid ZoneId,
-    string RowCode,
     string RowName,
     GeoJsonLineStringDto RowLineGeometry) : ICommand<Result<PlantingRowDto>>, ISpatialCommand;

@@ -32,7 +32,7 @@ internal static class OperationalExpenseTestData
         var zoneLegacyCode = ($"Z_{Guid.NewGuid():N}"[..10]).Trim().ToUpperInvariant();
         var zone = Zone.Create(orchardId, zoneName, polygon);
         await db.Zones.AddAsync(zone);
-        db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
+        db.Entry(zone).SetLegacyCatalogCode("ZoneCode", zoneLegacyCode);
         await db.SaveChangesAsync();
         return zone.Id;
     }

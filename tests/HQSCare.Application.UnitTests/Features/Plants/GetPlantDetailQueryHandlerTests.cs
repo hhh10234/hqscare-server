@@ -37,12 +37,12 @@ public class GetPlantDetailQueryHandlerTests
     {
         var plantingDate = new DateOnly(2026, 3, 1);
         var location = new PlantLocationDto(
-            Guid.NewGuid(), 1, Guid.NewGuid(), "ROW-01", "Row 1", Guid.NewGuid(), "ZN-01", "Zone 1",
+            Guid.NewGuid(), 1, Guid.NewGuid(), "Row 1", Guid.NewGuid(), "Zone 1",
             new GeoJsonPointDto("Point", [106.15, 10.15]));
         var linkedHistory = new PlantLinkedHistoryDto([], 0, [], 0, [], 0, [], 0, HarvestHistoryAvailable: false);
 
         return new PlantDetailDto(
-            plantId, [0, 0, 0, 0, 0, 0, 0, 1], location, Guid.NewGuid(), "VR-01", "Phuc Trach Pomelo", plantingDate,
+            plantId, [0, 0, 0, 0, 0, 0, 0, 1], location, Guid.NewGuid(), "Phuc Trach Pomelo", plantingDate,
             PlantLifecycleStatus.Active, false, plantingDate, null, null, null,
             PlantStatusHistory.Build(PlantLifecycleStatus.Active, plantingDate, plantingDate, null), [], 0, linkedHistory);
     }

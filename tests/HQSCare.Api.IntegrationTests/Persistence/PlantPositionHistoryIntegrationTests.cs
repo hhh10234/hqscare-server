@@ -1,5 +1,7 @@
 using HQSCare.Api.IntegrationTests.Common;
+#if !NAME_KEY_DROP
 using HQSCare.Application.Common.Models;
+#endif
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Repositories;
@@ -50,28 +52,20 @@ public class PlantPositionHistoryIntegrationTests
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-        var orchardLegacyCode = $"PH-{Guid.NewGuid():N}"[..10].Trim().ToUpperInvariant();
-        var orchard = MemberOrchard.Create("History Orchard", "History Address");
-        await db.MemberOrchards.AddAsync(orchard);
-        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
-
+        var suffix = Guid.NewGuid().ToString("N");
+        var orchard = MemberOrchard.Create($"History Orchard {suffix}", "History Address");
         var fruitType = FruitType.Create($"Fruit {Guid.NewGuid():N}");
-        await db.FruitTypes.AddAsync(fruitType);
-        db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT-{Guid.NewGuid():N}"[..10]);
-
         var variety = Variety.Create(fruitType.Id, "Phuc Trach Pomelo");
-        await db.Varieties.AddAsync(variety);
-        db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR-{Guid.NewGuid():N}"[..10]);
-
-        var zoneLegacyCode = "ZN-HIST";
         var zone = Zone.Create(orchard.Id, "History Zone", CreatePolygon(106.1, 10.1, 106.3, 10.3));
-        await db.Zones.AddAsync(zone);
-        db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
-
-        var rowLegacyCode = "ROW-HIST";
         var row = PlantingRow.Create(zone.Id, "History Row", CreateLineString(106.12, 10.12, 106.28, 10.28));
-        await db.PlantingRows.AddAsync(row);
-        db.Entry(row).Property<string>("RowCode").CurrentValue = rowLegacyCode;
+        await db.AddRangeAsync(orchard, fruitType, variety, zone, row);
+#if !NAME_KEY_DROP
+        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = $"PH-{suffix}"[..10].Trim().ToUpperInvariant();
+        db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT-{Guid.NewGuid():N}"[..10]);
+        db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR-{Guid.NewGuid():N}"[..10]);
+        db.Entry(zone).Property<string>("ZoneCode").CurrentValue = "ZN-HIST";
+        db.Entry(row).Property<string>("RowCode").CurrentValue = "ROW-HIST";
+#endif
 
         var position = PlantPosition.Create(row.Id, 1, CreatePoint(106.15, 10.15));
         await db.PlantPositions.AddAsync(position);

@@ -10,7 +10,7 @@
     <ProjectReference Include="..\..\src\Application\HQSCare.Application.csproj" />
     <ProjectReference Include="..\..\src\Infrastructure\HQSCare.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Api\HQSCare.Api.csproj" />
-    <ProjectReference Include="..\HQSCare.Api.IntegrationTests\HQSCare.Api.IntegrationTests.csproj" />
+    <ProjectReference Include="..\HQSCare.Api.IntegrationTests\HQSCare.Api.IntegrationTests.csproj" Condition="'$(NameKeyReleaseProfile)' != 'Drop'" />
   </ItemGroup>
 
   <ItemGroup>

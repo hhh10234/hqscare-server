@@ -4,7 +4,6 @@ using HQSCare.Application.Features.Varieties;
 using HQSCare.Application.Features.Varieties.DTOs;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
-using HQSCare.Infrastructure.Persistence.Configurations;
 using Microsoft.EntityFrameworkCore;
 
 namespace HQSCare.Infrastructure.Persistence.Repositories;
@@ -13,7 +12,6 @@ internal sealed class VarietyQueries(ApplicationDbContext context) : IVarietyQue
 {
     private static readonly Expression<Func<Variety, VarietyDto>> Projection = variety => new(
         variety.Id, variety.FruitTypeId, variety.FruitType!.Name,
-        EF.Property<string>(variety, LegacyCatalogCodeConfiguration.Code),
         variety.Name, variety.Description, variety.Status, variety.RowVersion);
 
     public async Task<VarietyDto?> GetByIdAsync(Guid id, CancellationToken ct = default)
@@ -25,17 +23,17 @@ internal sealed class VarietyQueries(ApplicationDbContext context) : IVarietyQue
     public Task<PaginatedList<VarietyDto>> GetPagedListAsync(
         int pageNumber, int pageSize, string? searchTerm, MasterDataStatus? status, Guid? fruitTypeId,
         CancellationToken ct = default) =>
-        GetPageAsync(pageNumber, pageSize, searchTerm, status, fruitTypeId, matchLegacyCode: true, Projection, ct);
+        GetPageAsync(pageNumber, pageSize, searchTerm, status, fruitTypeId, Projection, ct);
 
     public Task<PaginatedList<VarietyNameOptionDto>> GetNameOptionsAsync(
         int pageNumber, int pageSize, string? searchTerm, MasterDataStatus? status, Guid? fruitTypeId,
         CancellationToken ct) =>
-        GetPageAsync(pageNumber, pageSize, searchTerm, status, fruitTypeId, matchLegacyCode: false,
+        GetPageAsync(pageNumber, pageSize, searchTerm, status, fruitTypeId,
             v => new VarietyNameOptionDto(v.Id, v.FruitTypeId, v.Name, v.Description, v.Status, v.RowVersion), ct);
 
     private async Task<PaginatedList<T>> GetPageAsync<T>(
         int pageNumber, int pageSize, string? searchTerm, MasterDataStatus? status, Guid? fruitTypeId,
-        bool matchLegacyCode, Expression<Func<Variety, T>> projection, CancellationToken ct)
+        Expression<Func<Variety, T>> projection, CancellationToken ct)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(pageNumber, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(pageSize, 1);
@@ -60,9 +58,7 @@ internal sealed class VarietyQueries(ApplicationDbContext context) : IVarietyQue
         if (!string.IsNullOrWhiteSpace(searchTerm))
         {
             var term = searchTerm.Trim();
-            query = matchLegacyCode
-                ? query.Where(f => EF.Property<string>(f, LegacyCatalogCodeConfiguration.Code).Contains(term) || f.Name.Contains(term))
-                : query.Where(f => f.Name.Contains(term));
+            query = query.Where(f => f.Name.Contains(term));
         }
 
         var count = await query.CountAsync(ct);

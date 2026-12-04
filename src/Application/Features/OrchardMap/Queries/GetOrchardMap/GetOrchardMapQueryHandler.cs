@@ -30,7 +30,6 @@ internal sealed class GetOrchardMapQueryHandler(
         {
             return Result.Success(new OrchardMapDto(
                 header.OrchardId,
-                header.OrchardCode,
                 header.OrchardName,
                 header.Status,
                 HasBoundary: false,
@@ -62,7 +61,6 @@ internal sealed class GetOrchardMapQueryHandler(
 
         return Result.Success(new OrchardMapDto(
             header.OrchardId,
-            header.OrchardCode,
             header.OrchardName,
             header.Status,
             HasBoundary: true,

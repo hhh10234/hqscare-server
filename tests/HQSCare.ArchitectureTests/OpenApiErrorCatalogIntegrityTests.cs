@@ -35,10 +35,12 @@ public class OpenApiErrorCatalogIntegrityTests
             // Merged union of HEAD (1013 codes: 1009 non-G6 [423 Domain, 574 App, 12 Api] + 4 G6)
             // and origin/develop (+81 codes: FE-02 +54 non-staging, +7 reviewed staging [6 Domain, 1 Api], UC007-009 +12; 0 overlap).
             // Only the 4 reviewed G6 codes and 7 reviewed FE-02 staging codes are excluded from historical catalog counts.
-            Assert.That(fullCatalog, Has.Count.EqualTo(1094), "Error catalog must contain exactly 1094 unique codes.");
-            Assert.That(catalog, Has.Count.EqualTo(1083), "Non-G6, non-staging error catalog must contain exactly 1083 unique codes.");
-            Assert.That(domainCount, Is.EqualTo(448), "Non-G6, non-staging Domain layer must declare exactly 448 error codes.");
-            Assert.That(appCount, Is.EqualTo(623), "Application layer must declare exactly 623 validation codes.");
+            // Issue #48 adds five field-level codes for U+FFFE, three normalized name conflicts, and the obsolete fruit query error.
+            Assert.That(fullCatalog, Has.Count.EqualTo(1103), "Error catalog must contain exactly 1103 unique codes.");
+            Assert.That(catalog, Has.Count.EqualTo(1092), "Non-G6, non-staging error catalog must contain exactly 1092 unique codes.");
+            Assert.That(domainCount, Is.EqualTo(451), "Non-G6, non-staging Domain layer must declare exactly 451 error codes.");
+            Assert.That(appCount, Is.EqualTo(629), "Application layer must declare exactly 629 validation codes.");
+            Assert.That(catalog.Single(c => c.Code == "Common.FruitType.Unsupported").Layer, Is.EqualTo("Application"));
             Assert.That(apiCount, Is.EqualTo(12), "Non-staging Api layer must declare exactly 12 error codes.");
         });
     }
@@ -273,6 +275,7 @@ public class OpenApiErrorCatalogIntegrityTests
                 "MemberOrchard.OwnerInactive",
                 "MemberOrchard.OwnerAlreadyAssigned",
                 "MemberOrchard.CodeAlreadyExists",
+                "MemberOrchard.NameAlreadyExists",
                 "MemberOrchard.NotFound",
                 "MemberOrchard.AlreadyHasOwner",
                 "MemberOrchard.InvalidBoundaryGeometry",
@@ -293,6 +296,7 @@ public class OpenApiErrorCatalogIntegrityTests
                 "FruitType.Code.TooLong",
                 "FruitType.Name.Required",
                 "FruitType.Name.TooLong",
+                "FruitType.Name.InvalidUnicode",
                 "FruitType.Description.TooLong",
                 "FruitType.Id.Required",
                 "FruitType.RowVersion.Required",
@@ -307,6 +311,7 @@ public class OpenApiErrorCatalogIntegrityTests
                 "Variety.Code.TooLong",
                 "Variety.Name.Required",
                 "Variety.Name.TooLong",
+                "Variety.Name.InvalidUnicode",
                 "Variety.Description.TooLong",
                 "Variety.Id.Required",
                 "Variety.RowVersion.Required",
@@ -343,6 +348,7 @@ public class OpenApiErrorCatalogIntegrityTests
                 "MemberOrchard.OrchardCode.TooLong",
                 "MemberOrchard.OrchardName.Required",
                 "MemberOrchard.OrchardName.TooLong",
+                "MemberOrchard.OrchardName.InvalidUnicode",
                 "MemberOrchard.Address.Required",
                 "MemberOrchard.Address.TooLong",
                 "MemberOrchard.ApproximateArea.OutOfRange",

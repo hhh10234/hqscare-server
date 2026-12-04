@@ -76,7 +76,7 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
         typeof(T).GetProperty("RowVersion")!.SetValue(entity, bytes);
 
     private static VarietyDto ActiveVariety(Guid varietyId, string name = "Mango Variety") =>
-        new(varietyId, Guid.NewGuid(), "Fruit", "VAR-01", name, "Description", MasterDataStatus.Active, _validRowVersionBytes);
+        new(varietyId, Guid.NewGuid(), "Fruit", name, "Description", MasterDataStatus.Active, _validRowVersionBytes);
 
     private static InventoryItem CreateInventoryItemWithUnit(Guid orchardId, Guid itemId, string itemName, string unitCode, string unitName)
     {
@@ -583,10 +583,10 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
         var verifiedAt = new DateTimeOffset(2026, 2, 1, 12, 0, 0, TimeSpan.Zero);
 
         var point = new GeoJsonPointDto("Point", _pointCoordinates);
-        var location = new PlantLocationDto(positionId, 1, rowId, "ROW-01", "Row 1", zoneId, "ZN-01", "Zone 1", point);
+        var location = new PlantLocationDto(positionId, 1, rowId, "Row 1", zoneId, "Zone 1", point);
         var statusItem = new PlantStatusHistoryItemDto(PlantLifecycleStatus.Active, effectiveDate, null);
         var positionHistoryItem = new PlantPositionHistoryItemDto(
-            plantId, varietyId, "VR-01", "Cam Sanh", plantingDate, PlantLifecycleStatus.Active, effectiveDate, null, null);
+            plantId, varietyId, "Cam Sanh", plantingDate, PlantLifecycleStatus.Active, effectiveDate, null, null);
         var careTaskItem = new PlantTaskHistoryItemDto(
             Guid.NewGuid(), CareTaskType.RoutineCare, CareTaskTargetScope.Plant, CareTaskStatus.Verified,
             new DateOnly(2026, 2, 1), completedAt, verifiedAt, "Watering", null);
@@ -613,7 +613,6 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
             _validRowVersionBytes,
             location,
             varietyId,
-            "VR-01",
             "Cam Sanh",
             plantingDate,
             PlantLifecycleStatus.Active,
@@ -641,7 +640,12 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
             Assert.That(detailDto.Location.Location.Type, Is.EqualTo("Point"));
             Assert.That(detailDto.Location.Location.Coordinates, Is.SameAs(_pointCoordinates));
             Assert.That(detailDto.VarietyId, Is.EqualTo(varietyId));
-            Assert.That(detailDto.VarietyCode, Is.EqualTo("VR-01"));
+            Assert.That(detailDto.Location.RowId, Is.EqualTo(rowId));
+            Assert.That(detailDto.Location.RowName, Is.EqualTo("Row 1"));
+            Assert.That(detailDto.Location.ZoneId, Is.EqualTo(zoneId));
+            Assert.That(detailDto.Location.ZoneName, Is.EqualTo("Zone 1"));
+            Assert.That(detailDto.PositionHistory[0].VarietyId, Is.EqualTo(varietyId));
+            Assert.That(detailDto.PositionHistory[0].VarietyName, Is.EqualTo("Cam Sanh"));
             Assert.That(detailDto.VarietyName, Is.EqualTo("Cam Sanh"));
             Assert.That(detailDto.PlantingDate, Is.EqualTo(plantingDate));
             Assert.That(detailDto.LifecycleStatus, Is.EqualTo(PlantLifecycleStatus.Active));
@@ -664,7 +668,8 @@ public sealed class SliceU3PlantsLifecycleSeasonAppParityGapTests
             Assert.That(copiedDetail.Notes, Is.Null);
             Assert.That(copiedDetail.IsEnded, Is.True);
             Assert.That(copiedDetail.Id, Is.EqualTo(plantId));
-            Assert.That(copiedDetail.VarietyCode, Is.EqualTo("VR-01"));
+            Assert.That(copiedDetail.VarietyId, Is.EqualTo(varietyId));
+            Assert.That(copiedDetail.VarietyName, Is.EqualTo("Cam Sanh"));
             Assert.That(detailDto.Notes, Is.EqualTo("Nursery"));
 
             Assert.That(positionHistoryDto.Location, Is.SameAs(location));

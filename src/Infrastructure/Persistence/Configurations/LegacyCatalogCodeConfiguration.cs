@@ -1,3 +1,4 @@
+#if !NAME_KEY_DROP
 using HQSCare.Application.Common.Models;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -22,3 +23,4 @@ internal static class LegacyCatalogCodeConfiguration
             .Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);
     }
 }
+#endif

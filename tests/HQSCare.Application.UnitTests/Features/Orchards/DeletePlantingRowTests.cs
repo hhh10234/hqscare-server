@@ -17,6 +17,18 @@ public class DeletePlantingRowTests
     private static readonly GeometryFactory GeometryFactory = new(new PrecisionModel(), 4326);
     private static readonly string ValidRowVersion = Convert.ToBase64String(new byte[8] { 1, 2, 3, 4, 5, 6, 7, 8 });
 
+    private static DeletePlantingRowCommandHandler CreateHandler(
+        FakeMemberOrchardRepository orchardRepo,
+        FakeZoneRepository zoneRepo,
+        FakePlantingRowRepository rowRepo,
+        FakeChangeHistoryRepository historyRepo,
+        FakeCurrentUser currentUser) =>
+#if NAME_KEY_DROP
+        new(orchardRepo, zoneRepo, rowRepo, historyRepo, currentUser, TimeProvider.System);
+#else
+        new(orchardRepo, zoneRepo, rowRepo, rowRepo, historyRepo, currentUser, TimeProvider.System);
+#endif
+
     [Test]
     public void Validator_WhenValidCommand_ShouldPassValidation()
     {
@@ -48,7 +60,7 @@ public class DeletePlantingRowTests
         var rowRepo = new FakePlantingRowRepository();
         var historyRepo = new FakeChangeHistoryRepository();
         var currentUser = new FakeCurrentUser(Guid.NewGuid());
-        var handler = new DeletePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, rowRepo, historyRepo, currentUser, TimeProvider.System);
+        var handler = CreateHandler(orchardRepo, zoneRepo, rowRepo, historyRepo, currentUser);
 
         var command = new DeletePlantingRowCommand(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), ValidRowVersion);
         var result = await handler.Handle(command, CancellationToken.None);
@@ -96,7 +108,7 @@ public class DeletePlantingRowTests
 
         var historyRepo = new FakeChangeHistoryRepository();
         var currentUser = new FakeCurrentUser(callerUserId);
-        var handler = new DeletePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, rowRepo, historyRepo, currentUser, TimeProvider.System);
+        var handler = CreateHandler(orchardRepo, zoneRepo, rowRepo, historyRepo, currentUser);
 
         var command = new DeletePlantingRowCommand(orchard.Id, zone.Id, row.Id, ValidRowVersion);
         var result = await handler.Handle(command, CancellationToken.None);
@@ -149,7 +161,7 @@ public class DeletePlantingRowTests
 
         var historyRepo = new FakeChangeHistoryRepository();
         var currentUser = new FakeCurrentUser(ownerId);
-        var handler = new DeletePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, rowRepo, historyRepo, currentUser, TimeProvider.System);
+        var handler = CreateHandler(orchardRepo, zoneRepo, rowRepo, historyRepo, currentUser);
 
         var command = new DeletePlantingRowCommand(orchard.Id, zoneInOtherOrchard.Id, row.Id, ValidRowVersion);
         var result = await handler.Handle(command, CancellationToken.None);
@@ -201,7 +213,7 @@ public class DeletePlantingRowTests
 
         var historyRepo = new FakeChangeHistoryRepository();
         var currentUser = new FakeCurrentUser(ownerId);
-        var handler = new DeletePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, rowRepo, historyRepo, currentUser, TimeProvider.System);
+        var handler = CreateHandler(orchardRepo, zoneRepo, rowRepo, historyRepo, currentUser);
 
         var command = new DeletePlantingRowCommand(orchard.Id, zone1.Id, rowInOtherZone.Id, ValidRowVersion);
         var result = await handler.Handle(command, CancellationToken.None);
@@ -252,7 +264,7 @@ public class DeletePlantingRowTests
 
         var historyRepo = new FakeChangeHistoryRepository();
         var currentUser = new FakeCurrentUser(ownerId);
-        var handler = new DeletePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, rowRepo, historyRepo, currentUser, TimeProvider.System);
+        var handler = CreateHandler(orchardRepo, zoneRepo, rowRepo, historyRepo, currentUser);
 
         var command = new DeletePlantingRowCommand(orchard.Id, zone.Id, row.Id, ValidRowVersion);
         var result = await handler.Handle(command, CancellationToken.None);
@@ -302,7 +314,7 @@ public class DeletePlantingRowTests
 
         var historyRepo = new FakeChangeHistoryRepository();
         var currentUser = new FakeCurrentUser(ownerId);
-        var handler = new DeletePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, rowRepo, historyRepo, currentUser, TimeProvider.System);
+        var handler = CreateHandler(orchardRepo, zoneRepo, rowRepo, historyRepo, currentUser);
 
         var command = new DeletePlantingRowCommand(orchard.Id, zone.Id, row.Id, ValidRowVersion);
         var result = await handler.Handle(command, CancellationToken.None);
@@ -349,7 +361,7 @@ public class DeletePlantingRowTests
 
         var historyRepo = new FakeChangeHistoryRepository();
         var currentUser = new FakeCurrentUser(ownerId);
-        var handler = new DeletePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, rowRepo, historyRepo, currentUser, TimeProvider.System);
+        var handler = CreateHandler(orchardRepo, zoneRepo, rowRepo, historyRepo, currentUser);
 
         var command = new DeletePlantingRowCommand(orchard.Id, zone.Id, row.Id, ValidRowVersion);
         var result = await handler.Handle(command, CancellationToken.None);
@@ -363,13 +375,21 @@ public class DeletePlantingRowTests
             var audit = historyRepo.Histories[0];
             Assert.That(audit.Action, Is.EqualTo("Delete"));
             Assert.That(audit.EntityType, Is.EqualTo("PlantingRow"));
+#if NAME_KEY_DROP
+            Assert.That(audit.ChangedFields, Is.EqualTo("RowName,RowLineGeometry"));
+#else
             Assert.That(audit.ChangedFields, Is.EqualTo("RowCode,RowName,RowLineGeometry"));
+#endif
             Assert.That(audit.NewValues, Is.Null);
             Assert.That(audit.OldValues, Is.Not.Null);
 
             using var doc = JsonDocument.Parse(audit.OldValues!);
             var root = doc.RootElement;
+#if NAME_KEY_DROP
+            Assert.That(root.TryGetProperty("RowCode", out _), Is.False);
+#else
             Assert.That(root.GetProperty("RowCode").GetString(), Is.EqualTo("ROW-01"));
+#endif
             Assert.That(root.GetProperty("RowName").GetString(), Is.EqualTo("Hàng 1"));
             var geom = root.GetProperty("RowLineGeometry");
             var typeVal = geom.TryGetProperty("Type", out var tProp) ? tProp.GetString() : geom.GetProperty("type").GetString();
@@ -412,7 +432,7 @@ public class DeletePlantingRowTests
 
         var historyRepo = new FakeChangeHistoryRepository();
         var currentUser = new FakeCurrentUser(ownerId);
-        var handler = new DeletePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, rowRepo, historyRepo, currentUser, TimeProvider.System);
+        var handler = CreateHandler(orchardRepo, zoneRepo, rowRepo, historyRepo, currentUser);
 
         var command = new DeletePlantingRowCommand(orchard.Id, zone.Id, row.Id, "invalid-base64!!!");
         var result = await handler.Handle(command, CancellationToken.None);
@@ -464,7 +484,7 @@ public class DeletePlantingRowTests
         Assert.That(historyRepo.Histories, Is.Empty);
 
         var currentUser = new FakeCurrentUser(ownerId);
-        var handler = new DeletePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, rowRepo, historyRepo, currentUser, TimeProvider.System);
+        var handler = CreateHandler(orchardRepo, zoneRepo, rowRepo, historyRepo, currentUser);
 
         var command = new DeletePlantingRowCommand(orchard.Id, zone.Id, legacyRow.Id, ValidRowVersion);
         var result = await handler.Handle(command, CancellationToken.None);
@@ -476,11 +496,19 @@ public class DeletePlantingRowTests
             Assert.That(historyRepo.Histories, Has.Count.EqualTo(1));
             var audit = historyRepo.Histories[0];
             Assert.That(audit.Action, Is.EqualTo("Delete"));
+#if NAME_KEY_DROP
+            Assert.That(audit.ChangedFields, Is.EqualTo("RowName,RowLineGeometry"));
+#else
             Assert.That(audit.ChangedFields, Is.EqualTo("RowCode,RowName,RowLineGeometry"));
+#endif
             Assert.That(audit.NewValues, Is.Null);
 
             using var doc = JsonDocument.Parse(audit.OldValues!);
+#if NAME_KEY_DROP
+            Assert.That(doc.RootElement.TryGetProperty("RowCode", out _), Is.False);
+#else
             Assert.That(doc.RootElement.GetProperty("RowCode").GetString(), Is.EqualTo("LEGACY-01"));
+#endif
             Assert.That(doc.RootElement.GetProperty("RowName").GetString(), Is.EqualTo("Luống cổ"));
             var legacyGeom = doc.RootElement.GetProperty("RowLineGeometry");
             var legacyTypeVal = legacyGeom.TryGetProperty("Type", out var ltProp) ? ltProp.GetString() : legacyGeom.GetProperty("type").GetString();
@@ -531,7 +559,7 @@ public class DeletePlantingRowTests
         historyRepo.Histories.Add(updateHistory);
 
         var currentUser = new FakeCurrentUser(ownerId);
-        var handler = new DeletePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, rowRepo, historyRepo, currentUser, TimeProvider.System);
+        var handler = CreateHandler(orchardRepo, zoneRepo, rowRepo, historyRepo, currentUser);
 
         var command = new DeletePlantingRowCommand(orchard.Id, zone.Id, row.Id, ValidRowVersion);
         var result = await handler.Handle(command, CancellationToken.None);
@@ -544,11 +572,19 @@ public class DeletePlantingRowTests
             Assert.That(historyRepo.Histories[0].Action, Is.EqualTo("Create"));
             Assert.That(historyRepo.Histories[1].Action, Is.EqualTo("Update"));
             Assert.That(historyRepo.Histories[2].Action, Is.EqualTo("Delete"));
+#if NAME_KEY_DROP
+            Assert.That(historyRepo.Histories[2].ChangedFields, Is.EqualTo("RowName,RowLineGeometry"));
+#else
             Assert.That(historyRepo.Histories[2].ChangedFields, Is.EqualTo("RowCode,RowName,RowLineGeometry"));
+#endif
             Assert.That(historyRepo.Histories[2].OldValues, Is.Not.Null);
 
             using var doc = JsonDocument.Parse(historyRepo.Histories[2].OldValues!);
+#if NAME_KEY_DROP
+            Assert.That(doc.RootElement.TryGetProperty("RowCode", out _), Is.False);
+#else
             Assert.That(doc.RootElement.GetProperty("RowCode").GetString(), Is.EqualTo("ROW-02"));
+#endif
         });
     }
 }

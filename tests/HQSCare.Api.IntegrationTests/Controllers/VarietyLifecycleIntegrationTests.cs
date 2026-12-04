@@ -643,12 +643,14 @@ public sealed class VarietyLifecycleIntegrationTests
                 new Coordinate(106.7, 10.9),
                 new Coordinate(106.6, 10.9),
                 new Coordinate(106.6, 10.8)
-            ])) { SRID = Zone.SridWgs84 };
+            ]))
+            { SRID = Zone.SridWgs84 };
 
-            var zoneLegacyCode = ($"Z-{Guid.NewGuid():N}"[..20]).Trim().ToUpperInvariant();
             var zone = Zone.Create(orchardId, "Khu thử nghiệm", polygon);
             db.Zones.Add(zone);
-            db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
+#if !NAME_KEY_DROP
+            db.Entry(zone).Property<string>("ZoneCode").CurrentValue = $"Z-{Guid.NewGuid():N}"[..20].ToUpperInvariant();
+#endif
             await db.SaveChangesAsync();
 
             var seasonResult = CropSeason.Create(
@@ -1323,23 +1325,21 @@ public sealed class VarietyLifecycleIntegrationTests
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-        var orchardLegacyCode = $"ORC-{Guid.NewGuid():N}"[..20].Trim().ToUpperInvariant();
         var orchard = MemberOrchard.Create(
             $"Owner Orchard {Guid.NewGuid():N}"[..30],
             "123 Farm Rd",
             ownerId: ownerId);
-        db.MemberOrchards.Add(orchard);
-        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
-
         var fruitType = FruitType.Create($"Fruit-{Guid.NewGuid():N}");
-        db.FruitTypes.Add(fruitType);
-        db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT-{Guid.NewGuid():N}");
-
         var variety = Variety.Create(
             fruitType.Id,
             $"Variety-{Guid.NewGuid():N}",
             "Description");
-        db.Varieties.Add(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VAR-{Guid.NewGuid():N}");
+        await db.AddRangeAsync(orchard, fruitType, variety);
+#if !NAME_KEY_DROP
+        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = $"ORC-{Guid.NewGuid():N}"[..20].ToUpperInvariant();
+        db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT-{Guid.NewGuid():N}");
+        db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VAR-{Guid.NewGuid():N}");
+#endif
 
         var unit = Unit.Create($"U-{Guid.NewGuid():N}", $"Unit-{Guid.NewGuid():N}");
         db.Units.Add(unit);

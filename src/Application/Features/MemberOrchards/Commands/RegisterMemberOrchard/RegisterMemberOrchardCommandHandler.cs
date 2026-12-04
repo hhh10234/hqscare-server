@@ -1,6 +1,8 @@
 using System.Text.Json;
 using HQSCare.Application.Common.Interfaces;
+#if !NAME_KEY_DROP
 using HQSCare.Application.Common.Models;
+#endif
 using HQSCare.Application.Features.MemberOrchards.DTOs;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Constants;
@@ -14,34 +16,28 @@ namespace HQSCare.Application.Features.MemberOrchards.Commands.RegisterMemberOrc
 
 internal sealed class RegisterMemberOrchardCommandHandler(
     IMemberOrchardRepository orchardRepository,
+#if !NAME_KEY_DROP
     IMemberOrchardLegacyCodes legacyCodes,
+#endif
     IUserRepository userRepository,
     IChangeHistoryRepository changeHistoryRepository,
     ICurrentUser currentUser,
+#if NAME_KEY_DROP
+    TimeProvider timeProvider)
+#else
     TimeProvider timeProvider,
     Func<Guid>? candidateGuidProvider = null)
+#endif
     : IRequestHandler<RegisterMemberOrchardCommand, Result<RegisterMemberOrchardResponseDto>>
 {
+#if !NAME_KEY_DROP
     private const int MaxCodeAllocationAttempts = 5;
+#endif
 
     public async Task<Result<RegisterMemberOrchardResponseDto>> Handle(
         RegisterMemberOrchardCommand request,
         CancellationToken cancellationToken)
     {
-        var normalizedCode = request.OrchardCode is { } providedCode
-            ? LegacyCatalogCode.Normalize(providedCode)
-            : null;
-
-        if (normalizedCode is not null)
-        {
-            var codeMatch = await legacyCodes.FindNameByCodeAsync(normalizedCode, cancellationToken);
-            if (codeMatch is not null)
-            {
-                return Result.Failure<RegisterMemberOrchardResponseDto>(
-                    MemberOrchardErrors.CodeAlreadyExists(normalizedCode, codeMatch));
-            }
-        }
-
         var owner = await userRepository.GetByIdAsync(request.TargetOwnerId, cancellationToken);
         if (owner is null || owner.IsDeleted || owner.Role != Roles.OrchardOwner)
         {
@@ -58,14 +54,13 @@ internal sealed class RegisterMemberOrchardCommandHandler(
             return Result.Failure<RegisterMemberOrchardResponseDto>(MemberOrchardErrors.OwnerAlreadyAssigned);
         }
 
+#if !NAME_KEY_DROP
+        var normalizedCode = await AllocateCodeAsync(cancellationToken);
         if (normalizedCode is null)
         {
-            normalizedCode = await AllocateCodeAsync(cancellationToken);
-            if (normalizedCode is null)
-            {
-                return Result.Failure<RegisterMemberOrchardResponseDto>(CommonErrors.UniqueConstraintViolation);
-            }
+            return Result.Failure<RegisterMemberOrchardResponseDto>(CommonErrors.UniqueConstraintViolation);
         }
+#endif
 
         var orchard = MemberOrchard.Create(
             request.OrchardName,
@@ -76,7 +71,6 @@ internal sealed class RegisterMemberOrchardCommandHandler(
 
         var response = new RegisterMemberOrchardResponseDto(
             orchard.Id,
-            normalizedCode,
             orchard.OrchardName,
             orchard.Address,
             orchard.ApproximateArea,
@@ -89,18 +83,38 @@ internal sealed class RegisterMemberOrchardCommandHandler(
             action: "Create",
             changedFields: null,
             oldValues: null,
-            newValues: JsonSerializer.Serialize(new { Orchard = response, TargetOwnerId = owner.Id }),
+            newValues: JsonSerializer.Serialize(new
+            {
+                Orchard = new
+                {
+                    orchard.Id,
+#if !NAME_KEY_DROP
+                    OrchardCode = normalizedCode,
+#endif
+                    orchard.OrchardName,
+                    orchard.Address,
+                    orchard.ApproximateArea,
+                    orchard.ContactInformation,
+                    orchard.Status
+                },
+                TargetOwnerId = owner.Id
+            }),
             reason: null,
             changedBy: currentUser.Id,
             actorType: ActorType.User,
             changedAt: timeProvider.GetUtcNow());
 
-        await legacyCodes.AddAsync(orchard, normalizedCode, cancellationToken);
+#if NAME_KEY_DROP
+        await orchardRepository.AddAsync(orchard, cancellationToken);
+#else
+        await legacyCodes.AddAsync(orchard, normalizedCode, codeWasSupplied: false, cancellationToken);
+#endif
         await changeHistoryRepository.AddAsync(history, cancellationToken);
 
         return Result.Success(response);
     }
 
+#if !NAME_KEY_DROP
     private async Task<string?> AllocateCodeAsync(CancellationToken cancellationToken)
     {
         var nextGuid = candidateGuidProvider ?? Guid.NewGuid;
@@ -115,4 +129,5 @@ internal sealed class RegisterMemberOrchardCommandHandler(
 
         return null;
     }
+#endif
 }

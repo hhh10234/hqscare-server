@@ -3,7 +3,6 @@ using HQSCare.Application.Features.Orchards.DTOs;
 namespace HQSCare.Api.Controllers;
 
 public sealed record CreatePlantingRowRequest(
-    string RowCode,
     string RowName,
     GeoJsonLineStringDto RowLineGeometry);
 

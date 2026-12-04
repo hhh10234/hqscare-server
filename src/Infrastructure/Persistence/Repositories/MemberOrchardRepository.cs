@@ -1,13 +1,21 @@
+#if !NAME_KEY_DROP
 using HQSCare.Application.Features.MemberOrchards;
+#endif
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Repositories;
+#if !NAME_KEY_DROP
 using HQSCare.Infrastructure.Persistence.Configurations;
+#endif
 using Microsoft.EntityFrameworkCore;
 
 namespace HQSCare.Infrastructure.Persistence.Repositories;
 
 internal sealed class MemberOrchardRepository(ApplicationDbContext context)
+#if NAME_KEY_DROP
+    : IMemberOrchardRepository
+#else
     : IMemberOrchardRepository, IMemberOrchardLegacyCodes
+#endif
 {
     public async Task<MemberOrchard?> GetForUpdateAsync(
         Guid id, byte[] originalRowVersion, CancellationToken ct = default)
@@ -21,6 +29,10 @@ internal sealed class MemberOrchardRepository(ApplicationDbContext context)
         return orchard;
     }
 
+#if NAME_KEY_DROP
+    public Task AddAsync(MemberOrchard orchard, CancellationToken ct) =>
+        context.MemberOrchards.AddAsync(orchard, ct).AsTask();
+#else
     public async Task<string?> FindNameByCodeAsync(string code, CancellationToken ct)
     {
         return await context.MemberOrchards.AsNoTracking()
@@ -29,11 +41,16 @@ internal sealed class MemberOrchardRepository(ApplicationDbContext context)
             .FirstOrDefaultAsync(ct);
     }
 
-    public async Task AddAsync(MemberOrchard orchard, string code, CancellationToken ct)
+    public async Task AddAsync(MemberOrchard orchard, string code, bool codeWasSupplied, CancellationToken ct)
     {
         var entry = await context.MemberOrchards.AddAsync(orchard, ct);
         entry.Property<string>(LegacyCatalogCodeConfiguration.OrchardCode).CurrentValue = code;
+        if (codeWasSupplied)
+        {
+            context.CatalogInsertsWithExplicitCode.Add(orchard);
+        }
     }
+#endif
 
     public async Task<MemberOrchard?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {

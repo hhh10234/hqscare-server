@@ -173,7 +173,7 @@ public class UpdateZoneTests
         var zoneRepo = new FakeZoneRepository();
         var historyRepo = new FakeChangeHistoryRepository();
         var currentUser = new FakeCurrentUser(ownerId);
-        var handler = new UpdateZoneCommandHandler(orchardRepo, zoneRepo, zoneRepo, historyRepo, currentUser, TimeProvider.System);
+        var handler = new UpdateZoneCommandHandler(orchardRepo, zoneRepo, historyRepo, currentUser, TimeProvider.System);
 
         var command = new UpdateZoneCommand(
             orchard.Id,
@@ -226,7 +226,7 @@ public class UpdateZoneTests
 
         var historyRepo = new FakeChangeHistoryRepository();
         var currentUser = new FakeCurrentUser(ownerId);
-        var handler = new UpdateZoneCommandHandler(orchardRepo, zoneRepo, zoneRepo, historyRepo, currentUser, TimeProvider.System);
+        var handler = new UpdateZoneCommandHandler(orchardRepo, zoneRepo, historyRepo, currentUser, TimeProvider.System);
 
         var rowVersionBytes = new byte[] { 1, 1, 1, 1, 2, 2, 2, 2 };
         var command = new UpdateZoneCommand(

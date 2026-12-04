@@ -459,12 +459,18 @@ public sealed class PlantsRegistrationIntegrationTests
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var uow = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
 
-        // 1. Unrelated entity constraint (Zone code duplicate) maps to ZoneErrors.ZoneCodeAlreadyExists, not PlantError
+        // The unrelated Zone constraint maps to the Zone error for the active schema.
         var existingZone = await db.Zones.FirstAsync(z => z.MemberOrchardId == seeded.OrchardId);
+#if !NAME_KEY_DROP
         var duplicateZoneLegacyCode = db.Entry(existingZone).Property<string>("ZoneCode").CurrentValue;
+#endif
         var duplicateZone = Zone.Create(
             existingZone.MemberOrchardId,
+#if NAME_KEY_DROP
+            existingZone.ZoneName.ToUpperInvariant(),
+#else
             "Duplicate Zone",
+#endif
             new Polygon(new LinearRing([
                 new Coordinate(106.0, 10.0),
                 new Coordinate(106.01, 10.0),
@@ -474,14 +480,20 @@ public sealed class PlantsRegistrationIntegrationTests
             ])) { SRID = 4326 });
 
         db.Zones.Add(duplicateZone);
-        db.Entry(duplicateZone).Property<string>("ZoneCode").CurrentValue = duplicateZoneLegacyCode;
+#if !NAME_KEY_DROP
+        db.Entry(duplicateZone).SetLegacyCatalogCode("ZoneCode", duplicateZoneLegacyCode);
+#endif
 
         var zoneResult = await uow.SaveChangesAsync();
         Assert.Multiple(() =>
         {
             Assert.That(zoneResult.IsFailure, Is.True);
             Assert.That(zoneResult.Error, Is.Not.EqualTo(PlantErrors.ActivePlantAlreadyExistsAtPosition));
+#if NAME_KEY_DROP
+            Assert.That(zoneResult.Error, Is.EqualTo(ZoneErrors.NameAlreadyExists));
+#else
             Assert.That(zoneResult.Error, Is.EqualTo(ZoneErrors.ZoneCodeAlreadyExists));
+#endif
         });
 
         // 2. Generic unique constraint fallback: an unmapped unique constraint (duplicate User Email)
@@ -836,7 +848,7 @@ public sealed class PlantsRegistrationIntegrationTests
                 "Row 2",
                 new LineString([new Coordinate(106.16, 10.16), new Coordinate(106.17, 10.17)]) { SRID = 4326 });
             db.PlantingRows.Add(row2);
-            db.Entry(row2).Property<string>("RowCode").CurrentValue = row2LegacyCode;
+            db.Entry(row2).SetLegacyCatalogCode("RowCode", row2LegacyCode);
             await db.SaveChangesAsync();
 
             var pos2 = PlantPosition.Create(

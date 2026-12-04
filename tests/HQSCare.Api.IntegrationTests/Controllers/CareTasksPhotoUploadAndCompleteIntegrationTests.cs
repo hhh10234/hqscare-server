@@ -9,7 +9,9 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Interfaces;
+#if !NAME_KEY_DROP
 using HQSCare.Application.Common.Models;
+#endif
 using HQSCare.Application.Features.CareTasks.DTOs;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Constants;
@@ -1309,13 +1311,15 @@ public class CareTasksPhotoUploadAndCompleteIntegrationTests
             if (existingOrchard is not null)
             {
                 orchardId = existingOrchard.Id;
-                var extraSuffix = Guid.NewGuid().ToString("N")[..8];
                 var fruitType = FruitType.Create($"Fruit {Guid.NewGuid():N}");
                 var variety = Variety.Create(fruitType.Id, "Cam Sanh");
                 lookupDb.FruitTypes.Add(fruitType);
-                lookupDb.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT{extraSuffix}");
                 lookupDb.Varieties.Add(variety);
+#if !NAME_KEY_DROP
+                var extraSuffix = Guid.NewGuid().ToString("N")[..8];
+                lookupDb.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT{extraSuffix}");
                 lookupDb.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR{extraSuffix}");
+#endif
                 await lookupDb.SaveChangesAsync();
                 varietyId = variety.Id;
             }

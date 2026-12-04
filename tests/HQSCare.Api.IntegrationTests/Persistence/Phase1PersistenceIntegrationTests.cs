@@ -1,5 +1,7 @@
 using HQSCare.Api.IntegrationTests.Common;
+#if !NAME_KEY_DROP
 using HQSCare.Application.Common.Models;
+#endif
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
@@ -34,33 +36,6 @@ public class Phase1PersistenceIntegrationTests
 
     private MigrationTestWebApplicationFactory _factory = null!;
 
-    private static async Task ResetAndMigrateToAsync(ApplicationDbContext db, string? targetMigration = null)
-    {
-        CustomWebApplicationFactory.AssertSafeIntegrationTestDatabase(db.Database.GetConnectionString()!);
-        await db.Database.ExecuteSqlRawAsync(@"
-            DECLARE @sql NVARCHAR(MAX) = N'';
-            SELECT @sql += N'ALTER TABLE ' + QUOTENAME(s.name) + N'.' + QUOTENAME(t.name) +
-                           N' DROP CONSTRAINT ' + QUOTENAME(fk.name) + N';' + CHAR(13)
-            FROM sys.foreign_keys fk
-            JOIN sys.tables t ON fk.parent_object_id = t.object_id
-            JOIN sys.schemas s ON t.schema_id = s.schema_id;
-
-            SELECT @sql += N'DROP TABLE ' + QUOTENAME(s.name) + N'.' + QUOTENAME(t.name) + N';' + CHAR(13)
-            FROM sys.tables t
-            JOIN sys.schemas s ON t.schema_id = s.schema_id;
-
-            EXEC sp_executesql @sql;");
-
-        var migrator = db.GetService<IMigrator>();
-        if (targetMigration != null)
-        {
-            await migrator.MigrateAsync(targetMigration);
-        }
-        else
-        {
-            await migrator.MigrateAsync();
-        }
-    }
     private static readonly GeometryFactory _geometryFactory = new(new PrecisionModel(), 4326);
     private static readonly string[] _expectedSetNullTables =
     [
@@ -112,6 +87,7 @@ public class Phase1PersistenceIntegrationTests
     [TearDown]
     public async Task TearDownAsync()
     {
+#if !NAME_KEY_DROP
         try
         {
             using var scope = _factory.Services.CreateScope();
@@ -126,6 +102,7 @@ public class Phase1PersistenceIntegrationTests
         {
             // Ignore cleanup errors during teardown
         }
+#endif
 
         await _factory.DisposeAsync();
     }
@@ -153,12 +130,14 @@ public class Phase1PersistenceIntegrationTests
 
             var fruitType = FruitType.Create($"Fruit_{testSuffix}", "Mô tả loại trái cây");
             context.FruitTypes.Add(fruitType);
-            context.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT_{testSuffix}");
             fruitTypeId = fruitType.Id;
 
             var variety = Variety.Create(fruitTypeId, $"Giống {testSuffix}", "Mô tả giống");
             context.Varieties.Add(variety);
+#if !NAME_KEY_DROP
+            context.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT_{testSuffix}");
             context.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VAR_{testSuffix}");
+#endif
             varietyId = variety.Id;
 
             var unit = Unit.Create($"U_{testSuffix}", $"Unit_{testSuffix}", "Đơn vị tính");
@@ -189,7 +168,6 @@ public class Phase1PersistenceIntegrationTests
             };
             var polygon = _geometryFactory.CreatePolygon(polygonCoords);
 
-            var orchardLegacyCode = $"VO_{testSuffix}".Trim().ToUpperInvariant();
             var orchard = MemberOrchard.Create(
                 $"Vườn cây {testSuffix}",
                 address: "Ấp 1, Xã Quới Sơn, Huyện Châu Thành, Bến Tre",
@@ -200,7 +178,9 @@ public class Phase1PersistenceIntegrationTests
             // Boundary updated post-registration per UC-010/GBR-03
             orchard.UpdateBoundary(polygon);
             context.MemberOrchards.Add(orchard);
-            context.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
+#if !NAME_KEY_DROP
+            context.Entry(orchard).Property<string>("OrchardCode").CurrentValue = LegacyCatalogCode.Normalize($"VO_{testSuffix}");
+#endif
             orchardId = orchard.Id;
 
             var attachment = Attachment.Create(
@@ -252,8 +232,13 @@ public class Phase1PersistenceIntegrationTests
 
             var reloadedFruitType = await context.FruitTypes.Include(f => f.Varieties).FirstOrDefaultAsync(f => f.Id == fruitTypeId);
             Assert.That(reloadedFruitType, Is.Not.Null);
+#if NAME_KEY_DROP
+            Assert.That(context.Entry(reloadedFruitType!).Property<byte[]>("NormalizedNameKey").CurrentValue,
+                Is.EqualTo(NormalizedNameKey.Encode($"Fruit_{testSuffix}")));
+#else
             Assert.That(context.Entry(reloadedFruitType!).Property<string>("Code").CurrentValue,
-            Is.EqualTo($"FT_{testSuffix.ToUpperInvariant()}"));
+                Is.EqualTo($"FT_{testSuffix.ToUpperInvariant()}"));
+#endif
             Assert.That(reloadedFruitType!.Name, Is.EqualTo($"Fruit_{testSuffix}"));
             Assert.That(reloadedFruitType.Status, Is.EqualTo(MasterDataStatus.Active));
             Assert.That(reloadedFruitType.Varieties, Has.Count.EqualTo(1));
@@ -270,7 +255,12 @@ public class Phase1PersistenceIntegrationTests
 
             var reloadedOrchard = await context.MemberOrchards.Include(o => o.Owner).FirstOrDefaultAsync(o => o.Id == orchardId);
             Assert.That(reloadedOrchard, Is.Not.Null);
+#if NAME_KEY_DROP
+            Assert.That(context.Entry(reloadedOrchard!).Property<byte[]>("NormalizedNameKey").CurrentValue,
+                Is.EqualTo(NormalizedNameKey.Encode($"Vườn cây {testSuffix}")));
+#else
             Assert.That(context.Entry(reloadedOrchard!).Property<string>("OrchardCode").CurrentValue, Is.EqualTo($"VO_{testSuffix.ToUpperInvariant()}"));
+#endif
             Assert.That(reloadedOrchard.ApproximateArea, Is.EqualTo(15420.7500m));
             Assert.That(reloadedOrchard.Boundary, Is.Not.Null);
             Assert.That(reloadedOrchard.Status, Is.EqualTo(OrchardStatus.Active));
@@ -308,6 +298,15 @@ public class Phase1PersistenceIntegrationTests
         using var scope = _factory.Services.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
+#if NAME_KEY_DROP
+        var ft1 = FruitType.Create($"Fruit {testSuffix}");
+        var ft2 = FruitType.Create($"FRUIT  {testSuffix.ToUpperInvariant()}");
+        context.FruitTypes.Add(ft1);
+        await context.SaveChangesAsync();
+
+        context.FruitTypes.Add(ft2);
+        AssertNameKeyConflict(context, "UX_FruitTypes_NormalizedNameKey");
+#else
         // 1. FruitType unique Code
         var ft1 = FruitType.Create($"Fruit {Guid.NewGuid():N}");
         var ft2 = FruitType.Create($"Fruit {Guid.NewGuid():N}");
@@ -318,6 +317,7 @@ public class Phase1PersistenceIntegrationTests
         context.FruitTypes.Add(ft2);
         context.Entry(ft2).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT_UQ_{testSuffix}");
         Assert.ThrowsAsync<DbUpdateException>(async () => await context.SaveChangesAsync());
+#endif
         context.ChangeTracker.Clear();
 
         // 2. Unit unique Code
@@ -330,6 +330,35 @@ public class Phase1PersistenceIntegrationTests
         Assert.ThrowsAsync<DbUpdateException>(async () => await context.SaveChangesAsync());
         context.ChangeTracker.Clear();
 
+#if NAME_KEY_DROP
+        var o1 = MemberOrchard.Create($"Orchard {testSuffix}", "First address");
+        var o2 = MemberOrchard.Create($"ORCHARD  {testSuffix.ToUpperInvariant()}", "Second address");
+        context.MemberOrchards.Add(o1);
+        await context.SaveChangesAsync();
+
+        context.MemberOrchards.Add(o2);
+        AssertNameKeyConflict(context, "UX_MemberOrchards_NormalizedNameKey");
+        context.ChangeTracker.Clear();
+
+        var ftTarget = FruitType.Create($"Fruit {Guid.NewGuid():N}");
+        var ftOther = FruitType.Create($"Fruit {Guid.NewGuid():N}");
+        await context.FruitTypes.AddRangeAsync(ftTarget, ftOther);
+        await context.SaveChangesAsync();
+
+        var vr1 = Variety.Create(ftTarget.Id, "Reserved Variety");
+        var vrDifferentFruitType = Variety.Create(ftOther.Id, "RESERVED  VARIETY");
+        var vrDistinctName = Variety.Create(ftTarget.Id, "Distinct Variety");
+        await context.Varieties.AddRangeAsync(vr1, vrDifferentFruitType, vrDistinctName);
+        await context.SaveChangesAsync();
+
+        var vrDuplicate = Variety.Create(ftTarget.Id, "RESERVED  VARIETY");
+        context.Varieties.Add(vrDuplicate);
+        AssertNameKeyConflict(context, "UX_Varieties_FruitTypeId_NormalizedNameKey");
+        context.ChangeTracker.Clear();
+        Guid[] expectedVarietyIds = [vr1.Id, vrDifferentFruitType.Id, vrDistinctName.Id];
+        Assert.That(await context.Varieties.Where(v => v.FruitTypeId == ftTarget.Id || v.FruitTypeId == ftOther.Id)
+            .Select(v => v.Id).ToListAsync(), Is.EquivalentTo(expectedVarietyIds));
+#else
         // 3. MemberOrchard unique OrchardCode
         var o1LegacyCode = $"VO_UQ_{testSuffix}".Trim().ToUpperInvariant();
         var o1 = MemberOrchard.Create("Vườn 1", "Địa chỉ 1");
@@ -366,6 +395,7 @@ public class Phase1PersistenceIntegrationTests
         context.Entry(vrDuplicate).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize("VAR_CODE");
         Assert.ThrowsAsync<DbUpdateException>(async () => await context.SaveChangesAsync()); // Same fruit type with same code fails
         context.ChangeTracker.Clear();
+#endif
 
         // 5. Composite unique index: UQ_InputProducts_Name_Manufacturer
         var prod1 = InputProduct.Create("Phân Hữu Cơ", "Phân bón", "Bao 25kg", manufacturer: $"Công Ty A_{testSuffix}");
@@ -380,6 +410,20 @@ public class Phase1PersistenceIntegrationTests
         Assert.ThrowsAsync<DbUpdateException>(async () => await context.SaveChangesAsync()); // Same name and manufacturer fails
         context.ChangeTracker.Clear();
     }
+
+#if NAME_KEY_DROP
+    private static void AssertNameKeyConflict(ApplicationDbContext context, string indexName)
+    {
+        var exception = Assert.ThrowsAsync<DbUpdateException>(async () => await context.SaveChangesAsync());
+        Assert.That(exception!.InnerException, Is.TypeOf<SqlException>());
+        var sqlException = (SqlException)exception.InnerException!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(sqlException.Number, Is.EqualTo(2601).Or.EqualTo(2627));
+            Assert.That(sqlException.Message, Does.Contain(indexName));
+        });
+    }
+#endif
 
     [Test]
     public async Task UniqueConstraint_InputProduct_Name_Manufacturer_NullAndWhitespace_ShouldEnforceUniqueness()
@@ -424,17 +468,49 @@ public class Phase1PersistenceIntegrationTests
         var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
         // 1. CK_MemberOrchards_Status
+#if NAME_KEY_DROP
+        const string orchardName = "Vườn Test";
+        var exOrchard = Assert.ThrowsAsync<SqlException>(async () =>
+            await context.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO MemberOrchards (Id, OrchardName, Address, Status, NormalizedNameKey)
+                VALUES ({Guid.NewGuid()}, {orchardName}, N'Địa chỉ', 'InvalidStatus', {NormalizedNameKey.Encode(orchardName)})
+                """));
+#elif NAME_KEY_ENFORCE
+        const string orchardName = "Vườn Test";
+        var exOrchard = Assert.ThrowsAsync<SqlException>(async () =>
+            await context.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO MemberOrchards (Id, OrchardCode, OrchardName, Address, Status, NormalizedNameKey)
+                VALUES ({Guid.NewGuid()}, {$"CHK_{Guid.NewGuid():N}"[..10]}, {orchardName}, N'Địa chỉ', 'InvalidStatus', {NormalizedNameKey.Encode(orchardName)})
+                """));
+#else
         var exOrchard = Assert.ThrowsAsync<SqlException>(async () =>
             await context.Database.ExecuteSqlRawAsync(
                 "INSERT INTO MemberOrchards (Id, OrchardCode, OrchardName, Address, Status) VALUES ({0}, {1}, {2}, {3}, {4})",
                 Guid.NewGuid(), $"CHK_{Guid.NewGuid().ToString("N")[..6]}", "Vườn Test", "Địa chỉ", "InvalidStatus"));
+#endif
         Assert.That(exOrchard!.Number, Is.EqualTo(547), "Should violate CK_MemberOrchards_Status");
 
         // 2. CK_FruitTypes_Status
+#if NAME_KEY_DROP
+        const string fruitName = "Trái Cây Test";
+        var exFruitType = Assert.ThrowsAsync<SqlException>(async () =>
+            await context.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO FruitTypes (Id, Name, Status, NormalizedNameKey)
+                VALUES ({Guid.NewGuid()}, {fruitName}, 'InvalidStatus', {NormalizedNameKey.Encode(fruitName)})
+                """));
+#elif NAME_KEY_ENFORCE
+        const string fruitName = "Trái Cây Test";
+        var exFruitType = Assert.ThrowsAsync<SqlException>(async () =>
+            await context.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO FruitTypes (Id, Code, Name, Status, NormalizedNameKey)
+                VALUES ({Guid.NewGuid()}, {$"CHK_{Guid.NewGuid():N}"[..10]}, {fruitName}, 'InvalidStatus', {NormalizedNameKey.Encode(fruitName)})
+                """));
+#else
         var exFruitType = Assert.ThrowsAsync<SqlException>(async () =>
             await context.Database.ExecuteSqlRawAsync(
                 "INSERT INTO FruitTypes (Id, Code, Name, Status) VALUES ({0}, {1}, {2}, {3})",
                 Guid.NewGuid(), $"CHK_{Guid.NewGuid().ToString("N")[..6]}", "Trái Cây Test", "InvalidStatus"));
+#endif
         Assert.That(exFruitType!.Number, Is.EqualTo(547), "Should violate CK_FruitTypes_Status");
 
         // 3. CK_InputProducts_Status
@@ -474,13 +550,13 @@ public class Phase1PersistenceIntegrationTests
         var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
         // 1. Multiple orchards with OwnerId == null: should succeed
-        var orchardNull1LegacyCode = $"VO_N1_{testSuffix}".Trim().ToUpperInvariant();
-        var orchardNull1 = MemberOrchard.Create("Vườn Chưa Chủ 1", "Địa chỉ 1");
-        var orchardNull2LegacyCode = $"VO_N2_{testSuffix}".Trim().ToUpperInvariant();
-        var orchardNull2 = MemberOrchard.Create("Vườn Chưa Chủ 2", "Địa chỉ 2");
+        var orchardNull1 = MemberOrchard.Create($"Vườn Chưa Chủ 1 {testSuffix}", "Địa chỉ 1");
+        var orchardNull2 = MemberOrchard.Create($"Vườn Chưa Chủ 2 {testSuffix}", "Địa chỉ 2");
         await context.MemberOrchards.AddRangeAsync(orchardNull1, orchardNull2);
-        context.Entry(orchardNull1).Property<string>("OrchardCode").CurrentValue = orchardNull1LegacyCode;
-        context.Entry(orchardNull2).Property<string>("OrchardCode").CurrentValue = orchardNull2LegacyCode;
+#if !NAME_KEY_DROP
+        context.Entry(orchardNull1).Property<string>("OrchardCode").CurrentValue = LegacyCatalogCode.Normalize($"VO_N1_{testSuffix}");
+        context.Entry(orchardNull2).Property<string>("OrchardCode").CurrentValue = LegacyCatalogCode.Normalize($"VO_N2_{testSuffix}");
+#endif
         await context.SaveChangesAsync();
 
         Assert.Multiple(() =>
@@ -494,16 +570,18 @@ public class Phase1PersistenceIntegrationTests
         context.Users.Add(user);
         await context.SaveChangesAsync();
 
-        var orchardOwned1LegacyCode = $"VO_OWN1_{testSuffix}".Trim().ToUpperInvariant();
-        var orchardOwned1 = MemberOrchard.Create("Vườn Có Chủ 1", "Địa chỉ 1", ownerId: user.Id);
+        var orchardOwned1 = MemberOrchard.Create($"Vườn Có Chủ 1 {testSuffix}", "Địa chỉ 1", ownerId: user.Id);
         context.MemberOrchards.Add(orchardOwned1);
-        context.Entry(orchardOwned1).Property<string>("OrchardCode").CurrentValue = orchardOwned1LegacyCode;
+#if !NAME_KEY_DROP
+        context.Entry(orchardOwned1).Property<string>("OrchardCode").CurrentValue = LegacyCatalogCode.Normalize($"VO_OWN1_{testSuffix}");
+#endif
         await context.SaveChangesAsync();
 
-        var orchardOwned2LegacyCode = $"VO_OWN2_{testSuffix}".Trim().ToUpperInvariant();
-        var orchardOwned2 = MemberOrchard.Create("Vườn Có Chủ 2", "Địa chỉ 2", ownerId: user.Id);
+        var orchardOwned2 = MemberOrchard.Create($"Vườn Có Chủ 2 {testSuffix}", "Địa chỉ 2", ownerId: user.Id);
         context.MemberOrchards.Add(orchardOwned2);
-        context.Entry(orchardOwned2).Property<string>("OrchardCode").CurrentValue = orchardOwned2LegacyCode;
+#if !NAME_KEY_DROP
+        context.Entry(orchardOwned2).Property<string>("OrchardCode").CurrentValue = LegacyCatalogCode.Normalize($"VO_OWN2_{testSuffix}");
+#endif
 
         var ex = Assert.ThrowsAsync<DbUpdateException>(async () => await context.SaveChangesAsync());
         Assert.That(ex!.InnerException, Is.InstanceOf<SqlException>());
@@ -522,12 +600,16 @@ public class Phase1PersistenceIntegrationTests
         // 1. Restrict delete on FruitType when it has Varieties
         var ft = FruitType.Create($"Fruit_Res_{testSuffix}");
         context.FruitTypes.Add(ft);
+#if !NAME_KEY_DROP
         context.Entry(ft).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT_RES_{testSuffix}");
+#endif
         await context.SaveChangesAsync();
 
         var vr = Variety.Create(ft.Id, "Variety Res");
         context.Varieties.Add(vr);
+#if !NAME_KEY_DROP
         context.Entry(vr).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR_RES_{testSuffix}");
+#endif
         await context.SaveChangesAsync();
 
         context.ChangeTracker.Clear();
@@ -543,10 +625,11 @@ public class Phase1PersistenceIntegrationTests
         context.Users.Add(ownerUser);
         await context.SaveChangesAsync();
 
-        var orchardLegacyCode = $"VO_RES_{testSuffix}".Trim().ToUpperInvariant();
-        var orchard = MemberOrchard.Create("Vườn Restrict", "Địa chỉ", ownerId: ownerUser.Id);
+        var orchard = MemberOrchard.Create($"Vườn Restrict {testSuffix}", "Địa chỉ", ownerId: ownerUser.Id);
         context.MemberOrchards.Add(orchard);
-        context.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
+#if !NAME_KEY_DROP
+        context.Entry(orchard).Property<string>("OrchardCode").CurrentValue = LegacyCatalogCode.Normalize($"VO_RES_{testSuffix}");
+#endif
         await context.SaveChangesAsync();
 
         Assert.ThrowsAsync<SqlException>(async () =>
@@ -981,16 +1064,13 @@ public class Phase1PersistenceIntegrationTests
     {
         var uniqueDbSuffix = Guid.NewGuid().ToString("N")[..8];
 
-        using var scope = _factory.Services.CreateScope();
-        var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var connStr = context.Database.GetConnectionString()!;
-        CustomWebApplicationFactory.AssertSafeIntegrationTestDatabase(connStr);
+        await using var context = new ApplicationDbContext(HistoricalMigrationDatabase.CreateOptions());
+        var ct = TestContext.CurrentContext.CancellationToken;
+        await using var lease = await HistoricalMigrationDatabase.ResetAndMigrateAsync(context, "20260929044954_RemoveRefreshTokenCreatedByIp");
 
         try
         {
-            // 1. Establish clean baseline schema and migrate UP to baseline migration
-            await ResetAndMigrateToAsync(context, "20260929044954_RemoveRefreshTokenCreatedByIp");
-            var migrator = context.GetInfrastructure().GetRequiredService<IMigrator>();
+            var migrator = context.GetService<IMigrator>();
 
             // 2. Seed baseline data in Users and RefreshTokens
             var baselineUserId = Guid.NewGuid();
@@ -1007,7 +1087,9 @@ public class Phase1PersistenceIntegrationTests
                 baselineTokenId, baselineUserId, "token_hash_value_123", DateTimeOffset.UtcNow.AddDays(7), DateTimeOffset.UtcNow, Guid.NewGuid());
 
             // 3. Migrate to Phase 1 initial migration (simulating existing applied Phase 1 schema)
-            await migrator.MigrateAsync("20261020071442_Phase1_MasterData_And_MemberOrchards");
+            await lease.VerifyAsync(ct);
+            await migrator.MigrateAsync("20261020071442_Phase1_MasterData_And_MemberOrchards", ct);
+            await lease.VerifyAsync(ct);
 
             // 4. Seed Phase 1 master data and input product before delta upgrade
             var initialUnit = Unit.Create($"U_UPG_{uniqueDbSuffix}", "Upgrade Unit");
@@ -1017,7 +1099,9 @@ public class Phase1PersistenceIntegrationTests
             await context.SaveChangesAsync();
 
             // 5. Upgrade to latest migration (Phase 1 delta migration for unfiltered unique index)
-            await context.Database.MigrateAsync();
+            await lease.VerifyAsync(ct);
+            await context.Database.MigrateAsync(ct);
+            await lease.VerifyAsync(ct);
 
             // 6. Verify baseline user & refresh token data is completely preserved
             context.ChangeTracker.Clear();
@@ -1052,11 +1136,7 @@ public class Phase1PersistenceIntegrationTests
         }
         finally
         {
-            await ResetAndMigrateToAsync(context);
-            await context.Database.ExecuteSqlRawAsync(
-                "UPDATE [MemberOrchards] SET [OwnerId] = NULL; DELETE FROM [SeasonProductionSummaryGrades]; DELETE FROM [SeasonProductionSummaries]; DELETE FROM [Notifications]; DELETE FROM [RefreshTokens]; DELETE FROM [Users];");
-            var initialiser = scope.ServiceProvider.GetRequiredService<ApplicationDbContextInitialiser>();
-            await initialiser.SeedAsync();
+            await lease.ResetAndMigrateAsync();
         }
     }
 
@@ -1079,14 +1159,15 @@ public class Phase1PersistenceIntegrationTests
         };
         var polygon = _geometryFactory.CreatePolygon(polygonCoords);
 
-        var orchardLegacyCode = $"VO_GEO_{testSuffix}".Trim().ToUpperInvariant();
         var orchard = MemberOrchard.Create(
-            "Vườn Định Vị Cần Thơ",
+            $"Vườn Định Vị Cần Thơ {testSuffix}",
             "Cần Thơ",
             approximateArea: 50000m);
         orchard.UpdateBoundary(polygon);
         context.MemberOrchards.Add(orchard);
-        context.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
+#if !NAME_KEY_DROP
+        context.Entry(orchard).Property<string>("OrchardCode").CurrentValue = LegacyCatalogCode.Normalize($"VO_GEO_{testSuffix}");
+#endif
         await context.SaveChangesAsync();
 
         // Query spatial containment:
@@ -1112,7 +1193,8 @@ public class Phase1PersistenceIntegrationTests
         var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
         // 1. Verify no pending model changes
-        var hasPendingChanges = context.Database.HasPendingModelChanges();
+        await using var expand = new ApplicationDbContext(HistoricalMigrationDatabase.CreateOptions());
+        var hasPendingChanges = expand.Database.HasPendingModelChanges();
         Assert.That(hasPendingChanges, Is.False, "Database model should have zero pending changes after Phase 1 migration.");
 
         // 2. Verify all foreign keys in the model have a corresponding index covering their FK columns

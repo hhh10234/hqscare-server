@@ -112,7 +112,6 @@ public sealed class OrchardsController : ApiControllerBase
         [FromRoute] Guid orchardId,
         [FromQuery] Guid? zoneId = null,
         [FromQuery] Guid? varietyId = null,
-        [FromQuery] string? fruitType = null,
         [FromQuery] bool includeRowBreakdown = false,
         [FromQuery] Guid? fruitTypeId = null,
         CancellationToken ct = default)
@@ -121,9 +120,9 @@ public sealed class OrchardsController : ApiControllerBase
             orchardId,
             zoneId,
             varietyId,
-            fruitType,
             includeRowBreakdown,
-            fruitTypeId);
+            fruitTypeId,
+            HasObsoleteFruitTypeQuery: Request.Query.ContainsKey("fruitType"));
         var result = await Sender.Send(query, ct);
         return HandleResult(result);
     }
@@ -156,7 +155,7 @@ public sealed class OrchardsController : ApiControllerBase
         [FromBody] CreateZoneRequest request,
         CancellationToken ct)
     {
-        var command = new CreateZoneCommand(orchardId, request.ZoneCode, request.ZoneName, request.ZonePolygon);
+        var command = new CreateZoneCommand(orchardId, request.ZoneName, request.ZonePolygon);
         var result = await Sender.Send(command, ct);
         var location = result.IsSuccess ? $"/api/orchards/{orchardId}/zones/{result.Value.Id}" : null;
         return HandleCreatedResult(result, location);

@@ -4,6 +4,9 @@ namespace HQSCare.Domain.Repositories;
 
 public interface IZoneRepository
 {
+#if NAME_KEY_DROP
+    Task AddAsync(Zone zone, CancellationToken ct);
+#endif
     Task<Zone?> GetByIdAsync(Guid id, CancellationToken ct = default);
     Task<Zone?> GetByIdWithoutRowsAsync(Guid id, CancellationToken ct = default);
     Task<int?> GetVertexCountByIdAsync(Guid zoneId, Guid? memberOrchardId = null, CancellationToken ct = default);

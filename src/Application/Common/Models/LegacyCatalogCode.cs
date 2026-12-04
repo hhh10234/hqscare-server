@@ -1,3 +1,4 @@
+#if !NAME_KEY_DROP
 namespace HQSCare.Application.Common.Models;
 
 public static class LegacyCatalogCode
@@ -6,3 +7,4 @@ public static class LegacyCatalogCode
 
     public static string Normalize(string value) => value.Trim().ToUpperInvariant();
 }
+#endif

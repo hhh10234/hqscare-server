@@ -56,6 +56,17 @@ namespace HQSCare.Infrastructure;
 
 public static class DependencyInjection
 {
+#if !NAME_KEY_DROP
+    public static IServiceCollection AddNameKeyEnforceInfrastructure(this IServiceCollection services,
+        IConfiguration configuration, IHostEnvironment environment, bool isDocumentGenerationRun)
+    {
+        services.AddInfrastructure(configuration, environment, isDocumentGenerationRun);
+        services.AddScoped<IFruitTypeLegacyCodes>(sp => new FruitTypeRepository(sp.GetRequiredService<ApplicationDbContext>(), CatalogNameLookupProfile.Enforce));
+        services.AddScoped<IVarietyLegacyCodes>(sp => new VarietyRepository(sp.GetRequiredService<ApplicationDbContext>(), CatalogNameLookupProfile.Enforce));
+        return services;
+    }
+#endif
+
     public static IServiceCollection AddInfrastructure(
         this IServiceCollection services,
         IConfiguration configuration,
@@ -164,9 +175,13 @@ public static class DependencyInjection
         services.AddScoped<IUserQueries>(sp => sp.GetRequiredService<UserRepository>());
         services.AddScoped<IPasswordChangeRequirementQueries>(sp => sp.GetRequiredService<UserRepository>());
         services.AddScoped<IMemberOrchardRepository, MemberOrchardRepository>();
+#if !NAME_KEY_DROP
         services.AddScoped<IMemberOrchardLegacyCodes, MemberOrchardRepository>();
+#endif
         services.AddScoped<IFruitTypeRepository, FruitTypeRepository>();
+#if !NAME_KEY_DROP
         services.AddScoped<IFruitTypeLegacyCodes, FruitTypeRepository>();
+#endif
         services.AddScoped<IFruitTypeQueries, FruitTypeQueries>();
         services.AddScoped<IInputProductRepository, InputProductRepository>();
         services.AddScoped<IInputProductQueries, InputProductQueries>();
@@ -175,7 +190,9 @@ public static class DependencyInjection
         services.AddScoped<IUnitRepository, UnitRepository>();
         services.AddScoped<IUnitQueries, UnitQueries>();
         services.AddScoped<IVarietyRepository, VarietyRepository>();
+#if !NAME_KEY_DROP
         services.AddScoped<IVarietyLegacyCodes, VarietyRepository>();
+#endif
         services.AddScoped<IVarietyQueries, VarietyQueries>();
         services.AddScoped<IMemberOrchardQueries, MemberOrchardQueries>();
         services.AddScoped<IChangeHistoryRepository, ChangeHistoryRepository>();
@@ -183,13 +200,17 @@ public static class DependencyInjection
         services.AddScoped<IPlantRepository, PlantRepository>();
         services.AddScoped<ZoneRepository>();
         services.AddScoped<IZoneRepository>(sp => sp.GetRequiredService<ZoneRepository>());
+#if !NAME_KEY_DROP
         services.AddScoped<IZoneLegacyCodes>(sp => sp.GetRequiredService<ZoneRepository>());
+#endif
         services.AddScoped<IOrchardMapQueries>(sp => sp.GetRequiredService<ZoneRepository>());
         services.AddScoped<PlantRepository>();
         services.AddScoped<IPlantRepository>(sp => sp.GetRequiredService<PlantRepository>());
         services.AddScoped<IPlantQueries>(sp => sp.GetRequiredService<PlantRepository>());
         services.AddScoped<IPlantingRowRepository, PlantingRowRepository>();
+#if !NAME_KEY_DROP
         services.AddScoped<IPlantingRowLegacyCodes, PlantingRowRepository>();
+#endif
         services.AddScoped<IPlantPositionRepository, PlantPositionRepository>();
         services.AddScoped<IPlantPositionQueries, PlantPositionQueries>();
         services.AddSingleton<IGeodeticDistanceCalculator, GeodeticDistanceCalculator>();

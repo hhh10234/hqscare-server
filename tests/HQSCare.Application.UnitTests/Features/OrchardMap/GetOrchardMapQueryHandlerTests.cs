@@ -54,7 +54,7 @@ public class GetOrchardMapQueryHandlerTests
     private void SeedOwnOrchard(GeoJsonPolygonDto? boundary)
     {
         _orchardMapQueries.OrchardsByOwnerId[_ownerId] =
-            new OrchardMapHeaderDto(_orchardId, "ORC-01", "Green Valley Orchard", OrchardStatus.Active, boundary);
+            new OrchardMapHeaderDto(_orchardId, "Green Valley Orchard", OrchardStatus.Active, boundary);
     }
 
     private static GetOrchardMapQuery NoFilters() => new(null, null, null, null, null);
@@ -76,7 +76,7 @@ public class GetOrchardMapQueryHandlerTests
     public async Task Handle_UsesCurrentUserIdToFindOrchard()
     {
         _orchardMapQueries.OrchardsByOwnerId[Guid.NewGuid()] =
-            new OrchardMapHeaderDto(Guid.NewGuid(), "ORC-99", "Other Owner Orchard", OrchardStatus.Active, _boundary);
+            new OrchardMapHeaderDto(Guid.NewGuid(), "Other Owner Orchard", OrchardStatus.Active, _boundary);
 
         var result = await CreateHandler().Handle(NoFilters(), CancellationToken.None);
 
@@ -193,7 +193,7 @@ public class GetOrchardMapQueryHandlerTests
     public async Task Handle_ReturnsLayersAndTruncatedLayersFromQueries()
     {
         SeedOwnOrchard(_boundary);
-        var zone = new MapZoneDto(Guid.NewGuid(), "ZN-01", "Zone 1", _boundary, 2, 1);
+        var zone = new MapZoneDto(Guid.NewGuid(), "Zone 1", _boundary, 2, 1);
         _orchardMapQueries.LayersResult = new OrchardMapLayersDto([zone], [], [], [OrchardMapLayer.Positions]);
 
         var result = await CreateHandler().Handle(NoFilters(), CancellationToken.None);
@@ -201,7 +201,6 @@ public class GetOrchardMapQueryHandlerTests
         Assert.Multiple(() =>
         {
             Assert.That(result.IsSuccess, Is.True);
-            Assert.That(result.Value.OrchardCode, Is.EqualTo("ORC-01"));
             Assert.That(result.Value.Status, Is.EqualTo(OrchardStatus.Active));
             Assert.That(result.Value.Zones, Has.Count.EqualTo(1));
             Assert.That(result.Value.Zones[0], Is.EqualTo(zone));

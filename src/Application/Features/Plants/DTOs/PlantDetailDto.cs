@@ -7,7 +7,6 @@ public sealed record PlantDetailDto(
     byte[] RowVersion,
     PlantLocationDto Location,
     Guid VarietyId,
-    string VarietyCode,
     string VarietyName,
     DateOnly PlantingDate,
     PlantLifecycleStatus LifecycleStatus,

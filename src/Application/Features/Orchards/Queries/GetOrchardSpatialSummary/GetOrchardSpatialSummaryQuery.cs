@@ -8,6 +8,6 @@ public sealed record GetOrchardSpatialSummaryQuery(
     Guid OrchardId,
     Guid? ZoneId,
     Guid? VarietyId,
-    string? FruitType,
     bool IncludeRowBreakdown,
-    Guid? FruitTypeId = null) : IQuery<Result<OrchardSpatialSummaryDto>>;
+    Guid? FruitTypeId = null,
+    bool HasObsoleteFruitTypeQuery = false) : IQuery<Result<OrchardSpatialSummaryDto>>;

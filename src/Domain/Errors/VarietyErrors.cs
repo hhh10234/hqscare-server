@@ -19,14 +19,12 @@ public static class VarietyErrors
 
     [ErrorMetadata(NameAlreadyExistsCode,
         Description = "The variety name already exists within the selected fruit type.",
-        Conditions = "The trimmed name is used by another variety with the same FruitTypeId, including inactive entries.",
-        Distinctions = "Names under different fruit types are allowed; comparison follows the current database collation.",
+        Conditions = "Another variety with the same FruitTypeId, including an inactive one, matches the name in the legacy check or holds the enforced normalized name key.",
+        Distinctions = "Names under different fruit types are allowed. The legacy check uses database collation; the enforced key uses normalized byte equality.",
         DefaultHttpStatus = 409,
         Location = ErrorPayloadLocation.ErrorCode)]
-    public static Error NameAlreadyExists(string name, string? existingCode) =>
-        Error.Conflict(NameAlreadyExistsCode, existingCode is null
-            ? $"Variety name '{name}' is already used in this fruit type. Please enter a different name."
-            : $"Variety name '{name}' is already used by variety with code '{existingCode}' in this fruit type. Please enter a different name.");
+    public static Error NameAlreadyExists(string name) =>
+        Error.Conflict(NameAlreadyExistsCode, $"Variety name '{name}' is already used in this fruit type. Please enter a different name.");
 
     public const string NotFoundCode = "Variety.NotFound";
 

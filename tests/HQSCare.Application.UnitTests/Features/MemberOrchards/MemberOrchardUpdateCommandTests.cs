@@ -315,7 +315,7 @@ public class GetMemberOrchardByIdQueryTests
     {
         var id = Guid.NewGuid();
         var dto = new MemberOrchardDetailDto(
-            id, "ORCHARD", "Name", "Address", null, null, OrchardStatus.Active, new byte[8]);
+            id, "Name", "Address", null, null, OrchardStatus.Active, new byte[8]);
         var handler = new GetMemberOrchardByIdQueryHandler(new StubQueries(exists ? dto : null));
 
         var result = await handler.Handle(new GetMemberOrchardByIdQuery(id), CancellationToken.None);

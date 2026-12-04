@@ -1,4 +1,5 @@
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.Orchards.DTOs;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Errors;
@@ -25,14 +26,18 @@ internal sealed class GetOrchardSpatialSummaryQueryHandler(
             return Result.Failure<OrchardSpatialSummaryDto>(MemberOrchardErrors.NotFound(request.OrchardId));
         }
 
-        var fruitType = OrchardSpatialSummaryCalculator.NormalizeFruitType(request.FruitType);
+        if (request.HasObsoleteFruitTypeQuery)
+        {
+            return Result.Failure<OrchardSpatialSummaryDto>(ValidationError.FromItems(
+                [new ValidationErrorItem("fruitType", CommonValidationCodes.FruitTypeUnsupported,
+                    "The fruit type code filter is no longer supported. Use fruitTypeId instead.")]));
+        }
 
         return await orchardQueries.GetSpatialSummaryAsync(
             request.OrchardId,
             currentUser.Id,
             request.ZoneId,
             request.VarietyId,
-            fruitType,
             request.IncludeRowBreakdown,
             request.FruitTypeId,
             cancellationToken);

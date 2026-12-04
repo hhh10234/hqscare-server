@@ -266,9 +266,9 @@ public class FulfillmentContributionsIntegrationTests
         var (orchard, zone, variety, season, _, unit) = await MonitoringReportingTestHelpers.SeedOrchardHierarchyAsync(db, actor, "PAGE");
         var suffix = Guid.NewGuid().ToString("N");
         var bLegacyCode = $"B-{suffix}".Trim().ToUpperInvariant();
-        var b = MemberOrchard.Create("Orchard B", "Test Address");
+        var b = MemberOrchard.Create($"Orchard B {suffix}", "Test Address");
         var cLegacyCode = $"C-{suffix}".Trim().ToUpperInvariant();
-        var c = MemberOrchard.Create("Withdrawn Only", "Test Address");
+        var c = MemberOrchard.Create($"Withdrawn Only {suffix}", "Test Address");
         var created = OutputContract.Create($"P-{suffix}", "Private Buyer", _day, _day.AddMonths(1));
         Assert.That(created.IsSuccess, Is.True);
         var contract = created.Value;
@@ -283,8 +283,8 @@ public class FulfillmentContributionsIntegrationTests
         var withdrawn = OutputCommitment.Create(c.Id, first.Value.Id, 20m, _day, _now, _day);
         Assert.That(old.IsSuccess && withdrawn.IsSuccess, Is.True);
         await db.AddRangeAsync(b, c, contract, request.Value, old.Value, withdrawn.Value);
-        db.Entry(b).Property<string>("OrchardCode").CurrentValue = bLegacyCode;
-        db.Entry(c).Property<string>("OrchardCode").CurrentValue = cLegacyCode;
+        db.Entry(b).SetLegacyCatalogCode("OrchardCode", bLegacyCode);
+        db.Entry(c).SetLegacyCatalogCode("OrchardCode", cLegacyCode);
         await db.SaveChangesAsync();
         db.Entry(old.Value).Property(x => x.DeletedAt).CurrentValue = _now;
         db.Entry(withdrawn.Value).Property(x => x.DeletedAt).CurrentValue = _now;

@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using FluentValidation;
+using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Api.Controllers;
 using HQSCare.Application;
 using HQSCare.Application.Common.Validation;
@@ -244,7 +245,7 @@ public partial class MaterialStockReceiptsIntegrationTests
                 var zoneLegacyCode = ($"Z_{Guid.NewGuid():N}"[..10]).Trim().ToUpperInvariant();
                 var zone = Zone.Create(orchardId, "Task Zone", polygon);
                 await db.Zones.AddAsync(zone);
-                db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
+                db.Entry(zone).SetLegacyCatalogCode("ZoneCode", zoneLegacyCode);
 
                 var findingRes = Finding.Create(
                     orchardId,

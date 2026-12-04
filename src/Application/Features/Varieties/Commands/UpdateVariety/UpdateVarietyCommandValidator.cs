@@ -28,6 +28,11 @@ internal sealed class UpdateVarietyCommandValidator : AbstractValidator<UpdateVa
             .WithErrorCode(VarietyValidationCodes.NameTooLong)
             .WithMessage($"Name must not exceed {Variety.MaxNameLength} characters.");
 
+        RuleFor(x => x.Name)
+            .Must(name => name is null || !name.Contains('￾'))
+            .WithErrorCode(VarietyValidationCodes.NameInvalidUnicode)
+            .WithMessage("Name must not contain U+FFFE.");
+
         RuleFor(x => x.Description)
             .Must(value => value is null || value.Trim().Length <= Variety.MaxDescriptionLength)
             .WithErrorCode(VarietyValidationCodes.DescriptionTooLong)

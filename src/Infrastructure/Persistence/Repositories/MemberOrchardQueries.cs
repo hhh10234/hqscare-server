@@ -4,7 +4,6 @@ using HQSCare.Application.Features.MemberOrchards;
 using HQSCare.Application.Features.MemberOrchards.DTOs;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
-using HQSCare.Infrastructure.Persistence.Configurations;
 using Microsoft.EntityFrameworkCore;
 
 namespace HQSCare.Infrastructure.Persistence.Repositories;
@@ -13,7 +12,7 @@ internal sealed class MemberOrchardQueries(ApplicationDbContext context)
     : IMemberOrchardQueries
 {
     private static readonly Expression<Func<MemberOrchard, MemberOrchardDetailDto>> DetailProjection = o => new(
-        o.Id, EF.Property<string>(o, LegacyCatalogCodeConfiguration.OrchardCode), o.OrchardName,
+        o.Id, o.OrchardName,
         o.Address, o.ApproximateArea, o.ContactInformation, o.Status, o.RowVersion);
 
     public async Task<PaginatedList<MemberOrchardDto>> GetAvailableOrchardsPagedAsync(
@@ -34,7 +33,7 @@ internal sealed class MemberOrchardQueries(ApplicationDbContext context)
         var items = await query.OrderBy(o => o.OrchardName).ThenBy(o => o.Id)
             .Skip((int)offset).Take(pageSize)
             .Select(o => new MemberOrchardDto(
-                o.Id, EF.Property<string>(o, LegacyCatalogCodeConfiguration.OrchardCode), o.OrchardName,
+                o.Id, o.OrchardName,
                 o.Address, o.ApproximateArea, o.ContactInformation, o.Status.ToString(), o.OwnerId, o.RowVersion))
             .ToListAsync(ct);
 
@@ -71,8 +70,7 @@ internal sealed class MemberOrchardQueries(ApplicationDbContext context)
         if (!string.IsNullOrWhiteSpace(searchTerm))
         {
             var term = searchTerm.Trim();
-            query = query.Where(o => EF.Property<string>(o, LegacyCatalogCodeConfiguration.OrchardCode).Contains(term) ||
-                o.OrchardName.Contains(term));
+            query = query.Where(o => o.OrchardName.Contains(term));
         }
 
         var count = await query.CountAsync(ct);

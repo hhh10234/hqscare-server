@@ -46,7 +46,9 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
     private static readonly JsonSerializerOptions _jsonOptions = TestJsonOptions.CaseInsensitive;
     private static readonly GeometryFactory _geometryFactory = new(new PrecisionModel(), 4326);
     private static readonly Regex _hex32Regex = new("^[0-9a-f]{32}$", RegexOptions.Compiled);
+#if !NAME_KEY_DROP
     private static readonly Regex _autoZoneCodeRegex = new("^ZN-[0-9A-F]{32}$", RegexOptions.Compiled);
+#endif
 
     private static readonly string[] _expectedOpenApiZoneOps =
     [
@@ -69,14 +71,14 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
     ];
 
     private static readonly string[] _expectedZoneOrder12 =
-        [.. Enumerable.Range(1, 12).Select(static i => $"ZN-{i:D2}")];
+        [.. Enumerable.Range(1, 12).Select(static i => $"Zone {i:D2}")];
 
     private static readonly string[] _expectedRowPage1 =
-        [.. Enumerable.Range(1, 10).Select(static i => $"ROW-{i:D2}")];
+        [.. Enumerable.Range(1, 10).Select(static i => $"Row {i:D2}")];
 
-    private static readonly string[] _expectedRowPage2 = ["ROW-11", "ROW-12"];
-    private static readonly string[] _expectedPagedZoneOrder2 = ["ZN-01", "ZN-02"];
-    private static readonly string[] _expectedPagedZoneOrderPage2 = ["ZN-03"];
+    private static readonly string[] _expectedRowPage2 = ["Row 11", "Row 12"];
+    private static readonly string[] _expectedPagedZoneOrder2 = ["Zone 1", "Zone 2"];
+    private static readonly string[] _expectedPagedZoneOrderPage2 = ["Zone 3"];
 
     private static readonly double[][] _expectedBoundaryRing =
     [
@@ -287,7 +289,6 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var suffix = Guid.NewGuid().ToString("N")[..8];
-        var orchardLegacyCode = $"VO_{suffix}".Trim().ToUpperInvariant();
         var orchard = MemberOrchard.Create(
             $"Orchard {suffix}",
             "Ben Tre",
@@ -306,7 +307,9 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         }
 
         db.MemberOrchards.Add(orchard);
-        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
+#if !NAME_KEY_DROP
+        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = LegacyCatalogCode.Normalize($"VO_{suffix}");
+#endif
         await db.SaveChangesAsync();
 
         return (token, orchard.Id, ownerId);
@@ -319,13 +322,14 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var suffix = Guid.NewGuid().ToString("N")[..8];
-        var zoneLegacyCode = ($"ZN-{suffix}").Trim().ToUpperInvariant();
         var zone = Zone.Create(
             orchardId,
             $"Zone {suffix}",
             CreateNtsPolygon(105.71, 10.01, 105.75, 10.05));
         db.Zones.Add(zone);
-        db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
+#if !NAME_KEY_DROP
+        db.Entry(zone).Property<string>("ZoneCode").CurrentValue = LegacyCatalogCode.Normalize($"ZN-{suffix}");
+#endif
         await db.SaveChangesAsync();
 
         return (token, orchardId, zone.Id, ownerId);
@@ -337,13 +341,14 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var rowLegacyCode = ($"ROW-{Guid.NewGuid():N}"[..12]).Trim().ToUpperInvariant();
         var row = PlantingRow.Create(
             zoneId,
             "Seeded Planting Row",
             CreateNtsLineString(105.72, 10.02, 105.74, 10.04));
         db.PlantingRows.Add(row);
-        db.Entry(row).Property<string>("RowCode").CurrentValue = rowLegacyCode;
+#if !NAME_KEY_DROP
+        db.Entry(row).Property<string>("RowCode").CurrentValue = LegacyCatalogCode.Normalize($"ROW-{Guid.NewGuid():N}"[..12]);
+#endif
         await db.SaveChangesAsync();
 
         return (token, orchardId, zoneId, row.Id, RowVersionHelper.ToBase64(row.RowVersion), ownerId);
@@ -409,7 +414,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
     {
         var poly = CreateGeoJsonPolygon(105.71, 10.01, 105.74, 10.04);
         var boundaryContent = JsonContent.Create(new ConfigureBoundaryRequest(poly, rowVersion));
-        var createContent = JsonContent.Create(new CreateZoneRequest("ZN-MAT", "Matrix Zone", poly));
+        var createContent = JsonContent.Create(new CreateZoneRequest("Matrix Zone", poly));
         var updateContent = JsonContent.Create(new UpdateZoneRequest("Matrix Zone Updated", poly, rowVersion));
 
         var specs = new (string Name, HttpMethod Method, string Url, HttpContent? Content)[]
@@ -449,7 +454,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         Func<string, HttpResponseMessage, Task> assertResponseAsync)
     {
         var line = CreateGeoJsonLineString(105.72, 10.02, 105.74, 10.02);
-        var createContent = JsonContent.Create(new CreatePlantingRowRequest("ROW-MAT", "Matrix Row", line));
+        var createContent = JsonContent.Create(new CreatePlantingRowRequest("Matrix Row", line));
         var updateContent = JsonContent.Create(new UpdatePlantingRowRequest("Matrix Row Updated", line, rowVersion));
 
         var specs = new (string Name, HttpMethod Method, string Url, HttpContent? Content)[]
@@ -479,6 +484,11 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
 
     private static string ResolveDiskOpenApiPath([CallerFilePath] string sourcePath = "")
     {
+        if (OperatingSystem.IsLinux() && File.Exists("/.dockerenv") && File.Exists("/test-content/openapi.json"))
+        {
+            return "/test-content/openapi.json";
+        }
+
         var current = new DirectoryInfo(Path.GetDirectoryName(sourcePath)!);
         while (current is not null)
         {
@@ -760,7 +770,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
 
         using var createZoneEmpty = await ownerClient.PostAsJsonAsync(
             $"/api/orchards/{Guid.Empty}/zones",
-            new CreateZoneRequest("ZN-E", "Empty Orchard", validPoly));
+            new CreateZoneRequest("Empty Orchard", validPoly));
         await AssertValidationProblemAsync(createZoneEmpty, "orchardId", ZoneValidationCodes.OrchardIdRequired);
 
         using var updateZoneEmptyOrchard = await ownerClient.PutAsJsonAsync(
@@ -915,7 +925,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
             seedDb.Zones.Add(Zone.Create(
                 orchardId,
                 "Edge Touching Zone",
-                CreateNtsPolygon(105.77, 10.00, 105.79, 10.02))).Property<string>("ZoneCode").CurrentValue = "ZN-EDGE";
+                CreateNtsPolygon(105.77, 10.00, 105.79, 10.02))).SetLegacyCatalogCode("ZoneCode", "ZN-EDGE");
             await seedDb.SaveChangesAsync();
         }
 
@@ -991,7 +1001,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
             seedDb.Zones.Add(Zone.Create(
                 orchardId,
                 "Zone Alpha",
-                CreateNtsPolygon(105.75, 10.02, 105.79, 10.05))).Property<string>("ZoneCode").CurrentValue = "ZN-ALPHA";
+                CreateNtsPolygon(105.75, 10.02, 105.79, 10.05))).SetLegacyCatalogCode("ZoneCode", "ZN-ALPHA");
             await seedDb.SaveChangesAsync();
         }
 
@@ -1097,14 +1107,17 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         using var ownerClient = CreateAuthorizedClient(token);
 
         var zonePoly = CreateGeoJsonPolygon(105.71, 10.01, 105.73, 10.03);
-        var req = new CreateZoneRequest("ZN-ALPHA", "North Mango Zone", zonePoly);
+        var req = new CreateZoneRequest("North Mango Zone", zonePoly);
 
         using var response = await ownerClient.PostAsJsonAsync($"/api/orchards/{orchardId}/zones", req);
         var dto = await response.Content.ReadFromJsonAsync<ZoneDto>(_jsonOptions);
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var saved = await db.Zones.AsNoTracking().FirstAsync(z => z.Id == dto!.Id);
+        var saved = await db.Zones.FirstAsync(z => z.Id == dto!.Id);
+#if !NAME_KEY_DROP
+        var code = await db.Zones.Where(z => z.Id == saved.Id).Select(z => EF.Property<string>(z, "ZoneCode")).SingleAsync();
+#endif
         var audit = await db.ChangeHistories.AsNoTracking()
             .SingleAsync(h => h.EntityType == "Zone" && h.EntityId == dto!.Id && h.Action == "Create");
 
@@ -1126,14 +1139,25 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         {
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
             Assert.That(response.Headers.Location?.ToString(), Is.EqualTo($"/api/orchards/{orchardId}/zones/{dto!.Id}"));
-            Assert.That(dto.ZoneCode, Is.EqualTo("ZN-ALPHA"));
+#if NAME_KEY_DROP
+            db.Entry(saved).AssertV1NameKey("North Mango Zone");
+#else
+            Assert.That(code, Does.Match("^ZN-[0-9A-F]{32}$"));
+#endif
             Assert.That(dto.ZoneName, Is.EqualTo("North Mango Zone"));
             Assert.That(Convert.FromBase64String(dto.RowVersion), Has.Length.EqualTo(8));
             Assert.That(saved.ZonePolygon.SRID, Is.EqualTo(4326));
             Assert.That(sqlSrid, Is.EqualTo(4326));
-            Assert.That(audit.ChangedFields, Is.EqualTo("ZoneCode,ZoneName,ZonePolygon"));
             Assert.That(audit.OldValues, Is.Null);
-            Assert.That(audit.NewValues, Is.Not.Null.And.Contains("ZN-ALPHA"));
+#if NAME_KEY_DROP
+            Assert.That(audit.ChangedFields, Is.EqualTo("ZoneName,ZonePolygon"));
+            using var snapshot = JsonDocument.Parse(audit.NewValues!);
+            Assert.That(snapshot.RootElement.GetProperty("ZoneName").GetString(), Is.EqualTo(saved.ZoneName));
+            Assert.That(snapshot.RootElement.TryGetProperty("ZoneCode", out _), Is.False);
+#else
+            Assert.That(audit.ChangedFields, Is.EqualTo("ZoneCode,ZoneName,ZonePolygon"));
+            Assert.That(audit.NewValues, Is.Not.Null.And.Contains(code));
+#endif
             Assert.That(audit.ChangedBy, Is.EqualTo(ownerId));
         });
     }
@@ -1147,30 +1171,35 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         using (var seedScope = _factory.Services.CreateScope())
         {
             var seedDb = seedScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            seedDb.Zones.Add(Zone.Create(orchardId, "Alpha", CreateNtsPolygon(105.71, 10.01, 105.73, 10.03))).Property<string>("ZoneCode").CurrentValue = "ZN-ALPHA";
+            seedDb.Zones.Add(Zone.Create(orchardId, "Alpha", CreateNtsPolygon(105.71, 10.01, 105.73, 10.03))).SetLegacyCatalogCode("ZoneCode", "ZN-ALPHA");
             await seedDb.SaveChangesAsync();
         }
 
-        var paddedCode50 = "  ab-" + new string('c', 47) + "  ";
-        var expectedCode50 = "AB-" + new string('C', 47);
         var paddedName100 = "   " + new string('Z', 100) + "   ";
         var expectedName100 = new string('Z', 100);
 
         using var response = await ownerClient.PostAsJsonAsync(
             $"/api/orchards/{orchardId}/zones",
-            new CreateZoneRequest(paddedCode50, paddedName100, CreateGeoJsonPolygon(105.73, 10.01, 105.75, 10.03)));
+            new CreateZoneRequest(paddedName100, CreateGeoJsonPolygon(105.73, 10.01, 105.75, 10.03)));
         var dto = await response.Content.ReadFromJsonAsync<ZoneDto>(_jsonOptions);
 
         using var verifyScope = _factory.Services.CreateScope();
         var verifyDb = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+#if NAME_KEY_DROP
+        var saved = await verifyDb.Zones.SingleAsync(z => z.Id == dto!.Id);
+#else
         var saved = await verifyDb.Zones.AsNoTracking().Where(z => z.Id == dto!.Id)
             .Select(z => new { z.ZoneName, ZoneCode = EF.Property<string>(z, "ZoneCode") }).FirstAsync();
+#endif
 
         Assert.Multiple(() =>
         {
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-            Assert.That(saved.ZoneCode, Is.EqualTo(expectedCode50));
-            Assert.That(saved.ZoneCode, Has.Length.EqualTo(50));
+#if NAME_KEY_DROP
+            verifyDb.Entry(saved).AssertV1NameKey(expectedName100);
+#else
+            Assert.That(saved.ZoneCode, Does.Match("^ZN-[0-9A-F]{32}$"));
+#endif
             Assert.That(saved.ZoneName, Is.EqualTo(expectedName100));
             Assert.That(saved.ZoneName, Has.Length.EqualTo(100));
         });
@@ -1187,11 +1216,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
             .Select(static m => m.Value.GetProperty("operationId").GetString()!)
             .ToHashSet(StringComparer.Ordinal);
         var createZoneSchema = diskRoot.GetProperty("components").GetProperty("schemas").GetProperty("CreateZoneRequest");
-        var zoneCodeProp = createZoneSchema.GetProperty("properties").GetProperty("zoneCode");
-        var isNullableFlag = zoneCodeProp.TryGetProperty("nullable", out var nullFlag) && nullFlag.ValueKind == JsonValueKind.True;
-        var isNullableTypeArray = zoneCodeProp.TryGetProperty("type", out var typeProp) &&
-            typeProp.ValueKind == JsonValueKind.Array &&
-            typeProp.EnumerateArray().Any(static t => t.GetString() == "null");
+        var hasCode = createZoneSchema.GetProperty("properties").TryGetProperty("zoneCode", out _);
         var hasRequired = createZoneSchema.TryGetProperty("required", out var reqArr);
         var requiredFields = hasRequired
             ? reqArr.EnumerateArray().Select(static r => r.GetString()!).ToList()
@@ -1204,7 +1229,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
                 Assert.That(diskOperationIds, Does.Contain(expectedOp));
             }
 
-            Assert.That(isNullableFlag || isNullableTypeArray, Is.True);
+            Assert.That(hasCode, Is.False);
             Assert.That(requiredFields, Does.Not.Contain("zoneCode"));
         });
 
@@ -1227,6 +1252,13 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+#if NAME_KEY_DROP
+        var first = await db.Zones.SingleAsync(z => z.Id == dto1!.Id);
+        var second = await db.Zones.SingleAsync(z => z.Id == dto2!.Id);
+#else
+        var code1 = await db.Zones.Where(z => z.Id == dto1!.Id).Select(z => EF.Property<string>(z, "ZoneCode")).SingleAsync();
+        var code2 = await db.Zones.Where(z => z.Id == dto2!.Id).Select(z => EF.Property<string>(z, "ZoneCode")).SingleAsync();
+#endif
         var audit1 = await db.ChangeHistories.AsNoTracking()
             .SingleAsync(h => h.EntityType == "Zone" && h.EntityId == dto1!.Id);
         var audit2 = await db.ChangeHistories.AsNoTracking()
@@ -1236,13 +1268,23 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         {
             Assert.That(omittedRes.StatusCode, Is.EqualTo(HttpStatusCode.Created));
             Assert.That(nullRes.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-            Assert.That(_autoZoneCodeRegex.IsMatch(dto1!.ZoneCode), Is.True);
-            Assert.That(_autoZoneCodeRegex.IsMatch(dto2!.ZoneCode), Is.True);
-            Assert.That(dto1.ZoneCode, Is.Not.EqualTo(dto2.ZoneCode));
             Assert.That(audit1.Action, Is.EqualTo("Create"));
-            Assert.That(audit1.NewValues, Does.Contain(dto1.ZoneCode));
             Assert.That(audit2.Action, Is.EqualTo("Create"));
-            Assert.That(audit2.NewValues, Does.Contain(dto2.ZoneCode));
+#if NAME_KEY_DROP
+            Assert.That(first.Id, Is.Not.EqualTo(second.Id));
+            db.Entry(first).AssertV1NameKey(dto1!.ZoneName);
+            db.Entry(second).AssertV1NameKey(dto2!.ZoneName);
+            using var firstSnapshot = JsonDocument.Parse(audit1.NewValues!);
+            using var secondSnapshot = JsonDocument.Parse(audit2.NewValues!);
+            Assert.That(firstSnapshot.RootElement.TryGetProperty("ZoneCode", out _), Is.False);
+            Assert.That(secondSnapshot.RootElement.TryGetProperty("ZoneCode", out _), Is.False);
+#else
+            Assert.That(_autoZoneCodeRegex.IsMatch(code1), Is.True);
+            Assert.That(_autoZoneCodeRegex.IsMatch(code2), Is.True);
+            Assert.That(code1, Is.Not.EqualTo(code2));
+            Assert.That(audit1.NewValues, Does.Contain(code1));
+            Assert.That(audit2.NewValues, Does.Contain(code2));
+#endif
         });
     }
 
@@ -1253,29 +1295,20 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         using var ownerClient = CreateAuthorizedClient(token);
         var validPoly = CreateGeoJsonPolygon(105.71, 10.01, 105.73, 10.03);
 
-        using var emptyCodeRes = await ownerClient.PostAsJsonAsync($"/api/orchards/{orchardId}/zones", new CreateZoneRequest(string.Empty, "Zone", validPoly));
-        await AssertValidationProblemAsync(emptyCodeRes, "zoneCode", ZoneValidationCodes.ZoneCodeRequired);
-
-        using var wsCodeRes = await ownerClient.PostAsJsonAsync($"/api/orchards/{orchardId}/zones", new CreateZoneRequest("   ", "Zone", validPoly));
-        await AssertValidationProblemAsync(wsCodeRes, "zoneCode", ZoneValidationCodes.ZoneCodeRequired);
-
-        using var longCodeRes = await ownerClient.PostAsJsonAsync($"/api/orchards/{orchardId}/zones", new CreateZoneRequest(new string('A', 51), "Zone", validPoly));
-        await AssertValidationProblemAsync(longCodeRes, "zoneCode", ZoneValidationCodes.ZoneCodeTooLong);
-
-        using var emptyNameRes = await ownerClient.PostAsJsonAsync($"/api/orchards/{orchardId}/zones", new CreateZoneRequest("ZN-01", string.Empty, validPoly));
+        using var emptyNameRes = await ownerClient.PostAsJsonAsync($"/api/orchards/{orchardId}/zones", new CreateZoneRequest(string.Empty, validPoly));
         await AssertValidationProblemAsync(emptyNameRes, "zoneName", ZoneValidationCodes.ZoneNameRequired);
 
-        using var wsNameRes = await ownerClient.PostAsJsonAsync($"/api/orchards/{orchardId}/zones", new CreateZoneRequest("ZN-01", "   ", validPoly));
+        using var wsNameRes = await ownerClient.PostAsJsonAsync($"/api/orchards/{orchardId}/zones", new CreateZoneRequest("   ", validPoly));
         await AssertValidationProblemAsync(wsNameRes, "zoneName", ZoneValidationCodes.ZoneNameRequired);
 
-        using var longNameRes = await ownerClient.PostAsJsonAsync($"/api/orchards/{orchardId}/zones", new CreateZoneRequest("ZN-01", new string('N', 101), validPoly));
+        using var longNameRes = await ownerClient.PostAsJsonAsync($"/api/orchards/{orchardId}/zones", new CreateZoneRequest(new string('N', 101), validPoly));
         await AssertValidationProblemAsync(longNameRes, "zoneName", ZoneValidationCodes.ZoneNameTooLong);
 
         using var nullPolyRes = await ownerClient.PostAsJsonAsync($"/api/orchards/{orchardId}/zones", new { ZoneCode = "ZN-01", ZoneName = "Valid", ZonePolygon = (GeoJsonPolygonDto?)null });
         await AssertValidationProblemAsync(nullPolyRes, "zonePolygon", ZoneValidationCodes.ZonePolygonRequired);
 
         var bowtiePoly = new GeoJsonPolygonDto("Polygon", [[[105.71, 10.01], [105.73, 10.03], [105.73, 10.01], [105.71, 10.03], [105.71, 10.01]]]);
-        using var bowtieRes = await ownerClient.PostAsJsonAsync($"/api/orchards/{orchardId}/zones", new CreateZoneRequest("ZN-01", "Bowtie", bowtiePoly));
+        using var bowtieRes = await ownerClient.PostAsJsonAsync($"/api/orchards/{orchardId}/zones", new CreateZoneRequest("Bowtie", bowtiePoly));
         await AssertValidationProblemAsync(bowtieRes, "zonePolygon", ZoneValidationCodes.ZonePolygonInvalidFormat);
 
         using var scope = _factory.Services.CreateScope();
@@ -1298,7 +1331,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
 
         using var noBoundaryRes = await unconfClient.PostAsJsonAsync(
             $"/api/orchards/{unconfOrchardId}/zones",
-            new CreateZoneRequest("ZN-NOBND", "No Boundary", CreateGeoJsonPolygon(105.71, 10.01, 105.73, 10.03)));
+            new CreateZoneRequest("No Boundary", CreateGeoJsonPolygon(105.71, 10.01, 105.73, 10.03)));
         await AssertProblemDetailsAsync(noBoundaryRes, HttpStatusCode.Conflict, ZoneErrors.OrchardBoundaryRequired.Code);
 
         var (token, orchardId, _) = await SetupOwnerAndOrchardAsync(withBoundary: true);
@@ -1307,18 +1340,18 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         using (var seedScope = _factory.Services.CreateScope())
         {
             var seedDb = seedScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            seedDb.Zones.Add(Zone.Create(orchardId, "Alpha", CreateNtsPolygon(105.71, 10.01, 105.74, 10.04))).Property<string>("ZoneCode").CurrentValue = "ZN-ALPHA";
+            seedDb.Zones.Add(Zone.Create(orchardId, "Alpha", CreateNtsPolygon(105.71, 10.01, 105.74, 10.04))).SetLegacyCatalogCode("ZoneCode", "ZN-ALPHA");
             await seedDb.SaveChangesAsync();
         }
 
         using var outsideRes = await ownerClient.PostAsJsonAsync(
             $"/api/orchards/{orchardId}/zones",
-            new CreateZoneRequest("ZN-OUT", "Outside", CreateGeoJsonPolygon(105.81, 10.01, 105.84, 10.04)));
+            new CreateZoneRequest("Outside", CreateGeoJsonPolygon(105.81, 10.01, 105.84, 10.04)));
         await AssertProblemDetailsAsync(outsideRes, HttpStatusCode.BadRequest, ZoneErrors.NotWithinOrchardBoundary.Code);
 
         using var overlapRes = await ownerClient.PostAsJsonAsync(
             $"/api/orchards/{orchardId}/zones",
-            new CreateZoneRequest("ZN-OVL", "Overlap", CreateGeoJsonPolygon(105.73, 10.03, 105.76, 10.06)));
+            new CreateZoneRequest("Overlap", CreateGeoJsonPolygon(105.73, 10.03, 105.76, 10.06)));
         await AssertProblemDetailsAsync(overlapRes, HttpStatusCode.Conflict, ZoneErrors.OverlapsWithExistingZone.Code);
 
         using var verifyScope = _factory.Services.CreateScope();
@@ -1338,7 +1371,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
     }
 
     [Test]
-    public async Task IT_OBZ_017_CreateZone_PaddedLowercaseDuplicateRejected409AndSecondOrchardAllowed201()
+    public async Task IT_OBZ_017_CreateZone_ObsoleteCodeDoesNotControlAllocationInEitherOrchard()
     {
         var (tokenA, orchardAId, _) = await SetupOwnerAndOrchardAsync(withBoundary: true);
         var (tokenC, orchardCId, _) = await SetupOwnerAndOrchardAsync(withBoundary: true);
@@ -1346,29 +1379,92 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         using (var seedScope = _factory.Services.CreateScope())
         {
             var seedDb = seedScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            seedDb.Zones.Add(Zone.Create(orchardAId, "Existing", CreateNtsPolygon(105.71, 10.01, 105.73, 10.03))).Property<string>("ZoneCode").CurrentValue = "ZN-DUP-01";
+            seedDb.Zones.Add(Zone.Create(orchardAId, "Existing", CreateNtsPolygon(105.71, 10.01, 105.73, 10.03))).SetLegacyCatalogCode("ZoneCode", "ZN-DUP-01");
             await seedDb.SaveChangesAsync();
         }
 
         using var clientA = CreateAuthorizedClient(tokenA);
-        using var dupRes = await clientA.PostAsJsonAsync(
-            $"/api/orchards/{orchardAId}/zones",
-            new CreateZoneRequest("  zn-dup-01  ", "Normalized Duplicate", CreateGeoJsonPolygon(105.74, 10.01, 105.76, 10.03)));
-        await AssertProblemDetailsAsync(dupRes, HttpStatusCode.Conflict, ZoneErrors.ZoneCodeAlreadyExists.Code);
-
         using var clientC = CreateAuthorizedClient(tokenC);
-        using var okRes = await clientC.PostAsJsonAsync(
-            $"/api/orchards/{orchardCId}/zones",
-            new CreateZoneRequest("ZN-DUP-01", "Reused In Orchard C", CreateGeoJsonPolygon(105.71, 10.01, 105.73, 10.03)));
-        Assert.That(okRes.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        const string obsoleteCode = "  zn-dup-01  ";
+        using var first = await clientA.PostAsJsonAsync($"/api/orchards/{orchardAId}/zones",
+            new { ZoneCode = obsoleteCode, ZoneName = "Zone In Orchard A", ZonePolygon = CreateGeoJsonPolygon(105.74, 10.01, 105.76, 10.03) });
+        using var second = await clientC.PostAsJsonAsync($"/api/orchards/{orchardCId}/zones",
+            new { ZoneCode = obsoleteCode, ZoneName = "Zone In Orchard C", ZonePolygon = CreateGeoJsonPolygon(105.71, 10.01, 105.73, 10.03) });
+
+        using var verifyScope = _factory.Services.CreateScope();
+        var db = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        foreach (var (response, orchardId) in new[] { (first, orchardAId), (second, orchardCId) })
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+            using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            var id = json.RootElement.GetProperty("id").GetGuid();
+            Assert.That(json.RootElement.TryGetProperty("zoneCode", out _), Is.False);
+#if NAME_KEY_DROP
+            var saved = await db.Zones.SingleAsync(zone => zone.Id == id && zone.MemberOrchardId == orchardId);
+            db.Entry(saved).AssertV1NameKey(json.RootElement.GetProperty("zoneName").GetString()!);
+#else
+            var code = await db.Zones.Where(zone => zone.Id == id && zone.MemberOrchardId == orchardId)
+                .Select(zone => EF.Property<string>(zone, "ZoneCode")).SingleAsync();
+            Assert.That(code, Does.Match(_autoZoneCodeRegex).And.Not.EqualTo("ZN-DUP-01"));
+#endif
+        }
     }
 
     [Test]
+#if NAME_KEY_DROP
+    public async Task IT_OBZ_018_CreateZone_NameIndexRaceAndObsoleteCode_ReturnNameConflictAndRetainOnlyWinner()
+    {
+        const string name = "Competing Race Attempt";
+        const string equivalentName = "COMPETING  RACE ATTEMPT";
+        var (token, orchardId, ownerId) = await SetupOwnerAndOrchardAsync(withBoundary: true);
+        var interceptor = new CompetingZoneInsertBeforeSaveInterceptor(
+            _factory.Services, orchardId, equivalentName, CreateNtsPolygon(105.76, 10.06, 105.78, 10.08));
+        await using var factory = CreateFactoryWithInterceptor(interceptor, removeRetentionWorker: false);
+        using var client = CreateAuthorizedClient(factory, token);
+        using var conflict = await client.PostAsJsonAsync($"/api/orchards/{orchardId}/zones", new
+        {
+            ZoneName = name,
+            ZoneCode = "OBSOLETE-CODE",
+            ZonePolygon = CreateGeoJsonPolygon(105.71, 10.01, 105.73, 10.03),
+        });
+        await AssertProblemDetailsAsync(conflict, HttpStatusCode.Conflict, ZoneErrors.NameAlreadyExists.Code);
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var winner = await db.Zones.SingleAsync(zone => zone.MemberOrchardId == orchardId);
+        Assert.That(interceptor.Triggered, Is.True);
+        Assert.That(winner.ZoneName, Is.EqualTo(equivalentName));
+        db.Entry(winner).AssertV1NameKey(name);
+        Assert.That(await db.ChangeHistories.AnyAsync(history =>
+            history.EntityType == nameof(Zone) && history.ChangedBy == ownerId && history.Action == "Create"), Is.False);
+
+        using var created = await client.PostAsJsonAsync($"/api/orchards/{orchardId}/zones", new
+        {
+            ZoneName = "Distinct created zone",
+            ZoneCode = "OBSOLETE-CODE",
+            ZonePolygon = CreateGeoJsonPolygon(105.71, 10.01, 105.73, 10.03),
+        });
+        Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        var body = await created.Content.ReadFromJsonAsync<ZoneDto>(_jsonOptions);
+        var distinct = await db.Zones.SingleAsync(zone => zone.Id == body!.Id);
+        var audit = await db.ChangeHistories.SingleAsync(history =>
+            history.EntityType == nameof(Zone) && history.ChangedBy == ownerId && history.Action == "Create");
+        using var snapshot = JsonDocument.Parse(audit.NewValues!);
+        Assert.Multiple(() =>
+        {
+            Assert.That(distinct.MemberOrchardId, Is.EqualTo(orchardId));
+            db.Entry(distinct).AssertV1NameKey("Distinct created zone");
+            Assert.That(audit.EntityId, Is.EqualTo(distinct.Id));
+            Assert.That(snapshot.RootElement.TryGetProperty("ZoneCode", out _), Is.False);
+        });
+    }
+#else
     public async Task IT_OBZ_018_CreateZone_UniqueIndexRaceAnd5AutoCodeCollisions_Return409WithoutLeaks()
     {
         // Part A: SQL unique index race via interceptor
         var (tokenRace, raceOrchardId, _) = await SetupOwnerAndOrchardAsync(withBoundary: true);
-        const string competingCode = "ZN-RACE-I101";
+        var candidate = Guid.NewGuid();
+        var competingCode = $"ZN-{candidate:N}".ToUpperInvariant();
 
         var raceInterceptor = new CompetingZoneInsertBeforeSaveInterceptor(
             _factory.Services,
@@ -1376,12 +1472,14 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
             competingCode,
             CreateNtsPolygon(105.76, 10.06, 105.78, 10.08));
 
-        await using (var raceFactory = CreateFactoryWithInterceptor(raceInterceptor, removeRetentionWorker: false))
+        await using var intercepted = CreateFactoryWithInterceptor(raceInterceptor, removeRetentionWorker: false);
+        await using (var raceFactory = intercepted.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+            services.AddSingleton<Func<Guid>>(() => candidate))))
         using (var raceClient = CreateAuthorizedClient(raceFactory, tokenRace))
         {
             using var raceRes = await raceClient.PostAsJsonAsync(
                 $"/api/orchards/{raceOrchardId}/zones",
-                new CreateZoneRequest(competingCode, "Competing Race Attempt", CreateGeoJsonPolygon(105.71, 10.01, 105.73, 10.03)));
+                new CreateZoneRequest("Competing Race Attempt", CreateGeoJsonPolygon(105.71, 10.01, 105.73, 10.03)));
             await AssertProblemDetailsAsync(raceRes, HttpStatusCode.Conflict, ZoneErrors.ZoneCodeAlreadyExists.Code);
         }
 
@@ -1397,7 +1495,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
             {
                 var code = $"ZN-{collidingGuids[i]:N}".ToUpperInvariant();
                 var x1 = 105.71 + (i * 0.015);
-                seedDb.Zones.Add(Zone.Create(allocOrchardId, $"Colliding {i + 1}", CreateNtsPolygon(x1, 10.01, x1 + 0.01, 10.02))).Property<string>("ZoneCode").CurrentValue = (code).Trim().ToUpperInvariant();
+                seedDb.Zones.Add(Zone.Create(allocOrchardId, $"Colliding {i + 1}", CreateNtsPolygon(x1, 10.01, x1 + 0.01, 10.02))).SetLegacyCatalogCode("ZoneCode", (code).Trim().ToUpperInvariant());
             }
 
             await seedDb.SaveChangesAsync();
@@ -1435,6 +1533,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
             Assert.That(leakedAudits, Is.EqualTo(0));
         });
     }
+#endif
 
     [Test]
     public async Task IT_OBZ_020_GetZones_PagedOrderingBeyondLastPageAndReadOnlyZeroWrites()
@@ -1445,11 +1544,11 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         {
             var seedDb = seedScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             seedDb.Zones.Add(Zone.Create(orchardId, "Zone 3", CreateNtsPolygon(105.75, 10.01, 105.76, 10.02)))
-                .Property<string>("ZoneCode").CurrentValue = "ZN-03";
+                .SetLegacyCatalogCode("ZoneCode", "ZN-03");
             seedDb.Zones.Add(Zone.Create(orchardId, "Zone 1", CreateNtsPolygon(105.71, 10.01, 105.72, 10.02)))
-                .Property<string>("ZoneCode").CurrentValue = "ZN-01";
+                .SetLegacyCatalogCode("ZoneCode", "ZN-01");
             seedDb.Zones.Add(Zone.Create(orchardId, "Zone 2", CreateNtsPolygon(105.73, 10.01, 105.74, 10.02)))
-                .Property<string>("ZoneCode").CurrentValue = "ZN-02";
+                .SetLegacyCatalogCode("ZoneCode", "ZN-02");
             await seedDb.SaveChangesAsync();
         }
 
@@ -1476,15 +1575,15 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
             Assert.That(p1Res.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             Assert.That(p2Res.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             Assert.That(p99Res.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-            Assert.That(p1!.Items.Select(static z => z.ZoneCode), Is.EqualTo(_expectedPagedZoneOrder2));
-            Assert.That(p2!.Items.Select(static z => z.ZoneCode), Is.EqualTo(_expectedPagedZoneOrderPage2));
+            Assert.That(p1!.Items.Select(static z => z.ZoneName), Is.EqualTo(_expectedPagedZoneOrder2));
+            Assert.That(p2!.Items.Select(static z => z.ZoneName), Is.EqualTo(_expectedPagedZoneOrderPage2));
             Assert.That(p99!.Items, Is.Empty);
             Assert.That(p99.Metadata.PageNumber, Is.EqualTo(99));
             Assert.That(p99.Metadata.TotalCount, Is.EqualTo(3));
             Assert.That(p99.Metadata.TotalPages, Is.EqualTo(1));
             Assert.That(p99.Metadata.HasPreviousPage, Is.True);
             Assert.That(p99.Metadata.HasNextPage, Is.False);
-            Assert.That(observer.SqlOrderByClauses.Any(static c => c.Contains("ZoneCode", StringComparison.Ordinal) && c.Contains("Id", StringComparison.Ordinal)), Is.True);
+            Assert.That(observer.SqlOrderByClauses.Any(static c => c.Contains("ZoneName", StringComparison.Ordinal) && c.Contains("Id", StringComparison.Ordinal)), Is.True);
             Assert.That(observer.WriteCommands, Is.Empty);
             Assert.That(zoneCountAfter, Is.EqualTo(3));
             Assert.That(auditCountAfter, Is.EqualTo(0));
@@ -1592,7 +1691,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
             for (var i = 12; i >= 1; i--)
             {
                 var x1 = 105.702 + ((i - 1) * 0.007);
-                seedDb.Zones.Add(Zone.Create(orchard12Id, $"Zone {i:D2}", CreateNtsPolygon(x1, 10.01, x1 + 0.005, 10.03))).Property<string>("ZoneCode").CurrentValue = ($"ZN-{i:D2}").Trim().ToUpperInvariant();
+                seedDb.Zones.Add(Zone.Create(orchard12Id, $"Zone {i:D2}", CreateNtsPolygon(x1, 10.01, x1 + 0.005, 10.03))).SetLegacyCatalogCode("ZoneCode", ($"ZN-{i:D2}").Trim().ToUpperInvariant());
             }
 
             await seedDb.SaveChangesAsync();
@@ -1614,7 +1713,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
             Assert.That(emptyWithBnd!.Items, Is.Empty);
             Assert.That(all12Res.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             Assert.That(all12Dto!.Items, Has.Count.EqualTo(12));
-            Assert.That(all12Dto.Items.Select(static z => z.ZoneCode), Is.EqualTo(_expectedZoneOrder12));
+            Assert.That(all12Dto.Items.Select(static z => z.ZoneName), Is.EqualTo(_expectedZoneOrder12));
             Assert.That(observer.WriteCommands, Is.Empty);
             Assert.That(audits, Is.Empty);
         });
@@ -1635,7 +1734,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
             var zoneLegacyCode = "ZN-HOLE";
             var zone = Zone.Create(orchardId, "Zone With Hole", holePoly);
             seedDb.Zones.Add(zone);
-            seedDb.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
+            seedDb.Entry(zone).SetLegacyCatalogCode("ZoneCode", zoneLegacyCode);
             await seedDb.SaveChangesAsync();
             persistedRv = RowVersionHelper.ToBase64(zone.RowVersion);
         }
@@ -1686,7 +1785,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
                 var centerLon = 105.705 + (col * 0.0035);
                 var centerLat = 10.005 + (row * 0.0085);
                 var polygon = CreateValidCirclePolygon(centerLon, centerLat, radius: 0.001, totalSqlPoints: 80);
-                db.Zones.Add(Zone.Create(orchardId, $"Khu {i + 1:D3}", polygon)).Property<string>("ZoneCode").CurrentValue = ($"ZN-{i + 1:D3}").Trim().ToUpperInvariant();
+                db.Zones.Add(Zone.Create(orchardId, $"Khu {i + 1:D3}", polygon)).SetLegacyCatalogCode("ZoneCode", ($"ZN-{i + 1:D3}").Trim().ToUpperInvariant());
                 if ((i + 1) % 50 == 0 || i == ZoneMapReadPolicy.MaxZonesPerOrchardMapRead - 1)
                 {
                     await db.SaveChangesAsync();
@@ -1727,7 +1826,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
                 var minLon = 105.702 + (col * 0.0035);
                 var minLat = 10.002 + (row * 0.0085);
                 var polygon = CreateNtsPolygon(minLon, minLat, minLon + 0.002, minLat + 0.002);
-                db.Zones.Add(Zone.Create(orchard251Id, $"Khu {i + 1:D3}", polygon)).Property<string>("ZoneCode").CurrentValue = ($"ZN-{i + 1:D3}").Trim().ToUpperInvariant();
+                db.Zones.Add(Zone.Create(orchard251Id, $"Khu {i + 1:D3}", polygon)).SetLegacyCatalogCode("ZoneCode", ($"ZN-{i + 1:D3}").Trim().ToUpperInvariant());
                 if ((i + 1) % 50 == 0 || i == total251 - 1)
                 {
                     await db.SaveChangesAsync();
@@ -1758,7 +1857,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
                 var centerLat = 10.01 + (row * 0.02);
                 var pointCount = i == 19 ? 1001 : 1000;
                 var polygon = CreateValidCirclePolygon(centerLon, centerLat, radius: 0.004, totalSqlPoints: pointCount);
-                db.Zones.Add(Zone.Create(orchard20kId, $"Khu Pt {i + 1:D2}", polygon)).Property<string>("ZoneCode").CurrentValue = ($"ZN-PT-{i + 1:D2}").Trim().ToUpperInvariant();
+                db.Zones.Add(Zone.Create(orchard20kId, $"Khu Pt {i + 1:D2}", polygon)).SetLegacyCatalogCode("ZoneCode", ($"ZN-PT-{i + 1:D2}").Trim().ToUpperInvariant());
             }
 
             await db.SaveChangesAsync();
@@ -1797,9 +1896,9 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
             var rowLegacyCode = "ROW-KEPT";
             var row = PlantingRow.Create(zone.Id, "Kept Row", CreateNtsLineString(105.72, 10.02, 105.74, 10.04));
             seedDb.Zones.Add(zone);
-            seedDb.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
+            seedDb.Entry(zone).SetLegacyCatalogCode("ZoneCode", zoneLegacyCode);
             seedDb.PlantingRows.Add(row);
-            seedDb.Entry(row).Property<string>("RowCode").CurrentValue = rowLegacyCode;
+            seedDb.Entry(row).SetLegacyCatalogCode("RowCode", rowLegacyCode);
             await seedDb.SaveChangesAsync();
             zoneId = zone.Id;
             initialRv = RowVersionHelper.ToBase64(zone.RowVersion);
@@ -1825,8 +1924,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         {
             Assert.That(putRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             Assert.That(updatedDto, Is.Not.Null);
-            Assert.That(updatedDto!.ZoneCode, Is.EqualTo("ZN-SELF"));
-            Assert.That(updatedDto.ZoneName, Is.EqualTo("Shifted Self Overlap"));
+            Assert.That(updatedDto!.ZoneName, Is.EqualTo("Shifted Self Overlap"));
             Assert.That(updatedDto.RowVersion, Is.Not.EqualTo(initialRv));
             Assert.That(audit.ChangedFields, Is.EqualTo("ZoneName,ZonePolygon"));
             Assert.That(audit.OldValues, Is.EqualTo(expectedOldValues));
@@ -1852,10 +1950,10 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
             var rowEastLegacyCode = "ROW-EAST";
             var rowEast = PlantingRow.Create(zoneAlpha.Id, "East Edge Row", CreateNtsLineString(105.74, 10.02, 105.745, 10.04));
             await seedDb.Zones.AddRangeAsync(zoneAlpha, zoneBeta);
-            seedDb.Entry(zoneAlpha).Property<string>("ZoneCode").CurrentValue = zoneAlphaLegacyCode;
-            seedDb.Entry(zoneBeta).Property<string>("ZoneCode").CurrentValue = zoneBetaLegacyCode;
+            seedDb.Entry(zoneAlpha).SetLegacyCatalogCode("ZoneCode", zoneAlphaLegacyCode);
+            seedDb.Entry(zoneBeta).SetLegacyCatalogCode("ZoneCode", zoneBetaLegacyCode);
             seedDb.PlantingRows.Add(rowEast);
-            seedDb.Entry(rowEast).Property<string>("RowCode").CurrentValue = rowEastLegacyCode;
+            seedDb.Entry(rowEast).SetLegacyCatalogCode("RowCode", rowEastLegacyCode);
             await seedDb.SaveChangesAsync();
             zoneAlphaId = zoneAlpha.Id;
             initialRv = RowVersionHelper.ToBase64(zoneAlpha.RowVersion);
@@ -1999,8 +2097,8 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         using (var c1 = CreateAuthorizedClient(token1))
         using (var c2 = CreateAuthorizedClient(token1))
         {
-            var r1 = c1.PostAsJsonAsync($"/api/orchards/{orchard1Id}/zones", new CreateZoneRequest("ZN-C1", "C1", CreateGeoJsonPolygon(105.71, 10.01, 105.75, 10.05)));
-            var r2 = c2.PostAsJsonAsync($"/api/orchards/{orchard1Id}/zones", new CreateZoneRequest("ZN-C2", "C2", CreateGeoJsonPolygon(105.73, 10.03, 105.77, 10.07)));
+            var r1 = c1.PostAsJsonAsync($"/api/orchards/{orchard1Id}/zones", new CreateZoneRequest("C1", CreateGeoJsonPolygon(105.71, 10.01, 105.75, 10.05)));
+            var r2 = c2.PostAsJsonAsync($"/api/orchards/{orchard1Id}/zones", new CreateZoneRequest("C2", CreateGeoJsonPolygon(105.73, 10.03, 105.77, 10.07)));
             var responses = await Task.WhenAll(r1, r2);
             try
             {
@@ -2059,7 +2157,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
                 new ConfigureBoundaryRequest(CreateGeoJsonPolygon(105.70, 10.00, 105.75, 10.10), bndRv));
             var createEastTask = c2.PostAsJsonAsync(
                 $"/api/orchards/{orchard3Id}/zones",
-                new CreateZoneRequest("ZN-EAST", "East Zone", CreateGeoJsonPolygon(105.76, 10.01, 105.79, 10.04)));
+                new CreateZoneRequest("East Zone", CreateGeoJsonPolygon(105.76, 10.01, 105.79, 10.04)));
 
             using var shrinkRes = await shrinkTask;
             using var createEastRes = await createEastTask;
@@ -2182,9 +2280,9 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
             var rowBLegacyCode = "ROW-B";
             var rowB = PlantingRow.Create(zoneBeta.Id, "Row In Beta", CreateNtsLineString(105.77, 10.02, 105.78, 10.04));
             seedDb.Zones.Add(zoneBeta);
-            seedDb.Entry(zoneBeta).Property<string>("ZoneCode").CurrentValue = zoneBetaLegacyCode;
+            seedDb.Entry(zoneBeta).SetLegacyCatalogCode("ZoneCode", zoneBetaLegacyCode);
             seedDb.PlantingRows.Add(rowB);
-            seedDb.Entry(rowB).Property<string>("RowCode").CurrentValue = rowBLegacyCode;
+            seedDb.Entry(rowB).SetLegacyCatalogCode("RowCode", rowBLegacyCode);
             await seedDb.SaveChangesAsync();
             zoneBetaId = zoneBeta.Id;
             rowBId = rowB.Id;
@@ -2305,12 +2403,12 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
             var zoneBetaLegacyCode = "ZN-BETA-EMPTY";
             var zoneBeta = Zone.Create(orchardId, "Zone Beta Empty", CreateNtsPolygon(105.76, 10.01, 105.79, 10.05));
             seedDb.Zones.Add(zoneBeta);
-            seedDb.Entry(zoneBeta).Property<string>("ZoneCode").CurrentValue = zoneBetaLegacyCode;
+            seedDb.Entry(zoneBeta).SetLegacyCatalogCode("ZoneCode", zoneBetaLegacyCode);
 
             for (var i = 12; i >= 1; i--)
             {
                 var y = 10.012 + (i * 0.0025);
-                seedDb.PlantingRows.Add(PlantingRow.Create(zoneAlphaId, $"Row {i:D2}", CreateNtsLineString(105.72, y, 105.74, y))).Property<string>("RowCode").CurrentValue = ($"ROW-{i:D2}").Trim().ToUpperInvariant();
+                seedDb.PlantingRows.Add(PlantingRow.Create(zoneAlphaId, $"Row {i:D2}", CreateNtsLineString(105.72, y, 105.74, y))).SetLegacyCatalogCode("RowCode", ($"ROW-{i:D2}").Trim().ToUpperInvariant());
             }
 
             await seedDb.SaveChangesAsync();
@@ -2347,13 +2445,13 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         Assert.Multiple(() =>
         {
             Assert.That(defaultRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-            Assert.That(pDefault!.Items.Select(static r => r.RowCode), Is.EqualTo(_expectedRowPage1));
+            Assert.That(pDefault!.Items.Select(static r => r.RowName), Is.EqualTo(_expectedRowPage1));
             Assert.That(pDefault.Metadata.PageSize, Is.EqualTo(10));
             Assert.That(pDefault.Metadata.TotalCount, Is.EqualTo(12));
             Assert.That(pDefault.Metadata.TotalPages, Is.EqualTo(2));
 
             Assert.That(page2Res.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-            Assert.That(p2!.Items.Select(static r => r.RowCode), Is.EqualTo(_expectedRowPage2));
+            Assert.That(p2!.Items.Select(static r => r.RowName), Is.EqualTo(_expectedRowPage2));
 
             Assert.That(page99Res.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             Assert.That(p99!.Items, Is.Empty);
@@ -2415,7 +2513,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
             var rowLegacyCode = "ROW-DETAIL";
             var row = PlantingRow.Create(zoneId, "3-Point Row", multiLine);
             seedDb.PlantingRows.Add(row);
-            seedDb.Entry(row).Property<string>("RowCode").CurrentValue = rowLegacyCode;
+            seedDb.Entry(row).SetLegacyCatalogCode("RowCode", rowLegacyCode);
             await seedDb.SaveChangesAsync();
             rowId = row.Id;
             persistedRv = RowVersionHelper.ToBase64(row.RowVersion);
@@ -2435,7 +2533,6 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
             Assert.That(dto, Is.Not.Null);
             Assert.That(dto!.Id, Is.EqualTo(rowId));
             Assert.That(dto.ZoneId, Is.EqualTo(zoneId));
-            Assert.That(dto.RowCode, Is.EqualTo("ROW-DETAIL"));
             Assert.That(dto.RowName, Is.EqualTo("3-Point Row"));
             Assert.That(dto.RowLineGeometry.Type, Is.EqualTo("LineString"));
             Assert.That(dto.RowLineGeometry.Coordinates, Has.Length.EqualTo(3));
@@ -2470,14 +2567,14 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         using var ownerClient = CreateAuthorizedClient(token);
 
         var lineDto = CreateGeoJsonLineString(105.72, 10.02, 105.74, 10.04);
-        var req = new CreatePlantingRowRequest("  row-c01  ", "  South Mango Row  ", lineDto);
+        var req = new CreatePlantingRowRequest("  South Mango Row  ", lineDto);
 
         using var response = await ownerClient.PostAsJsonAsync($"/api/orchards/{orchardId}/zones/{zoneId}/rows", req);
         var dto = await response.Content.ReadFromJsonAsync<PlantingRowDto>(_jsonOptions);
 
         using var verifyScope = _factory.Services.CreateScope();
         var verifyDb = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var saved = await verifyDb.PlantingRows.AsNoTracking().FirstAsync(r => r.Id == dto!.Id);
+        var saved = await verifyDb.PlantingRows.FirstAsync(r => r.Id == dto!.Id);
         var audit = await verifyDb.ChangeHistories.AsNoTracking()
             .SingleAsync(h => h.EntityType == "PlantingRow" && h.EntityId == dto!.Id && h.Action == "Create");
 
@@ -2495,9 +2592,14 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         cmd.Parameters.Add(p);
         var sqlSrid = Convert.ToInt32(await cmd.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture);
 
+#if !NAME_KEY_DROP
+        var code = await verifyDb.PlantingRows.Where(r => r.Id == saved.Id).Select(r => EF.Property<string>(r, "RowCode")).SingleAsync();
+#endif
         var expectedAuditNewValues = JsonSerializer.Serialize(new
         {
-            RowCode = "ROW-C01",
+#if !NAME_KEY_DROP
+            RowCode = code,
+#endif
             RowName = "South Mango Row",
             RowLineGeometry = lineDto
         });
@@ -2506,12 +2608,20 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         {
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
             Assert.That(response.Headers.Location?.ToString(), Is.EqualTo($"/api/orchards/{orchardId}/zones/{zoneId}/rows/{dto!.Id}"));
-            Assert.That(dto.RowCode, Is.EqualTo("ROW-C01"));
+#if NAME_KEY_DROP
+            verifyDb.Entry(saved).AssertV1NameKey("South Mango Row");
+#else
+            Assert.That(code, Does.Match("^ROW_[0-9A-F]{32}$"));
+#endif
             Assert.That(dto.RowName, Is.EqualTo("South Mango Row"));
             Assert.That(Convert.FromBase64String(dto.RowVersion), Has.Length.EqualTo(8));
             Assert.That(saved.RowLineGeometry.SRID, Is.EqualTo(4326));
             Assert.That(sqlSrid, Is.EqualTo(4326));
+#if NAME_KEY_DROP
+            Assert.That(audit.ChangedFields, Is.EqualTo("RowName,RowLineGeometry"));
+#else
             Assert.That(audit.ChangedFields, Is.EqualTo("RowCode,RowName,RowLineGeometry"));
+#endif
             Assert.That(audit.OldValues, Is.Null);
             Assert.That(audit.NewValues, Is.EqualTo(expectedAuditNewValues));
             Assert.That(audit.Reason, Is.Null);
@@ -2525,26 +2635,31 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         var (token, orchardId, zoneId, _) = await SetupOwnerOrchardAndZoneAsync();
         using var ownerClient = CreateAuthorizedClient(token);
 
-        var paddedCode50 = "  row-" + new string('x', 46) + "  ";
-        var expectedCode50 = "ROW-" + new string('X', 46);
         var paddedName100 = "  " + new string('R', 100) + "  ";
         var expectedName100 = new string('R', 100);
 
         using var response = await ownerClient.PostAsJsonAsync(
             $"/api/orchards/{orchardId}/zones/{zoneId}/rows",
-            new CreatePlantingRowRequest(paddedCode50, paddedName100, CreateGeoJsonLineString(105.71, 10.03, 105.75, 10.03)));
+            new CreatePlantingRowRequest(paddedName100, CreateGeoJsonLineString(105.71, 10.03, 105.75, 10.03)));
         var dto = await response.Content.ReadFromJsonAsync<PlantingRowDto>(_jsonOptions);
 
         using var verifyScope = _factory.Services.CreateScope();
         var verifyDb = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+#if NAME_KEY_DROP
+        var saved = await verifyDb.PlantingRows.SingleAsync(r => r.Id == dto!.Id);
+#else
         var saved = await verifyDb.PlantingRows.AsNoTracking().Where(r => r.Id == dto!.Id)
             .Select(r => new { r.RowName, RowCode = EF.Property<string>(r, "RowCode") }).FirstAsync();
+#endif
 
         Assert.Multiple(() =>
         {
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-            Assert.That(saved.RowCode, Is.EqualTo(expectedCode50));
-            Assert.That(saved.RowCode, Has.Length.EqualTo(50));
+#if NAME_KEY_DROP
+            verifyDb.Entry(saved).AssertV1NameKey(expectedName100);
+#else
+            Assert.That(saved.RowCode, Does.Match("^ROW_[0-9A-F]{32}$"));
+#endif
             Assert.That(saved.RowName, Is.EqualTo(expectedName100));
             Assert.That(saved.RowName, Has.Length.EqualTo(100));
         });
@@ -2557,22 +2672,13 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         using var ownerClient = CreateAuthorizedClient(token);
         var validLine = CreateGeoJsonLineString(105.72, 10.02, 105.74, 10.02);
 
-        using var emptyCodeRes = await ownerClient.PostAsJsonAsync($"/api/orchards/{orchardId}/zones/{zoneId}/rows", new CreatePlantingRowRequest(string.Empty, "Row", validLine));
-        await AssertValidationProblemAsync(emptyCodeRes, "rowCode", PlantingRowValidationCodes.RowCodeRequired);
-
-        using var wsCodeRes = await ownerClient.PostAsJsonAsync($"/api/orchards/{orchardId}/zones/{zoneId}/rows", new CreatePlantingRowRequest("   ", "Row", validLine));
-        await AssertValidationProblemAsync(wsCodeRes, "rowCode", PlantingRowValidationCodes.RowCodeRequired);
-
-        using var longCodeRes = await ownerClient.PostAsJsonAsync($"/api/orchards/{orchardId}/zones/{zoneId}/rows", new CreatePlantingRowRequest(new string('R', 51), "Row", validLine));
-        await AssertValidationProblemAsync(longCodeRes, "rowCode", PlantingRowValidationCodes.RowCodeTooLong);
-
-        using var emptyNameRes = await ownerClient.PostAsJsonAsync($"/api/orchards/{orchardId}/zones/{zoneId}/rows", new CreatePlantingRowRequest("ROW-1", string.Empty, validLine));
+        using var emptyNameRes = await ownerClient.PostAsJsonAsync($"/api/orchards/{orchardId}/zones/{zoneId}/rows", new CreatePlantingRowRequest(string.Empty, validLine));
         await AssertValidationProblemAsync(emptyNameRes, "rowName", PlantingRowValidationCodes.RowNameRequired);
 
-        using var wsNameRes = await ownerClient.PostAsJsonAsync($"/api/orchards/{orchardId}/zones/{zoneId}/rows", new CreatePlantingRowRequest("ROW-1", "   ", validLine));
+        using var wsNameRes = await ownerClient.PostAsJsonAsync($"/api/orchards/{orchardId}/zones/{zoneId}/rows", new CreatePlantingRowRequest("   ", validLine));
         await AssertValidationProblemAsync(wsNameRes, "rowName", PlantingRowValidationCodes.RowNameRequired);
 
-        using var longNameRes = await ownerClient.PostAsJsonAsync($"/api/orchards/{orchardId}/zones/{zoneId}/rows", new CreatePlantingRowRequest("ROW-1", new string('N', 101), validLine));
+        using var longNameRes = await ownerClient.PostAsJsonAsync($"/api/orchards/{orchardId}/zones/{zoneId}/rows", new CreatePlantingRowRequest(new string('N', 101), validLine));
         await AssertValidationProblemAsync(longNameRes, "rowName", PlantingRowValidationCodes.RowNameTooLong);
 
         using var nullLineRes = await ownerClient.PostAsJsonAsync($"/api/orchards/{orchardId}/zones/{zoneId}/rows", new { RowCode = "ROW-1", RowName = "Row", RowLineGeometry = (GeoJsonLineStringDto?)null });
@@ -2589,7 +2695,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         {
             using var invalidLineRes = await ownerClient.PostAsJsonAsync(
                 $"/api/orchards/{orchardId}/zones/{zoneId}/rows",
-                new CreatePlantingRowRequest("ROW-1", "Invalid Line", invalidLine));
+                new CreatePlantingRowRequest("Invalid Line", invalidLine));
             await AssertValidationProblemAsync(invalidLineRes, "rowLineGeometry", PlantingRowValidationCodes.RowLineGeometryInvalidFormat);
         }
 
@@ -2612,7 +2718,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
             var zoneHoleLegacyCode = "ZN-HOLE-ROW";
             var zoneHole = Zone.Create(orchardId, "Zone With Hole", holePoly);
             seedDb.Zones.Add(zoneHole);
-            seedDb.Entry(zoneHole).Property<string>("ZoneCode").CurrentValue = zoneHoleLegacyCode;
+            seedDb.Entry(zoneHole).SetLegacyCatalogCode("ZoneCode", zoneHoleLegacyCode);
             await seedDb.SaveChangesAsync();
             zoneHoleId = zoneHole.Id;
         }
@@ -2621,12 +2727,12 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
 
         using var outsideRes = await ownerClient.PostAsJsonAsync(
             $"/api/orchards/{orchardId}/zones/{zoneAlphaId}/rows",
-            new CreatePlantingRowRequest("ROW-OUT", "Outside", CreateGeoJsonLineString(105.76, 10.02, 105.78, 10.02)));
+            new CreatePlantingRowRequest("Outside", CreateGeoJsonLineString(105.76, 10.02, 105.78, 10.02)));
         await AssertProblemDetailsAsync(outsideRes, HttpStatusCode.BadRequest, PlantingRowErrors.NotWithinZonePolygon.Code);
 
         using var holeCrossRes = await ownerClient.PostAsJsonAsync(
             $"/api/orchards/{orchardId}/zones/{zoneHoleId}/rows",
-            new CreatePlantingRowRequest("ROW-HOLE", "Hole Crossing", CreateGeoJsonLineString(105.76, 10.05, 105.79, 10.05)));
+            new CreatePlantingRowRequest("Hole Crossing", CreateGeoJsonLineString(105.76, 10.05, 105.79, 10.05)));
         await AssertProblemDetailsAsync(holeCrossRes, HttpStatusCode.BadRequest, PlantingRowErrors.NotWithinZonePolygon.Code);
 
         using var verifyScope = _factory.Services.CreateScope();
@@ -2636,27 +2742,37 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
     }
 
     [Test]
-    public async Task IT_PLR_014_CreateRow_PaddedLowercaseDuplicateInSameZone_Returns409WithoutWrites()
+    public async Task IT_PLR_014_CreateRow_ObsoleteCodeMatchingStoredValue_DoesNotControlAllocation()
     {
         var (token, orchardId, zoneId, _) = await SetupOwnerOrchardAndZoneAsync();
 
         using (var seedScope = _factory.Services.CreateScope())
         {
             var seedDb = seedScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            seedDb.PlantingRows.Add(PlantingRow.Create(zoneId, "Existing", CreateNtsLineString(105.72, 10.02, 105.74, 10.02))).Property<string>("RowCode").CurrentValue = "ROW-DUP-01";
+            seedDb.PlantingRows.Add(PlantingRow.Create(zoneId, "Existing", CreateNtsLineString(105.72, 10.02, 105.74, 10.02))).SetLegacyCatalogCode("RowCode", "ROW-DUP-01");
             await seedDb.SaveChangesAsync();
         }
 
         using var ownerClient = CreateAuthorizedClient(token);
-        using var dupRes = await ownerClient.PostAsJsonAsync(
+        using var response = await ownerClient.PostAsJsonAsync(
             $"/api/orchards/{orchardId}/zones/{zoneId}/rows",
-            new CreatePlantingRowRequest("  row-dup-01  ", "Duplicate Padded", CreateGeoJsonLineString(105.72, 10.03, 105.74, 10.03)));
-        await AssertProblemDetailsAsync(dupRes, HttpStatusCode.Conflict, PlantingRowErrors.RowCodeAlreadyExists.Code);
+            new { RowCode = "  row-dup-01  ", RowName = "Another Row", RowLineGeometry = CreateGeoJsonLineString(105.72, 10.03, 105.74, 10.03) });
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var id = json.RootElement.GetProperty("id").GetGuid();
+        Assert.That(json.RootElement.TryGetProperty("rowCode", out _), Is.False);
 
         using var verifyScope = _factory.Services.CreateScope();
         var verifyDb = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var count = await verifyDb.PlantingRows.AsNoTracking().CountAsync(r => r.ZoneId == zoneId);
-        Assert.That(count, Is.EqualTo(1));
+#if NAME_KEY_DROP
+        var saved = await verifyDb.PlantingRows.SingleAsync(row => row.Id == id && row.ZoneId == zoneId);
+        verifyDb.Entry(saved).AssertV1NameKey(json.RootElement.GetProperty("rowName").GetString()!);
+#else
+        var code = await verifyDb.PlantingRows.Where(row => row.Id == id && row.ZoneId == zoneId)
+            .Select(row => EF.Property<string>(row, "RowCode")).SingleAsync();
+        Assert.That(code, Does.Match("^ROW_[0-9A-F]{32}$").And.Not.EqualTo("ROW-DUP-01"));
+#endif
+        Assert.That(await verifyDb.PlantingRows.CountAsync(row => row.ZoneId == zoneId), Is.EqualTo(2));
     }
 
     [Test]
@@ -2673,7 +2789,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
             var rowLegacyCode = "ROW-IMMUTABLE";
             var row = PlantingRow.Create(zoneId, "Initial Row", CreateNtsLineString(105.72, 10.02, 105.74, 10.02));
             seedDb.PlantingRows.Add(row);
-            seedDb.Entry(row).Property<string>("RowCode").CurrentValue = rowLegacyCode;
+            seedDb.Entry(row).SetLegacyCatalogCode("RowCode", rowLegacyCode);
             await seedDb.SaveChangesAsync();
             rowId = row.Id;
             rv1 = RowVersionHelper.ToBase64(row.RowVersion);
@@ -2711,7 +2827,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         Assert.Multiple(() =>
         {
             Assert.That(putRes1.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-            Assert.That(dto1.RowCode, Is.EqualTo("ROW-IMMUTABLE"));
+            Assert.That(dto1.Id, Is.EqualTo(rowId));
             Assert.That(dto1.HasFarPositions, Is.False);
             Assert.That(dto1.FarPositions, Is.Empty);
             Assert.That(dto1.RowVersion, Is.Not.EqualTo(rv1));
@@ -2754,8 +2870,8 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
             }
 
             await seedDb.PlantingRows.AddRangeAsync(rowReal, rowSeam);
-            seedDb.Entry(rowReal).Property<string>("RowCode").CurrentValue = rowRealLegacyCode;
-            seedDb.Entry(rowSeam).Property<string>("RowCode").CurrentValue = rowSeamLegacyCode;
+            seedDb.Entry(rowReal).SetLegacyCatalogCode("RowCode", rowRealLegacyCode);
+            seedDb.Entry(rowSeam).SetLegacyCatalogCode("RowCode", rowSeamLegacyCode);
             await seedDb.SaveChangesAsync();
 
             rowRealId = rowReal.Id;
@@ -2890,7 +3006,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
             var row = PlantingRow.Create(zoneId, "Original Name", CreateNtsLineString(105.72, 10.02, 105.74, 10.02));
             row.AddPosition(PlantPosition.Create(row.Id, 1, CreateNtsPoint(105.73, 10.02)));
             seedDb.PlantingRows.Add(row);
-            seedDb.Entry(row).Property<string>("RowCode").CurrentValue = rowLegacyCode;
+            seedDb.Entry(row).SetLegacyCatalogCode("RowCode", rowLegacyCode);
             await seedDb.SaveChangesAsync();
             rowId = row.Id;
             rv = RowVersionHelper.ToBase64(row.RowVersion);
@@ -2940,7 +3056,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
             var rowALegacyCode = "ROW-DEL-A";
             var rowA = PlantingRow.Create(zoneId, "Clean Row", CreateNtsLineString(105.72, 10.02, 105.74, 10.02));
             seedDb.PlantingRows.Add(rowA);
-            seedDb.Entry(rowA).Property<string>("RowCode").CurrentValue = rowALegacyCode;
+            seedDb.Entry(rowA).SetLegacyCatalogCode("RowCode", rowALegacyCode);
             await seedDb.SaveChangesAsync();
             rowAId = rowA.Id;
             rvA = RowVersionHelper.ToBase64(rowA.RowVersion);
@@ -2953,7 +3069,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         // Case B: Full POST -> PUT -> DELETE
         using var createBRes = await ownerClient.PostAsJsonAsync(
             $"/api/orchards/{orchardId}/zones/{zoneId}/rows",
-            new CreatePlantingRowRequest("ROW-DEL-B", "Initial B", CreateGeoJsonLineString(105.72, 10.03, 105.74, 10.03)));
+            new CreatePlantingRowRequest("Initial B", CreateGeoJsonLineString(105.72, 10.03, 105.74, 10.03)));
         var createdB = await createBRes.Content.ReadFromJsonAsync<PlantingRowDto>(_jsonOptions);
 
         using var updateBRes = await ownerClient.PutAsJsonAsync(
@@ -2978,8 +3094,15 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
             Assert.That(delARes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             Assert.That(string.IsNullOrWhiteSpace(delABody), Is.True);
             Assert.That(existsA, Is.False);
+#if NAME_KEY_DROP
+            Assert.That(auditA.ChangedFields, Is.EqualTo("RowName,RowLineGeometry"));
+            using var oldA = JsonDocument.Parse(auditA.OldValues!);
+            Assert.That(oldA.RootElement.GetProperty("RowName").GetString(), Is.EqualTo("Clean Row"));
+            Assert.That(oldA.RootElement.TryGetProperty("RowCode", out _), Is.False);
+#else
             Assert.That(auditA.ChangedFields, Is.EqualTo("RowCode,RowName,RowLineGeometry"));
             Assert.That(auditA.OldValues, Does.Contain("ROW-DEL-A"));
+#endif
             Assert.That(auditA.NewValues, Is.Null);
             Assert.That(auditA.Reason, Is.Null);
 
@@ -2987,7 +3110,13 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
             Assert.That(string.IsNullOrWhiteSpace(delBBody), Is.True);
             Assert.That(existsB, Is.False);
             Assert.That(auditsB.Select(static h => h.Action), Is.EquivalentTo((string[])["Create", "Update", "Delete"]));
+#if NAME_KEY_DROP
+            Assert.That(deleteAuditB.ChangedFields, Is.EqualTo("RowName,RowLineGeometry"));
+            using var oldB = JsonDocument.Parse(deleteAuditB.OldValues!);
+            Assert.That(oldB.RootElement.TryGetProperty("RowCode", out _), Is.False);
+#else
             Assert.That(deleteAuditB.ChangedFields, Is.EqualTo("RowCode,RowName,RowLineGeometry"));
+#endif
             Assert.That(deleteAuditB.OldValues, Does.Contain("Updated B"));
             Assert.That(deleteAuditB.NewValues, Is.Null);
             Assert.That(deleteAuditB.Reason, Is.Null);
@@ -3036,18 +3165,16 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
             var seedDb = seedScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var zone = await seedDb.Zones.FirstAsync(z => z.Id == zoneId);
             var today = PlantSpatialSeeder.VietnamToday();
-            var suffix = Guid.NewGuid().ToString("N")[..8];
 
-            var rInspLegacyCode = "ROW-HIST-INSP";
             var rInsp = PlantingRow.Create(zoneId, "Inspection Linked", CreateNtsLineString(105.72, 10.02, 105.74, 10.02));
-            var rTaskLegacyCode = "ROW-HIST-TASK";
             var rTask = PlantingRow.Create(zoneId, "Task Linked", CreateNtsLineString(105.72, 10.03, 105.74, 10.03));
-            var rFindLegacyCode = "ROW-HIST-FIND";
             var rFind = PlantingRow.Create(zoneId, "Finding Linked", CreateNtsLineString(105.72, 10.04, 105.74, 10.04));
             await seedDb.PlantingRows.AddRangeAsync(rInsp, rTask, rFind);
-            seedDb.Entry(rFind).Property<string>("RowCode").CurrentValue = rFindLegacyCode;
-            seedDb.Entry(rInsp).Property<string>("RowCode").CurrentValue = rInspLegacyCode;
-            seedDb.Entry(rTask).Property<string>("RowCode").CurrentValue = rTaskLegacyCode;
+#if !NAME_KEY_DROP
+            seedDb.Entry(rFind).Property<string>("RowCode").CurrentValue = "ROW-HIST-FIND";
+            seedDb.Entry(rInsp).Property<string>("RowCode").CurrentValue = "ROW-HIST-INSP";
+            seedDb.Entry(rTask).Property<string>("RowCode").CurrentValue = "ROW-HIST-TASK";
+#endif
 
             var insp = InspectionResult.Create(orchardId, today, InspectionScope.Row, InspectionOutcome.NoAbnormality, today,
                 targetRowId: rInsp.Id, targetRow: rInsp, targetRowZone: zone);
@@ -3065,9 +3192,12 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
                 cropSeason: season, cropSeasonStage: stage, targetRowId: rTask.Id, targetRow: rTask, targetRowZone: zone);
             Assert.That(careTask.IsSuccess, Is.True);
             seedDb.FruitTypes.Add(fruit);
-            seedDb.Entry(fruit).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT{suffix}");
             seedDb.Varieties.Add(variety);
+#if !NAME_KEY_DROP
+            var suffix = Guid.NewGuid().ToString("N")[..8];
+            seedDb.Entry(fruit).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT{suffix}");
             seedDb.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR{suffix}");
+#endif
             seedDb.VarietyLifecycles.Add(lifecycle);
             seedDb.CropSeasons.Add(season);
             seedDb.CareTasks.Add(careTask.Value);
@@ -3173,7 +3303,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
 
                 rowTask = lockClient.PostAsJsonAsync(
                     $"/api/orchards/{orchard1Id}/zones/{zone1Id}/rows",
-                    new CreatePlantingRowRequest("ROW-PHANTOM", "Phantom", CreateGeoJsonLineString(105.735, 10.02, 105.745, 10.02)));
+                    new CreatePlantingRowRequest("Phantom", CreateGeoJsonLineString(105.735, 10.02, 105.745, 10.02)));
 
                 Assert.That(await op2EnteringSem.WaitAsync(TimeSpan.FromSeconds(10)), Is.True);
                 op1Holding = false;
@@ -3194,20 +3324,45 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
             }
         }
 
-        // Part B: Concurrent identical RowCode POST /rows -> 201 + 409 PlantingRow.RowCodeAlreadyExists
+        // Part B: The retired input cannot make two independently allocated codes collide.
         var (token2, orchard2Id, zone2Id, _) = await SetupOwnerOrchardAndZoneAsync();
         using (var c1 = CreateAuthorizedClient(token2))
         using (var c2 = CreateAuthorizedClient(token2))
         {
-            var p1 = c1.PostAsJsonAsync($"/api/orchards/{orchard2Id}/zones/{zone2Id}/rows", new CreatePlantingRowRequest("ROW-RACE", "Race 1", CreateGeoJsonLineString(105.72, 10.02, 105.74, 10.02)));
-            var p2 = c2.PostAsJsonAsync($"/api/orchards/{orchard2Id}/zones/{zone2Id}/rows", new CreatePlantingRowRequest("ROW-RACE", "Race 2", CreateGeoJsonLineString(105.72, 10.03, 105.74, 10.03)));
+            const string obsoleteCode = "ROW-RACE";
+            var rowsRoute = $"/api/orchards/{orchard2Id}/zones/{zone2Id}/rows";
+            var p1 = c1.PostAsJsonAsync(rowsRoute, new { RowCode = obsoleteCode, RowName = "Race 1", RowLineGeometry = CreateGeoJsonLineString(105.72, 10.02, 105.74, 10.02) });
+            var p2 = c2.PostAsJsonAsync(rowsRoute, new { RowCode = obsoleteCode, RowName = "Race 2", RowLineGeometry = CreateGeoJsonLineString(105.72, 10.03, 105.74, 10.03) });
             var responses = await Task.WhenAll(p1, p2);
             try
             {
-                var created = responses.Single(static r => r.StatusCode == HttpStatusCode.Created);
-                var conflict = responses.Single(static r => r.StatusCode == HttpStatusCode.Conflict);
-                Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-                await AssertProblemDetailsAsync(conflict, HttpStatusCode.Conflict, PlantingRowErrors.RowCodeAlreadyExists.Code);
+                var createdIds = new List<Guid>();
+                foreach (var response in responses)
+                {
+                    Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+                    using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+                    Assert.That(json.RootElement.TryGetProperty("rowCode", out _), Is.False);
+                    createdIds.Add(json.RootElement.GetProperty("id").GetGuid());
+                }
+
+                using var scope = _factory.Services.CreateScope();
+                var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+#if NAME_KEY_DROP
+                var savedRows = await db.PlantingRows.Where(row => row.ZoneId == zone2Id && createdIds.Contains(row.Id)).ToListAsync();
+                Assert.That(savedRows.Select(row => row.Id), Is.EquivalentTo(createdIds));
+                foreach (var row in savedRows)
+                {
+                    db.Entry(row).AssertV1NameKey(row.RowName);
+                }
+#else
+                var codes = await db.PlantingRows.Where(row => row.ZoneId == zone2Id && createdIds.Contains(row.Id))
+                    .Select(row => EF.Property<string>(row, "RowCode")).ToListAsync();
+                Assert.That(codes, Has.Count.EqualTo(2));
+                Assert.That(codes, Is.Unique.And.None.EqualTo(obsoleteCode));
+#endif
+                var audits = await db.ChangeHistories.Where(history => history.EntityType == "PlantingRow" &&
+                    history.Action == "Create" && createdIds.Contains(history.EntityId)).Select(history => history.EntityId).ToListAsync();
+                Assert.That(audits, Is.EquivalentTo(createdIds));
             }
             finally
             {
@@ -3259,7 +3414,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
 
             using var postTimeoutRes = await client1.PostAsJsonAsync(
                 $"/api/orchards/{orchard1Id}/zones/{zone1Id}/rows",
-                new CreatePlantingRowRequest("ROW-TMO", "Timeout Row", CreateGeoJsonLineString(105.72, 10.02, 105.74, 10.02)));
+                new CreatePlantingRowRequest("Timeout Row", CreateGeoJsonLineString(105.72, 10.02, 105.74, 10.02)));
             await AssertProblemDetailsAsync(postTimeoutRes, HttpStatusCode.Conflict, CommonErrors.ConcurrencyConflict.Code);
 
             using var putTimeoutRes = await client1.PutAsJsonAsync(
@@ -3288,15 +3443,21 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
         {
             using var faultRes = await faultClient.PostAsJsonAsync(
                 $"/api/orchards/{orchard2Id}/zones/{zone2Id}/rows",
-                new CreatePlantingRowRequest("ROW-COMMIT-FAULT", "Commit Fault Row", CreateGeoJsonLineString(105.72, 10.02, 105.74, 10.02)));
+                new CreatePlantingRowRequest("Commit Fault Row", CreateGeoJsonLineString(105.72, 10.02, 105.74, 10.02)));
             await AssertProblemDetailsAsync(faultRes, HttpStatusCode.InternalServerError, "Common.UnexpectedError");
         }
 
         using var verifyScope = _factory.Services.CreateScope();
         var verifyDb = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+#if NAME_KEY_DROP
+        var rowExists = await verifyDb.PlantingRows.AsNoTracking().AnyAsync(r => r.ZoneId == zone2Id && r.RowName == "Commit Fault Row");
+        var auditExists = await verifyDb.ChangeHistories.AsNoTracking()
+            .AnyAsync(h => h.EntityType == "PlantingRow" && h.NewValues != null && h.NewValues.Contains("Commit Fault Row"));
+#else
         var rowExists = await verifyDb.PlantingRows.AsNoTracking().AnyAsync(r => r.ZoneId == zone2Id && EF.Property<string>(r, "RowCode") == "ROW-COMMIT-FAULT");
         var auditExists = await verifyDb.ChangeHistories.AsNoTracking()
             .AnyAsync(h => h.EntityType == "PlantingRow" && h.NewValues != null && h.NewValues.Contains("ROW-COMMIT-FAULT"));
+#endif
         var verifyTxManager = verifyScope.ServiceProvider.GetRequiredService<ISpatialTransactionManager>();
         await using var lockProbe = await verifyTxManager.BeginSpatialTransactionAsync(orchard2Id);
 
@@ -3316,10 +3477,10 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
     public async Task IT_SRC_001_Search_BySearchTermZoneAndRow_ReturnsMatchingObjectsAndEmptyTruncatedTypes()
     {
         var (token, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
-        await PlantSpatialSeeder.SeedPlantAsync(_factory.Services, ownerId);
+        var seeded = await PlantSpatialSeeder.SeedPlantAsync(_factory.Services, ownerId);
 
         using var ownerClient = CreateAuthorizedClient(token);
-        using var response = await ownerClient.GetAsync("/api/orchardmap/search?searchTerm=01&objectTypes=Zone&objectTypes=Row");
+        using var response = await ownerClient.GetAsync("/api/orchardmap/search?searchTerm=1&objectTypes=Zone&objectTypes=Row");
         var body = await response.Content.ReadAsStringAsync();
         using var doc = JsonDocument.Parse(body);
         var root = doc.RootElement;
@@ -3331,13 +3492,19 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
 
             var zones = root.GetProperty("zones").EnumerateArray().ToList();
             Assert.That(zones, Has.Count.EqualTo(1));
-            Assert.That(zones[0].GetProperty("zoneCode").GetString(), Is.EqualTo("ZN-01"));
+            Assert.That(zones[0].GetProperty("id").GetGuid(), Is.EqualTo(seeded.ZoneId));
+            Assert.That(zones[0].GetProperty("zoneName").GetString(), Is.EqualTo("Zone 1"));
+            Assert.That(zones[0].TryGetProperty("zoneCode", out _), Is.False);
             Assert.That(zones[0].GetProperty("polygon").GetProperty("type").GetString(), Is.EqualTo("Polygon"));
 
             var rows = root.GetProperty("rows").EnumerateArray().ToList();
             Assert.That(rows, Has.Count.EqualTo(1));
-            Assert.That(rows[0].GetProperty("rowCode").GetString(), Is.EqualTo("ROW-01"));
-            Assert.That(rows[0].GetProperty("zoneCode").GetString(), Is.EqualTo("ZN-01"));
+            Assert.That(rows[0].GetProperty("id").GetGuid(), Is.EqualTo(seeded.RowId));
+            Assert.That(rows[0].GetProperty("rowName").GetString(), Is.EqualTo("Row 1"));
+            Assert.That(rows[0].GetProperty("zoneId").GetGuid(), Is.EqualTo(seeded.ZoneId));
+            Assert.That(rows[0].GetProperty("zoneName").GetString(), Is.EqualTo("Zone 1"));
+            Assert.That(rows[0].TryGetProperty("rowCode", out _), Is.False);
+            Assert.That(rows[0].TryGetProperty("zoneCode", out _), Is.False);
             Assert.That(rows[0].GetProperty("line").GetProperty("type").GetString(), Is.EqualTo("LineString"));
 
             Assert.That(root.GetProperty("positions").GetArrayLength(), Is.EqualTo(0));
@@ -3359,14 +3526,11 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
             var today = PlantSpatialSeeder.VietnamToday();
             var suffix = Guid.NewGuid().ToString("N")[..8];
 
-            var orchardLegacyCode = $"ORC_{suffix}".Trim().ToUpperInvariant();
             var orchard = MemberOrchard.Create($"Orchard {suffix}", "Ben Tre", ownerId: ownerId);
             orchard.UpdateBoundary(CreateNtsPolygon(106.0, 10.0, 106.5, 10.5));
             var fruitType = FruitType.Create($"Fruit {Guid.NewGuid():N}");
             var variety = Variety.Create(fruitType.Id, "Cam Sanh");
-            var zoneLegacyCode = "ZN-01";
             var zone = Zone.Create(orchard.Id, "Zone 1", CreateNtsPolygon(106.1, 10.1, 106.3, 10.3));
-            var rowLegacyCode = "ROW-01";
             var row = PlantingRow.Create(zone.Id, "Row 1", CreateNtsLineString(106.12, 10.12, 106.28, 10.28));
 
             var pos1 = PlantPosition.Create(row.Id, 1, CreateNtsPoint(106.15, 10.15));
@@ -3395,15 +3559,17 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
             });
 
             seedDb.MemberOrchards.Add(orchard);
-            seedDb.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
             seedDb.FruitTypes.Add(fruitType);
-            seedDb.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT{suffix}");
             seedDb.Varieties.Add(variety);
-            seedDb.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR{suffix}");
             seedDb.Zones.Add(zone);
-            seedDb.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
             seedDb.PlantingRows.Add(row);
-            seedDb.Entry(row).Property<string>("RowCode").CurrentValue = rowLegacyCode;
+#if !NAME_KEY_DROP
+            seedDb.Entry(orchard).Property<string>("OrchardCode").CurrentValue = LegacyCatalogCode.Normalize($"ORC_{suffix}");
+            seedDb.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT{suffix}");
+            seedDb.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR{suffix}");
+            seedDb.Entry(zone).Property<string>("ZoneCode").CurrentValue = "ZN-01";
+            seedDb.Entry(row).Property<string>("RowCode").CurrentValue = "ROW-01";
+#endif
             await seedDb.PlantPositions.AddRangeAsync(pos1, pos2, pos3);
             await seedDb.Plants.AddRangeAsync(plant1, plant2, plant3);
             await seedDb.SaveChangesAsync();
@@ -3751,7 +3917,7 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
     private sealed class CompetingZoneInsertBeforeSaveInterceptor(
         IServiceProvider rootServices,
         Guid orchardId,
-        string competingZoneCode,
+        string competitor,
         Polygon competingPolygon) : SaveChangesInterceptor
     {
         private int _triggered;
@@ -3764,12 +3930,21 @@ public sealed class SliceI1SpatialBoundaryZonesRowsSearchParityGapTests
             CancellationToken cancellationToken = default)
         {
             if (eventData.Context is ApplicationDbContext db
-                && db.ChangeTracker.Entries<Zone>().Any(e => e.State == EntityState.Added && e.Property<string>("ZoneCode").CurrentValue == competingZoneCode)
+                && db.ChangeTracker.Entries<Zone>().Any(e => e.State == EntityState.Added && e.Entity.MemberOrchardId == orchardId
+#if NAME_KEY_DROP
+                    && NormalizedNameKey.Encode(e.Entity.ZoneName).SequenceEqual(NormalizedNameKey.Encode(competitor)))
+#else
+                    && e.Property<string>("ZoneCode").CurrentValue == competitor)
+#endif
                 && Interlocked.Exchange(ref _triggered, 1) == 0)
             {
                 using var competingScope = rootServices.CreateScope();
                 var competingDb = competingScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-                competingDb.Zones.Add(Zone.Create(orchardId, "Competing Winner Zone", competingPolygon)).Property<string>("ZoneCode").CurrentValue = (competingZoneCode).Trim().ToUpperInvariant();
+#if NAME_KEY_DROP
+                competingDb.Zones.Add(Zone.Create(orchardId, competitor, competingPolygon));
+#else
+                competingDb.Zones.Add(Zone.Create(orchardId, "Competing Winner Zone", competingPolygon)).SetLegacyCatalogCode("ZoneCode", competitor.Trim().ToUpperInvariant());
+#endif
                 await competingDb.SaveChangesAsync(cancellationToken);
             }
 

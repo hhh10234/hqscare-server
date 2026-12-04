@@ -1,3 +1,4 @@
+#if !NAME_KEY_DROP
 using HQSCare.Domain.Entities;
 using HQSCare.Infrastructure.Persistence;
 using HQSCare.Infrastructure.Persistence.Repositories;
@@ -112,7 +113,7 @@ public sealed class LegacyCatalogCodeModelTests
         var ownerId = Guid.NewGuid();
         var orchard = MemberOrchard.Create("Original orchard", "Address", ownerId: ownerId);
 
-        await repository.AddAsync(orchard, "LEGACY-ORCHARD", CancellationToken.None);
+        await repository.AddAsync(orchard, "LEGACY-ORCHARD", codeWasSupplied: true, CancellationToken.None);
 
         var entry = context.Entry(orchard);
         Assert.That(entry.State, Is.EqualTo(EntityState.Added));
@@ -163,8 +164,8 @@ public sealed class LegacyCatalogCodeModelTests
         var zone = Zone.Create(orchardId, "Original zone", polygon);
         var row = PlantingRow.Create(zone.Id, "Original row", geometry.CreateLineString([from, to]));
 
-        await zones.AddAsync(zone, "LEGACY-ZONE", CancellationToken.None);
-        await rows.AddAsync(row, "LEGACY-ROW", CancellationToken.None);
+        await zones.AddAsync(zone, "LEGACY-ZONE", codeWasSupplied: true, CancellationToken.None);
+        await rows.AddAsync(row, "LEGACY-ROW", codeWasSupplied: true, CancellationToken.None);
         var zoneEntry = context.Entry(zone);
         var rowEntry = context.Entry(row);
         Assert.Multiple(() =>
@@ -196,3 +197,4 @@ public sealed class LegacyCatalogCodeModelTests
             .UseSqlServer(sql => sql.UseNetTopologySuite())
             .Options);
 }
+#endif

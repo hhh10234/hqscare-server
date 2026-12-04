@@ -1,3 +1,4 @@
+#if !NAME_KEY_DROP
 using HQSCare.Domain.Entities;
 
 namespace HQSCare.Application.Features.FruitTypes;
@@ -10,3 +11,4 @@ public interface IFruitTypeLegacyCodes
 }
 
 public sealed record FruitTypeNameMatch(string Name, string Code);
+#endif

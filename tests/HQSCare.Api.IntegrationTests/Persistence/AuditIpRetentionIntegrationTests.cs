@@ -286,6 +286,172 @@ public sealed class AuditIpRetentionIntegrationTests
     }
 
     [Test]
+    public async Task ClearExpiredBatchAsync_ConcurrentInstances_RepeatedAndMultiWorker_DoesNotDeadlockAndDrainsAll()
+    {
+        var cutoff = DateTimeOffset.UtcNow.AddDays(-30);
+        var activeSeed = new List<ChangeHistory>(500);
+        for (var i = 0; i < 500; i++)
+        {
+            activeSeed.Add(ChangeHistory.Create(
+                "Plant", Guid.NewGuid(), "Update", null, null, null, null, null,
+                ActorType.BackgroundJob, cutoff.AddDays(5), $"192.0.2.{(i % 200) + 1}"));
+        }
+
+        using (var seedScope = _factory.Services.CreateScope())
+        {
+            var db = seedScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            await db.ChangeHistories.AddRangeAsync(activeSeed);
+            await db.SaveChangesAsync();
+        }
+
+        const int rounds = 15;
+        for (var round = 0; round < rounds; round++)
+        {
+            var batchSize = round == rounds - 1 ? 550 : 40;
+            var roundExpired = new List<ChangeHistory>(batchSize);
+            for (var i = 0; i < batchSize; i++)
+            {
+                roundExpired.Add(ChangeHistory.Create(
+                    "Plant", Guid.NewGuid(), "Update", null, null, null, null, null,
+                    ActorType.BackgroundJob, cutoff.AddHours(-(1 + (i % 5))), $"198.51.100.{(i % 200) + 1}"));
+            }
+
+            using (var roundScope = _factory.Services.CreateScope())
+            {
+                var db = roundScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                await db.ChangeHistories.AddRangeAsync(roundExpired);
+                await db.SaveChangesAsync();
+            }
+
+            var totalCleared = 0;
+            while (true)
+            {
+                var workerScopes = new AsyncServiceScope[4];
+                int[] clearedCounts;
+                try
+                {
+                    var stores = new AuditIpRetentionStore[4];
+                    for (var w = 0; w < 4; w++)
+                    {
+                        workerScopes[w] = _factory.Services.CreateAsyncScope();
+                        var db = workerScopes[w].ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                        await db.Database.OpenConnectionAsync();
+                        stores[w] = new AuditIpRetentionStore(db);
+                    }
+
+                    var workerTasks = new Task<int>[4];
+                    for (var w = 0; w < 4; w++)
+                    {
+                        var store = stores[w];
+                        workerTasks[w] = Task.Run(() => store.ClearExpiredBatchAsync(cutoff, CancellationToken.None));
+                    }
+
+                    clearedCounts = await Task.WhenAll(workerTasks);
+                }
+                finally
+                {
+                    foreach (var workerScope in workerScopes)
+                    {
+                        await workerScope.DisposeAsync();
+                    }
+                }
+
+                var roundSum = clearedCounts.Sum();
+                totalCleared += roundSum;
+
+                using var checkScope = _factory.Services.CreateScope();
+                var checkDb = checkScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                var checkStore = new AuditIpRetentionStore(checkDb);
+                if (!await checkStore.HasExpiredAsync(cutoff, CancellationToken.None))
+                {
+                    break;
+                }
+            }
+
+            Assert.That(totalCleared, Is.GreaterThanOrEqualTo(batchSize));
+        }
+
+        using (var verifyScope = _factory.Services.CreateScope())
+        {
+            var verifyDb = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var activeIds = activeSeed.Select(x => x.Id).ToList();
+            var remainingActiveWithIp = await verifyDb.ChangeHistories.AsNoTracking()
+                .CountAsync(h => activeIds.Contains(h.Id) && h.ClientIp != null);
+            var anyExpiredRemaining = await new AuditIpRetentionStore(verifyDb).HasExpiredAsync(cutoff, CancellationToken.None);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(remainingActiveWithIp, Is.EqualTo(activeSeed.Count));
+                Assert.That(anyExpiredRemaining, Is.False);
+            });
+        }
+    }
+
+    [Test]
+    public async Task ClearExpiredBatchAsync_ConcurrentWithActiveAuditInserts_PreservesAndDoesNotBlockNewInserts()
+    {
+        var cutoff = DateTimeOffset.UtcNow.AddDays(-30);
+        var expiredSeed = new List<ChangeHistory>(500);
+        for (var i = 0; i < 500; i++)
+        {
+            expiredSeed.Add(ChangeHistory.Create(
+                "Plant", Guid.NewGuid(), "Update", null, null, null, null, null,
+                ActorType.BackgroundJob, cutoff.AddDays(-2), $"198.51.100.{(i % 200) + 1}"));
+        }
+
+        using (var seedScope = _factory.Services.CreateScope())
+        {
+            var db = seedScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            await db.ChangeHistories.AddRangeAsync(expiredSeed);
+            await db.SaveChangesAsync();
+        }
+
+        var insertedIds = new List<Guid>(10);
+        var clearTask1 = Task.Run(async () =>
+        {
+            using var scope = _factory.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            return await new AuditIpRetentionStore(db).ClearExpiredBatchAsync(cutoff, CancellationToken.None);
+        });
+        var clearTask2 = Task.Run(async () =>
+        {
+            using var scope = _factory.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            return await new AuditIpRetentionStore(db).ClearExpiredBatchAsync(cutoff, CancellationToken.None);
+        });
+        var insertTasks = Enumerable.Range(0, 10).Select(i => Task.Run(async () =>
+        {
+            var row = ChangeHistory.Create(
+                "Plant", Guid.NewGuid(), "Update", null, null, null, null, null,
+                ActorType.BackgroundJob, cutoff.AddDays(30), $"192.0.2.{i + 10}");
+            using var scope = _factory.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            await db.ChangeHistories.AddAsync(row);
+            await db.SaveChangesAsync();
+            return row.Id;
+        })).ToArray();
+
+        await Task.WhenAll(clearTask1, clearTask2);
+        insertedIds.AddRange(await Task.WhenAll(insertTasks));
+
+        using (var verifyScope = _factory.Services.CreateScope())
+        {
+            var verifyDb = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var expiredIds = expiredSeed.Select(x => x.Id).ToList();
+            var remainingExpiredWithIp = await verifyDb.ChangeHistories.AsNoTracking()
+                .CountAsync(h => expiredIds.Contains(h.Id) && h.ClientIp != null);
+            var preservedActiveWithIp = await verifyDb.ChangeHistories.AsNoTracking()
+                .CountAsync(h => insertedIds.Contains(h.Id) && h.ClientIp != null);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(remainingExpiredWithIp, Is.EqualTo(0));
+                Assert.That(preservedActiveWithIp, Is.EqualTo(10));
+            });
+        }
+    }
+
+    [Test]
     public async Task AuditIpRetention_GeneratedSql_AssertsRelationalShape_WithoutParameterLeaks()
     {
         var interceptor = new SqlCaptureInterceptor();

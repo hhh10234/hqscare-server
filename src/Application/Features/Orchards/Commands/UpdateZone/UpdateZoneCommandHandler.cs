@@ -15,7 +15,6 @@ namespace HQSCare.Application.Features.Orchards.Commands.UpdateZone;
 internal sealed class UpdateZoneCommandHandler(
     IMemberOrchardRepository memberOrchardRepository,
     IZoneRepository zoneRepository,
-    IZoneLegacyCodes legacyCodes,
     IChangeHistoryRepository changeHistoryRepository,
     ICurrentUser currentUser,
     TimeProvider timeProvider)
@@ -105,7 +104,6 @@ internal sealed class UpdateZoneCommandHandler(
         return Result.Success(new ZoneDto(
             zone.Id,
             zone.MemberOrchardId,
-            legacyCodes.GetTrackedCode(zone),
             zone.ZoneName,
             request.ZonePolygon,
             () => RowVersionHelper.ToBase64(zone.RowVersion)));

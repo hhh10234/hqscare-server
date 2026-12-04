@@ -39,6 +39,12 @@ public static class VarietyValidationCodes
     public const string NameTooLong = "Variety.Name.TooLong";
 
     [ValidationCodeMetadata(
+        Description = "Name contains a disallowed Unicode character.",
+        Conditions = "The bound name contains U+FFFE.",
+        Distinctions = "Malformed JSON is handled by model binding instead.")]
+    public const string NameInvalidUnicode = "Variety.Name.InvalidUnicode";
+
+    [ValidationCodeMetadata(
         Description = "Description exceeds the maximum length.",
         Conditions = "Trimmed description exceeds 500 characters.",
         Distinctions = "Description is optional; whitespace becomes null.")]

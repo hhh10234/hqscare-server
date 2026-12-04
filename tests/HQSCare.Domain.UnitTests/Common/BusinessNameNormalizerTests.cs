@@ -1,3 +1,4 @@
+using System.Text;
 using HQSCare.Domain.Common;
 using NUnit.Framework;
 
@@ -185,6 +186,73 @@ public sealed class BusinessNameNormalizerTests
             Assert.That(once, Is.EqualTo(expected));
             Assert.That(twice.Length, Is.EqualTo(once.Length));
             Assert.That(string.Equals(twice, once, StringComparison.Ordinal), Is.True);
+        });
+    }
+
+    [Test]
+    public void Normalize_WhenLowercasingEnablesComposition_ReturnsNfcEquivalentOnFirstPass()
+    {
+        const string decomposedUppercase = "J̌";
+        const string composedLowercase = "ǰ";
+
+        var normalized = BusinessNameNormalizer.Normalize(decomposedUppercase);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(normalized, Is.EqualTo(composedLowercase));
+            Assert.That(normalized.IsNormalized(NormalizationForm.FormC), Is.True);
+            Assert.That(BusinessNameNormalizer.Normalize(normalized), Is.EqualTo(normalized));
+            Assert.That(BusinessNameNormalizer.Normalize(composedLowercase), Is.EqualTo(normalized));
+        });
+    }
+
+    [Test]
+    public void Normalize_ForSupportedUnicodeScalars_FitsTheCandidateIndexBudget()
+    {
+        const int maxDisplayUnits = 150;
+        const int terminatorBytes = 1;
+        const int parentBytes = 16;
+        const int candidateColumnBytes = 1683;
+        const int indexBytes = 1700;
+        var maxDecompositionRatio = 0m;
+        var maxLowercaseRatio = 0m;
+        var rejectedScalars = new List<int>();
+
+        for (var value = 0; value <= 0x10FFFF; value++)
+        {
+            if (!Rune.TryCreate(value, out var rune))
+            {
+                continue;
+            }
+
+            var input = rune.ToString();
+            // Canonical ordering changes neither the number of UTF-16 units nor their total weight.
+            // Form C may compose, but its Form D is canonically equivalent to the original Form D.
+            try
+            {
+                var decomposedUnits = input.Normalize(NormalizationForm.FormD).Length;
+                var lowerUnits = input.ToLowerInvariant().Normalize(NormalizationForm.FormD).Length;
+                maxDecompositionRatio = Math.Max(maxDecompositionRatio, (decimal)decomposedUnits / input.Length);
+                maxLowercaseRatio = Math.Max(maxLowercaseRatio, (decimal)lowerUnits / decomposedUnits);
+            }
+            catch (ArgumentException) when (value is >= 0xFDD0 and <= 0xFDEF || (value & 0xFFFF) >= 0xFFFE)
+            {
+                // A globalization backend may reject Unicode noncharacters despite valid UTF-16.
+                rejectedScalars.Add(value);
+            }
+        }
+
+        // Trim/collapse do not add Form-D weight, and the final NFC cannot exceed its Form-D weight.
+        var outputUnits = decimal.Ceiling(maxDisplayUnits * maxDecompositionRatio * maxLowercaseRatio);
+        var keyBytes = outputUnits * sizeof(char) + terminatorBytes;
+        var bytesWithParent = keyBytes + parentBytes;
+        TestContext.Out.WriteLine($"Form-D ratio: {maxDecompositionRatio}; lowercase weight ratio: {maxLowercaseRatio}; output bound: {outputUnits} UTF-16 units; index budget: {bytesWithParent} bytes with parent.");
+        TestContext.Out.WriteLine($"Scalars rejected by normalization: {string.Join(", ", rejectedScalars.Select(value => $"U+{value:X4}"))}.");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(keyBytes, Is.LessThanOrEqualTo(candidateColumnBytes));
+            Assert.That(bytesWithParent, Is.LessThanOrEqualTo(indexBytes));
         });
     }
 

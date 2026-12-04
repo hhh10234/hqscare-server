@@ -418,7 +418,7 @@ public class ToolPurchasesSafetyIntegrationTests
                 var zoneLegacyCode = ($"Z_{Guid.NewGuid():N}"[..10]).Trim().ToUpperInvariant();
                 var zone = Zone.Create(orchardId, "Task Zone", polygon);
                 await db.Zones.AddAsync(zone);
-                db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
+                db.Entry(zone).SetLegacyCatalogCode("ZoneCode", zoneLegacyCode);
 
                 var findingRes = Finding.Create(
                     orchardId,
@@ -580,7 +580,7 @@ public class ToolPurchasesSafetyIntegrationTests
             "Test Address",
             ownerId: ownerId);
         db.MemberOrchards.Add(orchard);
-        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
+        db.Entry(orchard).SetLegacyCatalogCode("OrchardCode", orchardLegacyCode);
         await db.SaveChangesAsync();
 
         return (client, orchard.Id, ownerId, token);

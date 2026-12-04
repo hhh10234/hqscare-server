@@ -14,6 +14,36 @@
 
 ## [Chưa phát hành]
 
+### 2026-12-04 — FE-01: lý do phân bổ lần đầu và chỉnh sửa
+
+> **`openapi.json` SHA-256:** `9732DB0773D5CABC0A5C94926D653EA5A08360F2D08002A3FA597EDA7DE71098` — giữ nguyên snapshot 240 operation, 119 operation có request body đã công bố bên dưới. Chỉ đổi điều kiện validation theo trạng thái hiện tại; không đổi DTO, errorCode, response shape, DB hoặc migration. Artifact nguồn vẫn là commit `b4bc8a742b3b47a56e7fc091fa2cb619be8f9a5e`; thay đổi hành vi BE của mục này đang ở working tree sau commit nguồn, chưa xác nhận deploy.
+
+- 🔧 **CHANGED** `PUT /api/input-campaigns/{campaignId}/allocations` (`InputDemands_SetAllocations`): reason được bỏ trống nếu mọi dòng trong patch đều chưa có phân bổ (`AllocatedQuantity == null`). Gửi `reason: null` hoặc chuỗi trống khi không có lý do; schema request hiện hữu giữ nguyên.
+- Khi patch chứa ít nhất một dòng đã phân bổ (`AllocatedQuantity.HasValue`), gồm **0** hoặc phân bổ tự động lúc chốt mua, reason bắt buộc không trắng. Các dòng không gửi trong patch không làm phát sinh yêu cầu lý do. Thiếu reason trả 400 `Common.ValidationFailed`, `validationErrors[].field = reason`, code `InputCampaign.Reason.Required`, trước mọi mutation của batch.
+- Lý do vẫn tối đa **500 ký tự sau trim** cho cả lần đầu và chỉnh sửa; vượt giới hạn trả `InputCampaign.Reason.TooLong`. Version campaign, kiểm tổng lượng, hạn mức bàn giao và audit/UoW giữ nguyên.
+- **FE:** chỉ bật required khi có dòng được chọn đã có allocatedQuantity khác null/undefined, không kiểm bằng `> 0` hoặc truthiness. FE còn validation bắt reason vô điều kiện cần cập nhật riêng; task này chỉ sửa BE. Nếu client đã sync đúng hash 240 operation thì không cần regenerate vì artifact không đổi.
+
+### 2026-12-04 — FE-01: công bố snapshot sau merge main, UC-014 và review follow-ups
+
+> **`openapi.json` SHA-256:** `9732DB0773D5CABC0A5C94926D653EA5A08360F2D08002A3FA597EDA7DE71098` (3788829 byte, UTF-8 no-BOM LF, **240 operation**, 119 operation có request body). Hash này là mốc đối chiếu mới nhất cho snapshot FE-01 hiện tại, thay thế mốc 236 operation ngày 2026-12-01 ở dưới khi sync bản bàn giao này.
+> **Commit nguồn artifact:** `b4bc8a742b3b47a56e7fc091fa2cb619be8f9a5e`, path `src/Api/openapi.json`. Bytes working tree tại lúc công bố trùng bytes artifact đã commit tại revision này. Entry changelog bổ sung sau commit nguồn; không dùng riêng HEAD của changelog để suy ra revision artifact.
+
+- **Phạm vi:** giữ 236 operation của main và bổ sung 4 operation FE-01 bên dưới. Các mục lịch sử FE-06/FE-03/FE-04 vẫn mô tả thay đổi của các snapshot cũ; dùng hash ở mục này để đối chiếu bản hợp nhất hiện tại.
+- 💥 **BREAKING — UC-014:** `CreateCampaignInput.registrationStartDate` bắt buộc; `expectedDeliveryDate` cấp campaign tùy chọn. `CampaignSummaryDto`/`CampaignDetailDto` có `campaignCode`, `registrationStartDate`, `expectedDeliveryDate`; hai ngày legacy có thể null. Mã do BE sinh, không gửi trong request. Chi tiết ở mục UC-014 ngày 2026-12-03 bên dưới.
+- ➕ **ADDED — CSV/chứng từ:**
+
+  | Method + route | operationId | Thành công |
+  | --- | --- | --- |
+  | `GET /api/input-campaigns/{campaignId}/demand-summary/export` | `InputCampaigns_ExportDemandSummary` | 200 file `text/csv` |
+  | `POST /api/input-documents/{targetType}/{targetId}` | `CoordinationDocuments_Upload` | 201 metadata + Location; request JSON base64 |
+  | `GET /api/input-documents/{targetType}/{targetId}` | `CoordinationDocuments_GetPaged` | 200 metadata phân trang |
+  | `GET /api/input-documents/{targetType}/{targetId}/{id}` | `CoordinationDocuments_Download` | 200 file `application/pdf`, `image/png` hoặc `image/jpeg` |
+
+- 🔧 **CHANGED — hành vi FE-01:** publish tạo notification và gửi email best-effort sau commit; JOB-01 đóng đăng ký quá hạn; UC-022 quy đổi theo PurchasePackage/ConversionFactor đã xác minh, cùng đơn vị dùng hệ số 1. UC-022 không đổi request/response: `receivedQuantity` vẫn theo đơn vị campaign, mapping không xác định trả `InputHandover.IncompatibleInventoryItem`. Chi tiết ở mục review follow-ups ngày 2026-12-03 và [hướng dẫn FE](docs/fe01-frontend-implementation-guide.md).
+- **Migration:** người dùng đã xác nhận chạy thành công `20261203040419_AddInputCampaignRegistrationDetails` trên DB của mình; không yêu cầu chạy lại để sync client. Không suy thành deploy mọi môi trường hoặc SQL/FE E2E đã đạt.
+- **FE đợt A:** lấy đúng artifact từ commit nguồn hoặc file BE có bytes khớp hash trên; đối chiếu hash đầy đủ với mục mới nhất này rồi chạy pipeline `api:sync` hiện hữu. Regenerate toàn bộ client theo artifact 240 operation và review diff, dù đợt A chỉ triển khai UI campaign. Không cần ngoại lệ bỏ qua gate changelog/hash. Nếu bytes nguồn đổi, dừng và công bố lại snapshot trước sync.
+- **Giới hạn công bố:** đây là công bố contract từ artifact đã commit, không phải xác nhận release/deploy. Kết quả build/kiểm contract offline của lần sửa merge nằm trong hồ sơ task; integration FE-01 bị chặn ở setup DB test riêng (SQL Server error 26). Lượt này chỉ sửa tài liệu, không sinh lại hoặc chỉnh JSON, không tự sync/sửa repo FE.
+
 ### 2026-12-01 — `feat/fe06-harvest` hợp nhất `develop` `24e167e` (PR #70: FE-03, FE-04, UC-064)
 
 > Endpoint FE-06 (UC-078, UC-079, UC-082) vẫn **chưa có trên `develop`** cho tới khi PR của nhánh `feat/fe06-harvest` được merge.
@@ -525,6 +555,22 @@
 - `POST /api/member-orchards-register` bắt buộc `targetOwnerId` của tài khoản OrchardOwner Active chưa có vườn; tạo vườn và audit atomic, giữ response shape. Thêm 400 `MemberOrchard.TargetOwnerId.Required`, 404 `User.NotFound`, 409 `MemberOrchard.OwnerInactive`/`MemberOrchard.OwnerAlreadyAssigned`; unique race giữ `Common.UniqueConstraintViolation`.
 - `GET /api/orchard-owners` thêm `availableOnly` boolean mặc định false; true lọc Active/chưa xóa/chưa gắn bất kỳ vườn nào tại SQL trước phân trang. Quyền HTX và actor từ JWT giữ nguyên; không thay schema/migration hoặc dữ liệu cũ.
 - Hướng dẫn FE: `docs/owner-first-orchard-fe-handoff.md`. Đây là thay đổi source local; kết quả kiểm chứng trong hồ sơ task, không thông báo deploy hoặc FE end-to-end.
+
+### 2026-12-03 — UC-014 campaign fields và migration (người dùng đã xác nhận apply thành công)
+
+- 💥 **BREAKING** POST tạo campaign yêu cầu `registrationStartDate` mới; thiếu/null trả `InputCampaign.RegistrationStartDate.Required`, sau deadline trả `.OutOfRange`. `expectedDeliveryDate` cấp campaign tùy chọn, độc lập ngày dự kiến giao của từng CampaignItem khi chốt mua.
+- 💥 **BREAKING theo quy tắc response của repo** CampaignSummaryDto/CampaignDetailDto thêm `campaignCode`, `registrationStartDate`, `expectedDeliveryDate`; ngày legacy có thể null. Mã server sinh bất biến dạng `IC-` + ID N uppercase (35 ký tự); search danh sách hỗ trợ cả mã. FE phải sync OpenAPI và bổ sung trường form/date picker.
+- ➕ **ADDED** `InputCampaign.RegistrationNotStarted` và `InputCampaign.InvalidRegistrationPeriod`. Đăng ký/khôi phục/sửa/rút demand trước ngày bắt đầu bị từ chối; legacy start null giữ hành vi cũ. Email/thông báo diễn đạt đã công bố, không mặc định đang nhận đăng ký.
+- ➕ **ADDED** migration `AddInputCampaignRegistrationDetails`: backfill mã từ ID trước NOT NULL/UNIQUE, hai ngày legacy để null, CHECK khoảng đăng ký. Đợt scaffold chỉ tạo migration/script để review; sau đó người dùng xác nhận đã chạy migration thành công trên DB của mình. DB test riêng của agent hiện chưa truy cập được instance (error 26), chưa nghiệm thu SQL/FE E2E.
+
+### 2026-12-03 — FE-01 review follow-ups (đang triển khai, chưa nghiệm thu)
+
+- ➕ **ADDED** GET `/api/input-campaigns/{campaignId}/demand-summary/export` (`InputCampaigns_ExportDemandSummary`), chỉ HTX, tải CSV UTF-8 toàn bộ summary theo batch; thành công `text/csv`, lỗi ProblemDetails.
+- ➕ **ADDED** `/api/input-documents/{targetType}/{targetId}`: POST upload JSON `{fileName, content}` với content base64 (tối đa 10 MiB sau decode), trả 201 metadata và Location; GET phân trang `pageNumber/pageSize`. GET `/{id}` tải file riêng tư. TargetType chỉ `InputCampaign`, `SupplierDelivery`, `InputHandover`; HTX upload/đọc, owner chỉ đọc handover thuộc vườn mình. Không trả đường dẫn storage.
+- 🔧 **CHANGED** Publish tạo notification trong ứng dụng và xếp email best-effort sau commit; không đổi response. Email có thể mất khi restart/hàng đợi đầy/SMTP lỗi, không làm publish thất bại. Dùng SMTP hiện có, không thêm schema/package.
+- 🔧 **CHANGED** UC-022 nhận khác đơn vị khi PurchasePackage khớp code/tên đơn vị campaign; dùng ConversionFactor để đổi số lượng/đơn giá và bảo toàn thành tiền. Cùng đơn vị vẫn dùng hệ số 1. Không đổi request/response hoặc schema; mapping không xác định vẫn trả `InputHandover.IncompatibleInventoryItem`.
+- 🔧 **CHANGED** JOB-01 đóng đăng ký quá hạn theo ngày Việt Nam, giữ kiểm tra deadline tại API; UC-014 không nằm trong đợt này.
+- ➕ **ADDED** Catalog lỗi/validation `CoordinationDocument.*`. Cần cấu hình `CoordinationDocuments:RootPath` tuyệt đối, ngoài content root; không có fallback công khai. FE cần sync OpenAPI mới và bổ sung tải file/upload JSON base64; backend chưa tự sửa repo FE.
 
 ### 2026-11-17 — QuocAnh sau merge develop: hợp nhất InputProducts UC-067 và FE-01
 

@@ -1,5 +1,6 @@
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Time;
+using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.InputCoordination.DTOs;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
@@ -304,6 +305,14 @@ internal sealed class InputCoordinationCommandService(
         if (changes.Keys.Any(id => !demands.ContainsKey(id)))
         {
             return Result.Failure(InputCoordinationErrors.InvalidRequest);
+        }
+
+        if (string.IsNullOrWhiteSpace(body.Reason) && changes.Keys.Any(id => demands[id].AllocatedQuantity.HasValue))
+        {
+            return Result.Failure(ValidationError.FromItems([
+                new ValidationErrorItem("reason", InputCoordinationValidationCodes.InputCampaignReasonRequired,
+                    "Reason is required when updating an existing allocation.")
+            ]));
         }
 
         foreach (var item in campaign.CampaignItems)

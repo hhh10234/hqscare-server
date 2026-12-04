@@ -6,6 +6,9 @@ using System.Text.Json.Serialization;
 using HQSCare.Api.Controllers;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Models;
+#if !NAME_KEY_DROP
+using HQSCare.Application.Features.FruitTypes;
+#endif
 using HQSCare.Application.Features.FruitTypes.Commands.CreateFruitType;
 using HQSCare.Application.Features.FruitTypes.DTOs;
 using HQSCare.Domain.Entities;
@@ -43,7 +46,7 @@ public class FruitTypesIntegrationTests
     public void OneTimeTearDown() => _factory.Dispose();
 
     private static CreateFruitTypeCommand NewCommand() =>
-        new($"FT_{Guid.NewGuid():N}", $"Fruit {Guid.NewGuid():N}", "Description");
+        new($"Fruit {Guid.NewGuid():N}", "Description");
 
     private async Task AuthenticateAsync()
     {
@@ -65,7 +68,9 @@ public class FruitTypesIntegrationTests
     {
         using var response = await _client.GetAsync($"{Route}/{id}");
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var detail = await response.Content.ReadFromJsonAsync<FruitTypeDto>(JsonOptions);
+        using var payload = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.That(payload.RootElement.TryGetProperty("code", out _), Is.False);
+        var detail = payload.RootElement.Deserialize<FruitTypeDto>(JsonOptions);
         Assert.That(detail, Is.Not.Null);
         Assert.That(detail!.RowVersion, Has.Length.EqualTo(8));
         return detail;
@@ -86,13 +91,89 @@ public class FruitTypesIntegrationTests
     }
 
     [Test]
-    public async Task Create_WhenValid_PersistsNormalizedManualInputAndHistory()
+    public async Task CreateByName_WhenValid_ReturnsLegacyLocationAndPersistsGeneratedCodeAndAudit()
+    {
+        var name = $"Fruit {Guid.NewGuid():N}";
+        await AuthenticateAsync();
+        using var response = await _client.PostAsJsonAsync($"{Route}/by-name", new { Name = $" {name} ", Description = " Description " });
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        var receipt = await response.Content.ReadFromJsonAsync<CreateFruitTypeResponseDto>();
+        Assert.That(receipt, Is.Not.Null);
+        Assert.That(response.Headers.Location?.ToString(), Is.EqualTo($"{Route}/{receipt!.Id}"));
+        var created = await GetAsync(receipt.Id);
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var history = await db.ChangeHistories.AsNoTracking().SingleAsync(h => h.EntityId == created.Id &&
+            h.EntityType == nameof(FruitType) && h.Action == "Create");
+#if !NAME_KEY_DROP
+        var persistedCode = await ReadLegacyCodeAsync(created.Id);
+#endif
+        using var snapshot = JsonDocument.Parse(history.NewValues!);
+        Assert.Multiple(() =>
+        {
+            Assert.That(created.Name, Is.EqualTo(name));
+            Assert.That(created.Description, Is.EqualTo("Description"));
+#if NAME_KEY_DROP
+            Assert.That(snapshot.RootElement.TryGetProperty("Code", out _), Is.False);
+            Assert.That(snapshot.RootElement.GetProperty("Name").GetString(), Is.EqualTo(name));
+#else
+            Assert.That(persistedCode, Does.Match("^FRUIT_[0-9A-F]{32}$"));
+            Assert.That(snapshot.RootElement.GetProperty("Code").GetString(), Is.EqualTo(persistedCode));
+#endif
+        });
+    }
+
+    [Test]
+    public async Task NameOptions_WhenOwnerSearches_MatchesNameButNotLegacyCode()
+    {
+        await AuthenticateAsync();
+#if NAME_KEY_DROP
+        var marker = Guid.NewGuid().ToString("N");
+        await CreateAsync(NewCommand() with { Description = marker });
+#else
+        var codeOnly = await CreateAsync(NewCommand());
+        var marker = (await ReadLegacyCodeAsync(codeOnly.Id))[6..];
+#endif
+        var first = await CreateAsync(NewCommand() with { Name = $"A {marker}" });
+        var second = await CreateAsync(NewCommand() with { Name = $"B {marker}" });
+        using var owner = _factory.CreateClient();
+        var account = await owner.RegisterAndLoginUserAsync(_factory);
+        owner.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", account.Auth.AccessToken);
+        using var options = await owner.GetAsync($"{Route}/name-options?searchTerm={marker}&pageSize=2");
+        Assert.That(options.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        using var payload = JsonDocument.Parse(await options.Content.ReadAsStringAsync());
+        var items = payload.RootElement.GetProperty("items").EnumerateArray().ToArray();
+        Assert.Multiple(() =>
+        {
+            Assert.That(payload.RootElement.GetProperty("metadata").GetProperty("totalCount").GetInt32(), Is.EqualTo(2));
+            Assert.That(items.Select(i => i.GetProperty("id").GetGuid()), Is.EqualTo(new[] { first.Id, second.Id }));
+            Assert.That(items.All(i => !i.TryGetProperty("code", out _)), Is.True);
+            Assert.That(items.Select(i => i.GetProperty("rowVersion").GetBytesFromBase64()),
+                Is.EqualTo(new[] { first.RowVersion, second.RowVersion }));
+        });
+        using var list = await owner.GetAsync($"{Route}?searchTerm={marker}");
+        Assert.That(list.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        using var listPayload = JsonDocument.Parse(await list.Content.ReadAsStringAsync());
+        var listItems = listPayload.RootElement.GetProperty("items").EnumerateArray().ToArray();
+        Assert.Multiple(() =>
+        {
+            Assert.That(listItems.Select(i => i.GetProperty("id").GetGuid()), Is.EqualTo(new[] { first.Id, second.Id }));
+            Assert.That(listItems.All(i => !i.TryGetProperty("code", out _)), Is.True);
+        });
+        using var denied = await owner.PostAsJsonAsync($"{Route}/by-name", new { Name = "Forbidden" });
+        Assert.That(denied.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+    }
+
+    [Test]
+    public async Task Create_WhenValid_PersistsNormalizedNameAndHistory()
     {
         await AuthenticateAsync();
         var command = NewCommand();
-        var created = await CreateAsync(command with { Code = $" {command.Code.ToLowerInvariant()} ", Name = $" {command.Name} " });
+        var created = await CreateAsync(command with { Name = $" {command.Name} " });
 
-        Assert.That(created.Code, Is.EqualTo(command.Code.ToUpperInvariant()));
+#if !NAME_KEY_DROP
+        Assert.That(await ReadLegacyCodeAsync(created.Id), Does.Match("^FRUIT_[0-9A-F]{32}$"));
+#endif
         Assert.That(created.Name, Is.EqualTo(command.Name));
         Assert.That(created.Status, Is.EqualTo(MasterDataStatus.Active));
         using var scope = _factory.Services.CreateScope();
@@ -102,27 +183,33 @@ public class FruitTypesIntegrationTests
         Assert.That(history.Action, Is.EqualTo("Create"));
         Assert.That(history.ChangedBy, Is.EqualTo(actor.Id));
         Assert.That(history.EntityType, Is.EqualTo(nameof(FruitType)));
+#if NAME_KEY_DROP
+        using var snapshot = JsonDocument.Parse(history.NewValues!);
+        Assert.That(snapshot.RootElement.GetProperty("Name").GetString(), Is.EqualTo(command.Name));
+        Assert.That(snapshot.RootElement.TryGetProperty("Code", out _), Is.False);
+#endif
     }
 
-    [TestCase(true)]
-    [TestCase(false)]
-    public async Task Create_WhenDuplicate_ReportsExistingTypeEvenIfInactive(bool code)
+    [Test]
+    public async Task Create_WhenNameDuplicate_ReportsExistingInactiveTypeWithoutCode()
     {
         await AuthenticateAsync();
         var original = await CreateAsync(NewCommand());
+#if !NAME_KEY_DROP
+        var originalCode = await ReadLegacyCodeAsync(original.Id);
+#endif
         using var retire = await _client.PutAsJsonAsync($"{Route}/{original.Id}/status",
             new UpdateFruitTypeStatusRequest(false, original.RowVersion));
         Assert.That(retire.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var fresh = NewCommand();
-        var command = code
-            ? fresh with { Code = original.Code.ToLowerInvariant() }
-            : fresh with { Name = $" {original.Name} " };
+        using var response = await _client.PostAsJsonAsync(Route, NewCommand() with { Name = $" {original.Name} " });
 
-        using var response = await _client.PostAsJsonAsync(Route, command);
-
-        var detail = await AssertProblemAsync(response, HttpStatusCode.Conflict,
-            code ? "FruitType.CodeAlreadyExists" : "FruitType.NameAlreadyExists");
-        Assert.That(detail, Does.Contain(original.Name).And.Contain(original.Code));
+        var detail = await AssertProblemAsync(response, HttpStatusCode.Conflict, "FruitType.NameAlreadyExists");
+#if NAME_KEY_DROP
+        Assert.That(detail, Does.Contain(original.Name));
+        Assert.That((await GetAsync(original.Id)).Status, Is.EqualTo(MasterDataStatus.Inactive));
+#else
+        Assert.That(detail, Does.Contain(original.Name).And.Not.Contain(originalCode));
+#endif
     }
 
     [Test]
@@ -136,7 +223,11 @@ public class FruitTypesIntegrationTests
             new UpdateFruitTypeRequest(second.Name, null, first.RowVersion));
 
         var detail = await AssertProblemAsync(duplicate, HttpStatusCode.Conflict, "FruitType.NameAlreadyExists");
-        Assert.That(detail, Does.Contain(second.Name).And.Contain(second.Code));
+#if NAME_KEY_DROP
+        Assert.That(detail, Does.Contain(second.Name));
+#else
+        Assert.That(detail, Does.Contain(second.Name).And.Not.Contain(await ReadLegacyCodeAsync(second.Id)));
+#endif
         Assert.That((await GetAsync(first.Id)).Name, Is.EqualTo(first.Name));
     }
 
@@ -145,18 +236,42 @@ public class FruitTypesIntegrationTests
     {
         await AuthenticateAsync();
         var original = await CreateAsync(NewCommand());
+#if !NAME_KEY_DROP
+        var originalCode = await ReadLegacyCodeAsync(original.Id);
+#endif
         var name = $"Updated {Guid.NewGuid():N}";
         using var updated = await _client.PutAsJsonAsync($"{Route}/{original.Id}",
             new UpdateFruitTypeRequest($" {name} ", " ", original.RowVersion));
         Assert.That(updated.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var current = await GetAsync(original.Id);
         Assert.That(current.Name, Is.EqualTo(name));
-        Assert.That(current.Code, Is.EqualTo(original.Code));
         Assert.That(current.Description, Is.Null);
         Assert.That(current.RowVersion, Is.Not.EqualTo(original.RowVersion));
         using var stale = await _client.PutAsJsonAsync($"{Route}/{original.Id}",
             new UpdateFruitTypeRequest(original.Name, null, original.RowVersion));
         await AssertProblemAsync(stale, HttpStatusCode.Conflict, "Common.ConcurrencyConflict");
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+#if NAME_KEY_DROP
+        var history = await db.ChangeHistories.AsNoTracking().SingleAsync(h =>
+            h.EntityType == nameof(FruitType) && h.EntityId == original.Id && h.Action == "Update");
+        using var before = JsonDocument.Parse(history.OldValues!);
+        using var after = JsonDocument.Parse(history.NewValues!);
+        Assert.Multiple(() =>
+        {
+            Assert.That(before.RootElement.GetProperty("Name").GetString(), Is.EqualTo(original.Name));
+            Assert.That(after.RootElement.GetProperty("Name").GetString(), Is.EqualTo(name));
+            Assert.That(before.RootElement.TryGetProperty("Code", out _), Is.False);
+            Assert.That(after.RootElement.TryGetProperty("Code", out _), Is.False);
+        });
+#else
+        var persistedCode = await db.FruitTypes.AsNoTracking()
+            .Where(f => f.Id == original.Id)
+            .Select(f => EF.Property<string>(f, "Code"))
+            .SingleAsync();
+        Assert.That(persistedCode, Is.EqualTo(originalCode));
+#endif
     }
 
     [Test]
@@ -164,12 +279,18 @@ public class FruitTypesIntegrationTests
     {
         await AuthenticateAsync();
         var original = await CreateAsync(NewCommand());
+#if !NAME_KEY_DROP
+        var originalCode = await ReadLegacyCodeAsync(original.Id);
+#endif
         Guid varietyId;
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var variety = Variety.Create(original.Id, $"V_{Guid.NewGuid():N}", "Linked Variety");
+            var variety = Variety.Create(original.Id, "Linked Variety");
             db.Varieties.Add(variety);
+#if !NAME_KEY_DROP
+            db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"V_{Guid.NewGuid():N}");
+#endif
             await db.SaveChangesAsync();
             varietyId = variety.Id;
         }
@@ -177,7 +298,10 @@ public class FruitTypesIntegrationTests
             new UpdateFruitTypeStatusRequest(false, original.RowVersion));
         Assert.That(retired.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var inactive = await GetAsync(original.Id);
-        Assert.That(inactive.Status, Is.EqualTo(MasterDataStatus.Inactive));
+        Assert.Multiple(() =>
+        {
+            Assert.That(inactive.Status, Is.EqualTo(MasterDataStatus.Inactive));
+        });
         using var repeated = await _client.PutAsJsonAsync($"{Route}/{original.Id}/status",
             new UpdateFruitTypeStatusRequest(false, inactive.RowVersion));
         await AssertProblemAsync(repeated, HttpStatusCode.Conflict, "FruitType.AlreadyInactive");
@@ -186,6 +310,23 @@ public class FruitTypesIntegrationTests
         Assert.That(activated.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         using var verificationScope = _factory.Services.CreateScope();
         var verificationDb = verificationScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var persisted = await verificationDb.FruitTypes.AsNoTracking()
+            .Where(f => f.Id == original.Id)
+#if NAME_KEY_DROP
+            .Select(f => new { f.Status, f.Name })
+#else
+            .Select(f => new { f.Status, Code = EF.Property<string>(f, "Code") })
+#endif
+            .SingleAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(persisted.Status, Is.EqualTo(MasterDataStatus.Active));
+#if NAME_KEY_DROP
+            Assert.That(persisted.Name, Is.EqualTo(original.Name));
+#else
+            Assert.That(persisted.Code, Is.EqualTo(originalCode));
+#endif
+        });
         Assert.That((await verificationDb.Varieties.AsNoTracking().SingleAsync(v => v.Id == varietyId)).Status,
             Is.EqualTo(MasterDataStatus.Active));
         Assert.That(await verificationDb.ChangeHistories.CountAsync(
@@ -197,8 +338,8 @@ public class FruitTypesIntegrationTests
     {
         await AuthenticateAsync();
         var marker = Guid.NewGuid().ToString("N");
-        var first = await CreateAsync(new CreateFruitTypeCommand($"A_{marker}", $"A {marker}", null));
-        var second = await CreateAsync(new CreateFruitTypeCommand($"B_{marker}", $"B {marker}", null));
+        var first = await CreateAsync(new CreateFruitTypeCommand($"A {marker}", null));
+        var second = await CreateAsync(new CreateFruitTypeCommand($"B {marker}", null));
         using var retire = await _client.PutAsJsonAsync($"{Route}/{second.Id}/status",
             new UpdateFruitTypeStatusRequest(false, second.RowVersion));
         Assert.That(retire.StatusCode, Is.EqualTo(HttpStatusCode.OK));
@@ -264,7 +405,7 @@ public class FruitTypesIntegrationTests
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         var codes = body.RootElement.GetProperty("validationErrors").EnumerateArray()
             .Select(e => e.GetProperty("code").GetString()).ToArray();
-        string[] expectedCodes = ["FruitType.Code.Required", "FruitType.Name.Required"];
+        string[] expectedCodes = ["FruitType.Name.Required"];
         Assert.That(codes, Is.EquivalentTo(expectedCodes));
     }
 
@@ -294,24 +435,32 @@ public class FruitTypesIntegrationTests
         Assert.That(unchanged.RowVersion, Is.EqualTo(original.RowVersion));
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        Assert.That(await db.FruitTypes.AnyAsync(f => f.Code == command.Code), Is.False);
+        Assert.That(await db.FruitTypes.AnyAsync(f => f.Name == command.Name), Is.False);
         Assert.That(await db.ChangeHistories.CountAsync(h => h.EntityId == original.Id), Is.EqualTo(1));
     }
 
-    [TestCase(false)]
-    [TestCase(true)]
-    public async Task Create_WhenCodeOrNameRaceOccurs_ReturnsSpecificErrorAndCommitsOnlyOneHistory(bool duplicateName)
+    [Test]
+    public async Task Create_WhenSameNameRaces_ReturnsNameConflictAndCommitsOnlyOneHistory()
     {
         var gate = new CreateGate();
         using var factory = _factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
         {
+#if NAME_KEY_DROP
             var descriptor = services.Single(s => s.ServiceType == typeof(IFruitTypeRepository));
-            services.Replace(ServiceDescriptor.Scoped<IFruitTypeRepository>(provider =>
+            services.Replace(ServiceDescriptor.Scoped<IFruitTypeRepository>(provider => new GatedRepository(
+                (IFruitTypeRepository)ActivatorUtilities.CreateInstance(provider, descriptor.ImplementationType!), gate)));
+#else
+            var descriptor = services.Last(s => s.ServiceType == typeof(IFruitTypeLegacyCodes));
+            services.RemoveAll<IFruitTypeLegacyCodes>();
+            services.AddScoped<IFruitTypeLegacyCodes>(provider =>
             {
-                var inner = (IFruitTypeRepository)ActivatorUtilities.CreateInstance(
-                    provider, descriptor.ImplementationType!);
+                var inner = descriptor.ImplementationFactory is not null
+                    ? (IFruitTypeLegacyCodes)descriptor.ImplementationFactory(provider)
+                    : (IFruitTypeLegacyCodes)ActivatorUtilities.CreateInstance(
+                        provider, descriptor.ImplementationType!);
                 return new GatedRepository(inner, gate);
-            }));
+            });
+#endif
         }));
         using var first = factory.CreateClient();
         using var second = factory.CreateClient();
@@ -319,9 +468,7 @@ public class FruitTypesIntegrationTests
         first.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         second.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var command = NewCommand();
-        var competing = duplicateName
-            ? NewCommand() with { Name = command.Name }
-            : NewCommand() with { Code = command.Code };
+        var competing = command with { Name = $" {command.Name} " };
 
         Task<HttpResponseMessage>[] requests =
         [
@@ -335,20 +482,44 @@ public class FruitTypesIntegrationTests
         Assert.That(responses.Select(r => r.StatusCode), Is.EquivalentTo(statuses));
         var detail = await AssertProblemAsync(
             responses.Single(r => r.StatusCode == HttpStatusCode.Conflict),
-            HttpStatusCode.Conflict, duplicateName ? "FruitType.NameAlreadyExists" : "FruitType.CodeAlreadyExists");
+            HttpStatusCode.Conflict, "FruitType.NameAlreadyExists");
         var created = await responses.Single(r => r.StatusCode == HttpStatusCode.Created)
             .Content.ReadFromJsonAsync<CreateFruitTypeResponseDto>(JsonOptions);
         Assert.That(created, Is.Not.Null);
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+#if NAME_KEY_DROP
         var entity = await db.FruitTypes.SingleAsync(f => f.Id == created!.Id);
-        Assert.That(detail, Does.Contain(entity.Code).And.Contain(entity.Name));
-        Assert.That(await db.FruitTypes.CountAsync(f => f.Name == command.Name || f.Name == competing.Name), Is.EqualTo(1));
+        Assert.That(detail, Does.Contain(entity.Name));
+        Assert.That(await db.FruitTypes.CountAsync(f => f.Name == command.Name), Is.EqualTo(1));
+        var history = await db.ChangeHistories.SingleAsync(h => h.EntityType == nameof(FruitType) &&
+            h.Action == "Create" && h.NewValues != null && h.NewValues.Contains(command.Name));
+        var actor = await db.Users.SingleAsync(u => u.Username == _factory.SeedAdminUsername);
+        using var snapshot = JsonDocument.Parse(history.NewValues!);
+        Assert.That(history.EntityId, Is.EqualTo(entity.Id));
+        Assert.That(history.ChangedBy, Is.EqualTo(actor.Id));
+        Assert.That(snapshot.RootElement.TryGetProperty("Code", out _), Is.False);
+#else
+        var entity = await db.FruitTypes.Where(f => f.Id == created!.Id)
+            .Select(f => new { f.Id, f.Name, Code = EF.Property<string>(f, "Code") }).SingleAsync();
+        Assert.That(detail, Does.Contain(entity.Name).And.Not.Contain(entity.Code));
+        Assert.That(await db.FruitTypes.CountAsync(f => f.Name == command.Name), Is.EqualTo(1));
         Assert.That(await db.ChangeHistories.CountAsync(h => h.EntityId == entity.Id), Is.EqualTo(1));
         Assert.That(await db.ChangeHistories.CountAsync(h =>
             h.EntityType == nameof(FruitType) && h.NewValues != null &&
             EF.Functions.Like(h.NewValues, $"%{entity.Code}%")), Is.EqualTo(1));
+#endif
     }
+
+#if !NAME_KEY_DROP
+    private async Task<string> ReadLegacyCodeAsync(Guid id)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        return await db.FruitTypes.AsNoTracking().Where(f => f.Id == id)
+            .Select(f => EF.Property<string>(f, "Code")).SingleAsync();
+    }
+#endif
 
     private sealed class CreateGate
     {
@@ -364,23 +535,38 @@ public class FruitTypesIntegrationTests
         }
     }
 
+#if NAME_KEY_DROP
     private sealed class GatedRepository(IFruitTypeRepository inner, CreateGate gate) : IFruitTypeRepository
     {
-        public Task<FruitType?> GetByCodeAsync(string code, CancellationToken ct = default)
-            => inner.GetByCodeAsync(code, ct);
-        public async Task<FruitType?> GetByNameAsync(
-            string name, Guid? excludedId = null, CancellationToken ct = default)
+        public Task<FruitType?> GetForUpdateAsync(Guid id, byte[] originalRowVersion, CancellationToken ct = default)
+            => inner.GetForUpdateAsync(id, originalRowVersion, ct);
+
+        public async Task<string?> FindConflictingNameAsync(string name, Guid? excludedId, CancellationToken ct)
         {
-            var match = await inner.GetByNameAsync(name, excludedId, ct);
+            var match = await inner.FindConflictingNameAsync(name, excludedId, ct);
             await gate.WaitAsync(ct);
             return match;
         }
-        public Task<FruitType?> GetForUpdateAsync(
-            Guid id, byte[] originalRowVersion, CancellationToken ct = default)
-            => inner.GetForUpdateAsync(id, originalRowVersion, ct);
-        public Task AddAsync(FruitType fruitType, CancellationToken ct = default)
-            => inner.AddAsync(fruitType, ct);
+
+        public Task AddAsync(FruitType fruitType, CancellationToken ct) => inner.AddAsync(fruitType, ct);
     }
+#else
+    private sealed class GatedRepository(IFruitTypeLegacyCodes inner, CreateGate gate) : IFruitTypeLegacyCodes
+    {
+        public Task<string?> FindNameByCodeAsync(string code, CancellationToken ct)
+            => inner.FindNameByCodeAsync(code, ct);
+
+        public async Task<FruitTypeNameMatch?> FindByNameAsync(string name, Guid? excludedId, CancellationToken ct)
+        {
+            var match = await inner.FindByNameAsync(name, excludedId, ct);
+            await gate.WaitAsync(ct);
+            return match;
+        }
+
+        public Task AddAsync(FruitType fruitType, string code, bool discloseCodeOnNameConflict, CancellationToken ct)
+            => inner.AddAsync(fruitType, code, discloseCodeOnNameConflict, ct);
+    }
+#endif
 
     private sealed class InvalidHistoryRepository(ApplicationDbContext context) : IChangeHistoryRepository
     {

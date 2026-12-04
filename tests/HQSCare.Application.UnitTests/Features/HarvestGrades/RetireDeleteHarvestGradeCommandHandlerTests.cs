@@ -40,7 +40,7 @@ public class RetireDeleteHarvestGradeCommandHandlerTests
         _clock = new FakeTimeProvider(FixedClockNow);
 
         _orchardRepository = new FakeMemberOrchardRepository();
-        _orchard = MemberOrchard.Create("VO-HG-01", "Main Orchard", "Ben Tre", ownerId: _owner);
+        _orchard = MemberOrchard.Create("Main Orchard", "Ben Tre", ownerId: _owner);
         _orchardRepository.Orchards.Add(_orchard);
 
         _varietyId = Guid.NewGuid();
@@ -49,7 +49,6 @@ public class RetireDeleteHarvestGradeCommandHandlerTests
             _varietyId,
             Guid.NewGuid(),
             "Mango",
-            "CAT",
             "Cat Hoa Loc",
             null,
             MasterDataStatus.Active,
@@ -156,7 +155,6 @@ public class RetireDeleteHarvestGradeCommandHandlerTests
             _varietyId,
             Guid.NewGuid(),
             "Mango",
-            "CAT",
             "Cat Hoa Loc",
             null,
             MasterDataStatus.Inactive,
@@ -210,7 +208,7 @@ public class RetireDeleteHarvestGradeCommandHandlerTests
     public async Task Retire_OrchardOfAnotherOwner_ReturnsMemberOrchardNotFound()
     {
         var foreignOwner = Guid.NewGuid();
-        var foreignOrchard = MemberOrchard.Create("VO-HG-02", "Foreign Orchard", "Ben Tre", ownerId: foreignOwner);
+        var foreignOrchard = MemberOrchard.Create("Foreign Orchard", "Ben Tre", ownerId: foreignOwner);
         _orchardRepository.Orchards.Add(foreignOrchard);
         var grade = CreateGrade(orchardId: foreignOrchard.Id);
         var command = new RetireHarvestGradeCommand(foreignOrchard.Id, _varietyId, grade.Id, grade.RowVersion);
@@ -433,7 +431,7 @@ public class RetireDeleteHarvestGradeCommandHandlerTests
     public async Task Delete_OrchardOfAnotherOwner_ReturnsMemberOrchardNotFound()
     {
         var foreignOwner = Guid.NewGuid();
-        var foreignOrchard = MemberOrchard.Create("VO-HG-02", "Foreign Orchard", "Ben Tre", ownerId: foreignOwner);
+        var foreignOrchard = MemberOrchard.Create("Foreign Orchard", "Ben Tre", ownerId: foreignOwner);
         _orchardRepository.Orchards.Add(foreignOrchard);
         var grade = CreateGrade(orchardId: foreignOrchard.Id);
         byte[] rowVersion = [1, 2, 3, 4, 5, 6, 7, 8];

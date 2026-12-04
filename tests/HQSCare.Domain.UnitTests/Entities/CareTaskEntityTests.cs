@@ -74,7 +74,7 @@ public class CareTaskEntityTests
         var baseline = VarietyLifecycle.Create(orchardId, varietyId, _today, 1).Value;
         var lStage = baseline.AddLifecycleStage(10, "Kinh doanh").Value;
         var sStage = lStage.AddSeasonalStage(10, "Ra đọt").Value;
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
         var seasonResult = CropSeason.Create(
             zone.Id,
             varietyId,
@@ -181,7 +181,7 @@ public class CareTaskEntityTests
     public void CreateCorrective_WithValidParameters_ShouldTransitionFindingToUnderTreatment()
     {
         var orchardId = Guid.NewGuid();
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106, 10, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106, 10, 106.1, 10.1));
         var finding = Finding.Create(orchardId, _today, InspectionScope.Zone, "Sau rom", affectedZoneId: zone.Id, affectedZone: zone).Value;
 
         Assert.That(finding.Status, Is.EqualTo(FindingStatus.OpenMonitoring));
@@ -558,7 +558,7 @@ public class CareTaskEntityTests
     public void Rejected_CorrectiveCreation_MustNotChangeFinding()
     {
         var orchardId = Guid.NewGuid();
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106, 10, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106, 10, 106.1, 10.1));
         var finding = Finding.Create(orchardId, _today, InspectionScope.Zone, "Sau benh", affectedZoneId: zone.Id, affectedZone: zone).Value;
 
         Assert.That(finding.Status, Is.EqualTo(FindingStatus.OpenMonitoring));
@@ -692,8 +692,8 @@ public class CareTaskEntityTests
     {
         var orchardA = Guid.NewGuid();
         var orchardB = Guid.NewGuid();
-        var zoneA = Zone.Create(orchardA, "ZA", "Khu A", CreatePolygon(106, 10, 106.1, 10.1));
-        var zoneB = Zone.Create(orchardB, "ZB", "Khu B", CreatePolygon(106.2, 10.2, 106.3, 10.3));
+        var zoneA = Zone.Create(orchardA, "Khu A", CreatePolygon(106, 10, 106.1, 10.1));
+        var zoneB = Zone.Create(orchardB, "Khu B", CreatePolygon(106.2, 10.2, 106.3, 10.3));
 
         // Cross-orchard zone
         var findingFail = Finding.Create(
@@ -938,7 +938,7 @@ public class CareTaskEntityTests
     {
         var (orchardId, zone, season, stage) = CreateValidRoutineContext();
         var rowLine = CreateLineString(106.0, 10.0, 106.1, 10.1);
-        var row = PlantingRow.Create(zone.Id, "ROW-01", "Hang 1", rowLine);
+        var row = PlantingRow.Create(zone.Id, "Hang 1", rowLine);
 
         // Case A: targetRowId supplied, targetRow is null
         var failNullObject = CareTask.Create(
@@ -1057,9 +1057,9 @@ public class CareTaskEntityTests
     public void Finding_Create_WhenIdSuppliedButRelatedObjectOrNavigationMissing_MustFailClosed()
     {
         var orchardId = Guid.NewGuid();
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
         var rowLine = CreateLineString(106.0, 10.0, 106.1, 10.1);
-        var row = PlantingRow.Create(zone.Id, "ROW-01", "Hang 1", rowLine);
+        var row = PlantingRow.Create(zone.Id, "Hang 1", rowLine);
         var plant = Plant.Create(Guid.NewGuid(), Guid.NewGuid(), _today, _today).Value;
 
         // 1. Zone scope: affectedZoneId supplied, affectedZone is null
@@ -1138,9 +1138,9 @@ public class CareTaskEntityTests
     public void InspectionResult_Create_WhenIdSuppliedButRelatedObjectOrNavigationMissing_MustFailClosed()
     {
         var orchardId = Guid.NewGuid();
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
         var rowLine = CreateLineString(106.0, 10.0, 106.1, 10.1);
-        var row = PlantingRow.Create(zone.Id, "ROW-01", "Hang 1", rowLine);
+        var row = PlantingRow.Create(zone.Id, "Hang 1", rowLine);
         var plant = Plant.Create(Guid.NewGuid(), Guid.NewGuid(), _today, _today).Value;
 
         // 1. Zone scope: targetZoneId supplied, targetZone is null

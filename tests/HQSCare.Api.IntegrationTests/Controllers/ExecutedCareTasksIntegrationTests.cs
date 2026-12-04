@@ -376,13 +376,19 @@ public class ExecutedCareTasksIntegrationTests
         var plantItem = response.Items.Single(x => x.TaskId == plantTaskId);
         var specificItem = response.Items.Single(x => x.TaskId == specificTaskId);
 
-        foreach (var item in response.Items)
+        using var wire = await client.GetAsync($"/api/orchards/{seeded.OrchardId}/care-tasks/executed");
+        Assert.That(wire.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        using var json = JsonDocument.Parse(await wire.Content.ReadAsStringAsync());
+        var wireItems = json.RootElement.GetProperty("items");
+        Assert.That(wireItems.GetArrayLength(), Is.EqualTo(4));
+        foreach (var item in wireItems.EnumerateArray())
         {
             Assert.Multiple(() =>
             {
-                Assert.That(item.ZoneId, Is.EqualTo(zone.Id));
-                Assert.That(item.ZoneCode, Is.EqualTo("ZN-01"));
-                Assert.That(item.ZoneName, Is.EqualTo("Zone 1"));
+                Assert.That(item.GetProperty("zoneId").GetGuid(), Is.EqualTo(zone.Id));
+                Assert.That(item.GetProperty("zoneName").GetString(), Is.EqualTo("Zone 1"));
+                Assert.That(item.TryGetProperty("zoneCode", out _), Is.False);
+                Assert.That(item.TryGetProperty("rowCode", out _), Is.False);
             });
         }
 
@@ -391,16 +397,14 @@ public class ExecutedCareTasksIntegrationTests
             // Zone: row/plant/positionCode/targetPlantCount all null
             Assert.That(zoneItem.TargetScope, Is.EqualTo(CareTaskTargetScope.Zone));
             Assert.That(zoneItem.RowId, Is.Null);
-            Assert.That(zoneItem.RowCode, Is.Null);
             Assert.That(zoneItem.RowName, Is.Null);
             Assert.That(zoneItem.PlantId, Is.Null);
             Assert.That(zoneItem.PlantPositionCode, Is.Null);
             Assert.That(zoneItem.TargetPlantCount, Is.Null);
 
-            // Row: rowCode="ROW-01", rowName="Row 1", plantId null
+            // Row: rowId and rowName identify the target, with no plantId.
             Assert.That(rowItem.TargetScope, Is.EqualTo(CareTaskTargetScope.Row));
             Assert.That(rowItem.RowId, Is.EqualTo(row.Id));
-            Assert.That(rowItem.RowCode, Is.EqualTo("ROW-01"));
             Assert.That(rowItem.RowName, Is.EqualTo("Row 1"));
             Assert.That(rowItem.PlantId, Is.Null);
             Assert.That(rowItem.PlantPositionCode, Is.Null);
@@ -409,7 +413,6 @@ public class ExecutedCareTasksIntegrationTests
             // Plant: row as above, plantId = plant, plantPositionCode = 1
             Assert.That(plantItem.TargetScope, Is.EqualTo(CareTaskTargetScope.Plant));
             Assert.That(plantItem.RowId, Is.EqualTo(row.Id));
-            Assert.That(plantItem.RowCode, Is.EqualTo("ROW-01"));
             Assert.That(plantItem.RowName, Is.EqualTo("Row 1"));
             Assert.That(plantItem.PlantId, Is.EqualTo(plant.Id));
             Assert.That(plantItem.PlantPositionCode, Is.EqualTo(1));
@@ -419,7 +422,6 @@ public class ExecutedCareTasksIntegrationTests
             Assert.That(specificItem.TargetScope, Is.EqualTo(CareTaskTargetScope.SpecificPlants));
             Assert.That(specificItem.TargetPlantCount, Is.EqualTo(1));
             Assert.That(specificItem.RowId, Is.Null);
-            Assert.That(specificItem.RowCode, Is.Null);
             Assert.That(specificItem.RowName, Is.Null);
             Assert.That(specificItem.PlantId, Is.Null);
             Assert.That(specificItem.PlantPositionCode, Is.Null);

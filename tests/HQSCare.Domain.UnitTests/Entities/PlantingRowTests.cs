@@ -20,13 +20,12 @@ public class PlantingRowTests
             new Coordinate(105.74, 10.04)
         ]);
 
-        var row = PlantingRow.Create(zoneId, "  row-01  ", "  Hàng cây 1  ", line);
+        var row = PlantingRow.Create(zoneId, "  Hàng cây 1  ", line);
 
         Assert.Multiple(() =>
         {
             Assert.That(row.Id, Is.Not.EqualTo(Guid.Empty));
             Assert.That(row.ZoneId, Is.EqualTo(zoneId));
-            Assert.That(row.RowCode, Is.EqualTo("ROW-01"));
             Assert.That(row.RowName, Is.EqualTo("Hàng cây 1"));
             Assert.That(row.RowLineGeometry, Is.EqualTo(line));
             Assert.That(row.Positions, Is.Empty);
@@ -42,22 +41,7 @@ public class PlantingRowTests
         ]);
 
         Assert.Throws<ArgumentException>(() =>
-            PlantingRow.Create(Guid.Empty, "ROW-01", "Hàng 1", line));
-    }
-
-    [TestCase(null)]
-    [TestCase("")]
-    [TestCase("   ")]
-    public void PlantingRow_Create_WithInvalidCode_ShouldThrowArgumentException(string? invalidCode)
-    {
-        var zoneId = Guid.NewGuid();
-        var line = GeometryFactory.CreateLineString([
-            new Coordinate(105.72, 10.02),
-            new Coordinate(105.74, 10.04)
-        ]);
-
-        Assert.Catch<ArgumentException>(() =>
-            PlantingRow.Create(zoneId, invalidCode!, "Hàng 1", line));
+            PlantingRow.Create(Guid.Empty, "Hàng 1", line));
     }
 
     [TestCase(null)]
@@ -72,21 +56,7 @@ public class PlantingRowTests
         ]);
 
         Assert.Catch<ArgumentException>(() =>
-            PlantingRow.Create(zoneId, "ROW-01", invalidName!, line));
-    }
-
-    [Test]
-    public void PlantingRow_Create_WithRowCodeExceeding50Chars_ShouldThrowArgumentException()
-    {
-        var zoneId = Guid.NewGuid();
-        var line = GeometryFactory.CreateLineString([
-            new Coordinate(105.72, 10.02),
-            new Coordinate(105.74, 10.04)
-        ]);
-        var longCode = new string('A', 51);
-
-        Assert.Throws<ArgumentException>(() =>
-            PlantingRow.Create(zoneId, longCode, "Hàng 1", line));
+            PlantingRow.Create(zoneId, invalidName!, line));
     }
 
     [Test]
@@ -100,7 +70,7 @@ public class PlantingRowTests
         var longName = new string('B', 101);
 
         Assert.Throws<ArgumentException>(() =>
-            PlantingRow.Create(zoneId, "ROW-01", longName, line));
+            PlantingRow.Create(zoneId, longName, line));
     }
 
     [Test]
@@ -109,7 +79,7 @@ public class PlantingRowTests
         var zoneId = Guid.NewGuid();
 
         Assert.Throws<ArgumentNullException>(() =>
-            PlantingRow.Create(zoneId, "ROW-01", "Hàng 1", null!));
+            PlantingRow.Create(zoneId, "Hàng 1", null!));
     }
 
     [Test]
@@ -122,7 +92,7 @@ public class PlantingRowTests
         ]);
 
         Assert.Throws<ArgumentException>(() =>
-            PlantingRow.Create(zoneId, "ROW-01", "Hàng 1", line3857));
+            PlantingRow.Create(zoneId, "Hàng 1", line3857));
     }
 
     [Test]
@@ -132,7 +102,7 @@ public class PlantingRowTests
         var emptyLine = GeometryFactory.CreateLineString([]);
 
         Assert.Throws<ArgumentException>(() =>
-            PlantingRow.Create(zoneId, "ROW-01", "Hàng 1", emptyLine));
+            PlantingRow.Create(zoneId, "Hàng 1", emptyLine));
     }
 
     [Test]
@@ -143,7 +113,7 @@ public class PlantingRowTests
             new Coordinate(105.72, 10.02),
             new Coordinate(105.74, 10.04)
         ]);
-        var row = PlantingRow.Create(zoneId, "ROW-01", "Hàng cũ", line);
+        var row = PlantingRow.Create(zoneId, "Hàng cũ", line);
 
         row.UpdateDetails("  Hàng mới cập nhật  ");
 
@@ -163,7 +133,7 @@ public class PlantingRowTests
             new Coordinate(105.73, 10.03),
             new Coordinate(105.74, 10.04)
         ]);
-        var row = PlantingRow.Create(zoneId, "ROW-01", "Hàng 1", oldLine);
+        var row = PlantingRow.Create(zoneId, "Hàng 1", oldLine);
 
         var result = row.UpdateGeometry(newLine);
 
@@ -186,7 +156,7 @@ public class PlantingRowTests
             new Coordinate(105.72, 10.02),
             new Coordinate(105.74, 10.04)
         ]);
-        var row = PlantingRow.Create(zoneId, "ROW-01", "Hàng 1", oldLine);
+        var row = PlantingRow.Create(zoneId, "Hàng 1", oldLine);
 
         var result = row.UpdateGeometry(line3857);
 
@@ -255,7 +225,7 @@ public class PlantingRowTests
             new Coordinate(105.72, 10.02),
             new Coordinate(105.74, 10.04)
         ]);
-        var row = PlantingRow.Create(zoneId, "ROW-01", "Hàng 1", line);
+        var row = PlantingRow.Create(zoneId, "Hàng 1", line);
 
         var result = row.CanDelete();
 
@@ -270,7 +240,7 @@ public class PlantingRowTests
             new Coordinate(105.72, 10.02),
             new Coordinate(105.74, 10.04)
         ]);
-        var row = PlantingRow.Create(zoneId, "ROW-01", "Hàng 1", line);
+        var row = PlantingRow.Create(zoneId, "Hàng 1", line);
 
         var point = GeometryFactory.CreatePoint(new Coordinate(105.73, 10.03));
         var position = PlantPosition.Create(row.Id, 1, point);
@@ -301,7 +271,6 @@ public class PlantingRowTests
             Assert.That(instance, Is.Not.Null);
             Assert.That(instance.Zone, Is.Null);
             Assert.That(instance.Positions, Is.Empty);
-            Assert.That(instance.RowCode, Is.Empty);
             Assert.That(instance.RowName, Is.Empty);
             Assert.That(instance.RowVersion, Is.Empty);
         });
@@ -315,7 +284,7 @@ public class PlantingRowTests
             new Coordinate(105.72, 10.02),
             new Coordinate(105.74, 10.04)
         ]);
-        var row = PlantingRow.Create(zoneId, "ROW-01", "Hàng 1", line);
+        var row = PlantingRow.Create(zoneId, "Hàng 1", line);
 
         var emptyLine = GeometryFactory.CreateLineString([]);
         var result = row.UpdateGeometry(emptyLine);
@@ -335,7 +304,7 @@ public class PlantingRowTests
             new Coordinate(105.72, 10.02),
             new Coordinate(105.74, 10.04)
         ]);
-        var row = PlantingRow.Create(zoneId, "ROW-01", "Hàng 1", line);
+        var row = PlantingRow.Create(zoneId, "Hàng 1", line);
 
         Assert.Throws<ArgumentException>(() => row.UpdateDetails(new string('X', 101)));
     }
@@ -350,7 +319,7 @@ public class PlantingRowTests
             new Coordinate(105.72, 10.02),
             new Coordinate(105.74, 10.04)
         ]);
-        var row = PlantingRow.Create(zoneId, "ROW-01", "Hàng 1", line);
+        var row = PlantingRow.Create(zoneId, "Hàng 1", line);
 
         Assert.Catch<ArgumentException>(() => row.UpdateDetails(invalidName!));
     }

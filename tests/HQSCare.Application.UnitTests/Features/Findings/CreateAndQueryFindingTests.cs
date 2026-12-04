@@ -65,20 +65,20 @@ public sealed class CreateAndQueryFindingTests
         _findingQueries = new FakeFindingQueries();
         _historyRepo = new FakeChangeHistoryRepository();
 
-        _primaryOrchard = MemberOrchard.Create("ORC-A", "Primary Orchard", "Ben Tre");
+        _primaryOrchard = MemberOrchard.Create("Primary Orchard", "Ben Tre");
         _primaryOrchard.AssignOwner(_ownerAId);
         _orchardRepo.Orchards.Add(_primaryOrchard);
 
-        _foreignOrchard = MemberOrchard.Create("ORC-B", "Foreign Orchard", "Tien Giang");
+        _foreignOrchard = MemberOrchard.Create("Foreign Orchard", "Tien Giang");
         _foreignOrchard.AssignOwner(_ownerBId);
         _orchardRepo.Orchards.Add(_foreignOrchard);
 
-        _zoneNorth = Zone.Create(_primaryOrchard.Id, "ZN-01", "Zone North", CreatePolygon(106.0, 10.0, 106.1, 10.1));
-        _foreignZone = Zone.Create(_foreignOrchard.Id, "ZN-F1", "Foreign Zone", CreatePolygon(106.2, 10.2, 106.3, 10.3));
+        _zoneNorth = Zone.Create(_primaryOrchard.Id, "Zone North", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        _foreignZone = Zone.Create(_foreignOrchard.Id, "Foreign Zone", CreatePolygon(106.2, 10.2, 106.3, 10.3));
         _zoneRepo.Zones.Add(_zoneNorth);
         _zoneRepo.Zones.Add(_foreignZone);
 
-        _row1 = PlantingRow.Create(_zoneNorth.Id, "RW-01", "Row 1", CreateLineString(106.01, 10.01, 106.09, 10.09));
+        _row1 = PlantingRow.Create(_zoneNorth.Id, "Row 1", CreateLineString(106.01, 10.01, 106.09, 10.09));
         AttachRowZone(_row1, _zoneNorth);
         _rowRepo.PlantingRows.Add(_row1);
 

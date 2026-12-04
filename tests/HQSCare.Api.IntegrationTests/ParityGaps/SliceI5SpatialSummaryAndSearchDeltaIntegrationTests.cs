@@ -9,6 +9,9 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using HQSCare.Api.IntegrationTests.Common;
+#if !NAME_KEY_DROP
+using HQSCare.Application.Common.Models;
+#endif
 using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.OrchardMap;
 using HQSCare.Application.Features.OrchardMap.DTOs;
@@ -22,12 +25,14 @@ using HQSCare.Infrastructure.Persistence;
 using HQSCare.Infrastructure.Services;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using NetTopologySuite.Geometries;
 using NUnit.Framework;
+using Serilog.Core;
 
 namespace HQSCare.Api.IntegrationTests.ParityGaps;
 
@@ -74,21 +79,62 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         _factory.Dispose();
     }
 
+    [TestCase(false, false)]
+    [TestCase(false, true)]
+    [TestCase(true, false)]
+    [TestCase(true, true)]
+    public async Task SpatialEndpoints_RejectObsoleteFruitTypeQueryOnlyAfterAuthorizationAndOwnership(bool summary, bool includeId)
+    {
+        var (token, orchardId, _) = await SetupOwnerAndOrchardAsync(withBoundary: false);
+        var (unassignedToken, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
+        var (forbiddenToken, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.CooperativeRepresentative);
+        var route = summary ? $"/api/orchards/{orchardId}/spatial-summary" : "/api/orchardmap/search";
+        var fruitTypeId = Guid.NewGuid();
+        var obsoleteQuery = includeId ? $"{route}?fruitType=&fruitTypeId={fruitTypeId}" : $"{route}?FRUITTYPE=";
+
+        using var anonymous = await _client.GetAsync(obsoleteQuery);
+        await AssertProblemDetailsAsync(anonymous, HttpStatusCode.Unauthorized, "Auth.Unauthorized");
+        using var forbiddenClient = CreateAuthorizedClient(forbiddenToken);
+        using var forbidden = await forbiddenClient.GetAsync(obsoleteQuery);
+        await AssertProblemDetailsAsync(forbidden, HttpStatusCode.Forbidden, "Auth.Forbidden");
+        using var unassignedClient = CreateAuthorizedClient(unassignedToken);
+        using var notOwned = await unassignedClient.GetAsync(obsoleteQuery);
+        Assert.That(notOwned.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+
+        using var ownerClient = CreateAuthorizedClient(token);
+        using var rejected = await ownerClient.GetAsync(obsoleteQuery);
+        await AssertValidationProblemAsync(rejected, "fruitType", CommonValidationCodes.FruitTypeUnsupported);
+        using var idOnly = await ownerClient.GetAsync($"{route}?fruitTypeId={fruitTypeId}");
+        if (summary)
+        {
+            await AssertProblemDetailsAsync(idOnly, HttpStatusCode.NotFound, FruitTypeErrors.NotFoundCode);
+        }
+        else
+        {
+            Assert.That(idOnly.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            using var document = JsonDocument.Parse(await idOnly.Content.ReadAsStringAsync());
+            foreach (var group in new[] { "zones", "rows", "positions", "plants" })
+            {
+                Assert.That(document.RootElement.GetProperty(group).GetArrayLength(), Is.Zero, group);
+            }
+        }
+    }
+
     // -------------------------------------------------------------------------
     // Part 1: UC-042 Search Delta Parity Gaps (IT-SRC-023 .. IT-SRC-024)
     // -------------------------------------------------------------------------
 
     [Test]
-    public async Task IT_SRC_023_Search_StandaloneIsEmptyPositionFruitTypeValidationNormalizationAndRepeatedKeys()
+    public async Task IT_SRC_023_Search_StandaloneEmptinessAndFruitTypeIdBindingWithRepeatedKeys()
     {
         var (token, orchardId, _) = await SetupOwnerAndOrchardAsync(withBoundary: true);
         var suffix = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
         var today = PlantSpatialSeeder.VietnamToday();
 
         var durianCode = $"DUR_{suffix}";
-        var max50Prefix = $"F{suffix}_";
-        var max50FruitCode = max50Prefix + new string('A', 50 - max50Prefix.Length);
 
+        Guid durianId;
+        Guid secondFruitId;
         Guid zoneId;
         Guid pos1Id;
         Guid pos2Id;
@@ -99,24 +145,31 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var ftDurian = FruitType.Create(durianCode, $"Durian {suffix}");
-            var ftMax50 = FruitType.Create(max50FruitCode, $"Fruit Max 50 {suffix}");
-            var varDurian = Variety.Create(ftDurian.Id, $"VR_DUR_{suffix}", $"Ri6 {suffix}");
-            var varMax50 = Variety.Create(ftMax50.Id, $"VR_M50_{suffix}", $"Max50 Variety {suffix}");
+            var ftDurian = FruitType.Create($"Durian {suffix}");
+            var ftSecond = FruitType.Create($"Second Fruit {suffix}");
+            var varDurian = Variety.Create(ftDurian.Id, $"Ri6 {suffix}");
+            var varSecond = Variety.Create(ftSecond.Id, $"Second Variety {suffix}");
+            durianId = ftDurian.Id;
+            secondFruitId = ftSecond.Id;
 
-            var zone = Zone.Create(orchardId, "ZN-01", "Zone 1", CreateNtsPolygon(105.71, 10.01, 105.79, 10.09));
-            var row = PlantingRow.Create(zone.Id, "ROW-01", "Row 1", CreateNtsLineString(105.72, 10.02, 105.78, 10.02));
+            var zone = Zone.Create(orchardId, "Zone 1", CreateNtsPolygon(105.71, 10.01, 105.79, 10.09));
+            var row = PlantingRow.Create(zone.Id, "Row 1", CreateNtsLineString(105.72, 10.02, 105.78, 10.02));
             var pos1 = PlantPosition.Create(row.Id, 1, CreateNtsPoint(105.72, 10.02));
             var pos2 = PlantPosition.Create(row.Id, 2, CreateNtsPoint(105.74, 10.02));
             var pos3 = PlantPosition.Create(row.Id, 3, CreateNtsPoint(105.76, 10.02));
 
             var plant1 = Plant.Create(pos1.Id, varDurian.Id, today.AddDays(-20), today).Value;
-            var plant3 = Plant.Create(pos3.Id, varMax50.Id, today.AddDays(-10), today).Value;
+            var plant3 = Plant.Create(pos3.Id, varSecond.Id, today.AddDays(-10), today).Value;
 
-            await db.FruitTypes.AddRangeAsync(ftDurian, ftMax50);
-            await db.Varieties.AddRangeAsync(varDurian, varMax50);
-            db.Zones.Add(zone);
-            db.PlantingRows.Add(row);
+            await db.AddRangeAsync(ftDurian, ftSecond, varDurian, varSecond, zone, row);
+#if !NAME_KEY_DROP
+            db.Entry(ftDurian).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize(durianCode);
+            db.Entry(ftSecond).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT_{suffix}");
+            db.Entry(varDurian).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR_DUR_{suffix}");
+            db.Entry(varSecond).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR_M50_{suffix}");
+            db.Entry(zone).Property<string>("ZoneCode").CurrentValue = "ZN-01";
+            db.Entry(row).Property<string>("RowCode").CurrentValue = "ROW-01";
+#endif
             await db.PlantPositions.AddRangeAsync(pos1, pos2, pos3);
             await db.Plants.AddRangeAsync(plant1, plant3);
             await db.SaveChangesAsync();
@@ -141,21 +194,17 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         Assert.That(occupiedRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var occupiedDto = await occupiedRes.Content.ReadFromJsonAsync<MapSearchResultDto>(_jsonOptions);
 
-        // (c) Standalone untrimmed lowercase fruitType -> trimmed + normalized uppercase
-        var untrimmedLowerFruit = $"  {durianCode.ToLowerInvariant()}  ";
-        using var normRes = await ownerClient.GetAsync($"/api/orchardmap/search?fruitType={Uri.EscapeDataString(untrimmedLowerFruit)}");
-        Assert.That(normRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var normDto = await normRes.Content.ReadFromJsonAsync<MapSearchResultDto>(_jsonOptions);
+        // A fruit type GUID restricts plants without returning physical groups.
+        using var durianRes = await ownerClient.GetAsync($"/api/orchardmap/search?fruitTypeId={durianId}");
+        Assert.That(durianRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var durianDto = await durianRes.Content.ReadFromJsonAsync<MapSearchResultDto>(_jsonOptions);
 
-        // (d) Boundary 50-char fruitType
-        using var len50Res = await ownerClient.GetAsync($"/api/orchardmap/search?fruitType={Uri.EscapeDataString(max50FruitCode)}");
-        Assert.That(len50Res.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var len50Dto = await len50Res.Content.ReadFromJsonAsync<MapSearchResultDto>(_jsonOptions);
+        using var secondFruitRes = await ownerClient.GetAsync($"/api/orchardmap/search?fruitTypeId={secondFruitId}");
+        Assert.That(secondFruitRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var secondFruitDto = await secondFruitRes.Content.ReadFromJsonAsync<MapSearchResultDto>(_jsonOptions);
 
-        // (e) 51-char fruitType -> 400 OrchardMap.FruitType.TooLong
-        var len51Fruit = new string('B', 51);
-        using var len51Res = await ownerClient.GetAsync($"/api/orchardmap/search?fruitType={Uri.EscapeDataString(len51Fruit)}");
-        await AssertValidationProblemAsync(len51Res, "fruitType", OrchardMapValidationCodes.FruitTypeTooLong);
+        using var badIdRes = await ownerClient.GetAsync($"/api/orchardmap/search?fruitTypeId={durianCode}");
+        await AssertValidationProblemAsync(badIdRes, "fruitTypeId", "Common.InvalidInputType");
 
         // (f) Invalid bool -> 400 Common.InvalidInputType
         using var badBoolRes = await ownerClient.GetAsync("/api/orchardmap/search?isEmptyPosition=invalid-bool");
@@ -176,26 +225,26 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
             Assert.That(emptyDto.Zones, Is.Empty);
             Assert.That(emptyDto.Rows, Is.Empty);
             Assert.That(emptyDto.Plants, Is.Empty);
-            Assert.That(emptyDto.Positions.Select(static p => p.Id), Is.EqualTo((Guid[])[ pos2Id ]));
+            Assert.That(emptyDto.Positions.Select(static p => p.Id), Is.EqualTo((Guid[])[pos2Id]));
             Assert.That(emptyDto.Positions[0].CurrentPlant, Is.Null);
 
             Assert.That(occupiedDto!.Zones, Is.Empty);
             Assert.That(occupiedDto.Rows, Is.Empty);
             Assert.That(occupiedDto.Plants, Is.Empty);
-            Assert.That(occupiedDto.Positions.Select(static p => p.Id), Is.EqualTo((Guid[])[ pos1Id, pos3Id ]));
+            Assert.That(occupiedDto.Positions.Select(static p => p.Id), Is.EqualTo((Guid[])[pos1Id, pos3Id]));
             Assert.That(occupiedDto.Positions.All(static p => p.CurrentPlant is not null), Is.True);
 
-            Assert.That(normDto!.Zones, Is.Empty);
-            Assert.That(normDto.Rows, Is.Empty);
-            Assert.That(normDto.Positions, Is.Empty);
-            Assert.That(normDto.Plants.Select(static p => p.Id), Is.EqualTo((Guid[])[ plant1Id ]));
+            Assert.That(durianDto!.Zones, Is.Empty);
+            Assert.That(durianDto.Rows, Is.Empty);
+            Assert.That(durianDto.Positions, Is.Empty);
+            Assert.That(durianDto.Plants.Select(static p => p.Id), Is.EqualTo((Guid[])[plant1Id]));
 
-            Assert.That(len50Dto!.Plants.Select(static p => p.Id), Is.EqualTo((Guid[])[ plant3Id ]));
+            Assert.That(secondFruitDto!.Plants.Select(static p => p.Id), Is.EqualTo((Guid[])[plant3Id]));
 
             Assert.That(repeatedDto!.Zones, Is.Empty);
             Assert.That(repeatedDto.Rows, Is.Empty);
-            Assert.That(repeatedDto.Positions.Select(static p => p.Id), Is.EqualTo((Guid[])[ pos1Id, pos2Id, pos3Id ]));
-            Assert.That(repeatedDto.Plants.Select(static p => p.Id), Is.EqualTo((Guid[])[ plant1Id, plant3Id ]));
+            Assert.That(repeatedDto.Positions.Select(static p => p.Id), Is.EqualTo((Guid[])[pos1Id, pos2Id, pos3Id]));
+            Assert.That(repeatedDto.Plants.Select(static p => p.Id), Is.EqualTo((Guid[])[plant1Id, plant3Id]));
         });
     }
 
@@ -206,27 +255,25 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         var suffix = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
         var today = PlantSpatialSeeder.VietnamToday();
 
-        var durianCode = $"DUR_{suffix}";
-        var mangoCode = $"MNG_{suffix}";
-
         Guid pos1Id;
         Guid pos2Id;
         Guid pos3Id;
         Guid pos4Id;
         Guid activeDurianId;
         Guid removedDurianId;
+        Guid durianId;
 
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var ftDurian = FruitType.Create(durianCode, $"Durian {suffix}");
-            var ftMango = FruitType.Create(mangoCode, $"Mango {suffix}");
-            var varDur1 = Variety.Create(ftDurian.Id, $"VD1_{suffix}", $"Ri6 {suffix}");
-            var varDur2 = Variety.Create(ftDurian.Id, $"VD2_{suffix}", $"Monthong {suffix}");
-            var varMango = Variety.Create(ftMango.Id, $"VM1_{suffix}", $"Cat Hoa Loc {suffix}");
+            var ftDurian = FruitType.Create($"Durian {suffix}");
+            var ftMango = FruitType.Create($"Mango {suffix}");
+            var varDur1 = Variety.Create(ftDurian.Id, $"Ri6 {suffix}");
+            var varDur2 = Variety.Create(ftDurian.Id, $"Monthong {suffix}");
+            var varMango = Variety.Create(ftMango.Id, $"Cat Hoa Loc {suffix}");
 
-            var zone = Zone.Create(orchardId, "ZN-01", "Zone 1", CreateNtsPolygon(105.71, 10.01, 105.79, 10.09));
-            var row = PlantingRow.Create(zone.Id, "ROW-01", "Row 1", CreateNtsLineString(105.72, 10.02, 105.78, 10.02));
+            var zone = Zone.Create(orchardId, "Zone 1", CreateNtsPolygon(105.71, 10.01, 105.79, 10.09));
+            var row = PlantingRow.Create(zone.Id, "Row 1", CreateNtsLineString(105.72, 10.02, 105.78, 10.02));
             var pos1 = PlantPosition.Create(row.Id, 1, CreateNtsPoint(105.72, 10.02));
             var pos2 = PlantPosition.Create(row.Id, 2, CreateNtsPoint(105.74, 10.02));
             var pos3 = PlantPosition.Create(row.Id, 3, CreateNtsPoint(105.76, 10.02));
@@ -243,10 +290,16 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
                 "Removed for replanting").Value;
             var activeMango = Plant.Create(pos3.Id, varMango.Id, today.AddDays(-20), today).Value;
 
-            await db.FruitTypes.AddRangeAsync(ftDurian, ftMango);
-            await db.Varieties.AddRangeAsync(varDur1, varDur2, varMango);
-            db.Zones.Add(zone);
-            db.PlantingRows.Add(row);
+            await db.AddRangeAsync(ftDurian, ftMango, varDur1, varDur2, varMango, zone, row);
+#if !NAME_KEY_DROP
+            db.Entry(ftDurian).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"DUR_{suffix}");
+            db.Entry(ftMango).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"MNG_{suffix}");
+            db.Entry(varDur1).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VD1_{suffix}");
+            db.Entry(varDur2).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VD2_{suffix}");
+            db.Entry(varMango).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VM1_{suffix}");
+            db.Entry(zone).Property<string>("ZoneCode").CurrentValue = "ZN-01";
+            db.Entry(row).Property<string>("RowCode").CurrentValue = "ROW-01";
+#endif
             await db.PlantPositions.AddRangeAsync(pos1, pos2, pos3, pos4);
             await db.Plants.AddRangeAsync(activeDurian, removedDurian, activeMango);
             await db.SaveChangesAsync();
@@ -257,12 +310,13 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
             pos4Id = pos4.Id;
             activeDurianId = activeDurian.Id;
             removedDurianId = removedDurian.Id;
+            durianId = ftDurian.Id;
         }
 
         using var ownerClient = CreateAuthorizedClient(token);
 
-        // Step 2: fruitType=DURIAN -> active + ended Durian plants only
-        using var durianRes = await ownerClient.GetAsync($"/api/orchardmap/search?fruitType={Uri.EscapeDataString(durianCode)}");
+        // Step 2: fruitTypeId for Durian -> active + ended Durian plants only
+        using var durianRes = await ownerClient.GetAsync($"/api/orchardmap/search?fruitTypeId={durianId}");
         Assert.That(durianRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var durianDto = await durianRes.Content.ReadFromJsonAsync<MapSearchResultDto>(_jsonOptions);
 
@@ -276,13 +330,13 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         Assert.That(occupiedRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var occupiedDto = await occupiedRes.Content.ReadFromJsonAsync<MapSearchResultDto>(_jsonOptions);
 
-        // Step 5: unknown fruitType -> 200 OK with empty groups (never 404 on search)
-        using var unknownRes = await ownerClient.GetAsync($"/api/orchardmap/search?fruitType=UNKNOWN_FRUIT_{suffix}");
+        // An unknown fruitTypeId yields empty groups, not 404 on search.
+        using var unknownRes = await ownerClient.GetAsync($"/api/orchardmap/search?fruitTypeId={Guid.NewGuid()}");
         Assert.That(unknownRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var unknownDto = await unknownRes.Content.ReadFromJsonAsync<MapSearchResultDto>(_jsonOptions);
 
-        // Step 6: conflicting AND conjunction fruitType=DURIAN & isEmptyPosition=true -> all groups empty
-        using var conflictRes = await ownerClient.GetAsync($"/api/orchardmap/search?fruitType={Uri.EscapeDataString(durianCode)}&isEmptyPosition=true");
+        // Step 6: conflicting AND conjunction fruitTypeId for Durian & isEmptyPosition=true -> all groups empty
+        using var conflictRes = await ownerClient.GetAsync($"/api/orchardmap/search?fruitTypeId={durianId}&isEmptyPosition=true");
         Assert.That(conflictRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var conflictDto = await conflictRes.Content.ReadFromJsonAsync<MapSearchResultDto>(_jsonOptions);
 
@@ -291,14 +345,14 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
             Assert.That(durianDto!.Zones, Is.Empty);
             Assert.That(durianDto.Rows, Is.Empty);
             Assert.That(durianDto.Positions, Is.Empty);
-            Assert.That(durianDto.Plants.Select(static p => p.Id), Is.EquivalentTo((Guid[])[ activeDurianId, removedDurianId ]));
+            Assert.That(durianDto.Plants.Select(static p => p.Id), Is.EquivalentTo((Guid[])[activeDurianId, removedDurianId]));
 
             Assert.That(emptyDto!.Plants, Is.Empty);
-            Assert.That(emptyDto.Positions.Select(static p => p.Id), Is.EqualTo((Guid[])[ pos2Id, pos4Id ]));
+            Assert.That(emptyDto.Positions.Select(static p => p.Id), Is.EqualTo((Guid[])[pos2Id, pos4Id]));
             Assert.That(emptyDto.Positions.All(static p => p.CurrentPlant is null), Is.True);
 
             Assert.That(occupiedDto!.Plants, Is.Empty);
-            Assert.That(occupiedDto.Positions.Select(static p => p.Id), Is.EqualTo((Guid[])[ pos1Id, pos3Id ]));
+            Assert.That(occupiedDto.Positions.Select(static p => p.Id), Is.EqualTo((Guid[])[pos1Id, pos3Id]));
             Assert.That(occupiedDto.Positions.All(static p => p.CurrentPlant is not null), Is.True);
 
             Assert.That(unknownDto!.HasBoundary, Is.True);
@@ -404,9 +458,8 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         using var absentZoneRes = await ownerAClient.GetAsync($"/api/orchards/{unboundedOrchardId}/spatial-summary?zoneId={Guid.NewGuid()}");
         await AssertProblemDetailsAsync(absentZoneRes, HttpStatusCode.NotFound, ZoneErrors.NotFoundCode);
 
-        // Step 3: Non-existent fruitType -> 404 FruitType.NotFound precedes boundary short-circuit
-        var missingFruit = $"NON_EXISTENT_{Guid.NewGuid():N}"[..30];
-        using var absentFruitRes = await ownerAClient.GetAsync($"/api/orchards/{unboundedOrchardId}/spatial-summary?fruitType={missingFruit}");
+        // A missing fruit type still yields 404 before the boundary short-circuit.
+        using var absentFruitRes = await ownerAClient.GetAsync($"/api/orchards/{unboundedOrchardId}/spatial-summary?fruitTypeId={Guid.NewGuid()}");
         await AssertProblemDetailsAsync(absentFruitRes, HttpStatusCode.NotFound, FruitTypeErrors.NotFoundCode);
 
         Assert.Multiple(() =>
@@ -514,17 +567,16 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         var suffix = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
         var today = PlantSpatialSeeder.VietnamToday();
 
-        var durianCode = $"DUR_{suffix}";
-        var mangoCode = $"MNG_{suffix}";
         Guid varietyAId;
+        Guid durianId;
 
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var ftDurian = FruitType.Create(durianCode, $"Durian {suffix}");
-            var ftMango = FruitType.Create(mangoCode, $"Mango {suffix}");
-            var varietyA = Variety.Create(ftDurian.Id, $"VRA_{suffix}", $"Variety A {suffix}");
-            var varietyB = Variety.Create(ftMango.Id, $"VRB_{suffix}", $"Variety B {suffix}");
+            var ftDurian = FruitType.Create($"Durian {suffix}");
+            var ftMango = FruitType.Create($"Mango {suffix}");
+            var varietyA = Variety.Create(ftDurian.Id, $"Variety A {suffix}");
+            var varietyB = Variety.Create(ftMango.Id, $"Variety B {suffix}");
 
             List<PlantPosition> positions = [];
             for (var i = 1; i <= 10; i++)
@@ -539,13 +591,19 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
                 plants.Add(Plant.Create(positions[i].Id, varietyId, today.AddDays(-20), today).Value);
             }
 
-            await db.FruitTypes.AddRangeAsync(ftDurian, ftMango);
-            await db.Varieties.AddRangeAsync(varietyA, varietyB);
+            await db.AddRangeAsync(ftDurian, ftMango, varietyA, varietyB);
+#if !NAME_KEY_DROP
+            db.Entry(ftDurian).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"DUR_{suffix}");
+            db.Entry(ftMango).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"MNG_{suffix}");
+            db.Entry(varietyA).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VRA_{suffix}");
+            db.Entry(varietyB).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VRB_{suffix}");
+#endif
             await db.PlantPositions.AddRangeAsync(positions);
             await db.Plants.AddRangeAsync(plants);
             await db.SaveChangesAsync();
 
             varietyAId = varietyA.Id;
+            durianId = ftDurian.Id;
         }
 
         using var ownerClient = CreateAuthorizedClient(token);
@@ -569,7 +627,7 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
             Assert.That(dto.VarietyBreakdown[0].PercentageOfActivePlants, Is.EqualTo(40.00m));
 
             Assert.That(dto.FruitTypeBreakdown, Has.Count.EqualTo(1));
-            Assert.That(dto.FruitTypeBreakdown[0].FruitTypeCode, Is.EqualTo(durianCode));
+            Assert.That(dto.FruitTypeBreakdown[0].FruitTypeId, Is.EqualTo(durianId));
             Assert.That(dto.FruitTypeBreakdown[0].ActivePlantCount, Is.EqualTo(4));
             Assert.That(dto.FruitTypeBreakdown[0].PercentageOfActivePlants, Is.EqualTo(40.00m));
             Assert.That(dto.ZoneBreakdown[0].ZoneId, Is.EqualTo(zoneId));
@@ -588,8 +646,8 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var ft = FruitType.Create($"FT_{suffix}", $"Durian {suffix}");
-            var variety = Variety.Create(ft.Id, $"VR_{suffix}", $"Ri6 {suffix}");
+            var ft = FruitType.Create($"Durian {suffix}");
+            var variety = Variety.Create(ft.Id, $"Ri6 {suffix}");
 
             var pos1 = PlantPosition.Create(rowId, 1, CreateNtsPoint(105.721, 10.021));
             var pos2 = PlantPosition.Create(rowId, 2, CreateNtsPoint(105.722, 10.022));
@@ -602,6 +660,10 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
 
             db.FruitTypes.Add(ft);
             db.Varieties.Add(variety);
+#if !NAME_KEY_DROP
+            db.Entry(ft).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT_{suffix}");
+            db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR_{suffix}");
+#endif
             await db.PlantPositions.AddRangeAsync(pos1, pos2, pos3);
             await db.Plants.AddRangeAsync(deadPos1, replacementPos1, removedPos2, endedPos3);
             await db.SaveChangesAsync();
@@ -637,17 +699,20 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         var suffix = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
         var today = PlantSpatialSeeder.VietnamToday();
 
+#if !NAME_KEY_DROP
         var durianCode = $"DURIAN_{suffix}";
-        var mangoCode = $"MANGO_{suffix}";
+#endif
+        Guid durianId;
+        Guid mangoId;
 
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var ftDurian = FruitType.Create(durianCode, $"Durian {suffix}");
-            var ftMango = FruitType.Create(mangoCode, $"Mango {suffix}");
-            var varRi6 = Variety.Create(ftDurian.Id, $"RI6_{suffix}", $"Ri6 {suffix}");
-            var varMonthong = Variety.Create(ftDurian.Id, $"MON_{suffix}", $"Monthong {suffix}");
-            var varXoaiCat = Variety.Create(ftMango.Id, $"XOAI_{suffix}", $"Xoai Cat {suffix}");
+            var ftDurian = FruitType.Create($"Durian {suffix}");
+            var ftMango = FruitType.Create($"Mango {suffix}");
+            var varRi6 = Variety.Create(ftDurian.Id, $"Ri6 {suffix}");
+            var varMonthong = Variety.Create(ftDurian.Id, $"Monthong {suffix}");
+            var varXoaiCat = Variety.Create(ftMango.Id, $"Xoai Cat {suffix}");
 
             var pos1 = PlantPosition.Create(rowId, 1, CreateNtsPoint(105.721, 10.021));
             var pos2 = PlantPosition.Create(rowId, 2, CreateNtsPoint(105.722, 10.022));
@@ -657,11 +722,19 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
             var tree2 = Plant.Create(pos2.Id, varMonthong.Id, today.AddDays(-20), today).Value;
             var tree3 = Plant.Create(pos3.Id, varXoaiCat.Id, today.AddDays(-20), today).Value;
 
-            await db.FruitTypes.AddRangeAsync(ftDurian, ftMango);
-            await db.Varieties.AddRangeAsync(varRi6, varMonthong, varXoaiCat);
+            await db.AddRangeAsync(ftDurian, ftMango, varRi6, varMonthong, varXoaiCat);
+#if !NAME_KEY_DROP
+            db.Entry(ftDurian).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize(durianCode);
+            db.Entry(ftMango).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"MANGO_{suffix}");
+            db.Entry(varRi6).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"RI6_{suffix}");
+            db.Entry(varMonthong).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"MON_{suffix}");
+            db.Entry(varXoaiCat).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"XOAI_{suffix}");
+#endif
             await db.PlantPositions.AddRangeAsync(pos1, pos2, pos3);
             await db.Plants.AddRangeAsync(tree1, tree2, tree3);
             await db.SaveChangesAsync();
+            durianId = ftDurian.Id;
+            mangoId = ftMango.Id;
         }
 
         using var ownerClient = CreateAuthorizedClient(token);
@@ -671,20 +744,37 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         Assert.That(unfilteredRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var unfilteredDto = await unfilteredRes.Content.ReadFromJsonAsync<OrchardSpatialSummaryDto>(_jsonOptions);
 
-        // Step 3: Filtered ?fruitType=DURIAN -> only DURIAN group, physicalOccupiedPositions stays 3
-        using var filteredRes = await ownerClient.GetAsync($"/api/orchards/{orchardId}/spatial-summary?fruitType={Uri.EscapeDataString(durianCode)}");
+        // Step 3: Filtered ?fruitTypeId for Durian -> only DURIAN group, physicalOccupiedPositions stays 3
+        using var filteredRes = await ownerClient.GetAsync($"/api/orchards/{orchardId}/spatial-summary?fruitTypeId={durianId}");
         Assert.That(filteredRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var filteredDto = await filteredRes.Content.ReadFromJsonAsync<OrchardSpatialSummaryDto>(_jsonOptions);
+        var filteredJson = await filteredRes.Content.ReadAsStringAsync();
+        var filteredDto = JsonSerializer.Deserialize<OrchardSpatialSummaryDto>(filteredJson, _jsonOptions);
+        using var filteredDocument = JsonDocument.Parse(filteredJson);
+        var summary = filteredDocument.RootElement;
+        var filter = summary.GetProperty("filterApplied");
+        var fruit = summary.GetProperty("fruitTypeBreakdown")[0];
+        var locate = fruit.GetProperty("locateCriteria");
 
         Assert.Multiple(() =>
         {
+            Assert.That(filter.GetProperty("fruitTypeId").GetGuid(), Is.EqualTo(durianId));
+            Assert.That(filter.TryGetProperty("fruitType", out _), Is.False);
+            Assert.That(fruit.GetProperty("fruitTypeId").GetGuid(), Is.EqualTo(durianId));
+            Assert.That(fruit.TryGetProperty("fruitTypeCode", out _), Is.False);
+            Assert.That(locate.GetProperty("fruitTypeId").GetGuid(), Is.EqualTo(durianId));
+            Assert.That(locate.TryGetProperty("fruitType", out _), Is.False);
+#if !NAME_KEY_DROP
+            Assert.That(filteredJson, Does.Not.Contain(durianCode));
+#endif
             Assert.That(unfilteredDto!.FruitTypeBreakdown, Has.Count.EqualTo(2));
-            Assert.That(unfilteredDto.FruitTypeBreakdown[0].FruitTypeCode, Is.EqualTo(durianCode));
+            Assert.That(unfilteredDto.FruitTypeBreakdown[0].FruitTypeId, Is.EqualTo(durianId));
             Assert.That(unfilteredDto.FruitTypeBreakdown[0].ActivePlantCount, Is.EqualTo(2));
             Assert.That(unfilteredDto.FruitTypeBreakdown[0].VarietyCount, Is.EqualTo(2));
             Assert.That(unfilteredDto.FruitTypeBreakdown[0].PercentageOfActivePlants, Is.EqualTo(66.67m));
 
-            Assert.That(unfilteredDto.FruitTypeBreakdown[1].FruitTypeCode, Is.EqualTo(mangoCode));
+            Assert.That(unfilteredDto.FruitTypeBreakdown[0].FruitTypeName, Is.EqualTo($"Durian {suffix}"));
+            Assert.That(unfilteredDto.FruitTypeBreakdown[1].FruitTypeId, Is.EqualTo(mangoId));
+            Assert.That(unfilteredDto.FruitTypeBreakdown[1].FruitTypeName, Is.EqualTo($"Mango {suffix}"));
             Assert.That(unfilteredDto.FruitTypeBreakdown[1].ActivePlantCount, Is.EqualTo(1));
             Assert.That(unfilteredDto.FruitTypeBreakdown[1].VarietyCount, Is.EqualTo(1));
             Assert.That(unfilteredDto.FruitTypeBreakdown[1].PercentageOfActivePlants, Is.EqualTo(33.33m));
@@ -693,7 +783,7 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
             Assert.That(filteredDto.PhysicalMetrics.PhysicalEmptyPositions, Is.EqualTo(0));
             Assert.That(filteredDto.FilteredPlantMetrics.MatchingActivePlantsCount, Is.EqualTo(2));
             Assert.That(filteredDto.FruitTypeBreakdown, Has.Count.EqualTo(1));
-            Assert.That(filteredDto.FruitTypeBreakdown[0].FruitTypeCode, Is.EqualTo(durianCode));
+            Assert.That(filteredDto.FruitTypeBreakdown[0].FruitTypeId, Is.EqualTo(durianId));
             Assert.That(filteredDto.FruitTypeBreakdown[0].ActivePlantCount, Is.EqualTo(2));
             Assert.That(filteredDto.FruitTypeBreakdown[0].VarietyCount, Is.EqualTo(2));
             Assert.That(filteredDto.FruitTypeBreakdown[0].PercentageOfActivePlants, Is.EqualTo(66.67m));
@@ -707,12 +797,16 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         var suffix = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
         var today = PlantSpatialSeeder.VietnamToday();
 
+#if !NAME_KEY_DROP
         var durianCode = $"DURIAN_{suffix}";
         var mangoCode = $"MANGO_{suffix}";
+#endif
 
         Guid z1Id;
         Guid r1Id;
+        Guid r2Id;
         Guid v1Id;
+        Guid durianId;
         Guid[] z1EmptyPositionIds;
         Guid[] z1AllPositionIds;
         Guid[] z1AllPlantIds;
@@ -724,20 +818,20 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var ftDurian = FruitType.Create(durianCode, $"Durian {suffix}");
-            var ftMango = FruitType.Create(mangoCode, $"Mango {suffix}");
-            var v1 = Variety.Create(ftDurian.Id, $"V1_{suffix}", $"Ri6 {suffix}");
-            var v2 = Variety.Create(ftDurian.Id, $"V2_{suffix}", $"Monthong {suffix}");
-            var v3 = Variety.Create(ftMango.Id, $"V3_{suffix}", $"Cat Hoa Loc {suffix}");
-            var v4 = Variety.Create(ftMango.Id, $"V4_{suffix}", $"Cat Chu {suffix}");
+            var ftDurian = FruitType.Create($"Durian {suffix}");
+            var ftMango = FruitType.Create($"Mango {suffix}");
+            var v1 = Variety.Create(ftDurian.Id, $"Ri6 {suffix}");
+            var v2 = Variety.Create(ftDurian.Id, $"Monthong {suffix}");
+            var v3 = Variety.Create(ftMango.Id, $"Cat Hoa Loc {suffix}");
+            var v4 = Variety.Create(ftMango.Id, $"Cat Chu {suffix}");
 
-            var z1 = Zone.Create(orchardId, "ZN-01", "Zone 1", CreateNtsPolygon(105.71, 10.01, 105.75, 10.09));
-            var z2 = Zone.Create(orchardId, "ZN-02", "Zone 2", CreateNtsPolygon(105.76, 10.01, 105.79, 10.09));
+            var z1 = Zone.Create(orchardId, "Zone 1", CreateNtsPolygon(105.71, 10.01, 105.75, 10.09));
+            var z2 = Zone.Create(orchardId, "Zone 2", CreateNtsPolygon(105.76, 10.01, 105.79, 10.09));
 
-            var r1 = PlantingRow.Create(z1.Id, "ROW-01", "Row 1", CreateNtsLineString(105.72, 10.02, 105.74, 10.02));
-            var r2 = PlantingRow.Create(z1.Id, "ROW-02", "Row 2", CreateNtsLineString(105.72, 10.05, 105.74, 10.05));
-            var r3 = PlantingRow.Create(z2.Id, "ROW-03", "Row 3", CreateNtsLineString(105.77, 10.02, 105.78, 10.02));
-            var r4 = PlantingRow.Create(z2.Id, "ROW-04", "Row 4", CreateNtsLineString(105.77, 10.05, 105.78, 10.05));
+            var r1 = PlantingRow.Create(z1.Id, "Row 1", CreateNtsLineString(105.72, 10.02, 105.74, 10.02));
+            var r2 = PlantingRow.Create(z1.Id, "Row 2", CreateNtsLineString(105.72, 10.05, 105.74, 10.05));
+            var r3 = PlantingRow.Create(z2.Id, "Row 3", CreateNtsLineString(105.77, 10.02, 105.78, 10.02));
+            var r4 = PlantingRow.Create(z2.Id, "Row 4", CreateNtsLineString(105.77, 10.05, 105.78, 10.05));
 
             var z1R1Positions = Enumerable.Range(1, 5)
                 .Select(i => PlantPosition.Create(r1.Id, i, CreateNtsPoint(105.72 + (i * 0.002), 10.02)))
@@ -767,17 +861,30 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
             var tree10 = Plant.Create(z2R4Positions[1].Id, v4.Id, today.AddDays(-10), today).Value;
             // P18..P20 unplanted
 
-            await db.FruitTypes.AddRangeAsync(ftDurian, ftMango);
-            await db.Varieties.AddRangeAsync(v1, v2, v3, v4);
-            await db.Zones.AddRangeAsync(z1, z2);
-            await db.PlantingRows.AddRangeAsync(r1, r2, r3, r4);
+            await db.AddRangeAsync(ftDurian, ftMango, v1, v2, v3, v4, z1, z2, r1, r2, r3, r4);
+#if !NAME_KEY_DROP
+            db.Entry(ftDurian).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize(durianCode);
+            db.Entry(ftMango).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize(mangoCode);
+            db.Entry(v1).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"V1_{suffix}");
+            db.Entry(v2).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"V2_{suffix}");
+            db.Entry(v3).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"V3_{suffix}");
+            db.Entry(v4).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"V4_{suffix}");
+            db.Entry(z1).Property<string>("ZoneCode").CurrentValue = "ZN-01";
+            db.Entry(z2).Property<string>("ZoneCode").CurrentValue = "ZN-02";
+            db.Entry(r1).Property<string>("RowCode").CurrentValue = "ROW-01";
+            db.Entry(r2).Property<string>("RowCode").CurrentValue = "ROW-02";
+            db.Entry(r3).Property<string>("RowCode").CurrentValue = "ROW-03";
+            db.Entry(r4).Property<string>("RowCode").CurrentValue = "ROW-04";
+#endif
             await db.PlantPositions.AddRangeAsync([.. z1R1Positions, .. z1R2Positions, .. z2R3Positions, .. z2R4Positions]);
             await db.Plants.AddRangeAsync(tree1, tree2, tree3, tree4, tree5, tree6, tree7, tree8, tree9, tree10);
             await db.SaveChangesAsync();
 
             z1Id = z1.Id;
             r1Id = r1.Id;
+            r2Id = r2.Id;
             v1Id = v1.Id;
+            durianId = ftDurian.Id;
             z1EmptyPositionIds =
             [
                 z1R1Positions[1].Id, z1R1Positions[2].Id, z1R1Positions[3].Id, z1R1Positions[4].Id,
@@ -821,9 +928,9 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         Assert.That(repeatedRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var repeatedDto = await repeatedRes.Content.ReadFromJsonAsync<MapSearchResultDto>(_jsonOptions);
 
-        // Request 2: ?zoneId={Z1}&varietyId={V1}&fruitType={DURIAN}&includeRowBreakdown=true
+        // Request 2: ?zoneId={Z1}&varietyId={V1}&fruitTypeId={Durian.Id}&includeRowBreakdown=true
         using var req2Res = await ownerClient.GetAsync(
-            $"/api/orchards/{orchardId}/spatial-summary?zoneId={z1Id}&varietyId={v1Id}&fruitType={Uri.EscapeDataString(durianCode)}&includeRowBreakdown=true");
+            $"/api/orchards/{orchardId}/spatial-summary?zoneId={z1Id}&varietyId={v1Id}&fruitTypeId={durianId}&includeRowBreakdown=true");
         Assert.That(req2Res.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var req2Dto = await req2Res.Content.ReadFromJsonAsync<OrchardSpatialSummaryDto>(_jsonOptions);
 
@@ -837,13 +944,21 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         var searchRemoved2 = await ExecuteLocateSearchAsync(ownerClient, lifecycle2.RemovedPlantsLocateCriteria);
         var searchEnded2 = await ExecuteLocateSearchAsync(ownerClient, lifecycle2.EndedPlantsLocateCriteria);
 
+        // Row R2 has active plants, but none match both plant filters.
+        var filteredZoneLocate = req2Dto.ZoneBreakdown.Single().LocateCriteria;
+        var filteredRowLocate = req2Dto.RowBreakdown.Single(row => row.RowId == r2Id).LocateCriteria;
+        var filteredEmptyLocate = req2Dto.PhysicalMetrics.EmptyPositionsLocateCriteria;
+        var filteredZoneSearch = await ExecuteLocateSearchAsync(ownerClient, filteredZoneLocate);
+        var filteredRowSearch = await ExecuteLocateSearchAsync(ownerClient, filteredRowLocate);
+        var filteredEmptySearch = await ExecuteLocateSearchAsync(ownerClient, filteredEmptyLocate);
+
         Assert.Multiple(() =>
         {
             Assert.That(zoneLocate.ZoneId, Is.EqualTo(z1Id));
             Assert.That(zoneLocate.ObjectTypes, Is.EqualTo(_zoneObjectTypeOnly));
             Assert.That(zoneLocate.VarietyId, Is.Null);
-            Assert.That(zoneLocate.FruitType, Is.Null);
-            Assert.That(searchZoneDto.Zones.Select(static z => z.Id), Is.EqualTo((Guid[])[ z1Id ]));
+            Assert.That(zoneLocate.FruitTypeId, Is.Null);
+            Assert.That(searchZoneDto.Zones.Select(static z => z.Id), Is.EqualTo((Guid[])[z1Id]));
             Assert.That(searchZoneDto.Rows, Is.Empty);
             Assert.That(searchZoneDto.Positions, Is.Empty);
             Assert.That(searchZoneDto.Plants, Is.Empty);
@@ -852,7 +967,7 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
             Assert.That(rowLocate.RowId, Is.EqualTo(r1Id));
             Assert.That(rowLocate.ObjectTypes, Is.EqualTo(_rowObjectTypeOnly));
             Assert.That(searchRowDto.Zones, Is.Empty);
-            Assert.That(searchRowDto.Rows.Select(static r => r.Id), Is.EqualTo((Guid[])[ r1Id ]));
+            Assert.That(searchRowDto.Rows.Select(static r => r.Id), Is.EqualTo((Guid[])[r1Id]));
             Assert.That(searchRowDto.Positions, Is.Empty);
             Assert.That(searchRowDto.Plants, Is.Empty);
 
@@ -861,9 +976,9 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
             Assert.That(emptyLocate.ObjectTypes, Is.EqualTo(_positionObjectTypeOnly));
             Assert.That(searchEmptyDto.Positions.Select(static p => p.Id), Is.EquivalentTo(z1EmptyPositionIds));
 
-            Assert.That(searchDead1.Plants.Select(static p => p.Id), Is.EqualTo((Guid[])[ tree2Id ]));
-            Assert.That(searchRemoved1.Plants.Select(static p => p.Id), Is.EqualTo((Guid[])[ tree3Id ]));
-            Assert.That(searchEnded1.Plants.Select(static p => p.Id), Is.EqualTo((Guid[])[ tree4Id ]));
+            Assert.That(searchDead1.Plants.Select(static p => p.Id), Is.EqualTo((Guid[])[tree2Id]));
+            Assert.That(searchRemoved1.Plants.Select(static p => p.Id), Is.EqualTo((Guid[])[tree3Id]));
+            Assert.That(searchEnded1.Plants.Select(static p => p.Id), Is.EqualTo((Guid[])[tree4Id]));
 
             Assert.That(repeatedDto!.Zones, Is.Empty);
             Assert.That(repeatedDto.Rows, Is.Empty);
@@ -872,17 +987,42 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
 
             Assert.That(fruitLocate2.ZoneId, Is.EqualTo(z1Id));
             Assert.That(fruitLocate2.VarietyId, Is.EqualTo(v1Id));
-            Assert.That(fruitLocate2.FruitType, Is.EqualTo(durianCode));
+            Assert.That(fruitLocate2.FruitTypeId, Is.EqualTo(durianId));
             Assert.That(fruitLocate2.LifecycleStatuses, Is.EqualTo(_activeLifecycleOnly));
             Assert.That(fruitLocate2.ObjectTypes, Is.EqualTo(_plantObjectTypeOnly));
-            Assert.That(searchFruit2.Plants.Select(static p => p.Id), Is.EqualTo((Guid[])[ tree1Id ]));
+            Assert.That(searchFruit2.Plants.Select(static p => p.Id), Is.EqualTo((Guid[])[tree1Id]));
 
             Assert.That(lifecycle2.DeadPlantsLocateCriteria.ZoneId, Is.EqualTo(z1Id));
             Assert.That(lifecycle2.DeadPlantsLocateCriteria.VarietyId, Is.EqualTo(v1Id));
-            Assert.That(lifecycle2.DeadPlantsLocateCriteria.FruitType, Is.EqualTo(durianCode));
-            Assert.That(searchDead2.Plants.Select(static p => p.Id), Is.EqualTo((Guid[])[ tree2Id ]));
+            Assert.That(lifecycle2.DeadPlantsLocateCriteria.FruitTypeId, Is.EqualTo(durianId));
+            Assert.That(searchDead2.Plants.Select(static p => p.Id), Is.EqualTo((Guid[])[tree2Id]));
             Assert.That(searchRemoved2.Plants, Is.Empty);
             Assert.That(searchEnded2.Plants, Is.Empty);
+
+            Assert.That(req2Dto.FilterApplied.VarietyId, Is.EqualTo(v1Id));
+            Assert.That(req2Dto.FilterApplied.FruitTypeId, Is.EqualTo(durianId));
+            foreach (var criteria in new[] { filteredZoneLocate, filteredRowLocate, filteredEmptyLocate })
+            {
+                Assert.That(criteria.ZoneId, Is.EqualTo(z1Id));
+                Assert.That(criteria.VarietyId, Is.Null, $"Unexpected variety filter for {criteria.ObjectTypes.Single()} locate.");
+                Assert.That(criteria.FruitTypeId, Is.Null, $"Unexpected fruit type filter for {criteria.ObjectTypes.Single()} locate.");
+                Assert.That(criteria.LifecycleStatuses, Is.Empty);
+            }
+
+            Assert.That(filteredZoneLocate.RowId, Is.Null);
+            Assert.That(filteredZoneLocate.IsEmptyPosition, Is.Null);
+            Assert.That(filteredZoneLocate.ObjectTypes, Is.EqualTo(_zoneObjectTypeOnly));
+            Assert.That(filteredZoneSearch.Zones.Select(static z => z.Id), Is.EqualTo((Guid[])[z1Id]));
+
+            Assert.That(filteredRowLocate.RowId, Is.EqualTo(r2Id));
+            Assert.That(filteredRowLocate.IsEmptyPosition, Is.Null);
+            Assert.That(filteredRowLocate.ObjectTypes, Is.EqualTo(_rowObjectTypeOnly));
+            Assert.That(filteredRowSearch.Rows.Select(static r => r.Id), Is.EqualTo((Guid[])[r2Id]));
+
+            Assert.That(filteredEmptyLocate.RowId, Is.Null);
+            Assert.That(filteredEmptyLocate.IsEmptyPosition, Is.True);
+            Assert.That(filteredEmptyLocate.ObjectTypes, Is.EqualTo(_positionObjectTypeOnly));
+            Assert.That(filteredEmptySearch.Positions.Select(static p => p.Id), Is.EquivalentTo(z1EmptyPositionIds));
         });
     }
 
@@ -902,10 +1042,10 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
             await bDb.SaveChangesAsync();
         }
 
-        List<FruitType> fruitTypes = [];
-        List<Variety> varieties = [];
-        List<Zone> zones = [];
-        List<PlantingRow> rows = [];
+        List<(FruitType Entity, string Code)> fruitTypes = [];
+        List<(Variety Entity, string Code)> varieties = [];
+        List<(Zone Entity, string Code)> zones = [];
+        List<(PlantingRow Entity, string Code)> rows = [];
         List<PlantPosition> positions = [];
         List<Plant> plants = [];
 
@@ -915,7 +1055,8 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         // 50 varieties (V01..V50 with 2 active trees each = 100 active trees total).
         for (var i = 1; i <= 20; i++)
         {
-            fruitTypes.Add(FruitType.Create($"F{suffix}_{i.ToString("D2", CultureInfo.InvariantCulture)}", $"Fruit {i.ToString("D2", CultureInfo.InvariantCulture)} {suffix}"));
+            var ordinal = i.ToString("D2", CultureInfo.InvariantCulture);
+            fruitTypes.Add((FruitType.Create($"Fruit {ordinal} {suffix}"), $"F{suffix}_{(22 - i).ToString("D2", CultureInfo.InvariantCulture)}"));
         }
 
         var vIdx = 1;
@@ -924,10 +1065,8 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
             var varietyCountForFruit = fIdx < 10 ? 3 : 2;
             for (var k = 0; k < varietyCountForFruit; k++)
             {
-                varieties.Add(Variety.Create(
-                    fruitTypes[fIdx].Id,
-                    $"V{suffix}_{vIdx.ToString("D2", CultureInfo.InvariantCulture)}",
-                    $"Variety {vIdx.ToString("D2", CultureInfo.InvariantCulture)} {suffix}"));
+                var ordinal = vIdx.ToString("D2", CultureInfo.InvariantCulture);
+                varieties.Add((Variety.Create(fruitTypes[fIdx].Entity.Id, $"Variety {ordinal} {suffix}"), $"V{suffix}_{ordinal}"));
                 vIdx++;
             }
         }
@@ -937,22 +1076,22 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         {
             var lonBase = 105.05 + ((z - 1) % 10 * 0.15);
             var latBase = 10.05 + ((z - 1) / 10 * 0.15);
+            var zoneLegacyCode = ($"ZN-{z.ToString("D3", CultureInfo.InvariantCulture)}").Trim().ToUpperInvariant();
             var zone = Zone.Create(
                 orchardId,
-                $"ZN-{z.ToString("D3", CultureInfo.InvariantCulture)}",
-                $"Zone {z.ToString("D3", CultureInfo.InvariantCulture)}",
+                $"Zone {(51 - z).ToString("D3", CultureInfo.InvariantCulture)}",
                 CreateNtsPolygon(lonBase, latBase, lonBase + 0.1, latBase + 0.1));
-            zones.Add(zone);
+            zones.Add((zone, zoneLegacyCode));
 
             for (var rOffset = 0; rOffset < 4; rOffset++)
             {
                 var y = latBase + 0.01 + (rOffset * 0.02);
+                var rowLegacyCode = ($"ROW-{rowCounter.ToString("D3", CultureInfo.InvariantCulture)}").Trim().ToUpperInvariant();
                 var row = PlantingRow.Create(
                     zone.Id,
-                    $"ROW-{rowCounter.ToString("D3", CultureInfo.InvariantCulture)}",
-                    $"Row {rowCounter.ToString("D3", CultureInfo.InvariantCulture)}",
+                    $"Row {(201 - rowCounter).ToString("D3", CultureInfo.InvariantCulture)}",
                     CreateNtsLineString(lonBase + 0.01, y, lonBase + 0.09, y));
-                rows.Add(row);
+                rows.Add((row, rowLegacyCode));
                 rowCounter++;
             }
         }
@@ -960,8 +1099,8 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         // Seed 100 active plants (2 per variety across first 100 rows)
         for (var pIdx = 0; pIdx < 100; pIdx++)
         {
-            var row = rows[pIdx];
-            var variety = varieties[pIdx / 2];
+            var row = rows[pIdx].Entity;
+            var variety = varieties[pIdx / 2].Entity;
             var coord = row.RowLineGeometry.Coordinates[0];
             var pos = PlantPosition.Create(row.Id, 1, CreateNtsPoint(coord.X + 0.005, coord.Y));
             var plant = Plant.Create(pos.Id, variety.Id, today.AddDays(-20), today).Value;
@@ -981,34 +1120,26 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         var exactDto = await exactCapRes.Content.ReadFromJsonAsync<OrchardSpatialSummaryDto>(_jsonOptions);
 
         // Variant (b) Cap+1 additions: ZN-051, ROW-201, F21 (FRUIT-21), V51 + 2 Active trees in ROW-201
-        var fruit21 = FruitType.Create($"F{suffix}_21", $"Fruit 21 {suffix}");
-        var variety51 = Variety.Create(fruit21.Id, $"V{suffix}_51", $"Variety 51 {suffix}");
-        var zone51 = Zone.Create(orchardId, "ZN-051", "Zone 051", CreateNtsPolygon(106.70, 11.70, 106.80, 11.80));
-        var row201 = PlantingRow.Create(zone51.Id, "ROW-201", "Row 201", CreateNtsLineString(106.71, 11.75, 106.79, 11.75));
+        var fruit21 = FruitType.Create($"Fruit 21 {suffix}");
+        var variety51 = Variety.Create(fruit21.Id, $"Variety 51 {suffix}");
+        var zone51 = Zone.Create(orchardId, "Zone 051", CreateNtsPolygon(106.70, 11.70, 106.80, 11.80));
+        var row201 = PlantingRow.Create(zone51.Id, "Row 201", CreateNtsLineString(106.71, 11.75, 106.79, 11.75));
         var pos101 = PlantPosition.Create(row201.Id, 1, CreateNtsPoint(106.72, 11.75));
         var pos102 = PlantPosition.Create(row201.Id, 2, CreateNtsPoint(106.74, 11.75));
         var plant101 = Plant.Create(pos101.Id, variety51.Id, today.AddDays(-15), today).Value;
         var plant102 = Plant.Create(pos102.Id, variety51.Id, today.AddDays(-15), today).Value;
 
-        await SeedBulkInChunksAsync([fruit21], [variety51], [zone51], [row201], [pos101, pos102], [plant101, plant102]);
+        await SeedBulkInChunksAsync([(fruit21, $"F{suffix}_01")], [(variety51, $"V{suffix}_51")], [(zone51, "ZN-000")], [(row201, "ROW-000")], [pos101, pos102], [plant101, plant102]);
 
         capObserver.Reset();
         using var capPlus1Res = await observedClient.GetAsync($"/api/orchards/{orchardId}/spatial-summary?includeRowBreakdown=true");
         Assert.That(capPlus1Res.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var capPlus1Dto = await capPlus1Res.Content.ReadFromJsonAsync<OrchardSpatialSummaryDto>(_jsonOptions);
 
-        var expectedZoneCodes50 = Enumerable.Range(1, 50)
-            .Select(static i => $"ZN-{i.ToString("D3", CultureInfo.InvariantCulture)}")
-            .ToArray();
-        var expectedRowCodes200 = Enumerable.Range(1, 200)
-            .Select(static i => $"ROW-{i.ToString("D3", CultureInfo.InvariantCulture)}")
-            .ToArray();
-        var expectedVarietyNames50 = Enumerable.Range(1, 50)
-            .Select(i => $"Variety {i.ToString("D2", CultureInfo.InvariantCulture)} {suffix}")
-            .ToArray();
-        var expectedFruitCodes20 = Enumerable.Range(1, 20)
-            .Select(i => $"F{suffix}_{i.ToString("D2", CultureInfo.InvariantCulture)}")
-            .ToArray();
+        var expectedZones = zones.AsEnumerable().Reverse().Select(static z => (z.Entity.Id, z.Entity.ZoneName)).ToArray();
+        var expectedRows = rows.AsEnumerable().Reverse().Select(static r => (r.Entity.Id, r.Entity.RowName)).ToArray();
+        var expectedVarieties = varieties.Select(static v => (v.Entity.Id, v.Entity.Name)).ToArray();
+        var expectedFruitTypes = fruitTypes.Select(static f => (f.Entity.Id, f.Entity.Name)).ToArray();
 
         Assert.Multiple(() =>
         {
@@ -1040,11 +1171,11 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
             Assert.That(capPlus1Dto.IsVarietyBreakdownTruncated, Is.True);
             Assert.That(capPlus1Dto.IsFruitTypeBreakdownTruncated, Is.True);
 
-            Assert.That(capPlus1Dto.ZoneBreakdown.Select(static z => z.ZoneCode), Is.EqualTo(expectedZoneCodes50));
-            Assert.That(capPlus1Dto.RowBreakdown.Select(static r => r.RowCode), Is.EqualTo(expectedRowCodes200));
-            Assert.That(capPlus1Dto.VarietyBreakdown.Select(static v => v.VarietyName), Is.EqualTo(expectedVarietyNames50));
+            Assert.That(capPlus1Dto.ZoneBreakdown.Select(static z => (z.ZoneId, z.ZoneName)), Is.EqualTo(expectedZones));
+            Assert.That(capPlus1Dto.RowBreakdown.Select(static r => (r.RowId, r.RowName)), Is.EqualTo(expectedRows));
+            Assert.That(capPlus1Dto.VarietyBreakdown.Select(static v => (v.VarietyId, v.VarietyName)), Is.EqualTo(expectedVarieties));
             Assert.That(capPlus1Dto.VarietyBreakdown.All(static v => v.ActivePlantCount == 2), Is.True);
-            Assert.That(capPlus1Dto.FruitTypeBreakdown.Select(static f => f.FruitTypeCode), Is.EqualTo(expectedFruitCodes20));
+            Assert.That(capPlus1Dto.FruitTypeBreakdown.Select(static f => (f.FruitTypeId, f.FruitTypeName)), Is.EqualTo(expectedFruitTypes));
             Assert.That(capPlus1Dto.FruitTypeBreakdown.Take(10).All(static f => f.ActivePlantCount == 6), Is.True);
             Assert.That(capPlus1Dto.FruitTypeBreakdown.Skip(10).All(static f => f.ActivePlantCount == 4), Is.True);
 
@@ -1082,14 +1213,17 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
             var zone = await db.Zones.AsNoTracking().SingleAsync(z => z.Id == zoneId);
             orchardId = zone.MemberOrchardId;
 
-            List<PlantingRow> rows = [];
             for (var i = 1; i <= 25; i++)
             {
                 var y = 10.011 + (i * 0.0014);
-                rows.Add(PlantingRow.Create(zoneId, $"ROW-{i.ToString("D2", CultureInfo.InvariantCulture)}", $"Row {i.ToString("D2", CultureInfo.InvariantCulture)}", CreateNtsLineString(105.72, y, 105.74, y)));
+                var ordinal = i.ToString("D2", CultureInfo.InvariantCulture);
+                var row = PlantingRow.Create(zoneId, $"Row {ordinal}", CreateNtsLineString(105.72, y, 105.74, y));
+                db.PlantingRows.Add(row);
+#if !NAME_KEY_DROP
+                db.Entry(row).Property<string>("RowCode").CurrentValue = $"ROW-{ordinal}";
+#endif
             }
 
-            await db.PlantingRows.AddRangeAsync(rows);
             await db.SaveChangesAsync();
         }
 
@@ -1115,29 +1249,17 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         });
     }
 
-    [Test]
-    public async Task IT_SUM_011_GetSpatialSummary_CompetingErrorPrecedenceBindingBeforeValidationBeforeLookup()
+    [TestCase("zoneId", "not-a-guid")]
+    [TestCase("varietyId", "not-a-guid")]
+    [TestCase("fruitTypeId", "not-a-guid")]
+    [TestCase("includeRowBreakdown", "not-a-bool")]
+    public async Task IT_SUM_011_GetSpatialSummary_TypedBindingPrecedesOwnershipAndObsoleteQueryCheck(string field, string value)
     {
-        var (token, orchardId, _) = await SetupOwnerAndOrchardAsync(withBoundary: true);
-        var invalid51Fruit = new string('F', 51);
-
+        var (token, _, _) = await SetupOwnerAndOrchardAsync(withBoundary: true);
         using var ownerClient = CreateAuthorizedClient(token);
 
-        // Step 1: malformed zoneId GUID + 51-char fruitType -> model binding wins (Common.InvalidInputType on zoneId)
-        using var step1Res = await ownerClient.GetAsync($"/api/orchards/{orchardId}/spatial-summary?zoneId=not-a-guid&fruitType={invalid51Fruit}");
-        await AssertValidationProblemAsync(step1Res, "zoneId", "Common.InvalidInputType");
-
-        // Step 2: malformed includeRowBreakdown bool + 51-char fruitType -> model binding wins
-        using var step2Res = await ownerClient.GetAsync($"/api/orchards/{orchardId}/spatial-summary?includeRowBreakdown=not-a-bool&fruitType={invalid51Fruit}");
-        await AssertValidationProblemAsync(step2Res, "includeRowBreakdown", "Common.InvalidInputType");
-
-        // Step 3: malformed varietyId GUID + 51-char fruitType -> model binding wins
-        using var step3Res = await ownerClient.GetAsync($"/api/orchards/{orchardId}/spatial-summary?varietyId=not-a-guid&fruitType={invalid51Fruit}");
-        await AssertValidationProblemAsync(step3Res, "varietyId", "Common.InvalidInputType");
-
-        // Step 4: non-existent orchard + 51-char fruitType -> FluentValidation wins BEFORE 404 lookup
-        using var step4Res = await ownerClient.GetAsync($"/api/orchards/{Guid.NewGuid()}/spatial-summary?fruitType={invalid51Fruit}");
-        await AssertValidationProblemAsync(step4Res, "fruitType", OrchardValidationCodes.FruitTypeTooLong);
+        using var response = await ownerClient.GetAsync($"/api/orchards/{Guid.NewGuid()}/spatial-summary?{field}={value}&fruitType=");
+        await AssertValidationProblemAsync(response, field, "Common.InvalidInputType");
     }
 
     [Test]
@@ -1150,74 +1272,86 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var ft = FruitType.Create($"FT_{suffix}", $"Durian {suffix}");
-            var v = Variety.Create(ft.Id, $"VR_{suffix}", $"Ri6 {suffix}");
+            var ft = FruitType.Create($"Durian {suffix}");
+            var v = Variety.Create(ft.Id, $"Ri6 {suffix}");
             db.FruitTypes.Add(ft);
             db.Varieties.Add(v);
+#if !NAME_KEY_DROP
+            db.Entry(ft).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT_{suffix}");
+            db.Entry(v).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR_{suffix}");
+#endif
             await db.SaveChangesAsync();
             varietyId = v.Id;
         }
 
         const string zeroGuid = "00000000-0000-0000-0000-000000000000";
-        var missingFruit = $"NON_EXISTENT_{suffix}";
+        var missingFruitId = Guid.NewGuid();
 
         using var ownerClient = CreateAuthorizedClient(token);
 
         // Step 1: Empty orchardId + empty zoneId + empty varietyId + unknown fruitType -> 404 MemberOrchard.NotFound
         using var step1Res = await ownerClient.GetAsync(
-            $"/api/orchards/{zeroGuid}/spatial-summary?zoneId={zeroGuid}&varietyId={zeroGuid}&fruitType={missingFruit}");
+            $"/api/orchards/{zeroGuid}/spatial-summary?zoneId={zeroGuid}&varietyId={zeroGuid}&fruitTypeId={missingFruitId}");
         await AssertProblemDetailsAsync(step1Res, HttpStatusCode.NotFound, MemberOrchardErrors.NotFoundCode);
 
         // Step 2: Valid orchardId + empty zoneId + empty varietyId + unknown fruitType -> 404 Zone.NotFound
         using var step2Res = await ownerClient.GetAsync(
-            $"/api/orchards/{orchardId}/spatial-summary?zoneId={zeroGuid}&varietyId={zeroGuid}&fruitType={missingFruit}");
+            $"/api/orchards/{orchardId}/spatial-summary?zoneId={zeroGuid}&varietyId={zeroGuid}&fruitTypeId={missingFruitId}");
         await AssertProblemDetailsAsync(step2Res, HttpStatusCode.NotFound, ZoneErrors.NotFoundCode);
 
         // Step 3: Valid orchardId + zoneId + empty varietyId + unknown fruitType -> 404 Variety.NotFound
         using var step3Res = await ownerClient.GetAsync(
-            $"/api/orchards/{orchardId}/spatial-summary?zoneId={zoneId}&varietyId={zeroGuid}&fruitType={missingFruit}");
+            $"/api/orchards/{orchardId}/spatial-summary?zoneId={zoneId}&varietyId={zeroGuid}&fruitTypeId={missingFruitId}");
         await AssertProblemDetailsAsync(step3Res, HttpStatusCode.NotFound, VarietyErrors.NotFoundCode);
 
         // Step 4: Valid orchardId + zoneId + varietyId + unknown fruitType -> 404 FruitType.NotFound
         using var step4Res = await ownerClient.GetAsync(
-            $"/api/orchards/{orchardId}/spatial-summary?zoneId={zoneId}&varietyId={varietyId}&fruitType={missingFruit}");
+            $"/api/orchards/{orchardId}/spatial-summary?zoneId={zoneId}&varietyId={varietyId}&fruitTypeId={missingFruitId}");
         await AssertProblemDetailsAsync(step4Res, HttpStatusCode.NotFound, FruitTypeErrors.NotFoundCode);
     }
 
     [Test]
-    public async Task IT_SUM_013_GetSpatialSummary_ValidCatalogZeroMatchesAndFiltersAndNormalization()
+    public async Task IT_SUM_013_GetSpatialSummary_ValidCatalogIdsWithAndWithoutMatchingPlants()
     {
         var (token, orchardId, _, rowId, _, _) = await SetupOwnerOrchardZoneAndRowAsync();
         var suffix = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
         var today = PlantSpatialSeeder.VietnamToday();
 
         var mangoCode = $"MANGO_{suffix}";
-        var durianCode = $"DURIAN_{suffix}";
-        var code50Prefix = $"F{suffix}_";
-        var code50 = code50Prefix + new string('A', 50 - code50Prefix.Length);
-
+        Guid mangoId;
+        Guid durianId;
+        Guid unusedFruitTypeId;
         Guid vMangoId;
         Guid vUnusedId;
 
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var ftMango = FruitType.Create(mangoCode, $"Mango {suffix}");
-            var ftDurian = FruitType.Create(durianCode, $"Durian {suffix}");
-            var ft50 = FruitType.Create(code50, $"Max50 {suffix}");
+            var ftMango = FruitType.Create($"Mango {suffix}");
+            var ftDurian = FruitType.Create($"Durian {suffix}");
+            var unusedFruitType = FruitType.Create($"Unused fruit {suffix}");
 
-            var vMango = Variety.Create(ftMango.Id, $"VM_{suffix}", $"Cat Chu {suffix}");
-            var vUnused = Variety.Create(ft50.Id, $"VU_{suffix}", $"Unused {suffix}");
+            var vMango = Variety.Create(ftMango.Id, $"Cat Chu {suffix}");
+            var vUnused = Variety.Create(unusedFruitType.Id, $"Unused {suffix}");
 
             var pos = PlantPosition.Create(rowId, 1, CreateNtsPoint(105.721, 10.021));
             var plant = Plant.Create(pos.Id, vMango.Id, today.AddDays(-20), today).Value;
 
-            await db.FruitTypes.AddRangeAsync(ftMango, ftDurian, ft50);
-            await db.Varieties.AddRangeAsync(vMango, vUnused);
+            await db.AddRangeAsync(ftMango, ftDurian, unusedFruitType, vMango, vUnused);
+#if !NAME_KEY_DROP
+            db.Entry(ftMango).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize(mangoCode);
+            db.Entry(ftDurian).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"DURIAN_{suffix}");
+            db.Entry(unusedFruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"UNUSED_{suffix}");
+            db.Entry(vMango).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VM_{suffix}");
+            db.Entry(vUnused).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VU_{suffix}");
+#endif
             db.PlantPositions.Add(pos);
             db.Plants.Add(plant);
             await db.SaveChangesAsync();
 
+            mangoId = ftMango.Id;
+            durianId = ftDurian.Id;
+            unusedFruitTypeId = unusedFruitType.Id;
             vMangoId = vMango.Id;
             vUnusedId = vUnused.Id;
         }
@@ -1231,31 +1365,24 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
 
         // Step 2: Conflicting filters (Mango varietyId + Durian fruitType)
         using var step2Res = await ownerClient.GetAsync(
-            $"/api/orchards/{orchardId}/spatial-summary?varietyId={vMangoId}&fruitType={Uri.EscapeDataString(durianCode)}&includeRowBreakdown=true");
+            $"/api/orchards/{orchardId}/spatial-summary?varietyId={vMangoId}&fruitTypeId={durianId}&includeRowBreakdown=true");
         Assert.That(step2Res.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var step2Dto = await step2Res.Content.ReadFromJsonAsync<OrchardSpatialSummaryDto>(_jsonOptions);
 
-        // Step 3: Whitespace-only ?fruitType=%20%20%20 -> normalized to null (unfiltered)
-        using var step3Res = await ownerClient.GetAsync($"/api/orchards/{orchardId}/spatial-summary?fruitType=%20%20%20");
-        Assert.That(step3Res.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var step3Dto = await step3Res.Content.ReadFromJsonAsync<OrchardSpatialSummaryDto>(_jsonOptions);
+        using var unfilteredRes = await ownerClient.GetAsync($"/api/orchards/{orchardId}/spatial-summary");
+        Assert.That(unfilteredRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var unfilteredDto = await unfilteredRes.Content.ReadFromJsonAsync<OrchardSpatialSummaryDto>(_jsonOptions);
 
-        // Step 4: Padded 50-char code matching catalog entity -> 200 OK
-        var padded50 = $"  {code50.ToLowerInvariant()}  ";
-        using var step4Res = await ownerClient.GetAsync($"/api/orchards/{orchardId}/spatial-summary?fruitType={Uri.EscapeDataString(padded50)}");
-        Assert.That(step4Res.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var step4Dto = await step4Res.Content.ReadFromJsonAsync<OrchardSpatialSummaryDto>(_jsonOptions);
+        using var unusedFruitRes = await ownerClient.GetAsync($"/api/orchards/{orchardId}/spatial-summary?fruitTypeId={unusedFruitTypeId}");
+        Assert.That(unusedFruitRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var unusedFruitDto = await unusedFruitRes.Content.ReadFromJsonAsync<OrchardSpatialSummaryDto>(_jsonOptions);
 
-        // Step 5: Padded 51-char code -> 400 Orchard.FruitType.TooLong
-        var padded51 = $"  {new string('Z', 51)}  ";
-        using var step5Res = await ownerClient.GetAsync($"/api/orchards/{orchardId}/spatial-summary?fruitType={Uri.EscapeDataString(padded51)}");
-        await AssertValidationProblemAsync(step5Res, "fruitType", OrchardValidationCodes.FruitTypeTooLong);
+        using var obsoleteRes = await ownerClient.GetAsync($"/api/orchards/{orchardId}/spatial-summary?fruitType={mangoCode}");
+        await AssertValidationProblemAsync(obsoleteRes, "fruitType", CommonValidationCodes.FruitTypeUnsupported);
 
-        // Step 6: Untrimmed lowercase matching mango code -> normalized uppercase, 1 active plant
-        var paddedMangoLower = $"  {mangoCode.ToLowerInvariant()}  ";
-        using var step6Res = await ownerClient.GetAsync($"/api/orchards/{orchardId}/spatial-summary?fruitType={Uri.EscapeDataString(paddedMangoLower)}");
-        Assert.That(step6Res.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var step6Dto = await step6Res.Content.ReadFromJsonAsync<OrchardSpatialSummaryDto>(_jsonOptions);
+        using var mangoRes = await ownerClient.GetAsync($"/api/orchards/{orchardId}/spatial-summary?fruitTypeId={mangoId}");
+        Assert.That(mangoRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var mangoDto = await mangoRes.Content.ReadFromJsonAsync<OrchardSpatialSummaryDto>(_jsonOptions);
 
         Assert.Multiple(() =>
         {
@@ -1267,7 +1394,7 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
             Assert.That(step1Dto.ZoneBreakdown, Has.Count.EqualTo(1));
             Assert.That(step1Dto.RowBreakdown, Has.Count.EqualTo(1));
 
-            Assert.That(step2Dto!.FilterApplied, Is.EqualTo(new SpatialFilterAppliedDto(null, vMangoId, durianCode)));
+            Assert.That(step2Dto!.FilterApplied, Is.EqualTo(new SpatialFilterAppliedDto(null, vMangoId, durianId)));
             Assert.That(step2Dto.FilteredPlantMetrics.MatchingActivePlantsCount, Is.EqualTo(0));
             Assert.That(step2Dto.VarietyBreakdown, Is.Empty);
             Assert.That(step2Dto.FruitTypeBreakdown, Is.Empty);
@@ -1275,14 +1402,16 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
             Assert.That(step2Dto.ZoneBreakdown, Has.Count.EqualTo(1));
             Assert.That(step2Dto.RowBreakdown, Has.Count.EqualTo(1));
 
-            Assert.That(step3Dto!.FilterApplied, Is.EqualTo(new SpatialFilterAppliedDto(null, null, null)));
-            Assert.That(step3Dto.FilteredPlantMetrics.MatchingActivePlantsCount, Is.EqualTo(1));
+            Assert.That(unfilteredDto!.FilterApplied, Is.EqualTo(new SpatialFilterAppliedDto(null, null)));
+            Assert.That(unfilteredDto.FilteredPlantMetrics.MatchingActivePlantsCount, Is.EqualTo(1));
 
-            Assert.That(step4Dto!.FilterApplied, Is.EqualTo(new SpatialFilterAppliedDto(null, null, code50)));
-            Assert.That(step4Dto.FilteredPlantMetrics.MatchingActivePlantsCount, Is.EqualTo(0));
+            Assert.That(unusedFruitDto!.FilterApplied, Is.EqualTo(new SpatialFilterAppliedDto(null, null, unusedFruitTypeId)));
+            Assert.That(unusedFruitDto.FilteredPlantMetrics.MatchingActivePlantsCount, Is.EqualTo(0));
+            Assert.That(unusedFruitDto.FruitTypeBreakdown, Is.Empty);
 
-            Assert.That(step6Dto!.FilterApplied, Is.EqualTo(new SpatialFilterAppliedDto(null, null, mangoCode)));
-            Assert.That(step6Dto.FilteredPlantMetrics.MatchingActivePlantsCount, Is.EqualTo(1));
+            Assert.That(mangoDto!.FilterApplied, Is.EqualTo(new SpatialFilterAppliedDto(null, null, mangoId)));
+            Assert.That(mangoDto.FilteredPlantMetrics.MatchingActivePlantsCount, Is.EqualTo(1));
+            Assert.That(mangoDto.FruitTypeBreakdown.Select(static f => f.FruitTypeId), Is.EqualTo((Guid[])[mangoId]));
         });
     }
 
@@ -1294,18 +1423,16 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         await PlantSpatialSeeder.SeedOpenCorrectiveTaskAsync(_factory.Services, seeded);
 
         Guid zoneId;
-        string fruitCode;
+        Guid fruitTypeId;
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var row = await db.PlantingRows.AsNoTracking().FirstAsync(r => r.Positions.Any(p => p.Id == seeded.PositionId));
             zoneId = row.ZoneId;
-            var plant = await db.Plants
-                .AsNoTracking()
-                .Include(static p => p.Variety!)
-                .ThenInclude(static v => v.FruitType!)
-                .SingleAsync(p => p.Id == seeded.PlantId);
-            fruitCode = plant.Variety!.FruitType!.Code;
+            fruitTypeId = await db.Varieties.AsNoTracking()
+                .Where(v => v.Id == seeded.VarietyId)
+                .Select(v => v.FruitTypeId)
+                .SingleAsync();
 
             db.ChangeHistories.Add(ChangeHistory.Create(
                 "MemberOrchard",
@@ -1340,8 +1467,8 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
             $"{baseUrl}?includeRowBreakdown=true",
             $"{baseUrl}?zoneId={zoneId}",
             $"{baseUrl}?varietyId={seeded.VarietyId}",
-            $"{baseUrl}?fruitType={Uri.EscapeDataString(fruitCode)}",
-            $"{baseUrl}?zoneId={zoneId}&varietyId={seeded.VarietyId}&fruitType={Uri.EscapeDataString(fruitCode)}&includeRowBreakdown=true"
+            $"{baseUrl}?fruitTypeId={fruitTypeId}",
+            $"{baseUrl}?zoneId={zoneId}&varietyId={seeded.VarietyId}&fruitTypeId={fruitTypeId}&includeRowBreakdown=true"
         ];
 
         foreach (var queryUrl in variedQueries)
@@ -1369,8 +1496,8 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         var suffix = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
         var today = PlantSpatialSeeder.VietnamToday();
 
-        var durianCode = $"DUR_{suffix}";
-        var mangoCode = $"MNG_{suffix}";
+        Guid durianId;
+        Guid mangoId;
         Guid v1Id;
         Guid v2Id;
         Guid v3Id;
@@ -1379,18 +1506,18 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var ftDurian = FruitType.Create(durianCode, $"Durian {suffix}");
-            var ftMango = FruitType.Create(mangoCode, $"Mango {suffix}");
-            var v1 = Variety.Create(ftDurian.Id, $"V1_{suffix}", $"Ri6 {suffix}");
-            var v2 = Variety.Create(ftDurian.Id, $"V2_{suffix}", $"Monthong {suffix}");
-            var v3 = Variety.Create(ftMango.Id, $"V3_{suffix}", $"Cat Hoa Loc {suffix}");
+            var ftDurian = FruitType.Create($"Durian {suffix}");
+            var ftMango = FruitType.Create($"Mango {suffix}");
+            var v1 = Variety.Create(ftDurian.Id, $"Ri6 {suffix}");
+            var v2 = Variety.Create(ftDurian.Id, $"Monthong {suffix}");
+            var v3 = Variety.Create(ftMango.Id, $"Cat Hoa Loc {suffix}");
 
-            var z1 = Zone.Create(orchardId, "ZN-01", "Zone 1", CreateNtsPolygon(105.71, 10.01, 105.75, 10.09));
-            var z2 = Zone.Create(orchardId, "ZN-02", "Zone 2", CreateNtsPolygon(105.76, 10.01, 105.79, 10.09));
-            var r1 = PlantingRow.Create(z1.Id, "ROW-01", "Row 1", CreateNtsLineString(105.72, 10.02, 105.74, 10.02));
-            var r2 = PlantingRow.Create(z1.Id, "ROW-02", "Row 2", CreateNtsLineString(105.72, 10.05, 105.74, 10.05));
-            var r3 = PlantingRow.Create(z2.Id, "ROW-03", "Row 3", CreateNtsLineString(105.77, 10.02, 105.78, 10.02));
-            var r4 = PlantingRow.Create(z2.Id, "ROW-04", "Row 4", CreateNtsLineString(105.77, 10.05, 105.78, 10.05));
+            var z1 = Zone.Create(orchardId, "Zone 1", CreateNtsPolygon(105.71, 10.01, 105.75, 10.09));
+            var z2 = Zone.Create(orchardId, "Zone 2", CreateNtsPolygon(105.76, 10.01, 105.79, 10.09));
+            var r1 = PlantingRow.Create(z1.Id, "Row 1", CreateNtsLineString(105.72, 10.02, 105.74, 10.02));
+            var r2 = PlantingRow.Create(z1.Id, "Row 2", CreateNtsLineString(105.72, 10.05, 105.74, 10.05));
+            var r3 = PlantingRow.Create(z2.Id, "Row 3", CreateNtsLineString(105.77, 10.02, 105.78, 10.02));
+            var r4 = PlantingRow.Create(z2.Id, "Row 4", CreateNtsLineString(105.77, 10.05, 105.78, 10.05));
 
             var z1P = Enumerable.Range(1, 10)
                 .Select(i => PlantPosition.Create(
@@ -1420,10 +1547,20 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
                 Plant.Create(z2P[3].Id, v2.Id, today.AddDays(-20), today).Value
             ];
 
-            await db.FruitTypes.AddRangeAsync(ftDurian, ftMango);
-            await db.Varieties.AddRangeAsync(v1, v2, v3);
-            await db.Zones.AddRangeAsync(z1, z2);
-            await db.PlantingRows.AddRangeAsync(r1, r2, r3, r4);
+            await db.AddRangeAsync(ftDurian, ftMango, v1, v2, v3, z1, z2, r1, r2, r3, r4);
+#if !NAME_KEY_DROP
+            db.Entry(ftDurian).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"DUR_{suffix}");
+            db.Entry(ftMango).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"MNG_{suffix}");
+            db.Entry(v1).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"V1_{suffix}");
+            db.Entry(v2).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"V2_{suffix}");
+            db.Entry(v3).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"V3_{suffix}");
+            db.Entry(z1).Property<string>("ZoneCode").CurrentValue = "ZN-01";
+            db.Entry(z2).Property<string>("ZoneCode").CurrentValue = "ZN-02";
+            db.Entry(r1).Property<string>("RowCode").CurrentValue = "ROW-01";
+            db.Entry(r2).Property<string>("RowCode").CurrentValue = "ROW-02";
+            db.Entry(r3).Property<string>("RowCode").CurrentValue = "ROW-03";
+            db.Entry(r4).Property<string>("RowCode").CurrentValue = "ROW-04";
+#endif
             await db.PlantPositions.AddRangeAsync([.. z1P, .. z2P]);
             await db.Plants.AddRangeAsync(initialPlants);
             await db.SaveChangesAsync();
@@ -1431,12 +1568,15 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
             v1Id = v1.Id;
             v2Id = v2.Id;
             v3Id = v3.Id;
+            durianId = ftDurian.Id;
+            mangoId = ftMango.Id;
             // Writer targets P7..P9 in Z1 (z1P[6..8]) and P15..P16 in Z2 (z2P[4..5])
             writerPositions = [z1P[6].Id, z1P[7].Id, z1P[8].Id, z2P[4].Id, z2P[5].Id];
         }
 
         var readerInterceptor = new SummarySerializableInterleavingInterceptor();
-        await using var gatedFactory = CreateFactoryWithInterceptor(readerInterceptor);
+        var logSink = new InMemoryLogSink();
+        await using var gatedFactory = CreateFactoryWithInterceptor(readerInterceptor, logSink: logSink);
         using var gatedClient = CreateAuthorizedClient(gatedFactory, token);
 
         var readTask = gatedClient.GetAsync($"/api/orchards/{orchardId}/spatial-summary");
@@ -1444,6 +1584,7 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
 
         // Trigger concurrent Writer right after Reader's first PlantPositions SELECT finishes;
         // do NOT wait synchronously inside Reader's callback (which would deadlock SQL Server Serializable).
+        using var writerCancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.CurrentContext.CancellationToken);
         var writerTask = Task.Run(async () =>
         {
             using var writerScope = _factory.Services.CreateScope();
@@ -1451,15 +1592,62 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
             var newMangoPlants = writerPositions
                 .Select(posId => Plant.Create(posId, v3Id, today.AddDays(-1), today).Value)
                 .ToArray();
-            await writerDb.Plants.AddRangeAsync(newMangoPlants);
-            await writerDb.SaveChangesAsync();
+            await writerDb.Plants.AddRangeAsync(newMangoPlants, writerCancellation.Token);
+            await writerDb.SaveChangesAsync(writerCancellation.Token);
         });
 
-        using var readResponse = await readTask.WaitAsync(TimeSpan.FromSeconds(15));
-        Assert.That(readResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var readDto = await readResponse.Content.ReadFromJsonAsync<OrchardSpatialSummaryDto>(_jsonOptions);
+        OrchardSpatialSummaryDto? readDto;
+        var readerCompleted = false;
+        try
+        {
+            using var readResponse = await readTask.WaitAsync(TimeSpan.FromSeconds(15));
+            if (readResponse.StatusCode != HttpStatusCode.OK)
+            {
+                await WriteSummaryResponseFailureAsync(readResponse);
+            }
 
-        await writerTask.WaitAsync(TimeSpan.FromSeconds(15));
+            Assert.That(readResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            readDto = await readResponse.Content.ReadFromJsonAsync<OrchardSpatialSummaryDto>(_jsonOptions);
+            readerCompleted = true;
+        }
+        finally
+        {
+            string? writerFailure = null;
+            try
+            {
+                await writerTask.WaitAsync(TimeSpan.FromSeconds(15));
+            }
+            catch (TimeoutException) when (!writerTask.IsCompleted)
+            {
+                await writerCancellation.CancelAsync();
+                try
+                {
+                    await writerTask;
+                    writerFailure = "timed out before completing";
+                }
+                catch (Exception exception)
+                {
+                    writerFailure = $"timed out before termination ({DescribeWriterFailure(exception)})";
+                }
+            }
+            catch (Exception exception)
+            {
+                writerFailure = DescribeWriterFailure(exception);
+            }
+
+            if (!readerCompleted || writerFailure is not null)
+            {
+                var readerSqlErrors = readerInterceptor.SqlErrorNumbers.IsEmpty
+                    ? "unavailable" : string.Join(",", readerInterceptor.SqlErrorNumbers);
+                var handlerExceptions = DescribeGlobalExceptionHandlerFailures(logSink);
+                await TestContext.Out.WriteLineAsync($"Spatial summary reader SQL errors: {readerSqlErrors}. GlobalExceptionHandler: {handlerExceptions}. Writer: {writerFailure ?? "completed"}.");
+            }
+
+            if (readerCompleted && writerFailure is not null)
+            {
+                Assert.Fail($"Spatial summary writer failed: {writerFailure}.");
+            }
+        }
 
         int postActiveCount;
         using (var verifyScope = _factory.Services.CreateScope())
@@ -1491,15 +1679,411 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
             Assert.That(readDto.VarietyBreakdown.Any(v => v.VarietyId == v3Id), Is.False);
 
             Assert.That(readDto.FruitTypeBreakdown, Has.Count.EqualTo(1));
-            Assert.That(readDto.FruitTypeBreakdown[0].FruitTypeCode, Is.EqualTo(durianCode));
+            Assert.That(readDto.FruitTypeBreakdown[0].FruitTypeId, Is.EqualTo(durianId));
             Assert.That(readDto.FruitTypeBreakdown[0].VarietyCount, Is.EqualTo(2));
             Assert.That(readDto.FruitTypeBreakdown[0].ActivePlantCount, Is.EqualTo(10));
             Assert.That(readDto.FruitTypeBreakdown[0].PercentageOfActivePlants, Is.EqualTo(100.00m));
-            Assert.That(readDto.FruitTypeBreakdown.Any(f => string.Equals(f.FruitTypeCode, mangoCode, StringComparison.Ordinal)), Is.False);
+            Assert.That(readDto.FruitTypeBreakdown.Any(f => f.FruitTypeId == mangoId), Is.False);
             Assert.That(readDto.ZoneBreakdown.Sum(static z => z.ActivePlantCount), Is.EqualTo(10));
 
             Assert.That(postActiveCount, Is.EqualTo(15));
         });
+    }
+
+    [Test]
+    public async Task IT_SUM_015b_GetSpatialSummary_ConcurrentRepeatedRoundsWithPlantInserts_NeverDeadlocksAndPreservesSnapshot()
+    {
+        var (token, orchardId, _) = await SetupOwnerAndOrchardAsync(withBoundary: true);
+        var suffix = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
+        var today = PlantSpatialSeeder.VietnamToday();
+
+        Guid varietyId;
+        Guid[] roundPositionIds;
+        const int initialActivePlants = 2;
+        const int interleavedRounds = 10;
+        const int simultaneousRounds = 10;
+        const int totalPositions = initialActivePlants + interleavedRounds + simultaneousRounds;
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var fruitType = FruitType.Create($"SummaryStressFruit {suffix}");
+            var variety = Variety.Create(fruitType.Id, $"SummaryStressVariety {suffix}");
+            var z1 = Zone.Create(orchardId, "Stress Zone 1", CreateNtsPolygon(105.71, 10.01, 105.75, 10.09));
+            var z2 = Zone.Create(orchardId, "Stress Zone 2", CreateNtsPolygon(105.76, 10.01, 105.79, 10.09));
+            var r1 = PlantingRow.Create(z1.Id, "Stress Row 1", CreateNtsLineString(105.72, 10.02, 105.74, 10.02));
+            var r2 = PlantingRow.Create(z2.Id, "Stress Row 2", CreateNtsLineString(105.77, 10.02, 105.78, 10.02));
+
+            var positions = Enumerable.Range(1, totalPositions)
+                .Select(i =>
+                {
+                    var inZ1 = i <= totalPositions / 2;
+                    var lon = inZ1 ? 105.72 + (i * 0.001) : 105.77 + ((i - (totalPositions / 2)) * 0.0005);
+                    return PlantPosition.Create(inZ1 ? r1.Id : r2.Id, i, CreateNtsPoint(lon, 10.02));
+                })
+                .ToArray();
+
+            var seededPlants = positions
+                .Take(initialActivePlants)
+                .Select(p => Plant.Create(p.Id, variety.Id, today.AddDays(-20), today).Value)
+                .ToArray();
+
+            await db.AddRangeAsync(fruitType, variety, z1, z2, r1, r2);
+#if !NAME_KEY_DROP
+            db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"SSFT_{suffix}");
+            db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"SSVAR_{suffix}");
+            db.Entry(z1).Property<string>("ZoneCode").CurrentValue = "SS-Z1";
+            db.Entry(z2).Property<string>("ZoneCode").CurrentValue = "SS-Z2";
+            db.Entry(r1).Property<string>("RowCode").CurrentValue = "SS-R1";
+            db.Entry(r2).Property<string>("RowCode").CurrentValue = "SS-R2";
+#endif
+            await db.PlantPositions.AddRangeAsync(positions);
+            await db.Plants.AddRangeAsync(seededPlants);
+            await db.SaveChangesAsync();
+
+            varietyId = variety.Id;
+            roundPositionIds = positions.Skip(initialActivePlants).Select(static p => p.Id).ToArray();
+        }
+
+        var readerInterceptor = new SummarySerializableInterleavingInterceptor();
+        var logSink = new InMemoryLogSink();
+        await using var gatedFactory = CreateFactoryWithInterceptor(readerInterceptor, logSink: logSink);
+        using var gatedClient = CreateAuthorizedClient(gatedFactory, token);
+
+        for (var round = 0; round < interleavedRounds; round++)
+        {
+            var expectedPreCount = initialActivePlants + round;
+            var targetPosId = roundPositionIds[round];
+            readerInterceptor.ResetForNextRound();
+
+            var readTask = gatedClient.GetAsync($"/api/orchards/{orchardId}/spatial-summary");
+            await readerInterceptor.FirstPlantPositionsSelectCompleted.Task.WaitAsync(TimeSpan.FromSeconds(10));
+
+            using var writerCts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.CurrentContext.CancellationToken);
+            var writerTask = Task.Run(async () =>
+            {
+                using var writerScope = _factory.Services.CreateScope();
+                var writerDb = writerScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                var newPlant = Plant.Create(targetPosId, varietyId, today.AddDays(-1), today).Value;
+                await writerDb.Plants.AddAsync(newPlant, writerCts.Token);
+                await writerDb.SaveChangesAsync(writerCts.Token);
+            });
+
+            using var readResponse = await readTask.WaitAsync(TimeSpan.FromSeconds(15));
+            string? writerFailure = null;
+            try
+            {
+                await writerTask.WaitAsync(TimeSpan.FromSeconds(15));
+            }
+            catch (Exception ex)
+            {
+                writerFailure = DescribeWriterFailure(ex);
+            }
+
+            if (readResponse.StatusCode != HttpStatusCode.OK || writerFailure is not null)
+            {
+                await WriteSummaryResponseFailureAsync(readResponse);
+                var readerSqlErrors = readerInterceptor.SqlErrorNumbers.IsEmpty
+                    ? "none"
+                    : string.Join(",", readerInterceptor.SqlErrorNumbers);
+                var handlerFailures = DescribeGlobalExceptionHandlerFailures(logSink);
+                Assert.Fail($"Interleaved round {round + 1} failed. HTTP={(int)readResponse.StatusCode}, ReaderSQL=[{readerSqlErrors}], Handler={handlerFailures}, Writer={writerFailure ?? "completed"}.");
+            }
+
+            var dto = await readResponse.Content.ReadFromJsonAsync<OrchardSpatialSummaryDto>(_jsonOptions);
+            int postRoundActiveCount;
+            using (var verifyScope = _factory.Services.CreateScope())
+            {
+                var verifyDb = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                postRoundActiveCount = await verifyDb.Plants.AsNoTracking()
+                    .CountAsync(p => p.PlantPosition!.PlantingRow!.Zone!.MemberOrchardId == orchardId &&
+                                     p.LifecycleStatus == PlantLifecycleStatus.Active);
+            }
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(readerInterceptor.CapturedIsolationLevel, Is.EqualTo(IsolationLevel.Serializable), $"Round {round + 1} isolation");
+                Assert.That(dto!.PhysicalMetrics.TotalTreePositions, Is.EqualTo(totalPositions), $"Round {round + 1} total positions");
+                Assert.That(dto.PhysicalMetrics.PhysicalOccupiedPositions, Is.EqualTo(expectedPreCount), $"Round {round + 1} pre-commit occupied snapshot");
+                Assert.That(dto.PhysicalMetrics.PhysicalEmptyPositions, Is.EqualTo(totalPositions - expectedPreCount), $"Round {round + 1} pre-commit empty snapshot");
+                Assert.That(dto.FilteredPlantMetrics.MatchingActivePlantsCount, Is.EqualTo(expectedPreCount), $"Round {round + 1} filtered snapshot");
+                Assert.That(dto.ZoneBreakdown.Sum(static z => z.ActivePlantCount), Is.EqualTo(expectedPreCount), $"Round {round + 1} zone sum");
+                Assert.That(dto.VarietyBreakdown.Sum(static v => v.ActivePlantCount), Is.EqualTo(expectedPreCount), $"Round {round + 1} variety sum");
+                Assert.That(dto.FruitTypeBreakdown.Sum(static f => f.ActivePlantCount), Is.EqualTo(expectedPreCount), $"Round {round + 1} fruit type sum");
+                Assert.That(postRoundActiveCount, Is.EqualTo(expectedPreCount + 1), $"Round {round + 1} committed count");
+            });
+        }
+
+        for (var round = interleavedRounds; round < interleavedRounds + simultaneousRounds; round++)
+        {
+            var preCount = initialActivePlants + round;
+            var targetPosId = roundPositionIds[round];
+            readerInterceptor.ResetForNextRound();
+            using var startGate = new SemaphoreSlim(0, 2);
+
+            var readTask = Task.Run(async () =>
+            {
+                await startGate.WaitAsync(TestContext.CurrentContext.CancellationToken);
+                return await gatedClient.GetAsync($"/api/orchards/{orchardId}/spatial-summary");
+            });
+
+            var writerTask = Task.Run(async () =>
+            {
+                await startGate.WaitAsync(TestContext.CurrentContext.CancellationToken);
+                using var writerScope = _factory.Services.CreateScope();
+                var writerDb = writerScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                var newPlant = Plant.Create(targetPosId, varietyId, today.AddDays(-1), today).Value;
+                await writerDb.Plants.AddAsync(newPlant, TestContext.CurrentContext.CancellationToken);
+                await writerDb.SaveChangesAsync(TestContext.CurrentContext.CancellationToken);
+            });
+
+            startGate.Release(2);
+
+            using var readResponse = await readTask.WaitAsync(TimeSpan.FromSeconds(15));
+            string? writerFailure = null;
+            try
+            {
+                await writerTask.WaitAsync(TimeSpan.FromSeconds(15));
+            }
+            catch (Exception ex)
+            {
+                writerFailure = DescribeWriterFailure(ex);
+            }
+
+            if (readResponse.StatusCode != HttpStatusCode.OK || writerFailure is not null)
+            {
+                await WriteSummaryResponseFailureAsync(readResponse);
+                var readerSqlErrors = readerInterceptor.SqlErrorNumbers.IsEmpty
+                    ? "none"
+                    : string.Join(",", readerInterceptor.SqlErrorNumbers);
+                var handlerFailures = DescribeGlobalExceptionHandlerFailures(logSink);
+                Assert.Fail($"Simultaneous round {round + 1} failed. HTTP={(int)readResponse.StatusCode}, ReaderSQL=[{readerSqlErrors}], Handler={handlerFailures}, Writer={writerFailure ?? "completed"}.");
+            }
+
+            var dto = await readResponse.Content.ReadFromJsonAsync<OrchardSpatialSummaryDto>(_jsonOptions);
+            int postRoundActiveCount;
+            using (var verifyScope = _factory.Services.CreateScope())
+            {
+                var verifyDb = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                postRoundActiveCount = await verifyDb.Plants.AsNoTracking()
+                    .CountAsync(p => p.PlantPosition!.PlantingRow!.Zone!.MemberOrchardId == orchardId &&
+                                     p.LifecycleStatus == PlantLifecycleStatus.Active);
+            }
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(readerInterceptor.CapturedIsolationLevel, Is.EqualTo(IsolationLevel.Serializable), $"Race round {round + 1} isolation");
+                Assert.That(dto!.PhysicalMetrics.TotalTreePositions, Is.EqualTo(totalPositions), $"Race round {round + 1} total positions");
+                Assert.That(dto.PhysicalMetrics.PhysicalOccupiedPositions, Is.InRange(preCount, preCount + 1), $"Race round {round + 1} serializable occupied");
+                var observedOccupied = dto.PhysicalMetrics.PhysicalOccupiedPositions;
+                Assert.That(dto.PhysicalMetrics.PhysicalEmptyPositions, Is.EqualTo(totalPositions - observedOccupied), $"Race round {round + 1} consistent empty");
+                Assert.That(dto.FilteredPlantMetrics.MatchingActivePlantsCount, Is.EqualTo(observedOccupied), $"Race round {round + 1} consistent active plants");
+                Assert.That(dto.ZoneBreakdown.Sum(static z => z.ActivePlantCount), Is.EqualTo(observedOccupied), $"Race round {round + 1} consistent zone sum");
+                Assert.That(dto.VarietyBreakdown.Sum(static v => v.ActivePlantCount), Is.EqualTo(observedOccupied), $"Race round {round + 1} consistent variety sum");
+                Assert.That(dto.FruitTypeBreakdown.Sum(static f => f.ActivePlantCount), Is.EqualTo(observedOccupied), $"Race round {round + 1} consistent fruit type sum");
+                Assert.That(postRoundActiveCount, Is.EqualTo(preCount + 1), $"Race round {round + 1} committed count");
+            });
+        }
+    }
+
+    [Test]
+    public async Task IT_SUM_015c_GetSpatialSummary_WithZeroPositionsAndConcurrentPlantInsertProbe_NeverConstantFoldsPlantsLock()
+    {
+        var (token, orchardId, _) = await SetupOwnerAndOrchardAsync(withBoundary: true);
+        var (zeroZoneToken, zeroZoneOrchardId, _) = await SetupOwnerAndOrchardAsync(withBoundary: true);
+        var suffix = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
+        var today = PlantSpatialSeeder.VietnamToday();
+
+        Guid emptyZoneId;
+        Guid siblingPosId;
+        Guid varietyId;
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var fruitType = FruitType.Create($"ZeroPosFruit {suffix}");
+            var variety = Variety.Create(fruitType.Id, $"ZeroPosVariety {suffix}");
+            var emptyZone = Zone.Create(orchardId, "Empty Zone", CreateNtsPolygon(105.71, 10.01, 105.74, 10.05));
+            var siblingZone = Zone.Create(orchardId, "Sibling Zone", CreateNtsPolygon(105.75, 10.01, 105.79, 10.05));
+            var emptyRow = PlantingRow.Create(emptyZone.Id, "Empty Row", CreateNtsLineString(105.72, 10.02, 105.73, 10.02));
+            var siblingRow = PlantingRow.Create(siblingZone.Id, "Sibling Row", CreateNtsLineString(105.76, 10.02, 105.78, 10.02));
+            var siblingPos = PlantPosition.Create(siblingRow.Id, 1, CreateNtsPoint(105.77, 10.02));
+
+            await db.AddRangeAsync(fruitType, variety, emptyZone, siblingZone, emptyRow, siblingRow, siblingPos);
+#if !NAME_KEY_DROP
+            db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"ZPF_{suffix}");
+            db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"ZPV_{suffix}");
+            db.Entry(emptyZone).Property<string>("ZoneCode").CurrentValue = "ZP-Z1";
+            db.Entry(siblingZone).Property<string>("ZoneCode").CurrentValue = "ZP-Z2";
+            db.Entry(emptyRow).Property<string>("RowCode").CurrentValue = "ZP-R1";
+            db.Entry(siblingRow).Property<string>("RowCode").CurrentValue = "ZP-R2";
+#endif
+            await db.SaveChangesAsync();
+
+            emptyZoneId = emptyZone.Id;
+            siblingPosId = siblingPos.Id;
+            varietyId = variety.Id;
+        }
+
+        var readerInterceptor = new SummarySerializableInterleavingInterceptor();
+        var logSink = new InMemoryLogSink();
+        await using var gatedFactory = CreateFactoryWithInterceptor(readerInterceptor, logSink: logSink);
+        using var gatedClient = CreateAuthorizedClient(gatedFactory, token);
+
+        var readTask = gatedClient.GetAsync($"/api/orchards/{orchardId}/spatial-summary?zoneId={emptyZoneId}");
+        await readerInterceptor.FirstPlantPositionsSelectCompleted.Task.WaitAsync(TimeSpan.FromSeconds(10));
+
+        var writerTask = Task.Run(async () =>
+        {
+            using var writerScope = _factory.Services.CreateScope();
+            var writerDb = writerScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var newPlant = Plant.Create(siblingPosId, varietyId, today.AddDays(-1), today).Value;
+            await writerDb.Plants.AddAsync(newPlant, TestContext.CurrentContext.CancellationToken);
+            await writerDb.SaveChangesAsync(TestContext.CurrentContext.CancellationToken);
+        });
+
+        using var readResponse = await readTask.WaitAsync(TimeSpan.FromSeconds(15));
+        string? writerFailure = null;
+        try
+        {
+            await writerTask.WaitAsync(TimeSpan.FromSeconds(15));
+        }
+        catch (Exception ex)
+        {
+            writerFailure = DescribeWriterFailure(ex);
+        }
+
+        if (readResponse.StatusCode != HttpStatusCode.OK || writerFailure is not null)
+        {
+            await WriteSummaryResponseFailureAsync(readResponse);
+            Assert.Fail($"Zero-position probe failed. HTTP={(int)readResponse.StatusCode}, Writer={writerFailure ?? "completed"}.");
+        }
+
+        var dto = await readResponse.Content.ReadFromJsonAsync<OrchardSpatialSummaryDto>(_jsonOptions);
+
+        using var emptyOrchardClient = CreateAuthorizedClient(gatedFactory, zeroZoneToken);
+        readerInterceptor.ResetForNextRound();
+        using var emptyOrchardRes = await emptyOrchardClient.GetAsync($"/api/orchards/{zeroZoneOrchardId}/spatial-summary");
+        Assert.That(emptyOrchardRes.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var emptyOrchardDto = await emptyOrchardRes.Content.ReadFromJsonAsync<OrchardSpatialSummaryDto>(_jsonOptions);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(readerInterceptor.CapturedIsolationLevel, Is.EqualTo(IsolationLevel.Serializable));
+            Assert.That(dto!.HasSpatialData, Is.True);
+            Assert.That(dto.TotalZonesInScope, Is.EqualTo(1));
+            Assert.That(dto.TotalRowsInScope, Is.EqualTo(1));
+            Assert.That(dto.PhysicalMetrics.TotalTreePositions, Is.Zero);
+            Assert.That(dto.PhysicalMetrics.PhysicalOccupiedPositions, Is.Zero);
+            Assert.That(dto.PhysicalMetrics.PhysicalEmptyPositions, Is.Zero);
+            Assert.That(dto.FilteredPlantMetrics.MatchingActivePlantsCount, Is.Zero);
+            Assert.That(emptyOrchardDto!.HasSpatialData, Is.False);
+            Assert.That(emptyOrchardDto.PhysicalMetrics.TotalTreePositions, Is.Zero);
+            Assert.That(readerInterceptor.PlantPositionsCommands.Any(static sql =>
+                sql.Contains("[Plants]", StringComparison.OrdinalIgnoreCase) &&
+                sql.Contains("TABLOCK", StringComparison.OrdinalIgnoreCase) &&
+                sql.Contains("HOLDLOCK", StringComparison.OrdinalIgnoreCase)), Is.True);
+        });
+    }
+
+    private static async Task WriteSummaryResponseFailureAsync(HttpResponseMessage response)
+    {
+        var errorCode = "unavailable";
+        var traceId = "unavailable";
+        try
+        {
+            await using var stream = await response.Content.ReadAsStreamAsync();
+            using var document = await JsonDocument.ParseAsync(stream);
+            var root = document.RootElement;
+            if (root.ValueKind == JsonValueKind.Object)
+            {
+                if (root.TryGetProperty("errorCode", out var error) && error.ValueKind == JsonValueKind.String &&
+                    error.GetString() is { Length: <= 128 } code && code.Contains('.') &&
+                    code.All(static character => char.IsAsciiLetterOrDigit(character) || character is '.' or '_'))
+                {
+                    errorCode = code;
+                }
+
+                if (root.TryGetProperty("traceId", out var trace) && trace.ValueKind == JsonValueKind.String &&
+                    trace.GetString() is { Length: 32 } id && _hex32Regex.IsMatch(id))
+                {
+                    traceId = id;
+                }
+            }
+        }
+        catch (JsonException)
+        {
+            // A non-JSON error response still leaves the status available for diagnosis.
+        }
+
+        await TestContext.Out.WriteLineAsync($"Spatial summary reader status={(int)response.StatusCode} errorCode={errorCode} traceId={traceId}.");
+    }
+
+    private static string DescribeWriterFailure(Exception exception) =>
+        FindSqlErrorNumber(exception) is int code
+            ? $"{exception.GetType().Name} (SQL {code})"
+            : exception.GetType().Name;
+
+    private static int? FindSqlErrorNumber(Exception exception)
+    {
+        for (Exception? current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is SqlException sqlException)
+            {
+                return sqlException.Number;
+            }
+        }
+
+        return null;
+    }
+
+    private static string DescribeGlobalExceptionHandlerFailures(InMemoryLogSink sink)
+    {
+        var exceptionEvents = sink.Events
+            .Where(static e => e.Exception is not null)
+            .Where(static e =>
+                !e.Properties.TryGetValue("SourceContext", out var sourceContext) ||
+                sourceContext.ToString().Contains("GlobalExceptionHandler", StringComparison.Ordinal))
+            .ToArray();
+
+        if (exceptionEvents.Length == 0)
+        {
+            exceptionEvents = sink.Events.Where(static e => e.Exception is not null).ToArray();
+        }
+
+        if (exceptionEvents.Length == 0)
+        {
+            return "none";
+        }
+
+        var descriptions = exceptionEvents.Select(static e => DescribeExceptionChain(e.Exception!));
+        return string.Join(" | ", descriptions);
+    }
+
+    private static string DescribeExceptionChain(Exception root)
+    {
+        var parts = new List<string>();
+        for (Exception? current = root; current is not null; current = current.InnerException)
+        {
+            if (current is SqlException sqlException)
+            {
+                var numbers = sqlException.Errors
+                    .Cast<SqlError>()
+                    .Select(static err => err.Number)
+                    .Distinct()
+                    .ToArray();
+                var sqlList = numbers.Length > 0
+                    ? string.Join(",", numbers)
+                    : sqlException.Number.ToString(CultureInfo.InvariantCulture);
+                parts.Add($"{current.GetType().Name}(SQL:{sqlList})");
+            }
+            else
+            {
+                parts.Add(current.GetType().Name);
+            }
+        }
+
+        return string.Join(" -> ", parts);
     }
 
     [Test]
@@ -1513,20 +2097,20 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var ft = FruitType.Create($"FT_{suffix}", $"Durian {suffix}");
-            var variety = Variety.Create(ft.Id, $"VR_{suffix}", $"Ri6 {suffix}");
+            var ft = FruitType.Create($"Durian {suffix}");
+            var variety = Variety.Create(ft.Id, $"Ri6 {suffix}");
 
-            var z1 = Zone.Create(orchardId, "ZN-01", "Zone 1", CreateNtsPolygon(105.71, 10.01, 105.75, 10.09));
-            var z2 = Zone.Create(orchardId, "ZN-02", "Zone 2", CreateNtsPolygon(105.76, 10.01, 105.79, 10.09));
+            var z1 = Zone.Create(orchardId, "Zone 1", CreateNtsPolygon(105.71, 10.01, 105.75, 10.09));
+            var z2 = Zone.Create(orchardId, "Zone 2", CreateNtsPolygon(105.76, 10.01, 105.79, 10.09));
 
-            PlantingRow[] z1Rows = [
-                PlantingRow.Create(z1.Id, "ROW-01", "Z1 Row 1", CreateNtsLineString(105.72, 10.02, 105.74, 10.02)),
-                PlantingRow.Create(z1.Id, "ROW-02", "Z1 Row 2", CreateNtsLineString(105.72, 10.05, 105.74, 10.05))
+            (PlantingRow Entity, string Code)[] z1Rows = [
+                (PlantingRow.Create(z1.Id, "Z1 Row 1", CreateNtsLineString(105.72, 10.02, 105.74, 10.02)), "ROW-01"),
+                (PlantingRow.Create(z1.Id, "Z1 Row 2", CreateNtsLineString(105.72, 10.05, 105.74, 10.05)), "ROW-02")
             ];
-            PlantingRow[] z2Rows = [
-                PlantingRow.Create(z2.Id, "ROW-03", "Z2 Row 1", CreateNtsLineString(105.77, 10.02, 105.78, 10.02)),
-                PlantingRow.Create(z2.Id, "ROW-04", "Z2 Row 2", CreateNtsLineString(105.77, 10.04, 105.78, 10.04)),
-                PlantingRow.Create(z2.Id, "ROW-05", "Z2 Row 3", CreateNtsLineString(105.77, 10.06, 105.78, 10.06))
+            (PlantingRow Entity, string Code)[] z2Rows = [
+                (PlantingRow.Create(z2.Id, "Z2 Row 1", CreateNtsLineString(105.77, 10.02, 105.78, 10.02)), "ROW-03"),
+                (PlantingRow.Create(z2.Id, "Z2 Row 2", CreateNtsLineString(105.77, 10.04, 105.78, 10.04)), "ROW-04"),
+                (PlantingRow.Create(z2.Id, "Z2 Row 3", CreateNtsLineString(105.77, 10.06, 105.78, 10.06)), "ROW-05")
             ];
 
             List<PlantPosition> positions = [];
@@ -1534,7 +2118,7 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
 
             // Zone 1: 2 rows x 10 positions = 20 positions, 15 active plants
             var z1ActiveCount = 0;
-            foreach (var r in z1Rows)
+            foreach (var (r, _) in z1Rows)
             {
                 for (var i = 1; i <= 10; i++)
                 {
@@ -1551,7 +2135,7 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
 
             // Zone 2: 3 rows x 10 positions = 30 positions, 25 active plants
             var z2ActiveCount = 0;
-            foreach (var r in z2Rows)
+            foreach (var (r, _) in z2Rows)
             {
                 for (var i = 1; i <= 10; i++)
                 {
@@ -1568,8 +2152,22 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
 
             db.FruitTypes.Add(ft);
             db.Varieties.Add(variety);
+#if !NAME_KEY_DROP
+            db.Entry(ft).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT_{suffix}");
+            db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR_{suffix}");
+#endif
             await db.Zones.AddRangeAsync(z1, z2);
-            await db.PlantingRows.AddRangeAsync([.. z1Rows, .. z2Rows]);
+            var rows = z1Rows.Concat(z2Rows).ToArray();
+            await db.PlantingRows.AddRangeAsync(rows.Select(r => r.Entity));
+#if !NAME_KEY_DROP
+            db.Entry(z1).Property<string>("ZoneCode").CurrentValue = "ZN-01";
+            db.Entry(z2).Property<string>("ZoneCode").CurrentValue = "ZN-02";
+            foreach (var (row, code) in rows)
+            {
+                db.Entry(row).Property<string>("RowCode").CurrentValue = code;
+            }
+#endif
+
             await db.PlantPositions.AddRangeAsync(positions);
             await db.Plants.AddRangeAsync(plants);
             await db.SaveChangesAsync();
@@ -1646,7 +2244,10 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         return client;
     }
 
-    private WebApplicationFactory<Program> CreateFactoryWithInterceptor(IInterceptor interceptor, bool removeRetentionWorker = false)
+    private WebApplicationFactory<Program> CreateFactoryWithInterceptor(
+        IInterceptor interceptor,
+        bool removeRetentionWorker = false,
+        ILogEventSink? logSink = null)
     {
         return _factory.WithWebHostBuilder(builder =>
         {
@@ -1666,6 +2267,11 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
                     }
                 }
 
+                if (logSink is not null)
+                {
+                    services.AddSingleton<ILogEventSink>(logSink);
+                }
+
                 services.AddSingleton<IInterceptor>(interceptor);
             });
         });
@@ -1681,7 +2287,6 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var suffix = Guid.NewGuid().ToString("N")[..8];
         var orchard = MemberOrchard.Create(
-            $"VO_{suffix}",
             $"Orchard {suffix}",
             "Ben Tre",
             approximateArea: 5000m,
@@ -1699,6 +2304,9 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         }
 
         db.MemberOrchards.Add(orchard);
+#if !NAME_KEY_DROP
+        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = $"VO_{suffix}".Trim().ToUpperInvariant();
+#endif
         await db.SaveChangesAsync();
 
         return (token, orchard.Id, ownerId);
@@ -1713,10 +2321,12 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         var suffix = Guid.NewGuid().ToString("N")[..8];
         var zone = Zone.Create(
             orchardId,
-            $"ZN-{suffix}",
             $"Zone {suffix}",
             CreateNtsPolygon(105.71, 10.01, 105.79, 10.09));
         db.Zones.Add(zone);
+#if !NAME_KEY_DROP
+        db.Entry(zone).Property<string>("ZoneCode").CurrentValue = $"ZN-{suffix}".Trim().ToUpperInvariant();
+#endif
         await db.SaveChangesAsync();
 
         return (token, orchardId, zone.Id, ownerId);
@@ -1730,20 +2340,22 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var row = PlantingRow.Create(
             zoneId,
-            $"ROW-{Guid.NewGuid():N}"[..12],
             "Seeded Planting Row",
             CreateNtsLineString(105.72, 10.02, 105.78, 10.02));
         db.PlantingRows.Add(row);
+#if !NAME_KEY_DROP
+        db.Entry(row).Property<string>("RowCode").CurrentValue = ($"ROW-{Guid.NewGuid():N}"[..12]).Trim().ToUpperInvariant();
+#endif
         await db.SaveChangesAsync();
 
         return (token, orchardId, zoneId, row.Id, RowVersionHelper.ToBase64(row.RowVersion), ownerId);
     }
 
     private async Task SeedBulkInChunksAsync(
-        IReadOnlyList<FruitType> fruitTypes,
-        IReadOnlyList<Variety> varieties,
-        IReadOnlyList<Zone> zones,
-        IReadOnlyList<PlantingRow> rows,
+        IReadOnlyList<(FruitType Entity, string Code)> fruitTypes,
+        IReadOnlyList<(Variety Entity, string Code)> varieties,
+        IReadOnlyList<(Zone Entity, string Code)> zones,
+        IReadOnlyList<(PlantingRow Entity, string Code)> rows,
         IReadOnlyList<PlantPosition> positions,
         IReadOnlyList<Plant> plants)
     {
@@ -1751,13 +2363,38 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         db.Database.SetCommandTimeout(180);
 
-        await AddInChunksAsync(db, db.FruitTypes, fruitTypes);
-        await AddInChunksAsync(db, db.Varieties, varieties);
-        await AddInChunksAsync(db, db.Zones, zones);
-        await AddInChunksAsync(db, db.PlantingRows, rows);
+#if NAME_KEY_DROP
+        await AddInChunksAsync(db, db.FruitTypes, fruitTypes.Select(item => item.Entity).ToArray());
+        await AddInChunksAsync(db, db.Varieties, varieties.Select(item => item.Entity).ToArray());
+        await AddInChunksAsync(db, db.Zones, zones.Select(item => item.Entity).ToArray());
+        await AddInChunksAsync(db, db.PlantingRows, rows.Select(item => item.Entity).ToArray());
+#else
+        await AddLegacyCodedInChunksAsync(db, db.FruitTypes, fruitTypes, "Code");
+        await AddLegacyCodedInChunksAsync(db, db.Varieties, varieties, "Code");
+        await AddLegacyCodedInChunksAsync(db, db.Zones, zones, "ZoneCode");
+        await AddLegacyCodedInChunksAsync(db, db.PlantingRows, rows, "RowCode");
+#endif
         await AddInChunksAsync(db, db.PlantPositions, positions);
         await AddInChunksAsync(db, db.Plants, plants);
     }
+
+#if !NAME_KEY_DROP
+    private static async Task AddLegacyCodedInChunksAsync<TEntity>(
+        DbContext db, DbSet<TEntity> set, IReadOnlyList<(TEntity Entity, string Code)> entities, string propertyName)
+        where TEntity : class
+    {
+        foreach (var chunk in entities.Chunk(50))
+        {
+            foreach (var (entity, code) in chunk)
+            {
+                set.Add(entity).Property<string>(propertyName).CurrentValue = LegacyCatalogCode.Normalize(code);
+            }
+            await db.SaveChangesAsync();
+            db.ChangeTracker.Clear();
+        }
+    }
+
+#endif
 
     private static async Task AddInChunksAsync<TEntity>(
         DbContext db,
@@ -1805,9 +2442,9 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
             parts.Add($"varietyId={varietyId}");
         }
 
-        if (!string.IsNullOrEmpty(criteria.FruitType))
+        if (criteria.FruitTypeId is { } fruitTypeId)
         {
-            parts.Add($"fruitType={Uri.EscapeDataString(criteria.FruitType)}");
+            parts.Add($"fruitTypeId={fruitTypeId}");
         }
 
         if (criteria.IsEmptyPosition is { } isEmpty)
@@ -2081,11 +2718,27 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
     private sealed class SummarySerializableInterleavingInterceptor : DbCommandInterceptor
     {
         private int _signaled;
-
-        public TaskCompletionSource<bool> FirstPlantPositionsSelectCompleted { get; } =
+        private DbTransaction? _readerTransaction;
+        private TaskCompletionSource<bool> _firstPlantPositionsSelectCompleted =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+        public TaskCompletionSource<bool> FirstPlantPositionsSelectCompleted => _firstPlantPositionsSelectCompleted;
+
         public IsolationLevel? CapturedIsolationLevel { get; private set; }
+
+        public ConcurrentQueue<int> SqlErrorNumbers { get; } = new();
+
+        public ConcurrentQueue<string> PlantPositionsCommands { get; } = new();
+
+        public void ResetForNextRound()
+        {
+            _readerTransaction = null;
+            CapturedIsolationLevel = null;
+            SqlErrorNumbers.Clear();
+            PlantPositionsCommands.Clear();
+            _firstPlantPositionsSelectCompleted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            Interlocked.Exchange(ref _signaled, 0);
+        }
 
         private void ObserveCompleted(DbCommand command)
         {
@@ -2094,11 +2747,26 @@ public sealed class SliceI5SpatialSummaryAndSearchDeltaIntegrationTests
                 CapturedIsolationLevel = command.Transaction.IsolationLevel;
             }
 
-            if (command.CommandText.Contains("[PlantPositions]", StringComparison.OrdinalIgnoreCase) &&
-                Interlocked.Exchange(ref _signaled, 1) == 0)
+            if (command.CommandText.Contains("[PlantPositions]", StringComparison.OrdinalIgnoreCase))
             {
-                FirstPlantPositionsSelectCompleted.TrySetResult(true);
+                PlantPositionsCommands.Enqueue(command.CommandText);
+                if (Interlocked.Exchange(ref _signaled, 1) == 0)
+                {
+                    _readerTransaction = command.Transaction;
+                    _firstPlantPositionsSelectCompleted.TrySetResult(true);
+                }
             }
+        }
+
+        public override Task CommandFailedAsync(DbCommand command, CommandErrorEventData eventData, CancellationToken cancellationToken = default)
+        {
+            if (_readerTransaction is not null && ReferenceEquals(command.Transaction, _readerTransaction) &&
+                FindSqlErrorNumber(eventData.Exception) is int code)
+            {
+                SqlErrorNumbers.Enqueue(code);
+            }
+
+            return base.CommandFailedAsync(command, eventData, cancellationToken);
         }
 
         public override ValueTask<DbDataReader> ReaderExecutedAsync(

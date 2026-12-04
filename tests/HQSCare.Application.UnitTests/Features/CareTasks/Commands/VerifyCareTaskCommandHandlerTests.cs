@@ -59,11 +59,11 @@ public class VerifyCareTaskCommandHandlerTests
         _inventoryRepo = new FakeInventoryItemRepository();
         _historyRepo = new FakeChangeHistoryRepository();
 
-        _orchard = MemberOrchard.Create("VO-01", "Vườn Thử Nghiệm", "Bến Tre");
+        _orchard = MemberOrchard.Create("Vườn Thử Nghiệm", "Bến Tre");
         _orchard.AssignOwner(_ownerId);
         _orchardRepo.Orchards.Add(_orchard);
 
-        _zone = Zone.Create(_orchard.Id, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        _zone = Zone.Create(_orchard.Id, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
 
         var varietyId = Guid.NewGuid();
         var baseline = VarietyLifecycle.Create(_orchard.Id, varietyId, _today, 1).Value;
@@ -522,11 +522,11 @@ public class VerifyCareTaskCommandHandlerTests
     public async Task Handle_WhenTaskIsOwnedByForeignOrchard_ShouldReturnNotFoundMasking()
     {
         var foreignOwnerId = Guid.NewGuid();
-        var foreignOrchard = MemberOrchard.Create("VO-02", "Vườn Khác", "Tiền Giang");
+        var foreignOrchard = MemberOrchard.Create("Vườn Khác", "Tiền Giang");
         foreignOrchard.AssignOwner(foreignOwnerId);
         _orchardRepo.Orchards.Add(foreignOrchard);
 
-        var foreignZone = Zone.Create(foreignOrchard.Id, "FZ01", "Khu Khác", CreatePolygon(106.2, 10.2, 106.3, 10.3));
+        var foreignZone = Zone.Create(foreignOrchard.Id, "Khu Khác", CreatePolygon(106.2, 10.2, 106.3, 10.3));
 
         var foreignVarietyId = Guid.NewGuid();
         var foreignBaselineResult = VarietyLifecycle.Create(foreignOrchard.Id, foreignVarietyId, _today, 1);

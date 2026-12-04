@@ -1104,16 +1104,21 @@ public sealed class WorkerPortalAuthAndRejoinIntegrationTests
             $"/api/worker-portal/tasks/{taskId}/join",
             new { name = "Committed Observer Worker", phoneNumber = "0906555777" });
 
-        await enteredCommitGate.Task.WaitAsync(TimeSpan.FromSeconds(5));
-
-        using (var midScope = _factory.Services.CreateScope())
+        try
         {
+            await enteredCommitGate.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            using var midScope = _factory.Services.CreateScope();
             var midDb = midScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            // The fixture observer needs the last committed view while the request owns write locks.
+            await using var observation = await midDb.Database.BeginTransactionAsync(System.Data.IsolationLevel.Snapshot);
             var visibleBeforeCommit = await midDb.Set<Worker>().AsNoTracking().CountAsync(w => w.MemberOrchardId == orchardId);
             Assert.That(visibleBeforeCommit, Is.EqualTo(0), "Uncommitted state must not be visible externally before CommitAsync.");
         }
+        finally
+        {
+            releaseCommitGate.TrySetResult();
+        }
 
-        releaseCommitGate.SetResult();
         var joinResp = await joinTask;
         Assert.That(joinResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
 

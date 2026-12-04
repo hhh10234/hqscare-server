@@ -1,11 +1,25 @@
+#if NAME_KEY_DROP
+using System.Text.Json;
+#endif
+#if !NAME_KEY_DROP
 using System.Text.RegularExpressions;
+#endif
 using FluentValidation.TestHelper;
+#if NAME_KEY_DROP
+using HQSCare.Application.Common.Interfaces;
+#endif
 using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.Orchards.Commands.CreateZone;
 using HQSCare.Application.Features.Orchards.DTOs;
 using HQSCare.Application.UnitTests.Common;
 using HQSCare.Domain.Entities;
+#if NAME_KEY_DROP
+using HQSCare.Domain.Enums;
+#endif
 using HQSCare.Domain.Errors;
+#if NAME_KEY_DROP
+using HQSCare.Domain.Repositories;
+#endif
 using NetTopologySuite.Geometries;
 using NUnit.Framework;
 
@@ -33,48 +47,11 @@ public class CreateZoneTests
     public void Validator_WhenValidCommand_ShouldPassValidation()
     {
         var validator = new CreateZoneCommandValidator();
-        var command = new CreateZoneCommand(Guid.NewGuid(), "ZN-01", "Khu A", CreateValidZoneDto());
+        var command = new CreateZoneCommand(Guid.NewGuid(), "Khu A", CreateValidZoneDto());
 
         var result = validator.TestValidate(command);
 
         result.ShouldNotHaveAnyValidationErrors();
-    }
-
-    [Test]
-    public void Validator_WhenZoneCodeIsNull_ShouldPassValidation()
-    {
-        var validator = new CreateZoneCommandValidator();
-        var command = new CreateZoneCommand(Guid.NewGuid(), null, "Khu A", CreateValidZoneDto());
-
-        var result = validator.TestValidate(command);
-
-        result.ShouldNotHaveAnyValidationErrors();
-    }
-
-    [TestCase("")]
-    [TestCase("   ")]
-    public void Validator_WhenZoneCodeEmpty_ShouldFailWithZoneCodeRequired(string code)
-    {
-        var validator = new CreateZoneCommandValidator();
-        var command = new CreateZoneCommand(Guid.NewGuid(), code, "Khu A", CreateValidZoneDto());
-
-        var result = validator.TestValidate(command);
-
-        result.ShouldHaveValidationErrorFor(x => x.ZoneCode)
-            .WithErrorCode(ZoneValidationCodes.ZoneCodeRequired);
-    }
-
-    [Test]
-    public void Validator_WhenZoneCodeTooLong_ShouldFailWithZoneCodeTooLong()
-    {
-        var validator = new CreateZoneCommandValidator();
-        var longCode = new string('A', 51);
-        var command = new CreateZoneCommand(Guid.NewGuid(), longCode, "Khu A", CreateValidZoneDto());
-
-        var result = validator.TestValidate(command);
-
-        result.ShouldHaveValidationErrorFor(x => x.ZoneCode)
-            .WithErrorCode(ZoneValidationCodes.ZoneCodeTooLong);
     }
 
     [TestCase(null)]
@@ -83,7 +60,7 @@ public class CreateZoneTests
     public void Validator_WhenZoneNameEmpty_ShouldFailWithZoneNameRequired(string? name)
     {
         var validator = new CreateZoneCommandValidator();
-        var command = new CreateZoneCommand(Guid.NewGuid(), "ZN-01", name!, CreateValidZoneDto());
+        var command = new CreateZoneCommand(Guid.NewGuid(), name!, CreateValidZoneDto());
 
         var result = validator.TestValidate(command);
 
@@ -95,7 +72,7 @@ public class CreateZoneTests
     public void Validator_WhenZonePolygonNull_ShouldFailWithZonePolygonRequired()
     {
         var validator = new CreateZoneCommandValidator();
-        var command = new CreateZoneCommand(Guid.NewGuid(), "ZN-01", "Khu A", null!);
+        var command = new CreateZoneCommand(Guid.NewGuid(), "Khu A", null!);
 
         var result = validator.TestValidate(command);
 
@@ -104,23 +81,11 @@ public class CreateZoneTests
     }
 
     [Test]
-    public void Validator_WhenZoneCodeWithSurroundingWhitespaceAtMaxLength_ShouldPass()
-    {
-        var validator = new CreateZoneCommandValidator();
-        var codeWithSpaces = "   " + new string('A', 50) + "   ";
-        var command = new CreateZoneCommand(Guid.NewGuid(), codeWithSpaces, "Khu A", CreateValidZoneDto());
-
-        var result = validator.TestValidate(command);
-
-        result.ShouldNotHaveValidationErrorFor(x => x.ZoneCode);
-    }
-
-    [Test]
     public void Validator_WhenZoneNameWithSurroundingWhitespaceAtMaxLength_ShouldPass()
     {
         var validator = new CreateZoneCommandValidator();
         var nameWithSpaces = "   " + new string('B', 100) + "   ";
-        var command = new CreateZoneCommand(Guid.NewGuid(), "ZN-01", nameWithSpaces, CreateValidZoneDto());
+        var command = new CreateZoneCommand(Guid.NewGuid(), nameWithSpaces, CreateValidZoneDto());
 
         var result = validator.TestValidate(command);
 
@@ -142,7 +107,7 @@ public class CreateZoneTests
                     [0.0, 0.0]
                 ]
             ]);
-        var command = new CreateZoneCommand(Guid.NewGuid(), "ZN-01", "Khu A", selfIntersecting);
+        var command = new CreateZoneCommand(Guid.NewGuid(), "Khu A", selfIntersecting);
 
         var result = validator.TestValidate(command);
 
@@ -166,7 +131,7 @@ public class CreateZoneTests
                     [105.72, 10.02]
                 ]
             ]);
-        var command = new CreateZoneCommand(Guid.NewGuid(), "ZN-01", "Khu A", invalidType);
+        var command = new CreateZoneCommand(Guid.NewGuid(), "Khu A", invalidType);
 
         var result = validator.TestValidate(command);
 
@@ -179,13 +144,24 @@ public class CreateZoneTests
     {
         var validator = new CreateZoneCommandValidator();
         var invalidPolygon = new GeoJsonPolygonDto("NotPolygon", []);
-        var command = new CreateZoneCommand(Guid.NewGuid(), "ZN-01", "Khu A", invalidPolygon);
+        var command = new CreateZoneCommand(Guid.NewGuid(), "Khu A", invalidPolygon);
 
         var result = validator.TestValidate(command);
 
         result.ShouldHaveValidationErrorFor(x => x.ZonePolygon)
             .WithErrorCode(ZoneValidationCodes.ZonePolygonInvalidFormat);
     }
+
+    private static CreateZoneCommandHandler CreateHandler(
+        FakeMemberOrchardRepository orchardRepo,
+        FakeZoneRepository zoneRepo,
+        FakeChangeHistoryRepository historyRepo,
+        FakeCurrentUser currentUser) =>
+#if NAME_KEY_DROP
+        new(orchardRepo, zoneRepo, historyRepo, currentUser, TimeProvider.System);
+#else
+        new(orchardRepo, zoneRepo, zoneRepo, historyRepo, currentUser, TimeProvider.System);
+#endif
 
     [Test]
     public async Task Handler_WhenOrchardNotFound_ShouldReturnNotFound()
@@ -194,9 +170,9 @@ public class CreateZoneTests
         var zoneRepo = new FakeZoneRepository();
         var historyRepo = new FakeChangeHistoryRepository();
         var currentUser = new FakeCurrentUser(Guid.NewGuid());
-        var handler = new CreateZoneCommandHandler(orchardRepo, zoneRepo, historyRepo, currentUser, TimeProvider.System);
+        var handler = CreateHandler(orchardRepo, zoneRepo, historyRepo, currentUser);
 
-        var command = new CreateZoneCommand(Guid.NewGuid(), "ZN-01", "Khu A", CreateValidZoneDto());
+        var command = new CreateZoneCommand(Guid.NewGuid(), "Khu A", CreateValidZoneDto());
         var result = await handler.Handle(command, CancellationToken.None);
 
         Assert.Multiple(() =>
@@ -210,7 +186,7 @@ public class CreateZoneTests
     public async Task Handler_WhenOrchardHasNoBoundary_ShouldReturnOrchardBoundaryRequired()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
         var orchardRepo = new FakeMemberOrchardRepository();
@@ -219,9 +195,9 @@ public class CreateZoneTests
         var zoneRepo = new FakeZoneRepository();
         var historyRepo = new FakeChangeHistoryRepository();
         var currentUser = new FakeCurrentUser(ownerId);
-        var handler = new CreateZoneCommandHandler(orchardRepo, zoneRepo, historyRepo, currentUser, TimeProvider.System);
+        var handler = CreateHandler(orchardRepo, zoneRepo, historyRepo, currentUser);
 
-        var command = new CreateZoneCommand(orchard.Id, "ZN-01", "Khu A", CreateValidZoneDto());
+        var command = new CreateZoneCommand(orchard.Id, "Khu A", CreateValidZoneDto());
         var result = await handler.Handle(command, CancellationToken.None);
 
         Assert.Multiple(() =>
@@ -232,48 +208,10 @@ public class CreateZoneTests
     }
 
     [Test]
-    public async Task Handler_WhenZoneCodeAlreadyExists_ShouldReturnZoneCodeAlreadyExists()
-    {
-        var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
-        orchard.AssignOwner(ownerId);
-
-        var boundaryCoords = new[]
-        {
-            new Coordinate(105.70, 10.00),
-            new Coordinate(105.80, 10.00),
-            new Coordinate(105.80, 10.10),
-            new Coordinate(105.70, 10.10),
-            new Coordinate(105.70, 10.00)
-        };
-        orchard.UpdateBoundary(GeometryFactory.CreatePolygon(boundaryCoords));
-
-        var orchardRepo = new FakeMemberOrchardRepository();
-        orchardRepo.Orchards.Add(orchard);
-
-        var zoneRepo = new FakeZoneRepository();
-        var existingZone = Zone.Create(orchard.Id, "ZN-01", "Khu 1", GeometryFactory.CreatePolygon(boundaryCoords));
-        zoneRepo.Zones.Add(existingZone);
-
-        var historyRepo = new FakeChangeHistoryRepository();
-        var currentUser = new FakeCurrentUser(ownerId);
-        var handler = new CreateZoneCommandHandler(orchardRepo, zoneRepo, historyRepo, currentUser, TimeProvider.System);
-
-        var command = new CreateZoneCommand(orchard.Id, "ZN-01", "Khu A Mới", CreateValidZoneDto());
-        var result = await handler.Handle(command, CancellationToken.None);
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(result.IsFailure, Is.True);
-            Assert.That(result.Error.Code, Is.EqualTo(ZoneErrors.ZoneCodeAlreadyExists.Code));
-        });
-    }
-
-    [Test]
     public async Task Handler_WhenValid_ShouldCreateZoneAndRecordHistory()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
         var boundaryCoords = new[]
@@ -292,15 +230,16 @@ public class CreateZoneTests
         var zoneRepo = new FakeZoneRepository();
         var historyRepo = new FakeChangeHistoryRepository();
         var currentUser = new FakeCurrentUser(ownerId);
-        var handler = new CreateZoneCommandHandler(orchardRepo, zoneRepo, historyRepo, currentUser, TimeProvider.System);
+        var handler = CreateHandler(orchardRepo, zoneRepo, historyRepo, currentUser);
 
-        var command = new CreateZoneCommand(orchard.Id, "ZN-01", "Khu A", CreateValidZoneDto());
+        var command = new CreateZoneCommand(orchard.Id, "Khu A", CreateValidZoneDto());
         var result = await handler.Handle(command, CancellationToken.None);
 
         Assert.Multiple(() =>
         {
             Assert.That(result.IsSuccess, Is.True);
-            Assert.That(result.Value.ZoneCode, Is.EqualTo("ZN-01"));
+            Assert.That(result.Value.Id, Is.EqualTo(zoneRepo.Zones.Single().Id));
+            Assert.That(result.Value.ZoneName, Is.EqualTo(command.ZoneName));
             Assert.That(zoneRepo.Zones.Count, Is.EqualTo(1));
             Assert.That(historyRepo.Histories.Count, Is.EqualTo(1));
             Assert.That(historyRepo.Histories[0].Action, Is.EqualTo("Create"));
@@ -308,11 +247,62 @@ public class CreateZoneTests
         });
     }
 
+#if NAME_KEY_DROP
     [Test]
-    public async Task Handler_WhenZoneCodeNull_ShouldGenerateUppercaseHexCodeAndCreateZoneAndRecordHistory()
+    public async Task Handle_WhenLegacyAdapterIsAbsent_StagesZoneAndCodeFreeAudit()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Test orchard", "Test address", ownerId: ownerId);
+        orchard.UpdateBoundary(GeometryFactory.CreatePolygon([
+            new Coordinate(105.70, 10.00), new Coordinate(105.80, 10.00), new Coordinate(105.80, 10.10),
+            new Coordinate(105.70, 10.10), new Coordinate(105.70, 10.00)]));
+        var orchards = new FakeMemberOrchardRepository();
+        orchards.Orchards.Add(orchard);
+        var zones = new FakeZoneRepository();
+        var histories = new FakeChangeHistoryRepository();
+        var services = new TestServiceProvider()
+            .Register<IMemberOrchardRepository>(orchards)
+            .Register<IZoneRepository>(zones)
+            .Register<IChangeHistoryRepository>(histories)
+            .Register<ICurrentUser>(new FakeCurrentUser(ownerId))
+            .Register(TimeProvider.System);
+        var handler = TestHandlerFactory.Create<CreateZoneCommandHandler>(services);
+        var command = new CreateZoneCommand(orchard.Id, "North zone", CreateValidZoneDto());
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        Assert.That(result.IsSuccess, Is.True);
+        var zone = zones.Zones.Single();
+        var history = histories.Histories.Single();
+        using var snapshot = JsonDocument.Parse(history.NewValues!);
+        var saved = snapshot.RootElement;
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Value.Id, Is.EqualTo(zone.Id).And.Not.EqualTo(Guid.Empty));
+            Assert.That(zone.MemberOrchardId, Is.EqualTo(orchard.Id));
+            Assert.That(zone.ZoneName, Is.EqualTo(command.ZoneName));
+            Assert.That(zone.ZonePolygon.SRID, Is.EqualTo(4326));
+            Assert.That(zones.LegacyCodes, Is.Empty);
+            Assert.That(history.EntityId, Is.EqualTo(zone.Id));
+            Assert.That(history.EntityType, Is.EqualTo(nameof(Zone)));
+            Assert.That(history.ChangedBy, Is.EqualTo(ownerId));
+            Assert.That(history.ActorType, Is.EqualTo(ActorType.User));
+            Assert.That(history.Action, Is.EqualTo("Create"));
+            Assert.That(history.OldValues, Is.Null);
+            Assert.That(history.ChangedFields?.Split(','), Does.Not.Contain("ZoneCode"));
+            Assert.That(saved.TryGetProperty("ZoneCode", out _), Is.False);
+            Assert.That(saved.GetProperty("ZoneName").GetString(), Is.EqualTo(zone.ZoneName));
+            Assert.That(saved.GetProperty("ZonePolygon").GetProperty("Type").GetString(), Is.EqualTo("Polygon"));
+        });
+    }
+#endif
+
+#if !NAME_KEY_DROP
+    [Test]
+    public async Task Handler_WhenValid_ShouldAllocateInternalUppercaseHexCode()
+    {
+        var ownerId = Guid.NewGuid();
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
         var boundaryCoords = new[]
@@ -331,16 +321,16 @@ public class CreateZoneTests
         var zoneRepo = new FakeZoneRepository();
         var historyRepo = new FakeChangeHistoryRepository();
         var currentUser = new FakeCurrentUser(ownerId);
-        var handler = new CreateZoneCommandHandler(orchardRepo, zoneRepo, historyRepo, currentUser, TimeProvider.System);
+        var handler = new CreateZoneCommandHandler(orchardRepo, zoneRepo, zoneRepo, historyRepo, currentUser, TimeProvider.System);
 
-        var command = new CreateZoneCommand(orchard.Id, null, "Khu A", CreateValidZoneDto());
+        var command = new CreateZoneCommand(orchard.Id, "Khu A", CreateValidZoneDto());
         var result = await handler.Handle(command, CancellationToken.None);
 
         Assert.Multiple(() =>
         {
             Assert.That(result.IsSuccess, Is.True);
-            Assert.That(result.Value.ZoneCode, Has.Length.EqualTo(35));
-            Assert.That(Regex.IsMatch(result.Value.ZoneCode, "^ZN-[0-9A-F]{32}$"), Is.True);
+            Assert.That(zoneRepo.LegacyCodes[result.Value.Id], Has.Length.EqualTo(35));
+            Assert.That(Regex.IsMatch(zoneRepo.LegacyCodes[result.Value.Id], "^ZN-[0-9A-F]{32}$"), Is.True);
             Assert.That(zoneRepo.Zones.Count, Is.EqualTo(1));
             Assert.That(historyRepo.Histories.Count, Is.EqualTo(1));
             Assert.That(historyRepo.Histories[0].Action, Is.EqualTo("Create"));
@@ -352,7 +342,7 @@ public class CreateZoneTests
     public async Task Handler_WhenGeneratedZoneCodeCollidesFourTimesAndFifthSucceeds_ShouldCreateZoneOnFifthAttempt()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
         var boundaryCoords = new[]
@@ -384,7 +374,7 @@ public class CreateZoneTests
                 new Coordinate(105.76 + (i * 0.005), 10.06)
             };
             var existingPolygon = GeometryFactory.CreatePolygon(existingCoords);
-            zoneRepo.Zones.Add(Zone.Create(orchard.Id, code, $"Existing {code}", existingPolygon));
+            zoneRepo.Seed(Zone.Create(orchard.Id, $"Existing {code}", existingPolygon), (code).Trim().ToUpperInvariant());
         }
 
         var fifthGuid = Guid.NewGuid();
@@ -394,18 +384,19 @@ public class CreateZoneTests
         var handler = new CreateZoneCommandHandler(
             orchardRepo,
             zoneRepo,
+            zoneRepo,
             historyRepo,
             currentUser,
             TimeProvider.System,
             () => sequence.Dequeue());
 
-        var command = new CreateZoneCommand(orchard.Id, null, "Khu Năm", CreateValidZoneDto());
+        var command = new CreateZoneCommand(orchard.Id, "Khu Năm", CreateValidZoneDto());
         var result = await handler.Handle(command, CancellationToken.None);
 
         Assert.Multiple(() =>
         {
             Assert.That(result.IsSuccess, Is.True);
-            Assert.That(result.Value.ZoneCode, Is.EqualTo($"ZN-{fifthGuid:N}".ToUpperInvariant()));
+            Assert.That(zoneRepo.LegacyCodes[result.Value.Id], Is.EqualTo($"ZN-{fifthGuid:N}".ToUpperInvariant()));
             Assert.That(sequence, Is.Empty);
             Assert.That(zoneRepo.Zones.Count, Is.EqualTo(5));
             Assert.That(historyRepo.Histories.Count, Is.EqualTo(1));
@@ -416,7 +407,7 @@ public class CreateZoneTests
     public async Task Handler_WhenGeneratedZoneCodeCollidesAllFiveAttempts_ShouldReturnZoneCodeAllocationFailedWithoutPersisting()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
         var boundaryCoords = new[]
@@ -438,7 +429,7 @@ public class CreateZoneTests
         foreach (var collidingGuid in collidingGuids)
         {
             var code = $"ZN-{collidingGuid:N}".ToUpperInvariant();
-            zoneRepo.Zones.Add(Zone.Create(orchard.Id, code, $"Existing {code}", boundary));
+            zoneRepo.Seed(Zone.Create(orchard.Id, $"Existing {code}", boundary), (code).Trim().ToUpperInvariant());
         }
 
         var sequence = new Queue<Guid>(collidingGuids);
@@ -447,12 +438,13 @@ public class CreateZoneTests
         var handler = new CreateZoneCommandHandler(
             orchardRepo,
             zoneRepo,
+            zoneRepo,
             historyRepo,
             currentUser,
             TimeProvider.System,
             () => sequence.Dequeue());
 
-        var command = new CreateZoneCommand(orchard.Id, null, "Khu Trùng 5 Lần", CreateValidZoneDto());
+        var command = new CreateZoneCommand(orchard.Id, "Khu Trùng 5 Lần", CreateValidZoneDto());
         var result = await handler.Handle(command, CancellationToken.None);
 
         Assert.Multiple(() =>
@@ -464,4 +456,5 @@ public class CreateZoneTests
             Assert.That(historyRepo.Histories, Is.Empty);
         });
     }
+#endif
 }

@@ -106,7 +106,7 @@ public class UpdatePlantingRowTests
     public async Task Handler_WhenRowNotFound_ShouldReturnNotFound()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
         var zoneCoords = new[]
@@ -118,13 +118,13 @@ public class UpdatePlantingRowTests
             new Coordinate(105.70, 10.00)
         };
         var zonePolygon = GeometryFactory.CreatePolygon(zoneCoords);
-        var zone = Zone.Create(orchard.Id, "ZN-01", "Khu A", zonePolygon);
+        var zone = Zone.Create(orchard.Id, "Khu A", zonePolygon);
 
         var orchardRepo = new FakeMemberOrchardRepository();
         orchardRepo.Orchards.Add(orchard);
 
         var zoneRepo = new FakeZoneRepository();
-        zoneRepo.Zones.Add(zone);
+        zoneRepo.Seed(zone, "ZN-01");
 
         var rowRepo = new FakePlantingRowRepository();
         var historyRepo = new FakeChangeHistoryRepository();
@@ -147,7 +147,7 @@ public class UpdatePlantingRowTests
     {
         var actualOwnerId = Guid.NewGuid();
         var callerUserId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(actualOwnerId);
 
         var zoneCoords = new[]
@@ -159,22 +159,22 @@ public class UpdatePlantingRowTests
             new Coordinate(105.70, 10.00)
         };
         var zonePolygon = GeometryFactory.CreatePolygon(zoneCoords);
-        var zone = Zone.Create(orchard.Id, "ZN-01", "Khu A", zonePolygon);
+        var zone = Zone.Create(orchard.Id, "Khu A", zonePolygon);
 
         var rowLine = GeometryFactory.CreateLineString([
             new Coordinate(105.72, 10.02),
             new Coordinate(105.74, 10.04)
         ]);
-        var row = PlantingRow.Create(zone.Id, "ROW-01", "Hàng cũ", rowLine);
+        var row = PlantingRow.Create(zone.Id, "Hàng cũ", rowLine);
 
         var orchardRepo = new FakeMemberOrchardRepository();
         orchardRepo.Orchards.Add(orchard);
 
         var zoneRepo = new FakeZoneRepository();
-        zoneRepo.Zones.Add(zone);
+        zoneRepo.Seed(zone, "ZN-01");
 
         var rowRepo = new FakePlantingRowRepository();
-        rowRepo.PlantingRows.Add(row);
+        rowRepo.Seed(row, "ROW-01");
 
         var historyRepo = new FakeChangeHistoryRepository();
         var calculator = new FakeGeodeticDistanceCalculator();
@@ -197,10 +197,10 @@ public class UpdatePlantingRowTests
     public async Task Handler_WhenZoneExistsInDifferentOrchard_ShouldReturnNotFound()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
-        var otherOrchard = MemberOrchard.Create("VO-02", "Vườn 2", "Tiền Giang");
+        var otherOrchard = MemberOrchard.Create("Vườn 2", "Tiền Giang");
         otherOrchard.AssignOwner(ownerId);
 
         var zoneCoords = new[]
@@ -212,23 +212,23 @@ public class UpdatePlantingRowTests
             new Coordinate(105.70, 10.00)
         };
         var zonePolygon = GeometryFactory.CreatePolygon(zoneCoords);
-        var zoneInOtherOrchard = Zone.Create(otherOrchard.Id, "ZN-01", "Khu A", zonePolygon);
+        var zoneInOtherOrchard = Zone.Create(otherOrchard.Id, "Khu A", zonePolygon);
 
         var rowLine = GeometryFactory.CreateLineString([
             new Coordinate(105.72, 10.02),
             new Coordinate(105.74, 10.04)
         ]);
-        var row = PlantingRow.Create(zoneInOtherOrchard.Id, "ROW-01", "Hàng cũ", rowLine);
+        var row = PlantingRow.Create(zoneInOtherOrchard.Id, "Hàng cũ", rowLine);
 
         var orchardRepo = new FakeMemberOrchardRepository();
         orchardRepo.Orchards.Add(orchard);
         orchardRepo.Orchards.Add(otherOrchard);
 
         var zoneRepo = new FakeZoneRepository();
-        zoneRepo.Zones.Add(zoneInOtherOrchard);
+        zoneRepo.Seed(zoneInOtherOrchard, "ZN-01");
 
         var rowRepo = new FakePlantingRowRepository();
-        rowRepo.PlantingRows.Add(row);
+        rowRepo.Seed(row, "ROW-01");
 
         var historyRepo = new FakeChangeHistoryRepository();
         var calculator = new FakeGeodeticDistanceCalculator();
@@ -251,7 +251,7 @@ public class UpdatePlantingRowTests
     public async Task Handler_WhenRowExistsInDifferentZone_ShouldReturnNotFound()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
         var zoneCoords = new[]
@@ -264,24 +264,24 @@ public class UpdatePlantingRowTests
         };
         var zonePolygon1 = GeometryFactory.CreatePolygon(zoneCoords);
         var zonePolygon2 = GeometryFactory.CreatePolygon(zoneCoords);
-        var zone1 = Zone.Create(orchard.Id, "ZN-01", "Khu A", zonePolygon1);
-        var zone2 = Zone.Create(orchard.Id, "ZN-02", "Khu B", zonePolygon2);
+        var zone1 = Zone.Create(orchard.Id, "Khu A", zonePolygon1);
+        var zone2 = Zone.Create(orchard.Id, "Khu B", zonePolygon2);
 
         var rowLine = GeometryFactory.CreateLineString([
             new Coordinate(105.72, 10.02),
             new Coordinate(105.74, 10.04)
         ]);
-        var rowInOtherZone = PlantingRow.Create(zone2.Id, "ROW-01", "Hàng cũ", rowLine);
+        var rowInOtherZone = PlantingRow.Create(zone2.Id, "Hàng cũ", rowLine);
 
         var orchardRepo = new FakeMemberOrchardRepository();
         orchardRepo.Orchards.Add(orchard);
 
         var zoneRepo = new FakeZoneRepository();
-        zoneRepo.Zones.Add(zone1);
-        zoneRepo.Zones.Add(zone2);
+        zoneRepo.Seed(zone1, "ZN-01");
+        zoneRepo.Seed(zone2, "ZN-02");
 
         var rowRepo = new FakePlantingRowRepository();
-        rowRepo.PlantingRows.Add(rowInOtherZone);
+        rowRepo.Seed(rowInOtherZone, "ROW-01");
 
         var historyRepo = new FakeChangeHistoryRepository();
         var calculator = new FakeGeodeticDistanceCalculator();
@@ -304,7 +304,7 @@ public class UpdatePlantingRowTests
     public async Task Handler_WhenRowLineOutsideZonePolygon_ShouldReturnNotWithinZonePolygon()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
         var zoneCoords = new[]
@@ -316,22 +316,22 @@ public class UpdatePlantingRowTests
             new Coordinate(105.70, 10.00)
         };
         var zonePolygon = GeometryFactory.CreatePolygon(zoneCoords);
-        var zone = Zone.Create(orchard.Id, "ZN-01", "Khu A", zonePolygon);
+        var zone = Zone.Create(orchard.Id, "Khu A", zonePolygon);
 
         var initialRowLine = GeometryFactory.CreateLineString([
             new Coordinate(105.71, 10.01),
             new Coordinate(105.73, 10.03)
         ]);
-        var row = PlantingRow.Create(zone.Id, "ROW-01", "Hàng cũ", initialRowLine);
+        var row = PlantingRow.Create(zone.Id, "Hàng cũ", initialRowLine);
 
         var orchardRepo = new FakeMemberOrchardRepository();
         orchardRepo.Orchards.Add(orchard);
 
         var zoneRepo = new FakeZoneRepository();
-        zoneRepo.Zones.Add(zone);
+        zoneRepo.Seed(zone, "ZN-01");
 
         var rowRepo = new FakePlantingRowRepository();
-        rowRepo.PlantingRows.Add(row);
+        rowRepo.Seed(row, "ROW-01");
 
         var historyRepo = new FakeChangeHistoryRepository();
         var calculator = new FakeGeodeticDistanceCalculator();
@@ -366,7 +366,7 @@ public class UpdatePlantingRowTests
     public async Task Handler_WhenDistanceCalculationFails_ShouldReturnDistanceCalculationFailed()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
         var zoneCoords = new[]
@@ -378,22 +378,22 @@ public class UpdatePlantingRowTests
             new Coordinate(105.70, 10.00)
         };
         var zonePolygon = GeometryFactory.CreatePolygon(zoneCoords);
-        var zone = Zone.Create(orchard.Id, "ZN-01", "Khu A", zonePolygon);
+        var zone = Zone.Create(orchard.Id, "Khu A", zonePolygon);
 
         var rowLine = GeometryFactory.CreateLineString([
             new Coordinate(105.71, 10.01),
             new Coordinate(105.73, 10.03)
         ]);
-        var row = PlantingRow.Create(zone.Id, "ROW-01", "Hàng cũ", rowLine);
+        var row = PlantingRow.Create(zone.Id, "Hàng cũ", rowLine);
 
         var orchardRepo = new FakeMemberOrchardRepository();
         orchardRepo.Orchards.Add(orchard);
 
         var zoneRepo = new FakeZoneRepository();
-        zoneRepo.Zones.Add(zone);
+        zoneRepo.Seed(zone, "ZN-01");
 
         var rowRepo = new FakePlantingRowRepository();
-        rowRepo.PlantingRows.Add(row);
+        rowRepo.Seed(row, "ROW-01");
 
         var historyRepo = new FakeChangeHistoryRepository();
         var calculator = new FakeGeodeticDistanceCalculator
@@ -425,7 +425,7 @@ public class UpdatePlantingRowTests
     public async Task Handler_WhenValid_ShouldUpdateRowAndReturnResponseDtoWithFarPositions()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
         var zoneCoords = new[]
@@ -437,13 +437,13 @@ public class UpdatePlantingRowTests
             new Coordinate(105.70, 10.00)
         };
         var zonePolygon = GeometryFactory.CreatePolygon(zoneCoords);
-        var zone = Zone.Create(orchard.Id, "ZN-01", "Khu A", zonePolygon);
+        var zone = Zone.Create(orchard.Id, "Khu A", zonePolygon);
 
         var rowLine = GeometryFactory.CreateLineString([
             new Coordinate(105.72, 10.02),
             new Coordinate(105.74, 10.04)
         ]);
-        var row = PlantingRow.Create(zone.Id, "ROW-01", "Hàng cũ", rowLine);
+        var row = PlantingRow.Create(zone.Id, "Hàng cũ", rowLine);
 
         var posPoint = GeometryFactory.CreatePoint(new Coordinate(105.73, 10.03));
         var position = PlantPosition.Create(row.Id, 1, posPoint);
@@ -453,10 +453,10 @@ public class UpdatePlantingRowTests
         orchardRepo.Orchards.Add(orchard);
 
         var zoneRepo = new FakeZoneRepository();
-        zoneRepo.Zones.Add(zone);
+        zoneRepo.Seed(zone, "ZN-01");
 
         var rowRepo = new FakePlantingRowRepository();
-        rowRepo.PlantingRows.Add(row);
+        rowRepo.Seed(row, "ROW-01");
 
         var historyRepo = new FakeChangeHistoryRepository();
         var calculator = new FakeGeodeticDistanceCalculator
@@ -505,7 +505,7 @@ public class UpdatePlantingRowTests
     public async Task Handler_WhenDistancesAtStrictThresholdBoundaries_ShouldCorrectlyClassifyFarPositions()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
         var zoneCoords = new[]
@@ -517,13 +517,13 @@ public class UpdatePlantingRowTests
             new Coordinate(105.70, 10.00)
         };
         var zonePolygon = GeometryFactory.CreatePolygon(zoneCoords);
-        var zone = Zone.Create(orchard.Id, "ZN-01", "Khu A", zonePolygon);
+        var zone = Zone.Create(orchard.Id, "Khu A", zonePolygon);
 
         var rowLine = GeometryFactory.CreateLineString([
             new Coordinate(105.72, 10.02),
             new Coordinate(105.74, 10.04)
         ]);
-        var row = PlantingRow.Create(zone.Id, "ROW-01", "Hàng cũ", rowLine);
+        var row = PlantingRow.Create(zone.Id, "Hàng cũ", rowLine);
 
         // 4 plant positions: 1.95m, 2.0m, 2.0001m, 2.05m
         var p1 = PlantPosition.Create(row.Id, 1, GeometryFactory.CreatePoint(new Coordinate(105.721, 10.021)));
@@ -539,10 +539,10 @@ public class UpdatePlantingRowTests
         orchardRepo.Orchards.Add(orchard);
 
         var zoneRepo = new FakeZoneRepository();
-        zoneRepo.Zones.Add(zone);
+        zoneRepo.Seed(zone, "ZN-01");
 
         var rowRepo = new FakePlantingRowRepository();
-        rowRepo.PlantingRows.Add(row);
+        rowRepo.Seed(row, "ROW-01");
 
         var historyRepo = new FakeChangeHistoryRepository();
         // Strict comparator: isFar = d > 2.0
@@ -595,7 +595,6 @@ public class UpdatePlantingRowTests
         var dto = new PlantingRowDto(
             Guid.NewGuid(),
             Guid.NewGuid(),
-            "ROW-01",
             "Hàng 1",
             CreateValidLineStringDto(),
             () => rowVersionBase64);
@@ -611,7 +610,7 @@ public class UpdatePlantingRowTests
         using var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
         Assert.That(root.GetProperty("RowVersion").GetString(), Is.EqualTo(rowVersionBase64));
-        Assert.That(root.GetProperty("RowCode").GetString(), Is.EqualTo("ROW-01"));
+        Assert.That(root.TryGetProperty("RowCode", out _), Is.False);
         Assert.That(root.GetProperty("RowName").GetString(), Is.EqualTo("Hàng 1"));
     }
 
@@ -622,7 +621,6 @@ public class UpdatePlantingRowTests
         var dto = new UpdatePlantingRowResponseDto(
             Guid.NewGuid(),
             Guid.NewGuid(),
-            "ROW-01",
             "Hàng 1",
             CreateValidLineStringDto(),
             () => rowVersionBase64,
@@ -639,6 +637,7 @@ public class UpdatePlantingRowTests
         using var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
         Assert.That(root.GetProperty("RowVersion").GetString(), Is.EqualTo(rowVersionBase64));
+        Assert.That(root.TryGetProperty("RowCode", out _), Is.False);
         Assert.That(root.GetProperty("HasFarPositions").GetBoolean(), Is.False);
     }
 
@@ -659,7 +658,6 @@ public class UpdatePlantingRowTests
         {
             Id = id,
             ZoneId = zoneId,
-            RowCode = "ROW-INIT-1",
             RowName = "Hàng Init 1",
             RowLineGeometry = geom,
             RowVersion = "AAAA",
@@ -671,7 +669,6 @@ public class UpdatePlantingRowTests
         {
             Assert.That(dto1.Id, Is.EqualTo(id));
             Assert.That(dto1.ZoneId, Is.EqualTo(zoneId));
-            Assert.That(dto1.RowCode, Is.EqualTo("ROW-INIT-1"));
             Assert.That(dto1.RowName, Is.EqualTo("Hàng Init 1"));
             Assert.That(dto1.RowLineGeometry, Is.EqualTo(geom));
             Assert.That(dto1.RowVersion, Is.EqualTo("AAAA"));
@@ -684,7 +681,6 @@ public class UpdatePlantingRowTests
         var dto2 = new UpdatePlantingRowResponseDto(
             id,
             zoneId,
-            "ROW-POS-2",
             "Hàng Pos 2",
             geom,
             "BBBB",
@@ -695,7 +691,6 @@ public class UpdatePlantingRowTests
         {
             Assert.That(dto2.Id, Is.EqualTo(id));
             Assert.That(dto2.ZoneId, Is.EqualTo(zoneId));
-            Assert.That(dto2.RowCode, Is.EqualTo("ROW-POS-2"));
             Assert.That(dto2.RowName, Is.EqualTo("Hàng Pos 2"));
             Assert.That(dto2.RowLineGeometry, Is.EqualTo(geom));
             Assert.That(dto2.RowVersion, Is.EqualTo("BBBB"));
@@ -707,7 +702,6 @@ public class UpdatePlantingRowTests
         var dto3 = new UpdatePlantingRowResponseDto(
             id,
             zoneId,
-            "ROW-PROV-3",
             "Hàng Prov 3",
             geom,
             () => "CCCC",
@@ -718,7 +712,6 @@ public class UpdatePlantingRowTests
         {
             Assert.That(dto3.Id, Is.EqualTo(id));
             Assert.That(dto3.ZoneId, Is.EqualTo(zoneId));
-            Assert.That(dto3.RowCode, Is.EqualTo("ROW-PROV-3"));
             Assert.That(dto3.RowName, Is.EqualTo("Hàng Prov 3"));
             Assert.That(dto3.RowLineGeometry, Is.EqualTo(geom));
             Assert.That(dto3.RowVersion, Is.EqualTo("CCCC"));
@@ -739,7 +732,6 @@ public class UpdatePlantingRowTests
         {
             Id = id,
             ZoneId = zoneId,
-            RowCode = "ROW-INIT-1",
             RowName = "Hàng Init 1",
             RowLineGeometry = geom,
             RowVersion = "AAAA"
@@ -749,7 +741,6 @@ public class UpdatePlantingRowTests
         {
             Assert.That(dto1.Id, Is.EqualTo(id));
             Assert.That(dto1.ZoneId, Is.EqualTo(zoneId));
-            Assert.That(dto1.RowCode, Is.EqualTo("ROW-INIT-1"));
             Assert.That(dto1.RowName, Is.EqualTo("Hàng Init 1"));
             Assert.That(dto1.RowLineGeometry, Is.EqualTo(geom));
             Assert.That(dto1.RowVersion, Is.EqualTo("AAAA"));
@@ -759,7 +750,6 @@ public class UpdatePlantingRowTests
         var dto2 = new PlantingRowDto(
             id,
             zoneId,
-            "ROW-POS-2",
             "Hàng Pos 2",
             geom,
             "BBBB");
@@ -768,7 +758,6 @@ public class UpdatePlantingRowTests
         {
             Assert.That(dto2.Id, Is.EqualTo(id));
             Assert.That(dto2.ZoneId, Is.EqualTo(zoneId));
-            Assert.That(dto2.RowCode, Is.EqualTo("ROW-POS-2"));
             Assert.That(dto2.RowName, Is.EqualTo("Hàng Pos 2"));
             Assert.That(dto2.RowLineGeometry, Is.EqualTo(geom));
             Assert.That(dto2.RowVersion, Is.EqualTo("BBBB"));
@@ -778,7 +767,6 @@ public class UpdatePlantingRowTests
         var dto3 = new PlantingRowDto(
             id,
             zoneId,
-            "ROW-PROV-3",
             "Hàng Prov 3",
             geom,
             () => "CCCC");
@@ -787,7 +775,6 @@ public class UpdatePlantingRowTests
         {
             Assert.That(dto3.Id, Is.EqualTo(id));
             Assert.That(dto3.ZoneId, Is.EqualTo(zoneId));
-            Assert.That(dto3.RowCode, Is.EqualTo("ROW-PROV-3"));
             Assert.That(dto3.RowName, Is.EqualTo("Hàng Prov 3"));
             Assert.That(dto3.RowLineGeometry, Is.EqualTo(geom));
             Assert.That(dto3.RowVersion, Is.EqualTo("CCCC"));
@@ -798,7 +785,7 @@ public class UpdatePlantingRowTests
     public async Task Handler_WhenRowVersionInvalidFormat_ShouldReturnRowVersionInvalidFormat()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
         var zoneCoords = new[]
@@ -810,22 +797,22 @@ public class UpdatePlantingRowTests
             new Coordinate(105.70, 10.00)
         };
         var zonePolygon = GeometryFactory.CreatePolygon(zoneCoords);
-        var zone = Zone.Create(orchard.Id, "ZN-01", "Khu A", zonePolygon);
+        var zone = Zone.Create(orchard.Id, "Khu A", zonePolygon);
 
         var rowLine = GeometryFactory.CreateLineString([
             new Coordinate(105.72, 10.02),
             new Coordinate(105.74, 10.04)
         ]);
-        var row = PlantingRow.Create(zone.Id, "ROW-01", "Hàng cũ", rowLine);
+        var row = PlantingRow.Create(zone.Id, "Hàng cũ", rowLine);
 
         var orchardRepo = new FakeMemberOrchardRepository();
         orchardRepo.Orchards.Add(orchard);
 
         var zoneRepo = new FakeZoneRepository();
-        zoneRepo.Zones.Add(zone);
+        zoneRepo.Seed(zone, "ZN-01");
 
         var rowRepo = new FakePlantingRowRepository();
-        rowRepo.PlantingRows.Add(row);
+        rowRepo.Seed(row, "ROW-01");
 
         var historyRepo = new FakeChangeHistoryRepository();
         var calculator = new FakeGeodeticDistanceCalculator();
@@ -848,7 +835,7 @@ public class UpdatePlantingRowTests
     public async Task Handler_WhenInvalidGeometry_ShouldReturnInvalidGeometry()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
         var zoneCoords = new[]
@@ -860,22 +847,22 @@ public class UpdatePlantingRowTests
             new Coordinate(105.70, 10.00)
         };
         var zonePolygon = GeometryFactory.CreatePolygon(zoneCoords);
-        var zone = Zone.Create(orchard.Id, "ZN-01", "Khu A", zonePolygon);
+        var zone = Zone.Create(orchard.Id, "Khu A", zonePolygon);
 
         var rowLine = GeometryFactory.CreateLineString([
             new Coordinate(105.72, 10.02),
             new Coordinate(105.74, 10.04)
         ]);
-        var row = PlantingRow.Create(zone.Id, "ROW-01", "Hàng cũ", rowLine);
+        var row = PlantingRow.Create(zone.Id, "Hàng cũ", rowLine);
 
         var orchardRepo = new FakeMemberOrchardRepository();
         orchardRepo.Orchards.Add(orchard);
 
         var zoneRepo = new FakeZoneRepository();
-        zoneRepo.Zones.Add(zone);
+        zoneRepo.Seed(zone, "ZN-01");
 
         var rowRepo = new FakePlantingRowRepository();
-        rowRepo.PlantingRows.Add(row);
+        rowRepo.Seed(row, "ROW-01");
 
         var historyRepo = new FakeChangeHistoryRepository();
         var calculator = new FakeGeodeticDistanceCalculator();

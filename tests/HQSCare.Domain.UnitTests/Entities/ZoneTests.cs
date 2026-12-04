@@ -25,13 +25,12 @@ public class ZoneTests
         };
         var polygon = GeometryFactory.CreatePolygon(coords);
 
-        var zone = Zone.Create(orchardId, "  zn-01  ", "  Khu A  ", polygon);
+        var zone = Zone.Create(orchardId, "  Khu A  ", polygon);
 
         Assert.Multiple(() =>
         {
             Assert.That(zone.Id, Is.Not.EqualTo(Guid.Empty));
             Assert.That(zone.MemberOrchardId, Is.EqualTo(orchardId));
-            Assert.That(zone.ZoneCode, Is.EqualTo("ZN-01"));
             Assert.That(zone.ZoneName, Is.EqualTo("Khu A"));
             Assert.That(zone.ZonePolygon, Is.EqualTo(polygon));
             Assert.That(zone.PlantingRows, Is.Empty);
@@ -53,7 +52,7 @@ public class ZoneTests
         var polygon3857 = Srid3857Factory.CreatePolygon(coords);
 
         Assert.Throws<ArgumentException>(() =>
-            Zone.Create(orchardId, "ZN-02", "Khu B", polygon3857));
+            Zone.Create(orchardId, "Khu B", polygon3857));
     }
 
     [Test]
@@ -160,7 +159,7 @@ public class ZoneTests
             new Coordinate(105.72, 10.02)
         };
         var polygon = GeometryFactory.CreatePolygon(coords);
-        var zone = Zone.Create(Guid.NewGuid(), "ZN-03", "Khu C", polygon);
+        var zone = Zone.Create(Guid.NewGuid(), "Khu C", polygon);
 
         var result = zone.CanDelete();
 

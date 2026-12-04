@@ -28,7 +28,7 @@ public class InspectionResultEntityTests
     {
         var orchardId = Guid.NewGuid();
         var zoneId = Guid.NewGuid();
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106, 10, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106, 10, 106.1, 10.1));
 
         var result = InspectionResult.Create(
             orchardId,
@@ -110,7 +110,7 @@ public class InspectionResultEntityTests
     {
         var orchardA = Guid.NewGuid();
         var orchardB = Guid.NewGuid();
-        var zoneB = Zone.Create(orchardB, "ZB", "Khu B", CreatePolygon(106, 10, 106.1, 10.1));
+        var zoneB = Zone.Create(orchardB, "Khu B", CreatePolygon(106, 10, 106.1, 10.1));
 
         var result = InspectionResult.Create(
             orchardA,

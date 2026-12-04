@@ -1,5 +1,8 @@
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Interfaces;
+#if !NAME_KEY_DROP
+using HQSCare.Application.Common.Models;
+#endif
 using HQSCare.Domain.Entities;
 using HQSCare.Infrastructure.Persistence;
 using HQSCare.Infrastructure.Persistence.Migrations;
@@ -185,9 +188,9 @@ public class Fe02SchemaIntegrationTests
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var suffix = Guid.NewGuid().ToString("N");
-        var fruit = FruitType.Create($"F-{suffix}", $"Test fruit {suffix}");
+        var fruit = FruitType.Create($"Test fruit {suffix}");
         var unit = Unit.Create($"U-{suffix}", $"Test unit {suffix}");
-        var orchard = MemberOrchard.Create($"O-{suffix}", "Schema Test Orchard", "Test Address");
+        var orchard = MemberOrchard.Create($"Schema Test Orchard {suffix}", "Test Address");
         var contractResult = OutputContract.Create($"C-{suffix}", "Test Buyer", _today, _today.AddMonths(1));
         Assert.That(contractResult.IsSuccess, Is.True);
         var contract = contractResult.Value;
@@ -200,6 +203,10 @@ public class Fe02SchemaIntegrationTests
         Assert.That(supplyItem.IsSuccess, Is.True);
         var commitment = NewCommitment(orchard.Id, supplyItem.Value.Id, 20m);
         await db.AddRangeAsync(fruit, unit, orchard, contract, request, commitment);
+#if !NAME_KEY_DROP
+        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = $"O-{suffix}".ToUpperInvariant();
+        db.Entry(fruit).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"F-{suffix}");
+#endif
         await db.SaveChangesAsync();
         return commitment.Id;
     }

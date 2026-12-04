@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Reflection;
 using System.Security.Cryptography;
 using HQSCare.Api;
 using HQSCare.Api.ForwardedHeaders;
@@ -16,8 +17,8 @@ Log.Logger = new LoggerConfiguration()
 
 try
 {
-    var isDocumentGenerationRun = AppDomain.CurrentDomain.FriendlyName.Contains("getdocument", StringComparison.OrdinalIgnoreCase)
-        || Environment.GetCommandLineArgs().Any(arg => arg.Contains("getdocument", StringComparison.OrdinalIgnoreCase));
+    // Use the generator's entry assembly, not application arguments or runtime configuration.
+    var isDocumentGenerationRun = Assembly.GetEntryAssembly()?.GetName().Name is "GetDocument.Insider" or "dotnet-getdocument";
 
     var builder = WebApplication.CreateBuilder(args);
 
@@ -58,7 +59,11 @@ try
         .Enrich.FromLogContext());
 
     builder.Services.AddApplication();
-    builder.Services.AddInfrastructure(builder.Configuration, builder.Environment);
+#if NAME_KEY_ENFORCE
+    builder.Services.AddNameKeyEnforceInfrastructure(builder.Configuration, builder.Environment, isDocumentGenerationRun);
+#else
+    builder.Services.AddInfrastructure(builder.Configuration, builder.Environment, isDocumentGenerationRun);
+#endif
     builder.Services.AddPresentation(builder.Configuration);
 
     var app = builder.Build();
@@ -124,11 +129,20 @@ try
 
         DatabaseConfigurationValidator.ValidateDefaultConnection(app.Configuration);
 
+#if NAME_KEY_DROP
+        await NameKeyDropStartup.VerifyAsync(app.Services, app.Lifetime.ApplicationStopping);
+#elif NAME_KEY_ENFORCE
+        await NameKeyEnforceStartup.VerifyAsync(app.Services, app.Lifetime.ApplicationStopping);
+#else
+        await NameKeyBridgeStartup.VerifyAsync(app.Services, app.Lifetime.ApplicationStopping);
+#endif
         _ = app.Services.GetRequiredService<StackExchange.Redis.IConnectionMultiplexer>();
 
         using var scope = app.Services.CreateScope();
+#if !NAME_KEY_ENFORCE && !NAME_KEY_DROP
         var initialiser = scope.ServiceProvider.GetRequiredService<ApplicationDbContextInitialiser>();
         await initialiser.InitialiseAsync();
+#endif
 
         var retention = scope.ServiceProvider.GetRequiredService<AuditIpRetentionCoordinator>();
         await retention.EnsureStartupAsync(app.Lifetime.ApplicationStopping);

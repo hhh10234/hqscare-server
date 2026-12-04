@@ -92,8 +92,7 @@ internal static class OperationalCostSummaryTestData
         var row = plant.PlantPosition!.PlantingRow!;
         var zone = row.Zone!;
 
-        var suffix = Guid.NewGuid().ToString("N")[..8];
-        var unit = Unit.Create($"U_{suffix}"[..8], "Kilogram", "KG");
+        var unit = Unit.Create($"U_{Guid.NewGuid():N}", "Kilogram", "KG");
         db.Units.Add(unit);
         await db.SaveChangesAsync();
 

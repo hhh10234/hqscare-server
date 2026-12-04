@@ -83,16 +83,16 @@ public class ConfigurePlantPositionsCommandTests
     public async Task Handler_WhenSnapshotTokenMismatch_ShouldReturnLayoutStale()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
         typeof(MemberOrchard).GetProperty(nameof(MemberOrchard.RowVersion))!
             .SetValue(orchard, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
 
-        var zone = Zone.Create(orchard.Id, "ZONE-01", "Khu 1", CreateStandardZonePolygon());
+        var zone = Zone.Create(orchard.Id, "Khu 1", CreateStandardZonePolygon());
         typeof(Zone).GetProperty(nameof(Zone.RowVersion))!
             .SetValue(zone, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
 
-        var row = PlantingRow.Create(zone.Id, "ROW-01", "Hàng 1", CreateStandardRowLine());
+        var row = PlantingRow.Create(zone.Id, "Hàng 1", CreateStandardRowLine());
         typeof(PlantingRow).GetProperty(nameof(PlantingRow.RowVersion))!
             .SetValue(row, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
 
@@ -122,16 +122,16 @@ public class ConfigurePlantPositionsCommandTests
     public async Task Handler_WhenGenerateInitial_ShouldCreatePositionsAndRecordAudit()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
         typeof(MemberOrchard).GetProperty(nameof(MemberOrchard.RowVersion))!
             .SetValue(orchard, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
 
-        var zone = Zone.Create(orchard.Id, "ZONE-01", "Khu 1", CreateStandardZonePolygon());
+        var zone = Zone.Create(orchard.Id, "Khu 1", CreateStandardZonePolygon());
         typeof(Zone).GetProperty(nameof(Zone.RowVersion))!
             .SetValue(zone, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
 
-        var row = PlantingRow.Create(zone.Id, "ROW-01", "Hàng 1", CreateStandardRowLine());
+        var row = PlantingRow.Create(zone.Id, "Hàng 1", CreateStandardRowLine());
         typeof(PlantingRow).GetProperty(nameof(PlantingRow.RowVersion))!
             .SetValue(row, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
 
@@ -167,16 +167,16 @@ public class ConfigurePlantPositionsCommandTests
     public async Task Handler_WhenGenerateExactMatch_ShouldReturnNoOpWithoutAudit()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
         typeof(MemberOrchard).GetProperty(nameof(MemberOrchard.RowVersion))!
             .SetValue(orchard, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
 
-        var zone = Zone.Create(orchard.Id, "ZONE-01", "Khu 1", CreateStandardZonePolygon());
+        var zone = Zone.Create(orchard.Id, "Khu 1", CreateStandardZonePolygon());
         typeof(Zone).GetProperty(nameof(Zone.RowVersion))!
             .SetValue(zone, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
 
-        var row = PlantingRow.Create(zone.Id, "ROW-01", "Hàng 1", CreateStandardRowLine());
+        var row = PlantingRow.Create(zone.Id, "Hàng 1", CreateStandardRowLine());
         typeof(PlantingRow).GetProperty(nameof(PlantingRow.RowVersion))!
             .SetValue(row, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
 
@@ -216,16 +216,16 @@ public class ConfigurePlantPositionsCommandTests
     public async Task Handler_WhenAppendMode_ShouldAppendNewPositionsWithSequentialCodes()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
         typeof(MemberOrchard).GetProperty(nameof(MemberOrchard.RowVersion))!
             .SetValue(orchard, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
 
-        var zone = Zone.Create(orchard.Id, "ZONE-01", "Khu 1", CreateStandardZonePolygon());
+        var zone = Zone.Create(orchard.Id, "Khu 1", CreateStandardZonePolygon());
         typeof(Zone).GetProperty(nameof(Zone.RowVersion))!
             .SetValue(zone, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
 
-        var row = PlantingRow.Create(zone.Id, "ROW-01", "Hàng 1", CreateStandardRowLine());
+        var row = PlantingRow.Create(zone.Id, "Hàng 1", CreateStandardRowLine());
         typeof(PlantingRow).GetProperty(nameof(PlantingRow.RowVersion))!
             .SetValue(row, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
 
@@ -264,16 +264,16 @@ public class ConfigurePlantPositionsCommandTests
     public async Task Handler_WhenGenerateCountLessThanExisting_ReturnsReductionNotSupported()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
         typeof(MemberOrchard).GetProperty(nameof(MemberOrchard.RowVersion))!
             .SetValue(orchard, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
 
-        var zone = Zone.Create(orchard.Id, "ZONE-01", "Khu 1", CreateStandardZonePolygon());
+        var zone = Zone.Create(orchard.Id, "Khu 1", CreateStandardZonePolygon());
         typeof(Zone).GetProperty(nameof(Zone.RowVersion))!
             .SetValue(zone, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
 
-        var row = PlantingRow.Create(zone.Id, "ROW-01", "Hàng 1", CreateStandardRowLine());
+        var row = PlantingRow.Create(zone.Id, "Hàng 1", CreateStandardRowLine());
         typeof(PlantingRow).GetProperty(nameof(PlantingRow.RowVersion))!
             .SetValue(row, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
 
@@ -308,16 +308,16 @@ public class ConfigurePlantPositionsCommandTests
     public async Task Handler_WhenRowHasPlantsAndGenerateMode_ReturnsCannotRegenerateWithPlants()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
         typeof(MemberOrchard).GetProperty(nameof(MemberOrchard.RowVersion))!
             .SetValue(orchard, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
 
-        var zone = Zone.Create(orchard.Id, "ZONE-01", "Khu 1", CreateStandardZonePolygon());
+        var zone = Zone.Create(orchard.Id, "Khu 1", CreateStandardZonePolygon());
         typeof(Zone).GetProperty(nameof(Zone.RowVersion))!
             .SetValue(zone, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
 
-        var row = PlantingRow.Create(zone.Id, "ROW-01", "Hàng 1", CreateStandardRowLine());
+        var row = PlantingRow.Create(zone.Id, "Hàng 1", CreateStandardRowLine());
         typeof(PlantingRow).GetProperty(nameof(PlantingRow.RowVersion))!
             .SetValue(row, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
 
@@ -352,13 +352,13 @@ public class ConfigurePlantPositionsCommandTests
     public void Handler_WhenCancellationRequested_ThrowsOperationCanceledException()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
         typeof(MemberOrchard).GetProperty(nameof(MemberOrchard.RowVersion))!
             .SetValue(orchard, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
 
-        var zone = Zone.Create(orchard.Id, "ZONE-01", "Khu 1", CreateStandardZonePolygon());
-        var row = PlantingRow.Create(zone.Id, "ROW-01", "Hàng 1", CreateStandardRowLine());
+        var zone = Zone.Create(orchard.Id, "Khu 1", CreateStandardZonePolygon());
+        var row = PlantingRow.Create(zone.Id, "Hàng 1", CreateStandardRowLine());
 
         var orchardRepo = new FakeMemberOrchardRepository();
         orchardRepo.Orchards.Add(orchard);
@@ -395,16 +395,16 @@ public class ConfigurePlantPositionsCommandTests
     public void Handler_WhenCancellationTriggeredDuringWorkLoop_ThrowsOperationCanceledExceptionAndDoesNotPersist()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
         typeof(MemberOrchard).GetProperty(nameof(MemberOrchard.RowVersion))!
             .SetValue(orchard, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
 
-        var zone = Zone.Create(orchard.Id, "ZONE-01", "Khu 1", CreateStandardZonePolygon());
+        var zone = Zone.Create(orchard.Id, "Khu 1", CreateStandardZonePolygon());
         typeof(Zone).GetProperty(nameof(Zone.RowVersion))!
             .SetValue(zone, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
 
-        var row = PlantingRow.Create(zone.Id, "ROW-01", "Hàng 1", CreateStandardRowLine());
+        var row = PlantingRow.Create(zone.Id, "Hàng 1", CreateStandardRowLine());
         typeof(PlantingRow).GetProperty(nameof(PlantingRow.RowVersion))!
             .SetValue(row, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
 
@@ -445,16 +445,16 @@ public class ConfigurePlantPositionsCommandTests
     public async Task Handler_WhenGenerateIncreaseCount_ShouldUpdateExistingAndCreateNew()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
         typeof(MemberOrchard).GetProperty(nameof(MemberOrchard.RowVersion))!
             .SetValue(orchard, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
 
-        var zone = Zone.Create(orchard.Id, "ZONE-01", "Khu 1", CreateStandardZonePolygon());
+        var zone = Zone.Create(orchard.Id, "Khu 1", CreateStandardZonePolygon());
         typeof(Zone).GetProperty(nameof(Zone.RowVersion))!
             .SetValue(zone, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
 
-        var row = PlantingRow.Create(zone.Id, "ROW-01", "Hàng 1", CreateStandardRowLine());
+        var row = PlantingRow.Create(zone.Id, "Hàng 1", CreateStandardRowLine());
         typeof(PlantingRow).GetProperty(nameof(PlantingRow.RowVersion))!
             .SetValue(row, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
 
@@ -500,7 +500,7 @@ public class ConfigurePlantPositionsCommandTests
     public async Task Handler_WhenOrchardInactive_ShouldReturnOrchardInactive()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
         typeof(MemberOrchard).GetProperty(nameof(MemberOrchard.Status))!
             .SetValue(orchard, OrchardStatus.Inactive);
@@ -527,10 +527,10 @@ public class ConfigurePlantPositionsCommandTests
     public async Task Handler_WhenZoneVerticesExceedBudget_ShouldReturnResourceBudgetExceeded()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
-        var zone = Zone.Create(orchard.Id, "ZONE-01", "Khu 1", CreateStandardZonePolygon());
+        var zone = Zone.Create(orchard.Id, "Khu 1", CreateStandardZonePolygon());
 
         var orchardRepo = new FakeMemberOrchardRepository();
         orchardRepo.Orchards.Add(orchard);
@@ -555,11 +555,11 @@ public class ConfigurePlantPositionsCommandTests
     public async Task Handler_WhenRowVerticesExceedBudget_ShouldReturnResourceBudgetExceeded()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
-        var zone = Zone.Create(orchard.Id, "ZONE-01", "Khu 1", CreateStandardZonePolygon());
-        var row = PlantingRow.Create(zone.Id, "ROW-01", "Hàng 1", CreateStandardRowLine());
+        var zone = Zone.Create(orchard.Id, "Khu 1", CreateStandardZonePolygon());
+        var row = PlantingRow.Create(zone.Id, "Hàng 1", CreateStandardRowLine());
 
         var orchardRepo = new FakeMemberOrchardRepository();
         orchardRepo.Orchards.Add(orchard);
@@ -585,14 +585,14 @@ public class ConfigurePlantPositionsCommandTests
     public async Task Handler_WhenZoneRowVersionMismatch_ShouldReturnLayoutStale()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
-        var zone = Zone.Create(orchard.Id, "ZONE-01", "Khu 1", CreateStandardZonePolygon());
+        var zone = Zone.Create(orchard.Id, "Khu 1", CreateStandardZonePolygon());
         typeof(Zone).GetProperty(nameof(Zone.RowVersion))!
             .SetValue(zone, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
 
-        var row = PlantingRow.Create(zone.Id, "ROW-01", "Hàng 1", CreateStandardRowLine());
+        var row = PlantingRow.Create(zone.Id, "Hàng 1", CreateStandardRowLine());
         typeof(PlantingRow).GetProperty(nameof(PlantingRow.RowVersion))!
             .SetValue(row, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
 
@@ -625,14 +625,14 @@ public class ConfigurePlantPositionsCommandTests
     public async Task Handler_WhenRowRowVersionMismatch_ShouldReturnLayoutStale()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
-        var zone = Zone.Create(orchard.Id, "ZONE-01", "Khu 1", CreateStandardZonePolygon());
+        var zone = Zone.Create(orchard.Id, "Khu 1", CreateStandardZonePolygon());
         typeof(Zone).GetProperty(nameof(Zone.RowVersion))!
             .SetValue(zone, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
 
-        var row = PlantingRow.Create(zone.Id, "ROW-01", "Hàng 1", CreateStandardRowLine());
+        var row = PlantingRow.Create(zone.Id, "Hàng 1", CreateStandardRowLine());
         typeof(PlantingRow).GetProperty(nameof(PlantingRow.RowVersion))!
             .SetValue(row, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
 

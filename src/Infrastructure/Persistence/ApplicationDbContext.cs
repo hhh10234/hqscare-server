@@ -1,19 +1,42 @@
+using HQSCare.Application.Common.Interfaces;
+#if !NAME_KEY_DROP
+using HQSCare.Domain.Common;
+#endif
 using HQSCare.Domain.Entities;
 using HQSCare.Infrastructure.Persistence.Models;
+using HQSCare.Infrastructure.Persistence.Services;
 using Microsoft.EntityFrameworkCore;
 
 namespace HQSCare.Infrastructure.Persistence;
 
-public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
-    : DbContext(options)
+public class ApplicationDbContext : DbContext
 {
+    private readonly NormalizedNameKeyWriter _nameKeyWriter = new();
+
+    public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : base(options)
+    {
+        ChangeTracker.Tracked += _nameKeyWriter.OnTracked;
+    }
+
     public DbSet<User> Users => Set<User>();
 
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
     public DbSet<FruitType> FruitTypes => Set<FruitType>();
 
+#if !NAME_KEY_DROP
+    internal HashSet<Guid> FruitTypeInsertsWithoutCodeDisclosure { get; } = [];
+#endif
+
     public DbSet<Variety> Varieties => Set<Variety>();
+
+#if !NAME_KEY_DROP
+    internal HashSet<Guid> VarietyInsertsWithoutCodeDisclosure { get; } = [];
+
+    internal HashSet<BaseEntity> CatalogInsertsWithExplicitCode { get; } = new(ReferenceEqualityComparer.Instance);
+#endif
+
+    internal ISpatialTransactionScope? ActiveSpatialTransaction { get; set; }
 
     public DbSet<Unit> Units => Set<Unit>();
 
@@ -174,16 +197,30 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
-        Services.CareTaskCompletionWriteGuard.PrepareAndValidate(this);
-        return base.SaveChanges(acceptAllChangesOnSuccess);
+        CareTaskCompletionWriteGuard.PrepareAndValidate(this);
+        var names = _nameKeyWriter.Prepare(this);
+        var count = base.SaveChanges(acceptAllChangesOnSuccess);
+        if (acceptAllChangesOnSuccess)
+        {
+            _nameKeyWriter.RecordSavedNames(names);
+        }
+
+        return count;
     }
 
-    public override Task<int> SaveChangesAsync(
+    public override async Task<int> SaveChangesAsync(
         bool acceptAllChangesOnSuccess,
         CancellationToken cancellationToken = default)
     {
-        Services.CareTaskCompletionWriteGuard.PrepareAndValidate(this);
-        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        CareTaskCompletionWriteGuard.PrepareAndValidate(this);
+        var names = _nameKeyWriter.Prepare(this);
+        var count = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        if (acceptAllChangesOnSuccess)
+        {
+            _nameKeyWriter.RecordSavedNames(names);
+        }
+
+        return count;
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

@@ -275,8 +275,8 @@ public class ProfileUpdatePersistenceIntegrationTests
             var db = setupScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var uow = setupScope.ServiceProvider.GetRequiredService<IUnitOfWork>();
 
+            var orchardLegacyCode = $"ORCH_{unique}".Trim().ToUpperInvariant();
             var orchard = MemberOrchard.Create(
-                orchardCode: $"ORCH_{unique}",
                 orchardName: orchardName,
                 address: orchardAddress,
                 approximateArea: 5000m,
@@ -284,6 +284,7 @@ public class ProfileUpdatePersistenceIntegrationTests
                 ownerId: userId);
 
             db.MemberOrchards.Add(orchard);
+            db.Entry(orchard).SetLegacyCatalogCode("OrchardCode", orchardLegacyCode);
             var saveResult = await uow.SaveChangesAsync(CancellationToken.None);
             Assert.That(saveResult.IsSuccess, Is.True);
             orchardId = orchard.Id;

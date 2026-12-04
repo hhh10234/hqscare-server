@@ -310,9 +310,11 @@ public class InputProductsIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var orchard = MemberOrchard.Create($"IP-{Guid.NewGuid():N}"[..10], "Input Product Orchard", "Test Address", 1000m);
+            var orchardLegacyCode = $"IP-{Guid.NewGuid():N}"[..10].Trim().ToUpperInvariant();
+            var orchard = MemberOrchard.Create("Input Product Orchard", "Test Address", 1000m);
             var unit = Unit.Create($"U-{Guid.NewGuid():N}"[..8], $"Kilogram {Guid.NewGuid():N}", "kg");
             db.MemberOrchards.Add(orchard);
+            db.Entry(orchard).SetLegacyCatalogCode("OrchardCode", orchardLegacyCode);
             db.Units.Add(unit);
             var item = InventoryItem.CreateConsumableMaterial(orchard.Id, "Mapped material", unit.Id, 50m, product.Id, "Bag 50 kg");
             Assert.That(item.IsSuccess, Is.True, "Test inventory item must be valid.");
@@ -422,9 +424,11 @@ public class InputProductsIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var orchard = MemberOrchard.Create($"IP-{Guid.NewGuid():N}"[..10], "Used Product Orchard", "Test Address", 1000m);
+            var orchardLegacyCode = $"IP-{Guid.NewGuid():N}"[..10].Trim().ToUpperInvariant();
+            var orchard = MemberOrchard.Create("Used Product Orchard", "Test Address", 1000m);
             var unit = Unit.Create($"U-{Guid.NewGuid():N}"[..8], $"Kilogram {Guid.NewGuid():N}", "kg");
             db.MemberOrchards.Add(orchard);
+            db.Entry(orchard).SetLegacyCatalogCode("OrchardCode", orchardLegacyCode);
             db.Units.Add(unit);
             var item = InventoryItem.CreateConsumableMaterial(orchard.Id, "Referenced material", unit.Id, 25m, product.Id, "Bag");
             Assert.That(item.IsSuccess, Is.True);

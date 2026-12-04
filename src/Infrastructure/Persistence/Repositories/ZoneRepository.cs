@@ -1,15 +1,26 @@
 using System.Globalization;
 using HQSCare.Application.Features.OrchardMap;
 using HQSCare.Application.Features.OrchardMap.DTOs;
+#if !NAME_KEY_DROP
+using HQSCare.Application.Features.Orchards;
+#endif
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Repositories;
+#if !NAME_KEY_DROP
+using HQSCare.Infrastructure.Persistence.Configurations;
+#endif
 using Microsoft.EntityFrameworkCore;
 using NetTopologySuite.Geometries;
 
 namespace HQSCare.Infrastructure.Persistence.Repositories;
 
-internal sealed class ZoneRepository(ApplicationDbContext context) : IZoneRepository, IOrchardMapQueries
+internal sealed class ZoneRepository(ApplicationDbContext context)
+#if NAME_KEY_DROP
+    : IZoneRepository, IOrchardMapQueries
+#else
+    : IZoneRepository, IZoneLegacyCodes, IOrchardMapQueries
+#endif
 {
     // Map layers are returned whole, so each layer has a fixed cap instead of paging per .rules/cqrs.md.
     private const int _maxZones = 500;
@@ -59,11 +70,11 @@ internal sealed class ZoneRepository(ApplicationDbContext context) : IZoneReposi
             .ToListAsync(ct);
     }
 
-    public async Task<bool> ExistsByCodeAsync(Guid memberOrchardId, string normalizedCode, CancellationToken ct = default)
-    {
-        return await context.Zones
-            .AnyAsync(z => z.MemberOrchardId == memberOrchardId && z.ZoneCode == normalizedCode, ct);
-    }
+#if !NAME_KEY_DROP
+    public Task<bool> ExistsByCodeAsync(Guid memberOrchardId, string normalizedCode, CancellationToken ct) =>
+        context.Zones.AnyAsync(z => z.MemberOrchardId == memberOrchardId &&
+            EF.Property<string>(z, LegacyCatalogCodeConfiguration.ZoneCode) == normalizedCode, ct);
+#endif
 
     public async Task<bool> HasAssociatedHistoryAsync(Guid zoneId, CancellationToken ct = default)
     {
@@ -115,10 +126,23 @@ internal sealed class ZoneRepository(ApplicationDbContext context) : IZoneReposi
         return false;
     }
 
-    public async Task AddAsync(Zone zone, CancellationToken ct = default)
+#if NAME_KEY_DROP
+    public Task AddAsync(Zone zone, CancellationToken ct) =>
+        context.Zones.AddAsync(zone, ct).AsTask();
+#else
+    public async Task AddAsync(Zone zone, string code, bool codeWasSupplied, CancellationToken ct)
     {
-        await context.Zones.AddAsync(zone, ct);
+        var entry = await context.Zones.AddAsync(zone, ct);
+        entry.Property<string>(LegacyCatalogCodeConfiguration.ZoneCode).CurrentValue = code;
+        if (codeWasSupplied)
+        {
+            context.CatalogInsertsWithExplicitCode.Add(zone);
+        }
     }
+
+    public string GetTrackedCode(Zone zone) =>
+        context.Entry(zone).Property<string>(LegacyCatalogCodeConfiguration.ZoneCode).CurrentValue;
+#endif
 
     public void Remove(Zone zone)
     {
@@ -137,7 +161,13 @@ internal sealed class ZoneRepository(ApplicationDbContext context) : IZoneReposi
         var orchard = await context.MemberOrchards
             .AsNoTracking()
             .Where(o => o.OwnerId == ownerId)
-            .Select(o => new { o.Id, o.OrchardCode, o.OrchardName, o.Status, o.Boundary })
+            .Select(o => new
+            {
+                o.Id,
+                o.OrchardName,
+                o.Status,
+                o.Boundary
+            })
             .FirstOrDefaultAsync(ct);
 
         if (orchard is null)
@@ -147,7 +177,7 @@ internal sealed class ZoneRepository(ApplicationDbContext context) : IZoneReposi
 
         // Geometry is converted after materialization because SQL Server cannot produce GeoJSON.
         var boundary = orchard.Boundary is null ? null : GeoJsonGeometryMapper.ToGeoJson(orchard.Boundary);
-        return new OrchardMapHeaderDto(orchard.Id, orchard.OrchardCode, orchard.OrchardName, orchard.Status, boundary);
+        return new OrchardMapHeaderDto(orchard.Id, orchard.OrchardName, orchard.Status, boundary);
     }
 
     public async Task<OrchardMapLayersDto> GetMapLayersAsync(
@@ -197,7 +227,8 @@ internal sealed class ZoneRepository(ApplicationDbContext context) : IZoneReposi
     public async Task<MapSearchItemsDto> SearchAsync(Guid orchardId, OrchardSearchCriteria criteria, CancellationToken ct = default)
     {
         // A criterion that does not describe an object type excludes that type, so the type is not queried at all.
-        var hasPlantOnlyCriteria = criteria.VarietyId.HasValue || criteria.LifecycleStatuses.Count > 0 || criteria.FruitType is not null;
+        var hasPlantOnlyCriteria = criteria.VarietyId.HasValue || criteria.LifecycleStatuses.Count > 0
+            || criteria.FruitTypeId.HasValue;
         var hasPositionOnlyCriteria = criteria.IsEmptyPosition.HasValue;
         int? positionCode = int.TryParse(criteria.SearchTerm, NumberStyles.None, CultureInfo.InvariantCulture, out var parsedCode)
             ? parsedCode
@@ -259,22 +290,19 @@ internal sealed class ZoneRepository(ApplicationDbContext context) : IZoneReposi
 
         if (criteria.SearchTerm is { } term)
         {
-            var upperTerm = term.ToUpperInvariant();
-            query = query.Where(z =>
-                z.ZoneCode.Contains(upperTerm) ||
-                EF.Functions.Collate(z.ZoneName, _accentInsensitiveCollation).Contains(term));
+            query = query.Where(z => EF.Functions.Collate(z.ZoneName, _accentInsensitiveCollation).Contains(term));
         }
 
         var rawZones = await query
-            .OrderBy(z => z.ZoneCode)
+            .OrderBy(z => z.ZoneName)
             .ThenBy(z => z.Id)
             .Take(_maxSearchResultsPerType + 1)
-            .Select(z => new { z.Id, z.ZoneCode, z.ZoneName, z.ZonePolygon })
+            .Select(z => new { z.Id, z.ZoneName, z.ZonePolygon })
             .ToListAsync(ct);
 
         var items = rawZones
             .Take(_maxSearchResultsPerType)
-            .Select(z => new MapSearchZoneDto(z.Id, z.ZoneCode, z.ZoneName, GeoJsonGeometryMapper.ToGeoJson(z.ZonePolygon)))
+            .Select(z => new MapSearchZoneDto(z.Id, z.ZoneName, GeoJsonGeometryMapper.ToGeoJson(z.ZonePolygon)))
             .ToList();
 
         return (items, rawZones.Count > _maxSearchResultsPerType);
@@ -301,18 +329,23 @@ internal sealed class ZoneRepository(ApplicationDbContext context) : IZoneReposi
 
         if (criteria.SearchTerm is { } term)
         {
-            var upperTerm = term.ToUpperInvariant();
-            query = query.Where(r =>
-                r.RowCode.Contains(upperTerm) ||
-                EF.Functions.Collate(r.RowName, _accentInsensitiveCollation).Contains(term));
+            query = query.Where(r => EF.Functions.Collate(r.RowName, _accentInsensitiveCollation).Contains(term));
         }
 
         var rawRows = await query
-            .OrderBy(r => r.Zone!.ZoneCode)
-            .ThenBy(r => r.RowCode)
+            .OrderBy(r => r.Zone!.ZoneName)
+            .ThenBy(r => r.Zone!.Id)
+            .ThenBy(r => r.RowName)
             .ThenBy(r => r.Id)
             .Take(_maxSearchResultsPerType + 1)
-            .Select(r => new { r.Id, r.ZoneId, r.Zone!.ZoneCode, r.RowCode, r.RowName, r.RowLineGeometry })
+            .Select(r => new
+            {
+                r.Id,
+                r.ZoneId,
+                ZoneName = r.Zone!.ZoneName,
+                r.RowName,
+                r.RowLineGeometry
+            })
             .ToListAsync(ct);
 
         var items = rawRows
@@ -320,8 +353,7 @@ internal sealed class ZoneRepository(ApplicationDbContext context) : IZoneReposi
             .Select(r => new MapSearchRowDto(
                 r.Id,
                 r.ZoneId,
-                r.ZoneCode,
-                r.RowCode,
+                r.ZoneName,
                 r.RowName,
                 GeoJsonGeometryMapper.ToGeoJson(r.RowLineGeometry)))
             .ToList();
@@ -364,8 +396,10 @@ internal sealed class ZoneRepository(ApplicationDbContext context) : IZoneReposi
         }
 
         var rawPositions = await query
-            .OrderBy(p => p.PlantingRow!.Zone!.ZoneCode)
-            .ThenBy(p => p.PlantingRow!.RowCode)
+            .OrderBy(p => p.PlantingRow!.Zone!.ZoneName)
+            .ThenBy(p => p.PlantingRow!.Zone!.Id)
+            .ThenBy(p => p.PlantingRow!.RowName)
+            .ThenBy(p => p.PlantingRowId)
             .ThenBy(p => p.PositionCode)
             .ThenBy(p => p.Id)
             .Take(_maxSearchResultsPerType + 1)
@@ -373,9 +407,9 @@ internal sealed class ZoneRepository(ApplicationDbContext context) : IZoneReposi
             {
                 p.Id,
                 p.PlantingRow!.ZoneId,
-                p.PlantingRow.Zone!.ZoneCode,
+                ZoneName = p.PlantingRow.Zone!.ZoneName,
                 p.PlantingRowId,
-                p.PlantingRow.RowCode,
+                p.PlantingRow.RowName,
                 p.PositionCode,
                 p.Coordinates,
                 CurrentPlant = p.Plants
@@ -397,9 +431,9 @@ internal sealed class ZoneRepository(ApplicationDbContext context) : IZoneReposi
             .Select(p => new MapSearchPositionDto(
                 p.Id,
                 p.ZoneId,
-                p.ZoneCode,
+                p.ZoneName,
                 p.PlantingRowId,
-                p.RowCode,
+                p.RowName,
                 p.PositionCode,
                 GeoJsonGeometryMapper.ToGeoJson(p.Coordinates),
                 p.CurrentPlant is null
@@ -445,23 +479,22 @@ internal sealed class ZoneRepository(ApplicationDbContext context) : IZoneReposi
             query = query.Where(pl => statuses.Contains(pl.LifecycleStatus));
         }
 
-        if (criteria.FruitType is { } fruitType)
+        if (criteria.FruitTypeId is { } fruitTypeId)
         {
-            query = query.Where(pl => pl.Variety!.FruitType!.Code == fruitType);
+            query = query.Where(pl => pl.Variety!.FruitTypeId == fruitTypeId);
         }
 
         if (criteria.SearchTerm is { } term)
         {
-            var upperTerm = term.ToUpperInvariant();
-            query = query.Where(pl =>
-                pl.Variety!.Code.Contains(upperTerm) ||
-                EF.Functions.Collate(pl.Variety!.Name, _accentInsensitiveCollation).Contains(term));
+            query = query.Where(pl => EF.Functions.Collate(pl.Variety!.Name, _accentInsensitiveCollation).Contains(term));
         }
 
         // Plants of one position (replacement history) list the current plant first, then the newest.
         var rawPlants = await query
-            .OrderBy(pl => pl.PlantPosition!.PlantingRow!.Zone!.ZoneCode)
-            .ThenBy(pl => pl.PlantPosition!.PlantingRow!.RowCode)
+            .OrderBy(pl => pl.PlantPosition!.PlantingRow!.Zone!.ZoneName)
+            .ThenBy(pl => pl.PlantPosition!.PlantingRow!.Zone!.Id)
+            .ThenBy(pl => pl.PlantPosition!.PlantingRow!.RowName)
+            .ThenBy(pl => pl.PlantPosition!.PlantingRowId)
             .ThenBy(pl => pl.PlantPosition!.PositionCode)
             .ThenBy(pl => pl.LifecycleStatus == PlantLifecycleStatus.Active ? 0 : 1)
             .ThenByDescending(pl => pl.PlantingDate)
@@ -471,14 +504,13 @@ internal sealed class ZoneRepository(ApplicationDbContext context) : IZoneReposi
             {
                 pl.Id,
                 pl.PlantPosition!.PlantingRow!.ZoneId,
-                pl.PlantPosition.PlantingRow.Zone!.ZoneCode,
+                ZoneName = pl.PlantPosition.PlantingRow.Zone!.ZoneName,
                 pl.PlantPosition.PlantingRowId,
-                pl.PlantPosition.PlantingRow.RowCode,
+                pl.PlantPosition.PlantingRow.RowName,
                 pl.PlantPositionId,
                 pl.PlantPosition.PositionCode,
                 pl.VarietyId,
-                VarietyCode = pl.Variety!.Code,
-                VarietyName = pl.Variety.Name,
+                VarietyName = pl.Variety!.Name,
                 pl.LifecycleStatus,
                 pl.PlantingDate,
                 pl.StatusEffectiveDate,
@@ -491,13 +523,12 @@ internal sealed class ZoneRepository(ApplicationDbContext context) : IZoneReposi
             .Select(pl => new MapSearchPlantDto(
                 pl.Id,
                 pl.ZoneId,
-                pl.ZoneCode,
+                pl.ZoneName,
                 pl.PlantingRowId,
-                pl.RowCode,
+                pl.RowName,
                 pl.PlantPositionId,
                 pl.PositionCode,
                 pl.VarietyId,
-                pl.VarietyCode,
                 pl.VarietyName,
                 pl.LifecycleStatus,
                 pl.PlantingDate,
@@ -524,37 +555,51 @@ internal sealed class ZoneRepository(ApplicationDbContext context) : IZoneReposi
         }
 
         var rawZones = await query
-            .OrderBy(z => z.ZoneCode)
+            .OrderBy(z => z.ZoneName)
             .ThenBy(z => z.Id)
             .Take(_maxZones + 1)
             .Select(z => new
             {
                 z.Id,
-                z.ZoneCode,
                 z.ZoneName,
-                z.ZonePolygon,
-                CareAttentionCount = context.CareTasks.Count(t =>
-                    (t.Status == CareTaskStatus.Scheduled || t.Status == CareTaskStatus.InProgress) &&
-                    t.ExecutionDate <= today &&
-                    t.TargetScope == CareTaskTargetScope.Zone &&
-                    t.TargetZoneId == z.Id),
-                UnresolvedFindingCount = context.Findings.Count(f =>
-                    f.Status != FindingStatus.Resolved &&
-                    f.AffectedScope == InspectionScope.Zone &&
-                    f.AffectedZoneId == z.Id)
+                z.ZonePolygon
             })
             .ToListAsync(ct);
 
+        if (rawZones.Count == 0)
+        {
+            return ([], false);
+        }
+
         var isTruncated = rawZones.Count > _maxZones;
-        var items = rawZones
-            .Take(_maxZones)
+        var visibleZones = isTruncated ? rawZones.Take(_maxZones).ToList() : rawZones;
+        var visibleZoneIds = visibleZones.Select(z => z.Id).ToHashSet();
+
+        var careCounts = new Dictionary<Guid, int>();
+        await AccumulateCountsAsync(
+            DueCareTasks(orchardId, today)
+                .Where(t => t.TargetScope == CareTaskTargetScope.Zone && t.TargetZoneId != null)
+                .Select(t => t.TargetZoneId!.Value),
+            visibleZoneIds,
+            careCounts,
+            ct);
+
+        var findingCounts = new Dictionary<Guid, int>();
+        await AccumulateCountsAsync(
+            UnresolvedFindings(orchardId)
+                .Where(f => f.AffectedScope == InspectionScope.Zone && f.AffectedZoneId != null)
+                .Select(f => f.AffectedZoneId!.Value),
+            visibleZoneIds,
+            findingCounts,
+            ct);
+
+        var items = visibleZones
             .Select(z => new MapZoneDto(
                 z.Id,
-                z.ZoneCode,
                 z.ZoneName,
                 GeoJsonGeometryMapper.ToGeoJson(z.ZonePolygon),
-                z.CareAttentionCount,
-                z.UnresolvedFindingCount))
+                careCounts.GetValueOrDefault(z.Id),
+                findingCounts.GetValueOrDefault(z.Id)))
             .ToList();
 
         return (items, isTruncated);
@@ -576,40 +621,55 @@ internal sealed class ZoneRepository(ApplicationDbContext context) : IZoneReposi
         }
 
         var rawRows = await query
-            .OrderBy(r => r.Zone!.ZoneCode)
-            .ThenBy(r => r.RowCode)
+            .OrderBy(r => r.Zone!.ZoneName)
+            .ThenBy(r => r.Zone!.Id)
+            .ThenBy(r => r.RowName)
             .ThenBy(r => r.Id)
             .Take(_maxRows + 1)
             .Select(r => new
             {
                 r.Id,
                 r.ZoneId,
-                r.RowCode,
                 r.RowName,
-                r.RowLineGeometry,
-                CareAttentionCount = context.CareTasks.Count(t =>
-                    (t.Status == CareTaskStatus.Scheduled || t.Status == CareTaskStatus.InProgress) &&
-                    t.ExecutionDate <= today &&
-                    t.TargetScope == CareTaskTargetScope.Row &&
-                    t.TargetRowId == r.Id),
-                UnresolvedFindingCount = context.Findings.Count(f =>
-                    f.Status != FindingStatus.Resolved &&
-                    f.AffectedScope == InspectionScope.Row &&
-                    f.AffectedRowId == r.Id)
+                r.RowLineGeometry
             })
             .ToListAsync(ct);
 
+        if (rawRows.Count == 0)
+        {
+            return ([], false);
+        }
+
         var isTruncated = rawRows.Count > _maxRows;
-        var items = rawRows
-            .Take(_maxRows)
+        var visibleRows = isTruncated ? rawRows.Take(_maxRows).ToList() : rawRows;
+        var visibleRowIds = visibleRows.Select(r => r.Id).ToHashSet();
+
+        var careCounts = new Dictionary<Guid, int>();
+        await AccumulateCountsAsync(
+            DueCareTasks(orchardId, today)
+                .Where(t => t.TargetScope == CareTaskTargetScope.Row && t.TargetRowId != null)
+                .Select(t => t.TargetRowId!.Value),
+            visibleRowIds,
+            careCounts,
+            ct);
+
+        var findingCounts = new Dictionary<Guid, int>();
+        await AccumulateCountsAsync(
+            UnresolvedFindings(orchardId)
+                .Where(f => f.AffectedScope == InspectionScope.Row && f.AffectedRowId != null)
+                .Select(f => f.AffectedRowId!.Value),
+            visibleRowIds,
+            findingCounts,
+            ct);
+
+        var items = visibleRows
             .Select(r => new MapRowDto(
                 r.Id,
                 r.ZoneId,
-                r.RowCode,
                 r.RowName,
                 GeoJsonGeometryMapper.ToGeoJson(r.RowLineGeometry),
-                r.CareAttentionCount,
-                r.UnresolvedFindingCount))
+                careCounts.GetValueOrDefault(r.Id),
+                findingCounts.GetValueOrDefault(r.Id)))
             .ToList();
 
         return (items, isTruncated);
@@ -631,8 +691,10 @@ internal sealed class ZoneRepository(ApplicationDbContext context) : IZoneReposi
         }
 
         var rawPositions = await query
-            .OrderBy(p => p.PlantingRow!.Zone!.ZoneCode)
-            .ThenBy(p => p.PlantingRow!.RowCode)
+            .OrderBy(p => p.PlantingRow!.Zone!.ZoneName)
+            .ThenBy(p => p.PlantingRow!.Zone!.Id)
+            .ThenBy(p => p.PlantingRow!.RowName)
+            .ThenBy(p => p.PlantingRowId)
             .ThenBy(p => p.PositionCode)
             .ThenBy(p => p.Id)
             .Take(_maxPositions + 1)
@@ -652,40 +714,123 @@ internal sealed class ZoneRepository(ApplicationDbContext context) : IZoneReposi
                         pl.LifecycleStatus,
                         pl.PlantingDate
                     })
-                    .FirstOrDefault(),
-                CareAttentionCount = context.CareTasks.Count(t =>
-                    (t.Status == CareTaskStatus.Scheduled || t.Status == CareTaskStatus.InProgress) &&
-                    t.ExecutionDate <= today &&
-                    p.Plants.Any(pl => pl.LifecycleStatus == PlantLifecycleStatus.Active &&
-                        ((t.TargetScope == CareTaskTargetScope.Plant && t.TargetPlantId == pl.Id) ||
-                         (t.TargetScope == CareTaskTargetScope.SpecificPlants && t.TargetPlants.Any(tp => tp.PlantId == pl.Id))))),
-                UnresolvedFindingCount = context.Findings.Count(f =>
-                    f.Status != FindingStatus.Resolved &&
-                    f.AffectedScope == InspectionScope.Plant &&
-                    p.Plants.Any(pl => pl.LifecycleStatus == PlantLifecycleStatus.Active && f.AffectedPlantId == pl.Id))
+                    .FirstOrDefault()
             })
             .ToListAsync(ct);
 
+        if (rawPositions.Count == 0)
+        {
+            return ([], false);
+        }
+
         var isTruncated = rawPositions.Count > _maxPositions;
-        var items = rawPositions
-            .Take(_maxPositions)
-            .Select(p => new MapPositionDto(
-                p.Id,
-                p.PlantingRowId,
-                p.PositionCode,
-                GeoJsonGeometryMapper.ToGeoJson(p.Coordinates),
-                p.CurrentPlant is null
-                    ? null
-                    : new MapPlantDto(
-                        p.CurrentPlant.Id,
-                        p.CurrentPlant.VarietyId,
-                        p.CurrentPlant.VarietyName,
-                        p.CurrentPlant.LifecycleStatus,
-                        p.CurrentPlant.PlantingDate),
-                p.CareAttentionCount,
-                p.UnresolvedFindingCount))
+        var visiblePositions = isTruncated ? rawPositions.Take(_maxPositions).ToList() : rawPositions;
+        var activePlantIds = visiblePositions
+            .Where(p => p.CurrentPlant is not null)
+            .Select(p => p.CurrentPlant!.Id)
+            .ToHashSet();
+
+        var careCounts = new Dictionary<Guid, int>();
+        var findingCounts = new Dictionary<Guid, int>();
+
+        if (activePlantIds.Count > 0)
+        {
+            // Decouple indicator aggregation into flat orchard-scoped GROUP BY queries to avoid nested OR plans and >2,100 IN parameters.
+            await AccumulateCountsAsync(
+                DueCareTasks(orchardId, today)
+                    .Where(t => t.TargetScope == CareTaskTargetScope.Plant && t.TargetPlantId != null)
+                    .Select(t => t.TargetPlantId!.Value),
+                activePlantIds,
+                careCounts,
+                ct);
+
+            await AccumulateCountsAsync(
+                context.CareTaskPlants
+                    .AsNoTracking()
+                    .Where(tp =>
+                        tp.CareTask!.MemberOrchardId == orchardId &&
+                        (tp.CareTask.Status == CareTaskStatus.Scheduled || tp.CareTask.Status == CareTaskStatus.InProgress) &&
+                        tp.CareTask.ExecutionDate <= today &&
+                        tp.CareTask.TargetScope == CareTaskTargetScope.SpecificPlants)
+                    .Select(tp => tp.PlantId),
+                activePlantIds,
+                careCounts,
+                ct);
+
+            await AccumulateCountsAsync(
+                UnresolvedFindings(orchardId)
+                    .Where(f => f.AffectedScope == InspectionScope.Plant && f.AffectedPlantId != null)
+                    .Select(f => f.AffectedPlantId!.Value),
+                activePlantIds,
+                findingCounts,
+                ct);
+        }
+
+        var items = visiblePositions
+            .Select(p =>
+            {
+                MapPlantDto? currentPlant = null;
+                var careAttentionCount = 0;
+                var unresolvedFindingCount = 0;
+
+                if (p.CurrentPlant is { } plant)
+                {
+                    currentPlant = new MapPlantDto(
+                        plant.Id,
+                        plant.VarietyId,
+                        plant.VarietyName,
+                        plant.LifecycleStatus,
+                        plant.PlantingDate);
+                    careAttentionCount = careCounts.GetValueOrDefault(plant.Id);
+                    unresolvedFindingCount = findingCounts.GetValueOrDefault(plant.Id);
+                }
+
+                return new MapPositionDto(
+                    p.Id,
+                    p.PlantingRowId,
+                    p.PositionCode,
+                    GeoJsonGeometryMapper.ToGeoJson(p.Coordinates),
+                    currentPlant,
+                    careAttentionCount,
+                    unresolvedFindingCount);
+            })
             .ToList();
 
         return (items, isTruncated);
+    }
+
+    private IQueryable<CareTask> DueCareTasks(Guid orchardId, DateOnly today) =>
+        context.CareTasks
+            .AsNoTracking()
+            .Where(t =>
+                t.MemberOrchardId == orchardId &&
+                (t.Status == CareTaskStatus.Scheduled || t.Status == CareTaskStatus.InProgress) &&
+                t.ExecutionDate <= today);
+
+    private IQueryable<Finding> UnresolvedFindings(Guid orchardId) =>
+        context.Findings
+            .AsNoTracking()
+            .Where(f =>
+                f.MemberOrchardId == orchardId &&
+                f.Status != FindingStatus.Resolved);
+
+    private static async Task AccumulateCountsAsync(
+        IQueryable<Guid> targetIds,
+        HashSet<Guid> visibleIds,
+        Dictionary<Guid, int> countsByTargetId,
+        CancellationToken ct)
+    {
+        var grouped = await targetIds
+            .GroupBy(id => id)
+            .Select(g => new { TargetId = g.Key, Count = g.Count() })
+            .ToListAsync(ct);
+
+        foreach (var row in grouped)
+        {
+            if (visibleIds.Contains(row.TargetId))
+            {
+                countsByTargetId[row.TargetId] = countsByTargetId.GetValueOrDefault(row.TargetId) + row.Count;
+            }
+        }
     }
 }

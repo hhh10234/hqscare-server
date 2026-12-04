@@ -52,7 +52,7 @@ public sealed class WorkerCompletionProjectionTests
 
     private static CareTask CreateWorkerTask(Guid orchardId)
     {
-        var zone = Zone.Create(orchardId, "Z01", "Zone 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Zone 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
         var varietyId = Guid.NewGuid();
         var lifecycle = VarietyLifecycle.Create(orchardId, varietyId, _today, 1).Value;
         var lStage = lifecycle.AddLifecycleStage(10, "Productive").Value;

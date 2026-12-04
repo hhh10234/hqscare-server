@@ -19,17 +19,6 @@ public sealed class CreatePlantingRowCommandValidator : AbstractValidator<Create
                 .WithErrorCode(PlantingRowValidationCodes.ZoneIdRequired)
                 .WithMessage("Zone identifier is required.");
 
-        RuleFor(x => x.RowCode)
-            .NotEmpty()
-                .WithErrorCode(PlantingRowValidationCodes.RowCodeRequired)
-                .WithMessage("Row code is required.");
-
-        RuleFor(x => x.RowCode)
-            .Must(x => x.Trim().Length <= PlantingRow.MaxRowCodeLength)
-                .WithErrorCode(PlantingRowValidationCodes.RowCodeTooLong)
-                .WithMessage($"Row code must not exceed {PlantingRow.MaxRowCodeLength} characters.")
-            .When(x => !string.IsNullOrWhiteSpace(x.RowCode));
-
         RuleFor(x => x.RowName)
             .NotEmpty()
                 .WithErrorCode(PlantingRowValidationCodes.RowNameRequired)
@@ -40,6 +29,11 @@ public sealed class CreatePlantingRowCommandValidator : AbstractValidator<Create
                 .WithErrorCode(PlantingRowValidationCodes.RowNameTooLong)
                 .WithMessage($"Row name must not exceed {PlantingRow.MaxRowNameLength} characters.")
             .When(x => !string.IsNullOrWhiteSpace(x.RowName));
+
+        RuleFor(x => x.RowName)
+            .Must(name => name is null || !name.Contains('￾'))
+                .WithErrorCode(PlantingRowValidationCodes.RowNameInvalidUnicode)
+                .WithMessage("Row name must not contain U+FFFE.");
 
         RuleFor(x => x.RowLineGeometry)
             .NotNull()

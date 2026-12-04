@@ -47,8 +47,8 @@ public sealed class SliceU4CareTaskAndDomainLifecycleParityGapTests
         string zoneCode = "Z01",
         string rowCode = "R01")
     {
-        var zone = Zone.Create(orchardId, zoneCode, $"Zone {zoneCode}", CreatePolygon(106.0, 10.0, 106.1, 10.1));
-        var row = PlantingRow.Create(zone.Id, rowCode, $"Row {rowCode}", CreateLineString(106.01, 10.01, 106.02, 10.02));
+        var zone = Zone.Create(orchardId, $"Zone {zoneCode}", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var row = PlantingRow.Create(zone.Id, $"Row {rowCode}", CreateLineString(106.01, 10.01, 106.02, 10.02));
         LinkRowToZone(row, zone);
         var position = PlantPosition.Create(row.Id, 1, CreatePoint(106.015, 10.015));
         LinkPositionToRow(position, row);
@@ -86,7 +86,7 @@ public sealed class SliceU4CareTaskAndDomainLifecycleParityGapTests
         var orchardId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
         var (baseline, lStage, sStage1, _, _, _) = CreateTwoStageBaseline(orchardId, varietyId, baseDate);
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
         var seasonResult = CropSeason.Create(
             zone.Id,
             varietyId,
@@ -412,7 +412,7 @@ public sealed class SliceU4CareTaskAndDomainLifecycleParityGapTests
         var orchardId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
         var (baseline, lStage, sStage1, _, _, oneTimeAction) = CreateTwoStageBaseline(orchardId, varietyId, stageStart);
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
 
         var season = CropSeason.Create(
             zone.Id,
@@ -484,7 +484,7 @@ public sealed class SliceU4CareTaskAndDomainLifecycleParityGapTests
         var orchardId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
         var (baseline, lStage, sStage1, _, _, oneTimeAction) = CreateTwoStageBaseline(orchardId, varietyId, stageStart);
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
 
         var season = CropSeason.Create(zone.Id, varietyId, lStage.Id, baseline.Id, sStage1.Id, "Mùa vụ 2026", stageStart, seasonEnd, baseline, zone).Value;
         Assert.That(season.ApplyCarePlan(baseline, stageStart, new Dictionary<Guid, DateOnly> { [oneTimeAction.Id] = stageStart.AddDays(10) }).IsSuccess, Is.True);
@@ -604,7 +604,7 @@ public sealed class SliceU4CareTaskAndDomainLifecycleParityGapTests
         var orchardId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
         var (baseline, lStage, sStage1, sStage2, _, oneTimeAction) = CreateTwoStageBaseline(orchardId, varietyId, today);
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
 
         var season = CropSeason.Create(zone.Id, varietyId, lStage.Id, baseline.Id, sStage1.Id, "Mùa vụ 2026", today, seasonEndDate, baseline, zone).Value;
         Assert.That(season.ApplyCarePlan(baseline, today, new Dictionary<Guid, DateOnly> { [oneTimeAction.Id] = oneTimeDate }).IsSuccess, Is.True);
@@ -665,7 +665,7 @@ public sealed class SliceU4CareTaskAndDomainLifecycleParityGapTests
         var baseline = VarietyLifecycle.Create(orchardId, varietyId, today, 1).Value;
         var lStage = baseline.AddLifecycleStage(10, "Kinh doanh").Value;
         var sStage = lStage.AddSeasonalStage(10, "Ra đọt").Value;
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
 
         var season = CropSeason.Create(zone.Id, varietyId, lStage.Id, baseline.Id, sStage.Id, "Mùa vụ 2026", today, baselineLifecycle: baseline, zone: zone).Value;
         var stage = season.AddStage(sStage.Id, 10, "Giai đoạn 1", today.AddDays(30)).Value;
@@ -706,7 +706,7 @@ public sealed class SliceU4CareTaskAndDomainLifecycleParityGapTests
         var baseline = VarietyLifecycle.Create(orchardId, varietyId, today, 1).Value;
         var lStage = baseline.AddLifecycleStage(10, "Kinh doanh").Value;
         var sStage = lStage.AddSeasonalStage(10, "Ra đọt").Value;
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
 
         var season = CropSeason.Create(zone.Id, varietyId, lStage.Id, baseline.Id, sStage.Id, "Mùa vụ 2026", today, baselineLifecycle: baseline, zone: zone).Value;
         var stage = season.AddStage(sStage.Id, 10, "Giai đoạn 1", today.AddDays(30)).Value;
@@ -971,7 +971,7 @@ public sealed class SliceU4CareTaskAndDomainLifecycleParityGapTests
     public void UT_CTK_044_CreateCorrective_WithEmptyOrNullTreatment_ShouldReturnTreatmentRequired()
     {
         var orchardId = Guid.NewGuid();
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
         var finding = Finding.Create(orchardId, _today, InspectionScope.Zone, "Sâu đục thân", affectedZoneId: zone.Id, affectedZone: zone).Value;
 
         var emptyResult = CareTask.CreateCorrective(
@@ -1009,8 +1009,8 @@ public sealed class SliceU4CareTaskAndDomainLifecycleParityGapTests
     {
         var orchardId = Guid.NewGuid();
         var foreignOrchardId = Guid.NewGuid();
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
-        var foreignZone = Zone.Create(foreignOrchardId, "ZF", "Khu F", CreatePolygon(107.0, 11.0, 107.1, 11.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var foreignZone = Zone.Create(foreignOrchardId, "Khu F", CreatePolygon(107.0, 11.0, 107.1, 11.1));
 
         var foreignFinding = Finding.Create(foreignOrchardId, _today, InspectionScope.Zone, "Foreign pest", affectedZoneId: foreignZone.Id, affectedZone: foreignZone).Value;
         var foreignResult = CareTask.CreateCorrective(
@@ -1055,7 +1055,7 @@ public sealed class SliceU4CareTaskAndDomainLifecycleParityGapTests
     public void UT_CTK_046_CreateCorrective_ShouldInitializeScheduledStatusAndLinkFinding()
     {
         var orchardId = Guid.NewGuid();
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
         var finding = Finding.Create(orchardId, _today, InspectionScope.Zone, "Nấm hồng", affectedZoneId: zone.Id, affectedZone: zone).Value;
 
         var result = CareTask.CreateCorrective(
@@ -1189,7 +1189,7 @@ public sealed class SliceU4CareTaskAndDomainLifecycleParityGapTests
     {
         var orchardId = Guid.NewGuid();
         var ownerId = Guid.NewGuid();
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
         var finding = Finding.Create(orchardId, new DateOnly(2026, 4, 10), InspectionScope.Zone, "Bọ xít muỗi", affectedZoneId: zone.Id, affectedZone: zone).Value;
 
         var executionDate1 = new DateOnly(2026, 4, 11);
@@ -1260,7 +1260,7 @@ public sealed class SliceU4CareTaskAndDomainLifecycleParityGapTests
     {
         var orchardId = Guid.NewGuid();
         var ownerId = Guid.NewGuid();
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
         var executionDate = new DateOnly(2026, 4, 11);
         var startedAt = new DateTimeOffset(2026, 4, 11, 9, 0, 0, TimeSpan.FromHours(7));
         var completedAt = new DateTimeOffset(2026, 4, 11, 16, 0, 0, TimeSpan.FromHours(7));
@@ -1534,7 +1534,7 @@ public sealed class SliceU4CareTaskAndDomainLifecycleParityGapTests
     public void UT_FND_001_FindingCreate_WithEmptyOrNullDescription_ShouldReturnObservationRequired()
     {
         var orchardId = Guid.NewGuid();
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
 
         var emptyResult = Finding.Create(orchardId, _today, InspectionScope.Zone, string.Empty, affectedZoneId: zone.Id, affectedZone: zone);
         var nullResult = Finding.Create(orchardId, _today, InspectionScope.Zone, null!, affectedZoneId: zone.Id, affectedZone: zone);
@@ -1618,8 +1618,8 @@ public sealed class SliceU4CareTaskAndDomainLifecycleParityGapTests
         var foreignOrchardId = Guid.NewGuid();
 
         var (zone, row, position, plant) = CreateSpatialHierarchy(orchardId, new DateOnly(2026, 3, 1), _today);
-        var zone2 = Zone.Create(orchardId, "Z02", "Khu 2", CreatePolygon(106.2, 10.2, 106.3, 10.3));
-        var row2 = PlantingRow.Create(zone.Id, "R02", "Hàng 2", CreateLineString(106.1, 10.1, 106.2, 10.2));
+        var zone2 = Zone.Create(orchardId, "Khu 2", CreatePolygon(106.2, 10.2, 106.3, 10.3));
+        var row2 = PlantingRow.Create(zone.Id, "Hàng 2", CreateLineString(106.1, 10.1, 106.2, 10.2));
         LinkRowToZone(row2, zone);
         var plant2 = Plant.Create(position.Id, Guid.NewGuid(), new DateOnly(2026, 3, 1), _today).Value;
         LinkPlantToPosition(plant2, position);
@@ -1651,7 +1651,7 @@ public sealed class SliceU4CareTaskAndDomainLifecycleParityGapTests
     public void UT_FND_004_FindingResolve_DirectlyFromOpenMonitoring_ShouldTransitionAndAppendObservation()
     {
         var orchardId = Guid.NewGuid();
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
         var finding = Finding.Create(orchardId, _today, InspectionScope.Zone, "Aphids", affectedZoneId: zone.Id, affectedZone: zone).Value;
         Assert.That(finding.Status, Is.EqualTo(FindingStatus.OpenMonitoring));
 
@@ -1713,7 +1713,7 @@ public sealed class SliceU4CareTaskAndDomainLifecycleParityGapTests
     public void UT_FND_007_FindingAddObservation_InOpenAndUnderTreatment_ShouldTruncateAndPreserveStatus()
     {
         var orchardId = Guid.NewGuid();
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
         var observationDate = new DateOnly(2026, 4, 18);
         var standardText = "Vết đốm phấn trắng giảm dần sau xử lý";
         var longText = new string('A', 1005);
@@ -1773,7 +1773,7 @@ public sealed class SliceU4CareTaskAndDomainLifecycleParityGapTests
     public void UT_FND_008_FindingAddObservation_InvalidTextOrResolvedState_ShouldFailAndPreserveState()
     {
         var orchardId = Guid.NewGuid();
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
         var observationDate = new DateOnly(2026, 4, 18);
 
         var openEmpty = Finding.Create(orchardId, _today, InspectionScope.Zone, "Rầy nâu", affectedZoneId: zone.Id, affectedZone: zone).Value;
@@ -1847,7 +1847,7 @@ public sealed class SliceU4CareTaskAndDomainLifecycleParityGapTests
         var orchardA = Guid.NewGuid();
         var orchardB = Guid.NewGuid();
         var (zoneA, rowA, _, _) = CreateSpatialHierarchy(orchardA, new DateOnly(2026, 3, 1), _today, "ZA", "RA1");
-        var rowA2 = PlantingRow.Create(zoneA.Id, "RA2", "Hàng A2", CreateLineString(106.03, 10.03, 106.04, 10.04));
+        var rowA2 = PlantingRow.Create(zoneA.Id, "Hàng A2", CreateLineString(106.03, 10.03, 106.04, 10.04));
         LinkRowToZone(rowA2, zoneA);
         var (zoneB, rowB, _, _) = CreateSpatialHierarchy(orchardB, new DateOnly(2026, 3, 1), _today, "ZB", "RB01");
 

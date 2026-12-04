@@ -12,15 +12,14 @@ public class FruitTypeAndVarietyTests
     public void FruitType_Create_WithValidParameters_ShouldInitializeCorrectly()
     {
         // Act
-        var fruitType = FruitType.Create("  orange  ", "  Cam Sành  ", "  Giống cam ngọt  ");
+        var fruitType = FruitType.Create("  Orchard Orange  ", "  Sweet orange variety  ");
 
         // Assert
         Assert.Multiple(() =>
         {
             Assert.That(fruitType.Id, Is.Not.EqualTo(Guid.Empty));
-            Assert.That(fruitType.Code, Is.EqualTo("ORANGE"));
-            Assert.That(fruitType.Name, Is.EqualTo("Cam Sành"));
-            Assert.That(fruitType.Description, Is.EqualTo("Giống cam ngọt"));
+            Assert.That(fruitType.Name, Is.EqualTo("Orchard Orange"));
+            Assert.That(fruitType.Description, Is.EqualTo("Sweet orange variety"));
             Assert.That(fruitType.Status, Is.EqualTo(MasterDataStatus.Active));
             Assert.That(fruitType.Varieties, Is.Empty);
         });
@@ -29,7 +28,7 @@ public class FruitTypeAndVarietyTests
     [Test]
     public void FruitType_RetireAndActivate_ShouldTransitionCorrectly()
     {
-        var fruitType = FruitType.Create("CITRUS", "Citrus");
+        var fruitType = FruitType.Create("Citrus");
 
         var retireResult = fruitType.Retire();
         Assert.Multiple(() =>
@@ -65,14 +64,14 @@ public class FruitTypeAndVarietyTests
     [TestCase("   ")]
     public void FruitType_Create_WithInvalidName_ShouldThrowArgumentException(string? invalidName)
     {
-        Assert.Catch<ArgumentException>(() => FruitType.Create("CODE", invalidName!, "Mô tả"));
+        Assert.Catch<ArgumentException>(() => FruitType.Create(invalidName!, "Description"));
     }
 
     [Test]
     public void FruitType_Create_WithExceededNameLength_ShouldThrowArgumentException()
     {
         var longName = new string('A', FruitType.MaxNameLength + 1);
-        Assert.Throws<ArgumentException>(() => FruitType.Create("CODE", longName));
+        Assert.Throws<ArgumentException>(() => FruitType.Create(longName));
     }
 
     [Test]
@@ -82,16 +81,15 @@ public class FruitTypeAndVarietyTests
         var fruitTypeId = Guid.NewGuid();
 
         // Act
-        var variety = Variety.Create(fruitTypeId, "  cs-01  ", "  Cam sành Bến Tre  ", "  Mô tả  ");
+        var variety = Variety.Create(fruitTypeId, "  Sweet orange  ", "  Description  ");
 
         // Assert
         Assert.Multiple(() =>
         {
             Assert.That(variety.Id, Is.Not.EqualTo(Guid.Empty));
             Assert.That(variety.FruitTypeId, Is.EqualTo(fruitTypeId));
-            Assert.That(variety.Code, Is.EqualTo("CS-01"));
-            Assert.That(variety.Name, Is.EqualTo("Cam sành Bến Tre"));
-            Assert.That(variety.Description, Is.EqualTo("Mô tả"));
+            Assert.That(variety.Name, Is.EqualTo("Sweet orange"));
+            Assert.That(variety.Description, Is.EqualTo("Description"));
             Assert.That(variety.Status, Is.EqualTo(MasterDataStatus.Active));
         });
     }
@@ -99,7 +97,7 @@ public class FruitTypeAndVarietyTests
     [Test]
     public void Variety_RetireAndActivate_ShouldTransitionCorrectly()
     {
-        var variety = Variety.Create(Guid.NewGuid(), "VAR-01", "Variety 1");
+        var variety = Variety.Create(Guid.NewGuid(), "Variety 1");
 
         var retireResult = variety.Retire();
         Assert.Multiple(() =>
@@ -133,15 +131,7 @@ public class FruitTypeAndVarietyTests
     [Test]
     public void Variety_Create_WithEmptyFruitTypeId_ShouldThrowArgumentException()
     {
-        Assert.Throws<ArgumentException>(() => Variety.Create(Guid.Empty, "CODE", "Name"));
-    }
-
-    [TestCase(null)]
-    [TestCase("")]
-    [TestCase("   ")]
-    public void Variety_Create_WithInvalidCode_ShouldThrowArgumentException(string? invalidCode)
-    {
-        Assert.Catch<ArgumentException>(() => Variety.Create(Guid.NewGuid(), invalidCode!, "Name"));
+        Assert.Throws<ArgumentException>(() => Variety.Create(Guid.Empty, "Name"));
     }
 
     [TestCase(null)]
@@ -149,6 +139,6 @@ public class FruitTypeAndVarietyTests
     [TestCase("   ")]
     public void Variety_Create_WithInvalidName_ShouldThrowArgumentException(string? invalidName)
     {
-        Assert.Catch<ArgumentException>(() => Variety.Create(Guid.NewGuid(), "CODE", invalidName!));
+        Assert.Catch<ArgumentException>(() => Variety.Create(Guid.NewGuid(), invalidName!));
     }
 }

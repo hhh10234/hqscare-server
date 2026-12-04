@@ -25,10 +25,10 @@ Nguồn quyết định: issue27; Navigator reviews `zone-map-api-plan-review-r1
 
 - Hệ thống SHALL thêm `GET /api/orchards/{orchardId:guid}/zones/all`, operationId `Orchards_GetAllZones`.
 - Thành công SHALL trả200 `application/json`, `ZoneMapListDto` có duy nhất wrapper `items: ZoneDto[]` ở mức contract mới. Không metadata phân trang, continuation token, aggregate Row/Plant hoặc cờ completeness giả.
-- Mỗi item SHALL có `id`, `orchardId`, `zoneCode`, `zoneName`, `zonePolygon`, `rowVersion` như `ZoneDto` hiện hành. Polygon SHALL giữ outer ring, mọi interior ring, điểm đóng vòng, double gốc và thứ tự coordinate `[longitude, latitude]`; không simplify/round để lọt budget.
+- Mỗi item SHALL có `id`, `orchardId`, `zoneName`, `zonePolygon`, `rowVersion` như `ZoneDto` hiện hành. Polygon SHALL giữ outer ring, mọi interior ring, điểm đóng vòng, double gốc và thứ tự coordinate `[longitude, latitude]`; không simplify/round để lọt budget.
 - RowVersion SHALL là base64 riêng của từng Zone từ cùng lần raw copy, không dùng orchard/aggregate version thay thế.
-- Items SHALL được order `ZoneCode`, rồi `Id` tại SQL theo collation/order hiện hành. Không hứa .NET Ordinal hoặc natural numeric sequence.
-- GETpaged `/zones` và defaults pageNumber1/pageSize10, GET detail và aggregate `/api/orchardmap` SHALL không đổi semantics/shape.
+- Items SHALL được order `ZoneName`, rồi `Id` tại SQL theo collation/order hiện hành. Không hứa .NET Ordinal hoặc natural numeric sequence.
+- GETpaged `/zones` và defaults pageNumber1/pageSize10, GET detail và aggregate `/api/orchardmap` SHALL giữ route/defaults, quyền và hình học; bỏ mã ở mọi shape.
 
 ### 3.2. Empty, giới hạn và lỗi
 
@@ -57,30 +57,24 @@ Nguồn quyết định: issue27; Navigator reviews `zone-map-api-plan-review-r1
 - Vượt cap ở byte guard SHALL trở thành Result conflict nói trên, không ngoại lệ limit thoát ra thành500. Các lỗi không phải vượt cap không được blanket-catch rồi đổi thành409.
 - Guard SHALL hoàn tất trước bắt đầu response thành công; không cắt stream HTTP đang gửi. Byte cap định nghĩa **JSON representation UTF-8**, không compressed bytes, framing/TLS hoặc đảm bảo mọi wire encoding được negotiation có cùng độ dài. Không đổi negotiation/media-type behavior cũ vì task này.
 
-## 4. POST tạo Zone — auto-code và tương thích
+## 4. POST tạo Zone — tên và mã cấp nội bộ
 
-- Route/operationId/success201/Location/ZoneDto và các field bắt buộc `zoneName`, `zonePolygon` SHALL giữ như baseline; `zoneCode` được optional+nullable JSON.
+- Giữ route, operationId, 201/Location, `zoneName`, `zonePolygon` và ID cha. Không có `zoneCode` trong request, response hay OpenAPI.
 
-| Input zoneCode | Behavior bắt buộc |
-| --- | --- |
-| Không có property | Server sinh code |
-| Explicit null | Server sinh code |
-| Chuỗi rỗng/whitespace | 400 `Zone.ZoneCode.Required`, không biến thành auto |
-| Manual nonblank | Trim + uppercase theo Domain hiện hành; max50 sau trim; kiểm duplicate trong orchard như cũ |
-| Sai JSON type | Giữ model-binding invalid-request behavior hiện hành, không coerce thành code |
+- Trường JSON dư không bind và không được dùng khi kiểm tên hoặc ghi audit.
 
-- Auto-code SHALL là `ZN-` +32 hex uppercase từ GUID mới, 35 ASCII, không dựa tên/count/sequence hoặc dùng cho auth. Zone.Id vẫn có lifecycle riêng hiện hành; rename không đổi code và manual/legacy code không bị viết lại.
-- Allocation SHALL chạy dưới existing `ISpatialCommand` transaction/applock protocol cùng orchard. Tối đa5 candidate existence checks trước Add; không retry request/test/SaveChanges sau DbUpdateException.
-- Khi cả5 candidate đã tồn tại, hệ thống SHALL trả409 `Zone.ZoneCodeAllocationFailed`; không Add Zone, không persist audit.
-- Unique index `(MemberOrchardId, ZoneCode)` SHALL tiếp tục là ràng buộc durable. Khi insert thực tế vi phạm đúng `IX_Zones_MemberOrchardId_ZoneCode` với relevant Zone exception entry, UoW SHALL trả409 `Zone.ZoneCodeAlreadyExists` và rollback atomic cả Zone/audit; không map mọi2601/2627 hoặc unrelated index thành lỗi Zone.
-- Auto/manual mode SHALL giữ ownership404, Boundary-required409, polygon validity/SRID4326/containment/nonoverlap, current-user audit, rowversion/deferred response lifecycle. Không unique ZoneName; hai Zone có cùng tên không bị chặn chỉ vì tên.
-- OpenAPI generated schema SHALL chứng minh `zoneCode` không required và cho null; C# nullable riêng không thay được bằng chứng schema/model binding. C# không bắt buộc default parameter trước required constructor parameters.
+- **Baseline trước Drop:** allocator `ZN-` + 32 hex, tối đa năm candidate và index mã theo vườn chỉ áp dụng cho runtime còn ghi `ZoneCode`. AC4/5 của issue27 là kết quả lịch sử.
+- **Sau Drop:** không có `Zones.ZoneCode` hoặc `IX_Zones_MemberOrchardId_ZoneCode`; tạo/đổi tên không sinh, dò hoặc ghi mã. Giữ transaction/applock của `ISpatialCommand` cùng vườn.
+- Giữ `Zone.ZoneCodeAllocationFailed` trong metadata công khai B6; sau Drop không còn nhánh runtime hết candidate.
+- SQL giữ unique `(MemberOrchardId, NormalizedNameKey)` và phân loại đúng index/entry V1; lỗi index khác không được báo nhầm là trùng tên.
+- Đường tạo bằng tên SHALL giữ ownership404, Boundary-required409, polygon validity/SRID4326/containment/nonoverlap, current-user audit, rowversion/deferred response lifecycle. Baseline issue27 từng cho phép trùng tên. Ở schema đích Issue #48, tạo hoặc đổi tên (mọi writer tương thích schema tương ứng) SHALL duy nhất theo khóa tên chuẩn hóa trong cùng `MemberOrchardId` (§3.1 Master Data); khác vườn được phép. Xung đột trả 409 `Zone.NameAlreadyExists`, không lưu thay đổi hoặc audit của bên thua.
+- Kiểm `zoneCode` vắng trong cả properties/required và raw JSON của GET/POST/PUT.
 
 ## 5. Lỗi, dữ liệu và bảo vệ baseline
 
-- Thêm đúng hai error codes409: `Zone.MapReadLimitExceeded`, `Zone.ZoneCodeAllocationFailed`, metadata/catalog đúng layer hiện hành và English descriptions. Duplicate dùng code cũ.
+- Thêm đúng hai error codes409: `Zone.MapReadLimitExceeded`, `Zone.ZoneCodeAllocationFailed`, metadata/catalog đúng layer hiện hành và English descriptions. Trùng tên dùng `Zone.NameAlreadyExists`, phân biệt với lỗi allocator.
 - ProblemDetails SHALL dùng pipeline chung, không tạo envelope lỗi riêng hoặc thay auth/validation codes cũ. Không thêm count/geometry/PII vào limit409.
-- Không schema migration, đổi indexes/FK/SRID, package, data cleanup hay generated code rewrite. ZoneCode varchar50/ZoneName Unicode100/rowversion/unique orchard-code giữ nguyên.
+- Issue27/B6 giữ cột/index mã ở baseline; bước Drop Issue #48 loại riêng cột/index mã nêu ở §4, không đổi `ZoneName`, `NormalizedNameKey`, rowVersion, FK/SRID hay lịch sử audit. Không chạy migration trên DB đang phục vụ từ quyền duyệt SPEC.
 - Update/Delete Zone SHALL giữ concurrency, rows containment, cannot-delete-with-rows/history và các lỗi hiện hành. GET không tạo audit record.
 
 ## 6. Phi chức năng và đo đạc
@@ -91,7 +85,9 @@ Không suy P95/SLA/production capacity/browser UX từ hai local runs. Per-threa
 
 Cancellation SHALL truyền qua DB query, mapping/counting theo conventions; checked arithmetic và capped read SHALL không bị giảm assertion/retry/sleep để xanh. Không services/runtime mới/cổng FE khi kiểm chứng; mọi dotnet qua canonical runner, shared DB test exclusive theo plan đã duyệt.
 
-## 7. Tiêu chí nghiệm thu issue27 — chỉ Navigator tick
+## 7. Tiêu chí nghiệm thu
+
+Các checkbox issue27 dưới đây là lịch sử của contract trước B6, không chứng minh API mới.
 
 - [x] AC1: Owned GET all trả đầy đủ >10 Zone, deterministic SQL order, full holes/closure/own versions; empty kể cả no Boundary đúng200; GETpaged/detail/aggregate không đổi.
 - [x] AC2: Auth/role/foreign/missing/Guid.Empty/malformed-route giữ đúng wire semantics và không leak ownership; error catalog/schema typed đủ branches.
@@ -101,6 +97,10 @@ Cancellation SHALL truyền qua DB query, mapping/counting theo conventions; che
 - [x] AC6: Geometry/auth/audit/update/delete/concurrency regressions giữ; build0warnings/0errors, architecture/full regression/coverage>=80% theo rules và approved test scope; không thêm package/migration/config hoặc đụng FE runtime.
 - [x] AC7: OpenAPI required/nullable+operation/error changes thực, generated schema/changelog và source commit/hash publication cùng featurePR; FE nhận precise wire semantics, không proposal-as-live hoặc raw evidence upload.
 - [ ] AC8: Navigator acceptance có source/evidence/provenance/snapshot/approval; agent dừng REVIEW. Issue chỉ hoàn tất khi acceptance và merge thực, không CI/merge thay acceptance.
+
+AC bổ sung Issue #48 (không thay lịch sử nghiệm thu issue27): tạo/đổi tên trùng khóa chuẩn hóa trong cùng vườn qua writer tương thích schema bị từ chối kể cả khi ghi đồng thời; khác vườn được phép, audit lịch sử không đổi. Sau Drop, tạo/đổi tên không cần cột mã; giữ uniqueness V1 và chỉ ghi audit cho giao dịch thành công. Các giới hạn unique ZoneName/migration ở §8 dưới đây thuộc baseline issue27, không phủ định ngoại lệ hẹp §4–5.
+
+- [ ] **B6 — chưa nghiệm thu:** GET/paged/detail/POST/PUT vắng zoneCode, SQL sort theo tên rồi ID; POST theo tên, mã dư không bind; cạnh tranh trong cùng vườn chỉ một winner và bên thua 409 `Zone.NameAlreadyExists`, không lộ mã hay ghi audit thừa. Kiểm OpenAPI sinh từ app.
 
 ## 8. Ngoài phạm vi
 

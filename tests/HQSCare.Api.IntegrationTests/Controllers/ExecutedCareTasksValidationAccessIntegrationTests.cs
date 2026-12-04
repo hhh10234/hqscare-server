@@ -311,14 +311,14 @@ public class ExecutedCareTasksValidationAccessIntegrationTests
         string[] expectedProperties =
         [
             "taskId", "taskType", "status", "executionMethod", "targetScope", "executionDate",
-            "completedAt", "verifiedAt", "cropSeasonId", "cropSeasonName", "zoneId", "zoneCode",
-            "zoneName", "rowId", "rowCode", "rowName", "plantId", "plantPositionCode",
+            "completedAt", "verifiedAt", "cropSeasonId", "cropSeasonName", "zoneId",
+            "zoneName", "rowId", "rowName", "plantId", "plantPositionCode",
             "targetPlantCount", "workerCount", "totalLaborCost"
         ];
 
         Assert.Multiple(() =>
         {
-            Assert.That(propertyNames, Has.Count.EqualTo(21));
+            Assert.That(propertyNames, Has.Count.EqualTo(19));
             Assert.That(propertyNames, Is.EquivalentTo(expectedProperties));
             Assert.That(propertyNames.Any(p => p.Contains("phone", StringComparison.OrdinalIgnoreCase)), Is.False);
             Assert.That(propertyNames.Any(p => p.Contains("rowVersion", StringComparison.OrdinalIgnoreCase)), Is.False);

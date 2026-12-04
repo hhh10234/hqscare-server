@@ -27,7 +27,7 @@ public class GetCareTasksPagedQueryHandlerTests
         _currentUser = new FakeCurrentUser(_ownerId);
         _timeProvider = new FakeTimeProvider(new DateTimeOffset(2026, 11, 9, 10, 0, 0, TimeSpan.Zero));
 
-        _orchard = MemberOrchard.Create("VO-01", "Vườn Thử Nghiệm", "Bến Tre");
+        _orchard = MemberOrchard.Create("Vườn Thử Nghiệm", "Bến Tre");
         _orchard.AssignOwner(_ownerId);
 
         _orchardRepository = new FakeMemberOrchardRepository();
@@ -61,7 +61,7 @@ public class GetCareTasksPagedQueryHandlerTests
     {
         var handler = CreateHandler();
         var foreignOwnerId = Guid.NewGuid();
-        var foreignOrchard = MemberOrchard.Create("VO-02", "Vườn Khác", "Tiền Giang");
+        var foreignOrchard = MemberOrchard.Create("Vườn Khác", "Tiền Giang");
         foreignOrchard.AssignOwner(foreignOwnerId);
         _orchardRepository.Orchards.Add(foreignOrchard);
 
@@ -81,7 +81,7 @@ public class GetCareTasksPagedQueryHandlerTests
     public async Task WhenOwnerHasMultipleOrchards_ShouldForwardExplicitRequestedOrchardId_AndNotDefaultToFirst()
     {
         var handler = CreateHandler();
-        var secondOrchard = MemberOrchard.Create("VO-02", "Vườn Thứ Hai", "Vĩnh Long");
+        var secondOrchard = MemberOrchard.Create("Vườn Thứ Hai", "Vĩnh Long");
         secondOrchard.AssignOwner(_ownerId);
         _orchardRepository.Orchards.Add(secondOrchard);
 

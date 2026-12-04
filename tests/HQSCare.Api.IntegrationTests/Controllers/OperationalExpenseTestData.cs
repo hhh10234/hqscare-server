@@ -29,8 +29,10 @@ internal static class OperationalExpenseTestData
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
         var polygon = MonitoringReportingTestHelpers.CreatePolygon(106.1, 10.1, 106.2, 10.2);
-        var zone = Zone.Create(orchardId, $"Z_{Guid.NewGuid():N}"[..10], zoneName, polygon);
+        var zoneLegacyCode = ($"Z_{Guid.NewGuid():N}"[..10]).Trim().ToUpperInvariant();
+        var zone = Zone.Create(orchardId, zoneName, polygon);
         await db.Zones.AddAsync(zone);
+        db.Entry(zone).SetLegacyCatalogCode("ZoneCode", zoneLegacyCode);
         await db.SaveChangesAsync();
         return zone.Id;
     }

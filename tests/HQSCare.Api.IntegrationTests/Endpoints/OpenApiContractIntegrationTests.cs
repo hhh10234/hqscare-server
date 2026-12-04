@@ -256,7 +256,16 @@ public class OpenApiContractIntegrationTests
         ["post /api/orchards/{orchardId}/findings/{findingId}/resolve"] = "Findings_Resolve",
         ["post /api/orchards/{orchardId}/findings/{findingId}/corrective-tasks"] = "Findings_CreateCorrectiveTask",
         ["post /api/orchards/{orchardId}/findings/{findingId}/photos"] = "Findings_UploadPhoto",
-        ["get /api/orchards/{orchardId}/findings/{findingId}/photos/{photoId}"] = "Findings_GetPhoto"
+        ["get /api/orchards/{orchardId}/findings/{findingId}/photos/{photoId}"] = "Findings_GetPhoto",
+        ["post /api/fruit-types/by-name"] = "FruitTypes_CreateByName",
+        ["get /api/fruit-types/name-options"] = "FruitTypes_GetNameOptions",
+        ["get /api/orchards/{orchardId}/zones/name-options"] = "Orchards_GetZoneNameOptions",
+        ["post /api/orchards/{orchardId}/zones/{zoneId}/rows/by-name"] = "PlantingRows_CreateByName",
+        ["get /api/orchards/{orchardId}/zones/{zoneId}/rows/name-options"] = "PlantingRows_GetNameOptions",
+        ["post /api/units/by-name"] = "Units_CreateByName",
+        ["get /api/units/name-options"] = "Units_GetNameOptions",
+        ["post /api/varieties/by-name"] = "Varieties_CreateByName",
+        ["get /api/varieties/name-options"] = "Varieties_GetNameOptions"
     };
 
     private CustomWebApplicationFactory _factory = null!;
@@ -292,6 +301,237 @@ public class OpenApiContractIntegrationTests
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var content = await response.Content.ReadAsStringAsync();
         return JsonDocument.Parse(content);
+    }
+
+    [Test]
+    public async Task LiveOpenApi_PathsAndComponentsMatchGeneratedSnapshot()
+    {
+        using var live = await GetOpenApiDocumentAsync();
+        var snapshotPath = Path.Combine(AppContext.BaseDirectory, "openapi.json");
+        await using var stream = File.OpenRead(snapshotPath);
+        using var snapshot = await JsonDocument.ParseAsync(stream);
+
+        using (Assert.EnterMultipleScope())
+        {
+            foreach (var section in new[] { "paths", "components" })
+            {
+                var expected = snapshot.RootElement.GetProperty(section);
+                var actual = live.RootElement.GetProperty(section);
+                var expectedEntries = expected.EnumerateObject().ToDictionary(entry => entry.Name, entry => entry.Value);
+                var actualEntries = actual.EnumerateObject().ToDictionary(entry => entry.Name, entry => entry.Value);
+                Assert.That(actualEntries.Keys, Is.EquivalentTo(expectedEntries.Keys), section);
+                foreach (var (name, entry) in expectedEntries)
+                {
+                    if (actualEntries.TryGetValue(name, out var liveEntry))
+                    {
+                        Assert.That(JsonElement.DeepEquals(liveEntry, entry), Is.True, $"Contract drift at {section}/{name}.");
+                    }
+                }
+            }
+        }
+    }
+
+    [Test]
+    public async Task CatalogSchemas_ExcludeLegacyCodesFromPropertiesAndRequiredFields()
+    {
+        using var doc = await GetOpenApiDocumentAsync();
+        var schemas = doc.RootElement.GetProperty("components").GetProperty("schemas");
+        string[] catalogSchemas = ["CreateFruitTypeCommand", "CreateVarietyCommand", "FruitTypeDto", "VarietyDto"];
+        string[] removed = ["orchardCode", "zoneCode", "rowCode", "varietyCode", "fruitTypeCode"];
+        using (Assert.EnterMultipleScope())
+        {
+            foreach (var schema in schemas.EnumerateObject())
+            {
+                if (schema.Value.TryGetProperty("properties", out var properties))
+                {
+                    Assert.That(properties.EnumerateObject().Select(property => property.Name), Has.None.Matches<string>(removed.Contains), schema.Name);
+                }
+                if (schema.Value.TryGetProperty("required", out var required))
+                {
+                    Assert.That(required.EnumerateArray().Select(item => item.GetString()), Has.None.Matches<string>(removed.Contains), schema.Name);
+                }
+            }
+            foreach (var name in catalogSchemas)
+            {
+                var schema = schemas.GetProperty(name);
+                Assert.That(schema.GetProperty("properties").TryGetProperty("code", out _), Is.False, name);
+                if (schema.TryGetProperty("required", out var required))
+                {
+                    Assert.That(required.EnumerateArray().Select(item => item.GetString()), Does.Not.Contain("code"), name);
+                }
+            }
+            foreach (var path in new[] { "/api/orchardmap/search", "/api/orchards/{orchardId}/spatial-summary" })
+            {
+                var parameters = doc.RootElement.GetProperty("paths").GetProperty(path).GetProperty("get").GetProperty("parameters")
+                    .EnumerateArray().ToArray();
+                Assert.That(parameters.Any(parameter => string.Equals(parameter.GetProperty("name").GetString(),
+                    "fruitType", StringComparison.OrdinalIgnoreCase)), Is.False, path);
+                var fruitTypeId = parameters.Single(parameter => string.Equals(parameter.GetProperty("name").GetString(),
+                    "fruitTypeId", StringComparison.OrdinalIgnoreCase));
+                Assert.That(fruitTypeId.GetProperty("in").GetString(), Is.EqualTo("query"), path);
+                Assert.That(fruitTypeId.GetProperty("schema").GetProperty("format").GetString(), Is.EqualTo("uuid"), path);
+            }
+        }
+    }
+
+    [Test]
+    public async Task LegacyCatalogContract_ExamplesAndValidationMetadata_DoNotExposeRetiredInput()
+    {
+        const string validationItem = "validationErrorItem";
+        const string errorCode = "errorCode";
+        (string Code, string Location)[] commonBody =
+        [
+            ("Common.ValidationFailed", errorCode), ("Common.InvalidInput", validationItem),
+            ("Common.InvalidInputType", validationItem), ("Common.InvalidJsonFormat", validationItem), ("Common.Validation", validationItem)
+        ];
+        (string Code, string Location)[] commonQuery =
+        [
+            ("Common.ValidationFailed", errorCode), ("Common.InvalidInput", validationItem),
+            ("Common.InvalidInputType", validationItem), ("Common.Validation", validationItem), ("Common.FruitType.Unsupported", validationItem)
+        ];
+        string[] orchardFields =
+        [
+            "MemberOrchard.TargetOwnerId.Required", "MemberOrchard.OrchardName.Required", "MemberOrchard.OrchardName.TooLong",
+            "MemberOrchard.OrchardName.InvalidUnicode", "MemberOrchard.Address.Required", "MemberOrchard.Address.TooLong",
+            "MemberOrchard.ApproximateArea.OutOfRange", "MemberOrchard.ContactInformation.TooLong"
+        ];
+        string[] zoneFields =
+        [
+            "Zone.OrchardId.Required", "Zone.ZoneName.Required", "Zone.ZoneName.TooLong", "Zone.ZoneName.InvalidUnicode",
+            "Zone.ZonePolygon.Required", "Zone.ZonePolygon.InvalidFormat"
+        ];
+        string[] rowFields =
+        [
+            "PlantingRow.OrchardId.Required", "PlantingRow.ZoneId.Required", "PlantingRow.RowName.Required", "PlantingRow.RowName.TooLong",
+            "PlantingRow.RowName.InvalidUnicode", "PlantingRow.RowLineGeometry.Required", "PlantingRow.RowLineGeometry.InvalidFormat"
+        ];
+        string[] fruitFields = ["FruitType.Name.Required", "FruitType.Name.TooLong", "FruitType.Name.InvalidUnicode", "FruitType.Description.TooLong"];
+        string[] varietyFields =
+        [
+            "Variety.FruitTypeId.Required", "Variety.Name.Required", "Variety.Name.TooLong", "Variety.Name.InvalidUnicode", "Variety.Description.TooLong"
+        ];
+        string[] searchFields =
+        [
+            "Common.SearchTerm.TooLong", "OrchardMap.LifecycleStatuses.InvalidValue",
+            "OrchardMap.ObjectTypes.InvalidValue", "OrchardMap.SearchTerm.Required"
+        ];
+        (string Path, string[] Fields, string[] BusinessErrors)[] createOperations =
+        [
+            ("/api/member-orchards-register", orchardFields, []),
+            ("/api/orchards/{orchardId}/zones", zoneFields, ["Zone.NotWithinOrchardBoundary"]),
+            ("/api/orchards/{orchardId}/zones/{zoneId}/rows", rowFields, ["PlantingRow.InvalidGeometry", "PlantingRow.NotWithinZonePolygon"]),
+            ("/api/orchards/{orchardId}/zones/{zoneId}/rows/by-name", rowFields, ["PlantingRow.InvalidGeometry", "PlantingRow.NotWithinZonePolygon"]),
+            ("/api/fruit-types", fruitFields, []),
+            ("/api/fruit-types/by-name", fruitFields, []),
+            ("/api/varieties", varietyFields, []),
+            ("/api/varieties/by-name", varietyFields, [])
+        ];
+
+        using var live = await GetOpenApiDocumentAsync();
+        await using var stream = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "openapi.json"));
+        using var snapshot = await JsonDocument.ParseAsync(stream);
+        using (Assert.EnterMultipleScope())
+        {
+            foreach (var (document, label) in new[] { (live, "live"), (snapshot, "snapshot") })
+            {
+                var paths = document.RootElement.GetProperty("paths");
+                foreach (var (path, fields, businessErrors) in createOperations)
+                {
+                    var expected = commonBody.Concat(fields.Select(code => (code, validationItem)))
+                        .Concat(businessErrors.Select(code => (code, errorCode)));
+                    AssertValidationMetadata(paths, path, "post", expected, label);
+                }
+
+                AssertValidationMetadata(paths, "/api/orchardmap/search", "get",
+                    commonQuery.Concat(searchFields.Select(code => (code, validationItem))), label);
+                AssertValidationMetadata(paths, "/api/orchards/{orchardId}/spatial-summary", "get", commonQuery, label);
+                AssertExamplesDoNotExposeLegacyCodes(document.RootElement, label);
+            }
+        }
+    }
+
+    private static void AssertValidationMetadata(JsonElement paths, string path, string method,
+        IEnumerable<(string Code, string Location)> expected, string label)
+    {
+        var response = paths.GetProperty(path).GetProperty(method).GetProperty("responses").GetProperty("400");
+        var actual = response.GetProperty("x-error-codes").EnumerateArray()
+            .Select(item => (item.GetProperty("code").GetString(), item.GetProperty("location").GetString()));
+        Assert.That(actual, Is.EquivalentTo(expected), $"{label} {method} {path} 400 error tuples");
+    }
+
+    private static void AssertExamplesDoNotExposeLegacyCodes(JsonElement document, string label)
+    {
+        string[] namedFields = ["orchardCode", "zoneCode", "rowCode", "fruitTypeCode", "varietyCode"];
+        string[] catalogSchemas = ["CreateFruitTypeCommand", "CreateFruitTypeByNameCommand", "CreateVarietyCommand", "CreateVarietyByNameCommand",
+            "FruitTypeDto", "FruitTypeNameOptionDto", "VarietyDto", "VarietyNameOptionDto"];
+        var generatedCode = new Regex(@"\b(?:BRIDGED_|ZN-|ROW_|FRUIT_|VARIETY_)[0-9a-f]{32}\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        var schemas = document.GetProperty("components").GetProperty("schemas");
+        foreach (var schema in schemas.EnumerateObject())
+        {
+            Visit(schema.Value, $"{label}/components/schemas/{schema.Name}", catalogSchemas.Contains(schema.Name), rejectFruitTypeAlias: false);
+        }
+
+        foreach (var path in document.GetProperty("paths").EnumerateObject())
+        {
+            var catalog = path.Name.StartsWith("/api/fruit-types", StringComparison.Ordinal) ||
+                path.Name.StartsWith("/api/varieties", StringComparison.Ordinal);
+            var spatial = path.Name is "/api/orchardmap/search" or "/api/orchards/{orchardId}/spatial-summary";
+            Visit(path.Value, $"{label}{path.Name}", catalog, spatial);
+        }
+
+        void Visit(JsonElement node, string location, bool rejectCode, bool rejectFruitTypeAlias)
+        {
+            if (node.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var item in node.EnumerateArray())
+                {
+                    Visit(item, location, rejectCode, rejectFruitTypeAlias);
+                }
+            }
+            else if (node.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var property in node.EnumerateObject())
+                {
+                    var child = $"{location}/{property.Name}";
+                    if (property.Name is "example" or "examples")
+                    {
+                        InspectSample(property.Value, child, rejectCode, rejectFruitTypeAlias);
+                    }
+                    else
+                    {
+                        // ProblemDetails keeps validationErrors[].code and may name the retired query as an error field.
+                        var isErrorResponse = property.Name.Length == 3 && property.Name[0] is '4' or '5' &&
+                            int.TryParse(property.Name, out _);
+                        Visit(property.Value, child, rejectCode && !isErrorResponse, rejectFruitTypeAlias && !isErrorResponse);
+                    }
+                }
+            }
+        }
+
+        void InspectSample(JsonElement sample, string location, bool rejectCode, bool rejectFruitTypeAlias)
+        {
+            if (sample.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var item in sample.EnumerateArray())
+                {
+                    InspectSample(item, location, rejectCode, rejectFruitTypeAlias);
+                }
+            }
+            else if (sample.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var property in sample.EnumerateObject())
+                {
+                    var child = $"{location}/{property.Name}";
+                    Assert.That(namedFields.Contains(property.Name, StringComparer.OrdinalIgnoreCase) ||
+                        (rejectCode && property.Name == "code") || (rejectFruitTypeAlias && property.Name == "fruitType"), Is.False, child);
+                    InspectSample(property.Value, child, rejectCode, rejectFruitTypeAlias);
+                }
+            }
+            else if (sample.ValueKind == JsonValueKind.String)
+            {
+                Assert.That(generatedCode.IsMatch(sample.GetString()!), Is.False, location);
+            }
+        }
     }
 
     [Test]
@@ -478,7 +718,7 @@ public class OpenApiContractIntegrationTests
     }
 
     [Test]
-    public async Task ZoneMapApiEvolution_OpenApiContract_ShouldExposeGetAllZonesAndNullableCreateZoneCode()
+    public async Task ZoneMapApiEvolution_OpenApiContract_ExposesGetAllZonesAndCreatesByName()
     {
         using var doc = await GetOpenApiDocumentAsync();
         var root = doc.RootElement;
@@ -512,16 +752,8 @@ public class OpenApiContractIntegrationTests
 
         Assert.That(schemas.TryGetProperty("CreateZoneRequest", out var createZoneRequestSchema), Is.True);
         var createZoneProps = createZoneRequestSchema.GetProperty("properties");
-        Assert.That(createZoneProps.TryGetProperty("zoneCode", out var zoneCodeProp), Is.True);
-
-        var isNullableFlag = zoneCodeProp.TryGetProperty("nullable", out var nullableProp)
-            && nullableProp.ValueKind == JsonValueKind.True;
-        var isNullableTypeArray = zoneCodeProp.TryGetProperty("type", out var typeProp)
-            && typeProp.ValueKind == JsonValueKind.Array
-            && typeProp.EnumerateArray().Select(x => x.GetString()).Contains("null");
-
-        Assert.That(isNullableFlag || isNullableTypeArray, Is.True,
-            "CreateZoneRequest.zoneCode must be marked nullable in openapi.json (via nullable: true or type: ['string', 'null']).");
+        Assert.That(createZoneProps.TryGetProperty("zoneCode", out _), Is.False);
+        Assert.That(createZoneProps.TryGetProperty("zoneName", out _), Is.True);
 
         if (createZoneRequestSchema.TryGetProperty("required", out var requiredProp))
         {
@@ -603,7 +835,7 @@ public class OpenApiContractIntegrationTests
     }
 
     [Test]
-    public async Task CreateZone_WhenWrongJsonTypeForZoneCode_Returns400ProblemDetailsWithInvalidInputType()
+    public async Task CreateZone_WhenObsoleteZoneCodeHasUnexpectedType_StillChecksOrchardOwnership()
     {
         var (token, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -622,23 +854,17 @@ public class OpenApiContractIntegrationTests
             Encoding.UTF8,
             "application/json");
 
-        var response = await _client.PostAsync($"/api/orchards/{Guid.NewGuid()}/zones", content);
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        using var response = await _client.PostAsync($"/api/orchards/{Guid.NewGuid()}/zones", content);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
         Assert.That(response.Content.Headers.ContentType?.MediaType, Is.EqualTo("application/problem+json"));
 
-        var body = await response.Content.ReadAsStringAsync();
-        using var doc = JsonDocument.Parse(body);
+        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         var root = doc.RootElement;
-
         Assert.Multiple(() =>
         {
-            Assert.That(root.GetProperty("status").GetInt32(), Is.EqualTo(400));
-            Assert.That(root.GetProperty("errorCode").GetString(), Is.EqualTo("Common.ValidationFailed"));
-
-            var validationErrors = root.GetProperty("validationErrors").EnumerateArray().ToList();
-            var zoneCodeError = validationErrors.FirstOrDefault(e => e.GetProperty("field").GetString() == "zoneCode");
-            Assert.That(zoneCodeError.ValueKind, Is.Not.EqualTo(JsonValueKind.Undefined), "Must report validation error for field 'zoneCode'.");
-            Assert.That(zoneCodeError.GetProperty("code").GetString(), Is.EqualTo("Common.InvalidInputType"));
+            Assert.That(root.GetProperty("status").GetInt32(), Is.EqualTo(404));
+            Assert.That(root.GetProperty("errorCode").GetString(), Is.EqualTo("MemberOrchard.NotFound"));
+            Assert.That(root.GetProperty("traceId").GetString(), Is.Not.Empty);
         });
     }
 

@@ -269,11 +269,14 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
             db.Plants.Add(pomeloPlant);
 
             // Active Mango plant placed into ZoneSouth (Zone 2) instead of ZoneNorth (Zone 1)
-            var rowZone2 = PlantingRow.Create(envWrongZone.SecondaryZoneId, $"R2_{Guid.NewGuid().ToString("N")[..6]}", "Row Zone 2",
+            var rowZone2 = PlantingRow.Create(envWrongZone.SecondaryZoneId, "Row Zone 2",
                 _geometryFactory.CreateLineString([new Coordinate(106.021, 10.021), new Coordinate(106.025, 10.025)]));
             var posZone2 = PlantPosition.Create(rowZone2.Id, 1, _geometryFactory.CreatePoint(new Coordinate(106.022, 10.022)));
             var plantZone2 = Plant.Create(posZone2.Id, envWrongZone.VarietyId, today.AddDays(-5), today).Value;
             db.PlantingRows.Add(rowZone2);
+#if !NAME_KEY_DROP
+            db.Entry(rowZone2).Property<string>("RowCode").CurrentValue = $"R2_{Guid.NewGuid():N}"[..9].ToUpperInvariant();
+#endif
             db.PlantPositions.Add(posZone2);
             db.Plants.Add(plantZone2);
 
@@ -1247,12 +1250,15 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
                 .SingleAsync(l => l.Id == envA.LifecycleId);
 
             // Seed Pomelo lifecycle + active plant in Zone 2 for filter separation
-            var rowZone2 = PlantingRow.Create(zone2.Id, $"R2_{Guid.NewGuid().ToString("N")[..6]}", "Row 2",
+            var rowZone2 = PlantingRow.Create(zone2.Id, "Row 2",
                 _geometryFactory.CreateLineString([new Coordinate(106.021, 10.021), new Coordinate(106.025, 10.025)]));
             var posZone2 = PlantPosition.Create(rowZone2.Id, 1, _geometryFactory.CreatePoint(new Coordinate(106.022, 10.022)));
             var today = TimeProvider.System.GetVietnamToday();
             var pomeloPlant = Plant.Create(posZone2.Id, envA.SecondaryVarietyId, today.AddDays(-5), today).Value;
             db.PlantingRows.Add(rowZone2);
+#if !NAME_KEY_DROP
+            db.Entry(rowZone2).Property<string>("RowCode").CurrentValue = $"R2_{Guid.NewGuid():N}"[..9].ToUpperInvariant();
+#endif
             db.PlantPositions.Add(posZone2);
             db.Plants.Add(pomeloPlant);
 
@@ -2169,74 +2175,112 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
         // 1. Missing/foreign CropSeason
         await AssertProblemDetailsAsync(await _client.PostAsJsonAsync("/api/care-tasks", new CreateRoutineCareTaskRequestDto
         {
-            TargetScope = CareTaskTargetScope.Zone, TargetZoneId = envA.ZoneId, ExecutionDate = tomorrow,
-            ExecutionMethod = CareTaskExecutionMethod.Personal, CropSeasonId = Guid.NewGuid(), CropSeasonStageId = envA.CropSeasonStageId
+            TargetScope = CareTaskTargetScope.Zone,
+            TargetZoneId = envA.ZoneId,
+            ExecutionDate = tomorrow,
+            ExecutionMethod = CareTaskExecutionMethod.Personal,
+            CropSeasonId = Guid.NewGuid(),
+            CropSeasonStageId = envA.CropSeasonStageId
         }), HttpStatusCode.NotFound, "CropSeason.NotFound");
         await AssertProblemDetailsAsync(await _client.PostAsJsonAsync("/api/care-tasks", new CreateRoutineCareTaskRequestDto
         {
-            TargetScope = CareTaskTargetScope.Zone, TargetZoneId = envA.ZoneId, ExecutionDate = tomorrow,
-            ExecutionMethod = CareTaskExecutionMethod.Personal, CropSeasonId = envB.CropSeasonId, CropSeasonStageId = envB.CropSeasonStageId
+            TargetScope = CareTaskTargetScope.Zone,
+            TargetZoneId = envA.ZoneId,
+            ExecutionDate = tomorrow,
+            ExecutionMethod = CareTaskExecutionMethod.Personal,
+            CropSeasonId = envB.CropSeasonId,
+            CropSeasonStageId = envB.CropSeasonStageId
         }), HttpStatusCode.NotFound, "CropSeason.NotFound");
 
         // 2. Closed CropSeason
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokClosed);
         await AssertProblemDetailsAsync(await _client.PostAsJsonAsync("/api/care-tasks", new CreateRoutineCareTaskRequestDto
         {
-            TargetScope = CareTaskTargetScope.Zone, TargetZoneId = envClosed.ZoneId, ExecutionDate = tomorrow,
-            ExecutionMethod = CareTaskExecutionMethod.Personal, CropSeasonId = closedSeasonId, CropSeasonStageId = closedStageId
+            TargetScope = CareTaskTargetScope.Zone,
+            TargetZoneId = envClosed.ZoneId,
+            ExecutionDate = tomorrow,
+            ExecutionMethod = CareTaskExecutionMethod.Personal,
+            CropSeasonId = closedSeasonId,
+            CropSeasonStageId = closedStageId
         }), HttpStatusCode.Conflict, "CareTask.CropSeasonNotActive");
 
         // 3. Missing CropSeasonStage
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokenA);
         await AssertProblemDetailsAsync(await _client.PostAsJsonAsync("/api/care-tasks", new CreateRoutineCareTaskRequestDto
         {
-            TargetScope = CareTaskTargetScope.Zone, TargetZoneId = envA.ZoneId, ExecutionDate = tomorrow,
-            ExecutionMethod = CareTaskExecutionMethod.Personal, CropSeasonId = envA.CropSeasonId, CropSeasonStageId = Guid.NewGuid()
+            TargetScope = CareTaskTargetScope.Zone,
+            TargetZoneId = envA.ZoneId,
+            ExecutionDate = tomorrow,
+            ExecutionMethod = CareTaskExecutionMethod.Personal,
+            CropSeasonId = envA.CropSeasonId,
+            CropSeasonStageId = Guid.NewGuid()
         }), HttpStatusCode.NotFound, "CropSeason.StageNotFound");
 
         // 4. Non-active CropSeasonStage
         await AssertProblemDetailsAsync(await _client.PostAsJsonAsync("/api/care-tasks", new CreateRoutineCareTaskRequestDto
         {
-            TargetScope = CareTaskTargetScope.Zone, TargetZoneId = envA.ZoneId, ExecutionDate = tomorrow,
-            ExecutionMethod = CareTaskExecutionMethod.Personal, CropSeasonId = envA.CropSeasonId, CropSeasonStageId = nonActiveStageId
+            TargetScope = CareTaskTargetScope.Zone,
+            TargetZoneId = envA.ZoneId,
+            ExecutionDate = tomorrow,
+            ExecutionMethod = CareTaskExecutionMethod.Personal,
+            CropSeasonId = envA.CropSeasonId,
+            CropSeasonStageId = nonActiveStageId
         }), HttpStatusCode.BadRequest, "CareTask.CrossOrchardTarget");
 
         // 5. Missing/foreign ExpectedCareId
         await AssertProblemDetailsAsync(await _client.PostAsJsonAsync("/api/care-tasks", new CreateRoutineCareTaskRequestDto
         {
-            TargetScope = CareTaskTargetScope.Zone, TargetZoneId = envA.ZoneId, ExecutionDate = tomorrow,
-            ExecutionMethod = CareTaskExecutionMethod.Personal, CropSeasonId = envA.CropSeasonId,
-            CropSeasonStageId = envA.CropSeasonStageId, ExpectedCareId = Guid.NewGuid()
+            TargetScope = CareTaskTargetScope.Zone,
+            TargetZoneId = envA.ZoneId,
+            ExecutionDate = tomorrow,
+            ExecutionMethod = CareTaskExecutionMethod.Personal,
+            CropSeasonId = envA.CropSeasonId,
+            CropSeasonStageId = envA.CropSeasonStageId,
+            ExpectedCareId = Guid.NewGuid()
         }), HttpStatusCode.NotFound, "CropSeason.CareActionNotFound");
         await AssertProblemDetailsAsync(await _client.PostAsJsonAsync("/api/care-tasks", new CreateRoutineCareTaskRequestDto
         {
-            TargetScope = CareTaskTargetScope.Zone, TargetZoneId = envA.ZoneId, ExecutionDate = tomorrow,
-            ExecutionMethod = CareTaskExecutionMethod.Personal, CropSeasonId = envA.CropSeasonId,
-            CropSeasonStageId = envA.CropSeasonStageId, ExpectedCareId = envB.RecurringExpectedCareId
+            TargetScope = CareTaskTargetScope.Zone,
+            TargetZoneId = envA.ZoneId,
+            ExecutionDate = tomorrow,
+            ExecutionMethod = CareTaskExecutionMethod.Personal,
+            CropSeasonId = envA.CropSeasonId,
+            CropSeasonStageId = envA.CropSeasonStageId,
+            ExpectedCareId = envB.RecurringExpectedCareId
         }), HttpStatusCode.NotFound, "CropSeason.CareActionNotFound");
 
         // 6. ExpectedCareId belonging to another stage
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokTrans);
         await AssertProblemDetailsAsync(await _client.PostAsJsonAsync("/api/care-tasks", new CreateRoutineCareTaskRequestDto
         {
-            TargetScope = CareTaskTargetScope.Zone, TargetZoneId = envTransitioned.ZoneId, ExecutionDate = tomorrow,
-            ExecutionMethod = CareTaskExecutionMethod.Personal, CropSeasonId = transitionedSeasonId,
-            CropSeasonStageId = activeStageAfterTransitionId, ExpectedCareId = closedStageExpectedCareId
+            TargetScope = CareTaskTargetScope.Zone,
+            TargetZoneId = envTransitioned.ZoneId,
+            ExecutionDate = tomorrow,
+            ExecutionMethod = CareTaskExecutionMethod.Personal,
+            CropSeasonId = transitionedSeasonId,
+            CropSeasonStageId = activeStageAfterTransitionId,
+            ExpectedCareId = closedStageExpectedCareId
         }), HttpStatusCode.BadRequest, "CareTask.CrossOrchardTarget");
 
         // 7. Missing & foreign InventoryItemId
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokenA);
         await AssertProblemDetailsAsync(await _client.PostAsJsonAsync("/api/care-tasks", new CreateRoutineCareTaskRequestDto
         {
-            TargetScope = CareTaskTargetScope.Zone, TargetZoneId = envA.ZoneId, ExecutionDate = tomorrow,
-            ExecutionMethod = CareTaskExecutionMethod.Personal, CropSeasonId = envA.CropSeasonId,
+            TargetScope = CareTaskTargetScope.Zone,
+            TargetZoneId = envA.ZoneId,
+            ExecutionDate = tomorrow,
+            ExecutionMethod = CareTaskExecutionMethod.Personal,
+            CropSeasonId = envA.CropSeasonId,
             CropSeasonStageId = envA.CropSeasonStageId,
             PlannedResources = [new PlannedResourceInputDto { InventoryItemId = Guid.NewGuid(), PlannedQuantity = 1m }]
         }), HttpStatusCode.NotFound, "InventoryItem.NotFound");
         await AssertProblemDetailsAsync(await _client.PostAsJsonAsync("/api/care-tasks", new CreateRoutineCareTaskRequestDto
         {
-            TargetScope = CareTaskTargetScope.Zone, TargetZoneId = envA.ZoneId, ExecutionDate = tomorrow,
-            ExecutionMethod = CareTaskExecutionMethod.Personal, CropSeasonId = envA.CropSeasonId,
+            TargetScope = CareTaskTargetScope.Zone,
+            TargetZoneId = envA.ZoneId,
+            ExecutionDate = tomorrow,
+            ExecutionMethod = CareTaskExecutionMethod.Personal,
+            CropSeasonId = envA.CropSeasonId,
             CropSeasonStageId = envA.CropSeasonStageId,
             PlannedResources = [new PlannedResourceInputDto { InventoryItemId = envB.MaterialItemId, PlannedQuantity = 1m }]
         }), HttpStatusCode.NotFound, "InventoryItem.NotFound");
@@ -2263,11 +2307,14 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var rowSouth = PlantingRow.Create(env.SecondaryZoneId, $"RS_{Guid.NewGuid().ToString("N")[..6]}", "Row South",
+            var rowSouth = PlantingRow.Create(env.SecondaryZoneId, "Row South",
                 _geometryFactory.CreateLineString([new Coordinate(106.021, 10.021), new Coordinate(106.025, 10.025)]));
             var posSouth = PlantPosition.Create(rowSouth.Id, 1, _geometryFactory.CreatePoint(new Coordinate(106.022, 10.022)));
             var southPlant = Plant.Create(posSouth.Id, env.VarietyId, new DateOnly(2026, 1, 1), TimeProvider.System.GetVietnamToday()).Value;
             db.PlantingRows.Add(rowSouth);
+#if !NAME_KEY_DROP
+            db.Entry(rowSouth).Property<string>("RowCode").CurrentValue = $"RS_{Guid.NewGuid():N}"[..9].ToUpperInvariant();
+#endif
             db.PlantPositions.Add(posSouth);
             db.Plants.Add(southPlant);
             await db.SaveChangesAsync();
@@ -2490,30 +2537,50 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
         // (a) Linked OneTimeAction (default MaterialFertilizer = 5m) with omitted/null PlannedResources
         var respDefault1 = await _client.PostAsJsonAsync("/api/care-tasks", new CreateRoutineCareTaskRequestDto
         {
-            TargetScope = CareTaskTargetScope.Zone, TargetZoneId = env.ZoneId, ExecutionDate = tomorrow,
-            ExecutionMethod = CareTaskExecutionMethod.Personal, CropSeasonId = env.CropSeasonId,
-            CropSeasonStageId = env.CropSeasonStageId, ExpectedCareId = env.OneTimeExpectedCareId, PlannedResources = null
+            TargetScope = CareTaskTargetScope.Zone,
+            TargetZoneId = env.ZoneId,
+            ExecutionDate = tomorrow,
+            ExecutionMethod = CareTaskExecutionMethod.Personal,
+            CropSeasonId = env.CropSeasonId,
+            CropSeasonStageId = env.CropSeasonStageId,
+            ExpectedCareId = env.OneTimeExpectedCareId,
+            PlannedResources = null
         });
         // Second call pushes pool reserve 5m -> 10m against OnHand = 6m -> ShortageWarning = 4m
         var respDefault2 = await _client.PostAsJsonAsync("/api/care-tasks", new CreateRoutineCareTaskRequestDto
         {
-            TargetScope = CareTaskTargetScope.Zone, TargetZoneId = env.ZoneId, ExecutionDate = tomorrow,
-            ExecutionMethod = CareTaskExecutionMethod.Personal, CropSeasonId = env.CropSeasonId,
-            CropSeasonStageId = env.CropSeasonStageId, ExpectedCareId = env.OneTimeExpectedCareId, PlannedResources = null
+            TargetScope = CareTaskTargetScope.Zone,
+            TargetZoneId = env.ZoneId,
+            ExecutionDate = tomorrow,
+            ExecutionMethod = CareTaskExecutionMethod.Personal,
+            CropSeasonId = env.CropSeasonId,
+            CropSeasonStageId = env.CropSeasonStageId,
+            ExpectedCareId = env.OneTimeExpectedCareId,
+            PlannedResources = null
         });
         // (b) Linked OneTimeAction with explicit []
         var respOverrideEmpty = await _client.PostAsJsonAsync("/api/care-tasks", new CreateRoutineCareTaskRequestDto
         {
-            TargetScope = CareTaskTargetScope.Zone, TargetZoneId = env.ZoneId, ExecutionDate = tomorrow,
-            ExecutionMethod = CareTaskExecutionMethod.Personal, CropSeasonId = env.CropSeasonId,
-            CropSeasonStageId = env.CropSeasonStageId, ExpectedCareId = env.OneTimeExpectedCareId, PlannedResources = []
+            TargetScope = CareTaskTargetScope.Zone,
+            TargetZoneId = env.ZoneId,
+            ExecutionDate = tomorrow,
+            ExecutionMethod = CareTaskExecutionMethod.Personal,
+            CropSeasonId = env.CropSeasonId,
+            CropSeasonStageId = env.CropSeasonStageId,
+            ExpectedCareId = env.OneTimeExpectedCareId,
+            PlannedResources = []
         });
         // (c) Unlinked ExpectedCareId = null with PlannedResources = null
         var respUnlinked = await _client.PostAsJsonAsync("/api/care-tasks", new CreateRoutineCareTaskRequestDto
         {
-            TargetScope = CareTaskTargetScope.Zone, TargetZoneId = env.ZoneId, ExecutionDate = tomorrow,
-            ExecutionMethod = CareTaskExecutionMethod.Personal, CropSeasonId = env.CropSeasonId,
-            CropSeasonStageId = env.CropSeasonStageId, ExpectedCareId = null, PlannedResources = null
+            TargetScope = CareTaskTargetScope.Zone,
+            TargetZoneId = env.ZoneId,
+            ExecutionDate = tomorrow,
+            ExecutionMethod = CareTaskExecutionMethod.Personal,
+            CropSeasonId = env.CropSeasonId,
+            CropSeasonStageId = env.CropSeasonStageId,
+            ExpectedCareId = null,
+            PlannedResources = null
         });
 
         Assert.Multiple(() =>
@@ -2574,9 +2641,13 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
 
         var createResp = await _client.PostAsJsonAsync("/api/care-tasks", new CreateRoutineCareTaskRequestDto
         {
-            TargetScope = CareTaskTargetScope.Zone, TargetZoneId = env.ZoneId, ExecutionDate = today.AddDays(1),
-            ExecutionMethod = CareTaskExecutionMethod.Personal, CropSeasonId = env.CropSeasonId,
-            CropSeasonStageId = env.CropSeasonStageId, ExpectedCareId = env.RecurringExpectedCareId
+            TargetScope = CareTaskTargetScope.Zone,
+            TargetZoneId = env.ZoneId,
+            ExecutionDate = today.AddDays(1),
+            ExecutionMethod = CareTaskExecutionMethod.Personal,
+            CropSeasonId = env.CropSeasonId,
+            CropSeasonStageId = env.CropSeasonStageId,
+            ExpectedCareId = env.RecurringExpectedCareId
         });
         Assert.That(createResp.StatusCode, Is.EqualTo(HttpStatusCode.Created));
         var taskId = (await createResp.Content.ReadFromJsonAsync<CreateCareTaskResponseDto>(_jsonOptions))!.Id;
@@ -2631,16 +2702,24 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var respZero = await _client.PostAsJsonAsync("/api/care-tasks", new CreateRoutineCareTaskRequestDto
         {
-            TargetScope = CareTaskTargetScope.Zone, TargetZoneId = envZero.ZoneId, ExecutionDate = today.AddDays(1),
-            ExecutionMethod = CareTaskExecutionMethod.Personal, CropSeasonId = envZero.CropSeasonId,
-            CropSeasonStageId = envZero.CropSeasonStageId, ExpectedCareId = envZero.RecurringExpectedCareId
+            TargetScope = CareTaskTargetScope.Zone,
+            TargetZoneId = envZero.ZoneId,
+            ExecutionDate = today.AddDays(1),
+            ExecutionMethod = CareTaskExecutionMethod.Personal,
+            CropSeasonId = envZero.CropSeasonId,
+            CropSeasonStageId = envZero.CropSeasonStageId,
+            ExpectedCareId = envZero.RecurringExpectedCareId
         });
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokNeg);
         var respNeg = await _client.PostAsJsonAsync("/api/care-tasks", new CreateRoutineCareTaskRequestDto
         {
-            TargetScope = CareTaskTargetScope.Zone, TargetZoneId = envNeg.ZoneId, ExecutionDate = today.AddDays(1),
-            ExecutionMethod = CareTaskExecutionMethod.Personal, CropSeasonId = envNeg.CropSeasonId,
-            CropSeasonStageId = envNeg.CropSeasonStageId, ExpectedCareId = envNeg.RecurringExpectedCareId
+            TargetScope = CareTaskTargetScope.Zone,
+            TargetZoneId = envNeg.ZoneId,
+            ExecutionDate = today.AddDays(1),
+            ExecutionMethod = CareTaskExecutionMethod.Personal,
+            CropSeasonId = envNeg.CropSeasonId,
+            CropSeasonStageId = envNeg.CropSeasonStageId,
+            ExpectedCareId = envNeg.RecurringExpectedCareId
         });
 
         await AssertProblemDetailsAsync(respZero, HttpStatusCode.BadRequest, "CareTask.InvalidStructuralAdjustmentInterval");
@@ -2672,9 +2751,13 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
 
         var resp = await _client.PostAsJsonAsync("/api/care-tasks", new CreateRoutineCareTaskRequestDto
         {
-            TargetScope = CareTaskTargetScope.Zone, TargetZoneId = env.ZoneId, ExecutionDate = today.AddDays(1),
-            ExecutionMethod = CareTaskExecutionMethod.Personal, CropSeasonId = env.CropSeasonId,
-            CropSeasonStageId = env.CropSeasonStageId, ExpectedCareId = env.RecurringExpectedCareId
+            TargetScope = CareTaskTargetScope.Zone,
+            TargetZoneId = env.ZoneId,
+            ExecutionDate = today.AddDays(1),
+            ExecutionMethod = CareTaskExecutionMethod.Personal,
+            CropSeasonId = env.CropSeasonId,
+            CropSeasonStageId = env.CropSeasonStageId,
+            ExpectedCareId = env.RecurringExpectedCareId
         });
 
         await AssertProblemDetailsAsync(resp, HttpStatusCode.BadRequest, "CareTask.AmbiguousCarePlanAdjustment");
@@ -2694,8 +2777,11 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
 
         var lowStockResp = await _client.PostAsJsonAsync("/api/care-tasks", new CreateRoutineCareTaskRequestDto
         {
-            TargetScope = CareTaskTargetScope.Zone, TargetZoneId = env.ZoneId, ExecutionDate = tomorrow,
-            ExecutionMethod = CareTaskExecutionMethod.Personal, CropSeasonId = env.CropSeasonId,
+            TargetScope = CareTaskTargetScope.Zone,
+            TargetZoneId = env.ZoneId,
+            ExecutionDate = tomorrow,
+            ExecutionMethod = CareTaskExecutionMethod.Personal,
+            CropSeasonId = env.CropSeasonId,
             CropSeasonStageId = env.CropSeasonStageId,
             PlannedResources =
             [
@@ -2725,8 +2811,11 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
         _interceptor.ArmNextCommitFault();
         var faultResp = await _client.PostAsJsonAsync("/api/care-tasks", new CreateRoutineCareTaskRequestDto
         {
-            TargetScope = CareTaskTargetScope.Zone, TargetZoneId = env.ZoneId, ExecutionDate = tomorrow.AddDays(1),
-            ExecutionMethod = CareTaskExecutionMethod.Personal, CropSeasonId = env.CropSeasonId,
+            TargetScope = CareTaskTargetScope.Zone,
+            TargetZoneId = env.ZoneId,
+            ExecutionDate = tomorrow.AddDays(1),
+            ExecutionMethod = CareTaskExecutionMethod.Personal,
+            CropSeasonId = env.CropSeasonId,
             CropSeasonStageId = env.CropSeasonStageId,
             PlannedResources = [new PlannedResourceInputDto { InventoryItemId = env.MaterialItemId, PlannedQuantity = 4m }]
         });
@@ -2868,11 +2957,15 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
             var r12 = await Task.WhenAll(
                 c1.PutAsJsonAsync($"/api/care-tasks/{taskId}/details", new UpdateCareTaskDetailsRequestDto
                 {
-                    WorkInstructions = "Winner A", ExecutionMethod = CareTaskExecutionMethod.Personal, RowVersion = rvTask
+                    WorkInstructions = "Winner A",
+                    ExecutionMethod = CareTaskExecutionMethod.Personal,
+                    RowVersion = rvTask
                 }),
                 c2.PutAsJsonAsync($"/api/care-tasks/{taskId}/details", new UpdateCareTaskDetailsRequestDto
                 {
-                    WorkInstructions = "Winner B", ExecutionMethod = CareTaskExecutionMethod.Personal, RowVersion = rvTask
+                    WorkInstructions = "Winner B",
+                    ExecutionMethod = CareTaskExecutionMethod.Personal,
+                    RowVersion = rvTask
                 }));
 
             Assert.That(r12.Count(r => r.StatusCode == HttpStatusCode.OK), Is.EqualTo(1));
@@ -2883,7 +2976,9 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
         // Sequential stale token reuse
         var staleResp = await _client.PutAsJsonAsync($"/api/care-tasks/{taskId}/details", new UpdateCareTaskDetailsRequestDto
         {
-            WorkInstructions = "Stale", ExecutionMethod = CareTaskExecutionMethod.Personal, RowVersion = rvTask
+            WorkInstructions = "Stale",
+            ExecutionMethod = CareTaskExecutionMethod.Personal,
+            RowVersion = rvTask
         });
         await AssertProblemDetailsAsync(staleResp, HttpStatusCode.Conflict, "Common.ConcurrencyConflict");
 
@@ -2899,12 +2994,16 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
             var poolRaces = await Task.WhenAll(
                 cA.PutAsJsonAsync($"/api/care-tasks/{taskAlphaId}/details", new UpdateCareTaskDetailsRequestDto
                 {
-                    WorkInstructions = "Alpha", ExecutionMethod = CareTaskExecutionMethod.Personal, RowVersion = rvAlpha,
+                    WorkInstructions = "Alpha",
+                    ExecutionMethod = CareTaskExecutionMethod.Personal,
+                    RowVersion = rvAlpha,
                     PlannedResources = [new PlannedResourceInputDto { InventoryItemId = env.MaterialItemId, PlannedQuantity = 4m }]
                 }),
                 cB.PutAsJsonAsync($"/api/care-tasks/{taskBetaId}/details", new UpdateCareTaskDetailsRequestDto
                 {
-                    WorkInstructions = "Beta", ExecutionMethod = CareTaskExecutionMethod.Personal, RowVersion = rvBeta,
+                    WorkInstructions = "Beta",
+                    ExecutionMethod = CareTaskExecutionMethod.Personal,
+                    RowVersion = rvBeta,
                     PlannedResources = [new PlannedResourceInputDto { InventoryItemId = env.MaterialItemId, PlannedQuantity = 6m }]
                 }));
 
@@ -2916,7 +3015,9 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
         // 3. InProgress -> 409 CareTask.DetailsLockedAfterStart
         var lockedResp = await _client.PutAsJsonAsync($"/api/care-tasks/{inProgressId}/details", new UpdateCareTaskDetailsRequestDto
         {
-            WorkInstructions = "Locked", ExecutionMethod = CareTaskExecutionMethod.Personal, RowVersion = rvInProgress
+            WorkInstructions = "Locked",
+            ExecutionMethod = CareTaskExecutionMethod.Personal,
+            RowVersion = rvInProgress
         });
         await AssertProblemDetailsAsync(lockedResp, HttpStatusCode.Conflict, "CareTask.DetailsLockedAfterStart");
     }
@@ -2945,7 +3046,9 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
 
         var validReq = new UpdateCareTaskDetailsRequestDto
         {
-            WorkInstructions = "Auth probe", ExecutionMethod = CareTaskExecutionMethod.Personal, RowVersion = rowVersion
+            WorkInstructions = "Auth probe",
+            ExecutionMethod = CareTaskExecutionMethod.Personal,
+            RowVersion = rowVersion
         };
 
         // 401 & 403
@@ -3243,7 +3346,8 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
         // Empty rowVersion = "" emits both Required and Invalid on PUT /details and PATCH /notes
         var emptyRvDetails = await _client.PutAsJsonAsync($"/api/care-tasks/{taskId}/details", new UpdateCareTaskDetailsRequestDto
         {
-            ExecutionMethod = CareTaskExecutionMethod.Personal, RowVersion = string.Empty
+            ExecutionMethod = CareTaskExecutionMethod.Personal,
+            RowVersion = string.Empty
         });
         var emptyRvNotes = await _client.PatchAsJsonAsync($"/api/care-tasks/{taskId}/notes",
             new UpdateCareTaskNotesRequestDto { Notes = "Check", RowVersion = string.Empty });
@@ -3968,18 +4072,18 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
         var vnToday = tp.GetVietnamToday();
         var now = tp.GetUtcNow();
 
-        var orchard = MemberOrchard.Create($"ORC_{suffix}", $"Orchard {suffix}", "An Giang", 5m, "0912345678", ownerId);
-        var zone1 = Zone.Create(orchard.Id, $"ZN_{suffix}", "Zone North", _geometryFactory.CreatePolygon(
+        var orchard = MemberOrchard.Create($"Orchard {suffix}", "An Giang", 5m, "0912345678", ownerId);
+        var zone1 = Zone.Create(orchard.Id, "Zone North", _geometryFactory.CreatePolygon(
             [new Coordinate(106.0, 10.0), new Coordinate(106.01, 10.0), new Coordinate(106.01, 10.01), new Coordinate(106.0, 10.01), new Coordinate(106.0, 10.0)]));
-        var zone2 = Zone.Create(orchard.Id, $"ZS_{suffix}", "Zone South", _geometryFactory.CreatePolygon(
+        var zone2 = Zone.Create(orchard.Id, "Zone South", _geometryFactory.CreatePolygon(
             [new Coordinate(106.02, 10.02), new Coordinate(106.03, 10.02), new Coordinate(106.03, 10.03), new Coordinate(106.02, 10.03), new Coordinate(106.02, 10.02)]));
-        var row = PlantingRow.Create(zone1.Id, $"RW_{suffix}", "Row A",
+        var row = PlantingRow.Create(zone1.Id, "Row A",
             _geometryFactory.CreateLineString([new Coordinate(106.001, 10.001), new Coordinate(106.005, 10.005)]));
         var pos1 = PlantPosition.Create(row.Id, 1, _geometryFactory.CreatePoint(new Coordinate(106.002, 10.002)));
 
-        var fruit = FruitType.Create($"FT_{suffix}", $"Mango {suffix}");
-        var variety1 = Variety.Create(fruit.Id, $"V1_{suffix}", $"Cat Chu {suffix}");
-        var variety2 = Variety.Create(fruit.Id, $"V2_{suffix}", $"Pomelo {suffix}");
+        var fruit = FruitType.Create($"Mango {suffix}");
+        var variety1 = Variety.Create(fruit.Id, $"Cat Chu {suffix}");
+        var variety2 = Variety.Create(fruit.Id, $"Pomelo {suffix}");
 
         var unitPiece = Unit.Create($"PC_{suffix}", "Piece");
         var unitKg = Unit.Create($"KG_{suffix}", "Kilogram");
@@ -4020,12 +4124,16 @@ public sealed partial class SliceI4CropSeasonAndCareTaskParityGapTests
             emptyLifecycleStageId = lifecycle.AddLifecycleStage(2, "Empty Stage").Value.Id;
         }
 
-        db.MemberOrchards.Add(orchard);
-        await db.Zones.AddRangeAsync(zone1, zone2);
-        db.PlantingRows.Add(row);
-        db.PlantPositions.Add(pos1);
-        db.FruitTypes.Add(fruit);
-        await db.Varieties.AddRangeAsync(variety1, variety2);
+        await db.AddRangeAsync(orchard, zone1, zone2, row, pos1, fruit, variety1, variety2);
+#if !NAME_KEY_DROP
+        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = $"ORC_{suffix}".ToUpperInvariant();
+        db.Entry(zone1).Property<string>("ZoneCode").CurrentValue = $"ZN_{suffix}".ToUpperInvariant();
+        db.Entry(zone2).Property<string>("ZoneCode").CurrentValue = $"ZS_{suffix}".ToUpperInvariant();
+        db.Entry(row).Property<string>("RowCode").CurrentValue = $"RW_{suffix}".ToUpperInvariant();
+        db.Entry(fruit).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT_{suffix}");
+        db.Entry(variety1).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"V1_{suffix}");
+        db.Entry(variety2).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"V2_{suffix}");
+#endif
         await db.Units.AddRangeAsync(unitPiece, unitKg);
         await db.InventoryItems.AddRangeAsync(toolItem, matItem);
         db.VarietyLifecycles.Add(lifecycle);

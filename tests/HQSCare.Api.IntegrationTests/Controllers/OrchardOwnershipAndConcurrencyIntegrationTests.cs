@@ -99,8 +99,8 @@ public class OrchardOwnershipAndConcurrencyIntegrationTests
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
         var suffix = Guid.NewGuid().ToString("N")[..8];
+        var orchardLegacyCode = $"VO_{suffix}".Trim().ToUpperInvariant();
         var orchard = MemberOrchard.Create(
-            $"VO_{suffix}",
             $"Vườn {suffix}",
             "Bến Tre",
             approximateArea: 2000m,
@@ -113,6 +113,7 @@ public class OrchardOwnershipAndConcurrencyIntegrationTests
         }
 
         db.MemberOrchards.Add(orchard);
+        db.Entry(orchard).SetLegacyCatalogCode("OrchardCode", orchardLegacyCode);
         await db.SaveChangesAsync();
 
         return (client, orchard, ownerId);
@@ -132,7 +133,7 @@ public class OrchardOwnershipAndConcurrencyIntegrationTests
             (HttpMethod.Get, $"/api/orchards/{fakeOrchardId}/boundary", null),
             (HttpMethod.Post, $"/api/orchards/{fakeOrchardId}/boundary", JsonContent.Create(new ConfigureBoundaryRequest(CreateGeoJsonPolygon(105.70, 10.00, 105.80, 10.10), fakeToken))),
             (HttpMethod.Get, $"/api/orchards/{fakeOrchardId}/zones", null),
-            (HttpMethod.Post, $"/api/orchards/{fakeOrchardId}/zones", JsonContent.Create(new CreateZoneRequest("ZN-01", "Khu 1", CreateGeoJsonPolygon(105.71, 10.01, 105.72, 10.02)))),
+            (HttpMethod.Post, $"/api/orchards/{fakeOrchardId}/zones", JsonContent.Create(new CreateZoneRequest("Khu 1", CreateGeoJsonPolygon(105.71, 10.01, 105.72, 10.02)))),
             (HttpMethod.Get, $"/api/orchards/{fakeOrchardId}/zones/{fakeZoneId}", null),
             (HttpMethod.Put, $"/api/orchards/{fakeOrchardId}/zones/{fakeZoneId}", JsonContent.Create(new UpdateZoneRequest("Khu 1 Sửa", CreateGeoJsonPolygon(105.71, 10.01, 105.72, 10.02), fakeToken))),
             (HttpMethod.Delete, $"/api/orchards/{fakeOrchardId}/zones/{fakeZoneId}?rowVersion={fakeToken}", null)
@@ -164,7 +165,7 @@ public class OrchardOwnershipAndConcurrencyIntegrationTests
             (HttpMethod.Get, $"/api/orchards/{fakeOrchardId}/boundary", null),
             (HttpMethod.Post, $"/api/orchards/{fakeOrchardId}/boundary", JsonContent.Create(new ConfigureBoundaryRequest(CreateGeoJsonPolygon(105.70, 10.00, 105.80, 10.10), fakeToken))),
             (HttpMethod.Get, $"/api/orchards/{fakeOrchardId}/zones", null),
-            (HttpMethod.Post, $"/api/orchards/{fakeOrchardId}/zones", JsonContent.Create(new CreateZoneRequest("ZN-01", "Khu 1", CreateGeoJsonPolygon(105.71, 10.01, 105.72, 10.02)))),
+            (HttpMethod.Post, $"/api/orchards/{fakeOrchardId}/zones", JsonContent.Create(new CreateZoneRequest("Khu 1", CreateGeoJsonPolygon(105.71, 10.01, 105.72, 10.02)))),
             (HttpMethod.Get, $"/api/orchards/{fakeOrchardId}/zones/{fakeZoneId}", null),
             (HttpMethod.Put, $"/api/orchards/{fakeOrchardId}/zones/{fakeZoneId}", JsonContent.Create(new UpdateZoneRequest("Khu 1 Sửa", CreateGeoJsonPolygon(105.71, 10.01, 105.72, 10.02), fakeToken))),
             (HttpMethod.Delete, $"/api/orchards/{fakeOrchardId}/zones/{fakeZoneId}?rowVersion={fakeToken}", null)
@@ -190,8 +191,10 @@ public class OrchardOwnershipAndConcurrencyIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var zoneB = Zone.Create(orchardB.Id, "ZN-B01", "Khu B1", CreateNtsPolygon(105.71, 10.01, 105.74, 10.04));
+            var zoneBLegacyCode = "ZN-B01";
+            var zoneB = Zone.Create(orchardB.Id, "Khu B1", CreateNtsPolygon(105.71, 10.01, 105.74, 10.04));
             db.Zones.Add(zoneB);
+            db.Entry(zoneB).SetLegacyCatalogCode("ZoneCode", zoneBLegacyCode);
             await db.SaveChangesAsync();
             zoneBId = zoneB.Id;
         }
@@ -204,7 +207,7 @@ public class OrchardOwnershipAndConcurrencyIntegrationTests
             (HttpMethod.Get, $"/api/orchards/{orchardB.Id}/boundary", null),
             (HttpMethod.Post, $"/api/orchards/{orchardB.Id}/boundary", JsonContent.Create(new ConfigureBoundaryRequest(CreateGeoJsonPolygon(105.70, 10.00, 105.80, 10.10), rawBase64Token))),
             (HttpMethod.Get, $"/api/orchards/{orchardB.Id}/zones", null),
-            (HttpMethod.Post, $"/api/orchards/{orchardB.Id}/zones", JsonContent.Create(new CreateZoneRequest("ZN-A_INTRUDER", "Khu Xâm Nhập", CreateGeoJsonPolygon(105.71, 10.01, 105.73, 10.03)))),
+            (HttpMethod.Post, $"/api/orchards/{orchardB.Id}/zones", JsonContent.Create(new CreateZoneRequest("Khu Xâm Nhập", CreateGeoJsonPolygon(105.71, 10.01, 105.73, 10.03)))),
             (HttpMethod.Get, $"/api/orchards/{orchardB.Id}/zones/{zoneBId}", null),
             (HttpMethod.Put, $"/api/orchards/{orchardB.Id}/zones/{zoneBId}", JsonContent.Create(new UpdateZoneRequest("Sửa Khu B", CreateGeoJsonPolygon(105.71, 10.01, 105.74, 10.04), rawBase64Token))),
             (HttpMethod.Delete, $"/api/orchards/{orchardB.Id}/zones/{zoneBId}?rowVersion={queryToken}", null)
@@ -237,8 +240,10 @@ public class OrchardOwnershipAndConcurrencyIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var zoneB = Zone.Create(orchardB.Id, "ZN-B02", "Khu B2", CreateNtsPolygon(105.71, 10.01, 105.74, 10.04));
+            var zoneBLegacyCode = "ZN-B02";
+            var zoneB = Zone.Create(orchardB.Id, "Khu B2", CreateNtsPolygon(105.71, 10.01, 105.74, 10.04));
             db.Zones.Add(zoneB);
+            db.Entry(zoneB).SetLegacyCatalogCode("ZoneCode", zoneBLegacyCode);
             await db.SaveChangesAsync();
             zoneBId = zoneB.Id;
         }
@@ -293,8 +298,8 @@ public class OrchardOwnershipAndConcurrencyIntegrationTests
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var suffix = Guid.NewGuid().ToString("N")[..8];
+            var orchardLegacyCode = $"VO_{suffix}".Trim().ToUpperInvariant();
             orchard = MemberOrchard.Create(
-                $"VO_{suffix}",
                 $"Vườn Concurrency {suffix}",
                 "Bến Tre",
                 approximateArea: 5000m,
@@ -302,11 +307,12 @@ public class OrchardOwnershipAndConcurrencyIntegrationTests
                 ownerId: ownerId);
             orchard.UpdateBoundary(CreateNtsPolygon(105.70, 10.00, 105.80, 10.10));
             db.MemberOrchards.Add(orchard);
+            db.Entry(orchard).SetLegacyCatalogCode("OrchardCode", orchardLegacyCode);
             await db.SaveChangesAsync();
         }
 
-        var req1 = new CreateZoneRequest("ZN-CONC1", "Khu Đồng Thời 1", CreateGeoJsonPolygon(105.71, 10.01, 105.75, 10.05));
-        var req2 = new CreateZoneRequest("ZN-CONC2", "Khu Đồng Thời 2", CreateGeoJsonPolygon(105.73, 10.03, 105.77, 10.07));
+        var req1 = new CreateZoneRequest("Khu Đồng Thời 1", CreateGeoJsonPolygon(105.71, 10.01, 105.75, 10.05));
+        var req2 = new CreateZoneRequest("Khu Đồng Thời 2", CreateGeoJsonPolygon(105.73, 10.03, 105.77, 10.07));
 
         // Act - execute concurrently
         var task1 = client1.PostAsJsonAsync($"/api/orchards/{orchard.Id}/zones", req1);
@@ -345,8 +351,8 @@ public class OrchardOwnershipAndConcurrencyIntegrationTests
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var suffix = Guid.NewGuid().ToString("N")[..8];
+            var orchardLegacyCode = $"VO_{suffix}".Trim().ToUpperInvariant();
             orchard = MemberOrchard.Create(
-                $"VO_{suffix}",
                 $"Vườn Concurrency {suffix}",
                 "Bến Tre",
                 approximateArea: 5000m,
@@ -354,10 +360,13 @@ public class OrchardOwnershipAndConcurrencyIntegrationTests
                 ownerId: ownerId);
             orchard.UpdateBoundary(CreateNtsPolygon(105.70, 10.00, 105.80, 10.10));
             db.MemberOrchards.Add(orchard);
+            db.Entry(orchard).SetLegacyCatalogCode("OrchardCode", orchardLegacyCode);
             await db.SaveChangesAsync();
 
-            zone = Zone.Create(orchard.Id, "ZN-UPD", "Khu Cần Cập Nhật", CreateNtsPolygon(105.71, 10.01, 105.74, 10.04));
+            var zoneLegacyCode = "ZN-UPD";
+            zone = Zone.Create(orchard.Id, "Khu Cần Cập Nhật", CreateNtsPolygon(105.71, 10.01, 105.74, 10.04));
             db.Zones.Add(zone);
+            db.Entry(zone).SetLegacyCatalogCode("ZoneCode", zoneLegacyCode);
             await db.SaveChangesAsync();
         }
 
@@ -399,8 +408,8 @@ public class OrchardOwnershipAndConcurrencyIntegrationTests
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var suffix = Guid.NewGuid().ToString("N")[..8];
+            var orchardLegacyCode = $"VO_{suffix}".Trim().ToUpperInvariant();
             orchard = MemberOrchard.Create(
-                $"VO_{suffix}",
                 $"Vườn Biên Concurrency {suffix}",
                 "Bến Tre",
                 approximateArea: 5000m,
@@ -408,6 +417,7 @@ public class OrchardOwnershipAndConcurrencyIntegrationTests
                 ownerId: ownerId);
             orchard.UpdateBoundary(CreateNtsPolygon(105.70, 10.00, 105.80, 10.10));
             db.MemberOrchards.Add(orchard);
+            db.Entry(orchard).SetLegacyCatalogCode("OrchardCode", orchardLegacyCode);
             await db.SaveChangesAsync();
         }
 
@@ -417,7 +427,7 @@ public class OrchardOwnershipAndConcurrencyIntegrationTests
         // Shrink boundary to west half: 105.70 to 105.75
         var shrinkReq = new ConfigureBoundaryRequest(CreateGeoJsonPolygon(105.70, 10.00, 105.75, 10.10), boundaryDto!.RowVersion);
         // Create zone in east half: 105.76 to 105.79
-        var zoneInEastReq = new CreateZoneRequest("ZN-EAST", "Khu Phía Đông", CreateGeoJsonPolygon(105.76, 10.01, 105.79, 10.04));
+        var zoneInEastReq = new CreateZoneRequest("Khu Phía Đông", CreateGeoJsonPolygon(105.76, 10.01, 105.79, 10.04));
 
         // Act
         var shrinkTask = client1.PostAsJsonAsync($"/api/orchards/{orchard.Id}/boundary", shrinkReq);
@@ -480,8 +490,10 @@ public class OrchardOwnershipAndConcurrencyIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var zone = Zone.Create(orchard.Id, "ZN-ROW-LOCK", "Khu Ban Đầu", CreateNtsPolygon(105.71, 10.01, 105.74, 10.04));
+            var zoneLegacyCode = "ZN-ROW-LOCK";
+            var zone = Zone.Create(orchard.Id, "Khu Ban Đầu", CreateNtsPolygon(105.71, 10.01, 105.74, 10.04));
             db.Zones.Add(zone);
+            db.Entry(zone).SetLegacyCatalogCode("ZoneCode", zoneLegacyCode);
             await db.SaveChangesAsync();
             zoneId = zone.Id;
         }
@@ -565,8 +577,10 @@ public class OrchardOwnershipAndConcurrencyIntegrationTests
 
                 // Create and persist a planting row at longitude 105.735 inside the current zone (105.71..105.74)
                 var rowLine = new LineString([new Coordinate(105.735, 10.02), new Coordinate(105.735, 10.03)]) { SRID = 4326 };
-                var plantingRow = PlantingRow.Create(zoneId, "ROW-MUTUAL-EXCLUSION", "Hàng Cam 01", rowLine);
+                var plantingRowLegacyCode = "ROW-MUTUAL-EXCLUSION";
+                var plantingRow = PlantingRow.Create(zoneId, "Hàng Cam 01", rowLine);
                 rowDb.PlantingRows.Add(plantingRow);
+                rowDb.Entry(plantingRow).SetLegacyCatalogCode("RowCode", plantingRowLegacyCode);
                 await rowDb.SaveChangesAsync();
 
                 // Dispatch PUT against the spatial endpoint while the Row writer is actively holding the lock in SQL Server
@@ -836,7 +850,11 @@ public class OrchardOwnershipAndConcurrencyIntegrationTests
             using var verifyScope = _factory.Services.CreateScope();
             var verifyDb = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var finalZone = await verifyDb.Zones.AsNoTracking().FirstAsync(z => z.Id == zoneId);
-            var rowPersisted = await verifyDb.PlantingRows.AsNoTracking().AnyAsync(r => r.ZoneId == zoneId && r.RowCode == "ROW-MUTUAL-EXCLUSION");
+#if NAME_KEY_DROP
+            var rowPersisted = await verifyDb.PlantingRows.AsNoTracking().AnyAsync(r => r.ZoneId == zoneId && r.RowName == "Hàng Cam 01");
+#else
+            var rowPersisted = await verifyDb.PlantingRows.AsNoTracking().AnyAsync(r => r.ZoneId == zoneId && EF.Property<string>(r, "RowCode") == "ROW-MUTUAL-EXCLUSION");
+#endif
             var audit = await verifyDb.ChangeHistories.AsNoTracking().FirstOrDefaultAsync(h => h.EntityType == "Zone" && h.EntityId == zoneId && h.Action == "Update");
 
             // Assert
@@ -1077,7 +1095,6 @@ public class OrchardOwnershipAndConcurrencyIntegrationTests
         // Send a CreateZone request with coordinates outside the orchard boundary (108.0, 15.0).
         // Handler returns Result.Failure(ZoneErrors.NotWithinOrchardBoundary), triggering scope.RollbackAsync() in behaviour.
         var invalidCreateRequest = new CreateZoneRequest(
-            "ZN-FAIL-ROLLBACK",
             "Khu Ngoài Biên Thất Bại",
             CreateGeoJsonPolygon(108.01, 15.01, 108.04, 15.04));
 
@@ -1087,8 +1104,13 @@ public class OrchardOwnershipAndConcurrencyIntegrationTests
         using (var verifyScope1 = _factory.Services.CreateScope())
         {
             var verifyDb = verifyScope1.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var zoneExists = await verifyDb.Zones.AnyAsync(z => z.MemberOrchardId == orchard.Id && z.ZoneCode == "ZN-FAIL-ROLLBACK");
+#if NAME_KEY_DROP
+            var zoneExists = await verifyDb.Zones.AnyAsync(z => z.MemberOrchardId == orchard.Id && z.ZoneName == invalidCreateRequest.ZoneName);
+            var auditExists = await verifyDb.ChangeHistories.AnyAsync(h => h.EntityType == nameof(Zone) && h.ChangedBy == ownerId);
+#else
+            var zoneExists = await verifyDb.Zones.AnyAsync(z => z.MemberOrchardId == orchard.Id && EF.Property<string>(z, "ZoneCode") == "ZN-FAIL-ROLLBACK");
             var auditExists = await verifyDb.ChangeHistories.AnyAsync(h => h.EntityType == "Zone" && h.NewValues != null && h.NewValues.Contains("ZN-FAIL-ROLLBACK"));
+#endif
             var txManager = verifyScope1.ServiceProvider.GetRequiredService<ISpatialTransactionManager>();
 
             // Verify advisory lock was released immediately after behaviour rolled back on failure
@@ -1138,7 +1160,6 @@ public class OrchardOwnershipAndConcurrencyIntegrationTests
         faultClient.DefaultRequestHeaders.Authorization = client.DefaultRequestHeaders.Authorization;
 
         var validCreateRequest = new CreateZoneRequest(
-            "ZN-MUTATION-ROLLBACK",
             "Khu Hợp Lệ Bị Lỗi UoW",
             CreateGeoJsonPolygon(105.71, 10.01, 105.74, 10.04));
 
@@ -1148,8 +1169,13 @@ public class OrchardOwnershipAndConcurrencyIntegrationTests
         using (var verifyScope2 = _factory.Services.CreateScope())
         {
             var verifyDb = verifyScope2.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var postMutationZoneExists = await verifyDb.Zones.AnyAsync(z => z.MemberOrchardId == orchard.Id && z.ZoneCode == "ZN-MUTATION-ROLLBACK");
+#if NAME_KEY_DROP
+            var postMutationZoneExists = await verifyDb.Zones.AnyAsync(z => z.MemberOrchardId == orchard.Id && z.ZoneName == validCreateRequest.ZoneName);
+            var postMutationAuditExists = await verifyDb.ChangeHistories.AnyAsync(h => h.EntityType == nameof(Zone) && h.ChangedBy == ownerId);
+#else
+            var postMutationZoneExists = await verifyDb.Zones.AnyAsync(z => z.MemberOrchardId == orchard.Id && EF.Property<string>(z, "ZoneCode") == "ZN-MUTATION-ROLLBACK");
             var postMutationAuditExists = await verifyDb.ChangeHistories.AnyAsync(h => h.EntityType == "Zone" && h.NewValues != null && h.NewValues.Contains("ZN-MUTATION-ROLLBACK"));
+#endif
             var txManager = verifyScope2.ServiceProvider.GetRequiredService<ISpatialTransactionManager>();
 
             await using var lockProbeScope = await txManager.BeginSpatialTransactionAsync(orchard.Id);
@@ -1221,7 +1247,6 @@ public class OrchardOwnershipAndConcurrencyIntegrationTests
         cancelClient.DefaultRequestHeaders.Authorization = client.DefaultRequestHeaders.Authorization;
 
         var cancelRequest = new CreateZoneRequest(
-            "ZN-CANCEL-ROLLBACK",
             "Khu Huỷ Bỏ Token Sau Mutation",
             CreateGeoJsonPolygon(105.71, 10.01, 105.74, 10.04));
 
@@ -1242,8 +1267,13 @@ public class OrchardOwnershipAndConcurrencyIntegrationTests
 
         using var verifyScope3 = _factory.Services.CreateScope();
         var verifyDb3 = verifyScope3.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var cancelZoneExists = await verifyDb3.Zones.AnyAsync(z => z.MemberOrchardId == orchard.Id && z.ZoneCode == "ZN-CANCEL-ROLLBACK");
+#if NAME_KEY_DROP
+        var cancelZoneExists = await verifyDb3.Zones.AnyAsync(z => z.MemberOrchardId == orchard.Id && z.ZoneName == cancelRequest.ZoneName);
+        var cancelAuditExists = await verifyDb3.ChangeHistories.AnyAsync(h => h.EntityType == nameof(Zone) && h.ChangedBy == ownerId);
+#else
+        var cancelZoneExists = await verifyDb3.Zones.AnyAsync(z => z.MemberOrchardId == orchard.Id && EF.Property<string>(z, "ZoneCode") == "ZN-CANCEL-ROLLBACK");
         var cancelAuditExists = await verifyDb3.ChangeHistories.AnyAsync(h => h.EntityType == "Zone" && h.NewValues != null && h.NewValues.Contains("ZN-CANCEL-ROLLBACK"));
+#endif
         var verifyTxManager3 = verifyScope3.ServiceProvider.GetRequiredService<ISpatialTransactionManager>();
 
         await using var nextScope = await verifyTxManager3.BeginSpatialTransactionAsync(orchard.Id);
@@ -1287,7 +1317,6 @@ public class OrchardOwnershipAndConcurrencyIntegrationTests
         commitFaultClient.DefaultRequestHeaders.Authorization = client.DefaultRequestHeaders.Authorization;
 
         var request = new CreateZoneRequest(
-            "ZN-COMMIT-FAIL-ROLLBACK",
             "Khu Lỗi Commit Giao Dịch",
             CreateGeoJsonPolygon(105.71, 10.01, 105.74, 10.04));
 
@@ -1299,8 +1328,14 @@ public class OrchardOwnershipAndConcurrencyIntegrationTests
         // rethrows to GlobalExceptionHandler which formats 500 ProblemDetails, and releases the advisory lock.
         using var verifyScope = _factory.Services.CreateScope();
         var verifyDb = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var zoneExists = await verifyDb.Zones.AnyAsync(z => z.MemberOrchardId == orchard.Id && z.ZoneCode == "ZN-COMMIT-FAIL-ROLLBACK");
+#if NAME_KEY_DROP
+        var zoneExists = await verifyDb.Zones.AnyAsync(z => z.MemberOrchardId == orchard.Id && z.ZoneName == request.ZoneName);
+        var attemptedName = JsonSerializer.Serialize(request.ZoneName);
+        var auditExists = await verifyDb.ChangeHistories.AnyAsync(h => h.EntityType == nameof(Zone) && h.NewValues != null && h.NewValues.Contains(attemptedName));
+#else
+        var zoneExists = await verifyDb.Zones.AnyAsync(z => z.MemberOrchardId == orchard.Id && EF.Property<string>(z, "ZoneCode") == "ZN-COMMIT-FAIL-ROLLBACK");
         var auditExists = await verifyDb.ChangeHistories.AnyAsync(h => h.EntityType == "Zone" && h.NewValues != null && h.NewValues.Contains("ZN-COMMIT-FAIL-ROLLBACK"));
+#endif
         var txManager = verifyScope.ServiceProvider.GetRequiredService<ISpatialTransactionManager>();
 
         await using var lockProbeScope = await txManager.BeginSpatialTransactionAsync(orchard.Id);

@@ -415,8 +415,10 @@ public class ToolPurchasesSafetyIntegrationTests
 
                 // 2. Zone & Finding
                 var polygon = CreatePolygon(106, 10, 106.1, 10.1);
-                var zone = Zone.Create(orchardId, $"Z_{Guid.NewGuid():N}"[..10], "Task Zone", polygon);
+                var zoneLegacyCode = ($"Z_{Guid.NewGuid():N}"[..10]).Trim().ToUpperInvariant();
+                var zone = Zone.Create(orchardId, "Task Zone", polygon);
                 await db.Zones.AddAsync(zone);
+                db.Entry(zone).SetLegacyCatalogCode("ZoneCode", zoneLegacyCode);
 
                 var findingRes = Finding.Create(
                     orchardId,
@@ -572,12 +574,13 @@ public class ToolPurchasesSafetyIntegrationTests
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var suffix = Guid.NewGuid().ToString("N")[..8];
+        var orchardLegacyCode = $"INV_{suffix}".Trim().ToUpperInvariant();
         var orchard = MemberOrchard.Create(
-            $"INV_{suffix}",
             $"Inventory orchard {suffix}",
             "Test Address",
             ownerId: ownerId);
         db.MemberOrchards.Add(orchard);
+        db.Entry(orchard).SetLegacyCatalogCode("OrchardCode", orchardLegacyCode);
         await db.SaveChangesAsync();
 
         return (client, orchard.Id, ownerId, token);

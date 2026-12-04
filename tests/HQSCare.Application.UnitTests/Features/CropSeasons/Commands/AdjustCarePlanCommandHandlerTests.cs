@@ -67,7 +67,7 @@ public sealed class AdjustCarePlanCommandHandlerTests
         bool applyCarePlan = true,
         byte[]? rowVersion = null)
     {
-        var orchard = MemberOrchard.Create("ORC-01", "Orchard 1", "123 Farm Rd", ownerId: ownerId);
+        var orchard = MemberOrchard.Create("Orchard 1", "123 Farm Rd", ownerId: ownerId);
         var varietyId = Guid.NewGuid();
         var baseline = VarietyLifecycle.Create(orchard.Id, varietyId, _seasonStart, 1).Value;
         var lStage = baseline.AddLifecycleStage(10, "Production").Value;
@@ -75,7 +75,7 @@ public sealed class AdjustCarePlanCommandHandlerTests
         var recAction = sStage1.AddCareAction("Watering", CareActionRecurrence.Recurring, 7, null, "Morning drip").Value;
         var oneTimeAction = sStage1.AddCareAction("Pruning", CareActionRecurrence.OneTime, null, "After harvest", "Sanitize shears").Value;
 
-        var zone = Zone.Create(orchard.Id, "Z01", "Zone 1", CreatePolygon());
+        var zone = Zone.Create(orchard.Id, "Zone 1", CreatePolygon());
         typeof(Zone).GetProperty(nameof(Zone.MemberOrchard))!.SetValue(zone, orchard);
 
         var season = CropSeason.Create(

@@ -59,10 +59,10 @@ internal sealed class WorkerPortalTaskAndProjectionQueries(
                             : t.TargetPlant != null && t.TargetPlant.PlantPosition != null
                                 ? (Guid?)t.TargetPlant.PlantPosition.PlantingRowId
                                 : null,
-                        RowCode = t.TargetRow != null
-                            ? t.TargetRow.RowCode
+                        RowName = t.TargetRow != null
+                            ? t.TargetRow.RowName
                             : t.TargetPlant != null && t.TargetPlant.PlantPosition != null && t.TargetPlant.PlantPosition.PlantingRow != null
-                                ? t.TargetPlant.PlantPosition.PlantingRow.RowCode
+                                ? t.TargetPlant.PlantPosition.PlantingRow.RowName
                                 : null,
                         PlantId = t.TargetPlantId,
                         PositionCode = t.TargetPlant != null && t.TargetPlant.PlantPosition != null
@@ -81,7 +81,7 @@ internal sealed class WorkerPortalTaskAndProjectionQueries(
                     detailData.ZoneId,
                     detailData.ZoneName,
                     detailData.TargetScope is CareTaskTargetScope.Row or CareTaskTargetScope.Plant ? detailData.RowId : null,
-                    detailData.TargetScope is CareTaskTargetScope.Row or CareTaskTargetScope.Plant ? detailData.RowCode : null,
+                    detailData.TargetScope is CareTaskTargetScope.Row or CareTaskTargetScope.Plant ? detailData.RowName : null,
                     detailData.TargetScope == CareTaskTargetScope.Plant ? detailData.PlantId : null,
                     detailData.TargetScope == CareTaskTargetScope.Plant && detailData.PositionCode.HasValue
                         ? detailData.PositionCode.Value.ToString(CultureInfo.InvariantCulture)
@@ -206,8 +206,8 @@ internal sealed class WorkerPortalTaskAndProjectionQueries(
                         {
                             cp.PlantId,
                             cp.Plant!.PlantPosition!.PositionCode,
-                            cp.Plant.PlantPosition.PlantingRow!.RowCode,
-                            cp.Plant.PlantPosition.PlantingRow.Zone!.ZoneName
+                            RowName = cp.Plant.PlantPosition.PlantingRow!.RowName,
+                            cp.Plant.PlantPosition.PlantingRow!.Zone!.ZoneName
                         }),
                     CareTaskTargetScope.Plant when task.TargetPlantId.HasValue => context.Set<Plant>()
                         .AsNoTracking()
@@ -216,8 +216,8 @@ internal sealed class WorkerPortalTaskAndProjectionQueries(
                         {
                             PlantId = p.Id,
                             p.PlantPosition!.PositionCode,
-                            p.PlantPosition.PlantingRow!.RowCode,
-                            p.PlantPosition.PlantingRow.Zone!.ZoneName
+                            RowName = p.PlantPosition.PlantingRow!.RowName,
+                            p.PlantPosition.PlantingRow!.Zone!.ZoneName
                         }),
                     CareTaskTargetScope.Row when task.TargetRowId.HasValue => context.Set<Plant>()
                         .AsNoTracking()
@@ -226,8 +226,8 @@ internal sealed class WorkerPortalTaskAndProjectionQueries(
                         {
                             PlantId = p.Id,
                             p.PlantPosition!.PositionCode,
-                            p.PlantPosition.PlantingRow!.RowCode,
-                            p.PlantPosition.PlantingRow.Zone!.ZoneName
+                            RowName = p.PlantPosition.PlantingRow!.RowName,
+                            p.PlantPosition.PlantingRow!.Zone!.ZoneName
                         }),
                     CareTaskTargetScope.Zone when task.TargetZoneId.HasValue => context.Set<Plant>()
                         .AsNoTracking()
@@ -236,8 +236,8 @@ internal sealed class WorkerPortalTaskAndProjectionQueries(
                         {
                             PlantId = p.Id,
                             p.PlantPosition!.PositionCode,
-                            p.PlantPosition.PlantingRow!.RowCode,
-                            p.PlantPosition.PlantingRow.Zone!.ZoneName
+                            RowName = p.PlantPosition.PlantingRow!.RowName,
+                            p.PlantPosition.PlantingRow!.Zone!.ZoneName
                         }),
                     _ => context.Set<Plant>()
                         .AsNoTracking()
@@ -246,8 +246,8 @@ internal sealed class WorkerPortalTaskAndProjectionQueries(
                         {
                             PlantId = p.Id,
                             p.PlantPosition!.PositionCode,
-                            p.PlantPosition.PlantingRow!.RowCode,
-                            p.PlantPosition.PlantingRow.Zone!.ZoneName
+                            RowName = p.PlantPosition.PlantingRow!.RowName,
+                            p.PlantPosition.PlantingRow!.Zone!.ZoneName
                         })
                 };
 
@@ -269,7 +269,7 @@ internal sealed class WorkerPortalTaskAndProjectionQueries(
                     .Select(x => new WorkerTargetPlantItemDto(
                         x.PlantId,
                         x.PositionCode.ToString(CultureInfo.InvariantCulture),
-                        x.RowCode,
+                        x.RowName,
                         x.ZoneName))
                     .ToList();
 

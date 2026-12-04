@@ -14,13 +14,22 @@ namespace HQSCare.Application.Features.Orchards.Commands.CreateZone;
 internal sealed class CreateZoneCommandHandler(
     IMemberOrchardRepository memberOrchardRepository,
     IZoneRepository zoneRepository,
+#if !NAME_KEY_DROP
+    IZoneLegacyCodes legacyCodes,
+#endif
     IChangeHistoryRepository changeHistoryRepository,
     ICurrentUser currentUser,
+#if NAME_KEY_DROP
+    TimeProvider timeProvider)
+#else
     TimeProvider timeProvider,
     Func<Guid>? candidateGuidProvider = null)
+#endif
     : IRequestHandler<CreateZoneCommand, Result<ZoneDto>>
 {
+#if !NAME_KEY_DROP
     internal const int MaxCodeAllocationAttempts = 5;
+#endif
 
     public async Task<Result<ZoneDto>> Handle(
         CreateZoneCommand request,
@@ -37,36 +46,24 @@ internal sealed class CreateZoneCommandHandler(
             return Result.Failure<ZoneDto>(ZoneErrors.OrchardBoundaryRequired);
         }
 
-        string normalizedCode;
-        if (request.ZoneCode is not null)
+#if !NAME_KEY_DROP
+        var nextGuid = candidateGuidProvider ?? Guid.NewGuid;
+        string? allocatedCode = null;
+        for (var attempt = 0; attempt < MaxCodeAllocationAttempts; attempt++)
         {
-            normalizedCode = Zone.NormalizeCode(request.ZoneCode);
-            if (await zoneRepository.ExistsByCodeAsync(orchard.Id, normalizedCode, ct))
+            var candidate = $"ZN-{nextGuid():N}".ToUpperInvariant();
+            if (!await legacyCodes.ExistsByCodeAsync(orchard.Id, candidate, ct))
             {
-                return Result.Failure<ZoneDto>(ZoneErrors.ZoneCodeAlreadyExists);
+                allocatedCode = candidate;
+                break;
             }
         }
-        else
+
+        if (allocatedCode is null)
         {
-            var nextGuid = candidateGuidProvider ?? Guid.NewGuid;
-            string? allocatedCode = null;
-            for (var attempt = 0; attempt < MaxCodeAllocationAttempts; attempt++)
-            {
-                var candidate = $"ZN-{nextGuid():N}".ToUpperInvariant();
-                if (!await zoneRepository.ExistsByCodeAsync(orchard.Id, candidate, ct))
-                {
-                    allocatedCode = candidate;
-                    break;
-                }
-            }
-
-            if (allocatedCode is null)
-            {
-                return Result.Failure<ZoneDto>(ZoneErrors.ZoneCodeAllocationFailed);
-            }
-
-            normalizedCode = allocatedCode;
+            return Result.Failure<ZoneDto>(ZoneErrors.ZoneCodeAllocationFailed);
         }
+#endif
 
         if (!GeoJsonPolygonParser.TryParse(request.ZonePolygon, out var polygon))
         {
@@ -86,12 +83,33 @@ internal sealed class CreateZoneCommandHandler(
             return Result.Failure<ZoneDto>(overlapResult.Error);
         }
 
-        var zone = Zone.Create(orchard.Id, normalizedCode, request.ZoneName, polygon);
+        var zone = Zone.Create(orchard.Id, request.ZoneName, polygon);
+#if NAME_KEY_DROP
         await zoneRepository.AddAsync(zone, ct);
 
         var newValues = JsonSerializer.Serialize(new
         {
-            zone.ZoneCode,
+            zone.ZoneName,
+            ZonePolygon = request.ZonePolygon
+        });
+
+        var history = ChangeHistory.Create(
+            entityType: "Zone",
+            entityId: zone.Id,
+            action: "Create",
+            changedFields: "ZoneName,ZonePolygon",
+            oldValues: null,
+            newValues: newValues,
+            reason: null,
+            changedBy: currentUser.Id,
+            actorType: ActorType.User,
+            changedAt: timeProvider.GetUtcNow());
+#else
+        await legacyCodes.AddAsync(zone, allocatedCode, codeWasSupplied: false, ct);
+
+        var newValues = JsonSerializer.Serialize(new
+        {
+            ZoneCode = allocatedCode,
             zone.ZoneName,
             ZonePolygon = request.ZonePolygon
         });
@@ -107,13 +125,13 @@ internal sealed class CreateZoneCommandHandler(
             changedBy: currentUser.Id,
             actorType: ActorType.User,
             changedAt: timeProvider.GetUtcNow());
+#endif
 
         await changeHistoryRepository.AddAsync(history, ct);
 
         return Result.Success(new ZoneDto(
             zone.Id,
             zone.MemberOrchardId,
-            zone.ZoneCode,
             zone.ZoneName,
             request.ZonePolygon,
             () => RowVersionHelper.ToBase64(zone.RowVersion)));

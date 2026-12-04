@@ -77,10 +77,10 @@ public class CorrectHarvestRecordCommandHandlerTests
         _recordRepository = new FakeHarvestRecordRepository();
         _historyRepository = new FakeChangeHistoryRepository();
 
-        _orchard = MemberOrchard.Create("VO-HR-01", "Main Orchard", "Ben Tre", ownerId: _ownerId);
+        _orchard = MemberOrchard.Create("Main Orchard", "Ben Tre", ownerId: _ownerId);
         _orchardRepository.Orchards.Add(_orchard);
 
-        _zone = Zone.Create(_orchard.Id, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        _zone = Zone.Create(_orchard.Id, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
         _zoneRepository.Zones.Add(_zone);
 
         _varietyId = Guid.NewGuid();
@@ -441,7 +441,7 @@ public class CorrectHarvestRecordCommandHandlerTests
     [Test]
     public async Task Handle_RecordOfAnotherSeason_ReturnsHarvestRecordNotFound()
     {
-        var zone2 = Zone.Create(_orchard.Id, "Z02", "Khu 2", CreatePolygon(106.2, 10.2, 106.3, 10.3));
+        var zone2 = Zone.Create(_orchard.Id, "Khu 2", CreatePolygon(106.2, 10.2, 106.3, 10.3));
         _zoneRepository.Zones.Add(zone2);
 
         var otherSeasonResult = CropSeason.Create(

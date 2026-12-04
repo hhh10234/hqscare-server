@@ -9,6 +9,7 @@ using HQSCare.Application.Features.Auth.DTOs;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
 using HQSCare.Infrastructure.Persistence;
+using HQSCare.Infrastructure.Services;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -46,46 +47,20 @@ public class MigrationIntegrationTests
         _factory = new MigrationTestWebApplicationFactory();
     }
 
-    private static async Task ResetAndMigrateToAsync(ApplicationDbContext db, string? targetMigration = null)
-    {
-        CustomWebApplicationFactory.AssertSafeIntegrationTestDatabase(db.Database.GetConnectionString()!);
-        await db.Database.ExecuteSqlRawAsync(@"
-            DECLARE @sql NVARCHAR(MAX) = N'';
-            SELECT @sql += N'ALTER TABLE ' + QUOTENAME(s.name) + N'.' + QUOTENAME(t.name) +
-                           N' DROP CONSTRAINT ' + QUOTENAME(fk.name) + N';' + CHAR(13)
-            FROM sys.foreign_keys fk
-            JOIN sys.tables t ON fk.parent_object_id = t.object_id
-            JOIN sys.schemas s ON t.schema_id = s.schema_id;
-
-            SELECT @sql += N'DROP TABLE ' + QUOTENAME(s.name) + N'.' + QUOTENAME(t.name) + N';' + CHAR(13)
-            FROM sys.tables t
-            JOIN sys.schemas s ON t.schema_id = s.schema_id;
-
-            EXEC sp_executesql @sql;");
-
-        var migrator = db.GetService<IMigrator>();
-        if (targetMigration != null)
-        {
-            await migrator.MigrateAsync(targetMigration);
-        }
-        else
-        {
-            await migrator.MigrateAsync();
-        }
-    }
-
     [TearDown]
     public async Task TearDownAsync()
     {
-        // Ensure database is always migrated to latest after test and cleanly reseeded
+#if !NAME_KEY_DROP && !NAME_KEY_ENFORCE
+        // Legacy fixtures share the runtime schema and restore the admin for later tests.
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            await ResetAndMigrateToAsync(db);
+            await using var lease = await HistoricalMigrationDatabase.ResetAndMigrateAsync(db);
 
             var initialiser = scope.ServiceProvider.GetRequiredService<ApplicationDbContextInitialiser>();
             await initialiser.SeedAsync();
         }
+#endif
 
         await _factory.DisposeAsync();
     }
@@ -93,12 +68,9 @@ public class MigrationIntegrationTests
     [Test]
     public async Task FreshMigration_CreatesSchemaWithUsernameAndFilteredUniqueIndex()
     {
-        using var scope = _factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await using var db = new ApplicationDbContext(HistoricalMigrationDatabase.CreateOptions());
+        await using var lease = await HistoricalMigrationDatabase.ResetAndMigrateAsync(db);
         var connStr = db.Database.GetConnectionString()!;
-        CustomWebApplicationFactory.AssertSafeIntegrationTestDatabase(connStr);
-
-        await db.Database.MigrateAsync();
 
         await using var connection = new SqlConnection(connStr);
         await connection.OpenAsync();
@@ -151,15 +123,14 @@ public class MigrationIntegrationTests
     [Test]
     public async Task UpgradeMigration_FromPriorMigrationWithExistingData_GeneratesUsernamesAndMigratesRoles()
     {
-        using var scope = _factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await using var db = new ApplicationDbContext(HistoricalMigrationDatabase.CreateOptions());
         var connStr = db.Database.GetConnectionString()!;
-        CustomWebApplicationFactory.AssertSafeIntegrationTestDatabase(connStr);
+        var ct = TestContext.CurrentContext.CancellationToken;
 
         var migrator = db.Database.GetService<IMigrator>();
 
         // Step 1: Establish clean baseline schema and migrate UP to prior baseline migration
-        await ResetAndMigrateToAsync(db, _priorMigration);
+        await using var lease = await HistoricalMigrationDatabase.ResetAndMigrateAsync(db, _priorMigration);
 
         // Step 2: Seed rich legacy data directly into database without Username column
         var deletedAdmin0Id = Guid.NewGuid();
@@ -236,8 +207,10 @@ public class MigrationIntegrationTests
             }
         }
 
-        // Step 3: Run target migration UP
-        await migrator.MigrateAsync(_targetMigration);
+        // Step 3: Run target migration UP under the same reset lease.
+        await lease.VerifyAsync(ct);
+        await migrator.MigrateAsync(_targetMigration, ct);
+        await lease.VerifyAsync(ct);
 
         // Step 4: Verify migrated data directly in database
         await using (var connection = new SqlConnection(connStr))
@@ -330,15 +303,14 @@ public class MigrationIntegrationTests
     [Test]
     public async Task UpgradeMigration_WithZeroAdmin_CustomerWithAdminPrefix_DoesNotBlockSeeder()
     {
-        using var scope = _factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await using var db = new ApplicationDbContext(HistoricalMigrationDatabase.CreateOptions());
         var connStr = db.Database.GetConnectionString()!;
-        CustomWebApplicationFactory.AssertSafeIntegrationTestDatabase(connStr);
+        var ct = TestContext.CurrentContext.CancellationToken;
 
         var migrator = db.Database.GetService<IMigrator>();
 
         // Step 1: Establish clean baseline schema and migrate UP to prior baseline migration
-        await ResetAndMigrateToAsync(db, _priorMigration);
+        await using var lease = await HistoricalMigrationDatabase.ResetAndMigrateAsync(db, _priorMigration);
 
         // Step 2: Seed ZERO Admins, but 1 Customer with email prefix 'admin'
         var customerId = Guid.NewGuid();
@@ -365,8 +337,10 @@ public class MigrationIntegrationTests
             }
         }
 
-        // Step 3: Run target migration UP
-        await migrator.MigrateAsync(_targetMigration);
+        // Step 3: Run target migration UP under the same reset lease.
+        await lease.VerifyAsync(ct);
+        await migrator.MigrateAsync(_targetMigration, ct);
+        await lease.VerifyAsync(ct);
 
         // Step 4: Verify Customer got namespaced 'user_admin', NOT 'admin'
         await using (var connection = new SqlConnection(connStr))
@@ -389,11 +363,19 @@ public class MigrationIntegrationTests
         }
 
         // Current application services require the latest schema, after historical migration assertions.
-        await migrator.MigrateAsync();
+        await lease.VerifyAsync(ct);
+        await migrator.MigrateAsync(cancellationToken: ct);
+        await lease.VerifyAsync(ct);
 
-        // Step 5: Run seeder — must succeed without unique index collision
-        var initialiser = scope.ServiceProvider.GetRequiredService<ApplicationDbContextInitialiser>();
-        Assert.DoesNotThrowAsync(async () => await initialiser.SeedAsync(),
+        // Step 5: Run the real seeder on the database containing the migrated customer.
+        var initialiser = new ApplicationDbContextInitialiser(db, new PasswordHasher(),
+            Microsoft.Extensions.Options.Options.Create(new SeedAdminOptions
+            {
+                Username = _factory.SeedAdminUsername!,
+                Email = _factory.SeedAdminEmail!,
+                Password = _factory.SeedAdminPassword!,
+            }), Microsoft.Extensions.Logging.Abstractions.NullLogger<ApplicationDbContextInitialiser>.Instance);
+        Assert.DoesNotThrowAsync(async () => await initialiser.SeedAsync(ct),
             "Seeder must run successfully without colliding with the migrated customer.");
 
         // Step 6: Verify both 'user_admin' and the seeded admin exist peacefully, and 'admin' is not taken by customer
@@ -419,14 +401,17 @@ public class MigrationIntegrationTests
     public async Task TokenTransition_OptionA_PreMigrationTokens_RemainValidAndProvideNewRole()
     {
         using var scope = _factory.Services.CreateScope();
+#if NAME_KEY_DROP || NAME_KEY_ENFORCE
+        await using var db = new ApplicationDbContext(HistoricalMigrationDatabase.CreateOptions(authContinuity: true));
+#else
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+#endif
+        var ct = TestContext.CurrentContext.CancellationToken;
         var connStr = db.Database.GetConnectionString()!;
-        CustomWebApplicationFactory.AssertSafeIntegrationTestDatabase(connStr);
-
         var migrator = db.Database.GetService<IMigrator>();
 
         // Step 1: Establish clean baseline schema and migrate UP to prior baseline migration
-        await ResetAndMigrateToAsync(db, _priorMigration);
+        await using var lease = await HistoricalMigrationDatabase.ResetAndMigrateAsync(db, _priorMigration);
 
         // Step 2: Seed legacy Customer with active refresh token and known raw token
         var dummyLegacyUser = User.Create(
@@ -490,13 +475,21 @@ public class MigrationIntegrationTests
         }
 
         // Step 3: Run target migration UP
-        await migrator.MigrateAsync(_targetMigration);
+        await lease.VerifyAsync(ct);
+        await migrator.MigrateAsync(_targetMigration, ct);
+        await lease.VerifyAsync(ct);
 
         // The current API runs against the fully upgraded schema, not a historical model snapshot.
-        await migrator.MigrateAsync();
+        await migrator.MigrateAsync(cancellationToken: ct);
+        await lease.VerifyAsync(ct);
 
         // Step 4: Act & Assert — Call refresh token endpoint with pre-migration raw refresh token
+#if NAME_KEY_DROP || NAME_KEY_ENFORCE
+        await using var authHost = await lease.BindAuthHostAsync(_factory, ct);
+        using var client = authHost.CreateClient();
+#else
         using var client = _factory.CreateClient();
+#endif
 
         var refreshResponse = await client.PostAsJsonAsync("/api/auth/refresh-token", new { RefreshToken = rawRefreshToken });
         Assert.That(refreshResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK),
@@ -526,14 +519,17 @@ public class MigrationIntegrationTests
     public async Task TokenTransition_OptionA_PreMigrationTokens_RemainValidAfterUpgradeToLatestMigration()
     {
         using var scope = _factory.Services.CreateScope();
+#if NAME_KEY_DROP || NAME_KEY_ENFORCE
+        await using var db = new ApplicationDbContext(HistoricalMigrationDatabase.CreateOptions(authContinuity: true));
+#else
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+#endif
+        var ct = TestContext.CurrentContext.CancellationToken;
         var connStr = db.Database.GetConnectionString()!;
-        CustomWebApplicationFactory.AssertSafeIntegrationTestDatabase(connStr);
-
         var migrator = db.Database.GetService<IMigrator>();
 
         // Step 1: Establish clean baseline schema and migrate UP to prior baseline migration
-        await ResetAndMigrateToAsync(db, _priorMigration);
+        await using var lease = await HistoricalMigrationDatabase.ResetAndMigrateAsync(db, _priorMigration);
 
         // Step 2: Seed legacy Customer with active refresh token and known raw token
         var dummyLegacyUser = User.Create(
@@ -598,11 +594,18 @@ public class MigrationIntegrationTests
         // Step 3: Run upgrade all the way to latest migration (Batch 4: 18 migrations DDL batch upgrade)
         // Command timeout is narrowed specifically to this multi-migration DDL upgrade phase to accommodate execution of all 18 migrations
         db.Database.SetCommandTimeout(120);
-        await db.Database.MigrateAsync();
+        await lease.VerifyAsync(ct);
+        await db.Database.MigrateAsync(ct);
+        await lease.VerifyAsync(ct);
         db.Database.SetCommandTimeout(null);
 
         // Step 4: Act & Assert — Call refresh token endpoint with pre-migration raw refresh token on latest schema
+#if NAME_KEY_DROP || NAME_KEY_ENFORCE
+        await using var authHost = await lease.BindAuthHostAsync(_factory, ct);
+        using var client = authHost.CreateClient();
+#else
         using var client = _factory.CreateClient();
+#endif
 
         var refreshResponse = await client.PostAsJsonAsync("/api/auth/refresh-token", new { RefreshToken = rawRefreshToken });
         Assert.That(refreshResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK),

@@ -58,7 +58,9 @@ public class Fe01ReviewFollowupIntegrationTests
             var owner = NewUser();
             ownerId = owner.Id;
             context.Users.Add(owner);
-            context.MemberOrchards.Add(MemberOrchard.Create($"O{Guid.NewGuid():N}"[..12], "Test orchard", "Test address", ownerId: owner.Id));
+            var orchard = MemberOrchard.Create("Test orchard", "Test address", ownerId: owner.Id);
+            context.MemberOrchards.Add(orchard);
+            context.Entry(orchard).SetLegacyCatalogCode("OrchardCode", $"O{Guid.NewGuid():N}"[..12]);
             var campaign = Campaign();
             campaignId = campaign.Id;
             context.InputCampaigns.Add(campaign);

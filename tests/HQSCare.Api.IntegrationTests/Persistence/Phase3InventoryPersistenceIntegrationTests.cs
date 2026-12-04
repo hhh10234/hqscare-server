@@ -55,8 +55,10 @@ public class Phase3InventoryPersistenceIntegrationTests
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-            var orchard = MemberOrchard.Create($"VO-{Guid.NewGuid():N}"[..10], "Vườn Kho Test", "Đồng Tháp", 5000m);
+            var orchardLegacyCode = $"VO-{Guid.NewGuid():N}"[..10].Trim().ToUpperInvariant();
+            var orchard = MemberOrchard.Create("Vườn Kho Test", "Đồng Tháp", 5000m);
             await db.MemberOrchards.AddAsync(orchard);
+            db.Entry(orchard).SetLegacyCatalogCode("OrchardCode", orchardLegacyCode);
             orchardId = orchard.Id;
 
             var unit = Unit.Create($"U-{Guid.NewGuid():N}"[..8], "Kilogram", "kg");
@@ -161,8 +163,10 @@ public class Phase3InventoryPersistenceIntegrationTests
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-            var orchard = MemberOrchard.Create($"VO-{Guid.NewGuid():N}"[..10], "Vườn UQ Index", "Tiền Giang", 4000m);
+            var orchardLegacyCode = $"VO-{Guid.NewGuid():N}"[..10].Trim().ToUpperInvariant();
+            var orchard = MemberOrchard.Create("Vườn UQ Index", "Tiền Giang", 4000m);
             await db.MemberOrchards.AddAsync(orchard);
+            db.Entry(orchard).SetLegacyCatalogCode("OrchardCode", orchardLegacyCode);
             orchardId = orchard.Id;
 
             var unit = Unit.Create($"U-{Guid.NewGuid():N}"[..8], "Gói", "goi");
@@ -214,8 +218,10 @@ public class Phase3InventoryPersistenceIntegrationTests
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-            var orchard = MemberOrchard.Create($"VO-{Guid.NewGuid():N}"[..10], "Vườn Âm Kho", "Bến Tre", 2000m);
+            var orchardLegacyCode = $"VO-{Guid.NewGuid():N}"[..10].Trim().ToUpperInvariant();
+            var orchard = MemberOrchard.Create("Vườn Âm Kho", "Bến Tre", 2000m);
             await db.MemberOrchards.AddAsync(orchard);
+            db.Entry(orchard).SetLegacyCatalogCode("OrchardCode", orchardLegacyCode);
 
             var unit = Unit.Create($"U-{Guid.NewGuid():N}"[..8], "Lít", "l");
             await db.Units.AddAsync(unit);
@@ -252,8 +258,10 @@ public class Phase3InventoryPersistenceIntegrationTests
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-        var orchard = MemberOrchard.Create($"VO-{Guid.NewGuid():N}"[..10], "Vườn Check Pool", "Đồng Tháp", 3000m);
+        var orchardLegacyCode = $"VO-{Guid.NewGuid():N}"[..10].Trim().ToUpperInvariant();
+        var orchard = MemberOrchard.Create("Vườn Check Pool", "Đồng Tháp", 3000m);
         await db.MemberOrchards.AddAsync(orchard);
+        db.Entry(orchard).SetLegacyCatalogCode("OrchardCode", orchardLegacyCode);
 
         var unit = Unit.Create($"U-{Guid.NewGuid():N}"[..8], "Cái", "cai");
         await db.Units.AddAsync(unit);
@@ -283,12 +291,16 @@ public class Phase3InventoryPersistenceIntegrationTests
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-            var orchard = MemberOrchard.Create($"VO-{Guid.NewGuid():N}"[..10], "Vườn Chi Phí Zone", "Vĩnh Long", 6000m);
+            var orchardLegacyCode = $"VO-{Guid.NewGuid():N}"[..10].Trim().ToUpperInvariant();
+            var orchard = MemberOrchard.Create("Vườn Chi Phí Zone", "Vĩnh Long", 6000m);
             await db.MemberOrchards.AddAsync(orchard);
+            db.Entry(orchard).SetLegacyCatalogCode("OrchardCode", orchardLegacyCode);
             orchardId = orchard.Id;
 
-            var zone = Zone.Create(orchard.Id, "ZN-01", "Khu Vực A", CreatePolygon(106.1, 10.1, 106.3, 10.3));
+            var zoneLegacyCode = "ZN-01";
+            var zone = Zone.Create(orchard.Id, "Khu Vực A", CreatePolygon(106.1, 10.1, 106.3, 10.3));
             await db.Zones.AddAsync(zone);
+            db.Entry(zone).SetLegacyCatalogCode("ZoneCode", zoneLegacyCode);
             zoneId = zone.Id;
 
             await db.SaveChangesAsync();
@@ -355,8 +367,10 @@ public class Phase3InventoryPersistenceIntegrationTests
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-            var orchard = MemberOrchard.Create($"VO-{Guid.NewGuid():N}"[..10], "Vườn Restrict Delete", "An Giang", 3500m);
+            var orchardLegacyCode = $"VO-{Guid.NewGuid():N}"[..10].Trim().ToUpperInvariant();
+            var orchard = MemberOrchard.Create("Vườn Restrict Delete", "An Giang", 3500m);
             await db.MemberOrchards.AddAsync(orchard);
+            db.Entry(orchard).SetLegacyCatalogCode("OrchardCode", orchardLegacyCode);
             orchardId = orchard.Id;
 
             var unit = Unit.Create($"U-{Guid.NewGuid():N}"[..8], "Chai", "chai");

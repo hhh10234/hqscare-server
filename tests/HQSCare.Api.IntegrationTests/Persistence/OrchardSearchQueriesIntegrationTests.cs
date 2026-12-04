@@ -1,6 +1,9 @@
 using System.Data.Common;
 using System.Data.SqlTypes;
 using HQSCare.Api.IntegrationTests.Common;
+#if !NAME_KEY_DROP
+using HQSCare.Application.Common.Models;
+#endif
 using HQSCare.Application.Features.OrchardMap;
 using HQSCare.Application.Features.OrchardMap.DTOs;
 using HQSCare.Domain.Entities;
@@ -67,24 +70,31 @@ public class OrchardSearchQueriesIntegrationTests
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var orchard = MemberOrchard.Create($"SRC-{unique}", "Search Orchard", "Search Address", ownerId: ownerId);
+        var orchard = MemberOrchard.Create($"Search Orchard {unique}", "Search Address", ownerId: ownerId);
         var boundaryResult = orchard.UpdateBoundary(CreatePolygon(106.0, 10.0, 107.0, 11.0));
         Assert.That(boundaryResult.IsSuccess, Is.True, "Test boundary must be valid.");
 
         await db.MemberOrchards.AddAsync(orchard);
+#if !NAME_KEY_DROP
+        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = LegacyCatalogCode.Normalize($"SRC-{unique}");
+#endif
         await db.SaveChangesAsync();
         return orchard.Id;
     }
 
-    private async Task<Guid> SeedVarietyAsync(string varietyCode = "VR-PT", string varietyName = "Phuc Trach Pomelo")
+    private async Task<Guid> SeedVarietyAsync((string Name, string LegacyCode)? catalogEntry = null)
     {
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var fruitType = FruitType.Create($"FT-{Guid.NewGuid().ToString("N")[..8]}", $"Fruit {Guid.NewGuid():N}");
-        var variety = Variety.Create(fruitType.Id, varietyCode, varietyName);
+        var fruitType = FruitType.Create($"Fruit {Guid.NewGuid():N}");
+        var variety = Variety.Create(fruitType.Id, catalogEntry?.Name ?? "Phuc Trach Pomelo");
 
         db.FruitTypes.Add(fruitType);
         db.Varieties.Add(variety);
+#if !NAME_KEY_DROP
+        db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT-{Guid.NewGuid().ToString("N")[..8]}");
+        db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize(catalogEntry?.LegacyCode ?? "VR-PT");
+#endif
         await db.SaveChangesAsync();
         return variety.Id;
     }
@@ -94,10 +104,8 @@ public class OrchardSearchQueriesIntegrationTests
         Guid varietyId,
         double x,
         double y,
-        string zoneCode = "ZN-A",
-        string zoneName = "North Zone",
-        string rowCode = "ROW-A",
-        string rowName = "First Row",
+        (string Name, string LegacyCode)? zoneEntry = null,
+        (string Name, string LegacyCode)? rowEntry = null,
         int positionCode = 1,
         PlantLifecycleStatus? endedStatus = null)
     {
@@ -105,8 +113,8 @@ public class OrchardSearchQueriesIntegrationTests
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var today = PlantSpatialSeeder.VietnamToday();
 
-        var zone = Zone.Create(orchardId, zoneCode, zoneName, CreatePolygon(x, y, x + 0.05, y + 0.05));
-        var row = PlantingRow.Create(zone.Id, rowCode, rowName, CreateLineString(x + 0.01, y + 0.01, x + 0.04, y + 0.04));
+        var zone = Zone.Create(orchardId, zoneEntry?.Name ?? "North Zone", CreatePolygon(x, y, x + 0.05, y + 0.05));
+        var row = PlantingRow.Create(zone.Id, rowEntry?.Name ?? "First Row", CreateLineString(x + 0.01, y + 0.01, x + 0.04, y + 0.04));
         var position = PlantPosition.Create(row.Id, positionCode, CreatePoint(x + 0.02, y + 0.02));
         var plantResult = Plant.Create(position.Id, varietyId, today.AddDays(-30), today);
         Assert.That(plantResult.IsSuccess, Is.True, "Seed plant must be valid.");
@@ -119,6 +127,10 @@ public class OrchardSearchQueriesIntegrationTests
 
         db.Zones.Add(zone);
         db.PlantingRows.Add(row);
+#if !NAME_KEY_DROP
+        db.Entry(zone).Property<string>("ZoneCode").CurrentValue = LegacyCatalogCode.Normalize(zoneEntry?.LegacyCode ?? "ZN-A");
+        db.Entry(row).Property<string>("RowCode").CurrentValue = LegacyCatalogCode.Normalize(rowEntry?.LegacyCode ?? "ROW-A");
+#endif
         db.PlantPositions.Add(position);
         db.Plants.Add(plant);
         await db.SaveChangesAsync();
@@ -131,10 +143,14 @@ public class OrchardSearchQueriesIntegrationTests
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var today = PlantSpatialSeeder.VietnamToday();
 
-        var zone = Zone.Create(orchardId, "ZN-BIG", "Big Zone", CreatePolygon(106.1, 10.1, 106.9, 10.9));
-        var row = PlantingRow.Create(zone.Id, "ROW-BIG", "Long Row", CreateLineString(106.11, 10.11, 106.89, 10.11));
+        var zone = Zone.Create(orchardId, "Big Zone", CreatePolygon(106.1, 10.1, 106.9, 10.9));
+        var row = PlantingRow.Create(zone.Id, "Long Row", CreateLineString(106.11, 10.11, 106.89, 10.11));
         db.Zones.Add(zone);
         db.PlantingRows.Add(row);
+#if !NAME_KEY_DROP
+        db.Entry(zone).Property<string>("ZoneCode").CurrentValue = "ZN-BIG";
+        db.Entry(row).Property<string>("RowCode").CurrentValue = "ROW-BIG";
+#endif
 
         foreach (var code in positionCodes)
         {
@@ -171,13 +187,23 @@ public class OrchardSearchQueriesIntegrationTests
     }
 
     [Test]
-    public async Task SearchAsync_BySearchTerm_MatchesZoneAndRowCodesCaseInsensitively()
+    public async Task SearchAsync_BySearchTerm_MatchesZoneAndRowNamesCaseInsensitivelyButNotTheirLegacyCodes()
     {
         var orchardId = await SeedOrchardAsync();
         var varietyId = await SeedVarietyAsync();
-        var layout = await SeedLayoutAsync(orchardId, varietyId, 106.1, 10.1, zoneCode: "ZN-K7", zoneName: "Zone A", rowCode: "ROW-K7", rowName: "Row A");
+        var layout = await SeedLayoutAsync(orchardId, varietyId, 106.1, 10.1,
+            zoneEntry: ("Cedar Zone", "ZN-K7"), rowEntry: ("Cedar Row", "ROW-K7"));
 
-        var result = await SearchAsync(orchardId, searchTerm: "k7");
+        var result = await SearchAsync(orchardId, searchTerm: "cedar");
+        // On legacy this token occurs in persisted codes only; on Drop it is absent from all searchable fields.
+        var unmatched = await SearchAsync(orchardId, searchTerm: "k7");
+        Assert.Multiple(() =>
+        {
+            Assert.That(unmatched.Zones, Is.Empty);
+            Assert.That(unmatched.Rows, Is.Empty);
+            Assert.That(unmatched.Positions, Is.Empty);
+            Assert.That(unmatched.Plants, Is.Empty);
+        });
 
         Assert.Multiple(() =>
         {
@@ -193,16 +219,16 @@ public class OrchardSearchQueriesIntegrationTests
     {
         var orchardId = await SeedOrchardAsync();
         var varietyId = await SeedVarietyAsync();
-        var layout = await SeedLayoutAsync(orchardId, varietyId, 106.1, 10.1, rowCode: "ROW-Q5");
+        var layout = await SeedLayoutAsync(orchardId, varietyId, 106.1, 10.1, rowEntry: ("South Row", "ROW-A"));
 
-        var result = await SearchAsync(orchardId, searchTerm: "row-q5");
+        var result = await SearchAsync(orchardId, searchTerm: "south row");
 
         Assert.Multiple(() =>
         {
             Assert.That(result.Rows.Select(r => r.Id), Is.EqualTo(new[] { layout.RowId }));
             Assert.That(result.Zones, Is.Empty, "The zone of the row does not contain the search term.");
-            Assert.That(result.Positions, Is.Empty, "Positions of the row must not match the row code.");
-            Assert.That(result.Plants, Is.Empty, "Plants of the row must not match the row code.");
+            Assert.That(result.Positions, Is.Empty, "Positions of the row must not match the row name.");
+            Assert.That(result.Plants, Is.Empty, "Plants of the row must not match the row name.");
         });
     }
 
@@ -210,7 +236,7 @@ public class OrchardSearchQueriesIntegrationTests
     public async Task SearchAsync_BySearchTermWithoutDiacritics_MatchesVarietyNameWithDiacritics()
     {
         var orchardId = await SeedOrchardAsync();
-        var varietyId = await SeedVarietyAsync("VR-BD", _vietnameseVarietyName);
+        var varietyId = await SeedVarietyAsync((_vietnameseVarietyName, "VR-BD"));
         var layout = await SeedLayoutAsync(orchardId, varietyId, 106.1, 10.1);
 
         var lowerCase = await SearchAsync(orchardId, searchTerm: "buoi dien");
@@ -228,7 +254,7 @@ public class OrchardSearchQueriesIntegrationTests
     public async Task SearchAsync_BySearchTermWithDiacritics_MatchesVarietyName()
     {
         var orchardId = await SeedOrchardAsync();
-        var varietyId = await SeedVarietyAsync("VR-BD", _vietnameseVarietyName);
+        var varietyId = await SeedVarietyAsync((_vietnameseVarietyName, "VR-BD"));
         var layout = await SeedLayoutAsync(orchardId, varietyId, 106.1, 10.1);
 
         var result = await SearchAsync(orchardId, searchTerm: "b\u01B0\u1EDFi");
@@ -241,8 +267,8 @@ public class OrchardSearchQueriesIntegrationTests
     {
         var orchardId = await SeedOrchardAsync();
         var varietyId = await SeedVarietyAsync();
-        var matching = await SeedLayoutAsync(orchardId, varietyId, 106.1, 10.1, zoneCode: "ZN-A", positionCode: 7);
-        await SeedLayoutAsync(orchardId, varietyId, 106.3, 10.3, zoneCode: "ZN-B", positionCode: 8);
+        var matching = await SeedLayoutAsync(orchardId, varietyId, 106.1, 10.1, positionCode: 7);
+        await SeedLayoutAsync(orchardId, varietyId, 106.3, 10.3, zoneEntry: ("South Zone", "ZN-B"), positionCode: 8);
 
         var result = await SearchAsync(orchardId, searchTerm: "7");
 
@@ -258,9 +284,9 @@ public class OrchardSearchQueriesIntegrationTests
     {
         var orchardId = await SeedOrchardAsync();
         var varietyId = await SeedVarietyAsync();
-        var layout = await SeedLayoutAsync(orchardId, varietyId, 106.1, 10.1, zoneCode: "ZN-A");
+        var layout = await SeedLayoutAsync(orchardId, varietyId, 106.1, 10.1);
 
-        var result = await SearchAsync(orchardId, searchTerm: "ZN-A");
+        var result = await SearchAsync(orchardId, searchTerm: "north zone");
 
         Assert.Multiple(() =>
         {
@@ -274,19 +300,19 @@ public class OrchardSearchQueriesIntegrationTests
     {
         var orchardId = await SeedOrchardAsync();
         var varietyId = await SeedVarietyAsync();
-        await SeedLayoutAsync(orchardId, varietyId, 106.1, 10.1, zoneCode: "ZN-A");
+        await SeedLayoutAsync(orchardId, varietyId, 106.1, 10.1, zoneEntry: ("Zone-A", "ZN-A"));
 
         var percent = await SearchAsync(orchardId, searchTerm: "%");
-        var underscore = await SearchAsync(orchardId, searchTerm: "ZN_A");
-        var bracket = await SearchAsync(orchardId, searchTerm: "ZN-[AB]");
+        var underscore = await SearchAsync(orchardId, searchTerm: "Zone_A");
+        var bracket = await SearchAsync(orchardId, searchTerm: "Zone-[AB]");
 
         Assert.Multiple(() =>
         {
             Assert.That(percent.Zones, Is.Empty, "'%' must not match every zone.");
             Assert.That(percent.Rows, Is.Empty);
             Assert.That(percent.Plants, Is.Empty);
-            Assert.That(underscore.Zones, Is.Empty, "'_' must not match the '-' in ZN-A.");
-            Assert.That(bracket.Zones, Is.Empty, "A bracket expression must not match the A in ZN-A.");
+            Assert.That(underscore.Zones, Is.Empty, "'_' must not match the '-' in Zone-A.");
+            Assert.That(bracket.Zones, Is.Empty, "A bracket expression must not match the A in Zone-A.");
         });
     }
 
@@ -295,8 +321,8 @@ public class OrchardSearchQueriesIntegrationTests
     {
         var orchardId = await SeedOrchardAsync();
         var varietyId = await SeedVarietyAsync();
-        var target = await SeedLayoutAsync(orchardId, varietyId, 106.1, 10.1, zoneCode: "ZN-A");
-        await SeedLayoutAsync(orchardId, varietyId, 106.3, 10.3, zoneCode: "ZN-B");
+        var target = await SeedLayoutAsync(orchardId, varietyId, 106.1, 10.1);
+        await SeedLayoutAsync(orchardId, varietyId, 106.3, 10.3, zoneEntry: ("South Zone", "ZN-B"));
 
         var result = await SearchAsync(orchardId, zoneId: target.ZoneId);
 
@@ -314,8 +340,8 @@ public class OrchardSearchQueriesIntegrationTests
     {
         var orchardId = await SeedOrchardAsync();
         var varietyId = await SeedVarietyAsync();
-        var target = await SeedLayoutAsync(orchardId, varietyId, 106.1, 10.1, zoneCode: "ZN-A");
-        await SeedLayoutAsync(orchardId, varietyId, 106.3, 10.3, zoneCode: "ZN-B");
+        var target = await SeedLayoutAsync(orchardId, varietyId, 106.1, 10.1);
+        await SeedLayoutAsync(orchardId, varietyId, 106.3, 10.3, zoneEntry: ("South Zone", "ZN-B"));
 
         var result = await SearchAsync(orchardId, rowId: target.RowId);
 
@@ -332,11 +358,11 @@ public class OrchardSearchQueriesIntegrationTests
     public async Task SearchAsync_ByVarietyAndLifecycleStatus_ReturnsOnlyMatchingPlants()
     {
         var orchardId = await SeedOrchardAsync();
-        var varietyA = await SeedVarietyAsync("VR-A", "Variety A");
-        var varietyB = await SeedVarietyAsync("VR-B", "Variety B");
-        var activeA = await SeedLayoutAsync(orchardId, varietyA, 106.1, 10.1, zoneCode: "ZN-A");
-        await SeedLayoutAsync(orchardId, varietyA, 106.3, 10.3, zoneCode: "ZN-B", endedStatus: PlantLifecycleStatus.Dead);
-        await SeedLayoutAsync(orchardId, varietyB, 106.5, 10.5, zoneCode: "ZN-C");
+        var varietyA = await SeedVarietyAsync(("Variety A", "VR-A"));
+        var varietyB = await SeedVarietyAsync(("Variety B", "VR-B"));
+        var activeA = await SeedLayoutAsync(orchardId, varietyA, 106.1, 10.1);
+        await SeedLayoutAsync(orchardId, varietyA, 106.3, 10.3, zoneEntry: ("South Zone", "ZN-B"), endedStatus: PlantLifecycleStatus.Dead);
+        await SeedLayoutAsync(orchardId, varietyB, 106.5, 10.5, zoneEntry: ("East Zone", "ZN-C"));
 
         var result = await SearchAsync(orchardId, varietyId: varietyA, lifecycleStatuses: [PlantLifecycleStatus.Active]);
 
@@ -354,8 +380,8 @@ public class OrchardSearchQueriesIntegrationTests
     {
         var orchardId = await SeedOrchardAsync();
         var varietyId = await SeedVarietyAsync();
-        var removed = await SeedLayoutAsync(orchardId, varietyId, 106.1, 10.1, zoneCode: "ZN-A", endedStatus: PlantLifecycleStatus.Removed);
-        await SeedLayoutAsync(orchardId, varietyId, 106.3, 10.3, zoneCode: "ZN-B");
+        var removed = await SeedLayoutAsync(orchardId, varietyId, 106.1, 10.1, endedStatus: PlantLifecycleStatus.Removed);
+        await SeedLayoutAsync(orchardId, varietyId, 106.3, 10.3, zoneEntry: ("South Zone", "ZN-B"));
 
         var result = await SearchAsync(orchardId, lifecycleStatuses: [PlantLifecycleStatus.Removed]);
 
@@ -393,13 +419,15 @@ public class OrchardSearchQueriesIntegrationTests
     [Test]
     public async Task SearchAsync_DoesNotReturnAnotherOrchardsObjects()
     {
-        var sharedVarietyId = await SeedVarietyAsync("VR-1", "Shared Variety");
+        var sharedVarietyId = await SeedVarietyAsync(("Shared Variety 1", "VR-1"));
         var ownOrchardId = await SeedOrchardAsync();
-        var own = await SeedLayoutAsync(ownOrchardId, sharedVarietyId, 106.1, 10.1, zoneCode: "ZN-1", rowCode: "ROW-1", positionCode: 1);
+        var own = await SeedLayoutAsync(ownOrchardId, sharedVarietyId, 106.1, 10.1,
+            zoneEntry: ("Zone 1", "ZN-1"), rowEntry: ("Row 1", "ROW-1"));
         var otherOrchardId = await SeedOrchardAsync();
-        await SeedLayoutAsync(otherOrchardId, sharedVarietyId, 106.1, 10.1, zoneCode: "ZN-1", rowCode: "ROW-1", positionCode: 1);
+        await SeedLayoutAsync(otherOrchardId, sharedVarietyId, 106.1, 10.1,
+            zoneEntry: ("Zone 1", "ZN-1"), rowEntry: ("Row 1", "ROW-1"));
 
-        // "1" matches the zone code, the row code, the position code and the variety code in both orchards.
+        // Both orchards have matching names and position numbers, so only orchard scoping distinguishes them.
         var result = await SearchAsync(ownOrchardId, searchTerm: "1");
 
         Assert.Multiple(() =>
@@ -525,35 +553,57 @@ public class OrchardSearchQueriesIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var zone = Zone.Create(orchardId, "ZN-BOUNDARY", "Boundary Zone", CreatePolygon(106.1, 10.1, 106.9, 10.9));
-            var row = PlantingRow.Create(zone.Id, "ROW-BOUNDARY", "Boundary Row", CreateLineString(106.11, 10.11, 106.89, 10.11));
+            var zone = Zone.Create(orchardId, "Boundary Zone", CreatePolygon(106.1, 10.1, 106.9, 10.9));
+            var row = PlantingRow.Create(zone.Id, "Boundary Row", CreateLineString(106.11, 10.11, 106.89, 10.11));
             zoneId = zone.Id;
             rowId = row.Id;
             if (objectType != OrchardObjectType.Zone)
             {
                 db.Zones.Add(zone);
+#if !NAME_KEY_DROP
+                db.Entry(zone).Property<string>("ZoneCode").CurrentValue = "ZN-BOUNDARY";
+#endif
             }
 
             if (objectType is OrchardObjectType.Position or OrchardObjectType.Plant)
             {
                 db.PlantingRows.Add(row);
+#if !NAME_KEY_DROP
+                db.Entry(row).Property<string>("RowCode").CurrentValue = "ROW-BOUNDARY";
+#endif
             }
 
             var today = PlantSpatialSeeder.VietnamToday();
-            // Reverse insertion makes the expected code order independent of insertion order.
+            // Reverse insertion distinguishes the expected name or position order from insertion order.
             for (var index = count - 1; index >= 0; index--)
             {
                 var suffix = index.ToString("D3", System.Globalization.CultureInfo.InvariantCulture);
                 if (objectType == OrchardObjectType.Zone)
                 {
-                    var item = Zone.Create(orchardId, $"ZN-BOUNDARY-{suffix}", "Boundary Zone", CreatePolygon(106.1, 10.1, 106.2, 10.2));
+#if NAME_KEY_DROP || NAME_KEY_ENFORCE
+                    var zoneName = $"Boundary Zone {suffix}";
+#else
+                    const string zoneName = "Boundary Zone";
+#endif
+                    var item = Zone.Create(orchardId, zoneName, CreatePolygon(106.1, 10.1, 106.2, 10.2));
                     db.Zones.Add(item);
+#if !NAME_KEY_DROP
+                    db.Entry(item).Property<string>("ZoneCode").CurrentValue = $"ZN-BOUNDARY-{suffix}";
+#endif
                     expectedIds[index] = item.Id;
                 }
                 else if (objectType == OrchardObjectType.Row)
                 {
-                    var item = PlantingRow.Create(zone.Id, $"ROW-{suffix}", "Boundary Row", CreateLineString(106.11, 10.11, 106.19, 10.19));
+#if NAME_KEY_DROP || NAME_KEY_ENFORCE
+                    var rowName = $"Boundary Row {suffix}";
+#else
+                    const string rowName = "Boundary Row";
+#endif
+                    var item = PlantingRow.Create(zone.Id, rowName, CreateLineString(106.11, 10.11, 106.19, 10.19));
                     db.PlantingRows.Add(item);
+#if !NAME_KEY_DROP
+                    db.Entry(item).Property<string>("RowCode").CurrentValue = $"ROW-{suffix}";
+#endif
                     expectedIds[index] = item.Id;
                 }
                 else
@@ -588,9 +638,17 @@ public class OrchardSearchQueriesIntegrationTests
             OrchardObjectType.Plant => result.Plants.Select(item => item.Id),
             _ => throw new ArgumentOutOfRangeException(nameof(objectType))
         };
+        IEnumerable<Guid> orderedIds = expectedIds;
+#if !NAME_KEY_DROP && !NAME_KEY_ENFORCE
+        if (objectType is OrchardObjectType.Zone or OrchardObjectType.Row)
+        {
+            // Legacy rows share the same display name; SQL Server's GUID order breaks the tie.
+            orderedIds = expectedIds.OrderBy(id => new SqlGuid(id));
+        }
+#endif
         Assert.Multiple(() =>
         {
-            Assert.That(actualIds, Is.EqualTo(expectedIds.Take(200)));
+            Assert.That(actualIds, Is.EqualTo(orderedIds.Take(200)));
             Assert.That(result.TruncatedTypes, Is.EqualTo(count == 201 ? new[] { objectType } : []));
             Assert.That(result.Zones.Count + result.Rows.Count + result.Positions.Count + result.Plants.Count, Is.EqualTo(200));
         });
@@ -644,12 +702,14 @@ public class OrchardSearchQueriesIntegrationTests
             Assert.That(result.Zones.Single().Polygon.Coordinates[0][0][0], Is.EqualTo(106.1).Within(0.0001));
             Assert.That(result.Zones.Single().Polygon.Coordinates[0][0][1], Is.EqualTo(10.1).Within(0.0001));
             Assert.That(result.Rows.Single().Line.Type, Is.EqualTo("LineString"));
-            Assert.That(result.Rows.Single().ZoneCode, Is.EqualTo("ZN-A"));
+            Assert.That(result.Rows.Single().ZoneId, Is.EqualTo(layout.ZoneId));
+            Assert.That(result.Rows.Single().ZoneName, Is.EqualTo("North Zone"));
             var position = result.Positions.Single();
             Assert.That(position.Location.Type, Is.EqualTo("Point"));
             Assert.That(position.Location.Coordinates[0], Is.EqualTo(106.12).Within(0.0001));
             Assert.That(position.Location.Coordinates[1], Is.EqualTo(10.12).Within(0.0001));
-            Assert.That(position.RowCode, Is.EqualTo("ROW-A"));
+            Assert.That(position.RowId, Is.EqualTo(layout.RowId));
+            Assert.That(position.RowName, Is.EqualTo("First Row"));
             Assert.That(position.CurrentPlant?.Id, Is.EqualTo(layout.PlantId));
         });
     }

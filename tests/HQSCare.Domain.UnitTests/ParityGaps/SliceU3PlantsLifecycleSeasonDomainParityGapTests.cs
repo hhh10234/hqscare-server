@@ -27,7 +27,7 @@ public sealed class SliceU3PlantsLifecycleSeasonDomainParityGapTests
         Plant.Create(Guid.NewGuid(), Guid.NewGuid(), plantingDate, today, notes).Value;
 
     private static Zone CreateZone(Guid orchardId) =>
-        Zone.Create(orchardId, "ZN-01", "Zone 1", _geometryFactory.CreatePolygon(_zoneCoordinates));
+        Zone.Create(orchardId, "Zone 1", _geometryFactory.CreatePolygon(_zoneCoordinates));
 
     private static (
         VarietyLifecycle Baseline,

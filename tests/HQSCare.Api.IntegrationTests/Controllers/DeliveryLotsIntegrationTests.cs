@@ -75,10 +75,16 @@ public class DeliveryLotsIntegrationTests
             new { pairs, preview!.SnapshotToken, preview.RowVersion, confirmBelowTarget = true, confirmAboveCommitment = true });
         Assert.That(allocationResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var lotCode = $"LOT-{Guid.NewGuid():N}";
         var response = await _client.PostAsJsonAsync($"/api/orchards/{orchardId}/delivery-lots", new
         {
-            lotCode = $"LOT-{Guid.NewGuid():N}", supplyRequestItemId = supplyId, cropSeasonId = seasonId, zoneId,
-            deliveryDate = new DateOnly(2026, 11, 22), deliveredQuantity = 10m, deliveryInformation = "Orchard collection point"
+            lotCode,
+            supplyRequestItemId = supplyId,
+            cropSeasonId = seasonId,
+            zoneId,
+            deliveryDate = new DateOnly(2026, 11, 22),
+            deliveredQuantity = 10m,
+            deliveryInformation = "Orchard collection point"
         });
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created), await response.Content.ReadAsStringAsync());
         using var created = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
@@ -90,6 +96,7 @@ public class DeliveryLotsIntegrationTests
         using var detail = JsonDocument.Parse(detailText);
         Assert.Multiple(() =>
         {
+            Assert.That(detail.RootElement.GetProperty("lotCode").GetString(), Is.EqualTo(lotCode));
             Assert.That(detail.RootElement.GetProperty("deliveryInformation").GetString(), Is.EqualTo("Orchard collection point"));
             Assert.That(detail.RootElement.GetProperty("deliveredQuantity").GetDecimal(), Is.EqualTo(10m));
             Assert.That(detailText, Does.Not.Contain("buyerName").And.Not.Contain("agreedUnitPrice").And.Not.Contain("Private Buyer"));
@@ -103,8 +110,14 @@ public class DeliveryLotsIntegrationTests
         using var page = JsonDocument.Parse(await listResponse.Content.ReadAsStringAsync());
         Assert.That(page.RootElement.GetProperty("items").GetArrayLength(), Is.EqualTo(1));
         var tokenBeforeInspection = detail.RootElement.GetProperty("rowVersion").GetString();
-        var inspectBody = new { rowVersion = tokenBeforeInspection, acceptedQuantity = 8m, rejectedQuantity = 2m,
-            qualityResult = "Partial acceptance", rejectionReason = "Bruising" };
+        var inspectBody = new
+        {
+            rowVersion = tokenBeforeInspection,
+            acceptedQuantity = 8m,
+            rejectedQuantity = 2m,
+            qualityResult = "Partial acceptance",
+            rejectionReason = "Bruising"
+        };
         Assert.That((await _client.PostAsJsonAsync($"/api/delivery-lots/{lotId}/inspect", inspectBody)).StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
         var (foreignToken, _, _, _, _) = await _client.CreateAndLoginUserAsync(_factory, Roles.OrchardOwner);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", foreignToken);
@@ -124,7 +137,7 @@ public class DeliveryLotsIntegrationTests
         Assert.That(inspected.RootElement.GetProperty("acceptedQuantity").GetDecimal(), Is.EqualTo(8m));
         Assert.That((await _client.PostAsJsonAsync($"/api/delivery-lots/{lotId}/inspect", inspectBody)).StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
         var reinspect = await _client.PostAsJsonAsync($"/api/delivery-lots/{lotId}/inspect", inspectBody with
-            { rowVersion = inspected.RootElement.GetProperty("rowVersion").GetString() });
+        { rowVersion = inspected.RootElement.GetProperty("rowVersion").GetString() });
         Assert.That(reinspect.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
         Assert.That(await reinspect.Content.ReadAsStringAsync(), Does.Contain("DeliveryLot.InvalidStatusForInspection"));
         var persisted = await verifyDb.DeliveryLots.AsNoTracking().SingleAsync(l => l.Id == lotId);
@@ -163,8 +176,13 @@ public class DeliveryLotsIntegrationTests
             pendingId = pending.Id;
         }
         var supplementaryPath = $"/api/output-contracts/{contractId}/items/{itemId}/supplementary-requests";
-        var supplementBody = new { recipients = new[] { new { memberOrchardId = orchardId, additionalQuantity = 1m } },
-            deliveryDeadline = today.AddDays(1), responseInformation = "Replacement request", notes = (string?)null };
+        var supplementBody = new
+        {
+            recipients = new[] { new { memberOrchardId = orchardId, additionalQuantity = 1m } },
+            deliveryDeadline = today.AddDays(1),
+            responseInformation = "Replacement request",
+            notes = (string?)null
+        };
         var reserved = await _client.PostAsJsonAsync(supplementaryPath, supplementBody);
         Assert.That(reserved.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
         Assert.That(await reserved.Content.ReadAsStringAsync(), Does.Contain("SupplementaryRequest.QuantityExceedsRemaining"));

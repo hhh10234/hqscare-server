@@ -50,7 +50,7 @@ public sealed class RegisterPlantsCommandHandlerTests
         _timeProvider = new FakeTimeProvider(_fixedNow);
 
         // Seed valid active orchard owned by _ownerId
-        var orchard = MemberOrchard.Create("ORC-01", "Orchard 1", "Address 1", ownerId: _ownerId);
+        var orchard = MemberOrchard.Create("Orchard 1", "Address 1", ownerId: _ownerId);
         typeof(BaseEntity).GetProperty(nameof(BaseEntity.Id))!.SetValue(orchard, _orchardId);
         _memberOrchardRepository.Orchards.Add(orchard);
 
@@ -574,7 +574,7 @@ public sealed class RegisterPlantsCommandHandlerTests
     public async Task Handle_AllEmptyMode_WhenRowHasNoPositions_ReturnsRowHasNoPositions()
     {
         var lineGeometry = new LineString([new Coordinate(105.0, 10.0), new Coordinate(105.001, 10.001)]) { SRID = 4326 };
-        var row = PlantingRow.Create(_zoneId, "ROW-01", "Row 1", lineGeometry);
+        var row = PlantingRow.Create(_zoneId, "Row 1", lineGeometry);
         typeof(BaseEntity).GetProperty(nameof(BaseEntity.Id))!.SetValue(row, _rowId);
         _plantingRowRepository.PlantingRows.Add(row);
 
@@ -596,7 +596,7 @@ public sealed class RegisterPlantsCommandHandlerTests
     public async Task Handle_AllEmptyMode_WhenCandidateCountExceeds500_ReturnsBatchSizeExceeded()
     {
         var lineGeometry = new LineString([new Coordinate(105.0, 10.0), new Coordinate(105.001, 10.001)]) { SRID = 4326 };
-        var row = PlantingRow.Create(_zoneId, "ROW-01", "Row 1", lineGeometry);
+        var row = PlantingRow.Create(_zoneId, "Row 1", lineGeometry);
         typeof(BaseEntity).GetProperty(nameof(BaseEntity.Id))!.SetValue(row, _rowId);
         _plantingRowRepository.PlantingRows.Add(row);
 
@@ -619,7 +619,7 @@ public sealed class RegisterPlantsCommandHandlerTests
     public async Task Handle_AllEmptyMode_WhenScalarCountIs500_ButProbeProjectionReturns501_ReturnsBatchSizeExceeded()
     {
         var lineGeometry = new LineString([new Coordinate(105.0, 10.0), new Coordinate(105.001, 10.001)]) { SRID = 4326 };
-        var row = PlantingRow.Create(_zoneId, "ROW-01", "Row 1", lineGeometry);
+        var row = PlantingRow.Create(_zoneId, "Row 1", lineGeometry);
         typeof(BaseEntity).GetProperty(nameof(BaseEntity.Id))!.SetValue(row, _rowId);
         _plantingRowRepository.PlantingRows.Add(row);
 
@@ -734,7 +734,7 @@ public sealed class RegisterPlantsCommandHandlerTests
     public async Task Handle_AllEmptyMode_WhenValid_RegistersAllEmptySuccessfully()
     {
         var lineGeometry = new LineString([new Coordinate(105.0, 10.0), new Coordinate(105.001, 10.001)]) { SRID = 4326 };
-        var row = PlantingRow.Create(_zoneId, "ROW-01", "Row 1", lineGeometry);
+        var row = PlantingRow.Create(_zoneId, "Row 1", lineGeometry);
         typeof(BaseEntity).GetProperty(nameof(BaseEntity.Id))!.SetValue(row, _rowId);
         _plantingRowRepository.PlantingRows.Add(row);
 
@@ -768,7 +768,7 @@ public sealed class RegisterPlantsCommandHandlerTests
     public async Task Handle_AllEmptyMode_WhenAllPositionsAreActive_ReturnsBoundedAllPositionsOccupiedConflict()
     {
         var lineGeometry = new LineString([new Coordinate(105.0, 10.0), new Coordinate(105.001, 10.001)]) { SRID = 4326 };
-        var row = PlantingRow.Create(_zoneId, "ROW-01", "Row 1", lineGeometry);
+        var row = PlantingRow.Create(_zoneId, "Row 1", lineGeometry);
         typeof(BaseEntity).GetProperty(nameof(BaseEntity.Id))!.SetValue(row, _rowId);
         _plantingRowRepository.PlantingRows.Add(row);
 
@@ -797,7 +797,7 @@ public sealed class RegisterPlantsCommandHandlerTests
     public async Task Handle_AllEmptyMode_WhenCandidatePositionHasHistoricalPlant_ReturnsPositionRequiresReplacementConflict()
     {
         var lineGeometry = new LineString([new Coordinate(105.0, 10.0), new Coordinate(105.001, 10.001)]) { SRID = 4326 };
-        var row = PlantingRow.Create(_zoneId, "ROW-01", "Row 1", lineGeometry);
+        var row = PlantingRow.Create(_zoneId, "Row 1", lineGeometry);
         typeof(BaseEntity).GetProperty(nameof(BaseEntity.Id))!.SetValue(row, _rowId);
         _plantingRowRepository.PlantingRows.Add(row);
 
@@ -830,7 +830,7 @@ public sealed class RegisterPlantsCommandHandlerTests
     public async Task Handle_When500PositionsAreRegistered_ResponseDtoAlignsExactlyWithRegisteredCount()
     {
         var lineGeometry = new LineString([new Coordinate(105.0, 10.0), new Coordinate(105.001, 10.001)]) { SRID = 4326 };
-        var row = PlantingRow.Create(_zoneId, "ROW-01", "Row 1", lineGeometry);
+        var row = PlantingRow.Create(_zoneId, "Row 1", lineGeometry);
         typeof(BaseEntity).GetProperty(nameof(BaseEntity.Id))!.SetValue(row, _rowId);
         _plantingRowRepository.PlantingRows.Add(row);
 

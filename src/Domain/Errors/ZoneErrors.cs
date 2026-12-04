@@ -88,6 +88,15 @@ public static class ZoneErrors
         Error.Conflict("Zone.ZoneCodeAlreadyExists", "A zone with the specified code already exists in this orchard.");
 
     [ErrorMetadata(
+        Description = "The zone name already exists within the orchard.",
+        Conditions = "A create or rename conflicts with the normalized name of another zone in the same orchard under the enforced name key.",
+        Distinctions = "The same name in a different orchard is allowed; this conflict is separate from code uniqueness and geometry checks.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error NameAlreadyExists =
+        Error.Conflict("Zone.NameAlreadyExists", "A zone with this name already exists in this orchard.");
+
+    [ErrorMetadata(
         Description = "Cannot delete zone that has associated history records.",
         Conditions = "Attempting to delete a zone that has associated records in crop seasons, care tasks, findings, delivery lots, inspection results, revenue transactions, harvest records, operational expenses, or change history.",
         Distinctions = "Enforces business rule GBR-13 and UC-034 alt flow 1.2 history preservation.",

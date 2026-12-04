@@ -20,11 +20,9 @@ internal sealed class PlantRepository(ApplicationDbContext context) : IPlantRepo
         pp.Id,
         pp.PositionCode,
         pp.PlantingRowId,
-        pp.PlantingRow!.RowCode,
-        pp.PlantingRow.RowName,
+        pp.PlantingRow!.RowName,
         pp.PlantingRow.ZoneId,
-        pp.PlantingRow.Zone!.ZoneCode,
-        pp.PlantingRow.Zone.ZoneName,
+        pp.PlantingRow.Zone!.ZoneName,
         pp.Coordinates);
 
     // Write-side (IPlantRepository)
@@ -177,8 +175,7 @@ internal sealed class PlantRepository(ApplicationDbContext context) : IPlantRepo
                 p.RowVersion,
                 p.PlantPositionId,
                 p.VarietyId,
-                VarietyCode = p.Variety!.Code,
-                VarietyName = p.Variety.Name,
+                VarietyName = p.Variety!.Name,
                 p.PlantingDate,
                 p.LifecycleStatus,
                 p.StatusEffectiveDate,
@@ -206,7 +203,6 @@ internal sealed class PlantRepository(ApplicationDbContext context) : IPlantRepo
             plant.RowVersion,
             ToLocationDto(location),
             plant.VarietyId,
-            plant.VarietyCode,
             plant.VarietyName,
             plant.PlantingDate,
             plant.LifecycleStatus,
@@ -242,10 +238,8 @@ internal sealed class PlantRepository(ApplicationDbContext context) : IPlantRepo
         row.PositionId,
         row.PositionCode,
         row.RowId,
-        row.RowCode,
         row.RowName,
         row.ZoneId,
-        row.ZoneCode,
         row.ZoneName,
         GeoJsonGeometryMapper.ToGeoJson(row.Coordinates));
 
@@ -260,8 +254,7 @@ internal sealed class PlantRepository(ApplicationDbContext context) : IPlantRepo
             .Select(p => new PlantPositionHistoryItemDto(
                 p.Id,
                 p.VarietyId,
-                p.Variety!.Code,
-                p.Variety.Name,
+                p.Variety!.Name,
                 p.PlantingDate,
                 p.LifecycleStatus,
                 p.StatusEffectiveDate,
@@ -335,10 +328,8 @@ internal sealed class PlantRepository(ApplicationDbContext context) : IPlantRepo
         Guid PositionId,
         int PositionCode,
         Guid RowId,
-        string RowCode,
         string RowName,
         Guid ZoneId,
-        string ZoneCode,
         string ZoneName,
         Point Coordinates);
 

@@ -22,7 +22,7 @@ internal sealed class InputCoordinationAuditInterceptor(InputCoordinationOperati
 
         var entries = context.ChangeTracker.Entries().Where(e => e.State is EntityState.Added or EntityState.Modified &&
             e.Entity is InputCampaign or CampaignItem or InputDemand or SupplierDelivery or SupplierDeliveryLine or
-                InputHandover or InputHandoverLine or InventoryItem or InventoryMovement).ToArray();
+                InputHandover or InputHandoverLine or InventoryItem or InventoryMovement or Notification).ToArray();
         foreach (var entry in entries)
         {
             var id = (Guid)entry.Property("Id").CurrentValue!;

@@ -1,11 +1,10 @@
 using HQSCare.Application.Features.CropSeasons;
 using HQSCare.Application.Features.CropSeasons.DTOs;
-using HQSCare.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace HQSCare.Infrastructure.Persistence.Repositories;
 
-internal sealed class CropSeasonComparisonQueries(ApplicationDbContext context) : ICropSeasonComparisonQueries
+internal sealed class CropSeasonComparisonQueries(ApplicationDbContext context, CropSeasonFinancialCalculator financialCalculator) : ICropSeasonComparisonQueries
 {
     public async Task<Guid?> GetOrchardOwnerIdByZoneAsync(Guid zoneId, CancellationToken ct = default)
     {
@@ -41,13 +40,9 @@ internal sealed class CropSeasonComparisonQueries(ApplicationDbContext context) 
             .Where(cs => cs.ZoneId == zoneId && seasonIds.Contains(cs.Id))
             .ToListAsync(ct);
 
-        var seasonComparisonItems = new List<CropSeasonComparisonItemDto>();
+        var financials = await financialCalculator.CalculateAsync(zone.MemberOrchardId, seasonIds, ct);
 
-        // Load all expenses for the member orchard to enforce same-orchard scoping (R4 / SPEC §9.1)
-        var orchardExpenses = await context.OperationalExpenses.AsNoTracking()
-            .Include(oe => oe.RelatedCareTask)
-            .Where(oe => oe.MemberOrchardId == zone.MemberOrchardId)
-            .ToListAsync(ct);
+        var seasonComparisonItems = new List<CropSeasonComparisonItemDto>();
 
         foreach (var seasonId in seasonIds)
         {
@@ -90,82 +85,22 @@ internal sealed class CropSeasonComparisonQueries(ApplicationDbContext context) 
                 totalActualYield,
                 gradeDistributions);
 
-            // 2. Financial Metrics
-            var revenue = await context.RevenueTransactions.AsNoTracking()
-                .Where(rt => rt.CropSeasonId == season.Id)
-                .SumAsync(rt => (decimal?)rt.Amount, ct) ?? 0m;
-
-            var verifiedResources = await context.TaskResources.AsNoTracking()
-                .Where(tr => tr.CareTask!.CropSeasonId == season.Id
-                             && tr.CareTask.Status == CareTaskStatus.Verified
-                             && tr.ActualQuantityUsed > 0)
-                .Select(tr => new { tr.ActualQuantityUsed, tr.CostBasisAtPosting })
-                .ToListAsync(ct);
-
-            bool hasUnknownCost = verifiedResources.Any(r => r.CostBasisAtPosting == null);
-            decimal verifiedConsumableCost = verifiedResources
-                .Where(r => r.CostBasisAtPosting != null)
-                .Sum(r => (r.ActualQuantityUsed ?? 0m) * r.CostBasisAtPosting!.Value);
-
-            var laborTasks = await context.CareTasks.AsNoTracking()
-                .Where(ct => ct.CropSeasonId == season.Id
-                             && (ct.Status == CareTaskStatus.Completed || ct.Status == CareTaskStatus.Verified))
-                .Select(ct => ct.TotalLaborCost)
-                .ToListAsync(ct);
-
-            int unrecordedLaborCount = laborTasks.Count(cost => cost == null);
-            bool hasUnrecordedLabor = unrecordedLaborCount > 0;
-            decimal recordedLaborCost = laborTasks.Where(cost => cost != null).Sum(cost => cost!.Value);
-
-            // Contradictory expense attribution check (R4 / SPEC §9.1)
-            bool hasInconsistentAttribution = false;
-            decimal directExpenses = 0m;
-
-            foreach (var oe in orchardExpenses)
-            {
-                var explicitSeasonId = oe.RelatedCropSeasonId;
-                var taskSeasonId = oe.RelatedCareTask?.CropSeasonId;
-
-                if (explicitSeasonId != null && taskSeasonId != null && explicitSeasonId != taskSeasonId)
-                {
-                    if (explicitSeasonId == season.Id || taskSeasonId == season.Id)
-                    {
-                        hasInconsistentAttribution = true;
-                    }
-                    continue;
-                }
-
-                var resolvedSeasonId = explicitSeasonId ?? taskSeasonId;
-                if (resolvedSeasonId == season.Id)
-                {
-                    directExpenses += oe.Amount;
-                }
-            }
-
-            var costAttributionStatus = hasInconsistentAttribution ? "InconsistentAttribution" : "Attributed";
-
-            decimal? estimatedOpCost = (hasUnknownCost || hasInconsistentAttribution)
-                ? null
-                : (verifiedConsumableCost + recordedLaborCost + directExpenses);
-
-            decimal? estimatedMargin = estimatedOpCost.HasValue
-                ? (revenue - estimatedOpCost.Value)
-                : null;
+            var figures = financials[season.Id];
 
             var financialMetrics = new CropSeasonFinancialComparisonDto(
-                revenue,
-                verifiedConsumableCost,
-                hasUnknownCost,
-                recordedLaborCost,
-                unrecordedLaborCount,
-                hasUnrecordedLabor,
-                directExpenses,
-                estimatedOpCost,
-                estimatedMargin,
+                figures.RecordedRevenue,
+                figures.VerifiedConsumableCost,
+                figures.HasUnknownConsumableCost,
+                figures.RecordedLaborCost,
+                figures.UnrecordedLaborTaskCount,
+                figures.HasUnrecordedLaborCost,
+                figures.DirectExpenses,
+                figures.EstimatedOperationalCost,
+                figures.EstimatedMargin,
                 "NotAttributed",
                 null,
-                costAttributionStatus,
-                hasInconsistentAttribution);
+                figures.HasInconsistentAttribution ? "InconsistentAttribution" : "Attributed",
+                figures.HasInconsistentAttribution);
 
             seasonComparisonItems.Add(new CropSeasonComparisonItemDto(
                 season.Id,

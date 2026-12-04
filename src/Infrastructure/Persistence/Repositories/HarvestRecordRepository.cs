@@ -24,6 +24,35 @@ internal sealed class HarvestRecordRepository(ApplicationDbContext context)
             .FirstOrDefaultAsync(x => x.Id == id, ct);
     }
 
+    public async Task<HarvestRecord?> GetForCorrectionAsync(
+        Guid id, byte[] originalRowVersion, CancellationToken ct = default)
+    {
+        var record = await context.HarvestRecords
+            .Include(x => x.GradeQuantities)
+            .FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (record is not null)
+        {
+            context.Entry(record).Property(x => x.RowVersion).OriginalValue = originalRowVersion;
+        }
+
+        return record;
+    }
+
+    public void TrackCorrection(HarvestRecord record, IReadOnlyCollection<Guid> addedGradeIds)
+    {
+        // A correction that only changes grade lines leaves the root columns unchanged; forcing a root UPDATE makes SQL Server check the row version.
+        context.Entry(record).Property(x => x.CorrectionReason).IsModified = true;
+
+        foreach (var line in record.GradeQuantities)
+        {
+            if (addedGradeIds.Contains(line.HarvestGradeId))
+            {
+                // New lines carry client-generated keys, so they must be inserted rather than treated as existing rows.
+                context.Entry(line).State = EntityState.Added;
+            }
+        }
+    }
+
     public async Task<bool> HasRecordsForSeasonAsync(Guid cropSeasonId, CancellationToken ct = default)
     {
         return await context.HarvestRecords

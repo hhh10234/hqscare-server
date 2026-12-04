@@ -5,6 +5,16 @@ namespace HQSCare.Api.IntegrationTests.Common;
 
 public sealed class FakeSmtpEmailSender : ISmtpEmailSender
 {
+    public Task SendCampaignPublishedEmailAsync(string toEmail, string campaignName, DateOnly registrationDeadline, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (ShouldFail)
+        {
+            throw ExceptionToThrow ?? new InvalidOperationException("Simulated SMTP dispatch failure.");
+        }
+        return Task.CompletedTask;
+    }
+
     private readonly object _lock = new();
     private readonly List<(string Email, string Code)> _sentEmails = [];
 

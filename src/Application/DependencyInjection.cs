@@ -53,6 +53,7 @@ public static class DependencyInjection
             cfg.AddBehavior(typeof(IPipelineBehavior<,>), typeof(PublicationTransactionBehaviour<,>));
             cfg.AddBehavior(typeof(IPipelineBehavior<,>), typeof(InputCoordinationTransactionBehaviour<,>));
             cfg.AddBehavior(typeof(IPipelineBehavior<,>), typeof(ContractTransactionBehaviour<,>));
+            cfg.AddBehavior(typeof(IPipelineBehavior<,>), typeof(CoordinationDocumentUploadBehaviour<,>));
             cfg.AddBehavior(typeof(IPipelineBehavior<,>), typeof(UnitOfWorkBehaviour<,>));
         });
 

@@ -1,3 +1,4 @@
+using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Domain.Errors;
@@ -248,8 +249,57 @@ public class HarvestRecordEntityTests
             enteredQuantity: 100m,
             cropSeason: season);
 
-        Assert.That(result.IsFailure, Is.True);
-        Assert.That(result.Error.Code, Is.EqualTo(HarvestRecordErrors.SeasonClosedCode));
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error.Code, Is.EqualTo(HarvestRecordErrors.SeasonClosedCode));
+            Assert.That(result.Error.Type, Is.EqualTo(ErrorType.Conflict));
+        });
+    }
+
+    [Test]
+    public void Create_HarvestDateBeforeSeasonStart_ShouldReturnHarvestDateBeforeSeasonStart()
+    {
+        var (_, _, zone, season) = CreateValidCropSeasonContext();
+        var harvestDate = season.StartDate.AddDays(-1);
+
+        var result = HarvestRecord.Create(
+            season.Id,
+            zone.Id,
+            _unitId,
+            "KG",
+            harvestDate,
+            enteredQuantity: 100m,
+            cropSeason: season);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(result.Error.Code, Is.EqualTo(HarvestRecordErrors.HarvestDateBeforeSeasonStartCode));
+            Assert.That(result.Error.Type, Is.EqualTo(ErrorType.Validation));
+        });
+    }
+
+    [Test]
+    public void Create_HarvestDateEqualsSeasonStart_ShouldSucceed()
+    {
+        var (_, _, zone, season) = CreateValidCropSeasonContext();
+        var harvestDate = season.StartDate;
+
+        var result = HarvestRecord.Create(
+            season.Id,
+            zone.Id,
+            _unitId,
+            "KG",
+            harvestDate,
+            enteredQuantity: 100m,
+            cropSeason: season);
+
+        Assert.That(result.IsSuccess, Is.True);
+        if (result.IsSuccess)
+        {
+            Assert.That(result.Value.HarvestDate, Is.EqualTo(season.StartDate));
+        }
     }
 
     [Test]

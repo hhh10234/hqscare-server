@@ -13,6 +13,27 @@ internal sealed class SmtpEmailSender(
     ILogger<SmtpEmailSender> logger)
     : ISmtpEmailSender
 {
+    public async Task SendCampaignPublishedEmailAsync(string toEmail, string campaignName, DateOnly registrationDeadline, CancellationToken ct = default)
+    {
+        var settings = options.Value;
+        using var client = new SmtpClient(settings.Host, settings.Port) { EnableSsl = settings.EnableSsl };
+        if (!string.IsNullOrWhiteSpace(settings.UserName) && !string.IsNullOrWhiteSpace(settings.Password))
+        {
+            client.Credentials = new NetworkCredential(settings.UserName, settings.Password);
+        }
+
+        using var message = new MailMessage
+        {
+            From = new MailAddress(settings.SenderEmail, settings.SenderName),
+            Subject = "HQSCare Input Campaign Published",
+            Body = FormattableString.Invariant($"Input campaign '{campaignName}' has been published. Registration closes on {registrationDeadline:yyyy-MM-dd} (Vietnam time). Sign in to HQSCare to check the registration start date and review the campaign before submitting demand."),
+            IsBodyHtml = false,
+            BodyEncoding = Encoding.UTF8
+        };
+        message.To.Add(toEmail);
+        await client.SendMailAsync(message, ct);
+    }
+
     public Task SendRecoveryEmailChangeEmailAsync(string toEmail, string code, CancellationToken ct = default)
         => SendPlainTextAsync(
             toEmail,

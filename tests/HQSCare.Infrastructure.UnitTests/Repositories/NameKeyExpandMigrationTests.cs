@@ -12,7 +12,7 @@ namespace HQSCare.Infrastructure.UnitTests.Repositories;
 [TestFixture]
 public sealed class NameKeyExpandMigrationTests
 {
-    private const string Baseline = "20261126090000_AddWorkerPhotoUploadAndBindings";
+    private const string Baseline = "20261203040419_AddInputCampaignRegistrationDetails";
     private const string Column = "NormalizedNameKey";
     private const string StoreType = "varbinary(1683)";
     private static readonly string[] Tables = ["MemberOrchards", "Zones", "PlantingRows", "FruitTypes", "Varieties"];

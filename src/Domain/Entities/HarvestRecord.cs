@@ -114,6 +114,11 @@ public sealed class HarvestRecord : BaseEntity
             return Result.Failure<HarvestRecord>(HarvestRecordErrors.SeasonClosed);
         }
 
+        if (harvestDate < cropSeason.StartDate)
+        {
+            return Result.Failure<HarvestRecord>(HarvestRecordErrors.HarvestDateBeforeSeasonStart);
+        }
+
         var normalizeResult = HarvestMassUnit.NormalizeToKg(unitCode, enteredQuantity);
         if (normalizeResult.IsFailure)
         {

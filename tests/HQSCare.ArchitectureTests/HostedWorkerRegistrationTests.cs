@@ -35,6 +35,7 @@ public sealed class HostedWorkerRegistrationTests
             "AuditIpRetentionWorker",
             "WorkerPiiRetentionWorker",
             "PasswordResetDeliveryWorker",
+            "InputCampaignClosureWorker",
             "SeasonalCarePlanEffectiveAdjustmentProcessor",
             "CareDueReminderJob",
             "StageReviewReminderJob"

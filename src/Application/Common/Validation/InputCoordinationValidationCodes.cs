@@ -2,6 +2,11 @@ namespace HQSCare.Application.Common.Validation;
 
 public static class InputCoordinationValidationCodes
 {
+    [ValidationCodeMetadata(Description = "Registration start date is required.", Conditions = "A new campaign omits RegistrationStartDate.", Distinctions = "Legacy stored campaigns may have an unknown start date.")]
+    public const string RegistrationStartDateRequired = "InputCampaign.RegistrationStartDate.Required";
+
+    [ValidationCodeMetadata(Description = "Registration start date must not be after the deadline.", Conditions = "RegistrationStartDate is later than RegistrationDeadline.", Distinctions = "There is no invented constraint on expected delivery date.")]
+    public const string RegistrationStartDateOutOfRange = "InputCampaign.RegistrationStartDate.OutOfRange";
     [ValidationCodeMetadata(Description = "The target identifier is required.", Conditions = "The FE-01 request field violates its documented validation rule.", Distinctions = "Validation only; ownership, state and concurrent updates are checked separately.")]
     public const string InputCampaignInputProductIdRequired = "InputCampaign.InputProductId.Required";
 

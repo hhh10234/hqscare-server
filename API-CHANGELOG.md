@@ -14,6 +14,14 @@
 
 ## [Chưa phát hành]
 
+### 2026-12-04 — Hợp nhất `origin/develop` (`291f8bf`, FE-06 Harvest & `improve-batch-1`) vào Issue #48 (B6)
+- Đồng bộ hợp đồng OpenAPI hợp nhất trên `feat/issue-48-business-codes-names` giữ nguyên B6 (bỏ năm mã danh mục khỏi hợp đồng công khai và FK) đồng thời tích hợp đầy đủ các endpoint/DTO mới từ `origin/develop` (`291f8bf`).
+- Quy mô hợp đồng hợp nhất đã kiểm chứng qua `HQSCare.ArchitectureTests` và OpenAPI build Release:
+  - Tổng số operations: `249` (`240` trên nhánh nguồn + `9` endpoint create-by-name bổ sung của Issue #48); tổng số operations có request body: `122` (`118` + `4`).
+  - Tổng số mã lỗi catalog (`OpenApiErrorCatalogIntegrityTests`): `1,145` mã toàn catalog (`1,134` mã ngoài nhóm G6/staging: `460` Domain, `662` Application, `12` Api).
+  - Snapshot `src/Api/openapi.json`: `3,888,363` bytes, UTF-8 không BOM, LF, `SHA-256=4BC67867F4EAEC9FF4B9E432527DBC72902D8E06E9AE37BB696A5438D94B437B`.
+  - Migration Expand đồng bộ lại ngay sau `20261203040419_AddInputCampaignRegistrationDetails`: `20261204185103_ExpandNormalizedNameKeys`.
+
 ### 2026-11-30 — Issue #48 (B6): Bỏ năm mã danh mục khỏi hợp đồng hiện tại
 
 - 💥 **BREAKING:** API hiện tại không còn nhận hoặc trả mã nghiệp vụ vườn, khu, luống, loại quả và giống. Điều này áp dụng cả route cũ lẫn các response lồng trong bản đồ, thống kê, cây/lịch sử, nhu cầu/phân bổ/giao nhận, danh sách chăm sóc, chi phí, dashboard và cổng nhân công. Dùng tên để hiển thị/tìm kiếm; dùng GUID làm giá trị chọn, bộ lọc, quan hệ và liên kết. `Location` tiếp tục trỏ đến chi tiết theo GUID. Không có `/v2` hoặc route thay thế nhận mã.
@@ -68,6 +76,156 @@
 
 - 💥 **BREAKING (đổi tính bắt buộc theo quy ước hợp đồng; client cũ vẫn được hỗ trợ):** `POST /api/member-orchards-register` nhận `orchardCode` tùy chọn và cho phép `null`. Khi bỏ trường hoặc gửi `null`, server cấp mã `BRIDGED_` kèm 32 ký tự hex in hoa. Mã gửi tường minh vẫn được chuẩn hóa như trước; chuỗi rỗng/toàn khoảng trắng vẫn trả 400 và mã trùng vẫn trả 409.
 - Không đổi `targetOwnerId`, quyền đăng ký, cấu trúc `201 Created`, `Location` hay trường `orchardCode` trong response.
+
+### 2026-12-04 — FE-01: lý do phân bổ lần đầu và chỉnh sửa
+
+> **`openapi.json` SHA-256:** `9732DB0773D5CABC0A5C94926D653EA5A08360F2D08002A3FA597EDA7DE71098` — giữ nguyên snapshot 240 operation, 119 operation có request body đã công bố bên dưới. Chỉ đổi điều kiện validation theo trạng thái hiện tại; không đổi DTO, errorCode, response shape, DB hoặc migration. Artifact nguồn vẫn là commit `b4bc8a742b3b47a56e7fc091fa2cb619be8f9a5e`; thay đổi hành vi BE của mục này đang ở working tree sau commit nguồn, chưa xác nhận deploy.
+
+- 🔧 **CHANGED** `PUT /api/input-campaigns/{campaignId}/allocations` (`InputDemands_SetAllocations`): reason được bỏ trống nếu mọi dòng trong patch đều chưa có phân bổ (`AllocatedQuantity == null`). Gửi `reason: null` hoặc chuỗi trống khi không có lý do; schema request hiện hữu giữ nguyên.
+- Khi patch chứa ít nhất một dòng đã phân bổ (`AllocatedQuantity.HasValue`), gồm **0** hoặc phân bổ tự động lúc chốt mua, reason bắt buộc không trắng. Các dòng không gửi trong patch không làm phát sinh yêu cầu lý do. Thiếu reason trả 400 `Common.ValidationFailed`, `validationErrors[].field = reason`, code `InputCampaign.Reason.Required`, trước mọi mutation của batch.
+- Lý do vẫn tối đa **500 ký tự sau trim** cho cả lần đầu và chỉnh sửa; vượt giới hạn trả `InputCampaign.Reason.TooLong`. Version campaign, kiểm tổng lượng, hạn mức bàn giao và audit/UoW giữ nguyên.
+- **FE:** chỉ bật required khi có dòng được chọn đã có allocatedQuantity khác null/undefined, không kiểm bằng `> 0` hoặc truthiness. FE còn validation bắt reason vô điều kiện cần cập nhật riêng; task này chỉ sửa BE. Nếu client đã sync đúng hash 240 operation thì không cần regenerate vì artifact không đổi.
+
+### 2026-12-04 — FE-01: công bố snapshot sau merge main, UC-014 và review follow-ups
+
+> **`openapi.json` SHA-256:** `9732DB0773D5CABC0A5C94926D653EA5A08360F2D08002A3FA597EDA7DE71098` (3788829 byte, UTF-8 no-BOM LF, **240 operation**, 119 operation có request body). Hash này là mốc đối chiếu mới nhất cho snapshot FE-01 hiện tại, thay thế mốc 236 operation ngày 2026-12-01 ở dưới khi sync bản bàn giao này.
+> **Commit nguồn artifact:** `b4bc8a742b3b47a56e7fc091fa2cb619be8f9a5e`, path `src/Api/openapi.json`. Bytes working tree tại lúc công bố trùng bytes artifact đã commit tại revision này. Entry changelog bổ sung sau commit nguồn; không dùng riêng HEAD của changelog để suy ra revision artifact.
+
+- **Phạm vi:** giữ 236 operation của main và bổ sung 4 operation FE-01 bên dưới. Các mục lịch sử FE-06/FE-03/FE-04 vẫn mô tả thay đổi của các snapshot cũ; dùng hash ở mục này để đối chiếu bản hợp nhất hiện tại.
+- 💥 **BREAKING — UC-014:** `CreateCampaignInput.registrationStartDate` bắt buộc; `expectedDeliveryDate` cấp campaign tùy chọn. `CampaignSummaryDto`/`CampaignDetailDto` có `campaignCode`, `registrationStartDate`, `expectedDeliveryDate`; hai ngày legacy có thể null. Mã do BE sinh, không gửi trong request. Chi tiết ở mục UC-014 ngày 2026-12-03 bên dưới.
+- ➕ **ADDED — CSV/chứng từ:**
+
+  | Method + route | operationId | Thành công |
+  | --- | --- | --- |
+  | `GET /api/input-campaigns/{campaignId}/demand-summary/export` | `InputCampaigns_ExportDemandSummary` | 200 file `text/csv` |
+  | `POST /api/input-documents/{targetType}/{targetId}` | `CoordinationDocuments_Upload` | 201 metadata + Location; request JSON base64 |
+  | `GET /api/input-documents/{targetType}/{targetId}` | `CoordinationDocuments_GetPaged` | 200 metadata phân trang |
+  | `GET /api/input-documents/{targetType}/{targetId}/{id}` | `CoordinationDocuments_Download` | 200 file `application/pdf`, `image/png` hoặc `image/jpeg` |
+
+- 🔧 **CHANGED — hành vi FE-01:** publish tạo notification và gửi email best-effort sau commit; JOB-01 đóng đăng ký quá hạn; UC-022 quy đổi theo PurchasePackage/ConversionFactor đã xác minh, cùng đơn vị dùng hệ số 1. UC-022 không đổi request/response: `receivedQuantity` vẫn theo đơn vị campaign, mapping không xác định trả `InputHandover.IncompatibleInventoryItem`. Chi tiết ở mục review follow-ups ngày 2026-12-03 và [hướng dẫn FE](docs/fe01-frontend-implementation-guide.md).
+- **Migration:** người dùng đã xác nhận chạy thành công `20261203040419_AddInputCampaignRegistrationDetails` trên DB của mình; không yêu cầu chạy lại để sync client. Không suy thành deploy mọi môi trường hoặc SQL/FE E2E đã đạt.
+- **FE đợt A:** lấy đúng artifact từ commit nguồn hoặc file BE có bytes khớp hash trên; đối chiếu hash đầy đủ với mục mới nhất này rồi chạy pipeline `api:sync` hiện hữu. Regenerate toàn bộ client theo artifact 240 operation và review diff, dù đợt A chỉ triển khai UI campaign. Không cần ngoại lệ bỏ qua gate changelog/hash. Nếu bytes nguồn đổi, dừng và công bố lại snapshot trước sync.
+- **Giới hạn công bố:** đây là công bố contract từ artifact đã commit, không phải xác nhận release/deploy. Kết quả build/kiểm contract offline của lần sửa merge nằm trong hồ sơ task; integration FE-01 bị chặn ở setup DB test riêng (SQL Server error 26). Lượt này chỉ sửa tài liệu, không sinh lại hoặc chỉnh JSON, không tự sync/sửa repo FE.
+
+### 2026-12-01 — `feat/fe06-harvest` hợp nhất `develop` `24e167e` (PR #70: FE-03, FE-04, UC-064)
+
+> Endpoint FE-06 (UC-078, UC-079, UC-082) vẫn **chưa có trên `develop`** cho tới khi PR của nhánh `feat/fe06-harvest` được merge.
+> **`openapi.json` SHA-256:** `91A4BF8C8C85FA5D219A1B9586A456267C5B6BBC661E3A0FE5195009A810D095` (3,742,524 byte, 236 operation, 118 operation có request body) — FE chỉ `api:sync` khi hash file nguồn trùng giá trị này. **Thay thế** hash ở mục UC-082 và các mục hợp nhất bên dưới cho nhánh này.
+
+- 🔧 **CHANGED — không có thay đổi hợp đồng mới:** `openapi.json` = hợp đồng `develop` `24e167e` (225 operation, SHA-256 `693E4ABB…315E`) + 11 operation FE-06 của nhánh (6 `HarvestGrades_*`, 4 `HarvestRecords_*`, `CropSeasonResults_Get`). Các mục của hai bên bên dưới giữ nguyên nội dung, gồm cả thay đổi của `develop` ở endpoint và schema có sẵn.
+- **Schema dùng chung:** so với `develop` `24e167e`: không operation, schema hay mã lỗi nào bị xoá; không operation nào bị sửa. Thêm 11 operation, 18 schema FE-06, 29 mã lỗi và 3 tag (`HarvestGrades`, `HarvestRecords`, `CropSeasonResults`). Chỉ hai phần có sẵn khác `develop`, đều đã ghi ở các mục FE-06 bên dưới: enum `CropSeasonStatus` bỏ phần tử `null` thừa (UC-082) và metadata của `HarvestRecord.SeasonClosed` (UC-079: `defaultHttpStatus` 400 → 409, `distinctions`). Catalog lỗi 1.123 mã (1.112 không tính G6 và staging: Domain 452, Application 648, Api 12).
+- **FE:** nhánh FE `feat/fe06-harvest` cần `api:sync` lại bằng hash này.
+
+### 2026-11-27 — UC-082 View Season Production Results: xem kết quả sản xuất mùa vụ
+
+> Endpoint này **chưa có trên `develop`** (nhánh `feat/fe06-harvest`, FE-06 Harvest & Results).
+> **`openapi.json` SHA-256:** `B8425CB5C649F8D2BA40581E552DAD02947DD78C77883667C9DAADE29E4212F6` (2,865,790 byte, 186 operation) — FE chỉ `api:sync` khi hash file nguồn trùng giá trị này. Thay thế hash của mục 2026-11-26 bên dưới.
+
+- ➕ **ADDED** 1 endpoint (SPEC feat-harvest §12):
+
+  | Method + route | operationId | Thành công |
+  | --- | --- | --- |
+  | `GET /api/crop-seasons/{cropSeasonId}/results` | `CropSeasonResults_Get` | 200 `CropSeasonProductionResultsDto` |
+
+  Chỉ `OrchardOwner`, chỉ mùa vụ thuộc vườn của chính mình: mùa vụ không tồn tại hoặc của chủ khác → 404 `CropSeason.NotFound` (không phân biệt); HTX/Admin → 403;
+  `cropSeasonId` rỗng → 400 `Common.ValidationFailed` với `validationErrors[].code = CropSeason.Id.Required`. Chỉ đọc, không ghi dữ liệu.
+  - `CropSeasonProductionResultsDto { cropSeasonId, seasonName, zoneId, zoneName, varietyId, varietyName, status (CropSeasonStatus), startDate, endDate, asOfDate,
+    isProvisional, hasHarvest, yield, financials, toolPurchaseSpending }`.
+  - `yield` (`CropSeasonYieldResultsDto`): `{ harvestRecordCount, totalYieldKg, gradedQuantityKg, estimatedDiscardedQuantityKg, ungradedQuantityKg, grades }`;
+    `grades[]` (`CropSeasonGradeYieldDto`): `{ harvestGradeId, gradeName, gradeOrder, gradeStatus (HarvestGradeStatus), quantityKg, percentageOfTotalYield }` — chỉ hạng
+    có sản lượng, **gồm hạng `Retired`** (FE ghi chú theo `gradeStatus`), sắp `gradeOrder` → `gradeName` → `harvestGradeId`; phần trăm trên tổng sản lượng, 2 chữ số.
+    `ungradedQuantityKg = totalYieldKg − gradedQuantityKg − estimatedDiscardedQuantityKg`. Khối lượng tính bằng kg, 4 chữ số thập phân.
+  - `financials` (`CropSeasonFinancialResultsDto`): `{ recordedRevenue, revenueTransactionCount, verifiedConsumableCost, hasUnknownConsumableCost, recordedLaborCost,
+    unrecordedLaborTaskCount, hasUnrecordedLaborCost, directExpenses, hasInconsistentCostAttribution, estimatedOperationalCost, estimatedMargin }`. Cách tính chi phí giống
+    UC-085 (`CropSeasons_CompareCropSeasons`); `estimatedOperationalCost`/`estimatedMargin` = `null` khi có vật tư chưa có giá vốn hoặc chi phí gắn mâu thuẫn (FE hiển
+    thị "chưa đủ dữ liệu chi phí" theo hai cờ); `hasUnrecordedLaborCost` chỉ là cảnh báo. Tiền 2 chữ số: `verifiedConsumableCost` làm tròn ToEven, chi phí = vật tư +
+    nhân công + chi trực tiếp, margin = doanh thu − chi phí (số hiển thị luôn cộng khớp). **Estimated Margin là chỉ số ước tính, không phải lợi nhuận kế toán** (GBR-114).
+  - `toolPurchaseSpending` (`ToolPurchaseSpendingDto`): `{ periodFrom, periodTo, purchaseCount, amount, hasUnknownAmount }` — chi mua công cụ **của cả vườn** trong kỳ
+    `startDate`…`endDate` (mùa vụ đã đóng) hoặc `startDate`…`asOfDate` (hôm nay giờ VN), hiển thị riêng, **không** cộng vào chi phí hay margin (GBR-99/103);
+    `amount = null` khi có lần mua chưa có số tiền. Hai mùa vụ chồng thời gian thấy cùng số — FE đặt nhãn "Chi mua công cụ của vườn trong kỳ".
+  - `isProvisional = true` khi mùa vụ chưa `Closed` (FE hiện thông báo "kết quả tạm tính"); `hasHarvest = false` khi chưa ghi thu hoạch (vẫn 200, FE hiện thông báo
+    "chưa ghi nhận thu hoạch").
+- **Mã lỗi:** không có mã mới.
+- 🔧 **CHANGED — schema dùng chung:** enum `CropSeasonStatus` đổi từ `["Active", "Closed", null]` thành `["Active", "Closed"]` (bộ sinh bỏ phần tử `null` thừa khi
+  enum có thêm tham chiếu không nullable). `CostSummaryRowDto.cropSeasonStatus` vẫn nullable qua `oneOf: [{ type: null }, { $ref: CropSeasonStatus }]`; kiểu sinh ở FE
+  không đổi ý nghĩa.
+- **Schema dùng chung:** so `openapi.json` với `ca7d6ce`: thêm 1 operation, 5 schema (`CropSeasonProductionResultsDto`, `CropSeasonYieldResultsDto`, `CropSeasonGradeYieldDto`,
+  `CropSeasonFinancialResultsDto`, `ToolPurchaseSpendingDto`), tag `CropSeasonResults`; không operation/schema nào bị xoá; schema có sẵn chỉ đổi enum `CropSeasonStatus` như trên.
+  Hợp đồng UC-085 không đổi (bộ tính chi phí được tách dùng chung ở backend).
+- **Lệch SDS (Report-4 Figure 4.107):** route `/api/crop-seasons/{cropSeasonId}/results` trên controller riêng thay cho `/api/cropseasons/{id}/results` của `CropSeasonsController`.
+- **FE:** chạy `npm run api:sync` khi hash khớp; màn hình 8.1.3 dùng `isProvisional`, `hasHarvest`, hai cờ chi phí và `toolPurchaseSpending` riêng.
+
+### 2026-11-26 — `feat/fe06-harvest` hợp nhất `develop` `5fd99b2` (FE-02, UC-031, công bố snapshot develop)
+
+> Endpoint FE-06 (UC-078, UC-079) vẫn **chưa có trên `develop`** cho tới khi PR của nhánh `feat/fe06-harvest` được merge.
+> **`openapi.json` SHA-256:** `CDDF3BED0B593AF941B5E19CEE8A8E045EA18425730E778DED250700E801ABBB` (2,853,308 byte, 185 operation) — FE chỉ `api:sync` khi hash file nguồn trùng giá trị này. **Thay thế** hash ở mục hợp nhất `50180a6` và mục UC-079 bên dưới cho nhánh này.
+
+- 🔧 **CHANGED — không có thay đổi hợp đồng mới:** `openapi.json` = hợp đồng `develop` `5fd99b2` (175 operation, SHA-256 `96644F65…E78D`, FE `develop` đã sync) + 10 operation FE-06 của nhánh (6 `HarvestGrades_*`, 4 `HarvestRecords_*`). Các mục FE-02/UC-031 của `develop` bên dưới giữ nguyên nội dung.
+- **Schema dùng chung:** so với `develop` `5fd99b2`: không operation, schema hay enum nào bị xoá hoặc sửa; chỉ thêm 10 operation, 13 schema FE-06 (`CreateHarvestGradeRequest`, `CreateHarvestGradeResponseDto`, `HarvestGradeDto`, `HarvestGradeStatus`, `RetireHarvestGradeRequest`, `UpdateHarvestGradeRequest`, `CorrectHarvestRecordRequest`, `HarvestGradeQuantityRequest`, `HarvestRecordDto`, `HarvestRecordGradeQuantityDto`, `PaginatedListOfHarvestRecordDto`, `RecordHarvestRequest`, `RecordHarvestResponseDto`), tag `HarvestGrades`/`HarvestRecords`, 29 mã lỗi FE-06 và `defaultHttpStatus` 409 của `HarvestRecord.SeasonClosed`. Catalog lỗi 953 mã (942 không tính G6 và staging: Domain 402, Application 530, Api 10).
+- **FE:** nhánh FE `feat/fe06-harvest` nên merge FE `develop` trước rồi `api:sync` bằng hash này — diff file sinh so với FE `develop` chỉ gồm phần FE-06.
+
+### 2026-11-26 — `feat/fe06-harvest` hợp nhất `develop` (UC-078/UC-079 + UC007–009, FE07)
+
+> Endpoint FE-06 vẫn **chưa có trên `develop`** cho tới khi PR của nhánh `feat/fe06-harvest` được merge.
+> **`openapi.json` SHA-256:** `942BDA9EBD9AD19D70ECB36DB54D932CF5B52C6466623261BCB86EC898177658` (2,459,173 byte, 154 operation) — FE chỉ `api:sync` khi hash file nguồn trùng giá trị này. Thay thế hash ở mục UC-079 bên dưới cho nhánh này.
+
+- 🔧 **CHANGED — không có thay đổi hợp đồng mới:** `openapi.json` là hợp của 150 operation nhánh FE-06 (đến UC-079) và 4 operation mới của `develop` `50180a6` (PR #52, #59, #64). Các mục UC009, UC007, email đã xác minh, UC008, FE07 và tạo chủ vườn trước (2026-11-24 → 2026-11-26) bên dưới giữ nguyên nội dung, gồm các thay đổi 💥 **BREAKING** của `develop`.
+- **Schema dùng chung:** không schema, enum hay operation nào bị sửa khi hợp nhất; Git tự gộp `openapi.json` và bản sinh lại lúc build trùng từng byte với bản gộp. Catalog lỗi gồm 881 mã (Domain 384 ngoài 4 mã G6, Application 483, Api 10).
+
+### 2026-11-25 — UC-079 Record Harvest: ghi nhận thu hoạch và hiệu chỉnh
+
+> Endpoint này **chưa có trên `develop`** (nhánh `feat/fe06-harvest`, FE-06 Harvest & Results).
+> **`openapi.json` SHA-256:** `17356525DE1335783F404C39BAFBB6E3CF38AFB33C536B54FF156DAF75C5ED78` (2,401,969 byte, 150 operation) — FE chỉ `api:sync` khi hash file nguồn trùng giá trị này. Mục này bao toàn bộ hợp đồng tới thời điểm bàn giao (gồm UC-078).
+
+- ➕ **ADDED** 4 endpoint (SPEC feat-harvest §11):
+
+  | Method + route | operationId | Thành công |
+  | --- | --- | --- |
+  | `GET /api/crop-seasons/{cropSeasonId}/harvests?pageNumber=&pageSize=` | `HarvestRecords_GetList` | 200 `PaginatedList<HarvestRecordDto>` |
+  | `GET /api/crop-seasons/{cropSeasonId}/harvests/{harvestRecordId}` | `HarvestRecords_GetById` | 200 `HarvestRecordDto` |
+  | `POST /api/crop-seasons/{cropSeasonId}/harvests` | `HarvestRecords_Create` | 201 + `Location` + `RecordHarvestResponseDto { id }` |
+  | `PUT /api/crop-seasons/{cropSeasonId}/harvests/{harvestRecordId}` | `HarvestRecords_Correct` | 200, body rỗng |
+
+  Chỉ `OrchardOwner`, chỉ mùa vụ thuộc vườn của chính mình: mùa vụ không tồn tại hoặc của chủ khác → 404 `CropSeason.NotFound` (không phân biệt); HTX → 403. Lần thu hoạch không tồn tại hoặc thuộc mùa vụ khác → 404 `HarvestRecord.NotFound`. Hạng không tồn tại hoặc thuộc vườn khác → 404 `HarvestGrade.NotFound`. **Không có xoá** lần thu hoạch: ghi nhầm thì hiệu chỉnh.
+  - Danh sách phân trang shape chuẩn (`items` + `metadata`), `pageNumber` ≥ 1 (mặc định 1), `pageSize` 1–100 (mặc định 20); thứ tự `harvestDate` giảm dần, rồi `id`.
+  - `HarvestRecordDto`: `{ id, cropSeasonId, zoneId, harvestDate, measurementUnitId, measurementUnitCode, measurementUnitName, enteredQuantity, totalHarvestedQuantityKg, estimatedDiscardedQuantityKg, gradedQuantityKg, correctionReason, isCorrected, rowVersion, gradeQuantities: [{ harvestGradeId, gradeName, gradeOrder, gradeStatus, quantityKg }] }`. `gradeStatus` dùng enum có sẵn `HarvestGradeStatus`; `isCorrected = true` khi đã hiệu chỉnh ít nhất một lần, `correctionReason` là lý do lần gần nhất (mọi lần lưu ở lịch sử nội bộ, chưa có API xem).
+  - Body ghi `RecordHarvestRequest { harvestDate, measurementUnitId, enteredQuantity, estimatedDiscardedQuantityKg?, gradeQuantities?: [{ harvestGradeId, quantityKg }] }`; hiệu chỉnh `CorrectHarvestRecordRequest { measurementUnitId, enteredQuantity, estimatedDiscardedQuantityKg?, gradeQuantities?, correctionReason, rowVersion }` (**không** đổi được ngày thu hoạch). Không gửi `zoneId` — zone lấy từ mùa vụ.
+  - **Đơn vị:** `enteredQuantity` theo đơn vị chọn (`KG`, `TA` = 100 kg, `TAN` = 1000 kg); `estimatedDiscardedQuantityKg` và mỗi `gradeQuantities[].quantityKg` **tính bằng kg** — FE ghi nhãn "kg" ở các ô này. Dropdown đơn vị: lọc `GET /api/units` theo `code` ∈ {KG, TA, TAN} và `status = Active` (đơn vị chỉ seed ở dev). Dropdown hạng: `GET …/harvest-grades?status=Active` (UC-078); khi hiệu chỉnh hiển thị thêm các hạng đã có trên bản ghi (có thể đã `Retired`).
+  - Quy tắc: ghi mới cần mùa vụ `Active` (Closed → 409 `HarvestRecord.SeasonClosed`); hiệu chỉnh được cả khi mùa vụ `Closed`, **luôn** bắt buộc `correctionReason` (1–500 ký tự); ngày thu hoạch ≤ hôm nay giờ Việt Nam và ≥ ngày bắt đầu mùa vụ; không bắt buộc dòng hạng; tối đa 50 dòng, mỗi hạng một dòng; tổng hạng + bỏ đi ≤ tổng (kg); số lượng > 0, tối đa 4 chữ số thập phân; đơn vị `Inactive` không chọn được cho lần ghi mới hay đổi sang khi hiệu chỉnh (giữ đơn vị cũ thì được); hiệu chỉnh giữ/đổi số lượng hạng đã `Retired` có sẵn trên bản ghi được, thêm hạng `Retired` mới thì không; `rowVersion` cũ → 409 `Common.ConcurrencyConflict`.
+  - **Lỗi** (ProblemDetails): 400 `Common.ValidationFailed` với `validationErrors[].code` ∈ 14 mã mới (`HarvestRecord.CropSeasonId.Required`, `HarvestRecord.Id.Required`, `HarvestRecord.HarvestDate.Required`, `HarvestRecord.HarvestDate.InFuture`, `HarvestRecord.MeasurementUnitId.Required`, `HarvestRecord.EnteredQuantity.Required`, `HarvestRecord.GradeQuantities.TooMany`, `HarvestRecord.GradeQuantitiesHarvestGradeId.Required`, `HarvestRecord.GradeQuantitiesHarvestGradeId.Duplicate`, `HarvestRecord.GradeQuantitiesQuantityKg.Required`, `HarvestRecord.CorrectionReason.Required`, `HarvestRecord.CorrectionReason.TooLong`, `HarvestRecord.RowVersion.Required`, `HarvestRecord.RowVersion.InvalidFormat`) hoặc `Common.PageNumber.OutOfRange`/`Common.PageSize.OutOfRange`; 400 `errorCode` Domain: `HarvestRecord.HarvestDateBeforeSeasonStart`, `HarvestRecord.InvalidMassUnit`, `HarvestRecord.EnteredQuantityMustBePositive`, `HarvestRecord.EnteredQuantityScaleExceeded`, `HarvestRecord.EnteredQuantityExceedsAllowedRange`, `HarvestRecord.NormalizedQuantityOverflow`, `HarvestRecord.GradeQuantityMustBePositive`, `HarvestRecord.GradeQuantityScaleExceeded`, `HarvestRecord.GradeQuantityExceedsAllowedRange`, `HarvestRecord.DiscardedQuantityMustBeNonNegative`, `HarvestRecord.DiscardedQuantityScaleExceeded`, `HarvestRecord.DiscardedQuantityExceedsAllowedRange`, `HarvestRecord.AccumulationOverflow`, `HarvestRecord.ExceedsTotalHarvested`, `HarvestRecord.GradeVarietyMismatch`, `HarvestRecord.RetiredGradeNotAllowedForNewSelection`; binding `Common.InvalidJsonFormat`/`Common.InvalidInputType`; 401 `Auth.Unauthorized`; 403 `Auth.Forbidden`; 404 `CropSeason.NotFound`, `HarvestRecord.NotFound`, `Unit.NotFound`, `HarvestGrade.NotFound`; 409 `HarvestRecord.SeasonClosed`, `HarvestRecord.MeasurementUnitInactive`, `Common.ConcurrencyConflict`; 415 `Common.UnsupportedMediaType` (POST/PUT).
+- ➕ **ADDED — mã lỗi:** 14 mã validation + 2 mã Domain (`HarvestRecord.HarvestDateBeforeSeasonStart` 400, `HarvestRecord.MeasurementUnitInactive` 409). Tổng catalog 869 mã (865 không tính 4 mã G6: Domain 375, Application 480, Api 10).
+- 🔧 **CHANGED — metadata mã lỗi:** `HarvestRecord.SeasonClosed` đổi `defaultHttpStatus` 400 → **409** trong `x-error-catalog` (mã chưa từng được endpoint nào trả trước UC-079, nên không ảnh hưởng FE hiện có).
+- **Schema dùng chung:** không schema, enum hay operation có sẵn nào đổi (so `openapi.json` với `86c539d`: chỉ thêm 4 operation, 7 schema `CorrectHarvestRecordRequest`, `HarvestGradeQuantityRequest`, `HarvestRecordDto`, `HarvestRecordGradeQuantityDto`, `PaginatedListOfHarvestRecordDto`, `RecordHarvestRequest`, `RecordHarvestResponseDto`, tag `HarvestRecords`, 16 mã mới trong `x-error-catalog` và đổi `defaultHttpStatus` của `HarvestRecord.SeasonClosed`). Request cũ không bị ảnh hưởng.
+- **Lệch SDS (Report-4 Figure 4.103/4.104):** route theo mùa vụ thay cho `POST/PUT /api/harvests` có `seasonId`/`zoneId` trong body; thêm GET danh sách/chi tiết; cân bằng sản lượng do Domain trả `HarvestRecord.ExceedsTotalHarvested` (SDS kiểm ở validator); hiệu chỉnh nhận thêm đơn vị. SDS sẽ cập nhật theo code.
+- **FE:** chạy `npm run api:sync` khi hash khớp; thêm bản dịch 16 mã mới; MSG-64 ứng với `HarvestRecord.CorrectionReason.Required`.
+
+### 2026-11-24 — UC-078 Configure Harvest Grades for Variety: cấu hình hạng thu hoạch theo giống
+
+> Endpoint này **chưa có trên `develop`** (nhánh `feat/fe06-harvest`, mở FE-06 Harvest & Results).
+> **`openapi.json` SHA-256:** `AF1668CF539EBF441FB6A763F8226F31E3839C0463D2D0E3764538BF20BA3581` (2,324,851 byte, 146 operation) — FE chỉ `api:sync` khi hash file nguồn trùng giá trị này. Mục này bao toàn bộ hợp đồng tới thời điểm bàn giao.
+
+- ➕ **ADDED** 6 endpoint (FE-06 Harvest & Results, SPEC feat-harvest §10):
+
+  | Method + route | operationId | Thành công |
+  | --- | --- | --- |
+  | `GET /api/orchards/{orchardId}/varieties/{varietyId}/harvest-grades` | `HarvestGrades_GetList` | 200 `HarvestGradeDto[]` |
+  | `GET /api/orchards/{orchardId}/varieties/{varietyId}/harvest-grades/{gradeId}` | `HarvestGrades_GetById` | 200 `HarvestGradeDto` |
+  | `POST /api/orchards/{orchardId}/varieties/{varietyId}/harvest-grades` | `HarvestGrades_Create` | 201 + `Location` + `CreateHarvestGradeResponseDto { id }` |
+  | `PUT /api/orchards/{orchardId}/varieties/{varietyId}/harvest-grades/{gradeId}` | `HarvestGrades_Update` | 200, body rỗng |
+  | `POST /api/orchards/{orchardId}/varieties/{varietyId}/harvest-grades/{gradeId}/retire` | `HarvestGrades_Retire` | 200, body rỗng |
+  | `DELETE /api/orchards/{orchardId}/varieties/{varietyId}/harvest-grades/{gradeId}?rowVersion=` | `HarvestGrades_Delete` | 200, body rỗng |
+
+  Chỉ `OrchardOwner`, chỉ vườn của chính mình: vườn người khác hoặc không tồn tại → 404 `MemberOrchard.NotFound` (không phân biệt); HTX → 403. Giống chỉ cần có trong danh mục dùng chung (không cần vườn đang trồng); không có → 404 `Variety.NotFound`. Hạng không tồn tại hoặc thuộc vườn/giống khác → 404 `HarvestGrade.NotFound`.
+  - Danh sách: query `status` tuỳ chọn (`Active` | `Retired`; bỏ trống = tất cả); không phân trang (tối đa 50 hạng mỗi vườn + giống); thứ tự `gradeOrder` tăng, rồi `gradeName`, rồi `id`. Dropdown chọn hạng cho thu hoạch/doanh thu (UC-079/080) nên gọi `?status=Active`.
+  - `HarvestGradeDto`: `{ id, varietyId, gradeName, gradeOrder, description, status, isUsed, rowVersion }`. `isUsed = true` khi hạng đã được dùng trong thu hoạch, doanh thu hoặc bản công bố HTX — FE hiện nút **Về hưu** thay cho **Xoá**.
+  - Body tạo `CreateHarvestGradeRequest { gradeName, gradeOrder, description }`; sửa `UpdateHarvestGradeRequest { gradeName, gradeOrder, description, rowVersion }`; về hưu `RetireHarvestGradeRequest { rowVersion }`. `gradeName` bắt buộc, trim, tối đa 50 ký tự; `gradeOrder` bắt buộc, số nguyên 1–1000 (được trùng); `description` tuỳ chọn, tối đa 500 ký tự, rỗng → null. Xoá gửi `rowVersion` (base64) ở query.
+  - Quy tắc: tên duy nhất trong vườn + giống, **tính cả hạng đã về hưu**, không phân biệt hoa thường → 409 `HarvestGrade.DuplicateName`; tối đa 50 hạng (mọi trạng thái) → 409 `HarvestGrade.LimitExceeded`; tạo hạng cho giống đã ngừng dùng → 409 `Variety.Inactive` (xem/sửa/về hưu/xoá vẫn được); sửa áp dụng cho cả hạng `Active` lẫn `Retired`, không đổi trạng thái; về hưu hạng đã về hưu → 409 `HarvestGrade.AlreadyRetired`; **không có** kích hoạt lại; xoá chỉ khi hạng chưa dùng, đã dùng → 409 `HarvestGrade.CannotDeleteReferenced` (gợi ý về hưu); `rowVersion` cũ → 409 `Common.ConcurrencyConflict`.
+  - **Lỗi** (ProblemDetails): 400 `Common.ValidationFailed` với `validationErrors[].code` ∈ 11 mã mới (`HarvestGrade.OrchardId.Required`, `HarvestGrade.VarietyId.Required`, `HarvestGrade.Id.Required`, `HarvestGrade.GradeName.Required`, `HarvestGrade.GradeName.TooLong`, `HarvestGrade.GradeOrder.Required`, `HarvestGrade.GradeOrder.OutOfRange`, `HarvestGrade.Description.TooLong`, `HarvestGrade.RowVersion.Required`, `HarvestGrade.RowVersion.InvalidFormat`, `HarvestGrade.Status.InvalidValue`); binding `Common.InvalidJsonFormat`/`Common.InvalidInputType`; 401 `Auth.Unauthorized`; 403 `Auth.Forbidden`; 404 `MemberOrchard.NotFound`, `Variety.NotFound`, `HarvestGrade.NotFound`; 409 `HarvestGrade.DuplicateName`, `HarvestGrade.LimitExceeded`, `HarvestGrade.AlreadyRetired`, `HarvestGrade.CannotDeleteReferenced`, `Variety.Inactive`, `Common.ConcurrencyConflict`; 415 `Common.UnsupportedMediaType` (POST/PUT có body).
+- ➕ **ADDED — enum công khai mới:** `HarvestGradeStatus` (`Active`, `Retired`).
+- ➕ **ADDED — mã lỗi:** 11 mã validation + 2 mã Domain (`HarvestGrade.AlreadyRetired`, `HarvestGrade.LimitExceeded`). Tổng catalog 853 mã (849 không tính 4 mã G6: Domain 373, Application 466, Api 10).
+- **Schema dùng chung:** không schema, enum hay operation có sẵn nào đổi (so `openapi.json` với `e1de5c3`: chỉ thêm 6 operation, 6 schema `CreateHarvestGradeRequest`, `CreateHarvestGradeResponseDto`, `HarvestGradeDto`, `HarvestGradeStatus`, `RetireHarvestGradeRequest`, `UpdateHarvestGradeRequest`, 13 mã trong `x-error-catalog` và tag `HarvestGrades`). Request cũ không bị ảnh hưởng.
+- **Lệch SDS (Report-4 Figure 4.101/4.102):** mỗi thao tác một endpoint theo vườn + giống thay cho batch `PUT /api/harvestgrades`; mã đã dùng là `HarvestGrade.CannotDeleteReferenced` (SDS ghi `InUse`); trùng tên trả 409 (SDS ghi 400). SDS sẽ cập nhật theo code.
+- **FE:** chạy `npm run api:sync` khi hash khớp; thêm bản dịch 13 mã mới và nhãn `HarvestGradeStatus`.
 
 ### 2026-11-26 — INTEGRATED (Unified Delivery): Sync `origin/develop` (`5fd99b21` — `PR #59/#64/#65/#66/#69`) + `FE-03/FE-04` + `UC-064` + `SkiaSharp 3.119.1`
 
@@ -460,6 +618,22 @@
 - `POST /api/member-orchards-register` bắt buộc `targetOwnerId` của tài khoản OrchardOwner Active chưa có vườn; tạo vườn và audit atomic, giữ response shape. Thêm 400 `MemberOrchard.TargetOwnerId.Required`, 404 `User.NotFound`, 409 `MemberOrchard.OwnerInactive`/`MemberOrchard.OwnerAlreadyAssigned`; unique race giữ `Common.UniqueConstraintViolation`.
 - `GET /api/orchard-owners` thêm `availableOnly` boolean mặc định false; true lọc Active/chưa xóa/chưa gắn bất kỳ vườn nào tại SQL trước phân trang. Quyền HTX và actor từ JWT giữ nguyên; không thay schema/migration hoặc dữ liệu cũ.
 - Hướng dẫn FE: `docs/owner-first-orchard-fe-handoff.md`. Đây là thay đổi source local; kết quả kiểm chứng trong hồ sơ task, không thông báo deploy hoặc FE end-to-end.
+
+### 2026-12-03 — UC-014 campaign fields và migration (người dùng đã xác nhận apply thành công)
+
+- 💥 **BREAKING** POST tạo campaign yêu cầu `registrationStartDate` mới; thiếu/null trả `InputCampaign.RegistrationStartDate.Required`, sau deadline trả `.OutOfRange`. `expectedDeliveryDate` cấp campaign tùy chọn, độc lập ngày dự kiến giao của từng CampaignItem khi chốt mua.
+- 💥 **BREAKING theo quy tắc response của repo** CampaignSummaryDto/CampaignDetailDto thêm `campaignCode`, `registrationStartDate`, `expectedDeliveryDate`; ngày legacy có thể null. Mã server sinh bất biến dạng `IC-` + ID N uppercase (35 ký tự); search danh sách hỗ trợ cả mã. FE phải sync OpenAPI và bổ sung trường form/date picker.
+- ➕ **ADDED** `InputCampaign.RegistrationNotStarted` và `InputCampaign.InvalidRegistrationPeriod`. Đăng ký/khôi phục/sửa/rút demand trước ngày bắt đầu bị từ chối; legacy start null giữ hành vi cũ. Email/thông báo diễn đạt đã công bố, không mặc định đang nhận đăng ký.
+- ➕ **ADDED** migration `AddInputCampaignRegistrationDetails`: backfill mã từ ID trước NOT NULL/UNIQUE, hai ngày legacy để null, CHECK khoảng đăng ký. Đợt scaffold chỉ tạo migration/script để review; sau đó người dùng xác nhận đã chạy migration thành công trên DB của mình. DB test riêng của agent hiện chưa truy cập được instance (error 26), chưa nghiệm thu SQL/FE E2E.
+
+### 2026-12-03 — FE-01 review follow-ups (đang triển khai, chưa nghiệm thu)
+
+- ➕ **ADDED** GET `/api/input-campaigns/{campaignId}/demand-summary/export` (`InputCampaigns_ExportDemandSummary`), chỉ HTX, tải CSV UTF-8 toàn bộ summary theo batch; thành công `text/csv`, lỗi ProblemDetails.
+- ➕ **ADDED** `/api/input-documents/{targetType}/{targetId}`: POST upload JSON `{fileName, content}` với content base64 (tối đa 10 MiB sau decode), trả 201 metadata và Location; GET phân trang `pageNumber/pageSize`. GET `/{id}` tải file riêng tư. TargetType chỉ `InputCampaign`, `SupplierDelivery`, `InputHandover`; HTX upload/đọc, owner chỉ đọc handover thuộc vườn mình. Không trả đường dẫn storage.
+- 🔧 **CHANGED** Publish tạo notification trong ứng dụng và xếp email best-effort sau commit; không đổi response. Email có thể mất khi restart/hàng đợi đầy/SMTP lỗi, không làm publish thất bại. Dùng SMTP hiện có, không thêm schema/package.
+- 🔧 **CHANGED** UC-022 nhận khác đơn vị khi PurchasePackage khớp code/tên đơn vị campaign; dùng ConversionFactor để đổi số lượng/đơn giá và bảo toàn thành tiền. Cùng đơn vị vẫn dùng hệ số 1. Không đổi request/response hoặc schema; mapping không xác định vẫn trả `InputHandover.IncompatibleInventoryItem`.
+- 🔧 **CHANGED** JOB-01 đóng đăng ký quá hạn theo ngày Việt Nam, giữ kiểm tra deadline tại API; UC-014 không nằm trong đợt này.
+- ➕ **ADDED** Catalog lỗi/validation `CoordinationDocument.*`. Cần cấu hình `CoordinationDocuments:RootPath` tuyệt đối, ngoài content root; không có fallback công khai. FE cần sync OpenAPI mới và bổ sung tải file/upload JSON base64; backend chưa tự sửa repo FE.
 
 ### 2026-11-17 — QuocAnh sau merge develop: hợp nhất InputProducts UC-067 và FE-01
 

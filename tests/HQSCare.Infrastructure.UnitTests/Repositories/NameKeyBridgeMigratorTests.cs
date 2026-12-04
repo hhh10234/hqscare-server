@@ -13,8 +13,8 @@ namespace HQSCare.Infrastructure.UnitTests.Repositories;
 [TestFixture]
 public sealed class NameKeyBridgeMigratorTests
 {
-    private const string Baseline = "20261126090000_AddWorkerPhotoUploadAndBindings";
-    private const string Expand = "20261129022918_ExpandNormalizedNameKeys";
+    private const string Baseline = "20261203040419_AddInputCampaignRegistrationDetails";
+    private const string Expand = "20261204185103_ExpandNormalizedNameKeys";
     private static readonly string[] KeyTables = ["FruitTypes", "MemberOrchards", "PlantingRows", "Varieties", "Zones"];
 
     [Test]

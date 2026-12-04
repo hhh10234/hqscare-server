@@ -176,7 +176,7 @@ public sealed class TaskResourceTrackingTests
     }
 
     [Test]
-    public void ModelSnapshot_ComparedToCurrentModel_ReportsOfflineDriftDetails()
+    public void ModelSnapshot_ComparedToCurrentModel_PreservesClientGeneratedResourceIdWithoutSchemaDrift()
     {
         using var db = new ApplicationDbContext(HistoricalMigrationDatabase.CreateOfflineModelOptions());
 
@@ -206,12 +206,20 @@ public sealed class TaskResourceTrackingTests
         var currentId = currentTaskResource!.FindProperty(nameof(TaskResource.Id));
         Assert.That(currentId, Is.Not.Null, "TaskResource.Id must exist in design-time model.");
 
+        var snapshotTaskResource = snapshotModel.FindEntityType(typeof(TaskResource));
+        Assert.That(snapshotTaskResource, Is.Not.Null, "TaskResource must exist in ModelSnapshot.");
+        var snapshotId = snapshotTaskResource!.FindProperty(nameof(TaskResource.Id));
+        Assert.That(snapshotId, Is.Not.Null, "TaskResource.Id must exist in ModelSnapshot.");
+
         TestContext.Out.WriteLine($"HISTORICAL_TASKRESOURCE_ID_VALUEGENERATED={historicalId!.ValueGenerated}");
+        TestContext.Out.WriteLine($"SNAPSHOT_TASKRESOURCE_ID_VALUEGENERATED={snapshotId!.ValueGenerated}");
         TestContext.Out.WriteLine($"CURRENT_TASKRESOURCE_ID_VALUEGENERATED={currentId!.ValueGenerated}");
         TestContext.Progress.WriteLine($"HISTORICAL_TASKRESOURCE_ID_VALUEGENERATED={historicalId!.ValueGenerated}");
+        TestContext.Progress.WriteLine($"SNAPSHOT_TASKRESOURCE_ID_VALUEGENERATED={snapshotId!.ValueGenerated}");
         TestContext.Progress.WriteLine($"CURRENT_TASKRESOURCE_ID_VALUEGENERATED={currentId!.ValueGenerated}");
 
         Assert.That(historicalId.ValueGenerated, Is.EqualTo(ValueGenerated.OnAdd), "The pre-Expand migration model has TaskResource.Id as ValueGenerated.OnAdd.");
+        Assert.That(snapshotId.ValueGenerated, Is.EqualTo(ValueGenerated.Never), "ModelSnapshot must preserve the client-generated TaskResource.Id.");
         Assert.That(currentId.ValueGenerated, Is.EqualTo(ValueGenerated.Never), "Current design-time model has TaskResource.Id as ValueGenerated.Never.");
 
         // Query HasPendingModelChanges via DatabaseFacade extension
@@ -245,9 +253,7 @@ public sealed class TaskResourceTrackingTests
             }
         }
 
-        // Relational schema drift assertions:
-        // Physical SQL Server schema for GUID primary key (uniqueidentifier NOT NULL) has no IDENTITY or DEFAULT constraint in either configuration.
-        // Therefore, HasPendingModelChanges is false, and IMigrationsModelDiffer produces 0 migration operations.
+        // Client-generated IDs must stay consistent with the snapshot without introducing schema drift.
         Assert.That(hasPendingChanges, Is.False, "Relational schema has no pending changes because uniqueidentifier primary key has identical relational mapping.");
         Assert.That(hasDifferences, Is.False, "IMigrationsModelDiffer reports 0 relational schema differences between snapshot and design-time model.");
         Assert.That(operations, Is.Empty, "No migration operations are required because physical table column schema is unchanged.");

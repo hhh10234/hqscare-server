@@ -15,8 +15,8 @@ namespace HQSCare.Api.IntegrationTests.Controllers;
 [NonParallelizable]
 public sealed partial class NameKeyEnforceIntegrationTests
 {
-    private const string Baseline = "20261126090000_AddWorkerPhotoUploadAndBindings";
-    private const string Expand = "20261129022918_ExpandNormalizedNameKeys";
+    private const string Baseline = "20261203040419_AddInputCampaignRegistrationDetails";
+    private const string Expand = "20261204185103_ExpandNormalizedNameKeys";
     private static readonly string[] ExpectedIndexes =
     [
         "UX_MemberOrchards_NormalizedNameKey:NormalizedNameKey",

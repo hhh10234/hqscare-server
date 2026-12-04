@@ -1,7 +1,10 @@
 # SPEC — Quản Lý Thu Hoạch, Doanh Thu Vườn & Báo Cáo Tổng Kết Công Bố (Harvest, Orchard Revenue & Published Season Results - feat-harvest)
 
-> Version: 1.0.0 | Owner: Backend Team | Ngày: 2026-10-26  
+> Version: 1.3.0 | Owner: Backend Team | Ngày: 2026-10-26 (v1.1.0: 2026-11-24; v1.2.0: 2026-11-25; v1.3.0: 2026-11-27)  
 > Status: APPROVED — Đặc tả kỹ thuật cấp phân hệ (SPEC) cho Đợt 6 (Thu Hoạch, Doanh Thu & Báo Cáo Tổng Kết Công Bố) đã được Navigator phê duyệt chính thức tại Duyệt Navigator 2026-10-26 19:11:28 +07:00 (kế thừa Duyệt 17:59:42 +07:00, nghiệm thu nội dung BE-domain-batch6-spec-acceptance-2026-10-26.md, các đính chính F1–F4 và F4-b; đồng bộ hợp đồng mã lỗi nghiệp vụ Domain sang chuẩn 2 đoạn theo ADR-017 tại Duyệt Navigator 2026-10-26 20:28:25 +07:00) trong kế hoạch tổng thể `T-20261020-domain-model-persistence`. Thao tác git commit được hoãn lại do chính sách cấm lệnh Git tự động. Bản đặc tả kế thừa toàn bộ đề xuất kỹ thuật tại §15.42 của plan tổng, cùng kết quả thẩm định và nghiệm thu hồ sơ đối với các blocker R1 (nguồn quy đổi thực tế), R1-b (bảo vệ miền số decimal(18,4), scale và overflow), R2 (explicit ChangeHistory cùng transaction theo ADR-021), và R3 (xác thực actor currentUser.Id, ownership fail-closed và khóa quan hệ vườn, giống, zone-season). Bản đặc tả đồng bộ đầy đủ các quyết định thiết kế đã được Người dùng chốt: (1) Snapshot cả `TotalYield` và sản lượng theo hạng tại thời điểm công bố bằng bảng con `SeasonProductionSummaryGrades`; (2) Giữ cột `ZoneId NOT NULL` trên `HarvestRecords` và `RevenueTransactions` với invariant bắt buộc bằng `CropSeason.ZoneId`; (3) Chuẩn hóa đơn vị khối lượng qua Domain mapping `Unit.Code` (KG, TA, TAN $\rightarrow$ kg), giữ nguyên foundation `Unit.cs`; (4) Giữ lưu trữ `EnteredQuantity` + `MeasurementUnitId` + `TotalHarvestedQuantity` (kg); (5) `RevenueTransaction.Amount > 0` bám sát UC-080; (6) `TransactionDate` là ngày thực tế bắt buộc; (7) `HarvestGrade` thuộc sở hữu riêng của Vườn thành viên và Giống; (8) Ranh giới tài chính nội bộ: tuyệt đối không CRM, không khách hàng, không công nợ và không kho xuất nhập tồn trái cây.
+> Sửa đổi v1.1.0 (2026-11-24): thêm §10 — Application/API UC-078 (người dùng duyệt 2026-11-24 15:54 +07:00, phản hồi "chốt" cho plan `.sdd/plans/2026-11-24-uc078-harvest-grades.md`); §8 thêm ghi chú ⛔ mở phạm vi API cho riêng UC-078. §1–§9 không đổi nội dung.
+> Sửa đổi v1.2.0 (2026-11-25): thêm §11 — Application/API UC-079 (người dùng duyệt 2026-11-25 17:08 +07:00, phản hồi "chốt" cho plan `.sdd/plans/2026-11-25-uc079-record-harvest.md`); §8 thêm ghi chú ⛔ mở phạm vi API cho riêng UC-079. §1–§10 không đổi nội dung.
+> Sửa đổi v1.3.0 (2026-11-27): thêm §12 — Application/API UC-082 (chỉ đọc) (người dùng duyệt 2026-11-27 09:06 +07:00, phản hồi "chốt" cho plan `.sdd/plans/2026-11-27-uc082-season-production-results.md`); §8 thêm ghi chú ⛔ mở phạm vi API cho riêng UC-082. §1–§11 không đổi nội dung.
 
 ---
 
@@ -508,6 +511,9 @@ CREATE INDEX [IX_SeasonProductionSummaryGrades_HarvestGradeId] ON [SeasonProduct
 - **KHÔNG cho phép HTX truy cập `ChangeHistory`:** Lịch sử kiểm toán sửa sai là private của vườn thành viên; HTX chỉ tiếp nhận số liệu thông qua bản tóm tắt công bố chính thức.
 - **KHÔNG sửa đổi Foundation `Unit.cs`:** Không bổ sung cột `ConversionFactor` vào bảng `Units`. Việc quy đổi đơn vị được thực hiện qua Domain Enum / Value Object mapping tại tầng Domain.
 - **KHÔNG mở writer cho Application Handlers, API Controllers, hay Frontend trong Đợt 6 này:** Phạm vi đợt này được giới hạn nghiêm ngặt ở tầng Domain Entities, Value Objects, Domain Errors, Repository Interfaces và EF Core Persistence Configurations.
+  > ⛔ (v1.1.0) Điều khoản này được §10 mở cho riêng UC-078 (Application + API của `HarvestGrade`). Vẫn áp dụng cho UC-079…082 cho tới khi có mục bổ sung riêng.
+  > ⛔ (v1.2.0) §11 mở thêm cho riêng UC-079 (Application + API của `HarvestRecord`). Vẫn áp dụng cho UC-080…082.
+  > ⛔ (v1.3.0) §12 mở thêm cho riêng UC-082 (Application + API chỉ đọc kết quả mùa vụ). Vẫn áp dụng cho UC-080, UC-081.
 
 ---
 
@@ -515,6 +521,339 @@ CREATE INDEX [IX_SeasonProductionSummaryGrades_HarvestGradeId] ON [SeasonProduct
 
 - *(Hiện tại toàn bộ 4 quyết định kỹ thuật lớn về Snapshot cứng bảng con, Cột ZoneId NOT NULL, Mapping đơn vị không sửa Unit, và Amount > 0 đã được Người dùng phê duyệt chính thức tại Duyệt Navigator 2026-10-26 17:59:42. Bản đặc tả v0.1 DRAFT không còn câu hỏi kỹ thuật mở nào ở tầng Domain & Persistence).*
 - *(Đã làm rõ theo F2): Phân biệt rõ ngữ nghĩa của hạng `Retired`: Các bản ghi thu hoạch trong quá khứ được phép tiếp tục tham chiếu và điều chỉnh số lượng của hạng đã tham chiếu đó khi thực hiện `Correct(...)` theo UC-078 AF3.1 và UC-079 AF1.1. Chỉ khi chọn thêm một hạng mới thì hạng đó mới bắt buộc phải ở trạng thái `Active`. Vòng đời của `HarvestGrade` giữ nguyên chiều một chiều `Active -> Retired` và không cho phép đảo ngược trạng thái `Retired -> Active`.*
+
+---
+
+## 10. Bổ sung tầng Application/API — UC-078 Configure Harvest Grades for Variety (v1.1.0)
+
+> **Trạng thái:** APPROVED — người dùng duyệt 2026-11-24 15:54 +07:00 (phản hồi "chốt" cho plan và §10). Claude soạn 2026-11-24 theo quyết định FE-06 D1/D4/D5 người dùng chốt 2026-11-24 và các D-decision của plan
+> `.sdd/plans/2026-11-24-uc078-harvest-grades.md`. Nguồn: SRS 1.78, màn hình 8.1.1,
+> GBR-13, GBR-107, MSG-63; code `HarvestGrade`/`HarvestGradeErrors`/`IHarvestGradeRepository` hiện hành. §1–§9 giữ nguyên.
+
+### 10.1. Phạm vi
+
+- Mở Application (command, query, validator, handler, DTO) và API cho `HarvestGrade`: xem danh sách, xem một hạng, tạo, sửa, cho
+  về hưu (Retire), xoá hạng chưa dùng. Không đổi schema, không migration, không package.
+- Ngoài phạm vi: UC-079…082; kích hoạt lại hạng đã Retired (§6.1 cấm); sửa hàng loạt kiểu batch; giao diện FE.
+
+### 10.2. Quyền
+
+- JWT + role `OrchardOwner`. Chưa đăng nhập → 401; role khác (kể cả `CooperativeRepresentative`) → 403 (GBR-102, §2).
+- Vườn trong route phải có `OwnerId == currentUser.Id`; không tồn tại hoặc của chủ khác → **404 `MemberOrchard.NotFound`**, cùng
+  shape, không lộ tồn tại. Actor chỉ từ `ICurrentUser`; request không mang định danh người dùng.
+- Hạng trong route phải có `MemberOrchardId == orchardId` **và** `VarietyId == varietyId`; không thoả hoặc không tồn tại →
+  **404 `HarvestGrade.NotFound`** (cùng shape).
+
+### 10.3. Hợp đồng endpoint
+
+Gốc: `/api/orchards/{orchardId}/varieties/{varietyId}/harvest-grades` — controller `HarvestGradesController`.
+
+| Thao tác | Method + route | operationId | Thành công |
+| --- | --- | --- | --- |
+| Danh sách | `GET` `?status=Active\|Retired` (tuỳ chọn) | `HarvestGrades_GetList` | 200 `HarvestGradeDto[]` |
+| Một hạng | `GET /{gradeId}` | `HarvestGrades_GetById` | 200 `HarvestGradeDto` |
+| Tạo | `POST` body `{ gradeName, gradeOrder, description? }` | `HarvestGrades_Create` | 201 + `Location` + `{ id }` |
+| Sửa | `PUT /{gradeId}` body `{ gradeName, gradeOrder, description?, rowVersion }` | `HarvestGrades_Update` | 200, body rỗng |
+| Về hưu | `POST /{gradeId}/retire` body `{ rowVersion }` | `HarvestGrades_Retire` | 200, body rỗng |
+| Xoá | `DELETE /{gradeId}?rowVersion=` | `HarvestGrades_Delete` | 200, body rỗng |
+
+- `HarvestGradeDto { id, varietyId, gradeName, gradeOrder, description, status, isUsed, rowVersion }`. `status` là enum công khai
+  `HarvestGradeStatus` (`Active`, `Retired`, chuỗi). `isUsed` = hạng đã được tham chiếu bởi `HarvestGradeQuantities`,
+  `RevenueTransactions` hoặc `SeasonProductionSummaryGrades` (cùng định nghĩa `IsUsedAsync`), để FE chọn nút Xoá hay Về hưu.
+- Danh sách không phân trang; giới hạn bởi trần 50 hạng mỗi vườn + giống (§10.4). Sắp `gradeOrder` tăng, rồi `gradeName`, rồi `id`.
+
+### 10.4. Quy tắc nghiệp vụ
+
+1. **Giống:** phải có trong danh mục dùng chung (SRS 1.78 precondition, UC-013), không yêu cầu vườn đang trồng giống đó; không có →
+   404 `Variety.NotFound`. **Tạo** hạng mới cần giống `Active`; giống `Inactive` → 409 `Variety.Inactive` (GBR-13: mục ngừng dùng không
+   được chọn cho bản ghi mới). Xem, sửa, về hưu, xoá vẫn được với giống `Inactive`.
+2. **Trường:** `gradeName` bắt buộc, trim, ≤ 50 ký tự; `gradeOrder` bắt buộc, số nguyên 1…1000 (trùng thứ tự được phép);
+   `description` tuỳ chọn, trim, ≤ 500 ký tự, rỗng → `null`.
+3. **Tên duy nhất** trong cùng vườn + giống, **tính cả hạng đã Retired** (`UQ_HarvestGrades_Orchard_Variety_Name`), so sánh theo
+   collation của cột (không phân biệt hoa thường) → 409 `HarvestGrade.DuplicateName`. Handler kiểm trước; hai request đồng thời do
+   unique index chặn, UoW đổi thành cùng mã.
+4. **Trần số hạng:** tối đa 50 hạng (mọi trạng thái) cho một vườn + giống; tạo hạng thứ 51 → 409 `HarvestGrade.LimitExceeded` (mã mới).
+5. **Sửa:** đổi tên, thứ tự, mô tả; áp dụng cho hạng `Active` lẫn `Retired`; không đổi trạng thái. Bản ghi thu hoạch cũ hiển thị tên
+   mới; giá trị cũ giữ ở `ChangeHistory` (GBR-13); bản công bố HTX đã chụp tên riêng (§5.6) nên không đổi.
+6. **Về hưu:** `Active → Retired` (UC-078 AF3.1). Hạng đã `Retired` → 409 `HarvestGrade.AlreadyRetired` (mã mới; `Retire()` của Domain
+   trả lỗi thay vì thành công im lặng). Không có thao tác kích hoạt lại (§6.1).
+7. **Xoá vật lý:** chỉ khi hạng chưa được dùng (§3, `IsUsedAsync`); đã dùng → 409 `HarvestGrade.CannotDeleteReferenced` (MSG-63, gợi
+   ý về hưu). Hạng bị tham chiếu xen giữa lúc kiểm và lúc lưu: lỗi FK 547 của đúng 3 khoá ngoại tới `HarvestGrades` khi xoá
+   `HarvestGrade` được UoW đổi thành cùng mã. Áp dụng cho cả `Active` lẫn `Retired`.
+8. **Đồng thời:** sửa, về hưu, xoá bắt buộc `rowVersion` (base64) lấy từ `HarvestGradeDto`; lệch → 409 `Common.ConcurrencyConflict`.
+9. **Thứ tự kiểm trong handler ghi:** validator (400) → vườn của chủ (404) → giống (404 / 409 khi tạo) → hạng thuộc vườn + giống (404)
+   → quy tắc nghiệp vụ (409) → Domain → audit → UoW lưu.
+10. **Audit (ADR-021, ADR-022):** mỗi thao tác ghi thêm một `ChangeHistory` cùng transaction: `EntityType = "HarvestGrade"`,
+    `Action` = `Create` / `Update` / `StatusChange` / `Delete`, `OldValues`/`NewValues` JSON gồm `GradeName`, `GradeOrder`,
+    `Description`, `Status` (Create: old = null; Delete: new = null), `ChangedBy = currentUser.Id`, `ActorType = User`,
+    `ChangedAt = TimeProvider.GetUtcNow()`, IP qua `IClientIpProvider` ở cột riêng. Lưu thất bại → không còn hạng lẫn audit.
+
+### 10.5. Mã lỗi
+
+- **Domain mới** (`HarvestGradeErrors`, 2 đoạn, có `[ErrorMetadata]`): `HarvestGrade.AlreadyRetired` (409),
+  `HarvestGrade.LimitExceeded` (409).
+- **Domain dùng lại:** `MemberOrchard.NotFound`, `Variety.NotFound`, `Variety.Inactive`, `HarvestGrade.NotFound`,
+  `HarvestGrade.DuplicateName`, `HarvestGrade.CannotDeleteReferenced`, `Common.ConcurrencyConflict`. Các mã Validation sẵn có của
+  `HarvestGrade.Create/Update` (`GradeNameRequired`…) giữ làm hàng rào Domain, validator chặn trước.
+- **Validation mới** (`HarvestGradeValidationCodes`, 3 đoạn): `HarvestGrade.OrchardId.Required`, `HarvestGrade.VarietyId.Required`,
+  `HarvestGrade.Id.Required`, `HarvestGrade.GradeName.Required`, `HarvestGrade.GradeName.TooLong`, `HarvestGrade.GradeOrder.Required`,
+  `HarvestGrade.GradeOrder.OutOfRange`, `HarvestGrade.Description.TooLong`, `HarvestGrade.RowVersion.Required`,
+  `HarvestGrade.RowVersion.InvalidFormat`, `HarvestGrade.Status.InvalidValue`.
+
+### 10.6. Tiêu chí nghiệm thu bổ sung
+
+- Unit Domain: `Retire` lần hai trả `AlreadyRetired`, trạng thái không đổi.
+- Unit Application: mỗi mã validation ≥ 1 test lỗi + biên hợp lệ; mỗi nhánh `Result.Failure` của 4 handler ghi và 2 handler đọc có test.
+- Integration (SQL Server thật, nhiều request riêng): tạo → danh sách/chi tiết đúng; sửa; về hưu rồi về hưu lần hai 409; xoá hạng chưa
+  dùng; xoá hạng đã dùng 409 và còn nguyên; trùng tên (kể cả với hạng Retired, khác hoa thường) 409; trần 50; giống không có 404 /
+  Inactive 409 khi tạo; vườn chủ khác 404; hạng thuộc giống/vườn khác 404; 401/403; `rowVersion` cũ 409; audit đủ trường, giờ server,
+  actor JWT, IP; lỗi trước commit không để lại hạng lẫn audit; FK race khi xoá → 409 `CannotDeleteReferenced`.
+
+### 10.7. Lệch SDS (Report-4 Figure 4.101/4.102) — SDS sẽ cập nhật theo code
+
+- SDS: `GET /api/harvestgrades?varietyId` + batch `PUT /api/harvestgrades` (`SaveHarvestGradesCommand` gồm danh sách hạng và
+  `removedGradeIds`) + `POST /api/harvestgrades/{id}/retire`. Code: route theo vườn + giống, mỗi thao tác một endpoint, có thêm GET
+  chi tiết và DELETE riêng.
+- SDS gọi lỗi đã dùng là `HarvestGradeErrors.InUse`; code dùng mã có sẵn `HarvestGrade.CannotDeleteReferenced`.
+- SDS kiểm "trùng tên" ở validator (400); code trả 409 `HarvestGrade.DuplicateName` từ handler + unique index (`.rules/cqrs.md`).
+- SDS không có kiểm vườn của chủ, `rowVersion`, audit, trần 50, chặn về hưu lần hai.
+- Ghi chú tài liệu: §5.6 ghi tên FK `FK_SeasonProductionSummaryGrades_Grades_GradeId`, migration thực tế là
+  `FK_SeasonProductionSummaryGrades_HarvestGrades_HarvestGradeId`; code UoW dùng tên thực tế.
+
+---
+
+## 11. Bổ sung tầng Application/API — UC-079 Record Harvest (v1.2.0)
+
+> **Trạng thái:** APPROVED — người dùng duyệt 2026-11-25 17:08 +07:00 (phản hồi "chốt" cho plan và §11). Claude soạn 2026-11-25 theo quyết định FE-06 D1/D4/D6/D8/D9/D12 người dùng chốt 2026-11-24 và các
+> D-decision của plan `.sdd/plans/2026-11-25-uc079-record-harvest.md`.
+> Nguồn: SRS 1.79, màn hình 8.1.2 (Record Harvest / Correct Harvest Record), GBR-13, GBR-80, GBR-105, GBR-106, GBR-107, GBR-110,
+> GBR-113, MSG-64; thực thể Harvest Record / Harvest Grade Quantity; code `HarvestRecord`/`HarvestRecordErrors`/`HarvestMassUnit`/
+> `IHarvestRecordRepository` hiện hành. §1–§10 giữ nguyên.
+
+### 11.1. Phạm vi
+
+- Mở Application (command, query, validator, handler, DTO) và API cho `HarvestRecord`: xem danh sách thu hoạch của một mùa vụ, xem
+  một lần thu hoạch, ghi thu hoạch, hiệu chỉnh (correction). Không đổi schema, không migration, không package.
+- Ngoài phạm vi: xoá lần thu hoạch (GBR-80: không xoá lịch sử; sai thì hiệu chỉnh); đổi ngày thu hoạch khi hiệu chỉnh (§11.4.6);
+  màn hình xem lịch sử hiệu chỉnh (dữ liệu vẫn lưu ở `ChangeHistory`, đọc ở tính năng lịch sử riêng); seed đơn vị KG/TA/TAN (chỉ dữ
+  liệu dev, FE-06 D8); UC-080…082; giao diện FE.
+
+### 11.2. Quyền
+
+- JWT + role `OrchardOwner`. Chưa đăng nhập → 401; role khác (kể cả `CooperativeRepresentative`) → 403 (GBR-102, §2, §3 "Unwanted").
+- Mùa vụ trong route phải thuộc chủ đang đăng nhập qua `CropSeason → Zone → MemberOrchard.OwnerId == currentUser.Id` (§1.6). Không
+  tồn tại hoặc của chủ khác → **404 `CropSeason.NotFound`**, cùng shape, không lộ tồn tại. Actor chỉ từ `ICurrentUser`.
+- Lần thu hoạch trong route phải có `CropSeasonId == cropSeasonId`; không thoả hoặc không tồn tại → **404 `HarvestRecord.NotFound`**.
+- Hạng trong body: không tồn tại hoặc thuộc vườn khác vườn của mùa vụ → **404 `HarvestGrade.NotFound`** (không lộ hạng của vườn khác;
+  `HarvestRecord.GradeCrossOrchardNotAllowed` của Domain vẫn giữ làm hàng rào).
+
+### 11.3. Hợp đồng endpoint
+
+Gốc: `/api/crop-seasons/{cropSeasonId}/harvests` — controller `HarvestRecordsController`.
+
+| Thao tác | Method + route | operationId | Thành công |
+| --- | --- | --- | --- |
+| Danh sách | `GET` `?pageNumber=&pageSize=` | `HarvestRecords_GetList` | 200 `PaginatedList<HarvestRecordDto>` |
+| Một lần thu hoạch | `GET /{harvestRecordId}` | `HarvestRecords_GetById` | 200 `HarvestRecordDto` |
+| Ghi thu hoạch | `POST` body `{ harvestDate, measurementUnitId, enteredQuantity, estimatedDiscardedQuantityKg?, gradeQuantities?: [{ harvestGradeId, quantityKg }] }` | `HarvestRecords_Create` | 201 + `Location` + `{ id }` |
+| Hiệu chỉnh | `PUT /{harvestRecordId}` body `{ measurementUnitId, enteredQuantity, estimatedDiscardedQuantityKg?, gradeQuantities?, correctionReason, rowVersion }` | `HarvestRecords_Correct` | 200, body rỗng |
+
+- Request không có `zoneId`: zone lấy từ mùa vụ (`CropSeason.ZoneId`), Domain vẫn kiểm `ZoneMismatchCropSeason`.
+- **Đơn vị số lượng:** `enteredQuantity` theo đơn vị đã chọn (`KG`/`TA`/`TAN`); `estimatedDiscardedQuantityKg` và từng
+  `gradeQuantities[].quantityKg` **tính bằng kg** (§3: cân bằng sản lượng so theo kg). `gradeQuantities` thiếu hoặc rỗng hợp lệ (FE-06 D12).
+- `HarvestRecordDto { id, cropSeasonId, zoneId, harvestDate, measurementUnitId, measurementUnitCode, measurementUnitName, enteredQuantity,
+  totalHarvestedQuantityKg, estimatedDiscardedQuantityKg, gradedQuantityKg, correctionReason, isCorrected, rowVersion,
+  gradeQuantities: [{ harvestGradeId, gradeName, gradeOrder, gradeStatus, quantityKg }] }`. `gradedQuantityKg` = tổng các dòng hạng;
+  `isCorrected` = đã từng hiệu chỉnh (`correctionReason != null`); `correctionReason` là lý do của lần hiệu chỉnh gần nhất; `gradeStatus`
+  là enum công khai `HarvestGradeStatus` (đã có từ §10). Dòng hạng sắp `gradeOrder`, rồi `gradeName`, rồi `harvestGradeId`.
+- Danh sách phân trang theo shape chuẩn (`items` + `metadata`), `pageNumber` ≥ 1 (mặc định 1), `pageSize` 1…100 (mặc định 20); sắp
+  `harvestDate` giảm dần, rồi `id`.
+
+### 11.4. Quy tắc nghiệp vụ
+
+1. **Mùa vụ:** ghi thu hoạch cần mùa vụ `Active`; `Closed` → **409 `HarvestRecord.SeasonClosed`** (UC-079 AF4.4, đổi kiểu lỗi Domain từ
+   Validation sang Conflict theo `.rules/cqrs.md` — quy tắc phụ thuộc trạng thái). Hiệu chỉnh được với mùa vụ `Active` lẫn `Closed`.
+2. **Ngày thu hoạch** (FE-06 D9): bắt buộc; ≤ hôm nay theo giờ Việt Nam (`TimeProvider.GetVietnamToday()`) → không thì 400
+   `HarvestRecord.HarvestDate.InFuture`; ≥ `CropSeason.StartDate` → không thì 400 **`HarvestRecord.HarvestDateBeforeSeasonStart`** (mã Domain
+   mới, kiểm trong `HarvestRecord.Create`). Một mùa vụ có nhiều lần thu hoạch, kể cả cùng ngày (GBR-105).
+3. **Đơn vị** (GBR-106, FE-06 D8): `measurementUnitId` phải tồn tại (không thì 404 `Unit.NotFound`) và có `Code` thuộc `KG`/`TA`/`TAN`
+   (không thì 400 `HarvestRecord.InvalidMassUnit`). Đơn vị `Inactive` không được chọn cho lần ghi mới, và không được đổi sang khi hiệu chỉnh
+   → **409 `HarvestRecord.MeasurementUnitInactive`** (mã Domain mới, GBR-13); giữ nguyên đơn vị cũ đã Inactive khi hiệu chỉnh thì được.
+4. **Số lượng:** miền số, scale ≤ 4, quy đổi, chống tràn, cân bằng `Σ hạng + bỏ đi ≤ tổng (kg)` theo §3 — Domain là nguồn duy nhất, trả các
+   mã `HarvestRecord.*` đã có (400). Validator chỉ kiểm bắt buộc. `quantityKg` của mỗi dòng hạng bắt buộc; một hạng không lặp trong cùng
+   request (400 `HarvestRecord.GradeQuantitiesHarvestGradeId.Duplicate`); tối đa 50 dòng (bằng trần hạng §10.4) → 400
+   `HarvestRecord.GradeQuantities.TooMany`. Trái bị HTX từ chối vẫn tính vào tổng (GBR-110); bỏ đi/hao hụt chỉ là ước tính tuỳ chọn (GBR-113).
+5. **Hạng** (GBR-107, §3, F2): mỗi hạng phải thuộc vườn của mùa vụ (§11.2) và đúng giống của mùa vụ (400 `HarvestRecord.GradeVarietyMismatch`).
+   Ghi mới: hạng phải `Active` (400 `HarvestRecord.RetiredGradeNotAllowedForNewSelection`). Hiệu chỉnh: hạng đã có trên bản ghi được giữ/đổi số
+   lượng dù đã `Retired`; hạng thêm mới phải `Active`. Bỏ một dòng hạng khi hiệu chỉnh = xoá dòng đó.
+6. **Hiệu chỉnh** (UC-079 AF1.1, GBR-80, FE-06 D6): luôn bắt buộc `correctionReason` (trim, 1…500 ký tự) kể cả khi mùa vụ còn `Active`
+   (400 `HarvestRecord.CorrectionReason.Required` / `.TooLong`; MSG-64). Được sửa đơn vị, `enteredQuantity`, bỏ đi, các dòng hạng; **không**
+   sửa ngày thu hoạch (SRS: "corrected quantities and the reason"; `HarvestRecord.Correct` không nhận ngày). Ghi sai ngày → hiệu chỉnh
+   không xử lý; ngoài phạm vi UC này.
+7. **Đồng thời:** hiệu chỉnh bắt buộc `rowVersion` (base64) lấy từ `HarvestRecordDto`; lệch → 409 `Common.ConcurrencyConflict`. Lần hiệu
+   chỉnh chỉ đổi dòng hạng vẫn cập nhật bản ghi gốc để `rowversion` được kiểm.
+8. **Thứ tự kiểm trong handler ghi:** validator (400) → mùa vụ của chủ (404) → [hiệu chỉnh: bản ghi thuộc mùa vụ (404) → `rowVersion` (409)]
+   → [ghi mới: mùa vụ `Active` (409)] → đơn vị (404 / 409) → hạng thuộc vườn (404) → Domain (400 / 409) → audit → UoW lưu.
+9. **Audit (ADR-021, ADR-022):** mỗi lần ghi thêm một `ChangeHistory` cùng transaction: `EntityType = "HarvestRecord"`; ghi mới
+   `Action = Create`, `OldValues = null`; hiệu chỉnh `Action = Update`, `Reason = correctionReason`. `OldValues`/`NewValues` JSON gồm
+   `HarvestDate`, `MeasurementUnitId`, `EnteredQuantity`, `TotalHarvestedQuantity`, `EstimatedDiscardedQuantity`, `GradeQuantities`
+   (`[{ HarvestGradeId, Quantity }]`, sắp theo `HarvestGradeId`); `ChangedBy = currentUser.Id`, `ActorType = User`,
+   `ChangedAt = TimeProvider.GetUtcNow()`, IP qua `IClientIpProvider` ở cột riêng. Lưu thất bại → không còn bản ghi/thay đổi lẫn audit (§3, §4).
+10. Bản công bố HTX đã chụp (§5.5–5.6) không đổi khi hiệu chỉnh sau công bố (§1.5).
+
+### 11.5. Mã lỗi
+
+- **Domain mới** (`HarvestRecordErrors`, 2 đoạn, có `[ErrorMetadata]`): `HarvestRecord.HarvestDateBeforeSeasonStart` (400),
+  `HarvestRecord.MeasurementUnitInactive` (409).
+- **Domain đổi kiểu:** `HarvestRecord.SeasonClosed` từ `Validation` (400) sang `Conflict` (409); mã giữ nguyên, chưa từng ra API.
+- **Domain dùng lại:** `CropSeason.NotFound`, `HarvestRecord.NotFound`, `Unit.NotFound`, `HarvestGrade.NotFound`, `Common.ConcurrencyConflict`,
+  `HarvestRecord.InvalidMassUnit`, `EnteredQuantityMustBePositive`, `EnteredQuantityScaleExceeded`, `EnteredQuantityExceedsAllowedRange`,
+  `NormalizedQuantityOverflow`, `GradeQuantityMustBePositive`, `GradeQuantityScaleExceeded`, `GradeQuantityExceedsAllowedRange`,
+  `DiscardedQuantityMustBeNonNegative`, `DiscardedQuantityScaleExceeded`, `DiscardedQuantityExceedsAllowedRange`, `AccumulationOverflow`,
+  `ExceedsTotalHarvested`, `GradeVarietyMismatch`, `RetiredGradeNotAllowedForNewSelection`, `CorrectionReasonRequired`,
+  `CorrectionReasonExceedsLength` (hai mã sau là hàng rào Domain, validator chặn trước).
+- **Validation mới** (`HarvestRecordValidationCodes`, 3 đoạn): `HarvestRecord.CropSeasonId.Required`, `HarvestRecord.Id.Required`,
+  `HarvestRecord.HarvestDate.Required`, `HarvestRecord.HarvestDate.InFuture`, `HarvestRecord.MeasurementUnitId.Required`,
+  `HarvestRecord.EnteredQuantity.Required`, `HarvestRecord.GradeQuantities.TooMany`, `HarvestRecord.GradeQuantitiesHarvestGradeId.Required`,
+  `HarvestRecord.GradeQuantitiesHarvestGradeId.Duplicate`, `HarvestRecord.GradeQuantitiesQuantityKg.Required`,
+  `HarvestRecord.CorrectionReason.Required`, `HarvestRecord.CorrectionReason.TooLong`, `HarvestRecord.RowVersion.Required`,
+  `HarvestRecord.RowVersion.InvalidFormat`. Phân trang dùng `Common.PageNumber.OutOfRange`, `Common.PageSize.OutOfRange` sẵn có.
+
+### 11.6. Tiêu chí nghiệm thu bổ sung
+
+- Unit Domain: ngày trước `StartDate` → `HarvestDateBeforeSeasonStart`, không tạo bản ghi; ngày bằng `StartDate` hợp lệ; `SeasonClosed` có
+  kiểu Conflict.
+- Unit Application: mỗi mã validation ≥ 1 test lỗi + biên hợp lệ (ngày hôm nay VN hợp lệ, ngày mai lỗi; 50/51 dòng; lý do 500/501 ký tự);
+  mỗi nhánh `Result.Failure` của 2 handler ghi và 2 handler đọc có test.
+- Integration (SQL Server thật, nhiều request riêng): ghi KG/TA/TAN → `totalHarvestedQuantityKg` đúng, danh sách/chi tiết đúng; nhiều lần
+  thu hoạch cùng mùa vụ; không dòng hạng hợp lệ; vượt cân bằng 400 và DB không đổi; mùa vụ Closed: ghi mới 409, hiệu chỉnh có lý do 200;
+  hiệu chỉnh thiếu lý do 400; hiệu chỉnh giữ hạng Retired đã có 200, thêm hạng Retired 400; đổi đơn vị; xoá một dòng hạng; ngày tương lai /
+  trước `StartDate` 400; đơn vị không phải khối lượng 400, Inactive 409; mùa vụ chủ khác 404; bản ghi thuộc mùa vụ khác 404; hạng vườn khác
+  404; 401/403; `rowVersion` cũ 409 (kể cả lần hiệu chỉnh chỉ đổi dòng hạng); audit Create/Update đủ trường, lý do, giờ server, actor JWT, IP;
+  lỗi trước commit không để lại bản ghi/thay đổi lẫn audit.
+
+### 11.7. Lệch SDS (Report-4 Figure 4.103/4.104) — SDS sẽ cập nhật theo code
+
+- SDS: `POST /api/harvests` (body có `seasonId`, `zoneId`) và `PUT /api/harvests/{id}`. Code: route theo mùa vụ
+  `/api/crop-seasons/{cropSeasonId}/harvests`, không nhận `zoneId`, có thêm GET danh sách và chi tiết (FE-06 D4, D12).
+- SDS kiểm "cân bằng sản lượng" ở validator (400 `ValidationError`); code để Domain trả mã `HarvestRecord.ExceedsTotalHarvested` (400).
+- SDS lấy mùa vụ bằng `CropSeasonRepository.GetByIdAsync` không kiểm chủ; code kiểm chủ (404), kiểm đơn vị, hạng thuộc vườn, ngày, `rowVersion`
+  và ghi audit cả lần ghi mới. Hiệu chỉnh SDS chỉ nhận "total, gradeQuantities, discarded, reason"; code nhận thêm đơn vị.
+- SDS trả 409 cho mùa vụ Closed — khớp code sau khi đổi kiểu `SeasonClosed` (§11.5).
+
+---
+
+## 12. Bổ sung tầng Application/API — UC-082 View Season Production Results (v1.3.0)
+
+> **Trạng thái:** APPROVED — người dùng duyệt 2026-11-27 09:06 +07:00 (phản hồi "chốt" cho plan và §12). Claude soạn 2026-11-27 theo quyết định FE-06 D1/D4/D11 người dùng chốt 2026-11-24, yêu cầu task UC-082
+> (2026-11-27: làm UC-082 trước UC-080/081) và các D-decision của plan `.sdd/plans/2026-11-27-uc082-season-production-results.md`.
+> Nguồn: SRS 1.82, màn hình 8.1.3 (View Season Production Results, Tool Purchase Spending, Provisional Results Notice), GBR-02, GBR-04,
+> GBR-99, GBR-102, GBR-103, GBR-110, GBR-114; code UC-085 `CropSeasonComparisonQueries`, UC-076 `OperationalCostSummaryQueries`
+> (chi mua công cụ theo kỳ), UC-087 `SeasonProductionSummaryQueries`. §1–§11 giữ nguyên.
+
+### 12.1. Phạm vi
+
+- Mở Application (query, validator, handler, DTO, query service) và API **chỉ đọc** cho kết quả sản xuất của một mùa vụ: sản lượng
+  tổng, sản lượng theo hạng, doanh thu đã ghi, chi phí vận hành ước tính, Estimated Margin, chi mua công cụ hiển thị riêng, cờ tạm tính.
+  Không ghi dữ liệu, không audit, không đổi schema, không migration, không package, không mã lỗi mới.
+- Tách phép tính tài chính mùa vụ của UC-085 thành một bộ tính dùng chung ở Infrastructure; UC-085 và UC-082 cùng gọi. Hành vi và hợp
+  đồng UC-085 không đổi. UC-081 (bản tóm tắt khi đóng mùa vụ, FE-06 D11) sẽ gọi lại query service của mục này.
+- Ngoài phạm vi: ghi doanh thu (UC-080), đóng mùa vụ (UC-081), doanh thu theo hạng, chi tiết từng giao dịch/chi phí (đã có ở UC-076,
+  UC-077 và các danh sách riêng), bản công bố HTX (UC-087, không đổi), gộp các bản tính tài chính của FE07 (việc sau), giao diện FE.
+
+### 12.2. Quyền
+
+- JWT + role `OrchardOwner`. Chưa đăng nhập → 401; role khác (kể cả `CooperativeRepresentative`) → 403 (GBR-02, GBR-102, §2).
+- Mùa vụ trong route phải thuộc chủ đang đăng nhập qua `CropSeason → Zone → MemberOrchard.OwnerId == currentUser.Id` (§1.6). Không
+  tồn tại hoặc của chủ khác → **404 `CropSeason.NotFound`**, cùng shape, không lộ tồn tại (GBR-04). Actor chỉ từ `ICurrentUser`.
+- Số liệu tài chính là riêng của vườn (§1.5, §4): endpoint này không bao giờ mở cho HTX; bản công bố HTX vẫn chỉ có sản lượng (UC-087).
+
+### 12.3. Hợp đồng endpoint
+
+`GET /api/crop-seasons/{cropSeasonId}/results` — controller `CropSeasonResultsController`, operationId `CropSeasonResults_Get`,
+200 `CropSeasonProductionResultsDto`. Lỗi: 400 (`cropSeasonId` rỗng), 401, 403, 404.
+
+```
+CropSeasonProductionResultsDto {
+  cropSeasonId, seasonName, zoneId, zoneName, varietyId, varietyName,
+  status (CropSeasonStatus), startDate, endDate (null khi chưa đóng),
+  asOfDate,            // ngày (giờ VN) dùng làm mốc cuối kỳ khi mùa vụ chưa đóng
+  isProvisional,       // status != Closed (SRS 1.82 AF 2.1)
+  hasHarvest,          // harvestRecordCount > 0 (SRS 1.82 AF 2)
+  yield: {
+    harvestRecordCount, totalYieldKg, gradedQuantityKg, estimatedDiscardedQuantityKg, ungradedQuantityKg,
+    grades: [{ harvestGradeId, gradeName, gradeOrder, gradeStatus (HarvestGradeStatus), quantityKg, percentageOfTotalYield }]
+  },
+  financials: {
+    recordedRevenue, revenueTransactionCount,
+    verifiedConsumableCost, hasUnknownConsumableCost,
+    recordedLaborCost, unrecordedLaborTaskCount, hasUnrecordedLaborCost,
+    directExpenses, hasInconsistentCostAttribution,
+    estimatedOperationalCost (null khi chưa biết đủ), estimatedMargin (null khi chưa biết đủ)
+  },
+  toolPurchaseSpending: { periodFrom, periodTo, purchaseCount, amount (null khi có lần mua chưa có tiền), hasUnknownAmount }
+}
+```
+
+### 12.4. Quy tắc nghiệp vụ
+
+1. **Sản lượng** (GBR-110, §3): `totalYieldKg = Σ HarvestRecords.TotalHarvestedQuantity` của mùa vụ (gồm trái bị HTX từ chối, gồm phần ước
+   tính bỏ đi). `gradedQuantityKg = Σ HarvestGradeQuantities.Quantity`; `estimatedDiscardedQuantityKg = Σ EstimatedDiscardedQuantity` (null tính 0);
+   `ungradedQuantityKg = totalYieldKg − gradedQuantityKg − estimatedDiscardedQuantityKg` (≥ 0 nhờ bất biến cân bằng §3). Khối lượng giữ 4 chữ số
+   thập phân, không làm tròn thêm (ADR-019).
+2. **Theo hạng:** mỗi hạng có ít nhất một dòng sản lượng trong mùa vụ là một phần tử, gồm cả hạng đã `Retired` (kèm `gradeStatus` để FE ghi
+   chú); hạng không có sản lượng không xuất hiện. Tên/thứ tự hiện tại của hạng (§10.4.5). `percentageOfTotalYield = round(quantityKg /
+   totalYieldKg × 100, 2)` (như UC-085), 0 khi tổng bằng 0. Sắp `gradeOrder`, rồi `gradeName`, rồi `harvestGradeId`.
+3. **Chưa có thu hoạch** (SRS 1.82 AF 2): vẫn 200, `hasHarvest = false`, sản lượng = 0, `grades` rỗng; tài chính và chi mua công cụ vẫn tính.
+4. **Tài chính — đúng cách tính của UC-085** (GBR-103, GBR-114), cùng một bộ tính dùng chung:
+   - `recordedRevenue = Σ RevenueTransactions.Amount` của mùa vụ;
+   - vật tư: các `TaskResources` có `ActualQuantityUsed > 0` của công việc thuộc mùa vụ ở trạng thái `Verified`; dòng có `CostBasisAtPosting`
+     → cộng `ActualQuantityUsed × CostBasisAtPosting`; có dòng thiếu `CostBasisAtPosting` → `hasUnknownConsumableCost = true`;
+   - nhân công: công việc thuộc mùa vụ ở trạng thái `Completed` hoặc `Verified`; cộng `TotalLaborCost` đã ghi; đếm việc chưa ghi →
+     `unrecordedLaborTaskCount`, `hasUnrecordedLaborCost` (chỉ là cảnh báo, không làm chi phí thành null — như UC-085);
+   - chi trực tiếp: chi phí của vườn có `RelatedCropSeasonId` hoặc công việc liên kết thuộc mùa vụ; chi phí có hai liên kết mùa vụ mâu thuẫn bị
+     loại khỏi tổng và bật `hasInconsistentCostAttribution` nếu một trong hai là mùa vụ này; chi phí chỉ gắn Zone không tính (như UC-085);
+   - `estimatedOperationalCost = null` khi `hasUnknownConsumableCost` hoặc `hasInconsistentCostAttribution`; ngược lại = vật tư + nhân công + chi
+     trực tiếp. `estimatedMargin = recordedRevenue − estimatedOperationalCost`, null khi chi phí null. Margin là chỉ số ước tính vận hành, **không**
+     phải lợi nhuận kế toán (§1.4, GBR-114).
+5. **Làm tròn tiền** (ADR-019, `decimal(18,2)`): `verifiedConsumableCost = round(Σ vật tư, 2, ToEven)` — chỉ khoản này có thể dài hơn 2 chữ số;
+   `estimatedOperationalCost` cộng từ các khoản đã hiển thị, `estimatedMargin = recordedRevenue − estimatedOperationalCost`, nên các số trên
+   màn hình luôn cộng khớp. Bộ tính dùng chung trả số chưa làm tròn; UC-085 giữ nguyên số chưa làm tròn của mình.
+6. **Chi mua công cụ** (GBR-99, GBR-103, FE-06 D11): hiển thị riêng, **không** cộng vào chi phí vận hành hay margin. Phạm vi: phiếu
+   `InventoryMovement` loại `ToolPurchase` của vật tư thuộc vườn của mùa vụ (công cụ dùng chung giữa các khu và mùa vụ), `MovementDate` trong
+   `[periodFrom 00:00, periodTo + 1 ngày 00:00)` giờ Việt Nam. `periodFrom = startDate`; `periodTo = endDate` khi đã đóng, ngược lại
+   `asOfDate` (hôm nay giờ VN). `periodTo < periodFrom` (mùa vụ bắt đầu sau hôm nay) → không có phiếu, `amount = 0`. Có phiếu chưa có tiền →
+   `amount = null`, `hasUnknownAmount = true` (như UC-076).
+7. **Tạm tính** (SRS 1.82 AF 2.1): `isProvisional = status != Closed`. Số liệu luôn là số hiện tại tại lúc xem; hiệu chỉnh sau khi đóng (§11) làm
+   số thay đổi. Bản công bố HTX (UC-087) là snapshot riêng, không ảnh hưởng và không bị ảnh hưởng.
+8. **Thứ tự kiểm trong handler:** validator (400) → mùa vụ của chủ (404) → đọc kết quả (null → 404). Không ghi, không qua UoW.
+
+### 12.5. Mã lỗi
+
+- Không có mã mới. **Validation dùng lại:** `CropSeason.Id.Required` (`CropSeasonValidationCodes.IdRequired`). **Domain dùng lại:**
+  `CropSeason.NotFound`.
+
+### 12.6. Tiêu chí nghiệm thu bổ sung
+
+- Unit Application: validator (`Guid.Empty` lỗi, id hợp lệ qua); handler: mùa vụ không có / của chủ khác → 404 và không đọc kết quả; kết quả null
+  → 404; thành công truyền `asOfDate` = hôm nay giờ VN (mốc 17:00 UTC sang ngày mới).
+- Integration (SQL Server thật): mùa vụ Active chưa thu hoạch → 200, `hasHarvest = false`, `isProvisional = true`; mùa vụ có thu hoạch KG/TA,
+  hai hạng (một hạng Retired), phần bỏ đi và phần chưa phân hạng → sản lượng, phần trăm, thứ tự đúng; doanh thu, vật tư (giá vốn tạo số lẻ quá 2
+  chữ số → làm tròn), nhân công, chi trực tiếp, chi phí, margin đúng; chi mua công cụ trong kỳ được tính, ngoài kỳ không, và không làm đổi chi phí;
+  mùa vụ Closed → `isProvisional = false`, kỳ công cụ dừng ở `endDate`; vật tư thiếu giá vốn / chi phí gắn mâu thuẫn → chi phí và margin null kèm cờ;
+  phiếu công cụ chưa có tiền → `amount = null`; **so khớp với UC-085** trên cùng mùa vụ (sản lượng, theo hạng, doanh thu, vật tư sau làm tròn, nhân
+  công, chi trực tiếp, chi phí, margin theo quy tắc 12.4.5); 401, 403 (HTX), 404 (mùa vụ chủ khác, không tồn tại), 400 (`Guid.Empty`); gọi
+  endpoint không thêm bản ghi nào (ví dụ `ChangeHistories` giữ nguyên số dòng).
+- Hồi quy UC-085: mọi test `CropSeasonComparison` hiện có vẫn xanh sau khi tách bộ tính.
+
+### 12.7. Lệch SDS (Report-4 Figure 4.107) — SDS sẽ cập nhật theo code
+
+- SDS: `GET /api/cropseasons/{id}/results` trên `CropSeasonsController`, `GetSeasonResultsQuery`. Code: route `/api/crop-seasons/{cropSeasonId}/results`
+  (FE-06 D4) trên controller riêng `CropSeasonResultsController`, query `GetCropSeasonResultsQuery`.
+- SDS đọc qua `CropSeasonRepository.GetSeasonResultsAsync` và `OperationalExpenseRepository.GetCostSummaryAsync/GetToolPurchaseSpendingAsync` (đường
+  ghi); code đọc qua query service `ICropSeasonResultQueries` (ADR-001b), chi phí dùng bộ tính UC-085, chi mua công cụ theo cách của UC-076.
+- SDS tính margin trong handler (`computeEstimatedMargin`); code tính ở bộ tính dùng chung để UC-082, UC-085 và UC-081 không lệch số.
+- SDS không vẽ kiểm chủ mùa vụ; code kiểm (404).
 
 ---
 

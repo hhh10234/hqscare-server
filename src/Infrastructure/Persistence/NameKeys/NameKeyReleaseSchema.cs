@@ -6,7 +6,7 @@ internal static class NameKeyReleaseSchema
 {
     internal const string Contract = "NameKeyV1";
     internal const string TableHash = "98FE99C3F13B59319A018BC98EC5B84E10D7043198F8F92884480BA73D10AFDB";
-    internal const string Expand = "20261129022918_ExpandNormalizedNameKeys";
+    internal const string Expand = "20261204185103_ExpandNormalizedNameKeys";
 
     internal static async Task<bool> IsEnforcedAsync(ApplicationDbContext db, CancellationToken ct)
     {

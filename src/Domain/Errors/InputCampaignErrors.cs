@@ -4,6 +4,14 @@ namespace HQSCare.Domain.Errors;
 
 public static class InputCampaignErrors
 {
+    public const string RegistrationNotStartedCode = "InputCampaign.RegistrationNotStarted";
+    public const string InvalidRegistrationPeriodCode = "InputCampaign.InvalidRegistrationPeriod";
+
+    [ErrorMetadata(Description = "Campaign registration has not started.", Conditions = "Demand is created, restored, revised or withdrawn before RegistrationStartDate.", Distinctions = "The campaign may be published while its registration window is still in the future.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error RegistrationNotStarted = Error.Validation(RegistrationNotStartedCode, "Registration for this campaign has not started.");
+
+    [ErrorMetadata(Description = "The registration period is invalid.", Conditions = "RegistrationStartDate is after RegistrationDeadline.", Distinctions = "Legacy campaigns with an unknown start date remain supported.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error InvalidRegistrationPeriod = Error.Validation(InvalidRegistrationPeriodCode, "Registration start date must not be after the registration deadline.");
     public const string NotFoundCode = "InputCampaign.NotFound";
     public const string InvalidOfferedQuantityCode = "InputCampaign.InvalidOfferedQuantity";
     public const string CannotPublishWithoutItemsOrValidDeadlineCode = "InputCampaign.CannotPublishWithoutItemsOrValidDeadline";

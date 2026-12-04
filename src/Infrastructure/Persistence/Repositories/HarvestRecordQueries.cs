@@ -1,0 +1,81 @@
+using System.Linq.Expressions;
+using HQSCare.Application.Common.Models;
+using HQSCare.Application.Features.HarvestRecords;
+using HQSCare.Application.Features.HarvestRecords.DTOs;
+using HQSCare.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace HQSCare.Infrastructure.Persistence.Repositories;
+
+internal sealed class HarvestRecordQueries(ApplicationDbContext context) : IHarvestRecordQueries
+{
+    private static readonly Expression<Func<HarvestRecord, HarvestRecordDto>> ToDto = r => new HarvestRecordDto(
+        r.Id,
+        r.CropSeasonId,
+        r.ZoneId,
+        r.HarvestDate,
+        r.MeasurementUnitId,
+        r.MeasurementUnit!.Code,
+        r.MeasurementUnit!.Name,
+        r.EnteredQuantity,
+        r.TotalHarvestedQuantity,
+        r.EstimatedDiscardedQuantity,
+        r.GradeQuantities.Sum(g => (decimal?)g.Quantity) ?? 0m,
+        r.CorrectionReason,
+        r.CorrectionReason != null,
+        r.RowVersion,
+        r.GradeQuantities
+            .OrderBy(g => g.HarvestGrade!.GradeOrder)
+            .ThenBy(g => g.HarvestGrade!.GradeName)
+            .ThenBy(g => g.HarvestGradeId)
+            .Select(g => new HarvestRecordGradeQuantityDto(
+                g.HarvestGradeId,
+                g.HarvestGrade!.GradeName,
+                g.HarvestGrade!.GradeOrder,
+                g.HarvestGrade!.Status,
+                g.Quantity))
+            .ToList());
+
+    public async Task<PaginatedList<HarvestRecordDto>> GetListAsync(
+        Guid cropSeasonId,
+        int pageNumber,
+        int pageSize,
+        CancellationToken ct = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(pageNumber, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(pageSize, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(pageSize, 100);
+        var offset = ((long)pageNumber - 1) * pageSize;
+        if (offset > int.MaxValue)
+        {
+            throw new ArgumentOutOfRangeException(nameof(pageNumber), "Page offset exceeds the supported range.");
+        }
+
+        var query = context.HarvestRecords
+            .AsNoTracking()
+            .Where(r => r.CropSeasonId == cropSeasonId);
+
+        var count = await query.CountAsync(ct);
+        var items = await query
+            .OrderByDescending(r => r.HarvestDate)
+            .ThenBy(r => r.Id)
+            .Skip((int)offset)
+            .Take(pageSize)
+            .Select(ToDto)
+            .ToListAsync(ct);
+
+        return new PaginatedList<HarvestRecordDto>(items, count, pageNumber, pageSize);
+    }
+
+    public async Task<HarvestRecordDto?> GetByIdAsync(
+        Guid cropSeasonId,
+        Guid harvestRecordId,
+        CancellationToken ct = default)
+    {
+        return await context.HarvestRecords
+            .AsNoTracking()
+            .Where(r => r.Id == harvestRecordId && r.CropSeasonId == cropSeasonId)
+            .Select(ToDto)
+            .FirstOrDefaultAsync(ct);
+    }
+}

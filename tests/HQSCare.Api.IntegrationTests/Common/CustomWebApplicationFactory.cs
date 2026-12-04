@@ -157,6 +157,12 @@ public class CustomWebApplicationFactory(
 
             services.RemoveAll<ISmtpEmailSender>();
             services.AddSingleton<ISmtpEmailSender>(FakeSmtpSender);
+            var campaignClosureWorker = services.FirstOrDefault(d => d.ServiceType == typeof(IHostedService) &&
+                d.ImplementationType == typeof(InputCampaignClosureWorker));
+            if (campaignClosureWorker is not null)
+            {
+                services.Remove(campaignClosureWorker);
+            }
             services.AddSingleton<Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor>(PublicationInterceptor);
             services.AddSingleton<Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor>(PlanUniqueObserver);
 

@@ -14,4 +14,5 @@ public interface IInputCoordinationRepository
     Task AddDemandAsync(InputDemand demand, CancellationToken ct);
     Task AddDeliveryAsync(SupplierDelivery delivery, CancellationToken ct);
     Task AddHandoverAsync(InputHandover handover, CancellationToken ct);
+    Task AddPublicationNotificationsAsync(InputCampaign campaign, DateTimeOffset now, CancellationToken ct);
 }

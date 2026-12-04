@@ -10704,6 +10704,614 @@
         ]
       }
     },
+    "/api/input-documents/{targetType}/{targetId}": {
+      "get": {
+        "tags": [
+          "CoordinationDocuments"
+        ],
+        "operationId": "CoordinationDocuments_GetPaged",
+        "parameters": [
+          {
+            "name": "targetType",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "targetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "pageNumber",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedListOfCoordinationDocumentDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.PageNumber.OutOfRange` (location: `validationErrorItem`): Page number must be greater than or equal to 1 and offset must not overflow. Conditions: The document or campaign request field is invalid.\n- `Common.PageSize.OutOfRange` (location: `validationErrorItem`): Page size must be between 1 and 100. Conditions: The document or campaign request field is invalid.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `CoordinationDocument.TargetId.Required` (location: `validationErrorItem`): The coordination document field is invalid. Conditions: The document or campaign request field is invalid.\n- `CoordinationDocument.TargetType.InvalidValue` (location: `validationErrorItem`): The coordination document field is invalid. Conditions: The document or campaign request field is invalid.\n- `CoordinationDocument.TargetType.Required` (location: `validationErrorItem`): The document target type is required. Conditions: The document target type is required.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.PageNumber.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The document or campaign request field is invalid."
+              },
+              {
+                "code": "Common.PageSize.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The document or campaign request field is invalid."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "CoordinationDocument.TargetId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The document or campaign request field is invalid."
+              },
+              {
+                "code": "CoordinationDocument.TargetType.InvalidValue",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The document or campaign request field is invalid."
+              },
+              {
+                "code": "CoordinationDocument.TargetType.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The document target type is required."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-query",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `CoordinationDocument.NotFound` (location: `errorCode`): The document or its target was not found. Conditions: The resource is missing or outside the caller scope.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "CoordinationDocument.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The resource is missing or outside the caller scope."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "CoordinationDocuments"
+        ],
+        "operationId": "CoordinationDocuments_Upload",
+        "parameters": [
+          {
+            "name": "targetType",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "targetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadCoordinationDocumentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoordinationDocumentDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `CoordinationDocument.Content.OutOfRange` (location: `validationErrorItem`): The coordination document field is invalid. Conditions: The document or campaign request field is invalid.\n- `CoordinationDocument.FileName.InvalidFormat` (location: `validationErrorItem`): The coordination document field is invalid. Conditions: The document or campaign request field is invalid.\n- `CoordinationDocument.InvalidFile` (location: `errorCode`): The document format is invalid. Conditions: The document signature does not match its extension.\n- `CoordinationDocument.TargetId.Required` (location: `validationErrorItem`): The coordination document field is invalid. Conditions: The document or campaign request field is invalid.\n- `CoordinationDocument.TargetType.InvalidValue` (location: `validationErrorItem`): The coordination document field is invalid. Conditions: The document or campaign request field is invalid.\n- `CoordinationDocument.TargetType.Required` (location: `validationErrorItem`): The document target type is required. Conditions: The document target type is required.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.InvalidJsonFormat",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body cannot be parsed as valid JSON."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "CoordinationDocument.Content.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The document or campaign request field is invalid."
+              },
+              {
+                "code": "CoordinationDocument.FileName.InvalidFormat",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The document or campaign request field is invalid."
+              },
+              {
+                "code": "CoordinationDocument.InvalidFile",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The document signature does not match its extension."
+              },
+              {
+                "code": "CoordinationDocument.TargetId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The document or campaign request field is invalid."
+              },
+              {
+                "code": "CoordinationDocument.TargetType.InvalidValue",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The document or campaign request field is invalid."
+              },
+              {
+                "code": "CoordinationDocument.TargetType.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The document target type is required."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-body",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `CoordinationDocument.NotFound` (location: `errorCode`): The document or its target was not found. Conditions: The resource is missing or outside the caller scope.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "CoordinationDocument.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The resource is missing or outside the caller scope."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.UniqueConstraintViolation` (location: `errorCode`): A record with the same unique key already exists. Conditions: Database unique constraint violation (SQL Server error 2601 or 2627) on insert or update.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.UniqueConstraintViolation",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Database unique constraint violation (SQL Server error 2601 or 2627) on insert or update."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-uow-unique-constraint"
+            ]
+          },
+          "415": {
+            "description": "Unsupported Media Type. Request body content type not supported.\n\n**Possible Error Codes:**\n- `Common.UnsupportedMediaType` (location: `errorCode`): Request Content-Type is not supported by the endpoint. Conditions: Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.UnsupportedMediaType",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-content-negotiation"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/input-documents/{targetType}/{targetId}/{id}": {
+      "get": {
+        "tags": [
+          "CoordinationDocuments"
+        ],
+        "operationId": "CoordinationDocuments_Download",
+        "parameters": [
+          {
+            "name": "targetType",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "targetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `CoordinationDocument.Id.Required` (location: `validationErrorItem`): The coordination document field is invalid. Conditions: The document or campaign request field is invalid.\n- `CoordinationDocument.TargetId.Required` (location: `validationErrorItem`): The coordination document field is invalid. Conditions: The document or campaign request field is invalid.\n- `CoordinationDocument.TargetType.InvalidValue` (location: `validationErrorItem`): The coordination document field is invalid. Conditions: The document or campaign request field is invalid.\n- `CoordinationDocument.TargetType.Required` (location: `validationErrorItem`): The document target type is required. Conditions: The document target type is required.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "CoordinationDocument.Id.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The document or campaign request field is invalid."
+              },
+              {
+                "code": "CoordinationDocument.TargetId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The document or campaign request field is invalid."
+              },
+              {
+                "code": "CoordinationDocument.TargetType.InvalidValue",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The document or campaign request field is invalid."
+              },
+              {
+                "code": "CoordinationDocument.TargetType.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The document target type is required."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `CoordinationDocument.NotFound` (location: `errorCode`): The document or its target was not found. Conditions: The resource is missing or outside the caller scope.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "CoordinationDocument.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The resource is missing or outside the caller scope."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/crop-seasons/{cropSeasonId}/results": {
       "get": {
         "tags": [
@@ -21236,6 +21844,137 @@
         ]
       }
     },
+    "/api/input-campaigns/{campaignId}/demand-summary/export": {
+      "get": {
+        "tags": [
+          "InputCampaigns"
+        ],
+        "operationId": "InputCampaigns_ExportDemandSummary",
+        "parameters": [
+          {
+            "name": "campaignId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `InputCampaign.CampaignId.Required` (location: `validationErrorItem`): The target identifier is required. Conditions: The document or campaign request field is invalid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "InputCampaign.CampaignId.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The document or campaign request field is invalid."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `InputCampaign.NotFound` (location: `errorCode`): The input campaign was not found. Conditions: The resource is missing or outside the caller scope.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "InputCampaign.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The resource is missing or outside the caller scope."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/input-campaigns": {
       "get": {
         "tags": [
@@ -21518,7 +22257,7 @@
             }
           },
           "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `InputCampaign.Body.InvalidValue` (location: `validationErrorItem`): Request body is invalid. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputCampaign.Body.Required` (location: `validationErrorItem`): Request body is required. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputCampaign.CampaignAlreadyClosed` (location: `errorCode`): Campaign is already closed or purchased. Conditions: The request violates the FE-01 operation contract.\n- `InputCampaign.CampaignName.Required` (location: `validationErrorItem`): CampaignName is required. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputCampaign.CampaignName.TooLong` (location: `validationErrorItem`): CampaignName must not exceed 200 characters. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputCampaign.DeliveryWindowNote.TooLong` (location: `validationErrorItem`): DeliveryWindowNote must not exceed 500 characters. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputCampaign.EstimatedUnitPrice.OutOfRange` (location: `validationErrorItem`): EstimatedUnitPrice is outside its supported range or precision. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputCampaign.EstimatedUnitPrice.Required` (location: `validationErrorItem`): EstimatedUnitPrice is required. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputCampaign.InactiveReference` (location: `errorCode`): The referenced product, unit or orchard is inactive. Conditions: The request violates the FE-01 operation contract.\n- `InputCampaign.InputProductId.Required` (location: `validationErrorItem`): The target identifier is required. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputCampaign.InvalidOfferedQuantity` (location: `errorCode`): Offered quantity must be positive for limited offer campaigns. Conditions: The request violates the FE-01 operation contract.\n- `InputCampaign.InvalidRequest` (location: `errorCode`): The request contains invalid, duplicate, missing or incompatible campaign records. Conditions: The request violates the FE-01 operation contract.\n- `InputCampaign.Items.Duplicate` (location: `validationErrorItem`): Items must not contain null or duplicate entries. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputCampaign.Items.InvalidValue` (location: `validationErrorItem`): Items contains an invalid entry. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputCampaign.Items.OutOfRange` (location: `validationErrorItem`): Items must contain between 1 and 100 entries. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputCampaign.Items.Required` (location: `validationErrorItem`): Items is required. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputCampaign.Mode.InvalidValue` (location: `validationErrorItem`): Mode is invalid. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputCampaign.Notes.TooLong` (location: `validationErrorItem`): Notes must not exceed 1000 characters. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputCampaign.OfferedQuantity.OutOfRange` (location: `validationErrorItem`): Offered quantity must be positive and use at most four decimal places. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputCampaign.RegistrationDeadline.Required` (location: `validationErrorItem`): RegistrationDeadline is required. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputCampaign.SupplierArrangement.Required` (location: `validationErrorItem`): SupplierArrangement is required. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputCampaign.SupplierArrangement.TooLong` (location: `validationErrorItem`): SupplierArrangement must not exceed 250 characters. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputCampaign.UnitId.Required` (location: `validationErrorItem`): The target identifier is required. Conditions: The FE-01 request field violates its documented validation rule.",
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `InputCampaign.Body.InvalidValue` (location: `validationErrorItem`): Request body is invalid. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputCampaign.Body.Required` (location: `validationErrorItem`): Request body is required. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputCampaign.CampaignAlreadyClosed` (location: `errorCode`): Campaign is already closed or purchased. Conditions: The request violates the FE-01 operation contract.\n- `InputCampaign.CampaignName.Required` (location: `validationErrorItem`): CampaignName is required. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputCampaign.CampaignName.TooLong` (location: `validationErrorItem`): CampaignName must not exceed 200 characters. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputCampaign.DeliveryWindowNote.TooLong` (location: `validationErrorItem`): DeliveryWindowNote must not exceed 500 characters. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputCampaign.EstimatedUnitPrice.OutOfRange` (location: `validationErrorItem`): EstimatedUnitPrice is outside its supported range or precision. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputCampaign.EstimatedUnitPrice.Required` (location: `validationErrorItem`): EstimatedUnitPrice is required. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputCampaign.InactiveReference` (location: `errorCode`): The referenced product, unit or orchard is inactive. Conditions: The request violates the FE-01 operation contract.\n- `InputCampaign.InputProductId.Required` (location: `validationErrorItem`): The target identifier is required. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputCampaign.InvalidOfferedQuantity` (location: `errorCode`): Offered quantity must be positive for limited offer campaigns. Conditions: The request violates the FE-01 operation contract.\n- `InputCampaign.InvalidRegistrationPeriod` (location: `errorCode`): The registration period is invalid. Conditions: The registration start date is after the deadline.\n- `InputCampaign.InvalidRequest` (location: `errorCode`): The request contains invalid, duplicate, missing or incompatible campaign records. Conditions: The request violates the FE-01 operation contract.\n- `InputCampaign.Items.Duplicate` (location: `validationErrorItem`): Items must not contain null or duplicate entries. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputCampaign.Items.InvalidValue` (location: `validationErrorItem`): Items contains an invalid entry. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputCampaign.Items.OutOfRange` (location: `validationErrorItem`): Items must contain between 1 and 100 entries. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputCampaign.Items.Required` (location: `validationErrorItem`): Items is required. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputCampaign.Mode.InvalidValue` (location: `validationErrorItem`): Mode is invalid. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputCampaign.Notes.TooLong` (location: `validationErrorItem`): Notes must not exceed 1000 characters. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputCampaign.OfferedQuantity.OutOfRange` (location: `validationErrorItem`): Offered quantity must be positive and use at most four decimal places. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputCampaign.RegistrationDeadline.Required` (location: `validationErrorItem`): RegistrationDeadline is required. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputCampaign.RegistrationStartDate.OutOfRange` (location: `validationErrorItem`): Registration start date must not be after the deadline. Conditions: RegistrationStartDate is later than RegistrationDeadline.\n- `InputCampaign.RegistrationStartDate.Required` (location: `validationErrorItem`): Registration start date is required. Conditions: A new campaign omits RegistrationStartDate.\n- `InputCampaign.SupplierArrangement.Required` (location: `validationErrorItem`): SupplierArrangement is required. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputCampaign.SupplierArrangement.TooLong` (location: `validationErrorItem`): SupplierArrangement must not exceed 250 characters. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputCampaign.UnitId.Required` (location: `validationErrorItem`): The target identifier is required. Conditions: The FE-01 request field violates its documented validation rule.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -21624,6 +22363,12 @@
                 "conditions": "The request violates the FE-01 operation contract."
               },
               {
+                "code": "InputCampaign.InvalidRegistrationPeriod",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The registration start date is after the deadline."
+              },
+              {
                 "code": "InputCampaign.InvalidRequest",
                 "location": "errorCode",
                 "source": "operation",
@@ -21676,6 +22421,18 @@
                 "location": "validationErrorItem",
                 "source": "operation",
                 "conditions": "The FE-01 request field violates its documented validation rule."
+              },
+              {
+                "code": "InputCampaign.RegistrationStartDate.OutOfRange",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "RegistrationStartDate is later than RegistrationDeadline."
+              },
+              {
+                "code": "InputCampaign.RegistrationStartDate.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "A new campaign omits RegistrationStartDate."
               },
               {
                 "code": "InputCampaign.SupplierArrangement.Required",
@@ -23634,7 +24391,7 @@
             }
           },
           "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `InputCampaign.Body.InvalidValue` (location: `validationErrorItem`): Request body is invalid. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputCampaign.Body.Required` (location: `validationErrorItem`): Request body is required. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputCampaign.CampaignId.Required` (location: `validationErrorItem`): The target identifier is required. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputCampaign.CampaignNotOpen` (location: `errorCode`): The input campaign is not open for registration. Conditions: The request violates the FE-01 operation contract.\n- `InputCampaign.InactiveReference` (location: `errorCode`): The referenced product, unit or orchard is inactive. Conditions: The request violates the FE-01 operation contract.\n- `InputCampaign.InvalidOfferedQuantity` (location: `errorCode`): Offered quantity must be positive for limited offer campaigns. Conditions: A limited campaign must have a positive offered quantity.\n- `InputCampaign.RegistrationDeadlineExpired` (location: `errorCode`): Registration deadline has expired. Conditions: The request violates the FE-01 operation contract.\n- `InputDemand.CampaignItemId.Required` (location: `validationErrorItem`): The target identifier is required. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputDemand.DemandAlreadySubmitted` (location: `errorCode`): A demand for this campaign item has already been submitted by the orchard. Conditions: The request violates the FE-01 operation contract.\n- `InputDemand.QuantityMustBePositive` (location: `errorCode`): Requested demand quantity must be greater than zero. Conditions: The request violates the FE-01 operation contract.\n- `InputDemand.RequestExceedsOfferedQuantity` (location: `errorCode`): Requested demand exceeds the offered quantity. Conditions: The request violates the FE-01 operation contract.\n- `InputDemand.RequestedQuantity.OutOfRange` (location: `validationErrorItem`): RequestedQuantity is outside its supported range or precision. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputDemand.RequestedQuantity.Required` (location: `validationErrorItem`): RequestedQuantity is required. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputDemand.TargetOrchardId.Required` (location: `validationErrorItem`): The target identifier is required. Conditions: The FE-01 request field violates its documented validation rule.",
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `InputCampaign.Body.InvalidValue` (location: `validationErrorItem`): Request body is invalid. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputCampaign.Body.Required` (location: `validationErrorItem`): Request body is required. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputCampaign.CampaignId.Required` (location: `validationErrorItem`): The target identifier is required. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputCampaign.CampaignNotOpen` (location: `errorCode`): The input campaign is not open for registration. Conditions: The request violates the FE-01 operation contract.\n- `InputCampaign.InactiveReference` (location: `errorCode`): The referenced product, unit or orchard is inactive. Conditions: The request violates the FE-01 operation contract.\n- `InputCampaign.InvalidOfferedQuantity` (location: `errorCode`): Offered quantity must be positive for limited offer campaigns. Conditions: A limited campaign must have a positive offered quantity.\n- `InputCampaign.RegistrationDeadlineExpired` (location: `errorCode`): Registration deadline has expired. Conditions: The request violates the FE-01 operation contract.\n- `InputCampaign.RegistrationNotStarted` (location: `errorCode`): Campaign registration has not started. Conditions: The campaign registration start date has not arrived.\n- `InputDemand.CampaignItemId.Required` (location: `validationErrorItem`): The target identifier is required. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputDemand.DemandAlreadySubmitted` (location: `errorCode`): A demand for this campaign item has already been submitted by the orchard. Conditions: The request violates the FE-01 operation contract.\n- `InputDemand.QuantityMustBePositive` (location: `errorCode`): Requested demand quantity must be greater than zero. Conditions: The request violates the FE-01 operation contract.\n- `InputDemand.RequestExceedsOfferedQuantity` (location: `errorCode`): Requested demand exceeds the offered quantity. Conditions: The request violates the FE-01 operation contract.\n- `InputDemand.RequestedQuantity.OutOfRange` (location: `validationErrorItem`): RequestedQuantity is outside its supported range or precision. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputDemand.RequestedQuantity.Required` (location: `validationErrorItem`): RequestedQuantity is required. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputDemand.TargetOrchardId.Required` (location: `validationErrorItem`): The target identifier is required. Conditions: The FE-01 request field violates its documented validation rule.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -23714,6 +24471,12 @@
                 "location": "errorCode",
                 "source": "operation",
                 "conditions": "The request violates the FE-01 operation contract."
+              },
+              {
+                "code": "InputCampaign.RegistrationNotStarted",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The campaign registration start date has not arrived."
               },
               {
                 "code": "InputDemand.CampaignItemId.Required",
@@ -24512,7 +25275,7 @@
             "description": "OK"
           },
           "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `InputCampaign.Body.InvalidValue` (location: `validationErrorItem`): Request body is invalid. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputCampaign.Body.Required` (location: `validationErrorItem`): Request body is required. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputCampaign.CampaignId.Required` (location: `validationErrorItem`): The target identifier is required. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputCampaign.CampaignNotOpen` (location: `errorCode`): The input campaign is not open for registration. Conditions: The request violates the FE-01 operation contract.\n- `InputCampaign.InactiveReference` (location: `errorCode`): The referenced product, unit or orchard is inactive. Conditions: The request violates the FE-01 operation contract.\n- `InputCampaign.InvalidOfferedQuantity` (location: `errorCode`): Offered quantity must be positive for limited offer campaigns. Conditions: A limited campaign must have a positive offered quantity.\n- `InputCampaign.RegistrationDeadlineExpired` (location: `errorCode`): Registration deadline has expired. Conditions: The request violates the FE-01 operation contract.\n- `InputDemand.ExpectedVersion.InvalidFormat` (location: `validationErrorItem`): Version must contain exactly eight bytes. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputDemand.ExpectedVersion.Required` (location: `validationErrorItem`): The original version is required. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputDemand.Id.Required` (location: `validationErrorItem`): The target identifier is required. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputDemand.QuantityMustBePositive` (location: `errorCode`): Requested demand quantity must be greater than zero. Conditions: The request violates the FE-01 operation contract.\n- `InputDemand.Reason.Required` (location: `validationErrorItem`): Reason is required. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputDemand.Reason.TooLong` (location: `validationErrorItem`): Reason must not exceed 500 characters. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputDemand.RequestExceedsOfferedQuantity` (location: `errorCode`): Requested demand exceeds the offered quantity. Conditions: The request violates the FE-01 operation contract.\n- `InputDemand.RequestedQuantity.OutOfRange` (location: `validationErrorItem`): RequestedQuantity is outside its supported range or precision. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputDemand.RequestedQuantity.Required` (location: `validationErrorItem`): RequestedQuantity is required. Conditions: The FE-01 request field violates its documented validation rule.",
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `InputCampaign.Body.InvalidValue` (location: `validationErrorItem`): Request body is invalid. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputCampaign.Body.Required` (location: `validationErrorItem`): Request body is required. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputCampaign.CampaignId.Required` (location: `validationErrorItem`): The target identifier is required. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputCampaign.CampaignNotOpen` (location: `errorCode`): The input campaign is not open for registration. Conditions: The request violates the FE-01 operation contract.\n- `InputCampaign.InactiveReference` (location: `errorCode`): The referenced product, unit or orchard is inactive. Conditions: The request violates the FE-01 operation contract.\n- `InputCampaign.InvalidOfferedQuantity` (location: `errorCode`): Offered quantity must be positive for limited offer campaigns. Conditions: A limited campaign must have a positive offered quantity.\n- `InputCampaign.RegistrationDeadlineExpired` (location: `errorCode`): Registration deadline has expired. Conditions: The request violates the FE-01 operation contract.\n- `InputCampaign.RegistrationNotStarted` (location: `errorCode`): Campaign registration has not started. Conditions: The campaign registration start date has not arrived.\n- `InputDemand.ExpectedVersion.InvalidFormat` (location: `validationErrorItem`): Version must contain exactly eight bytes. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputDemand.ExpectedVersion.Required` (location: `validationErrorItem`): The original version is required. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputDemand.Id.Required` (location: `validationErrorItem`): The target identifier is required. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputDemand.QuantityMustBePositive` (location: `errorCode`): Requested demand quantity must be greater than zero. Conditions: The request violates the FE-01 operation contract.\n- `InputDemand.Reason.Required` (location: `validationErrorItem`): Reason is required. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputDemand.Reason.TooLong` (location: `validationErrorItem`): Reason must not exceed 500 characters. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputDemand.RequestExceedsOfferedQuantity` (location: `errorCode`): Requested demand exceeds the offered quantity. Conditions: The request violates the FE-01 operation contract.\n- `InputDemand.RequestedQuantity.OutOfRange` (location: `validationErrorItem`): RequestedQuantity is outside its supported range or precision. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputDemand.RequestedQuantity.Required` (location: `validationErrorItem`): RequestedQuantity is required. Conditions: The FE-01 request field violates its documented validation rule.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -24592,6 +25355,12 @@
                 "location": "errorCode",
                 "source": "operation",
                 "conditions": "The request violates the FE-01 operation contract."
+              },
+              {
+                "code": "InputCampaign.RegistrationNotStarted",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The campaign registration start date has not arrived."
               },
               {
                 "code": "InputDemand.ExpectedVersion.InvalidFormat",
@@ -24818,7 +25587,7 @@
             "description": "OK"
           },
           "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `InputCampaign.Body.InvalidValue` (location: `validationErrorItem`): Request body is invalid. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputCampaign.Body.Required` (location: `validationErrorItem`): Request body is required. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputCampaign.CampaignId.Required` (location: `validationErrorItem`): The target identifier is required. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputCampaign.CampaignNotOpen` (location: `errorCode`): The input campaign is not open for registration. Conditions: The request violates the FE-01 operation contract.\n- `InputCampaign.RegistrationDeadlineExpired` (location: `errorCode`): Registration deadline has expired. Conditions: The request violates the FE-01 operation contract.\n- `InputDemand.ExpectedVersion.InvalidFormat` (location: `validationErrorItem`): Version must contain exactly eight bytes. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputDemand.ExpectedVersion.Required` (location: `validationErrorItem`): The original version is required. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputDemand.Id.Required` (location: `validationErrorItem`): The target identifier is required. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputDemand.Reason.Required` (location: `validationErrorItem`): Reason is required. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputDemand.Reason.TooLong` (location: `validationErrorItem`): Reason must not exceed 500 characters. Conditions: The FE-01 request field violates its documented validation rule.",
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `InputCampaign.Body.InvalidValue` (location: `validationErrorItem`): Request body is invalid. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputCampaign.Body.Required` (location: `validationErrorItem`): Request body is required. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputCampaign.CampaignId.Required` (location: `validationErrorItem`): The target identifier is required. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputCampaign.CampaignNotOpen` (location: `errorCode`): The input campaign is not open for registration. Conditions: The request violates the FE-01 operation contract.\n- `InputCampaign.RegistrationDeadlineExpired` (location: `errorCode`): Registration deadline has expired. Conditions: The request violates the FE-01 operation contract.\n- `InputCampaign.RegistrationNotStarted` (location: `errorCode`): Campaign registration has not started. Conditions: The campaign registration start date has not arrived.\n- `InputDemand.ExpectedVersion.InvalidFormat` (location: `validationErrorItem`): Version must contain exactly eight bytes. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputDemand.ExpectedVersion.Required` (location: `validationErrorItem`): The original version is required. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputDemand.Id.Required` (location: `validationErrorItem`): The target identifier is required. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputDemand.Reason.Required` (location: `validationErrorItem`): Reason is required. Conditions: The FE-01 request field violates its documented validation rule.\n- `InputDemand.Reason.TooLong` (location: `validationErrorItem`): Reason must not exceed 500 characters. Conditions: The FE-01 request field violates its documented validation rule.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -24886,6 +25655,12 @@
                 "location": "errorCode",
                 "source": "operation",
                 "conditions": "The request violates the FE-01 operation contract."
+              },
+              {
+                "code": "InputCampaign.RegistrationNotStarted",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The campaign registration start date has not arrived."
               },
               {
                 "code": "InputDemand.ExpectedVersion.InvalidFormat",
@@ -55420,7 +56195,10 @@
           "deliveryWindowNote",
           "notes",
           "version",
-          "serverBusinessDate"
+          "serverBusinessDate",
+          "campaignCode",
+          "registrationStartDate",
+          "expectedDeliveryDate"
         ],
         "type": "object",
         "properties": {
@@ -55465,6 +56243,23 @@
           },
           "serverBusinessDate": {
             "type": "string",
+            "format": "date"
+          },
+          "campaignCode": {
+            "type": "string"
+          },
+          "registrationStartDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "expectedDeliveryDate": {
+            "type": [
+              "null",
+              "string"
+            ],
             "format": "date"
           }
         }
@@ -55658,7 +56453,10 @@
           "storedStatus",
           "effectiveStatus",
           "registrationDeadline",
-          "version"
+          "version",
+          "campaignCode",
+          "registrationStartDate",
+          "expectedDeliveryDate"
         ],
         "type": "object",
         "properties": {
@@ -55685,6 +56483,23 @@
           "version": {
             "type": "string",
             "format": "byte"
+          },
+          "campaignCode": {
+            "type": "string"
+          },
+          "registrationStartDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "expectedDeliveryDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
           }
         }
       },
@@ -57405,6 +58220,40 @@
           }
         }
       },
+      "CoordinationDocumentDto": {
+        "required": [
+          "id",
+          "targetType",
+          "targetId",
+          "fileName",
+          "contentType",
+          "fileSize"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "targetType": {
+            "type": "string"
+          },
+          "targetId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "contentType": {
+            "type": "string"
+          },
+          "fileSize": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "CoordinationResourceDto": {
         "required": [
           "id"
@@ -57740,7 +58589,8 @@
           "mode",
           "supplierArrangement",
           "registrationDeadline",
-          "items"
+          "items",
+          "registrationStartDate"
         ],
         "type": "object",
         "properties": {
@@ -57786,6 +58636,20 @@
               "null",
               "string"
             ]
+          },
+          "registrationStartDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "expectedDeliveryDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
           }
         }
       },
@@ -63927,6 +64791,24 @@
           }
         }
       },
+      "PaginatedListOfCoordinationDocumentDto": {
+        "required": [
+          "items",
+          "metadata"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CoordinationDocumentDto"
+            }
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/PaginationMetadata"
+          }
+        }
+      },
       "PaginatedListOfCostSummaryRowDto": {
         "required": [
           "items",
@@ -69727,6 +70609,28 @@
           }
         }
       },
+      "UploadCoordinationDocumentRequest": {
+        "required": [
+          "fileName",
+          "content"
+        ],
+        "type": "object",
+        "properties": {
+          "fileName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "content": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "byte"
+          }
+        }
+      },
       "UserProfileDto": {
         "required": [
           "id",
@@ -70914,6 +71818,9 @@
       "name": "ContractDocumentUploads"
     },
     {
+      "name": "CoordinationDocuments"
+    },
+    {
       "name": "CropSeasonResults"
     },
     {
@@ -71471,6 +72378,33 @@
         "description": "The contract item was not found.",
         "conditions": "The specified contract item identifier does not exist.",
         "distinctions": "Distinct from output contract header errors."
+      },
+      "CoordinationDocument.NotFound": {
+        "code": "CoordinationDocument.NotFound",
+        "layer": "Domain",
+        "defaultHttpStatus": 404,
+        "defaultLocation": "errorCode",
+        "description": "The document or its target was not found.",
+        "conditions": "The target or document is missing or outside the caller's scope.",
+        "distinctions": "Missing and foreign resources have the same response."
+      },
+      "CoordinationDocument.InvalidFile": {
+        "code": "CoordinationDocument.InvalidFile",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "The document format is invalid.",
+        "conditions": "The extension and file signature do not match an allowed PDF, PNG or JPEG document.",
+        "distinctions": "File name and size validation use separate field codes."
+      },
+      "CoordinationDocument.StorageNotConfigured": {
+        "code": "CoordinationDocument.StorageNotConfigured",
+        "layer": "Domain",
+        "defaultHttpStatus": 500,
+        "defaultLocation": "errorCode",
+        "description": "Private document storage is not configured.",
+        "conditions": "The private document root is absent, relative or inside the application content root.",
+        "distinctions": "No public or implicit storage fallback is used."
       },
       "CropSeason.SeasonNameRequired": {
         "code": "CropSeason.SeasonNameRequired",
@@ -72497,6 +73431,24 @@
         "description": "The harvest record was not found.",
         "conditions": "The specified harvest record ID does not exist.",
         "distinctions": "Distinct from authorization errors."
+      },
+      "InputCampaign.RegistrationNotStarted": {
+        "code": "InputCampaign.RegistrationNotStarted",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Campaign registration has not started.",
+        "conditions": "Demand is created, restored, revised or withdrawn before RegistrationStartDate.",
+        "distinctions": "The campaign may be published while its registration window is still in the future."
+      },
+      "InputCampaign.InvalidRegistrationPeriod": {
+        "code": "InputCampaign.InvalidRegistrationPeriod",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "The registration period is invalid.",
+        "conditions": "RegistrationStartDate is after RegistrationDeadline.",
+        "distinctions": "Legacy campaigns with an unknown start date remain supported."
       },
       "InputCampaign.InvalidOfferedQuantity": {
         "code": "InputCampaign.InvalidOfferedQuantity",
@@ -76251,6 +77203,60 @@
         "conditions": "Query parameter pageSize is less than 1 or greater than 100.",
         "distinctions": "Applied to paginated query requests using strict 1..100 bounds."
       },
+      "CoordinationDocument.TargetType.Required": {
+        "code": "CoordinationDocument.TargetType.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "The document target type is required.",
+        "conditions": "The target type is empty or absent.",
+        "distinctions": "Unsupported non-empty types use InvalidValue."
+      },
+      "CoordinationDocument.TargetType.InvalidValue": {
+        "code": "CoordinationDocument.TargetType.InvalidValue",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "The coordination document field is invalid.",
+        "conditions": "The document request violates its field validation rule.",
+        "distinctions": "Ownership, file signature and storage checks are separate."
+      },
+      "CoordinationDocument.TargetId.Required": {
+        "code": "CoordinationDocument.TargetId.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "The coordination document field is invalid.",
+        "conditions": "The document request violates its field validation rule.",
+        "distinctions": "Ownership, file signature and storage checks are separate."
+      },
+      "CoordinationDocument.Id.Required": {
+        "code": "CoordinationDocument.Id.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "The coordination document field is invalid.",
+        "conditions": "The document request violates its field validation rule.",
+        "distinctions": "Ownership, file signature and storage checks are separate."
+      },
+      "CoordinationDocument.FileName.InvalidFormat": {
+        "code": "CoordinationDocument.FileName.InvalidFormat",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "The coordination document field is invalid.",
+        "conditions": "The document request violates its field validation rule.",
+        "distinctions": "Ownership, file signature and storage checks are separate."
+      },
+      "CoordinationDocument.Content.OutOfRange": {
+        "code": "CoordinationDocument.Content.OutOfRange",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "The coordination document field is invalid.",
+        "conditions": "The document request violates its field validation rule.",
+        "distinctions": "Ownership, file signature and storage checks are separate."
+      },
       "CropSeason.ZoneId.Required": {
         "code": "CropSeason.ZoneId.Required",
         "layer": "Application",
@@ -77123,6 +78129,24 @@
         "description": "Row version format is invalid.",
         "conditions": "Row version does not contain exactly eight bytes.",
         "distinctions": "Field-level validation error for malformed row version byte length in correct harvest record commands; differs from Common.ConcurrencyConflict."
+      },
+      "InputCampaign.RegistrationStartDate.Required": {
+        "code": "InputCampaign.RegistrationStartDate.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Registration start date is required.",
+        "conditions": "A new campaign omits RegistrationStartDate.",
+        "distinctions": "Legacy stored campaigns may have an unknown start date."
+      },
+      "InputCampaign.RegistrationStartDate.OutOfRange": {
+        "code": "InputCampaign.RegistrationStartDate.OutOfRange",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "Registration start date must not be after the deadline.",
+        "conditions": "RegistrationStartDate is later than RegistrationDeadline.",
+        "distinctions": "There is no invented constraint on expected delivery date."
       },
       "InputCampaign.InputProductId.Required": {
         "code": "InputCampaign.InputProductId.Required",

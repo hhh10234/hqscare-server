@@ -5,6 +5,7 @@ using HQSCare.Application.Features.InputCoordination.Queries.GetInputCampaigns;
 using HQSCare.Application.Features.InputCoordination.Queries.GetInputCampaign;
 using HQSCare.Application.Features.InputCoordination.Queries.GetCampaignItems;
 using HQSCare.Application.Features.InputCoordination.Queries.GetCampaignDemandSummary;
+using HQSCare.Application.Features.InputCoordination.Queries.ExportCampaignDemandSummary;
 using HQSCare.Application.Features.InputCoordination.Commands.CreateInputCampaign;
 using HQSCare.Application.Features.InputCoordination.Commands.PublishInputCampaign;
 using HQSCare.Application.Features.InputCoordination.Commands.ConfirmInputPurchase;
@@ -18,6 +19,23 @@ namespace HQSCare.Api.Controllers;
 [Route("api/input-campaigns")]
 public sealed class InputCampaignsController : ApiControllerBase
 {
+    [HttpGet("{campaignId:guid}/demand-summary/export", Name = "InputCampaigns_ExportDemandSummary")]
+    [Authorize(Roles = Roles.CooperativeRepresentative)]
+    [ProducesResponseType(typeof(byte[]), StatusCodes.Status200OK, "text/csv")]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> ExportDemandSummaryAsync([FromRoute] Guid campaignId, CancellationToken ct)
+    {
+        var result = await Sender.Send(new ExportCampaignDemandSummaryQuery(campaignId), ct);
+        if (result.IsFailure)
+        {
+            return HandleResult(result);
+        }
+        return File(result.Value.Content, result.Value.ContentType, result.Value.FileName);
+    }
+
     [HttpGet(Name = "InputCampaigns_GetPaged")]
     [ProducesResponseType(typeof(PaginatedList<CampaignSummaryDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]

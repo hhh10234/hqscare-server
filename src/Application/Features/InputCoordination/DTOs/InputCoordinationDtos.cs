@@ -4,10 +4,12 @@ namespace HQSCare.Application.Features.InputCoordination.DTOs;
 
 public sealed record CoordinationResourceDto(Guid Id);
 public sealed record CampaignSummaryDto(Guid Id, string CampaignName, InputCampaignMode Mode,
-    InputCampaignStatus StoredStatus, InputCampaignStatus EffectiveStatus, DateOnly RegistrationDeadline, byte[] Version);
+    InputCampaignStatus StoredStatus, InputCampaignStatus EffectiveStatus, DateOnly RegistrationDeadline, byte[] Version,
+    string CampaignCode, DateOnly? RegistrationStartDate, DateOnly? ExpectedDeliveryDate);
 public sealed record CampaignDetailDto(Guid Id, string CampaignName, InputCampaignMode Mode,
     InputCampaignStatus StoredStatus, InputCampaignStatus EffectiveStatus, DateOnly RegistrationDeadline,
-    string SupplierArrangement, string? DeliveryWindowNote, string? Notes, byte[] Version, DateOnly ServerBusinessDate);
+    string SupplierArrangement, string? DeliveryWindowNote, string? Notes, byte[] Version, DateOnly ServerBusinessDate,
+    string CampaignCode, DateOnly? RegistrationStartDate, DateOnly? ExpectedDeliveryDate);
 public sealed record CampaignItemDto(Guid Id, Guid InputProductId, string ProductName, Guid UnitId,
     string UnitCode, string UnitName, decimal EstimatedUnitPrice, decimal? OfferedQuantity,
     decimal? PurchasedQuantity, decimal? UnitPrice, string? SupplierReference, DateOnly? ExpectedDeliveryDate);

@@ -6,7 +6,8 @@ using MediatR;
 namespace HQSCare.Application.Common.Behaviours;
 
 internal sealed class InputCoordinationTransactionBehaviour<TRequest, TResponse>(
-    IInputCoordinationTransactionManager transactions, IResultFailureFactory<TResponse> failures)
+    IInputCoordinationTransactionManager transactions, IResultFailureFactory<TResponse> failures,
+    InputCoordinationOperationContext operation, ICampaignPublicationEmails emails)
     : IPipelineBehavior<TRequest, TResponse>
     where TRequest : notnull where TResponse : Result
 {
@@ -31,6 +32,15 @@ internal sealed class InputCoordinationTransactionBehaviour<TRequest, TResponse>
             return response;
         }
         var committed = await scope.CommitAsync(ct);
-        return committed.IsFailure ? failures.Create(committed.Error) : response;
+        if (committed.IsFailure)
+        {
+            return failures.Create(committed.Error);
+        }
+
+        if (operation.TakePublication() is { } publishedId)
+        {
+            emails.TryQueue(publishedId);
+        }
+        return response;
     }
 }

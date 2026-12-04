@@ -1,5 +1,6 @@
 using HQSCare.Application.Common.Interfaces;
 using HQSCare.Application.Common.Time;
+using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.InputCoordination.DTOs;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Entities;
@@ -49,7 +50,7 @@ internal sealed class InputCoordinationCommandService(
         }
 
         var created = InputCampaign.Create(body.CampaignName!, body.Mode, body.SupplierArrangement!, body.RegistrationDeadline!.Value,
-            body.DeliveryWindowNote, body.Notes);
+            body.DeliveryWindowNote, body.Notes, registrationStartDate: body.RegistrationStartDate, expectedDeliveryDate: body.ExpectedDeliveryDate);
         if (created.IsFailure)
         {
             return Result.Failure<CoordinationResourceDto>(created.Error);
@@ -83,7 +84,14 @@ internal sealed class InputCoordinationCommandService(
         }
 
         var result = campaign.Publish(clock.GetVietnamToday());
-        return result.IsFailure ? result : Changed(campaign);
+        if (result.IsFailure)
+        {
+            return result;
+        }
+
+        await repository.AddPublicationNotificationsAsync(campaign, clock.GetUtcNow(), ct);
+        operation.Published(campaign.Id);
+        return Changed(campaign);
     }
 
     public async Task<Result<CoordinationResourceDto>> RegisterDemandAsync(Guid campaignId, RegisterDemandInput body, CancellationToken ct)
@@ -299,6 +307,14 @@ internal sealed class InputCoordinationCommandService(
             return Result.Failure(InputCoordinationErrors.InvalidRequest);
         }
 
+        if (string.IsNullOrWhiteSpace(body.Reason) && changes.Keys.Any(id => demands[id].AllocatedQuantity.HasValue))
+        {
+            return Result.Failure(ValidationError.FromItems([
+                new ValidationErrorItem("reason", InputCoordinationValidationCodes.InputCampaignReasonRequired,
+                    "Reason is required when updating an existing allocation.")
+            ]));
+        }
+
         foreach (var item in campaign.CampaignItems)
         {
             var finalTotal = demands.Values.Where(x => x.CampaignItemId == item.Id).Sum(x => changes.GetValueOrDefault(x.Id, x.AllocatedQuantity ?? 0m));
@@ -490,7 +506,11 @@ internal sealed class InputCoordinationCommandService(
 
             var line = handover.InputHandoverLines.Single(x => x.Id == input.HandoverLineId);
             var source = campaign.CampaignItems.Single(x => x.Id == line.CampaignItemId);
-            if (stock.ItemType != InventoryItemType.ConsumableMaterial || stock.Status != InventoryItemStatus.Active || stock.StockUnitId != source.UnitId ||
+            var matchesPackage = source.Unit is not null &&
+                (string.Equals(stock.PurchasePackage, source.Unit.Code, StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(stock.PurchasePackage, source.Unit.Name, StringComparison.OrdinalIgnoreCase));
+            if (stock.ItemType != InventoryItemType.ConsumableMaterial || stock.Status != InventoryItemStatus.Active ||
+                (stock.StockUnitId != source.UnitId && !matchesPackage) ||
                 (stock.InputProductId.HasValue && stock.InputProductId != source.InputProductId))
             {
                 return Result.Failure(InputCoordinationErrors.IncompatibleInventoryItem);
@@ -508,7 +528,8 @@ internal sealed class InputCoordinationCommandService(
             var input = inputs[line.Id];
             var source = campaign.CampaignItems.Single(x => x.Id == line.CampaignItemId);
             var stock = items[input.InventoryItemId!.Value];
-            var received = stock.RecordCooperativeReceipt(line.ReceivedQuantity!.Value, source.UnitPrice!.Value, clock.GetUtcNow(), line.Id);
+            var received = stock.RecordCooperativeReceipt(line.ReceivedQuantity!.Value, source.UnitPrice!.Value, clock.GetUtcNow(), line.Id,
+                stock.StockUnitId == source.UnitId ? null : stock.ConversionFactor);
             if (received.IsFailure)
             {
                 return received;

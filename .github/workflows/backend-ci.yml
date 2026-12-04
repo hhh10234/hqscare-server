@@ -153,7 +153,7 @@ jobs:
               '4. **Application Unit Tests:** Kiểm thử đơn vị Application (`tests/HQSCare.Application.UnitTests`).',
               '5. **Architecture Tests:** Kiểm thử ranh giới kiến trúc Clean Architecture NetArchTest (`tests/HQSCare.ArchitectureTests`).',
               '6. **API Integration Tests:** Kiểm thử tích hợp API và Persistence kết nối SQL Server 2025 và Redis 7 ephemeral containers với TLS certificate pinning (`Encrypt=Strict`, `ServerCertificate=/tmp/mssql-cert/mssql.cer`).',
-              '7. **Drop Profile Offline Verification:** Biên dịch `HQSCare.sln` với `NameKeyReleaseProfile=Drop` (`OpenApiGenerateDocuments=false`, `ArtifactsPath=/tmp/hqscare-drop-ci`) và chạy toàn bộ 5 suite offline (`Domain.UnitTests`, `Application.UnitTests`, `Infrastructure.UnitTests`, `DecoderWorker.UnitTests`, `ArchitectureTests`).'
+              '7. **Drop Profile Offline Verification:** Biên dịch `HQSCare.sln` với `NameKeyReleaseProfile=Drop` (`OpenApiGenerateDocuments=false`, `ArtifactsPath=${{ github.workspace }}/.artifacts/drop-ci`) và chạy toàn bộ 5 suite offline (`Domain.UnitTests`, `Application.UnitTests`, `Infrastructure.UnitTests`, `DecoderWorker.UnitTests`, `ArchitectureTests`).'
             )
             Set-Content -Path $planPath -Value ($planLines -join "`n") -Encoding utf8
           }
@@ -210,42 +210,42 @@ jobs:
         id: build-drop-solution
         shell: pwsh
         run: |
-          & ./.claude/tools/run-evidence.ps1 -WorkingDirectory . -LogPath .sdd/evidence/2026-10-29-backend-github-actions-ci/08-ci-drop-build.txt -FilePath dotnet -CommandArgs @('build', 'HQSCare.sln', '-c', 'Release', '-p:TreatWarningsAsErrors=true', '-p:NameKeyReleaseProfile=Drop', '-p:OpenApiGenerateDocuments=false', '-p:ArtifactsPath=/tmp/hqscare-drop-ci')
+          & ./.claude/tools/run-evidence.ps1 -WorkingDirectory . -LogPath .sdd/evidence/2026-10-29-backend-github-actions-ci/08-ci-drop-build.txt -FilePath dotnet -CommandArgs @('build', 'HQSCare.sln', '-c', 'Release', '-p:TreatWarningsAsErrors=true', '-p:NameKeyReleaseProfile=Drop', '-p:OpenApiGenerateDocuments=false', '-p:ArtifactsPath=${{ github.workspace }}/.artifacts/drop-ci')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Run Drop Domain Unit Tests
         id: run-drop-domain-tests
         shell: pwsh
         run: |
-          & ./.claude/tools/run-evidence.ps1 -WorkingDirectory . -LogPath .sdd/evidence/2026-10-29-backend-github-actions-ci/09-ci-drop-domain-tests.txt -FilePath dotnet -CommandArgs @('test', 'tests/HQSCare.Domain.UnitTests', '-c', 'Release', '--no-build', '--no-restore', '-p:NameKeyReleaseProfile=Drop', '-p:OpenApiGenerateDocuments=false', '-p:ArtifactsPath=/tmp/hqscare-drop-ci', '--results-directory', './TestResults/drop', '--logger', 'trx;LogFileName=drop-domain-unit-tests.trx')
+          & ./.claude/tools/run-evidence.ps1 -WorkingDirectory . -LogPath .sdd/evidence/2026-10-29-backend-github-actions-ci/09-ci-drop-domain-tests.txt -FilePath dotnet -CommandArgs @('test', 'tests/HQSCare.Domain.UnitTests', '-c', 'Release', '--no-build', '--no-restore', '-p:NameKeyReleaseProfile=Drop', '-p:OpenApiGenerateDocuments=false', '-p:ArtifactsPath=${{ github.workspace }}/.artifacts/drop-ci', '--results-directory', './TestResults/drop', '--logger', 'trx;LogFileName=drop-domain-unit-tests.trx')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Run Drop Application Unit Tests
         id: run-drop-application-tests
         shell: pwsh
         run: |
-          & ./.claude/tools/run-evidence.ps1 -WorkingDirectory . -LogPath .sdd/evidence/2026-10-29-backend-github-actions-ci/10-ci-drop-application-tests.txt -FilePath dotnet -CommandArgs @('test', 'tests/HQSCare.Application.UnitTests', '-c', 'Release', '--no-build', '--no-restore', '-p:NameKeyReleaseProfile=Drop', '-p:OpenApiGenerateDocuments=false', '-p:ArtifactsPath=/tmp/hqscare-drop-ci', '--results-directory', './TestResults/drop', '--logger', 'trx;LogFileName=drop-application-unit-tests.trx')
+          & ./.claude/tools/run-evidence.ps1 -WorkingDirectory . -LogPath .sdd/evidence/2026-10-29-backend-github-actions-ci/10-ci-drop-application-tests.txt -FilePath dotnet -CommandArgs @('test', 'tests/HQSCare.Application.UnitTests', '-c', 'Release', '--no-build', '--no-restore', '-p:NameKeyReleaseProfile=Drop', '-p:OpenApiGenerateDocuments=false', '-p:ArtifactsPath=${{ github.workspace }}/.artifacts/drop-ci', '--results-directory', './TestResults/drop', '--logger', 'trx;LogFileName=drop-application-unit-tests.trx')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Run Drop Infrastructure Unit Tests
         id: run-drop-infrastructure-tests
         shell: pwsh
         run: |
-          & ./.claude/tools/run-evidence.ps1 -WorkingDirectory . -LogPath .sdd/evidence/2026-10-29-backend-github-actions-ci/11-ci-drop-infrastructure-tests.txt -FilePath dotnet -CommandArgs @('test', 'tests/HQSCare.Infrastructure.UnitTests', '-c', 'Release', '--no-build', '--no-restore', '-p:NameKeyReleaseProfile=Drop', '-p:OpenApiGenerateDocuments=false', '-p:ArtifactsPath=/tmp/hqscare-drop-ci', '--results-directory', './TestResults/drop', '--logger', 'trx;LogFileName=drop-infrastructure-unit-tests.trx')
+          & ./.claude/tools/run-evidence.ps1 -WorkingDirectory . -LogPath .sdd/evidence/2026-10-29-backend-github-actions-ci/11-ci-drop-infrastructure-tests.txt -FilePath dotnet -CommandArgs @('test', 'tests/HQSCare.Infrastructure.UnitTests', '-c', 'Release', '--no-build', '--no-restore', '-p:NameKeyReleaseProfile=Drop', '-p:OpenApiGenerateDocuments=false', '-p:ArtifactsPath=${{ github.workspace }}/.artifacts/drop-ci', '--results-directory', './TestResults/drop', '--logger', 'trx;LogFileName=drop-infrastructure-unit-tests.trx')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Run Drop DecoderWorker Unit Tests
         id: run-drop-decoder-worker-tests
         shell: pwsh
         run: |
-          & ./.claude/tools/run-evidence.ps1 -WorkingDirectory . -LogPath .sdd/evidence/2026-10-29-backend-github-actions-ci/12-ci-drop-decoder-worker-tests.txt -FilePath dotnet -CommandArgs @('test', 'tests/HQSCare.DecoderWorker.UnitTests', '-c', 'Release', '--no-build', '--no-restore', '-p:NameKeyReleaseProfile=Drop', '-p:OpenApiGenerateDocuments=false', '-p:ArtifactsPath=/tmp/hqscare-drop-ci', '--results-directory', './TestResults/drop', '--logger', 'trx;LogFileName=drop-decoder-worker-unit-tests.trx')
+          & ./.claude/tools/run-evidence.ps1 -WorkingDirectory . -LogPath .sdd/evidence/2026-10-29-backend-github-actions-ci/12-ci-drop-decoder-worker-tests.txt -FilePath dotnet -CommandArgs @('test', 'tests/HQSCare.DecoderWorker.UnitTests', '-c', 'Release', '--no-build', '--no-restore', '-p:NameKeyReleaseProfile=Drop', '-p:OpenApiGenerateDocuments=false', '-p:ArtifactsPath=${{ github.workspace }}/.artifacts/drop-ci', '--results-directory', './TestResults/drop', '--logger', 'trx;LogFileName=drop-decoder-worker-unit-tests.trx')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Run Drop Architecture Tests
         id: run-drop-architecture-tests
         shell: pwsh
         run: |
-          & ./.claude/tools/run-evidence.ps1 -WorkingDirectory . -LogPath .sdd/evidence/2026-10-29-backend-github-actions-ci/13-ci-drop-architecture-tests.txt -FilePath dotnet -CommandArgs @('test', 'tests/HQSCare.ArchitectureTests', '-c', 'Release', '--no-build', '--no-restore', '-p:NameKeyReleaseProfile=Drop', '-p:OpenApiGenerateDocuments=false', '-p:ArtifactsPath=/tmp/hqscare-drop-ci', '--results-directory', './TestResults/drop', '--logger', 'trx;LogFileName=drop-architecture-tests.trx')
+          & ./.claude/tools/run-evidence.ps1 -WorkingDirectory . -LogPath .sdd/evidence/2026-10-29-backend-github-actions-ci/13-ci-drop-architecture-tests.txt -FilePath dotnet -CommandArgs @('test', 'tests/HQSCare.ArchitectureTests', '-c', 'Release', '--no-build', '--no-restore', '-p:NameKeyReleaseProfile=Drop', '-p:OpenApiGenerateDocuments=false', '-p:ArtifactsPath=${{ github.workspace }}/.artifacts/drop-ci', '--results-directory', './TestResults/drop', '--logger', 'trx;LogFileName=drop-architecture-tests.trx')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Publish Test Summary
@@ -380,4 +380,4 @@ jobs:
         run: |
           docker stop test-mssql test-redis 2>/dev/null || true
           docker rm test-mssql test-redis 2>/dev/null || true
-          rm -rf /tmp/mssql-cert /tmp/hqscare-drop-ci 2>/dev/null || true
+          rm -rf /tmp/mssql-cert "${{ github.workspace }}/.artifacts/drop-ci" 2>/dev/null || true

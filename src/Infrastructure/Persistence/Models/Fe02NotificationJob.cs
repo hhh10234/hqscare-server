@@ -1,6 +1,6 @@
 namespace HQSCare.Infrastructure.Persistence.Models;
 
-internal enum Fe02NotificationEventKind { SupplyRequestPublished, DeliveryRecorded }
+internal enum Fe02NotificationEventKind { SupplyRequestPublished, DeliveryRecorded, OutputContractEnded }
 internal enum Fe02NotificationJobStatus { Pending, Processing, Completed }
 
 internal sealed class Fe02NotificationJob

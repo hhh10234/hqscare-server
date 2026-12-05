@@ -25,7 +25,7 @@ internal sealed class StagedContractUploads(ApplicationDbContext db, IContractFi
         {
             var contract = await db.OutputContracts.AsNoTracking().SingleOrDefaultAsync(c => c.Id == input.TargetContractId, ct);
             if (contract is null) { return Result.Failure<StagedContractUploadReceipt>(AttachmentErrors.UploadNotFound); }
-            if (contract.Status != OutputContractStatus.Open) { return Result.Failure<StagedContractUploadReceipt>(OutputContractErrors.ContractAlreadyCompleted); }
+            if (contract.Status != OutputContractStatus.Open) { return Result.Failure<StagedContractUploadReceipt>(OutputContract.NotOpenError(contract.Status)); }
         }
         var validation = await ContractFileContentValidator.ValidateAsync(input.Content, input.OriginalFileName, input.ContentType, ct);
         if (!validation.IsValid)

@@ -12,7 +12,7 @@ internal sealed class Fe02NotificationJobConfiguration : IEntityTypeConfiguratio
         builder.ToTable("Fe02NotificationJobs", table =>
         {
             table.HasCheckConstraint("CK_Fe02NotificationJobs_Status", "[Status] IN ('Pending','Processing','Completed')");
-            table.HasCheckConstraint("CK_Fe02NotificationJobs_EventKind", "[EventKind] IN ('SupplyRequestPublished','DeliveryRecorded')");
+            table.HasCheckConstraint("CK_Fe02NotificationJobs_EventKind", "[EventKind] IN ('SupplyRequestPublished','DeliveryRecorded','OutputContractEnded')");
             table.HasCheckConstraint("CK_Fe02NotificationJobs_LeaseGeneration", "[LeaseGeneration] >= 0");
             table.HasCheckConstraint("CK_Fe02NotificationJobs_Lease", "([Status] = 'Processing' AND [LeaseOwner] IS NOT NULL AND [LeaseExpiresAt] IS NOT NULL AND [LeaseGeneration] > 0) OR ([Status] <> 'Processing' AND [LeaseOwner] IS NULL AND [LeaseExpiresAt] IS NULL)");
         });

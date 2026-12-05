@@ -35,6 +35,8 @@ internal sealed class SupplementaryRequestConfiguration : IEntityTypeConfigurati
             .HasMaxLength(500)
             .IsRequired();
 
+        builder.Property(x => x.ClosedAt);
+
         builder.Property(x => x.Notes)
             .HasMaxLength(500);
 

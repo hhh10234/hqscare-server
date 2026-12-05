@@ -59,9 +59,13 @@ internal sealed class Fe02NotificationDispatcher(ApplicationDbContext db, TimePr
         var eligibleOwners = job.EventKind == Fe02NotificationEventKind.SupplyRequestPublished
             ? await db.MemberOrchards.AsNoTracking().Where(o => o.OwnerId != null && ids.Contains(o.OwnerId.Value) && o.Status == OrchardStatus.Active)
                 .Select(o => o.OwnerId!.Value).Distinct().ToListAsync(ct) : [];
-        var eligible = activeUsers.Where(u => job.EventKind == Fe02NotificationEventKind.SupplyRequestPublished
-                ? u.Role == "OrchardOwner" && eligibleOwners.Contains(u.Id) : u.Role == "CooperativeRepresentative")
-            .Select(u => u.Id).ToHashSet();
+        var eligible = activeUsers.Where(u => job.EventKind switch
+            {
+                Fe02NotificationEventKind.SupplyRequestPublished => u.Role == "OrchardOwner" && eligibleOwners.Contains(u.Id),
+                // Recipients were snapshotted from the owners involved in the contract; only their role is re-checked.
+                Fe02NotificationEventKind.OutputContractEnded => u.Role == "OrchardOwner",
+                _ => u.Role == "CooperativeRepresentative"
+            }).Select(u => u.Id).ToHashSet();
         var delivered = 0;
         foreach (var recipient in recipients)
         {
@@ -71,10 +75,16 @@ internal sealed class Fe02NotificationDispatcher(ApplicationDbContext db, TimePr
                 recipient.Status = Fe02NotificationRecipientStatus.Skipped;
                 continue;
             }
-            var supply = job.EventKind == Fe02NotificationEventKind.SupplyRequestPublished;
-            var notification = Notification.Create(recipient.RecipientId, supply ? "SupplyRequestPublished" : "DeliveryRecorded",
-                supply ? "A supply request has been published." : "A delivery lot has been recorded.", now,
-                supply ? "OrchardSupplyRequest" : "DeliveryLot", job.TargetId);
+            var (eventType, message, entityType) = job.EventKind switch
+            {
+                Fe02NotificationEventKind.SupplyRequestPublished =>
+                    ("SupplyRequestPublished", "A supply request has been published.", "OrchardSupplyRequest"),
+                Fe02NotificationEventKind.OutputContractEnded =>
+                    ("OutputContractEnded", "The output contract of this supply request has ended; no further commitments or lots are accepted.",
+                        "OrchardSupplyRequest"),
+                _ => ("DeliveryRecorded", "A delivery lot has been recorded.", "DeliveryLot")
+            };
+            var notification = Notification.Create(recipient.RecipientId, eventType, message, now, entityType, job.TargetId);
             db.Notifications.Add(notification);
             recipient.NotificationId = notification.Id;
             recipient.Status = Fe02NotificationRecipientStatus.Delivered;

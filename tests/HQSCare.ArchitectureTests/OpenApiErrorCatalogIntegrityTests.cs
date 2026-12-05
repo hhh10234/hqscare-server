@@ -40,11 +40,12 @@ public class OpenApiErrorCatalogIntegrityTests
             // and Issue #72 FE-02 closure (+7 codes: 5 Domain + 2 Application),
             // and FE-02 supply request changes (+10 codes: 8 Domain + 2 Application),
             // and FE-02 delivery lot changes (+6 codes: 4 Domain + 2 Application),
-            // and FE-02 inspection correction (+1 Domain: DeliveryLot.NotInspected).
+            // and FE-02 inspection correction (+1 Domain: DeliveryLot.NotInspected),
+            // and FE-02 allocation floor (+1 Domain: ContractAllocation.BelowDeliveredQuantity).
             // Only the 4 reviewed G6 codes and 7 reviewed FE-02 staging codes are excluded from historical catalog counts.
-            Assert.That(fullCatalog, Has.Count.EqualTo(1123 + 9 + 4 + 9 + 2 + 10 + 7 + 10 + 6 + 1), "Merged error catalog must contain 1181 unique codes.");
-            Assert.That(catalog, Has.Count.EqualTo(1112 + 9 + 4 + 9 + 2 + 10 + 7 + 10 + 6 + 1), "Non-G6, non-staging error catalog must contain 1170 unique codes.");
-            Assert.That(domainCount, Is.EqualTo(452 + 3 + 2 + 3 + 4 + 5 + 8 + 4 + 1), "Non-G6, non-staging Domain layer must declare 482 error codes.");
+            Assert.That(fullCatalog, Has.Count.EqualTo(1123 + 9 + 4 + 9 + 2 + 10 + 7 + 10 + 6 + 1 + 1), "Merged error catalog must contain 1182 unique codes.");
+            Assert.That(catalog, Has.Count.EqualTo(1112 + 9 + 4 + 9 + 2 + 10 + 7 + 10 + 6 + 1 + 1), "Non-G6, non-staging error catalog must contain 1171 unique codes.");
+            Assert.That(domainCount, Is.EqualTo(452 + 3 + 2 + 3 + 4 + 5 + 8 + 4 + 1 + 1), "Non-G6, non-staging Domain layer must declare 483 error codes.");
             Assert.That(appCount, Is.EqualTo(648 + 6 + 2 + 6 + 2 + 6 + 2 + 2 + 2), "Application layer must declare 676 validation codes.");
             Assert.That(catalog.Single(c => c.Code == "Common.FruitType.Unsupported").Layer, Is.EqualTo("Application"));
             Assert.That(apiCount, Is.EqualTo(12), "Non-staging Api layer must declare 12 error codes.");
@@ -210,7 +211,8 @@ public class OpenApiErrorCatalogIntegrityTests
             (DeliveryLotErrors.NoChanges, ErrorType.Validation, 400),
             (DeliveryLotErrors.DeliveryTripReferenceTooLong, ErrorType.Validation, 400),
             (DeliveryLotErrors.AllocationExceededConfirmationRequired, ErrorType.Validation, 400),
-            (DeliveryLotErrors.NotInspected, ErrorType.Conflict, 409)
+            (DeliveryLotErrors.NotInspected, ErrorType.Conflict, 409),
+            (ContractAllocationErrors.BelowDeliveredQuantity(Guid.Empty, Guid.Empty, 0m), ErrorType.Validation, 400)
         ];
         foreach (var item in expected)
         {

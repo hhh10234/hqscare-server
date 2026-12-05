@@ -29,6 +29,14 @@ public class CommitmentHandlerTests
         public Task<OutputContract?> GetByIdAsync(Guid id, CancellationToken ct = default) => Task.FromResult<OutputContract?>(Contract);
         public Task<OutputContract?> GetWithDetailsByIdAsync(Guid id, CancellationToken ct = default) => Task.FromResult<OutputContract?>(Contract);
         public Task AddAsync(OutputContract contract, CancellationToken ct = default) => Task.CompletedTask;
+        public CommitmentAllocationInfo? Allocation { get; set; }
+        public List<string> Staged { get; } = [];
+        public Task<CommitmentAllocationInfo?> GetAllocationAsync(Guid orchardId, Guid supplyRequestItemId, CancellationToken ct) => Task.FromResult(Allocation);
+        public Task StageCommitmentChangedAsync(Guid commitmentId, Guid actorId, DateTimeOffset occurredAt, string message, CancellationToken ct)
+        {
+            Staged.Add(message);
+            return Task.CompletedTask;
+        }
     }
 
     private sealed class FixedClock : TimeProvider
@@ -178,5 +186,38 @@ public class CommitmentHandlerTests
             Assert.That(store.Commitment.DeletedAt, Is.Null);
             Assert.That(history.Histories, Is.Empty);
         });
+    }
+
+    // FE-02 AMENDMENT-v0.5 §5 (MSG-84): only an orchard that already holds an allocation triggers the cooperative notice.
+    [TestCase(false, 0, false)]
+    [TestCase(false, 25, true)]
+    [TestCase(true, 0, false)]
+    [TestCase(true, 25, true)]
+    public async Task ReviseOrWithdraw_WithAllocation_StagesCommitmentChanged(bool withdraw, decimal allocated, bool expected)
+    {
+        var store = new Store();
+        store.PinLockedContract(store.Contract.Id);
+        var day = new DateOnly(2026, 11, 17);
+        var request = OrchardSupplyRequest.Create(store.Contract.Id, "PUBLISHED").Value;
+        var item = request.AddItem(Guid.NewGuid(), 100m, "Grade A", day, day.AddDays(1)).Value;
+        store.Commitment = OutputCommitment.Create(Guid.NewGuid(), item.Id, 10m, day, new FixedClock().GetUtcNow(), day).Value;
+        typeof(OutputCommitment).GetProperty(nameof(OutputCommitment.SupplyRequestItem))!.SetValue(store.Commitment, item);
+        store.Allocation = new CommitmentAllocationInfo("Orchard A", allocated);
+        var actor = new FakeCurrentUser(Guid.NewGuid());
+        var ip = new FakeClientIpProvider("198.51.100.42");
+        var guard = new CommitmentMutationGuard(store, store, store, actor);
+        var result = withdraw
+            ? await new WithdrawCommitmentCommandHandler(guard, new FakeChangeHistoryRepository(), actor, ip, new FixedClock()).Handle(
+                new WithdrawCommitmentCommand(store.Commitment.MemberOrchardId, store.Commitment.Id, "Crop loss", store.Commitment.RowVersion), CancellationToken.None)
+            : await new ReviseCommitmentCommandHandler(guard, new FakeChangeHistoryRepository(), actor, ip, new FixedClock()).Handle(
+                new ReviseCommitmentCommand(store.Commitment.MemberOrchardId, store.Commitment.Id, 4m, null, "Crop loss", store.Commitment.RowVersion), CancellationToken.None);
+        Assert.That(result.IsSuccess, Is.True);
+        Assert.That(store.Staged, Has.Count.EqualTo(expected ? 1 : 0));
+        if (expected)
+        {
+            Assert.That(store.Staged[0], Is.EqualTo(withdraw
+                ? "Orchard Orchard A has withdrawn its commitment of 10 while holding an allocation of 25. Reason: Crop loss"
+                : "Orchard Orchard A has revised its commitment from 10 to 4 while holding an allocation of 25. Reason: Crop loss"));
+        }
     }
 }

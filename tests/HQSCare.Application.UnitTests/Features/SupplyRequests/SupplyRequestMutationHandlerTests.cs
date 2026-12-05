@@ -41,6 +41,10 @@ public class SupplyRequestMutationHandlerTests
             Snapshots++;
             return Task.CompletedTask;
         }
+        public Task<IReadOnlySet<Guid>> GetItemIdsWithActiveCommitmentsAsync(Guid requestId, CancellationToken ct) =>
+            Task.FromResult<IReadOnlySet<Guid>>(new HashSet<Guid>());
+        public Task StageChangedRecipientsAsync(Guid requestId, Guid actorId, DateTimeOffset occurredAt, string message, CancellationToken ct) =>
+            Task.CompletedTask;
     }
     private sealed class Catalog : ISupplyRequestItemCatalog
     {
@@ -206,7 +210,7 @@ public class SupplyRequestMutationHandlerTests
     public async Task Publish_ValidToday_StagesSnapshotAndStatusChangeHistory()
     {
         var request = OrchardSupplyRequest.Create(_contracts.Contract!.Id, "DRAFT").Value;
-        request.AddItem(_itemId, 10m, "Grade A", _day, _day.AddDays(1));
+        request.AddItem(_itemId, 10m, "Grade A", _day, _day.AddDays(1), 9_000m);
         _requests.Request = request;
         var result = await new PublishSupplyRequestCommandHandler(_requests, _contracts, _store, _histories, _actor,
             new FakeClientIpProvider("198.51.100.42"), new Clock(), _catalog).Handle(new PublishSupplyRequestCommand(request.Id, request.RowVersion), CancellationToken.None);

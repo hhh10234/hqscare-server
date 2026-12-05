@@ -137,4 +137,46 @@ public class CommitmentHandlerTests
         Assert.That(store.Commitment.DeletedAt, Is.Null);
         Assert.That(history.Histories, Is.Empty);
     }
+
+    // MSG-82: a closed request keeps its commitments but accepts no new, revised or withdrawn ones.
+    [TestCase("submit")]
+    [TestCase("revise")]
+    [TestCase("withdraw")]
+    public async Task Commitment_ClosedSupplyRequest_RejectedWithoutStaging(string action)
+    {
+        var store = new Store();
+        store.PinLockedContract(store.Contract.Id);
+        var day = new DateOnly(2026, 11, 17);
+        var request = OrchardSupplyRequest.Create(store.Contract.Id, "CLOSED").Value;
+        var item = request.AddItem(Guid.NewGuid(), 100m, "Grade A", day, day.AddDays(1), 1m).Value;
+        request.Publish(day);
+        typeof(SupplyRequestItem).GetProperty(nameof(SupplyRequestItem.OrchardSupplyRequest))!.SetValue(item, request);
+        store.Items = [item];
+        store.Commitment = OutputCommitment.Create(Guid.NewGuid(), item.Id, 10m, day, new FixedClock().GetUtcNow(), day).Value;
+        typeof(OutputCommitment).GetProperty(nameof(OutputCommitment.SupplyRequestItem))!.SetValue(store.Commitment, item);
+        request.ClosePublished("Enough supply", new FixedClock().GetUtcNow());
+        var history = new FakeChangeHistoryRepository();
+        var actor = new FakeCurrentUser(Guid.NewGuid());
+        var ip = new FakeClientIpProvider("198.51.100.42");
+        var guard = new CommitmentMutationGuard(store, store, store, actor);
+        var error = action switch
+        {
+            "submit" => (await new SubmitCommitmentsCommandHandler(store, store, store, history, actor, ip, new FixedClock()).Handle(
+                new SubmitCommitmentsCommand(Guid.NewGuid(), [new SubmitCommitmentItem(item.Id, 10m, null)]), CancellationToken.None)).Error,
+            "revise" => (await new ReviseCommitmentCommandHandler(guard, history, actor, ip, new FixedClock()).Handle(
+                new ReviseCommitmentCommand(store.Commitment.MemberOrchardId, store.Commitment.Id, 30m, null, null, store.Commitment.RowVersion),
+                CancellationToken.None)).Error,
+            _ => (await new WithdrawCommitmentCommandHandler(guard, history, actor, ip, new FixedClock()).Handle(
+                new WithdrawCommitmentCommand(store.Commitment.MemberOrchardId, store.Commitment.Id, null, store.Commitment.RowVersion),
+                CancellationToken.None)).Error
+        };
+        Assert.Multiple(() =>
+        {
+            Assert.That(error.Code, Is.EqualTo("OutputCommitment.SupplyRequestClosed"));
+            Assert.That(store.Added, Is.Empty);
+            Assert.That(store.Commitment.CommittedQuantity, Is.EqualTo(10m));
+            Assert.That(store.Commitment.DeletedAt, Is.Null);
+            Assert.That(history.Histories, Is.Empty);
+        });
+    }
 }

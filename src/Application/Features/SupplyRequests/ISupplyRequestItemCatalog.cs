@@ -20,7 +20,7 @@ public static class SupplyRequestItemMapping
         return request.SupplyRequestItems.Select(i =>
         {
             var c = entries[i.ContractItemId];
-            return new SupplyRequestItemDto(i.Id, i.ContractItemId, i.QuantityNeeded, i.QualityCriteria, i.ResponseDeadline, i.DeliveryDeadline,
+            return new SupplyRequestItemDto(i.Id, i.ContractItemId, i.QuantityNeeded, i.QualityCriteria, i.ResponseDeadline, i.DeliveryDeadline, i.MemberPurchasePrice,
                 c.FruitTypeId, c.FruitTypeName, c.VarietyId, c.VarietyName, c.UnitId, c.UnitName, c.UnitCode, c.Grade);
         }).ToArray();
     }

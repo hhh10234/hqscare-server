@@ -21,6 +21,8 @@ public class OpenApiContractIntegrationTests
         ["post /api/output-contracts/{id}/supply-requests"] = "SupplyRequests_Create",
         ["put /api/supply-requests/{id}"] = "SupplyRequests_Update",
         ["post /api/supply-requests/{id}/publish"] = "SupplyRequests_Publish",
+        ["post /api/supply-requests/{id}/changes"] = "SupplyRequests_Change",
+        ["post /api/supply-requests/{id}/close"] = "SupplyRequests_Close",
         ["post /api/output-contracts/{id}/items/{itemId}/supplementary-requests"] = "SupplementaryRequests_Create",
         ["get /api/supplementary-requests"] = "SupplementaryRequests_GetPaged",
         ["get /api/supplementary-requests/{id}"] = "SupplementaryRequests_GetById",

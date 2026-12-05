@@ -6,8 +6,9 @@ public sealed record SupplyRequestDetailDto(Guid Id, Guid OutputContractId, stri
     SupplyRequestStatus Status, DateOnly? PublishedDate, string? Notes, byte[] RowVersion,
     IReadOnlyList<SupplyRequestItemDto> Items);
 
-// Catalog fields name what the owner commits to (current catalog names, AMENDMENT-v0.4 §1); commercial terms stay out (A40).
+// Catalog fields name what the owner commits to (current catalog names, AMENDMENT-v0.4 §1); the buyer price stays out (A40);
+// MemberPurchasePrice is what the cooperative pays its members (GBR-124) and is shown to owners too.
 public sealed record SupplyRequestItemDto(Guid Id, Guid ContractItemId, decimal QuantityNeeded,
-    string QualityCriteria, DateOnly ResponseDeadline, DateOnly DeliveryDeadline,
+    string QualityCriteria, DateOnly ResponseDeadline, DateOnly DeliveryDeadline, decimal? MemberPurchasePrice,
     Guid FruitTypeId, string FruitTypeName, Guid? VarietyId, string? VarietyName,
     Guid UnitId, string UnitName, string UnitCode, string? Grade);

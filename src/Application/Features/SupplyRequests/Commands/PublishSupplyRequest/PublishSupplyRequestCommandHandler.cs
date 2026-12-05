@@ -45,6 +45,10 @@ internal sealed class PublishSupplyRequestCommandHandler(IOrchardSupplyRequestRe
         {
             return Result.Failure<SupplyRequestMutationDto>(OrchardSupplyRequestErrors.ResponseDeadlineExpired);
         }
+        if (request.SupplyRequestItems.Any(i => i.MemberPurchasePrice is null))
+        {
+            return Result.Failure<SupplyRequestMutationDto>(SupplyRequestItemErrors.MemberPurchasePriceRequired);
+        }
         var result = request.Publish(today);
         if (result.IsFailure)
         {

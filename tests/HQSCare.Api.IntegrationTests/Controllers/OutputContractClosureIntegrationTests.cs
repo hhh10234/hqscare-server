@@ -201,7 +201,7 @@ public sealed class OutputContractClosureIntegrationTests
         using var supply = await _client.PostAsJsonAsync($"/api/output-contracts/{seed.ContractId}/supply-requests", new
         {
             requestCode = "LATE-" + Guid.NewGuid().ToString("N")[..8], notes = (string?)null,
-            items = new[] { new { contractItemId = seed.FirstItemId, quantityNeeded = 1m, qualityCriteria = "A", responseDeadline = today, deliveryDeadline = today } }
+            items = new[] { new { contractItemId = seed.FirstItemId, quantityNeeded = 1m, qualityCriteria = "A", responseDeadline = today, deliveryDeadline = today, memberPurchasePrice = 1m } }
         });
         using var supplementary = await _client.PostAsJsonAsync($"/api/output-contracts/{seed.ContractId}/items/{seed.FirstItemId}/supplementary-requests", new
         {

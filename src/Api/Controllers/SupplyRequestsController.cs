@@ -1,4 +1,6 @@
 using HQSCare.Application.Common.Models;
+using HQSCare.Application.Features.SupplyRequests.Commands.ChangeSupplyRequest;
+using HQSCare.Application.Features.SupplyRequests.Commands.CloseSupplyRequest;
 using HQSCare.Application.Features.SupplyRequests.Commands.CreateSupplyRequest;
 using HQSCare.Application.Features.SupplyRequests.Commands.PublishSupplyRequest;
 using HQSCare.Application.Features.SupplyRequests.Commands.UpdateSupplyRequest;
@@ -39,6 +41,30 @@ public sealed class SupplyRequestsController : ApiControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> PublishAsync(Guid id, PublishSupplyRequestBody body, CancellationToken ct) =>
         HandleResult(await Sender.Send(new PublishSupplyRequestCommand(id, body.RowVersion), ct));
+
+    // UC-024 6.1/6.2 (GBR-123): extend deadlines, raise or (without active commitments) lower quantities, change criteria or price.
+    [Authorize(Roles = Roles.CooperativeRepresentative)]
+    [HttpPost("/api/supply-requests/{id:guid}/changes")]
+    [ProducesResponseType<SupplyRequestMutationDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ChangeAsync(Guid id, ChangeSupplyRequestBody body, CancellationToken ct) =>
+        HandleResult(await Sender.Send(new ChangeSupplyRequestCommand(id, body.RowVersion, body.Reason, body.Items), ct));
+
+    // UC-024 6.3: close a published supply request early; commitments and allocations stay.
+    [Authorize(Roles = Roles.CooperativeRepresentative)]
+    [HttpPost("/api/supply-requests/{id:guid}/close")]
+    [ProducesResponseType<SupplyRequestMutationDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> CloseAsync(Guid id, CloseSupplyRequestBody body, CancellationToken ct) =>
+        HandleResult(await Sender.Send(new CloseSupplyRequestCommand(id, body.RowVersion, body.Reason), ct));
 
     [Authorize(Roles = Roles.CooperativeRepresentative)]
     [HttpPut("/api/supply-requests/{id:guid}")]

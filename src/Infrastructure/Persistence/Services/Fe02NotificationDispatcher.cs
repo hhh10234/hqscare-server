@@ -63,7 +63,7 @@ internal sealed class Fe02NotificationDispatcher(ApplicationDbContext db, TimePr
             {
                 Fe02NotificationEventKind.SupplyRequestPublished => u.Role == "OrchardOwner" && eligibleOwners.Contains(u.Id),
                 // Recipients were snapshotted from the owners involved in the contract; only their role is re-checked.
-                Fe02NotificationEventKind.OutputContractEnded => u.Role == "OrchardOwner",
+                Fe02NotificationEventKind.OutputContractEnded or Fe02NotificationEventKind.SupplyRequestChanged => u.Role == "OrchardOwner",
                 _ => u.Role == "CooperativeRepresentative"
             }).Select(u => u.Id).ToHashSet();
         var delivered = 0;
@@ -82,6 +82,7 @@ internal sealed class Fe02NotificationDispatcher(ApplicationDbContext db, TimePr
                 Fe02NotificationEventKind.OutputContractEnded =>
                     ("OutputContractEnded", "The output contract of this supply request has ended; no further commitments or lots are accepted.",
                         "OrchardSupplyRequest"),
+                Fe02NotificationEventKind.SupplyRequestChanged => ("SupplyRequestChanged", job.Detail!, "OrchardSupplyRequest"),
                 _ => ("DeliveryRecorded", "A delivery lot has been recorded.", "DeliveryLot")
             };
             var notification = Notification.Create(recipient.RecipientId, eventType, message, now, entityType, job.TargetId);

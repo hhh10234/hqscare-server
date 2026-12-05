@@ -31,6 +31,8 @@ internal static class OpenApiContractValidator
             ["post /api/output-contracts/{id}/supply-requests"] = new("post", "/api/output-contracts/{id}/supply-requests", true, 201, true),
             ["put /api/supply-requests/{id}"] = new("put", "/api/supply-requests/{id}", true, 200, true),
             ["post /api/supply-requests/{id}/publish"] = new("post", "/api/supply-requests/{id}/publish", true, 200, true),
+            ["post /api/supply-requests/{id}/changes"] = new("post", "/api/supply-requests/{id}/changes", true, 200, true),
+            ["post /api/supply-requests/{id}/close"] = new("post", "/api/supply-requests/{id}/close", true, 200, true),
             ["post /api/output-contracts/{id}/items/{itemId}/supplementary-requests"] = new("post", "/api/output-contracts/{id}/items/{itemId}/supplementary-requests", true, 201, true),
             ["get /api/supplementary-requests"] = new("get", "/api/supplementary-requests", false, 200, true),
             ["get /api/supplementary-requests/{id}"] = new("get", "/api/supplementary-requests/{id}", false, 200, true),

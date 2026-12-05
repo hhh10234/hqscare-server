@@ -14,6 +14,30 @@
 
 ## [Chưa phát hành]
 
+### 2026-12-05 — FE-02 AMENDMENT-v0.5 §2: Điều chỉnh thông báo nhu cầu sau phát hành và giá thu mua thành viên (UC-024 6.1–6.3, GBR-123, GBR-124)
+
+> Xếp chồng trên Issue #72 (`feat/issue-72-fe02-contract-closure`); số liệu hợp đồng dưới đây tính trên nhánh đó.
+
+- 💥 **BREAKING — request:** `POST /api/output-contracts/{id}/supply-requests` và `PUT /api/supply-requests/{id}`: mỗi `items[]` bắt buộc thêm `memberPurchasePrice`
+  (VND/đơn vị tính, `≥ 0`, tối đa 2 số lẻ, `decimal(18,2)`). Thiếu hoặc sai → `400 Common.ValidationFailed` với `OrchardSupplyRequest.Items.InvalidValue`. FE phải gửi trường này cùng đợt.
+- 🔧 **CHANGED — publish:** `POST /api/supply-requests/{id}/publish` trả `400 SupplyRequestItem.MemberPurchasePriceRequired` nếu nháp cũ còn mặt hàng chưa có giá (sửa nháp để nhập giá).
+- ➕ **ADDED** 2 endpoint trên `SupplyRequestsController` (chỉ `CooperativeRepresentative`, chạy trong khóa hợp đồng, trả `200 SupplyRequestMutationDto`):
+  - `POST /api/supply-requests/{id}/changes` (`SupplyRequests_Change`): body `rowVersion`, `reason` (1–500 ký tự, chỉ lưu lịch sử, chủ vườn không thấy),
+    `items[] {id, responseDeadline?, quantityNeeded?, qualityCriteria?, memberPurchasePrice?}` (mỗi dòng ít nhất 1 trường, không trùng `id`; trường bỏ trống giữ nguyên).
+    Quy tắc GBR-123: hạn phản hồi chỉ được lùi về sau, `≥` hôm nay (giờ VN), `≤` hạn giao; tăng lượng luôn được; giảm lượng, đổi tiêu chuẩn hoặc đổi giá chỉ khi mặt hàng không có cam kết đang hiệu lực.
+    Thông báo phải `Published`. Gia hạn mở lại việc cam kết cho mặt hàng đã quá hạn.
+  - `POST /api/supply-requests/{id}/close` (`SupplyRequests_Close`): body `rowVersion`, `reason`. `Published → Closed`; giữ nguyên cam kết và phân bổ.
+  - Mỗi lần thay đổi hoặc đóng tạo thông báo trong hệ thống `SupplyRequestChanged` (MSG-81, đích `OrchardSupplyRequest`) cho chủ vườn đã nhận thông báo phát hành và chủ vườn có cam kết đang hiệu lực; nội dung nêu phần thay đổi, không chứa lý do.
+- 🔧 **CHANGED (tương thích ngược):** `SupplyRequestItemDto` thêm `memberPurchasePrice?` (cả HTX và chủ vườn; `null` với dữ liệu cũ). Chủ vườn xem được (`GET /api/supply-requests`, `/{id}`) cả thông báo `Closed` từng phát hành.
+- 🔧 **CHANGED — cam kết:** gửi/sửa/rút cam kết trên thông báo `Closed` trả `400 OutputCommitment.SupplyRequestClosed` (MSG-82) thay vì `404 OutputCommitment.NotFound`. Hợp đồng đã kết thúc vẫn trả `409 OutputContract.ContractNotOpen` trước.
+- ➕ **ADDED — mã lỗi:** Domain `OrchardSupplyRequest.AlreadyClosed` (409, MSG-13), `OrchardSupplyRequest.NoChanges` (400), `SupplyRequestItem.ResponseDeadlineNotExtended` (400),
+  `SupplyRequestItem.ResponseDeadlineInPast` (400), `SupplyRequestItem.HasActiveCommitments` (409, MSG-14), `SupplyRequestItem.MemberPurchasePriceInvalid` (400, không trả qua HTTP vì validator chặn trước),
+  `SupplyRequestItem.MemberPurchasePriceRequired` (400), `OutputCommitment.SupplyRequestClosed` (400, MSG-82); Application `OrchardSupplyRequest.Reason.Required`, `OrchardSupplyRequest.Reason.TooLong`.
+- 📦 **Hợp đồng:** **`253` operations** (`251` + `2`), **`126` request-body operations** (`124` + `2`), **`1,162` catalog codes** (`1,151` non-G6/non-staging: `473` Domain, `666` Application, `12` Api; `4` G6; `7` FE-02 staging).
+  Migration `20261205104617_AddSupplyRequestChanges` (sau `20261205091906_AddOutputContractClosure`) chỉ thêm cột `SupplyRequestItems.MemberPurchasePrice`, `Fe02NotificationJobs.Detail` và CHECK.
+
+> **`openapi.json` SHA-256:** `79F6CD98283C489AF035D199BC8AB8056030076EDD202B75A15E4AB1FD54A6C9` (3,969,589 byte, 253 operations) — sinh qua build `src/Api` trên nhánh phần 2 xếp chồng trên `feat/issue-72-fe02-contract-closure`.
+
 ### 2026-12-05 — ADDED (Issue #72 / FE-02 AMENDMENT-v0.5 §0–§1): Đóng thiếu và hủy hợp đồng tiêu thụ (UC-031 Alt 1.1/1.2)
 
 - ➕ **ADDED** 2 endpoint trên `OutputContractsController` (chỉ `CooperativeRepresentative`, chạy trong khóa hợp đồng):

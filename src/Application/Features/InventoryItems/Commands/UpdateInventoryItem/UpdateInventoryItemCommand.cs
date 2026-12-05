@@ -8,6 +8,6 @@ public sealed record UpdateInventoryItemCommand(
     string ItemName,
     Guid StockUnitId,
     Guid? InputProductId,
-    string? PurchasePackage,
+    Guid? PurchasePackageUnitId,
     decimal? ConversionFactor,
     byte[] RowVersion) : ICommand;

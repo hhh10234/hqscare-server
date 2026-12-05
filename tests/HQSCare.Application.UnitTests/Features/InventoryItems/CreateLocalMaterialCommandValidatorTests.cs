@@ -24,7 +24,7 @@ public class CreateLocalMaterialCommandValidatorTests
             "Phân bón NPK 16-16-8",
             Guid.NewGuid(),
             1.5m,
-            "Bao 50kg");
+            Guid.NewGuid());
 
         var result = _validator.TestValidate(command);
 
@@ -179,6 +179,68 @@ public class CreateLocalMaterialCommandValidatorTests
             "Phân bón",
             Guid.NewGuid(),
             factor,
+            Guid.NewGuid());
+
+        var result = _validator.TestValidate(command);
+
+        result.ShouldNotHaveValidationErrorFor(x => x.ConversionFactor);
+    }
+
+    [Test]
+    public void WhenPurchasePackageUnitIdEmptyGuid_ShouldFailWithPurchasePackageUnitIdInvalidValue()
+    {
+        var command = new CreateLocalMaterialCommand(
+            Guid.NewGuid(),
+            "Phân bón",
+            Guid.NewGuid(),
+            1.0m,
+            Guid.Empty);
+
+        var result = _validator.TestValidate(command);
+
+        result.ShouldHaveValidationErrorFor(x => x.PurchasePackageUnitId)
+            .WithErrorCode(InventoryItemValidationCodes.PurchasePackageUnitIdInvalidValue);
+    }
+
+    [Test]
+    public void WhenFactorNotOneWithoutPackageUnit_ShouldFailWithRequiresPackageUnit()
+    {
+        var command = new CreateLocalMaterialCommand(
+            Guid.NewGuid(),
+            "Phân bón",
+            Guid.NewGuid(),
+            25m,
+            null);
+
+        var result = _validator.TestValidate(command);
+
+        result.ShouldHaveValidationErrorFor(x => x.ConversionFactor)
+            .WithErrorCode(InventoryItemValidationCodes.ConversionFactorRequiresPackageUnit);
+    }
+
+    [Test]
+    public void WhenFactorNotOneWithPackageUnit_ShouldNotHaveConversionFactorError()
+    {
+        var command = new CreateLocalMaterialCommand(
+            Guid.NewGuid(),
+            "Phân bón",
+            Guid.NewGuid(),
+            25m,
+            Guid.NewGuid());
+
+        var result = _validator.TestValidate(command);
+
+        result.ShouldNotHaveValidationErrorFor(x => x.ConversionFactor);
+    }
+
+    [Test]
+    public void WhenFactorOneWithoutPackageUnit_ShouldNotHaveConversionFactorError()
+    {
+        var command = new CreateLocalMaterialCommand(
+            Guid.NewGuid(),
+            "Phân bón",
+            Guid.NewGuid(),
+            1.0m,
             null);
 
         var result = _validator.TestValidate(command);
@@ -187,18 +249,19 @@ public class CreateLocalMaterialCommandValidatorTests
     }
 
     [Test]
-    public void WhenPurchasePackageExceedsMaxLength_ShouldFailWithPurchasePackageTooLong()
+    public void WhenFactorNotPositiveWithoutPackageUnit_ShouldNotFailWithRequiresPackageUnit()
     {
         var command = new CreateLocalMaterialCommand(
             Guid.NewGuid(),
             "Phân bón",
             Guid.NewGuid(),
-            1.0m,
-            new string('X', 101));
+            0m,
+            null);
 
         var result = _validator.TestValidate(command);
 
-        result.ShouldHaveValidationErrorFor(x => x.PurchasePackage)
-            .WithErrorCode(InventoryItemValidationCodes.PurchasePackageTooLong);
+        Assert.That(
+            result.Errors.Select(e => e.ErrorCode),
+            Does.Not.Contain(InventoryItemValidationCodes.ConversionFactorRequiresPackageUnit));
     }
 }

@@ -1159,19 +1159,24 @@ public sealed partial class OpenApiErrorMappingRegistry
                     InventoryItemValidationCodes.ItemNameTooLong,
                     InventoryItemValidationCodes.StockUnitIdRequired,
                     InventoryItemValidationCodes.InputProductIdInvalidValue,
-                    InventoryItemValidationCodes.PurchasePackageTooLong,
-                    InventoryItemValidationCodes.ConversionFactorOutOfRange);
+                    InventoryItemValidationCodes.ConversionFactorOutOfRange,
+                    InventoryItemValidationCodes.PurchasePackageUnitIdInvalidValue,
+                    InventoryItemValidationCodes.ConversionFactorRequiresPackageUnit);
                 mapping.AddOperationError(
                     StatusCodes.Status400BadRequest, InventoryItemErrors.InvalidItemType.Code,
                     ErrorPayloadLocation.ErrorCode,
-                    "A reusable tool cannot have a shared product, a purchase package or a conversion factor other than 1.");
+                    "A reusable tool cannot have a shared product, a purchase package unit or a conversion factor other than 1.");
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest, InventoryItemErrors.InvalidPackageSize.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The purchase package unit equals the stock unit while the conversion factor is not 1.");
                 mapping.AddOperationError(
                     StatusCodes.Status404NotFound, MemberOrchardErrors.NotFoundCode,
                     ErrorPayloadLocation.ErrorCode,
                     "The member orchard was not found or does not belong to the authenticated owner.");
                 mapping.AddOperationError(
                     StatusCodes.Status404NotFound, UnitErrors.NotFoundCode,
-                    ErrorPayloadLocation.ErrorCode, "The stock unit does not exist.");
+                    ErrorPayloadLocation.ErrorCode, "The stock unit or the purchase package unit does not exist.");
                 mapping.AddOperationError(
                     StatusCodes.Status404NotFound, InputProductErrors.NotFoundCode,
                     ErrorPayloadLocation.ErrorCode, "The shared input product does not exist.");
@@ -1185,6 +1190,13 @@ public sealed partial class OpenApiErrorMappingRegistry
                     StatusCodes.Status409Conflict, InventoryItemErrors.ProductAlreadyMapped.Code,
                     ErrorPayloadLocation.ErrorCode,
                     "The shared input product is already mapped to another inventory item of this orchard.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, InventoryItemErrors.PackageUnitInactive.Code,
+                    ErrorPayloadLocation.ErrorCode, "The purchase package unit is inactive and cannot be selected.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, InventoryItemErrors.DuplicateName.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Another active inventory item of this orchard already has this name.");
             });
 
         ForAction<InventoryItemsController>(
@@ -1208,12 +1220,17 @@ public sealed partial class OpenApiErrorMappingRegistry
                     InventoryItemValidationCodes.ItemNameTooLong,
                     InventoryItemValidationCodes.StockUnitIdRequired,
                     InventoryItemValidationCodes.InputProductIdInvalidValue,
-                    InventoryItemValidationCodes.PurchasePackageTooLong,
-                    InventoryItemValidationCodes.ConversionFactorOutOfRange);
+                    InventoryItemValidationCodes.ConversionFactorOutOfRange,
+                    InventoryItemValidationCodes.PurchasePackageUnitIdInvalidValue,
+                    InventoryItemValidationCodes.ConversionFactorRequiresPackageUnit);
                 mapping.AddOperationError(
                     StatusCodes.Status400BadRequest, InventoryItemErrors.InvalidItemType.Code,
                     ErrorPayloadLocation.ErrorCode,
-                    "A reusable tool cannot have a shared product, a purchase package or a conversion factor other than 1.");
+                    "A reusable tool cannot have a shared product, a purchase package unit or a conversion factor other than 1.");
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest, InventoryItemErrors.InvalidPackageSize.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The purchase package unit equals the stock unit while the conversion factor is not 1.");
                 mapping.AddOperationError(
                     StatusCodes.Status404NotFound, MemberOrchardErrors.NotFoundCode,
                     ErrorPayloadLocation.ErrorCode,
@@ -1223,7 +1240,7 @@ public sealed partial class OpenApiErrorMappingRegistry
                     ErrorPayloadLocation.ErrorCode, "The inventory item was not found or does not belong to the orchard.");
                 mapping.AddOperationError(
                     StatusCodes.Status404NotFound, UnitErrors.NotFoundCode,
-                    ErrorPayloadLocation.ErrorCode, "The newly selected stock unit does not exist.");
+                    ErrorPayloadLocation.ErrorCode, "The newly selected stock unit or purchase package unit does not exist.");
                 mapping.AddOperationError(
                     StatusCodes.Status404NotFound, InputProductErrors.NotFoundCode,
                     ErrorPayloadLocation.ErrorCode, "The newly mapped shared input product does not exist.");
@@ -1243,6 +1260,18 @@ public sealed partial class OpenApiErrorMappingRegistry
                     StatusCodes.Status409Conflict, InventoryItemErrors.ProductAlreadyMapped.Code,
                     ErrorPayloadLocation.ErrorCode,
                     "The shared input product is already mapped to another inventory item of this orchard.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, InventoryItemErrors.ConversionFactorLocked.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The default conversion factor cannot change after the first stock receipt.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, InventoryItemErrors.PackageUnitInactive.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The newly selected purchase package unit is inactive.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, InventoryItemErrors.DuplicateName.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Another active inventory item of this orchard already has this name.");
             });
 
         ForAction<InventoryItemsController>(
@@ -1276,6 +1305,10 @@ public sealed partial class OpenApiErrorMappingRegistry
                 mapping.AddOperationError(
                     StatusCodes.Status409Conflict, InventoryItemErrors.AlreadyRetired.Code,
                     ErrorPayloadLocation.ErrorCode, "The inventory item is already retired.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, InventoryItemErrors.DuplicateName.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Reactivating would create a second active item with the same name in this orchard.");
             });
 
         ForAction<InventoryItemsController>(
@@ -1303,7 +1336,11 @@ public sealed partial class OpenApiErrorMappingRegistry
                     InventoryItemValidationCodes.PackagePriceOutOfRange,
                     InventoryItemValidationCodes.SourceTypeRequired,
                     InventoryItemValidationCodes.SourceTypeInvalidValue,
-                    InventoryItemValidationCodes.NoteTooLong);
+                    InventoryItemValidationCodes.NoteTooLong,
+                    InventoryItemValidationCodes.PackageUnitIdInvalidValue,
+                    InventoryItemValidationCodes.PackageUnitIdRequired,
+                    InventoryItemValidationCodes.QuantityPerPackageRequired,
+                    InventoryItemValidationCodes.QuantityPerPackageOutOfRange);
                 mapping.AddOperationError(
                     StatusCodes.Status400BadRequest, InventoryItemErrors.InvalidItemType.Code,
                     ErrorPayloadLocation.ErrorCode,
@@ -1321,6 +1358,10 @@ public sealed partial class OpenApiErrorMappingRegistry
                     ErrorPayloadLocation.ErrorCode,
                     "Derived stock receipt quantity, price, or cost exceeds supported range or precision.");
                 mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest, InventoryItemErrors.InvalidPackageSize.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The package unit equals the stock unit while the quantity per package is not 1.");
+                mapping.AddOperationError(
                     StatusCodes.Status404NotFound, MemberOrchardErrors.NotFoundCode,
                     ErrorPayloadLocation.ErrorCode,
                     "The member orchard was not found or does not belong to the authenticated owner.");
@@ -1328,8 +1369,14 @@ public sealed partial class OpenApiErrorMappingRegistry
                     StatusCodes.Status404NotFound, InventoryItemErrors.NotFoundCode,
                     ErrorPayloadLocation.ErrorCode, "The inventory item was not found or does not belong to the orchard.");
                 mapping.AddOperationError(
+                    StatusCodes.Status404NotFound, UnitErrors.NotFoundCode,
+                    ErrorPayloadLocation.ErrorCode, "The selected package unit does not exist.");
+                mapping.AddOperationError(
                     StatusCodes.Status409Conflict, InventoryItemErrors.ItemRetired.Code,
                     ErrorPayloadLocation.ErrorCode, "The inventory item is retired; reactivate it before recording receipts.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict, InventoryItemErrors.PackageUnitInactive.Code,
+                    ErrorPayloadLocation.ErrorCode, "The selected package unit is inactive.");
             });
 
         ForAction<InventoryItemsController>(
@@ -4945,7 +4992,13 @@ public sealed partial class OpenApiErrorMappingRegistry
                     InventoryItemValidationCodes.ConversionFactorPositive,
                     InventoryItemValidationCodes.ConversionFactorOutOfRange,
                     InventoryItemValidationCodes.ConversionFactorPrecisionInvalid,
-                    InventoryItemValidationCodes.PurchasePackageTooLong);
+                    InventoryItemValidationCodes.PurchasePackageUnitIdInvalidValue,
+                    InventoryItemValidationCodes.ConversionFactorRequiresPackageUnit);
+                mapping.AddOperationError(
+                    StatusCodes.Status400BadRequest,
+                    InventoryItemErrors.InvalidPackageSize.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The purchase package unit equals the stock unit while the conversion factor is not 1.");
                 mapping.AddOperationError(
                     StatusCodes.Status404NotFound,
                     MemberOrchardErrors.NotFoundCode,
@@ -4955,12 +5008,22 @@ public sealed partial class OpenApiErrorMappingRegistry
                     StatusCodes.Status404NotFound,
                     UnitErrors.NotFoundCode,
                     ErrorPayloadLocation.ErrorCode,
-                    "The requested unit does not exist.");
+                    "The stock unit or the purchase package unit does not exist.");
                 mapping.AddOperationError(
                     StatusCodes.Status409Conflict,
                     InventoryItemErrors.StockUnitInactiveCode,
                     ErrorPayloadLocation.ErrorCode,
                     "The stock unit is inactive and cannot be selected.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    InventoryItemErrors.PackageUnitInactive.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "The purchase package unit is inactive and cannot be selected.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    InventoryItemErrors.DuplicateName.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Another active inventory item of this orchard already has this name.");
             });
 
         // InventoryItems_CreateLocalTool
@@ -4996,6 +5059,11 @@ public sealed partial class OpenApiErrorMappingRegistry
                     InventoryItemErrors.StockUnitInactiveCode,
                     ErrorPayloadLocation.ErrorCode,
                     "The stock unit is inactive and cannot be selected.");
+                mapping.AddOperationError(
+                    StatusCodes.Status409Conflict,
+                    InventoryItemErrors.DuplicateName.Code,
+                    ErrorPayloadLocation.ErrorCode,
+                    "Another active inventory item of this orchard already has this name.");
             });
 
         // CareTasks_GetPaged

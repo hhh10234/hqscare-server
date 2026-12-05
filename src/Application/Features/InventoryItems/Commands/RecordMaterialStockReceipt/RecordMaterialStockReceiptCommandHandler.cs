@@ -12,6 +12,7 @@ namespace HQSCare.Application.Features.InventoryItems.Commands.RecordMaterialSto
 internal sealed class RecordMaterialStockReceiptCommandHandler(
     IMemberOrchardRepository orchardRepository,
     IInventoryItemRepository itemRepository,
+    IUnitRepository unitRepository,
     IChangeHistoryRepository historyRepository,
     ICurrentUser currentUser,
     IClientIpProvider clientIpProvider,
@@ -46,11 +47,22 @@ internal sealed class RecordMaterialStockReceiptCommandHandler(
             return Result.Failure(InventoryItemErrors.ItemRetired);
         }
 
+        if (request.PackageUnitId.HasValue)
+        {
+            var packageUnitCheck = await InventoryItemReferenceRules.CheckPackageUnitAsync(
+                unitRepository, request.PackageUnitId.Value, cancellationToken);
+            if (packageUnitCheck.IsFailure)
+            {
+                return packageUnitCheck;
+            }
+        }
+
         var packageQuantity = request.PackageQuantity ?? throw new InvalidOperationException("Package quantity is required.");
         var packagePrice = request.PackagePrice ?? throw new InvalidOperationException("Package price is required.");
         var receivedAt = request.ReceivedAt ?? throw new InvalidOperationException("Receipt timestamp is required.");
 
-        var preflight = MaterialStockReceiptRules.ValidateAmounts(item, packageQuantity, packagePrice);
+        var preflight = MaterialStockReceiptRules.ValidateAmounts(
+            item, packageQuantity, packagePrice, request.QuantityPerPackage);
         if (preflight.IsFailure)
         {
             return preflight;
@@ -65,14 +77,16 @@ internal sealed class RecordMaterialStockReceiptCommandHandler(
             receivedAt.ToUniversalTime(),
             MovementSourceType.PrivatePurchase,
             sourceReferenceId: null,
-            note: request.Note);
+            note: request.Note,
+            quantityPerPackage: request.QuantityPerPackage,
+            packageUnitId: request.PackageUnitId);
 
         if (receiptResult.IsFailure)
         {
             return receiptResult;
         }
 
-        var movementId = item.Movements.Last().Id;
+        var movement = item.Movements.Last();
 
         var changedFields = previousWac != item.WeightedAverageCost
             ? $"{nameof(InventoryItem.OnHandQuantity)},{nameof(InventoryItem.WeightedAverageCost)}"
@@ -88,7 +102,9 @@ internal sealed class RecordMaterialStockReceiptCommandHandler(
         {
             OnHandQuantity = item.OnHandQuantity,
             WeightedAverageCost = item.WeightedAverageCost,
-            ReceiptMovementId = movementId
+            ReceiptMovementId = movement.Id,
+            QuantityPerPackage = movement.QuantityPerPackage,
+            PackageUnitId = movement.PackageUnitId
         };
 
         var history = ChangeHistory.Create(

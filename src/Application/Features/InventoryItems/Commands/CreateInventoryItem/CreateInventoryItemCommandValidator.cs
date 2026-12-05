@@ -1,6 +1,7 @@
 using FluentValidation;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Domain.Entities;
+using HQSCare.Domain.Enums;
 
 namespace HQSCare.Application.Features.InventoryItems.Commands.CreateInventoryItem;
 
@@ -38,14 +39,23 @@ internal sealed class CreateInventoryItemCommandValidator : AbstractValidator<Cr
             .WithErrorCode(InventoryItemValidationCodes.InputProductIdInvalidValue)
             .WithMessage("Input product identifier must not be an empty GUID; omit it for a local item.");
 
-        RuleFor(x => x.PurchasePackage)
-            .Must(value => value is null || value.Trim().Length <= InventoryItem.MaxPurchasePackageLength)
-            .WithErrorCode(InventoryItemValidationCodes.PurchasePackageTooLong)
-            .WithMessage($"Purchase package must not exceed {InventoryItem.MaxPurchasePackageLength} characters.");
+        RuleFor(x => x.PurchasePackageUnitId)
+            .Must(value => value is null || value.Value != Guid.Empty)
+            .WithErrorCode(InventoryItemValidationCodes.PurchasePackageUnitIdInvalidValue)
+            .WithMessage("Purchase package unit identifier must not be an empty GUID; omit it when the material is bought in its stock unit.");
 
         RuleFor(x => x.ConversionFactor)
             .Must(InventoryItemReferenceRules.IsValidConversionFactor)
             .WithErrorCode(InventoryItemValidationCodes.ConversionFactorOutOfRange)
             .WithMessage("Conversion factor must be greater than zero, at most 99999999999999.9999, with at most four decimal places.");
+
+        // Without a package unit the material is bought in its stock unit (SPEC §22.2); tools keep their own InvalidItemType check in the handler.
+        RuleFor(x => x.ConversionFactor)
+            .Must(value => value is null || value.Value == 1.0m)
+            .When(x => x.ItemType == InventoryItemType.ConsumableMaterial
+                && x.PurchasePackageUnitId is null
+                && InventoryItemReferenceRules.IsValidConversionFactor(x.ConversionFactor))
+            .WithErrorCode(InventoryItemValidationCodes.ConversionFactorRequiresPackageUnit)
+            .WithMessage("Conversion factor must be 1 when no purchase package unit is supplied.");
     }
 }

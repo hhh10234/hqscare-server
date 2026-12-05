@@ -295,4 +295,40 @@ public static class InventoryItemValidationCodes
         Conditions = "Both fromDate and toDate are supplied within the supported range and toDate is earlier than fromDate.",
         Distinctions = "Equal dates are valid and select a single day.")]
     public const string ToDateBeforeFromDate = "InventoryItem.ToDate.BeforeFromDate";
+
+    [ValidationCodeMetadata(
+        Description = "Purchase package unit identifier is invalid.",
+        Conditions = "purchasePackageUnitId is provided as an empty GUID.",
+        Distinctions = "Omit or send null when the material is bought in its stock unit.")]
+    public const string PurchasePackageUnitIdInvalidValue = "InventoryItem.PurchasePackageUnitId.InvalidValue";
+
+    [ValidationCodeMetadata(
+        Description = "Conversion factor requires a purchase package unit.",
+        Conditions = "No purchase package unit is supplied while conversionFactor is supplied and not equal to 1.",
+        Distinctions = "Without a package unit the material is bought in its stock unit, so the factor must be 1.")]
+    public const string ConversionFactorRequiresPackageUnit = "InventoryItem.ConversionFactor.RequiresPackageUnit";
+
+    [ValidationCodeMetadata(
+        Description = "Package unit identifier is invalid.",
+        Conditions = "packageUnitId is provided as an empty GUID on a stock receipt.",
+        Distinctions = "Omit both package fields to use the item's default package.")]
+    public const string PackageUnitIdInvalidValue = "InventoryItem.PackageUnitId.InvalidValue";
+
+    [ValidationCodeMetadata(
+        Description = "Package unit identifier is required.",
+        Conditions = "quantityPerPackage is supplied on a stock receipt without packageUnitId.",
+        Distinctions = "Send both package fields or neither.")]
+    public const string PackageUnitIdRequired = "InventoryItem.PackageUnitId.Required";
+
+    [ValidationCodeMetadata(
+        Description = "Quantity per package is required.",
+        Conditions = "packageUnitId is supplied on a stock receipt without quantityPerPackage.",
+        Distinctions = "Send both package fields or neither.")]
+    public const string QuantityPerPackageRequired = "InventoryItem.QuantityPerPackage.Required";
+
+    [ValidationCodeMetadata(
+        Description = "Quantity per package is out of range.",
+        Conditions = "Not greater than zero, greater than 99999999999999.9999, or more than four decimal places.",
+        Distinctions = "Stock units contained in one package of this receipt, within decimal(18,4) bounds.")]
+    public const string QuantityPerPackageOutOfRange = "InventoryItem.QuantityPerPackage.OutOfRange";
 }

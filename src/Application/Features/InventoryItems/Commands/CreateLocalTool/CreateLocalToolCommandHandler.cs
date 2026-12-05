@@ -54,6 +54,13 @@ internal sealed class CreateLocalToolCommandHandler(
         }
 
         var item = createResult.Value;
+        var nameCheck = await InventoryItemReferenceRules.CheckDuplicateNameAsync(
+            inventoryItemRepository, request.OrchardId, item.ItemName, excludedItemId: null, ct);
+        if (nameCheck.IsFailure)
+        {
+            return Result.Failure<LocalInventoryItemDto>(nameCheck.Error);
+        }
+
         await inventoryItemRepository.AddAsync(item, ct);
 
         var newValues = JsonSerializer.Serialize(new
@@ -91,6 +98,7 @@ internal sealed class CreateLocalToolCommandHandler(
             stockUnitName: unit.Name,
             conversionFactor: item.ConversionFactor,
             purchasePackage: item.PurchasePackage,
+            purchasePackageUnitId: item.PurchasePackageUnitId,
             onHandQuantity: item.OnHandQuantity,
             reservedQuantity: item.ReservedQuantity,
             availableQuantity: item.AvailableQuantity,

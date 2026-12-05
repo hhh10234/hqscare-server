@@ -8,4 +8,6 @@ public sealed record RecordMaterialStockReceiptRequest(
     decimal? PackagePrice,
     MovementSourceType? SourceType,
     string? Note,
-    byte[] RowVersion);
+    byte[] RowVersion,
+    Guid? PackageUnitId = null,
+    decimal? QuantityPerPackage = null);

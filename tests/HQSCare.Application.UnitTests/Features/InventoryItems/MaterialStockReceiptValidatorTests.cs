@@ -34,6 +34,8 @@ public class MaterialStockReceiptValidatorTests
             PackagePrice: 50000m,
             SourceType: MovementSourceType.PrivatePurchase,
             Note: "Valid receipt note",
+            PackageUnitId: null,
+            QuantityPerPackage: null,
             RowVersion: [1, 2, 3, 4, 5, 6, 7, 8]);
 
     private static InventoryItem CreateTestItem(
@@ -318,6 +320,81 @@ public class MaterialStockReceiptValidatorTests
         var command = CreateValidCommand();
         var result = _validator.TestValidate(command);
         result.ShouldNotHaveAnyValidationErrors();
+    }
+
+    // --- Validator: Package size of this receipt (SPEC §22.4) ---
+
+    [Test]
+    public void Validate_WhenNoPackageFields_HasNoPackageErrors()
+    {
+        var command = CreateValidCommand();
+        var result = _validator.TestValidate(command);
+        result.ShouldNotHaveValidationErrorFor(x => x.PackageUnitId);
+        result.ShouldNotHaveValidationErrorFor(x => x.QuantityPerPackage);
+        Assert.That(result.IsValid, Is.True);
+    }
+
+    [Test]
+    public void Validate_WhenBothPackageFieldsValid_HasNoPackageErrors()
+    {
+        var command = CreateValidCommand() with { PackageUnitId = Guid.NewGuid(), QuantityPerPackage = 25m };
+        var result = _validator.TestValidate(command);
+        result.ShouldNotHaveValidationErrorFor(x => x.PackageUnitId);
+        result.ShouldNotHaveValidationErrorFor(x => x.QuantityPerPackage);
+        Assert.That(result.IsValid, Is.True);
+    }
+
+    [Test]
+    public void Validate_WhenOnlyPackageUnitId_ReturnsQuantityPerPackageRequired()
+    {
+        var command = CreateValidCommand() with { PackageUnitId = Guid.NewGuid() };
+        var result = _validator.TestValidate(command);
+        result.ShouldHaveValidationErrorFor(x => x.QuantityPerPackage)
+            .WithErrorCode(InventoryItemValidationCodes.QuantityPerPackageRequired);
+        result.ShouldNotHaveValidationErrorFor(x => x.PackageUnitId);
+    }
+
+    [Test]
+    public void Validate_WhenOnlyQuantityPerPackage_ReturnsPackageUnitIdRequired()
+    {
+        var command = CreateValidCommand() with { QuantityPerPackage = 25m };
+        var result = _validator.TestValidate(command);
+        result.ShouldHaveValidationErrorFor(x => x.PackageUnitId)
+            .WithErrorCode(InventoryItemValidationCodes.PackageUnitIdRequired);
+        result.ShouldNotHaveValidationErrorFor(x => x.QuantityPerPackage);
+    }
+
+    [Test]
+    public void Validate_WhenPackageUnitIdEmptyGuid_ReturnsPackageUnitIdInvalidValue()
+    {
+        var command = CreateValidCommand() with { PackageUnitId = Guid.Empty, QuantityPerPackage = 25m };
+        var result = _validator.TestValidate(command);
+        result.ShouldHaveValidationErrorFor(x => x.PackageUnitId)
+            .WithErrorCode(InventoryItemValidationCodes.PackageUnitIdInvalidValue);
+        Assert.That(
+            result.Errors.Select(e => e.ErrorCode),
+            Does.Not.Contain(InventoryItemValidationCodes.PackageUnitIdRequired));
+    }
+
+    [TestCase("0")]
+    [TestCase("-1")]
+    [TestCase("0.00001")]
+    [TestCase("100000000000000")]
+    public void Validate_WhenQuantityPerPackageOutOfRange_ReturnsOutOfRange(string value)
+    {
+        var quantityPerPackage = decimal.Parse(value, CultureInfo.InvariantCulture);
+        var command = CreateValidCommand() with { PackageUnitId = Guid.NewGuid(), QuantityPerPackage = quantityPerPackage };
+        var result = _validator.TestValidate(command);
+        result.ShouldHaveValidationErrorFor(x => x.QuantityPerPackage)
+            .WithErrorCode(InventoryItemValidationCodes.QuantityPerPackageOutOfRange);
+    }
+
+    [Test]
+    public void Validate_WhenQuantityPerPackageAtUpperBoundWithFourDecimals_IsValid()
+    {
+        var command = CreateValidCommand() with { PackageUnitId = Guid.NewGuid(), QuantityPerPackage = 99999999999999.9999m };
+        var result = _validator.TestValidate(command);
+        result.ShouldNotHaveValidationErrorFor(x => x.QuantityPerPackage);
     }
 
     // --- Helper: MaterialStockReceiptRules.ValidateAmounts ---

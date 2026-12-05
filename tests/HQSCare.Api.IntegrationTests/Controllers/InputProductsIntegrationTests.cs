@@ -316,7 +316,7 @@ public class InputProductsIntegrationTests
             db.MemberOrchards.Add(orchard);
             db.Entry(orchard).SetLegacyCatalogCode("OrchardCode", orchardLegacyCode);
             db.Units.Add(unit);
-            var item = InventoryItem.CreateConsumableMaterial(orchard.Id, "Mapped material", unit.Id, 50m, product.Id, "Bag 50 kg");
+            var item = InventoryItem.CreateConsumableMaterial(orchard.Id, "Mapped material", unit.Id, 50m, product.Id);
             Assert.That(item.IsSuccess, Is.True, "Test inventory item must be valid.");
             db.InventoryItems.Add(item.Value);
             await db.SaveChangesAsync();
@@ -430,7 +430,7 @@ public class InputProductsIntegrationTests
             db.MemberOrchards.Add(orchard);
             db.Entry(orchard).SetLegacyCatalogCode("OrchardCode", orchardLegacyCode);
             db.Units.Add(unit);
-            var item = InventoryItem.CreateConsumableMaterial(orchard.Id, "Referenced material", unit.Id, 25m, product.Id, "Bag");
+            var item = InventoryItem.CreateConsumableMaterial(orchard.Id, "Referenced material", unit.Id, 25m, product.Id);
             Assert.That(item.IsSuccess, Is.True);
             db.InventoryItems.Add(item.Value);
             await db.SaveChangesAsync();

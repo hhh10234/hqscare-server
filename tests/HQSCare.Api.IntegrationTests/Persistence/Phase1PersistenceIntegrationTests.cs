@@ -710,6 +710,17 @@ public class Phase1PersistenceIntegrationTests
         ("FK_OutputContracts_Attachments_PrimaryFinalAttachmentId", "OutputContracts", "PrimaryFinalAttachmentId", "Attachments", "Id", "NO_ACTION")
     ];
 
+    // FE-05 structured purchase package (SPEC inventory-costing §22.5): optional package-unit FKs, Restrict.
+    private static readonly (string Name, string ChildTable, string ChildColumn, string PrincipalTable, string PrincipalColumn, string Action)[] _expectedFe05PurchasePackageForeignKeys =
+    [
+        ("FK_InventoryItems_Units_PurchasePackageUnitId", "InventoryItems", "PurchasePackageUnitId", "Units", "Id", "NO_ACTION"),
+        ("FK_InventoryMovements_Units_PackageUnitId", "InventoryMovements", "PackageUnitId", "Units", "Id", "NO_ACTION")
+    ];
+
+    private static bool IsFe05PurchasePackageForeignKey(
+        (string Name, string ChildTable, string ChildColumn, string PrincipalTable, string PrincipalColumn, string Action) definition)
+        => _expectedFe05PurchasePackageForeignKeys.Contains(definition);
+
     private static bool IsFe02ForeignKey(
         (string Name, string ChildTable, string ChildColumn, string PrincipalTable, string PrincipalColumn, string Action) definition)
         => _expectedFe02ForeignKeys.Contains(definition);
@@ -963,12 +974,14 @@ public class Phase1PersistenceIntegrationTests
         var modelForeignKeys = allModelForeignKeys.Where(fk =>
         {
             var def = GetForeignKeyDefinition(fk);
-            return !IsSecurityOperationForeignKey(def) && !IsFe02ForeignKey(def) && !IsWorkerPortalModelForeignKey(def);
+            return !IsSecurityOperationForeignKey(def) && !IsFe02ForeignKey(def) && !IsWorkerPortalModelForeignKey(def)
+                && !IsFe05PurchasePackageForeignKey(def);
         }).ToList();
         var securityOperationModelForeignKeys = allModelForeignKeys.Where(fk => IsSecurityOperationForeignKey(GetForeignKeyDefinition(fk))).ToList();
         var workerPortalModelForeignKeys = allModelForeignKeys.Where(fk => IsWorkerPortalModelForeignKey(GetForeignKeyDefinition(fk))).ToList();
         var historicalForeignKeys = foreignKeys.Where(fk =>
-            !IsSecurityOperationForeignKey(fk) && !IsFe02ForeignKey(fk) && !IsWorkerPortalSqlForeignKey(fk)).ToList();
+            !IsSecurityOperationForeignKey(fk) && !IsFe02ForeignKey(fk) && !IsWorkerPortalSqlForeignKey(fk)
+            && !IsFe05PurchasePackageForeignKey(fk)).ToList();
 
         Assert.Multiple(() =>
         {
@@ -1009,6 +1022,18 @@ public class Phase1PersistenceIntegrationTests
                         key.Properties.Take(foreignKey.Properties.Count).SequenceEqual(foreignKey.Properties));
                 Assert.That(hasCoveringIndexOrKey, Is.True,
                     $"Worker Portal foreign key '{foreignKey.GetConstraintName()}' must have a leading index or key.");
+            }
+
+            Assert.That(foreignKeys.Where(IsFe05PurchasePackageForeignKey), Is.EquivalentTo(_expectedFe05PurchasePackageForeignKeys));
+            var fe05ModelForeignKeys = allModelForeignKeys.Where(fk => IsFe05PurchasePackageForeignKey(GetForeignKeyDefinition(fk))).ToList();
+            Assert.That(fe05ModelForeignKeys.Select(GetForeignKeyDefinition), Is.EquivalentTo(_expectedFe05PurchasePackageForeignKeys));
+            foreach (var foreignKey in fe05ModelForeignKeys)
+            {
+                Assert.That(foreignKey.DeleteBehavior, Is.EqualTo(DeleteBehavior.Restrict));
+                Assert.That(foreignKey.IsRequired, Is.False);
+                Assert.That(foreignKey.DeclaringEntityType.GetIndexes().Any(index =>
+                    index.Properties.Take(foreignKey.Properties.Count).SequenceEqual(foreignKey.Properties)), Is.True,
+                    $"FE-05 purchase package foreign key '{foreignKey.GetConstraintName()}' must have a leading index.");
             }
 
             // Verify exact foreign key definitions (name, child endpoint, principal endpoint, delete action)

@@ -35,7 +35,7 @@ internal sealed class CreateInventoryItemCommandHandler(
         // Tools are tracked by type and quantity only and are not part of the shared product catalog (GBR-82).
         if (itemType == InventoryItemType.ReusableTool
             && (request.InputProductId.HasValue
-                || !string.IsNullOrWhiteSpace(request.PurchasePackage)
+                || request.PurchasePackageUnitId.HasValue
                 || (request.ConversionFactor.HasValue && request.ConversionFactor.Value != 1.0m)))
         {
             return Result.Failure<CreateInventoryItemResponseDto>(InventoryItemErrors.InvalidItemType);
@@ -46,6 +46,16 @@ internal sealed class CreateInventoryItemCommandHandler(
         if (unitCheck.IsFailure)
         {
             return Result.Failure<CreateInventoryItemResponseDto>(unitCheck.Error);
+        }
+
+        if (request.PurchasePackageUnitId.HasValue)
+        {
+            var packageUnitCheck = await InventoryItemReferenceRules.CheckPackageUnitAsync(
+                unitRepository, request.PurchasePackageUnitId.Value, cancellationToken);
+            if (packageUnitCheck.IsFailure)
+            {
+                return Result.Failure<CreateInventoryItemResponseDto>(packageUnitCheck.Error);
+            }
         }
 
         if (request.InputProductId.HasValue)
@@ -63,13 +73,19 @@ internal sealed class CreateInventoryItemCommandHandler(
             ? InventoryItem.CreateReusableTool(orchard.Id, request.ItemName, request.StockUnitId)
             : InventoryItem.CreateConsumableMaterial(
                 orchard.Id, request.ItemName, request.StockUnitId, request.ConversionFactor ?? 1.0m,
-                request.InputProductId, request.PurchasePackage);
+                request.InputProductId, purchasePackageUnitId: request.PurchasePackageUnitId);
         if (created.IsFailure)
         {
             return Result.Failure<CreateInventoryItemResponseDto>(created.Error);
         }
 
         var item = created.Value;
+        var nameCheck = await InventoryItemReferenceRules.CheckDuplicateNameAsync(
+            itemRepository, orchard.Id, item.ItemName, excludedItemId: null, cancellationToken);
+        if (nameCheck.IsFailure)
+        {
+            return Result.Failure<CreateInventoryItemResponseDto>(nameCheck.Error);
+        }
         var history = ChangeHistory.Create(
             entityType: nameof(InventoryItem),
             entityId: item.Id,

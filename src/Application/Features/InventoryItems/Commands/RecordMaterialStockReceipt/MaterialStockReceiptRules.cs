@@ -10,16 +10,20 @@ internal static class MaterialStockReceiptRules
     public const decimal MinSignedDecimal184 = -99_999_999_999_999.9999m;
     public const decimal MaxAmount = 9999999999999999.99m;
 
-    public static Result ValidateAmounts(InventoryItem item, decimal packageQuantity, decimal packagePrice)
+    public static Result ValidateAmounts(
+        InventoryItem item, decimal packageQuantity, decimal packagePrice, decimal? quantityPerPackage = null)
     {
         ArgumentNullException.ThrowIfNull(item);
 
-        if (item.ConversionFactor <= 0m)
+        // A receipt may override the bag size; the preflight must use the same factor as the domain (SPEC §22.4).
+        decimal factor = quantityPerPackage ?? item.ConversionFactor;
+
+        if (factor <= 0m)
         {
             return Result.Failure(InventoryItemErrors.InvalidConversionFactor);
         }
 
-        if (item.ConversionFactor > MaxDecimal184 || decimal.Round(item.ConversionFactor, 4, MidpointRounding.ToEven) != item.ConversionFactor)
+        if (factor > MaxDecimal184 || decimal.Round(factor, 4, MidpointRounding.ToEven) != factor)
         {
             return Result.Failure(InventoryItemErrors.ReceiptValueOutOfRange);
         }
@@ -48,7 +52,7 @@ internal static class MaterialStockReceiptRules
             }
         }
 
-        decimal stockQuantity = packageQuantity * item.ConversionFactor;
+        decimal stockQuantity = packageQuantity * factor;
         if (stockQuantity <= 0m || stockQuantity > MaxDecimal184 || decimal.Round(stockQuantity, 4, MidpointRounding.ToEven) != stockQuantity)
         {
             return Result.Failure(InventoryItemErrors.ReceiptValueOutOfRange);
@@ -60,7 +64,7 @@ internal static class MaterialStockReceiptRules
             return Result.Failure(InventoryItemErrors.ReceiptValueOutOfRange);
         }
 
-        decimal unitPrice = packagePrice / item.ConversionFactor;
+        decimal unitPrice = packagePrice / factor;
         decimal roundedUnitPrice = Math.Round(unitPrice, 4, MidpointRounding.ToEven);
         if (roundedUnitPrice <= 0m || roundedUnitPrice > MaxDecimal184)
         {

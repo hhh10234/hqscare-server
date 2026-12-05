@@ -5089,7 +5089,9 @@ public class OpenApiErrorMappingIntegrityTests
                     ("InventoryItem.ConversionFactor.Positive", "validationErrorItem"),
                     ("InventoryItem.ConversionFactor.OutOfRange", "validationErrorItem"),
                     ("InventoryItem.ConversionFactor.PrecisionInvalid", "validationErrorItem"),
-                    ("InventoryItem.PurchasePackage.TooLong", "validationErrorItem"),
+                    ("InventoryItem.PurchasePackageUnitId.InvalidValue", "validationErrorItem"),
+                    ("InventoryItem.ConversionFactor.RequiresPackageUnit", "validationErrorItem"),
+                    ("InventoryItem.InvalidPackageSize", "errorCode")
                 ],
                 [401] =
                 [
@@ -5106,7 +5108,9 @@ public class OpenApiErrorMappingIntegrityTests
                 ],
                 [409] =
                 [
-                    ("InventoryItem.StockUnitInactive", "errorCode")
+                    ("InventoryItem.StockUnitInactive", "errorCode"),
+                    ("InventoryItem.PackageUnitInactive", "errorCode"),
+                    ("InventoryItem.DuplicateName", "errorCode")
                 ],
                 [415] =
                 [
@@ -5150,7 +5154,8 @@ public class OpenApiErrorMappingIntegrityTests
                 ],
                 [409] =
                 [
-                    ("InventoryItem.StockUnitInactive", "errorCode")
+                    ("InventoryItem.StockUnitInactive", "errorCode"),
+                    ("InventoryItem.DuplicateName", "errorCode")
                 ],
                 [415] =
                 [
@@ -5529,9 +5534,11 @@ public class OpenApiErrorMappingIntegrityTests
                     ("InventoryItem.ItemName.TooLong", "validationErrorItem"),
                     ("InventoryItem.StockUnitId.Required", "validationErrorItem"),
                     ("InventoryItem.InputProductId.InvalidValue", "validationErrorItem"),
-                    ("InventoryItem.PurchasePackage.TooLong", "validationErrorItem"),
                     ("InventoryItem.ConversionFactor.OutOfRange", "validationErrorItem"),
-                    ("InventoryItem.InvalidItemType", "errorCode")
+                    ("InventoryItem.PurchasePackageUnitId.InvalidValue", "validationErrorItem"),
+                    ("InventoryItem.ConversionFactor.RequiresPackageUnit", "validationErrorItem"),
+                    ("InventoryItem.InvalidItemType", "errorCode"),
+                    ("InventoryItem.InvalidPackageSize", "errorCode")
                 ],
                 [401] =
                 [
@@ -5551,7 +5558,9 @@ public class OpenApiErrorMappingIntegrityTests
                 [
                     ("InventoryItem.StockUnitInactive", "errorCode"),
                     ("InventoryItem.InputProductInactive", "errorCode"),
-                    ("InventoryItem.ProductAlreadyMapped", "errorCode")
+                    ("InventoryItem.ProductAlreadyMapped", "errorCode"),
+                    ("InventoryItem.PackageUnitInactive", "errorCode"),
+                    ("InventoryItem.DuplicateName", "errorCode")
                 ],
                 [415] =
                 [
@@ -5583,9 +5592,11 @@ public class OpenApiErrorMappingIntegrityTests
                     ("InventoryItem.ItemName.TooLong", "validationErrorItem"),
                     ("InventoryItem.StockUnitId.Required", "validationErrorItem"),
                     ("InventoryItem.InputProductId.InvalidValue", "validationErrorItem"),
-                    ("InventoryItem.PurchasePackage.TooLong", "validationErrorItem"),
                     ("InventoryItem.ConversionFactor.OutOfRange", "validationErrorItem"),
-                    ("InventoryItem.InvalidItemType", "errorCode")
+                    ("InventoryItem.PurchasePackageUnitId.InvalidValue", "validationErrorItem"),
+                    ("InventoryItem.ConversionFactor.RequiresPackageUnit", "validationErrorItem"),
+                    ("InventoryItem.InvalidItemType", "errorCode"),
+                    ("InventoryItem.InvalidPackageSize", "errorCode")
                 ],
                 [401] =
                 [
@@ -5609,7 +5620,10 @@ public class OpenApiErrorMappingIntegrityTests
                     ("InventoryItem.UnitCannotBeChanged", "errorCode"),
                     ("InventoryItem.StockUnitInactive", "errorCode"),
                     ("InventoryItem.InputProductInactive", "errorCode"),
-                    ("InventoryItem.ProductAlreadyMapped", "errorCode")
+                    ("InventoryItem.ProductAlreadyMapped", "errorCode"),
+                    ("InventoryItem.ConversionFactorLocked", "errorCode"),
+                    ("InventoryItem.PackageUnitInactive", "errorCode"),
+                    ("InventoryItem.DuplicateName", "errorCode")
                 ],
                 [415] =
                 [
@@ -5656,7 +5670,8 @@ public class OpenApiErrorMappingIntegrityTests
                 [
                     ("Common.ConcurrencyConflict", "errorCode"),
                     ("InventoryItem.AlreadyActive", "errorCode"),
-                    ("InventoryItem.AlreadyRetired", "errorCode")
+                    ("InventoryItem.AlreadyRetired", "errorCode"),
+                    ("InventoryItem.DuplicateName", "errorCode")
                 ],
                 [415] =
                 [
@@ -5693,10 +5708,15 @@ public class OpenApiErrorMappingIntegrityTests
                     ("InventoryItem.SourceType.Required", "validationErrorItem"),
                     ("InventoryItem.SourceType.InvalidValue", "validationErrorItem"),
                     ("InventoryItem.Note.TooLong", "validationErrorItem"),
+                    ("InventoryItem.PackageUnitId.InvalidValue", "validationErrorItem"),
+                    ("InventoryItem.PackageUnitId.Required", "validationErrorItem"),
+                    ("InventoryItem.QuantityPerPackage.Required", "validationErrorItem"),
+                    ("InventoryItem.QuantityPerPackage.OutOfRange", "validationErrorItem"),
                     ("InventoryItem.InvalidItemType", "errorCode"),
                     ("InventoryItem.InvalidConversionFactor", "errorCode"),
                     ("InventoryItem.InvalidReceiptPrice", "errorCode"),
-                    ("InventoryItem.ReceiptValueOutOfRange", "errorCode")
+                    ("InventoryItem.ReceiptValueOutOfRange", "errorCode"),
+                    ("InventoryItem.InvalidPackageSize", "errorCode")
                 ],
                 [401] =
                 [
@@ -5709,12 +5729,14 @@ public class OpenApiErrorMappingIntegrityTests
                 [404] =
                 [
                     ("MemberOrchard.NotFound", "errorCode"),
-                    ("InventoryItem.NotFound", "errorCode")
+                    ("InventoryItem.NotFound", "errorCode"),
+                    ("Unit.NotFound", "errorCode")
                 ],
                 [409] =
                 [
                     ("Common.ConcurrencyConflict", "errorCode"),
-                    ("InventoryItem.ItemRetired", "errorCode")
+                    ("InventoryItem.ItemRetired", "errorCode"),
+                    ("InventoryItem.PackageUnitInactive", "errorCode")
                 ],
                 [415] =
                 [

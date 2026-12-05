@@ -14,6 +14,23 @@
 
 ## [Chưa phát hành]
 
+### 2026-12-05 — `feat/fe05-structured-package` hợp nhất `develop` `7c00536` (PR #75 Issue #72 FE-02 đóng thiếu/hủy hợp đồng, PR #77 FE-02 điều chỉnh thông báo nhu cầu)
+
+> **`openapi.json` SHA-256:** `C951C4B1CE5B1BF28D90D99E7E8BAA3154F62AE4C6B2341804B593ACF03C1424` (3,989,665 byte, 253 operation) — FE chỉ `api:sync` khi hash file nguồn trùng giá trị này. **Thay thế** hash `9E2218FD…DA41` của mục hợp nhất `89b0743` (nhánh này) và hash `BDFF30FC…7C82` của mục hợp nhất `feat/issue-72-fe02-contract-closure` bên dưới cho nhánh này.
+
+- 🔧 **CHANGED — không có thay đổi hợp đồng mới:** `openapi.json` = hợp đồng `develop` `7c00536` (253 operation, SHA-256 `BDFF30FC…7C82`) + đúng phần thay đổi của mục FE-05 2026-12-03 bên dưới (6 operation `InventoryItems_*`, 7 schema). Các mục của hai bên bên dưới giữ nguyên nội dung.
+- **Schema dùng chung:** so với `develop` `7c00536`: không operation, schema hay mã lỗi nào bị xoá hoặc đổi tên. Catalog lỗi 1.174 mã (+10 của FE-05 task B; 1.163 không tính G6 và staging: Domain 477, Application 674, Api 12).
+- **Migration:** thêm `20261205161755_MergeStructuredPurchasePackageAfterDevelopFe02` (rỗng, chỉ mang model đích hợp nhất) sau `20261205104617_AddSupplyRequestChanges` của `develop`; không đổi schema.
+- **FE:** nhánh FE của task B `api:sync` bằng hash này.
+
+### 2026-12-05 — `feat/fe05-structured-package` hợp nhất `develop` `89b0743` (PR #74 FE-05 sắp xếp, PR #71 Issue #48, PR #73 `improve-batch-1`)
+
+> **`openapi.json` SHA-256:** `9E2218FD455570C93737D5EB3E03B391A000CF02F8836E9C9E8D8BA8D0D7DA41` (3,908,439 byte, 249 operation) — FE chỉ `api:sync` khi hash file nguồn trùng giá trị này. **Thay thế** hash `CC472710…13E1` của mục FE-05 2026-12-03 và hash `1ED3504C…E219` của mục hợp nhất 2026-12-05 (`feat/fe05-inventory-sort`) bên dưới cho nhánh này.
+
+- 🔧 **CHANGED — không có thay đổi hợp đồng mới:** `openapi.json` = hợp đồng `develop` `89b0743` (249 operation, SHA-256 `1ED3504C…E219`) + đúng phần thay đổi của mục FE-05 2026-12-03 bên dưới (quy cách đóng gói có cấu trúc, cỡ bao khi nhập kho, khoá hệ số, chặn trùng tên). Các mục của hai bên bên dưới giữ nguyên nội dung.
+- **Schema dùng chung:** so với `develop` `89b0743`: không operation, schema hay mã lỗi nào bị xoá hoặc đổi tên; 7 schema và khai báo lỗi của 6 operation `InventoryItems_*` đổi đúng như mục FE-05 2026-12-03. Catalog lỗi 1.157 mã (+10; 1.146 không tính G6 và staging: Domain 464, Application 670, Api 12).
+- **FE:** nhánh FE của task B (`feat/fe05-structured-package`) `api:sync` bằng hash này.
+
 ### 2026-12-05 — `feat/issue-72-fe02-contract-closure` hợp nhất `develop` (PR #74 FE-05 sắp xếp danh sách kho)
 
 > **`openapi.json` SHA-256:** `BDFF30FC0B74B5D52B2A68DB5C08388AFA7FEAE2F7A39F476916D00E28F17C82` (3,972,207 byte, 253 operation) — FE chỉ `api:sync` khi hash file nguồn trùng giá trị này. **Thay thế** hash `79F6CD98…A6C9` của mục FE-02 §2 và `1ED3504C…E219` của mục FE-05 bên dưới.
@@ -61,6 +78,7 @@
 - 📦 **Hợp đồng (rebase lên `origin/develop` `69cd79e`):** **`251` operations** (`249` + `2`), **`124` request-body operations** (`122` + `2`), **`1,152` catalog codes** (`1,141` non-G6/non-staging: `465` Domain, `664` Application, `12` Api; `4` G6; `7` FE-02 staging). Migration `20261205091906_AddOutputContractClosure` (sau `20261204185103_ExpandNormalizedNameKeys`) chỉ thêm cột/CHECK.
 
 > **`openapi.json` SHA-256:** `E0F113724E0FD0061D72939911E5286A658E2BCCF84AE06AEE23AB7EF4128567` (3,930,052 byte, 251 operations) — sinh qua build `src/Api` trên nhánh `feat/issue-72-fe02-contract-closure`.
+
 ### 2026-12-05 — `feat/fe05-inventory-sort` hợp nhất `develop` `69cd79e` (PR #71 Issue #48, PR #73 `improve-batch-1`)
 
 > **`openapi.json` SHA-256:** `1ED3504C5D7334B090FFAC408257EEF2A77C4E8E7598FA850E8A7563090CE219` (3,890,981 byte, 249 operation) — FE chỉ `api:sync` khi hash file nguồn trùng giá trị này. **Thay thế** hash `36C15FDE…B229` của mục FE-05 2026-12-02 và hash `4BC67867…437B` của mục hợp nhất 2026-12-04 bên dưới cho nhánh này.
@@ -68,6 +86,43 @@
 - 🔧 **CHANGED — không có thay đổi hợp đồng mới:** `openapi.json` = hợp đồng `develop` `69cd79e` (249 operation, SHA-256 `4BC67867…437B`) + phần sắp xếp danh sách kho của mục FE-05 2026-12-02 bên dưới (2 query `sortBy`, `sortDirection` của `InventoryItems_GetItems`). Các mục của hai bên bên dưới giữ nguyên nội dung.
 - **Schema dùng chung:** so với `develop` `69cd79e`: không operation, schema hay mã lỗi nào bị xoá hoặc đổi tên; chỉ `InventoryItems_GetItems` đổi (thêm 2 tham số, 2 mã validation trong khai báo 400). Thêm 2 schema `InventoryItemSortField`, `SortDirection` và 2 mã `InventoryItem.SortBy.InvalidValue`, `Common.SortDirection.InvalidValue`. Catalog lỗi 1.147 mã (1.136 không tính G6 và staging: Domain 460, Application 664, Api 12).
 - **FE:** nhánh FE `feat/fe05-inventory-sort` cần `api:sync` lại bằng hash này.
+
+### 2026-12-03 — FE-05: quy cách đóng gói có cấu trúc, cỡ bao khi nhập kho, khoá hệ số, chặn trùng tên
+
+> Nhánh `feat/fe05-structured-package` (tách từ `feat/fe05-inventory-sort` `91aff36`; PR xếp chồng, merge task A trước). SPEC `feat-inventory-costing` v1.13.0 §22.
+> **`openapi.json` SHA-256:** `CC47271012A461708451670821F9CDDA5F273606E4AB6D643D0E18C257EE13E1` (3,762,600 byte, 236 operation) — FE chỉ `api:sync` khi hash file nguồn trùng giá trị này. **Thay thế** hash `36C15FDE…B229` của mục 2026-12-02 bên dưới.
+
+- 💥 **BREAKING** — bỏ field chữ tự do `purchasePackage` khỏi body `CreateInventoryItemRequest` (`InventoryItems_CreateItem`), `UpdateInventoryItemRequest`
+  (`InventoryItems_UpdateItem`), `CreateLocalMaterialRequest` (`InventoryItems_CreateLocalMaterial`); thay bằng `purchasePackageUnitId` (uuid, nullable — id đơn vị bao
+  trong danh mục `Units`). Client cũ vẫn gửi `purchasePackage` thì **không** bị 400 (field thừa bị bỏ qua) nhưng giá trị **không còn được lưu**.
+  - `conversionFactor` giữ nguyên nghĩa: số đơn vị tồn trong một bao mặc định.
+  - Vật tư không gửi `purchasePackageUnitId` → `conversionFactor` phải bằng 1, nếu không 400 `validationErrors[].code = InventoryItem.ConversionFactor.RequiresPackageUnit`.
+  - Đơn vị bao trùng đơn vị tồn mà hệ số ≠ 1 → 400 `InventoryItem.InvalidPackageSize`. Đơn vị bao không tồn tại → 404 `Unit.NotFound`; đơn vị bao mới chọn đang ngưng dùng
+    → 409 `InventoryItem.PackageUnitInactive` (đơn vị đang gắn sẵn thì giữ được). Công cụ gửi `purchasePackageUnitId` → 400 `InventoryItem.InvalidItemType`.
+  - Mỗi lần `PUT` thành công đặt `purchasePackage` (chữ cũ) về `null`; lịch sử thay đổi vẫn giữ giá trị cũ.
+- 💥 **BREAKING** — khoá hệ số: khi vật tư đã có ít nhất một lần nhập kho (UC-069 hoặc nhận hàng HTX), `PUT` đổi `conversionFactor` → 409 `InventoryItem.ConversionFactorLocked`.
+  Đơn vị bao mặc định vẫn đổi được.
+- 💥 **BREAKING** — chặn trùng tên: tên trùng một mặt hàng `Active` khác cùng vườn (mọi loại, không phân biệt hoa thường, đã gộp khoảng trắng) → 409 `InventoryItem.DuplicateName`
+  ở `InventoryItems_CreateItem`, `InventoryItems_CreateLocalMaterial`, `InventoryItems_CreateLocalTool`, `InventoryItems_UpdateItem` (chỉ khi tên đổi) và
+  `InventoryItems_UpdateItemStatus` (dùng lại `Retired` → `Active`).
+- ➕ **ADDED** — nhập kho theo cỡ bao (`InventoryItems_RecordMaterialReceipt`, `RecordMaterialStockReceiptRequest`): 2 field tuỳ chọn `packageUnitId` (uuid) và
+  `quantityPerPackage` (số đơn vị tồn mỗi bao, > 0, tối đa 4 chữ số thập phân). Gửi cả hai hoặc không gửi (400 `InventoryItem.PackageUnitId.Required` /
+  `InventoryItem.QuantityPerPackage.Required`); không gửi → dùng quy cách mặc định của vật tư (hành vi cũ). Số lượng tồn = `packageQuantity × quantityPerPackage`,
+  đơn giá vốn tính theo đơn vị tồn (WAC không đổi công thức). Đơn vị không tồn tại → 404 `Unit.NotFound`; ngưng dùng → 409 `InventoryItem.PackageUnitInactive`;
+  trùng đơn vị tồn mà `quantityPerPackage` ≠ 1 → 400 `InventoryItem.InvalidPackageSize`. Response vẫn 200 rỗng.
+- ➕ **ADDED** — field đọc: `InventoryItemDto` thêm `purchasePackageUnitId`, `purchasePackageUnitName`, `conversionFactorLocked` (boolean, `true` khi đã có lần nhập kho);
+  `InventoryMovementDto` thêm `packageUnitId`, `packageUnitName`, `quantityPerPackage` (lần nhập cũ có `packageQuantity`: `quantityPerPackage` được điền lại từ dữ liệu,
+  `packageUnitId` = `null`; nhận hàng HTX: cả hai `null`); `LocalInventoryItemDto` thêm `purchasePackageUnitId`. `purchasePackage` trong các DTO đọc giữ nguyên (dữ liệu cũ).
+- ➕ **ADDED** 10 mã lỗi: Domain `InventoryItem.ConversionFactorLocked` (409), `InventoryItem.DuplicateName` (409), `InventoryItem.InvalidPackageSize` (400),
+  `InventoryItem.PackageUnitInactive` (409); Application (`validationErrors[].code`) `InventoryItem.PurchasePackageUnitId.InvalidValue`,
+  `InventoryItem.ConversionFactor.RequiresPackageUnit`, `InventoryItem.PackageUnitId.InvalidValue`, `InventoryItem.PackageUnitId.Required`,
+  `InventoryItem.QuantityPerPackage.Required`, `InventoryItem.QuantityPerPackage.OutOfRange`.
+- 🔧 **CHANGED** — `InventoryItem.PurchasePackage.TooLong` không còn phát ra (field đã bỏ) và đã gỡ khỏi khai báo lỗi của các operation; mã vẫn còn trong catalog.
+- **Schema dùng chung:** không operation, schema hay mã lỗi nào bị xoá hoặc đổi tên. Đổi 7 schema: `CreateInventoryItemRequest`, `UpdateInventoryItemRequest`,
+  `CreateLocalMaterialRequest` (−`purchasePackage`, +`purchasePackageUnitId`), `RecordMaterialStockReceiptRequest`, `InventoryItemDto`, `InventoryMovementDto`,
+  `LocalInventoryItemDto` (chỉ thêm field). Khai báo lỗi đổi ở 6 operation `InventoryItems_*` nêu trên. Catalog lỗi 1.135 mã (+10: Domain +4, Application +6).
+- **FE:** `api:sync` theo hash trên. Form vật tư chọn đơn vị bao + nhập hệ số (khoá ô hệ số khi `conversionFactorLocked`); form nhập kho cho chọn cỡ bao khác mặc định;
+  hiển thị 409 `InventoryItem.DuplicateName`, `InventoryItem.ConversionFactorLocked`, `InventoryItem.PackageUnitInactive` theo `errorCode`.
 
 ### 2026-12-02 — FE-05: sắp xếp danh sách mặt hàng tồn kho (`InventoryItems_GetItems`)
 

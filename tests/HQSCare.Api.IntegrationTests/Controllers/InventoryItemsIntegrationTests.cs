@@ -257,6 +257,7 @@ public class InventoryItemsIntegrationTests
     {
         var (client, orchardId, _, _) = await SetupOwnerAsync();
         var unitId = await SeedUnitAsync();
+        var packageUnitId = await SeedUnitAsync();
         var productId = await CreateProductAsync(active: true);
 
         var request = new CreateInventoryItemRequest(
@@ -264,7 +265,7 @@ public class InventoryItemsIntegrationTests
             "Mapped Material",
             unitId,
             productId,
-            "Bao 50kg",
+            packageUnitId,
             50m);
 
         var item = await CreateItemAsync(client, orchardId, request);
@@ -273,7 +274,8 @@ public class InventoryItemsIntegrationTests
         {
             Assert.That(item.InputProductId, Is.EqualTo(productId));
             Assert.That(item.InputProductName, Does.StartWith("Prod_"));
-            Assert.That(item.PurchasePackage, Is.EqualTo("Bao 50kg"));
+            Assert.That(item.PurchasePackage, Is.Null);
+            Assert.That(item.PurchasePackageUnitId, Is.EqualTo(packageUnitId));
             Assert.That(item.ConversionFactor, Is.EqualTo(50m));
         });
     }
@@ -469,9 +471,9 @@ public class InventoryItemsIntegrationTests
             var uow = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
 
             var created1 = InventoryItem.CreateConsumableMaterial(
-                orchardId, "Concurrent Item 1", unitId, conversionFactor: 1.0m, inputProductId: productId, purchasePackage: null);
+                orchardId, "Concurrent Item 1", unitId, conversionFactor: 1.0m, inputProductId: productId);
             var created2 = InventoryItem.CreateConsumableMaterial(
-                orchardId, "Concurrent Item 2", unitId, conversionFactor: 1.0m, inputProductId: productId, purchasePackage: null);
+                orchardId, "Concurrent Item 2", unitId, conversionFactor: 1.0m, inputProductId: productId);
 
             Assert.That(created1.IsSuccess, Is.True, "Test inventory item must be valid.");
             Assert.That(created2.IsSuccess, Is.True, "Test inventory item must be valid.");
@@ -501,20 +503,22 @@ public class InventoryItemsIntegrationTests
         var (client, orchardId, _, _) = await SetupOwnerAsync();
         var unit1Id = await SeedUnitAsync();
         var unit2Id = await SeedUnitAsync();
+        var packageUnit1Id = await SeedUnitAsync();
+        var packageUnit2Id = await SeedUnitAsync();
 
         var created = await CreateItemAsync(client, orchardId, new CreateInventoryItemRequest(
             InventoryItemType.ConsumableMaterial,
             "Initial Name",
             unit1Id,
             null,
-            "Pkg 1",
+            packageUnit1Id,
             10m));
 
         var updateReq = new UpdateInventoryItemRequest(
             "Updated Name",
             unit2Id,
             null,
-            "Pkg 2",
+            packageUnit2Id,
             20m,
             created.RowVersion);
 
@@ -529,7 +533,8 @@ public class InventoryItemsIntegrationTests
         {
             Assert.That(updated!.ItemName, Is.EqualTo("Updated Name"));
             Assert.That(updated.StockUnitId, Is.EqualTo(unit2Id));
-            Assert.That(updated.PurchasePackage, Is.EqualTo("Pkg 2"));
+            Assert.That(updated.PurchasePackage, Is.Null);
+            Assert.That(updated.PurchasePackageUnitId, Is.EqualTo(packageUnit2Id));
             Assert.That(updated.ConversionFactor, Is.EqualTo(20m));
             Assert.That(updated.RowVersion, Is.Not.EqualTo(created.RowVersion));
         });
@@ -565,7 +570,7 @@ public class InventoryItemsIntegrationTests
             latest1!.ItemName,
             unit2Id,
             null,
-            latest1.PurchasePackage,
+            null,
             latest1.ConversionFactor,
             latest1.RowVersion);
 
@@ -581,8 +586,8 @@ public class InventoryItemsIntegrationTests
             "New Name Same Unit",
             unit1Id,
             null,
-            latest2!.PurchasePackage,
-            latest2.ConversionFactor,
+            null,
+            latest2!.ConversionFactor,
             latest2.RowVersion);
 
         using var changeNameResponse = await client.PutAsJsonAsync(

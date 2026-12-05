@@ -30,6 +30,8 @@ internal sealed class WithdrawCommitmentCommandHandler(CommitmentMutationGuard g
         await histories.AddAsync(ChangeHistory.Create("OutputCommitment", commitment.Id, "Delete", "DeletedAt",
             JsonSerializer.Serialize(new { DeletedAt = (DateTimeOffset?)null }), JsonSerializer.Serialize(new { commitment.DeletedAt }), command.Reason,
             actor.Id, ActorType.User, now, clientIp: ip.ClientIp), ct);
+        await guard.NotifyIfAllocatedAsync(commitment, now,
+            allocation => CommitmentChangeMessage.Withdrawn(allocation, commitment.CommittedQuantity, command.Reason), ct);
         return Result.Success(new CommitmentMutationDto(commitment.Id, commitment.SupplyRequestItemId, commitment.CommittedQuantity,
             commitment.DeletedAt, () => commitment.RowVersion));
     }

@@ -2,7 +2,7 @@ using HQSCare.Domain.Common;
 
 namespace HQSCare.Application.Common.Interfaces;
 
-public enum ContractDocumentPurpose { Commercial, FinalDeliveryReceipt }
+public enum ContractDocumentPurpose { Commercial, FinalDeliveryReceipt, Amendment }
 public sealed record StagedContractUploadReceipt(Guid Id, ContractDocumentPurpose Purpose, Guid? TargetContractId,
     string OriginalFileName, string ContentType, long FileSize, DateTimeOffset ExpiresAt, string Status, byte[] RowVersion);
 public sealed record StageContractDocumentInput(byte[] Content, string OriginalFileName, string ContentType,

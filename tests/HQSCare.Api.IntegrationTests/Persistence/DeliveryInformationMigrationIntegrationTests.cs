@@ -48,8 +48,15 @@ public class DeliveryInformationMigrationIntegrationTests
             await HistoricalMigrationDatabase.InsertZoneAsync(db, zone, zoneLegacyCode, ct);
             db.Attach(zone);
             await Phase7SupplyChainPersistenceIntegrationTests.InsertLegacyContractAsync(db, contract, now);
-            await db.AddRangeAsync([unit, lifecycle, season, request], ct);
+            await db.AddRangeAsync([unit, lifecycle, season], ct);
             await db.SaveChangesAsync();
+            // Raw SQL: the current model maps columns (ClosedAt, ClosureReason, MemberPurchasePrice) added after this historical migration.
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO OrchardSupplyRequests (Id,OutputContractId,RequestCode,Status,CreatedAt)
+                VALUES ({request.Id},{contract.Id},{request.RequestCode},{(int)request.Status},{now});
+                INSERT INTO SupplyRequestItems (Id,OrchardSupplyRequestId,ContractItemId,QuantityNeeded,QualityCriteria,ResponseDeadline,DeliveryDeadline,CreatedAt)
+                VALUES ({supply.Id},{request.Id},{item.Id},{supply.QuantityNeeded},{supply.QualityCriteria},{supply.ResponseDeadline},{supply.DeliveryDeadline},{now});
+                """);
             await db.Database.ExecuteSqlInterpolatedAsync($"""
                 INSERT INTO DeliveryLots (Id,LotCode,MemberOrchardId,SupplyRequestItemId,CropSeasonId,ZoneId,
                     DeliveryDate,DeliveredQuantity,DeliveredAt,Status,CreatedAt)

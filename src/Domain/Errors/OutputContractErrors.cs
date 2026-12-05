@@ -112,4 +112,14 @@ public static class OutputContractErrors
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error ContractCompletionConditionsNotMet =
         Error.Validation(ContractCompletionConditionsNotMetCode, "Contract completion conditions not met: ensure sufficient QC accepted volume, zero pending lots, and final handover details.");
+
+    public const string NoChangesCode = "OutputContract.NoChanges";
+
+    [ErrorMetadata(
+        Description = "The amendment does not change the contract.",
+        Conditions = "Header, items and removed items equal the current contract and no appendix is attached.",
+        Distinctions = "Nothing is saved; no amendment, history or notification is recorded.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error NoChanges = Error.Validation(NoChangesCode, "The amendment does not change the contract.");
 }

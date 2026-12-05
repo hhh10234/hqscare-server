@@ -143,6 +143,27 @@ public sealed class ContractItem : BaseAuditableEntity
         return Result.Success();
     }
 
+    internal bool ChangesIdentity(ContractItemAmendment input) =>
+        input.FruitTypeId != FruitTypeId || input.VarietyId != VarietyId || input.UnitId != UnitId;
+
+    internal bool Differs(ContractItemAmendment input) => ChangesIdentity(input) ||
+        input.QualityCriteria.Trim() != QualityCriteria || NormalizeGrade(input.Grade) != Grade ||
+        input.RequiredQuantity != RequiredQuantity || input.AgreedUnitPrice != AgreedUnitPrice || input.DeliveryDeadline != DeliveryDeadline;
+
+    internal void Apply(ContractItemAmendment input)
+    {
+        FruitTypeId = input.FruitTypeId;
+        VarietyId = input.VarietyId;
+        UnitId = input.UnitId;
+        QualityCriteria = input.QualityCriteria.Trim();
+        Grade = NormalizeGrade(input.Grade);
+        RequiredQuantity = input.RequiredQuantity;
+        AgreedUnitPrice = input.AgreedUnitPrice;
+        DeliveryDeadline = input.DeliveryDeadline;
+    }
+
+    private static string? NormalizeGrade(string? grade) => string.IsNullOrWhiteSpace(grade) ? null : grade.Trim();
+
     internal void ApplyBuyerDelivery(decimal quantityDeliveredToBuyer)
     {
         QuantityDeliveredToBuyer = quantityDeliveredToBuyer;

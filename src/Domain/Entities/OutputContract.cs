@@ -189,6 +189,121 @@ public sealed class OutputContract : BaseAuditableEntity
         return Result.Success();
     }
 
+    // UC-088, GBR-122: amends an open contract. All checks run before any change, so a failure leaves the contract untouched.
+    // Items not listed and not removed stay as they are; the contract code is not amendable.
+    public Result<ContractAmendmentChanges> Amend(
+        string buyerName,
+        DateOnly signingDate,
+        DateOnly expiryDate,
+        string? notes,
+        IReadOnlyList<ContractItemAmendment> items,
+        IReadOnlyList<Guid> removedItemIds,
+        IReadOnlyDictionary<Guid, ContractItemUsage> usage,
+        bool hasAppendix)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(buyerName);
+        if (Status != OutputContractStatus.Open)
+        {
+            return Result.Failure<ContractAmendmentChanges>(NotOpenError(Status));
+        }
+
+        if (expiryDate < signingDate)
+        {
+            return Result.Failure<ContractAmendmentChanges>(OutputContractErrors.ExpiryDatePrecedesSigning);
+        }
+
+        var existing = _contractItems.ToDictionary(i => i.Id);
+        foreach (var id in removedItemIds)
+        {
+            if (!existing.ContainsKey(id))
+            {
+                return Result.Failure<ContractAmendmentChanges>(ContractItemErrors.NotFound(id));
+            }
+
+            if (usage.TryGetValue(id, out var used) && used.InUse)
+            {
+                return Result.Failure<ContractAmendmentChanges>(ContractItemErrors.InUse);
+            }
+        }
+
+        var changed = new List<(ContractItem Item, ContractItemAmendment Input)>();
+        foreach (var input in items)
+        {
+            if (string.IsNullOrWhiteSpace(input.QualityCriteria))
+            {
+                return Result.Failure<ContractAmendmentChanges>(ContractItemErrors.QualityCriteriaRequired);
+            }
+
+            if (input.Id is not { } id)
+            {
+                continue;
+            }
+
+            if (!existing.TryGetValue(id, out var item) || removedItemIds.Contains(id))
+            {
+                return Result.Failure<ContractAmendmentChanges>(ContractItemErrors.NotFound(id));
+            }
+
+            if (!item.Differs(input))
+            {
+                continue;
+            }
+
+            var facts = usage.TryGetValue(id, out var found) ? found : new ContractItemUsage(false, 0m, null);
+            if (facts.InUse && (item.ChangesIdentity(input) ||
+                facts.LatestSupplyDeliveryDeadline is { } latest && input.DeliveryDeadline < latest))
+            {
+                return Result.Failure<ContractAmendmentChanges>(ContractItemErrors.InUse);
+            }
+
+            if (input.RequiredQuantity < facts.AcceptedQuantity)
+            {
+                return Result.Failure<ContractAmendmentChanges>(ContractItemErrors.RequiredBelowAccepted);
+            }
+
+            changed.Add((item, input));
+        }
+
+        var trimmedBuyer = buyerName.Trim();
+        var trimmedNotes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
+        var headerChanged = trimmedBuyer != BuyerName || signingDate != SigningDate || expiryDate != ExpiryDate || trimmedNotes != Notes;
+        var additions = items.Where(i => i.Id is null).ToList();
+        if (!headerChanged && changed.Count == 0 && additions.Count == 0 && removedItemIds.Count == 0 && !hasAppendix)
+        {
+            return Result.Failure<ContractAmendmentChanges>(OutputContractErrors.NoChanges);
+        }
+
+        var added = new List<Guid>();
+        foreach (var input in additions)
+        {
+            var created = AddItem(input.FruitTypeId, input.UnitId, input.QualityCriteria, input.RequiredQuantity, input.AgreedUnitPrice,
+                input.DeliveryDeadline, input.VarietyId, input.Grade);
+            if (created.IsFailure)
+            {
+                return Result.Failure<ContractAmendmentChanges>(created.Error);
+            }
+
+            added.Add(created.Value.Id);
+        }
+
+        foreach (var (item, input) in changed)
+        {
+            item.Apply(input);
+        }
+
+        foreach (var id in removedItemIds)
+        {
+            _contractItems.Remove(existing[id]);
+        }
+
+        BuyerName = trimmedBuyer;
+        SigningDate = signingDate;
+        ExpiryDate = expiryDate;
+        Notes = trimmedNotes;
+        return Result.Success(new ContractAmendmentChanges(headerChanged, changed.Select(c => c.Item.Id).ToArray(), added,
+            removedItemIds.ToArray()));
+    }
+
     // F1 (AMENDMENT-v0.5 §0): Completed keeps its original code so existing clients are unaffected.
     public static Error NotOpenError(OutputContractStatus status) =>
         status == OutputContractStatus.Completed ? OutputContractErrors.ContractAlreadyCompleted : OutputContractErrors.ContractNotOpen;

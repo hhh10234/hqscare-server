@@ -111,6 +111,12 @@ public static class InventoryItemValidationCodes
     public const string StatusInvalidValue = "InventoryItem.Status.InvalidValue";
 
     [ValidationCodeMetadata(
+        Description = "Sort field is invalid.",
+        Conditions = "sortBy is outside ItemName, ItemType, Status, OnHandQuantity and AvailableQuantity.",
+        Distinctions = "Unparsable query text is reported by Common.InvalidInputType during model binding, not by this code.")]
+    public const string SortByInvalidValue = "InventoryItem.SortBy.InvalidValue";
+
+    [ValidationCodeMetadata(
         Description = "Page number is out of range.",
         Conditions = "Page number is less than 1.",
         Distinctions = "Field-level validation error for pagination page number.")]

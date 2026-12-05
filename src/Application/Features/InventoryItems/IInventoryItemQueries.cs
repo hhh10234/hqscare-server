@@ -15,6 +15,8 @@ public interface IInventoryItemQueries
         string? searchTerm,
         InventoryItemType? itemType,
         InventoryItemStatus? status,
+        InventoryItemSortField sortBy,
+        SortDirection sortDirection,
         CancellationToken ct = default);
 
     Task<PaginatedList<InventoryItemDto>> GetPagedAsync(

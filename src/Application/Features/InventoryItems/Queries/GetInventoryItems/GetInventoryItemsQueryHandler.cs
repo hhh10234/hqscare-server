@@ -32,6 +32,8 @@ internal sealed class GetInventoryItemsQueryHandler(
             request.SearchTerm,
             request.ItemType,
             request.Status,
+            request.SortBy ?? InventoryItemSortField.ItemName,
+            request.SortDirection ?? SortDirection.Asc,
             ct);
         return Result.Success(page);
     }

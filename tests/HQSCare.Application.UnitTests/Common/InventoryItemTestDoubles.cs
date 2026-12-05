@@ -105,6 +105,8 @@ public sealed class FakeInventoryItemQueries : IInventoryItemQueries
         string? searchTerm,
         InventoryItemType? itemType,
         InventoryItemStatus? status,
+        InventoryItemSortField sortBy,
+        SortDirection sortDirection,
         CancellationToken ct = default)
     {
         return Task.FromResult(ItemsPagedResponse ?? new PaginatedList<InventoryItemDto>([], 0, pageNumber, pageSize));
@@ -119,7 +121,7 @@ public sealed class FakeInventoryItemQueries : IInventoryItemQueries
         string? searchTerm,
         CancellationToken ct = default)
     {
-        return GetPagedListAsync(orchardId, pageNumber, pageSize, searchTerm, itemType, status, ct);
+        return GetPagedListAsync(orchardId, pageNumber, pageSize, searchTerm, itemType, status, InventoryItemSortField.ItemName, SortDirection.Asc, ct);
     }
 
     public Task<PaginatedList<InventoryMovementDto>> GetMovementsPagedAsync(

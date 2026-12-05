@@ -14,6 +14,13 @@
 
 ## [Chưa phát hành]
 
+### 2026-12-05 — `feat/issue-72-fe02-contract-closure` hợp nhất `develop` (PR #74 FE-05 sắp xếp danh sách kho)
+
+> **`openapi.json` SHA-256:** `BDFF30FC0B74B5D52B2A68DB5C08388AFA7FEAE2F7A39F476916D00E28F17C82` (3,972,207 byte, 253 operation) — FE chỉ `api:sync` khi hash file nguồn trùng giá trị này. **Thay thế** hash `79F6CD98…A6C9` của mục FE-02 §2 và `1ED3504C…E219` của mục FE-05 bên dưới.
+
+- 🔧 **CHANGED — không có thay đổi hợp đồng mới:** hợp đồng = FE-02 §0–§2 (mục 2026-12-05 bên dưới) + FE-05 sắp xếp kho (`sortBy`, `sortDirection` trên `InventoryItems_GetItems`).
+- 📦 **Hợp đồng:** **`253` operations**, **`126` request-body operations**, **`1,164` catalog codes** (`1,153` non-G6/non-staging: `473` Domain, `668` Application, `12` Api; `4` G6; `7` FE-02 staging). Không có migration mới từ `develop`.
+
 ### 2026-12-05 — FE-02 AMENDMENT-v0.5 §2: Điều chỉnh thông báo nhu cầu sau phát hành và giá thu mua thành viên (UC-024 6.1–6.3, GBR-123, GBR-124)
 
 > Xếp chồng trên Issue #72 (`feat/issue-72-fe02-contract-closure`); số liệu hợp đồng dưới đây tính trên nhánh đó.
@@ -54,6 +61,31 @@
 - 📦 **Hợp đồng (rebase lên `origin/develop` `69cd79e`):** **`251` operations** (`249` + `2`), **`124` request-body operations** (`122` + `2`), **`1,152` catalog codes** (`1,141` non-G6/non-staging: `465` Domain, `664` Application, `12` Api; `4` G6; `7` FE-02 staging). Migration `20261205091906_AddOutputContractClosure` (sau `20261204185103_ExpandNormalizedNameKeys`) chỉ thêm cột/CHECK.
 
 > **`openapi.json` SHA-256:** `E0F113724E0FD0061D72939911E5286A658E2BCCF84AE06AEE23AB7EF4128567` (3,930,052 byte, 251 operations) — sinh qua build `src/Api` trên nhánh `feat/issue-72-fe02-contract-closure`.
+### 2026-12-05 — `feat/fe05-inventory-sort` hợp nhất `develop` `69cd79e` (PR #71 Issue #48, PR #73 `improve-batch-1`)
+
+> **`openapi.json` SHA-256:** `1ED3504C5D7334B090FFAC408257EEF2A77C4E8E7598FA850E8A7563090CE219` (3,890,981 byte, 249 operation) — FE chỉ `api:sync` khi hash file nguồn trùng giá trị này. **Thay thế** hash `36C15FDE…B229` của mục FE-05 2026-12-02 và hash `4BC67867…437B` của mục hợp nhất 2026-12-04 bên dưới cho nhánh này.
+
+- 🔧 **CHANGED — không có thay đổi hợp đồng mới:** `openapi.json` = hợp đồng `develop` `69cd79e` (249 operation, SHA-256 `4BC67867…437B`) + phần sắp xếp danh sách kho của mục FE-05 2026-12-02 bên dưới (2 query `sortBy`, `sortDirection` của `InventoryItems_GetItems`). Các mục của hai bên bên dưới giữ nguyên nội dung.
+- **Schema dùng chung:** so với `develop` `69cd79e`: không operation, schema hay mã lỗi nào bị xoá hoặc đổi tên; chỉ `InventoryItems_GetItems` đổi (thêm 2 tham số, 2 mã validation trong khai báo 400). Thêm 2 schema `InventoryItemSortField`, `SortDirection` và 2 mã `InventoryItem.SortBy.InvalidValue`, `Common.SortDirection.InvalidValue`. Catalog lỗi 1.147 mã (1.136 không tính G6 và staging: Domain 460, Application 664, Api 12).
+- **FE:** nhánh FE `feat/fe05-inventory-sort` cần `api:sync` lại bằng hash này.
+
+### 2026-12-02 — FE-05: sắp xếp danh sách mặt hàng tồn kho (`InventoryItems_GetItems`)
+
+> Nhánh `feat/fe05-inventory-sort` (tách từ `develop` `27622ce`). SPEC `feat-inventory-costing` v1.12.0 §21.
+> **`openapi.json` SHA-256:** `36C15FDE73B22756DB71FAEAEA1A0C7891E9C4C99C71274B96559C33C6AAB229` (3,745,142 byte, 236 operation) — FE chỉ `api:sync` khi hash file nguồn trùng giá trị này. **Thay thế** hash `91A4BF8C…D095` của mục 2026-12-01 bên dưới.
+
+- ➕ **ADDED** 2 query tuỳ chọn cho `GET /api/orchards/{orchardId}/inventory-items` (`InventoryItems_GetItems`):
+  - `sortBy` — enum `InventoryItemSortField`: `ItemName`, `ItemType`, `Status`, `OnHandQuantity`, `AvailableQuantity`.
+  - `sortDirection` — enum `SortDirection`: `Asc`, `Desc`.
+  - Thiếu `sortBy` → `ItemName`; thiếu `sortDirection` → `Asc`. Không gửi cả hai → thứ tự cũ `ItemName ASC, Id ASC` (client hiện tại không đổi hành vi).
+  - Khoá phụ: với cột khác `ItemName`, xếp tiếp `itemName` tăng dần; cuối cùng `id` tăng dần. Khoá phụ **không** đổi theo `sortDirection`.
+  - `AvailableQuantity` xếp theo đúng giá trị `availableQuantity` trả về (vật tư = tồn − giữ chỗ; công cụ = pool khả dụng). Công cụ luôn có `onHandQuantity` = 0.
+  - Response, quyền (chỉ chủ vườn, vườn người khác 404) và các endpoint khác không đổi.
+- ➕ **ADDED** 2 mã validation (`validationErrors[].code`, kèm 400 `Common.ValidationFailed`): `InventoryItem.SortBy.InvalidValue`, `Common.SortDirection.InvalidValue`.
+  Giá trị chữ không thuộc enum (vd. `sortBy=Foo`, `sortDirection=Up`) bị model binding từ chối trước: `Common.InvalidInputType` với `field` = `sortBy`/`sortDirection`.
+- **Schema:** thêm `InventoryItemSortField`, `SortDirection`; danh sách `enum` của hai schema có phần tử `null` vì chỉ dùng ở tham số tuỳ chọn. Không operation, schema
+  hay mã lỗi nào bị xoá hoặc đổi tên; catalog lỗi 1.125 mã (+2, Application 650).
+- **FE:** `api:sync` theo hash trên. Màn danh sách kho gửi `sortBy`/`sortDirection` (map `'ASC'|'DESC'` của `app-filter` → `Asc`/`Desc`).
 
 ### 2026-12-04 — Hợp nhất `origin/develop` (`291f8bf`, FE-06 Harvest & `improve-batch-1`) vào Issue #48 (B6)
 - Đồng bộ hợp đồng OpenAPI hợp nhất trên `feat/issue-48-business-codes-names` giữ nguyên B6 (bỏ năm mã danh mục khỏi hợp đồng công khai và FK) đồng thời tích hợp đầy đủ các endpoint/DTO mới từ `origin/develop` (`291f8bf`).

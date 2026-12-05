@@ -5419,7 +5419,9 @@ public class OpenApiErrorMappingIntegrityTests
                     ("Common.PageSize.OutOfRange", "validationErrorItem"),
                     ("Common.SearchTerm.TooLong", "validationErrorItem"),
                     ("InventoryItem.ItemType.InvalidValue", "validationErrorItem"),
-                    ("InventoryItem.Status.InvalidValue", "validationErrorItem")
+                    ("InventoryItem.Status.InvalidValue", "validationErrorItem"),
+                    ("InventoryItem.SortBy.InvalidValue", "validationErrorItem"),
+                    ("Common.SortDirection.InvalidValue", "validationErrorItem")
                 ],
                 [401] =
                 [

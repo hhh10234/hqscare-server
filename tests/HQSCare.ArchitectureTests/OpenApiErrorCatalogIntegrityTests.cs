@@ -34,13 +34,14 @@ public class OpenApiErrorCatalogIntegrityTests
         {
             // Union of develop (1094 codes, including FE-02, FE-03 and FE-04), FE-06 (+29 codes), FE-01 follow-ups (+13 codes),
             // and Issue #48 (+9 codes: 3 Domain name conflicts + 5 Application InvalidUnicode + Common.FruitType.Unsupported),
+            // and FE-05 inventory list sort (+2 Application codes: InventoryItem.SortBy.InvalidValue, Common.SortDirection.InvalidValue),
             // and Issue #72 FE-02 closure (+7 codes: 5 Domain + 2 Application),
             // and FE-02 supply request changes (+10 codes: 8 Domain + 2 Application).
             // Only the 4 reviewed G6 codes and 7 reviewed FE-02 staging codes are excluded from historical catalog counts.
-            Assert.That(fullCatalog, Has.Count.EqualTo(1123 + 9 + 4 + 9 + 7 + 10), "Merged error catalog must contain 1162 unique codes.");
-            Assert.That(catalog, Has.Count.EqualTo(1112 + 9 + 4 + 9 + 7 + 10), "Non-G6, non-staging error catalog must contain 1151 unique codes.");
+            Assert.That(fullCatalog, Has.Count.EqualTo(1123 + 9 + 4 + 9 + 2 + 7 + 10), "Merged error catalog must contain 1164 unique codes.");
+            Assert.That(catalog, Has.Count.EqualTo(1112 + 9 + 4 + 9 + 2 + 7 + 10), "Non-G6, non-staging error catalog must contain 1153 unique codes.");
             Assert.That(domainCount, Is.EqualTo(452 + 3 + 2 + 3 + 5 + 8), "Non-G6, non-staging Domain layer must declare 473 error codes.");
-            Assert.That(appCount, Is.EqualTo(648 + 6 + 2 + 6 + 2 + 2), "Application layer must declare 666 validation codes.");
+            Assert.That(appCount, Is.EqualTo(648 + 6 + 2 + 6 + 2 + 2 + 2), "Application layer must declare 668 validation codes.");
             Assert.That(catalog.Single(c => c.Code == "Common.FruitType.Unsupported").Layer, Is.EqualTo("Application"));
             Assert.That(apiCount, Is.EqualTo(12), "Non-staging Api layer must declare 12 error codes.");
         });

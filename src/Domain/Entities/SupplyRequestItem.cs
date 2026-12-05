@@ -20,7 +20,8 @@ public sealed class SupplyRequestItem : BaseAuditableEntity
         decimal quantityNeeded,
         string qualityCriteria,
         DateOnly responseDeadline,
-        DateOnly deliveryDeadline)
+        DateOnly deliveryDeadline,
+        decimal? memberPurchasePrice)
         : base(id)
     {
         OrchardSupplyRequestId = orchardSupplyRequestId;
@@ -29,7 +30,11 @@ public sealed class SupplyRequestItem : BaseAuditableEntity
         QualityCriteria = qualityCriteria;
         ResponseDeadline = responseDeadline;
         DeliveryDeadline = deliveryDeadline;
+        MemberPurchasePrice = memberPurchasePrice;
     }
+
+    // GBR-124: price the cooperative pays its members per unit (VND); NULL only for rows created before AMENDMENT-v0.5.
+    public const decimal MaxMemberPurchasePrice = 9_999_999_999_999_999.99m;
 
     public Guid OrchardSupplyRequestId { get; private set; }
 
@@ -43,6 +48,8 @@ public sealed class SupplyRequestItem : BaseAuditableEntity
 
     public DateOnly DeliveryDeadline { get; private set; }
 
+    public decimal? MemberPurchasePrice { get; private set; }
+
     public OrchardSupplyRequest? OrchardSupplyRequest { get; private set; }
 
     public ContractItem? ContractItem { get; private set; }
@@ -54,8 +61,9 @@ public sealed class SupplyRequestItem : BaseAuditableEntity
     public IReadOnlyCollection<DeliveryLot> DeliveryLots => _deliveryLots.AsReadOnly();
 
     internal void ApplyDraftUpdate(Guid contractItemId, decimal quantityNeeded, string qualityCriteria,
-        DateOnly responseDeadline, DateOnly deliveryDeadline)
+        DateOnly responseDeadline, DateOnly deliveryDeadline, decimal? memberPurchasePrice)
     {
+        MemberPurchasePrice = memberPurchasePrice;
         ContractItemId = contractItemId;
         QuantityNeeded = quantityNeeded;
         QualityCriteria = qualityCriteria.Trim();
@@ -70,7 +78,8 @@ public sealed class SupplyRequestItem : BaseAuditableEntity
         string qualityCriteria,
         DateOnly responseDeadline,
         DateOnly deliveryDeadline,
-        Guid? id = null)
+        Guid? id = null,
+        decimal? memberPurchasePrice = null)
     {
         if (quantityNeeded <= 0)
         {
@@ -87,6 +96,11 @@ public sealed class SupplyRequestItem : BaseAuditableEntity
             return Result.Failure<SupplyRequestItem>(SupplyRequestItemErrors.ResponseDeadlineExceedsDelivery);
         }
 
+        if (memberPurchasePrice.HasValue && !IsValidMemberPurchasePrice(memberPurchasePrice.Value))
+        {
+            return Result.Failure<SupplyRequestItem>(SupplyRequestItemErrors.MemberPurchasePriceInvalid);
+        }
+
         var item = new SupplyRequestItem(
             id ?? Guid.NewGuid(),
             orchardSupplyRequestId,
@@ -94,8 +108,22 @@ public sealed class SupplyRequestItem : BaseAuditableEntity
             quantityNeeded,
             qualityCriteria.Trim(),
             responseDeadline,
-            deliveryDeadline);
+            deliveryDeadline,
+            memberPurchasePrice);
 
         return Result.Success(item);
+    }
+
+    public static bool IsValidMemberPurchasePrice(decimal price) =>
+        price >= 0 && price <= MaxMemberPurchasePrice && decimal.Round(price, 2) == price;
+
+    internal SupplyRequestItemTerms Terms => new(ResponseDeadline, QuantityNeeded, QualityCriteria, MemberPurchasePrice);
+
+    internal void ApplyPublishedChange(SupplyRequestItemTerms terms)
+    {
+        ResponseDeadline = terms.ResponseDeadline;
+        QuantityNeeded = terms.QuantityNeeded;
+        QualityCriteria = terms.QualityCriteria;
+        MemberPurchasePrice = terms.MemberPurchasePrice;
     }
 }

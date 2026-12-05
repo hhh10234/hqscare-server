@@ -21,7 +21,7 @@ internal sealed class CommitmentMutationContext(ApplicationDbContext db) : IComm
             return Result.Failure<Guid>(MemberOrchardErrors.NotFound(orchardId));
         }
         var items = await db.SupplyRequestItems.AsNoTracking().Where(i => itemIds.Contains(i.Id) &&
-            i.OrchardSupplyRequest!.Status == SupplyRequestStatus.Published)
+            i.OrchardSupplyRequest!.Status != SupplyRequestStatus.Draft)
             .Select(i => new { i.Id, i.OrchardSupplyRequest!.OutputContractId }).ToListAsync(ct);
         if (items.Count != itemIds.Count)
         {

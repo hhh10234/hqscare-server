@@ -21,7 +21,7 @@ public sealed class NameKeyBridgeMigratorTests
     public void Migrations_InInitializerAssembly_ContainOnlyExpandAfterBaseline()
     {
         using var context = CreateContext();
-        Assert.That(context.Database.GetMigrations().SkipWhile(id => id != Baseline), Is.EqualTo(new[] { Baseline, Expand }));
+        Assert.That(context.Database.GetMigrations().SkipWhile(id => id != Baseline).Take(2), Is.EqualTo(new[] { Baseline, Expand }));
     }
 
     [Test]
@@ -40,7 +40,7 @@ public sealed class NameKeyBridgeMigratorTests
         await using var clean = CreateContext(ConnectionString("NameKeyRuntimeClean", password!));
         await using var upgrade = CreateContext(ConnectionString("NameKeyRuntimeUpgrade", password!));
         var migrationIds = clean.Database.GetMigrations().ToArray();
-        Assert.That(migrationIds.SkipWhile(id => id != Baseline), Is.EqualTo(new[] { Baseline, Expand }));
+        Assert.That(migrationIds.SkipWhile(id => id != Baseline).Take(2), Is.EqualTo(new[] { Baseline, Expand }));
 
         await Initializer(clean).InitialiseAsync(ct);
         await VerifyExpandedAsync(clean, migrationIds, ct);
@@ -49,7 +49,7 @@ public sealed class NameKeyBridgeMigratorTests
         await TestContext.Progress.WriteLineAsync($"RUNTIME_CLEAN=PASS; APPLIED_COUNT={migrationIds.Length}; LAST={migrationIds[^1]}; SECOND_RUN=PASS");
 
         await upgrade.GetService<IMigrator>().MigrateAsync(Baseline, ct);
-        Assert.That(await upgrade.Database.GetPendingMigrationsAsync(ct), Is.EqualTo(new[] { Expand }));
+        Assert.That(await upgrade.Database.GetPendingMigrationsAsync(ct), Is.EqualTo(migrationIds.SkipWhile(id => id != Expand)));
         await upgrade.Database.ExecuteSqlRawAsync("""
             INSERT INTO dbo.MemberOrchards (Id, OrchardCode, OrchardName, Address, Boundary)
             VALUES ('CA411E5F-F826-4FEB-A5E6-17D0372FB1CA', 'RUNTIME-BASELINE', N'Runtime orchard', N'Synthetic address',
@@ -67,7 +67,7 @@ public sealed class NameKeyBridgeMigratorTests
                 AND NormalizedNameKey IS NULL AND Boundary.STSrid = 4326
             """).SingleAsync(ct);
         Assert.That(rows, Is.EqualTo(1));
-        await TestContext.Progress.WriteLineAsync("RUNTIME_UPGRADE=PASS; BASELINE_PENDING=EXPAND_ONLY; ROW_PRESERVED=PASS; SECOND_RUN=PASS");
+        await TestContext.Progress.WriteLineAsync("RUNTIME_UPGRADE=PASS; BASELINE_PENDING=EXPAND_FIRST; ROW_PRESERVED=PASS; SECOND_RUN=PASS");
     }
 
     private static ApplicationDbContext CreateContext(string? connection = null) => new(

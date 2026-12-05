@@ -28,4 +28,25 @@ public static class OrchardSupplyRequestErrors
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error InvalidStatusTransition =
         Error.Validation(InvalidStatusTransitionCode, "Invalid status transition for the orchard supply request.");
+
+    public const string AlreadyClosedCode = "OrchardSupplyRequest.AlreadyClosed";
+    public const string NoChangesCode = "OrchardSupplyRequest.NoChanges";
+
+    [ErrorMetadata(
+        Description = "The supply request has already been closed.",
+        Conditions = "Changing or closing a supply request whose status is Closed (MSG-13).",
+        Distinctions = "Closed early by the cooperative or because its contract ended; Draft requests return InvalidStatusTransition.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error AlreadyClosed =
+        Error.Conflict(AlreadyClosedCode, "The supply request has already been closed.");
+
+    [ErrorMetadata(
+        Description = "A supply request change line does not change anything.",
+        Conditions = "Every supplied field of a change line equals the current item value.",
+        Distinctions = "Checked per line after trimming quality criteria; a request needs at least one real change per line.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error NoChanges =
+        Error.Validation(NoChangesCode, "The change does not modify the supply request item.");
 }

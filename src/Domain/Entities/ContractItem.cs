@@ -124,14 +124,14 @@ public sealed class ContractItem : BaseAuditableEntity
             return Result.Failure(OutputContractErrors.ContractAlreadyCompleted);
         }
 
-        if (effectiveContract.Status == Enums.OutputContractStatus.Completed)
+        if (effectiveContract.Status != Enums.OutputContractStatus.Open)
         {
-            return Result.Failure(OutputContractErrors.ContractAlreadyCompleted);
+            return Result.Failure(OutputContract.NotOpenError(effectiveContract.Status));
         }
 
-        if (OutputContract is not null && OutputContract.Status == Enums.OutputContractStatus.Completed)
+        if (OutputContract is not null && OutputContract.Status != Enums.OutputContractStatus.Open)
         {
-            return Result.Failure(OutputContractErrors.ContractAlreadyCompleted);
+            return Result.Failure(OutputContract.NotOpenError(OutputContract.Status));
         }
 
         if (quantityDeliveredToBuyer < 0)

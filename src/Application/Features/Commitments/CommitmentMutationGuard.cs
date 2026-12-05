@@ -33,12 +33,16 @@ internal sealed class CommitmentMutationGuard(ICommitmentMutationContext context
         }
         if (contract.Status != OutputContractStatus.Open)
         {
-            return Result.Failure<OutputCommitment>(OutputContractErrors.ContractAlreadyCompleted);
+            return Result.Failure<OutputCommitment>(OutputContract.NotOpenError(contract.Status));
         }
         var commitment = await commitments.GetByIdAsync(orchardId, id, ct);
         if (commitment is null)
         {
             return Result.Failure<OutputCommitment>(OutputCommitmentErrors.NotFound(id));
+        }
+        if (commitment.SupplyRequestItem?.OrchardSupplyRequest?.Status == SupplyRequestStatus.Closed)
+        {
+            return Result.Failure<OutputCommitment>(OutputCommitmentErrors.SupplyRequestClosed);
         }
         if (!commitment.RowVersion.SequenceEqual(token))
         {

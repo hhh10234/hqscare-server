@@ -15,6 +15,7 @@ internal sealed class OutputContractQueries(ApplicationDbContext db) : IOutputCo
                 Id = c.Id, ContractCode = c.ContractCode, BuyerName = c.BuyerName, SigningDate = c.SigningDate,
                 ExpiryDate = c.ExpiryDate, Status = c.Status, HandoverDate = c.HandoverDate,
                 FinalHandoverDocumentRef = c.FinalHandoverDocumentRef, Notes = c.Notes, CompletedAt = c.CompletedAt,
+                ClosureReason = c.ClosureReason, ClosedAt = c.ClosedAt,
                 PrimaryAttachmentId = c.PrimaryFinalAttachmentId,
                 FinalAttachmentIds = db.Set<Attachment>().Where(a => a.EntityType == "OutputContract" && a.EntityId == c.Id
                         && a.DocumentKind == DocumentKind.FinalDeliveryReceipt)

@@ -133,7 +133,9 @@ public class Fe02MigrationUpgradeIntegrationTests
             var contract = await readDb.OutputContracts.AsNoTracking().Where(x => x.Id == contractId)
                 .Select(x => new { x.BuyerName, x.Notes, x.SigningDate, x.RowVersion }).SingleAsync();
             var item = await readDb.ContractItems.AsNoTracking().SingleAsync(x => x.Id == itemId);
-            var request = await readDb.OrchardSupplyRequests.AsNoTracking().SingleAsync(x => x.Id == requestId);
+            // Supply requests also gained closure columns after this schema; read only the legacy ones.
+            var request = await readDb.OrchardSupplyRequests.AsNoTracking().Where(x => x.Id == requestId)
+                .Select(x => new { x.OutputContractId, x.PublishedDate, x.Notes, x.RowVersion }).SingleAsync();
             var commitment = await readDb.OutputCommitments.AsNoTracking().SingleAsync(x => x.Id == commitmentId);
             var allocation = await readDb.ContractAllocations.AsNoTracking().SingleAsync(x => x.Id == allocationId);
             Assert.Multiple(() =>

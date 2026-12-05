@@ -8,4 +8,5 @@ public sealed record CreateSupplyRequestCommand(Guid OutputContractId, string Re
     IReadOnlyList<CreateSupplyRequestItem> Items) : ICommand<Result<SupplyRequestMutationDto>>, IContractMutationCommand;
 
 public sealed record CreateSupplyRequestItem(Guid? ContractItemId, decimal? QuantityNeeded, string QualityCriteria,
-    DateOnly? ResponseDeadline, DateOnly? DeliveryDeadline);
+    DateOnly? ResponseDeadline, DateOnly? DeliveryDeadline,
+    decimal? MemberPurchasePrice = null);

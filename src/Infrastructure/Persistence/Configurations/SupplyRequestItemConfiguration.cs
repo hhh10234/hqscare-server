@@ -8,7 +8,8 @@ internal sealed class SupplyRequestItemConfiguration : IEntityTypeConfiguration<
 {
     public void Configure(EntityTypeBuilder<SupplyRequestItem> builder)
     {
-        builder.ToTable("SupplyRequestItems");
+        builder.ToTable("SupplyRequestItems", table =>
+            table.HasCheckConstraint("CK_SupplyRequestItems_MemberPurchasePrice", "[MemberPurchasePrice] IS NULL OR [MemberPurchasePrice] >= 0"));
 
         builder.HasKey(x => x.Id);
 
@@ -30,6 +31,10 @@ internal sealed class SupplyRequestItemConfiguration : IEntityTypeConfiguration<
         builder.Property(x => x.DeliveryDeadline)
             .HasColumnType("date")
             .IsRequired();
+
+        // GBR-124: NULL only for items created before AMENDMENT-v0.5; publishing requires a value.
+        builder.Property(x => x.MemberPurchasePrice)
+            .HasPrecision(18, 2);
 
         builder.HasOne(x => x.OrchardSupplyRequest)
             .WithMany(x => x.SupplyRequestItems)

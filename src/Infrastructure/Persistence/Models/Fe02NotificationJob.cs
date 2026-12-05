@@ -1,6 +1,6 @@
 namespace HQSCare.Infrastructure.Persistence.Models;
 
-internal enum Fe02NotificationEventKind { SupplyRequestPublished, DeliveryRecorded }
+internal enum Fe02NotificationEventKind { SupplyRequestPublished, DeliveryRecorded, OutputContractEnded, SupplyRequestChanged }
 internal enum Fe02NotificationJobStatus { Pending, Processing, Completed }
 
 internal sealed class Fe02NotificationJob
@@ -10,6 +10,8 @@ internal sealed class Fe02NotificationJob
     public Guid TargetId { get; set; }
     public Guid OriginalActorId { get; set; }
     public DateTimeOffset OccurredAt { get; set; }
+    // Owner-facing text for SupplyRequestChanged (MSG-81); NULL for the other kinds, whose text is fixed.
+    public string? Detail { get; set; }
     public Fe02NotificationJobStatus Status { get; set; }
     public Guid? LeaseOwner { get; set; }
     public long LeaseGeneration { get; set; }

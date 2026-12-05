@@ -18,7 +18,7 @@ internal sealed class SupplyRequestQueries(ApplicationDbContext db) : ISupplyReq
                 .Join(db.FruitTypes, x => x.c.FruitTypeId, f => f.Id, (x, f) => new { x.i, x.c, f })
                 .Join(db.Units, x => x.c.UnitId, u => u.Id, (x, u) => new { x.i, x.c, x.f, u })
                 .Select(x => new SupplyRequestItemDto(x.i.Id, x.i.ContractItemId,
-                    x.i.QuantityNeeded, x.i.QualityCriteria, x.i.ResponseDeadline, x.i.DeliveryDeadline,
+                    x.i.QuantityNeeded, x.i.QualityCriteria, x.i.ResponseDeadline, x.i.DeliveryDeadline, x.i.MemberPurchasePrice,
                     x.f.Id, x.f.Name,
                     x.c.VarietyId,
                     db.Varieties.Where(v => v.Id == x.c.VarietyId).Select(v => v.Name).FirstOrDefault(),
@@ -27,14 +27,14 @@ internal sealed class SupplyRequestQueries(ApplicationDbContext db) : ISupplyReq
 
     public Task<SupplyRequestDetailDto?> GetDetailAsync(Guid id, Guid actorId, bool representative, CancellationToken ct) =>
         db.OrchardSupplyRequests.AsNoTracking().Where(r => r.Id == id && (representative ||
-            r.Status == SupplyRequestStatus.Published && db.MemberOrchards.Any(o => o.OwnerId == actorId && o.Status == OrchardStatus.Active)))
+            r.PublishedDate != null && db.MemberOrchards.Any(o => o.OwnerId == actorId && o.Status == OrchardStatus.Active)))
             .Select(Projection).SingleOrDefaultAsync(ct);
 
     public async Task<PaginatedList<SupplyRequestDetailDto>> GetPagedAsync(Guid actorId, bool representative,
         SupplyRequestStatus? status, int pageNumber, int pageSize, CancellationToken ct)
     {
         var query = db.OrchardSupplyRequests.AsNoTracking().Where(r => (status == null || r.Status == status) &&
-            (representative || r.Status == SupplyRequestStatus.Published &&
+            (representative || r.PublishedDate != null &&
                 db.MemberOrchards.Any(o => o.OwnerId == actorId && o.Status == OrchardStatus.Active)));
         var count = await query.CountAsync(ct);
         var items = await query.OrderByDescending(r => r.CreatedAt).ThenBy(r => r.Id)

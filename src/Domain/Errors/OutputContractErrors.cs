@@ -18,6 +18,46 @@ public static class OutputContractErrors
     public const string ContractCompletionConditionsNotMetCode = "OutputContract.ContractCompletionConditionsNotMet";
     public const string FinalHandoverDocumentRequiredCode = "OutputContract.FinalHandoverDocumentRequired";
     public const string BuyerDeliveryExceedsAcceptedQuantityCode = "OutputContract.BuyerDeliveryExceedsAcceptedQuantity";
+    public const string ContractNotOpenCode = "OutputContract.ContractNotOpen";
+    public const string DeliveryLotAwaitingInspectionCode = "OutputContract.DeliveryLotAwaitingInspection";
+    public const string ContractHasDeliveryLotsCode = "OutputContract.ContractHasDeliveryLots";
+    public const string BuyerDeliveriesMismatchCode = "OutputContract.BuyerDeliveriesMismatch";
+
+    [ErrorMetadata(
+        Description = "The output contract has been closed short or cancelled.",
+        Conditions = "Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
+        Distinctions = "Completed contracts keep OutputContract.ContractAlreadyCompleted; this code covers the other ended states.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error ContractNotOpen =
+        Error.Conflict(ContractNotOpenCode, "The output contract has been closed short or cancelled and is immutable.");
+
+    [ErrorMetadata(
+        Description = "A delivery lot of the contract is still awaiting inspection.",
+        Conditions = "Closing the contract short while at least one delivery lot is in Delivered status.",
+        Distinctions = "Close short only; completion keeps OutputContract.ContractCompletionConditionsNotMet.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error DeliveryLotAwaitingInspection =
+        Error.Validation(DeliveryLotAwaitingInspectionCode, "A delivery lot of the contract is still awaiting inspection.");
+
+    [ErrorMetadata(
+        Description = "The contract already has delivery lots and cannot be cancelled.",
+        Conditions = "Cancelling a contract for which at least one delivery lot has been recorded.",
+        Distinctions = "Such a contract can only be closed short.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error ContractHasDeliveryLots =
+        Error.Conflict(ContractHasDeliveryLotsCode, "The contract already has delivery lots and cannot be cancelled.");
+
+    [ErrorMetadata(
+        Description = "Buyer delivery lines must cover every contract item exactly once.",
+        Conditions = "Closing short with a missing contract item or a line for an item of another contract.",
+        Distinctions = "Quantity limits are reported by OutputContract.BuyerDeliveryExceedsAcceptedQuantity.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error BuyerDeliveriesMismatch =
+        Error.Validation(BuyerDeliveriesMismatchCode, "Buyer delivery lines must cover every contract item exactly once.");
 
     [ErrorMetadata(NotFoundCode,
         Description = "The output contract was not found.",

@@ -3,6 +3,7 @@ using System.Text.Json;
 using HQSCare.Application.Features.Allocations;
 using HQSCare.Domain.Common;
 using HQSCare.Domain.Enums;
+using HQSCare.Domain.Entities;
 using HQSCare.Domain.Errors;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
@@ -58,7 +59,7 @@ internal sealed class AllocationPreviewService(ApplicationDbContext db, IDataPro
         }
         if (contract.Status != OutputContractStatus.Open)
         {
-            return Result.Failure<AllocationPreviewDto>(OutputContractErrors.ContractAlreadyCompleted);
+            return Result.Failure<AllocationPreviewDto>(OutputContract.NotOpenError(contract.Status));
         }
         var items = await db.SupplyRequestItems.AsNoTracking().Where(i => i.ContractItem!.OutputContractId == contractId)
             .OrderBy(i => i.Id).Select(i => new AllocationSupplyItem(i.Id, i.ContractItemId)).ToListAsync(ct);

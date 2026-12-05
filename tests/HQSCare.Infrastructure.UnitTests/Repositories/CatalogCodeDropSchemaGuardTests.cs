@@ -320,7 +320,7 @@ public sealed class CatalogCodeDropSchemaGuardTests
                 .UseSqlServer("Server=offline-unit-test;Database=HQSCare_OfflineTest;", sql => sql.UseNetTopologySuite())
                 .Options);
         var builtMigrations = baselineContext.Database.GetMigrations().ToList();
-        Assert.That(builtMigrations[^2..], Is.EqualTo(new[] { BaselineMigration, ExpandMigration }));
+        Assert.That(builtMigrations.SkipWhile(id => id != BaselineMigration).Take(2), Is.EqualTo(new[] { BaselineMigration, ExpandMigration }));
 
         var hashBytes = Convert.FromHexString(ExpectedTableHash);
         var columns = ExpectedV1Tables

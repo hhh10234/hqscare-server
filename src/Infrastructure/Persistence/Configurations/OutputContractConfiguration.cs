@@ -48,6 +48,17 @@ internal sealed class OutputContractConfiguration : IEntityTypeConfiguration<Out
 
         builder.Property(x => x.CompletedAt);
 
+        builder.Property(x => x.ClosureReason)
+            .HasMaxLength(500);
+
+        builder.Property(x => x.ClosedAt);
+
+        // GBR-121: Closed Short (3) and Cancelled (4) always carry a reason and a closing time; other statuses never do.
+        // The check covers closure metadata only, so legacy rows with an unexpected status still migrate.
+        builder.ToTable(t => t.HasCheckConstraint("CK_OutputContracts_ClosureMetadata",
+            "([Status] IN (3, 4) AND [ClosureReason] IS NOT NULL AND [ClosedAt] IS NOT NULL) OR " +
+            "([Status] NOT IN (3, 4) AND [ClosureReason] IS NULL AND [ClosedAt] IS NULL)"));
+
         // Primary final handover document (UC-031); FinalHandoverDocumentRef keeps the same identifier as text.
         builder.HasOne<Attachment>()
             .WithMany()

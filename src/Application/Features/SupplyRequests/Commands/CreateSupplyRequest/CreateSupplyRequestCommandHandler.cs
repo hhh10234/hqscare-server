@@ -23,7 +23,7 @@ internal sealed class CreateSupplyRequestCommandHandler(IOutputContractRepositor
         }
         if (contract.Status != OutputContractStatus.Open)
         {
-            return Result.Failure<SupplyRequestMutationDto>(OutputContractErrors.ContractAlreadyCompleted);
+            return Result.Failure<SupplyRequestMutationDto>(OutputContract.NotOpenError(contract.Status));
         }
         if (command.Items.Any(i => !contract.ContractItems.Any(c => c.Id == i.ContractItemId)))
         {
@@ -38,7 +38,7 @@ internal sealed class CreateSupplyRequestCommandHandler(IOutputContractRepositor
         foreach (var input in command.Items)
         {
             var added = request.AddItem(input.ContractItemId!.Value, input.QuantityNeeded!.Value, input.QualityCriteria,
-                input.ResponseDeadline!.Value, input.DeliveryDeadline!.Value);
+                input.ResponseDeadline!.Value, input.DeliveryDeadline!.Value, input.MemberPurchasePrice);
             if (added.IsFailure)
             {
                 return Result.Failure<SupplyRequestMutationDto>(added.Error);

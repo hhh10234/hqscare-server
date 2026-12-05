@@ -2431,6 +2431,13 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("ClosureReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("datetimeoffset");
 
@@ -2552,6 +2559,13 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("ClosureReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<DateTimeOffset?>("CompletedAt")
                         .HasColumnType("datetimeoffset");
 
@@ -2612,6 +2626,8 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
 
                     b.ToTable("OutputContracts", null, t =>
                         {
+                            t.HasCheckConstraint("CK_OutputContracts_ClosureMetadata", "([Status] IN (3, 4) AND [ClosureReason] IS NOT NULL AND [ClosedAt] IS NOT NULL) OR ([Status] NOT IN (3, 4) AND [ClosureReason] IS NULL AND [ClosedAt] IS NULL)");
+
                             t.HasCheckConstraint("CK_OutputContracts_CompletionMetadata", "[Status] <> 1 OR ([CompletedAt] IS NULL AND [PrimaryFinalAttachmentId] IS NULL)");
                         });
                 });
@@ -3342,6 +3358,9 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
 
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<Guid>("ContractItemId")
                         .HasColumnType("uniqueidentifier");
 
@@ -3492,6 +3511,10 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.Property<DateOnly>("DeliveryDeadline")
                         .HasColumnType("date");
 
+                    b.Property<decimal?>("MemberPurchasePrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<DateTimeOffset?>("ModifiedAt")
                         .HasColumnType("datetimeoffset");
 
@@ -3521,7 +3544,10 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.HasIndex("OrchardSupplyRequestId")
                         .HasDatabaseName("IX_SupplyRequestItems_OrchardSupplyRequestId");
 
-                    b.ToTable("SupplyRequestItems", (string)null);
+                    b.ToTable("SupplyRequestItems", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_SupplyRequestItems_MemberPurchasePrice", "[MemberPurchasePrice] IS NULL OR [MemberPurchasePrice] >= 0");
+                        });
                 });
 
             modelBuilder.Entity("HQSCare.Domain.Entities.TaskPhotoUploadReservation", b =>
@@ -4458,6 +4484,10 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("EventId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("Detail")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
                     b.Property<string>("EventKind")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -4502,7 +4532,9 @@ namespace HQSCare.Infrastructure.Persistence.Migrations
 
                     b.ToTable("Fe02NotificationJobs", null, t =>
                         {
-                            t.HasCheckConstraint("CK_Fe02NotificationJobs_EventKind", "[EventKind] IN ('SupplyRequestPublished','DeliveryRecorded')");
+                            t.HasCheckConstraint("CK_Fe02NotificationJobs_Detail", "([EventKind] = 'SupplyRequestChanged' AND [Detail] IS NOT NULL) OR ([EventKind] <> 'SupplyRequestChanged' AND [Detail] IS NULL)");
+
+                            t.HasCheckConstraint("CK_Fe02NotificationJobs_EventKind", "[EventKind] IN ('SupplyRequestPublished','DeliveryRecorded','OutputContractEnded','SupplyRequestChanged')");
 
                             t.HasCheckConstraint("CK_Fe02NotificationJobs_Lease", "([Status] = 'Processing' AND [LeaseOwner] IS NOT NULL AND [LeaseExpiresAt] IS NOT NULL AND [LeaseGeneration] > 0) OR ([Status] <> 'Processing' AND [LeaseOwner] IS NULL AND [LeaseExpiresAt] IS NULL)");
 

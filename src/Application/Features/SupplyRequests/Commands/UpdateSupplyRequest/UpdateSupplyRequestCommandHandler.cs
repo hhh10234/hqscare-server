@@ -28,16 +28,17 @@ internal sealed class UpdateSupplyRequestCommandHandler(IOrchardSupplyRequestRep
         }
         if (contract.Status != OutputContractStatus.Open)
         {
-            return Result.Failure<SupplyRequestMutationDto>(OutputContractErrors.ContractAlreadyCompleted);
+            return Result.Failure<SupplyRequestMutationDto>(OutputContract.NotOpenError(contract.Status));
         }
         if (!request.RowVersion.SequenceEqual(command.RowVersion))
         {
             return Result.Failure<SupplyRequestMutationDto>(CommonErrors.ConcurrencyConflict);
         }
         var previous = JsonSerializer.Serialize(new { request.Notes, Items = request.SupplyRequestItems.Select(i => new { i.Id, i.ContractItemId,
-            i.QuantityNeeded, i.QualityCriteria, i.ResponseDeadline, i.DeliveryDeadline }) });
+            i.QuantityNeeded, i.QualityCriteria, i.ResponseDeadline, i.DeliveryDeadline, i.MemberPurchasePrice }) });
         var result = request.UpdateDraft(command.Notes, command.Items.Select(i => new SupplyRequestDraftItem(i.Id,
-            i.ContractItemId!.Value, i.QuantityNeeded!.Value, i.QualityCriteria, i.ResponseDeadline!.Value, i.DeliveryDeadline!.Value)).ToArray());
+            i.ContractItemId!.Value, i.QuantityNeeded!.Value, i.QualityCriteria, i.ResponseDeadline!.Value, i.DeliveryDeadline!.Value,
+            i.MemberPurchasePrice)).ToArray());
         if (result.IsFailure)
         {
             return Result.Failure<SupplyRequestMutationDto>(result.Error);
@@ -45,7 +46,7 @@ internal sealed class UpdateSupplyRequestCommandHandler(IOrchardSupplyRequestRep
         requests.MarkUpdated(request);
         await histories.AddAsync(ChangeHistory.Create("OrchardSupplyRequest", request.Id, "Update", "Notes,Items",
             previous, JsonSerializer.Serialize(new { request.Notes, Items = request.SupplyRequestItems.Select(i => new { i.Id, i.ContractItemId,
-                i.QuantityNeeded, i.QualityCriteria, i.ResponseDeadline, i.DeliveryDeadline }) }), null,
+                i.QuantityNeeded, i.QualityCriteria, i.ResponseDeadline, i.DeliveryDeadline, i.MemberPurchasePrice }) }), null,
             actor.Id, ActorType.User, clock.GetUtcNow(), clientIp: ip.ClientIp), ct);
         return Result.Success(new SupplyRequestMutationDto(request.Id, request.OutputContractId, request.RequestCode, request.Status,
             request.PublishedDate, request.Notes, await SupplyRequestItemMapping.ToDtosAsync(request, catalog, ct), () => request.RowVersion));

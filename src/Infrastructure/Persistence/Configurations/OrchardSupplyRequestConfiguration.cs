@@ -28,6 +28,11 @@ internal sealed class OrchardSupplyRequestConfiguration : IEntityTypeConfigurati
         builder.Property(x => x.PublishedDate)
             .HasColumnType("date");
 
+        builder.Property(x => x.ClosureReason)
+            .HasMaxLength(500);
+
+        builder.Property(x => x.ClosedAt);
+
         builder.Property(x => x.Notes)
             .HasMaxLength(500);
 

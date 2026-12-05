@@ -62,7 +62,8 @@ internal static class NameKeyReleaseSchema
     {
         var built = db.Database.GetMigrations().ToArray();
         var applied = await db.Database.GetAppliedMigrationsAsync(ct);
-        if (built.LastOrDefault() != Expand || !built.SequenceEqual(applied, StringComparer.Ordinal))
+        // Feature migrations may follow Expand; the applied history must still match this artifact exactly.
+        if (Array.IndexOf(built, Expand) < 0 || !built.SequenceEqual(applied, StringComparer.Ordinal))
         {
             throw new InvalidOperationException("NameKeyV1 release requires the exact qualified Expand migration history.");
         }

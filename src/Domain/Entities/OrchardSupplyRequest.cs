@@ -43,6 +43,10 @@ public sealed class OrchardSupplyRequest : BaseAuditableEntity
 
     public string? Notes { get; private set; }
 
+    public DateTimeOffset? ClosedAt { get; private set; }
+
+    public string? ClosureReason { get; private set; }
+
     public OutputContract? OutputContract { get; private set; }
 
     public IReadOnlyCollection<SupplyRequestItem> SupplyRequestItems => _requestItems.AsReadOnly();
@@ -147,6 +151,21 @@ public sealed class OrchardSupplyRequest : BaseAuditableEntity
 
         Status = SupplyRequestStatus.Published;
         PublishedDate = publishedDate;
+        return Result.Success();
+    }
+
+    // GBR-121/123: a closed request accepts no further commitments; existing commitments and allocations stay as history.
+    public Result Close(string reason, DateTimeOffset closedAt)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(reason);
+        if (Status == SupplyRequestStatus.Closed)
+        {
+            return Result.Failure(OrchardSupplyRequestErrors.InvalidStatusTransition);
+        }
+
+        Status = SupplyRequestStatus.Closed;
+        ClosureReason = reason.Trim();
+        ClosedAt = closedAt;
         return Result.Success();
     }
 }

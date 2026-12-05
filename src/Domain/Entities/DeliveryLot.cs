@@ -172,9 +172,9 @@ public sealed class DeliveryLot : BaseAuditableEntity
             return Result.Failure<DeliveryLot>(DeliveryLotErrors.OriginOrchardMismatch);
         }
 
-        if (outputContract.Status == OutputContractStatus.Completed)
+        if (outputContract.Status != OutputContractStatus.Open)
         {
-            return Result.Failure<DeliveryLot>(OutputContractErrors.ContractAlreadyCompleted);
+            return Result.Failure<DeliveryLot>(OutputContract.NotOpenError(outputContract.Status));
         }
 
         if (harvestRecordId.HasValue)

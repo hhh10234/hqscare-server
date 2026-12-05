@@ -55,6 +55,10 @@ public sealed class OutputContract : BaseAuditableEntity
 
     public DateTimeOffset? CompletedAt { get; private set; }
 
+    public string? ClosureReason { get; private set; }
+
+    public DateTimeOffset? ClosedAt { get; private set; }
+
     public string? Notes { get; private set; }
 
     public IReadOnlyCollection<ContractItem> ContractItems => _contractItems.AsReadOnly();
@@ -103,7 +107,7 @@ public sealed class OutputContract : BaseAuditableEntity
     {
         if (Status != OutputContractStatus.Open)
         {
-            return Result.Failure<ContractItem>(OutputContractErrors.ContractAlreadyCompleted);
+            return Result.Failure<ContractItem>(NotOpenError(Status));
         }
 
         var itemResult = ContractItem.Create(
@@ -138,7 +142,7 @@ public sealed class OutputContract : BaseAuditableEntity
     {
         if (Status != OutputContractStatus.Open)
         {
-            return Result.Failure(OutputContractErrors.ContractAlreadyCompleted);
+            return Result.Failure(NotOpenError(Status));
         }
 
         if (string.IsNullOrWhiteSpace(finalHandoverDocumentRef) || primaryFinalAttachmentId == Guid.Empty)
@@ -182,6 +186,84 @@ public sealed class OutputContract : BaseAuditableEntity
         PrimaryFinalAttachmentId = primaryFinalAttachmentId;
         CompletedAt = completedAt;
 
+        return Result.Success();
+    }
+
+    // F1 (AMENDMENT-v0.5 §0): Completed keeps its original code so existing clients are unaffected.
+    public static Error NotOpenError(OutputContractStatus status) =>
+        status == OutputContractStatus.Completed ? OutputContractErrors.ContractAlreadyCompleted : OutputContractErrors.ContractNotOpen;
+
+    // UC-031 Alt 1.1, GBR-121: ends a contract that cannot be fully fulfilled; buyer quantities may be zero up to the accepted total.
+    public Result CloseShort(
+        DateOnly handoverDate,
+        string reason,
+        IDictionary<Guid, decimal> buyerDeliveries,
+        IDictionary<Guid, decimal> itemAcceptedTotals,
+        bool hasPendingLots,
+        Guid? primaryFinalAttachmentId,
+        DateTimeOffset closedAt)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(reason);
+        if (Status != OutputContractStatus.Open)
+        {
+            return Result.Failure(NotOpenError(Status));
+        }
+
+        if (hasPendingLots)
+        {
+            return Result.Failure(OutputContractErrors.DeliveryLotAwaitingInspection);
+        }
+
+        if (buyerDeliveries.Count != _contractItems.Count || _contractItems.Any(i => !buyerDeliveries.ContainsKey(i.Id)))
+        {
+            return Result.Failure(OutputContractErrors.BuyerDeliveriesMismatch);
+        }
+
+        foreach (var item in _contractItems)
+        {
+            var delivered = buyerDeliveries[item.Id];
+            if (delivered < 0 || decimal.Round(delivered, 4) != delivered)
+            {
+                return Result.Failure(OutputContractErrors.BuyerDeliveriesMismatch);
+            }
+
+            if (delivered > (itemAcceptedTotals.TryGetValue(item.Id, out var accepted) ? accepted : 0m))
+            {
+                return Result.Failure(OutputContractErrors.BuyerDeliveryExceedsAcceptedQuantity);
+            }
+        }
+
+        foreach (var item in _contractItems)
+        {
+            item.ApplyBuyerDelivery(buyerDeliveries[item.Id]);
+        }
+
+        Status = OutputContractStatus.ClosedShort;
+        HandoverDate = handoverDate;
+        PrimaryFinalAttachmentId = primaryFinalAttachmentId;
+        FinalHandoverDocumentRef = primaryFinalAttachmentId?.ToString("D");
+        ClosureReason = reason.Trim();
+        ClosedAt = closedAt;
+        return Result.Success();
+    }
+
+    // UC-031 Alt 1.2, GBR-121: only a contract without delivery lots may be cancelled.
+    public Result Cancel(string reason, bool hasDeliveryLots, DateTimeOffset closedAt)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(reason);
+        if (Status != OutputContractStatus.Open)
+        {
+            return Result.Failure(NotOpenError(Status));
+        }
+
+        if (hasDeliveryLots)
+        {
+            return Result.Failure(OutputContractErrors.ContractHasDeliveryLots);
+        }
+
+        Status = OutputContractStatus.Cancelled;
+        ClosureReason = reason.Trim();
+        ClosedAt = closedAt;
         return Result.Success();
     }
 }

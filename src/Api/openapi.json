@@ -15149,7 +15149,7 @@
             }
           },
           "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `DeliveryLot.CropSeasonVarietyMismatch` (location: `errorCode`): The crop season fruit or variety does not match the contract item. Conditions: Trusted crop season variety fruit or specified variety differs from the contract item.\n- `DeliveryLot.DeliveredQuantityExceedsSupplementaryQuota` (location: `errorCode`): The supplementary delivery quota or deadline has been exceeded. Conditions: Cumulative delivered plus the new quantity exceeds the supplementary request quantity, or its deadline has passed.\n- `DeliveryLot.Field.InvalidValue` (location: `validationErrorItem`): Delivery input exceeds its valid bounds. Conditions: Quantity precision/range, identifier or text length is invalid.\n- `DeliveryLot.Field.Required` (location: `validationErrorItem`): Delivery field is required. Conditions: Required code, information, identifier, date or quantity is missing.\n- `DeliveryLot.OrchardNotEligibleForDelivery` (location: `errorCode`): Orchard is not eligible for delivery for this contract item. Conditions: Member orchard has neither an active contract allocation nor an open supplementary request for the requested item.\n- `DeliveryLot.SupplementaryRequestMismatch` (location: `errorCode`): Supplementary request does not match orchard, contract item, or is not in Open status. Conditions: SupplementaryRequestId is supplied but does not match MemberOrchardId, ContractItemId, or is not Open.\n- `MemberOrchard.OrchardId.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The orchard ID is Guid.Empty.",
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `DeliveryLot.AllocationExceededConfirmationRequired` (location: `errorCode`): The delivery exceeds the orchard allocation and must be confirmed. Conditions: The orchard delivered total for the item (pending by delivered, inspected by accepted, cancelled excluded, supplementary lots excluded) plus this lot exceeds its allocation and confirmAboveAllocation is not true.\n- `DeliveryLot.CropSeasonVarietyMismatch` (location: `errorCode`): The crop season fruit or variety does not match the contract item. Conditions: Trusted crop season variety fruit or specified variety differs from the contract item.\n- `DeliveryLot.DeliveredQuantityExceedsSupplementaryQuota` (location: `errorCode`): The supplementary delivery quota or deadline has been exceeded. Conditions: Cumulative delivered plus the new quantity exceeds the supplementary request quantity, or its deadline has passed.\n- `DeliveryLot.Field.InvalidValue` (location: `validationErrorItem`): Delivery input exceeds its valid bounds. Conditions: Quantity precision/range, identifier or text length is invalid.\n- `DeliveryLot.Field.Required` (location: `validationErrorItem`): Delivery field is required. Conditions: Required code, information, identifier, date or quantity is missing.\n- `DeliveryLot.OrchardNotEligibleForDelivery` (location: `errorCode`): Orchard is not eligible for delivery for this contract item. Conditions: Member orchard has neither an active contract allocation nor an open supplementary request for the requested item.\n- `DeliveryLot.SupplementaryRequestMismatch` (location: `errorCode`): Supplementary request does not match orchard, contract item, or is not in Open status. Conditions: SupplementaryRequestId is supplied but does not match MemberOrchardId, ContractItemId, or is not Open.\n- `MemberOrchard.OrchardId.Required` (location: `validationErrorItem`): Orchard identifier is required. Conditions: The orchard ID is Guid.Empty.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -15187,6 +15187,12 @@
                 "location": "errorCode",
                 "source": "profile",
                 "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "DeliveryLot.AllocationExceededConfirmationRequired",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The orchard delivered total for the item (pending by delivered, inspected by accepted, cancelled excluded, supplementary lots excluded) plus this lot exceeds its allocation and confirmAboveAllocation is not true."
               },
               {
                 "code": "DeliveryLot.CropSeasonVarietyMismatch",
@@ -15318,6 +15324,635 @@
                 "location": "errorCode",
                 "source": "operation",
                 "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              },
+              {
+                "code": "OutputContract.ContractAlreadyCompleted",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to create delivery lots, modify items, or issue requests on a completed contract."
+              },
+              {
+                "code": "OutputContract.ContractNotOpen",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Any FE-02 mutation targets a contract in Closed Short or Cancelled status."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "415": {
+            "description": "Unsupported Media Type. Request body content type not supported.\n\n**Possible Error Codes:**\n- `Common.UnsupportedMediaType` (location: `errorCode`): Request Content-Type is not supported by the endpoint. Conditions: Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.UnsupportedMediaType",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-content-negotiation"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/delivery-lots/{id}": {
+      "put": {
+        "tags": [
+          "DeliveryLots"
+        ],
+        "operationId": "DeliveryLots_Update",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateDeliveryLotBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryLotMutationDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `DeliveryLot.AllocationExceededConfirmationRequired` (location: `errorCode`): The delivery exceeds the orchard allocation and must be confirmed. Conditions: The orchard delivered total for the item (pending by delivered, inspected by accepted, cancelled excluded, supplementary lots excluded) plus this lot exceeds its allocation and confirmAboveAllocation is not true.\n- `DeliveryLot.DeliveredQuantityExceedsSupplementaryQuota` (location: `errorCode`): The supplementary delivery quota or deadline has been exceeded. Conditions: Cumulative delivered plus the new quantity exceeds the supplementary request quantity, or its deadline has passed.\n- `DeliveryLot.Field.InvalidValue` (location: `validationErrorItem`): Delivery input exceeds its valid bounds. Conditions: Quantity precision/range, identifier or text length is invalid.\n- `DeliveryLot.Field.Required` (location: `validationErrorItem`): Delivery field is required. Conditions: Required code, information, identifier, date or quantity is missing.\n- `DeliveryLot.NoChanges` (location: `errorCode`): The request does not change the delivery lot. Conditions: Every submitted value equals the current value of the lot.\n- `DeliveryLot.Reason.Required` (location: `validationErrorItem`): A reason is required to change a delivery lot. Conditions: Reason is missing, empty or whitespace when editing or cancelling a lot or correcting an inspection.\n- `DeliveryLot.Reason.TooLong` (location: `validationErrorItem`): The delivery lot change reason must not exceed 500 characters. Conditions: Reason exceeds 500 characters.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.InvalidJsonFormat",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body cannot be parsed as valid JSON."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "DeliveryLot.AllocationExceededConfirmationRequired",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The orchard delivered total for the item (pending by delivered, inspected by accepted, cancelled excluded, supplementary lots excluded) plus this lot exceeds its allocation and confirmAboveAllocation is not true."
+              },
+              {
+                "code": "DeliveryLot.DeliveredQuantityExceedsSupplementaryQuota",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Cumulative delivered plus the new quantity exceeds the supplementary request quantity, or its deadline has passed."
+              },
+              {
+                "code": "DeliveryLot.Field.InvalidValue",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Quantity precision/range, identifier or text length is invalid."
+              },
+              {
+                "code": "DeliveryLot.Field.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Required code, information, identifier, date or quantity is missing."
+              },
+              {
+                "code": "DeliveryLot.NoChanges",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Every submitted value equals the current value of the lot."
+              },
+              {
+                "code": "DeliveryLot.Reason.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Reason is missing, empty or whitespace when editing or cancelling a lot or correcting an inspection."
+              },
+              {
+                "code": "DeliveryLot.Reason.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Reason exceeds 500 characters."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-body",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `DeliveryLot.NotFound` (location: `errorCode`): The delivery lot was not found. Conditions: The specified delivery lot identifier does not exist or does not belong to the orchard.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "DeliveryLot.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The specified delivery lot identifier does not exist or does not belong to the orchard."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `DeliveryLot.NotEditable` (location: `errorCode`): The delivery lot can no longer be edited or cancelled. Conditions: The lot is not in Delivered status (already inspected or cancelled).\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.\n- `OutputContract.ContractNotOpen` (location: `errorCode`): The output contract has been closed short or cancelled. Conditions: Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.ConcurrencyConflict",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              },
+              {
+                "code": "DeliveryLot.NotEditable",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The lot is not in Delivered status (already inspected or cancelled)."
+              },
+              {
+                "code": "OutputContract.ContractAlreadyCompleted",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to create delivery lots, modify items, or issue requests on a completed contract."
+              },
+              {
+                "code": "OutputContract.ContractNotOpen",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Any FE-02 mutation targets a contract in Closed Short or Cancelled status."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "415": {
+            "description": "Unsupported Media Type. Request body content type not supported.\n\n**Possible Error Codes:**\n- `Common.UnsupportedMediaType` (location: `errorCode`): Request Content-Type is not supported by the endpoint. Conditions: Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.UnsupportedMediaType",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-content-negotiation"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "get": {
+        "tags": [
+          "DeliveryLots"
+        ],
+        "operationId": "DeliveryLots_GetById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryLotDetailDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `DeliveryLot.Field.Required` (location: `validationErrorItem`): Delivery field is required. Conditions: Required code, information, identifier, date or quantity is missing.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "DeliveryLot.Field.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Required code, information, identifier, date or quantity is missing."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-query",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `DeliveryLot.NotFound` (location: `errorCode`): The delivery lot was not found. Conditions: The specified delivery lot identifier does not exist or does not belong to the orchard.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "DeliveryLot.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The specified delivery lot identifier does not exist or does not belong to the orchard."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/delivery-lots/{id}/cancel": {
+      "post": {
+        "tags": [
+          "DeliveryLots"
+        ],
+        "operationId": "DeliveryLots_Cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelDeliveryLotBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryLotMutationDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `DeliveryLot.Field.InvalidValue` (location: `validationErrorItem`): Delivery input exceeds its valid bounds. Conditions: Quantity precision/range, identifier or text length is invalid.\n- `DeliveryLot.Field.Required` (location: `validationErrorItem`): Delivery field is required. Conditions: Required code, information, identifier, date or quantity is missing.\n- `DeliveryLot.Reason.Required` (location: `validationErrorItem`): A reason is required to change a delivery lot. Conditions: Reason is missing, empty or whitespace when editing or cancelling a lot or correcting an inspection.\n- `DeliveryLot.Reason.TooLong` (location: `validationErrorItem`): The delivery lot change reason must not exceed 500 characters. Conditions: Reason exceeds 500 characters.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.InvalidJsonFormat",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body cannot be parsed as valid JSON."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "DeliveryLot.Field.InvalidValue",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Quantity precision/range, identifier or text length is invalid."
+              },
+              {
+                "code": "DeliveryLot.Field.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Required code, information, identifier, date or quantity is missing."
+              },
+              {
+                "code": "DeliveryLot.Reason.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Reason is missing, empty or whitespace when editing or cancelling a lot or correcting an inspection."
+              },
+              {
+                "code": "DeliveryLot.Reason.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Reason exceeds 500 characters."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-body",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `DeliveryLot.NotFound` (location: `errorCode`): The delivery lot was not found. Conditions: The specified delivery lot identifier does not exist or does not belong to the orchard.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "DeliveryLot.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The specified delivery lot identifier does not exist or does not belong to the orchard."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `DeliveryLot.NotEditable` (location: `errorCode`): The delivery lot can no longer be edited or cancelled. Conditions: The lot is not in Delivered status (already inspected or cancelled).\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.\n- `OutputContract.ContractNotOpen` (location: `errorCode`): The output contract has been closed short or cancelled. Conditions: Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.ConcurrencyConflict",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              },
+              {
+                "code": "DeliveryLot.NotEditable",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The lot is not in Delivered status (already inspected or cancelled)."
               },
               {
                 "code": "OutputContract.ContractAlreadyCompleted",
@@ -15769,149 +16404,6 @@
             "x-applied-profiles": [
               "common-authz-forbid"
             ]
-          }
-        },
-        "security": [
-          {
-            "Bearer": [ ]
-          }
-        ]
-      }
-    },
-    "/api/delivery-lots/{id}": {
-      "get": {
-        "tags": [
-          "DeliveryLots"
-        ],
-        "operationId": "DeliveryLots_GetById",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DeliveryLotDetailDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `DeliveryLot.Field.Required` (location: `validationErrorItem`): Delivery field is required. Conditions: Required code, information, identifier, date or quantity is missing.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "x-error-codes": [
-              {
-                "code": "Common.InvalidInput",
-                "location": "validationErrorItem",
-                "source": "profile",
-                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
-              },
-              {
-                "code": "Common.InvalidInputType",
-                "location": "validationErrorItem",
-                "source": "profile",
-                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
-              },
-              {
-                "code": "Common.Validation",
-                "location": "validationErrorItem",
-                "source": "profile",
-                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
-              },
-              {
-                "code": "Common.ValidationFailed",
-                "location": "errorCode",
-                "source": "profile",
-                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
-              },
-              {
-                "code": "DeliveryLot.Field.Required",
-                "location": "validationErrorItem",
-                "source": "operation",
-                "conditions": "Required code, information, identifier, date or quantity is missing."
-              }
-            ],
-            "x-applied-profiles": [
-              "common-model-binding-query",
-              "common-validation-behaviour"
-            ]
-          },
-          "401": {
-            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "x-error-codes": [
-              {
-                "code": "Auth.Unauthorized",
-                "location": "errorCode",
-                "source": "profile",
-                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
-              }
-            ],
-            "x-applied-profiles": [
-              "common-auth-challenge"
-            ]
-          },
-          "403": {
-            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "x-error-codes": [
-              {
-                "code": "Auth.Forbidden",
-                "location": "errorCode",
-                "source": "profile",
-                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
-              }
-            ],
-            "x-applied-profiles": [
-              "common-authz-forbid"
-            ]
-          },
-          "404": {
-            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `DeliveryLot.NotFound` (location: `errorCode`): The delivery lot was not found. Conditions: The specified delivery lot identifier does not exist or does not belong to the orchard.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "x-error-codes": [
-              {
-                "code": "DeliveryLot.NotFound",
-                "location": "errorCode",
-                "source": "operation",
-                "conditions": "The specified delivery lot identifier does not exist or does not belong to the orchard."
-              }
-            ],
-            "x-applied-profiles": [ ]
           }
         },
         "security": [
@@ -59699,6 +60191,25 @@
           }
         }
       },
+      "CancelDeliveryLotBody": {
+        "required": [
+          "rowVersion",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "CancelOutputContractBody": {
         "required": [
           "rowVersion",
@@ -62281,6 +62792,16 @@
           },
           "deliveryInformation": {
             "type": "string"
+          },
+          "deliveryTripReference": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "confirmAboveAllocation": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -64223,6 +64744,9 @@
           "rejectionReason",
           "inspectedAt",
           "inspectedBy",
+          "deliveryTripReference",
+          "cancellationReason",
+          "cancelledAt",
           "rowVersion"
         ],
         "type": "object",
@@ -64328,8 +64852,55 @@
             ],
             "format": "uuid"
           },
+          "deliveryTripReference": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "cancellationReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "cancelledAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
           "rowVersion": {
             "type": "string",
+            "format": "byte"
+          }
+        }
+      },
+      "DeliveryLotMutationDto": {
+        "required": [
+          "id",
+          "status",
+          "deliveredQuantity"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "$ref": "#/components/schemas/DeliveryLotStatus"
+          },
+          "deliveredQuantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "rowVersion": {
+            "type": [
+              "null",
+              "string"
+            ],
             "format": "byte"
           }
         }
@@ -64337,7 +64908,8 @@
       "DeliveryLotStatus": {
         "enum": [
           "Delivered",
-          "Inspected"
+          "Inspected",
+          "Cancelled"
         ]
       },
       "DenyWorkerRejoinRequestDto": {
@@ -73522,6 +74094,55 @@
           }
         }
       },
+      "UpdateDeliveryLotBody": {
+        "required": [
+          "rowVersion",
+          "reason",
+          "deliveryDate",
+          "deliveredQuantity",
+          "deliveryInformation"
+        ],
+        "type": "object",
+        "properties": {
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "deliveryDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "deliveredQuantity": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "deliveryInformation": {
+            "type": "string"
+          },
+          "deliveryTripReference": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "confirmAboveAllocation": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
       "UpdateDemandInput": {
         "required": [
           "requestedQuantity",
@@ -76534,6 +77155,42 @@
         "description": "Quality result conclusion is required for inspection.",
         "conditions": "QualityResult is null, empty, or whitespace when performing inspection.",
         "distinctions": "Enforces mandatory QC conclusion per SPEC FE-02:155,171."
+      },
+      "DeliveryLot.NotEditable": {
+        "code": "DeliveryLot.NotEditable",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "The delivery lot can no longer be edited or cancelled.",
+        "conditions": "The lot is not in Delivered status (already inspected or cancelled).",
+        "distinctions": "Only lots awaiting inspection can be edited or cancelled by their owner; inspection corrections use their own endpoint."
+      },
+      "DeliveryLot.NoChanges": {
+        "code": "DeliveryLot.NoChanges",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "The request does not change the delivery lot.",
+        "conditions": "Every submitted value equals the current value of the lot.",
+        "distinctions": "Prevents empty history entries and notifications."
+      },
+      "DeliveryLot.DeliveryTripReferenceTooLong": {
+        "code": "DeliveryLot.DeliveryTripReferenceTooLong",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "The delivery trip reference must not exceed 50 characters.",
+        "conditions": "The trimmed trip reference is longer than 50 characters.",
+        "distinctions": "Not returned over HTTP because the validator rejects the input first."
+      },
+      "DeliveryLot.AllocationExceededConfirmationRequired": {
+        "code": "DeliveryLot.AllocationExceededConfirmationRequired",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "The delivery exceeds the orchard allocation and must be confirmed.",
+        "conditions": "The orchard delivered total for the item (pending by delivered, inspected by accepted, cancelled excluded, supplementary lots excluded) plus this lot exceeds its allocation and confirmAboveAllocation is not true.",
+        "distinctions": "Warning gate (MSG-88): resubmit with confirmAboveAllocation=true; accepted quantity above allocation still counts toward progress."
       },
       "DeliveryLot.NotFound": {
         "code": "DeliveryLot.NotFound",
@@ -81367,6 +82024,24 @@
         "description": "Delivery input exceeds its valid bounds.",
         "conditions": "Quantity precision/range, identifier or text length is invalid.",
         "distinctions": "Positive decimal(18,4), information1000, code50; no rounding."
+      },
+      "DeliveryLot.Reason.Required": {
+        "code": "DeliveryLot.Reason.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "A reason is required to change a delivery lot.",
+        "conditions": "Reason is missing, empty or whitespace when editing or cancelling a lot or correcting an inspection.",
+        "distinctions": "Stored trimmed in the change history."
+      },
+      "DeliveryLot.Reason.TooLong": {
+        "code": "DeliveryLot.Reason.TooLong",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "The delivery lot change reason must not exceed 500 characters.",
+        "conditions": "Reason exceeds 500 characters.",
+        "distinctions": "SQL storage boundary; 500 characters are allowed."
       },
       "Finding.RecordedDate.Required": {
         "code": "Finding.RecordedDate.Required",

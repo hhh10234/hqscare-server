@@ -1,5 +1,7 @@
+using HQSCare.Application.Features.DeliveryLots.Commands.CancelDeliveryLot;
 using HQSCare.Application.Features.DeliveryLots.Commands.CreateDeliveryLot;
 using HQSCare.Application.Features.DeliveryLots.Commands.InspectDeliveryLot;
+using HQSCare.Application.Features.DeliveryLots.Commands.UpdateDeliveryLot;
 using HQSCare.Application.Features.DeliveryLots.DTOs;
 using HQSCare.Application.Features.DeliveryLots.Queries.GetDeliveryLot;
 using HQSCare.Application.Features.DeliveryLots.Queries.GetDeliveryLots;
@@ -26,9 +28,32 @@ public sealed class DeliveryLotsController : ApiControllerBase
     {
         var result = await Sender.Send(new CreateDeliveryLotCommand(orchardId, body.LotCode, body.SupplyRequestItemId,
             body.CropSeasonId, body.ZoneId, body.HarvestRecordId, body.SupplementaryRequestId, body.DeliveryDate,
-            body.DeliveredQuantity, body.DeliveryInformation), ct);
+            body.DeliveredQuantity, body.DeliveryInformation, body.DeliveryTripReference, body.ConfirmAboveAllocation), ct);
         return HandleCreatedResult(result, result.IsSuccess ? $"/api/delivery-lots/{result.Value.Id}" : null);
     }
+
+    [Authorize(Roles = Roles.OrchardOwner)]
+    [HttpPut("/api/delivery-lots/{id:guid}")]
+    [ProducesResponseType<DeliveryLotMutationDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> UpdateAsync(Guid id, UpdateDeliveryLotBody body, CancellationToken ct) =>
+        HandleResult(await Sender.Send(new UpdateDeliveryLotCommand(id, body.RowVersion, body.Reason, body.DeliveryDate,
+            body.DeliveredQuantity, body.DeliveryInformation, body.DeliveryTripReference, body.ConfirmAboveAllocation), ct));
+
+    [Authorize(Roles = Roles.OrchardOwner)]
+    [HttpPost("/api/delivery-lots/{id:guid}/cancel")]
+    [ProducesResponseType<DeliveryLotMutationDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> CancelAsync(Guid id, CancelDeliveryLotBody body, CancellationToken ct) =>
+        HandleResult(await Sender.Send(new CancelDeliveryLotCommand(id, body.RowVersion, body.Reason), ct));
 
     [Authorize(Roles = Roles.CooperativeRepresentative)]
     [HttpPost("/api/delivery-lots/{id:guid}/inspect")]
@@ -65,4 +90,10 @@ public sealed record InspectDeliveryLotBody(byte[] RowVersion, decimal? Accepted
     string QualityResult, string? Grade, string? RejectionReason);
 
 public sealed record CreateDeliveryLotBody(string LotCode, Guid SupplyRequestItemId, Guid CropSeasonId, Guid ZoneId,
-    Guid? HarvestRecordId, Guid? SupplementaryRequestId, DateOnly? DeliveryDate, decimal? DeliveredQuantity, string DeliveryInformation);
+    Guid? HarvestRecordId, Guid? SupplementaryRequestId, DateOnly? DeliveryDate, decimal? DeliveredQuantity, string DeliveryInformation,
+    string? DeliveryTripReference = null, bool ConfirmAboveAllocation = false);
+
+public sealed record UpdateDeliveryLotBody(byte[] RowVersion, string? Reason, DateOnly? DeliveryDate, decimal? DeliveredQuantity,
+    string DeliveryInformation, string? DeliveryTripReference = null, bool ConfirmAboveAllocation = false);
+
+public sealed record CancelDeliveryLotBody(byte[] RowVersion, string? Reason);

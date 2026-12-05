@@ -33,6 +33,8 @@ public class OpenApiContractIntegrationTests
         ["put /api/delivery-lots/{id}"] = "DeliveryLots_Update",
         ["post /api/delivery-lots/{id}/cancel"] = "DeliveryLots_Cancel",
         ["post /api/delivery-lots/{id}/inspection-corrections"] = "DeliveryLots_CorrectInspection",
+        ["put /api/output-contracts/{id}"] = "OutputContracts_Update",
+        ["get /api/output-contracts/{id}/amendments"] = "OutputContracts_GetAmendments",
         ["put /api/output-contracts/{id}/allocations"] = "Allocations_Apply",
         ["post /api/output-contracts/{id}/allocations/preview"] = "Allocations_Preview",
         ["get /api/output-contracts/{id}/commitments"] = "ContractCommitments_GetPaged",

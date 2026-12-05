@@ -24,7 +24,7 @@ internal sealed class CompleteOutputContractCommandHandler(IOutputContractReposi
         }
         if (contract.Status != OutputContractStatus.Open)
         {
-            return Result.Failure<OutputContractDetailDto>(OutputContractErrors.ContractAlreadyCompleted);
+            return Result.Failure<OutputContractDetailDto>(OutputContract.NotOpenError(contract.Status));
         }
         if (!contract.RowVersion.SequenceEqual(command.RowVersion))
         {

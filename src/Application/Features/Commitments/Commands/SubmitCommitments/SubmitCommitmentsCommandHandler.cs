@@ -34,7 +34,7 @@ internal sealed class SubmitCommitmentsCommandHandler(ICommitmentMutationContext
         }
         if (contract.Status != OutputContractStatus.Open)
         {
-            return Result.Failure<CommitmentBatchResultDto>(OutputContractErrors.ContractAlreadyCompleted);
+            return Result.Failure<CommitmentBatchResultDto>(OutputContract.NotOpenError(contract.Status));
         }
         var items = await context.LoadItemsAsync(((HQSCare.Application.Common.Messaging.ICommitmentMutationCommand)command).SupplyRequestItemIds, ct);
         var today = clock.GetVietnamToday();

@@ -30,7 +30,7 @@ internal sealed class PublishSupplyRequestCommandHandler(IOrchardSupplyRequestRe
         }
         if (contract.Status != OutputContractStatus.Open)
         {
-            return Result.Failure<SupplyRequestMutationDto>(OutputContractErrors.ContractAlreadyCompleted);
+            return Result.Failure<SupplyRequestMutationDto>(OutputContract.NotOpenError(contract.Status));
         }
         if (!request.RowVersion.SequenceEqual(command.RowVersion))
         {

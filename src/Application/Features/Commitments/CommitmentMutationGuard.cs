@@ -33,7 +33,7 @@ internal sealed class CommitmentMutationGuard(ICommitmentMutationContext context
         }
         if (contract.Status != OutputContractStatus.Open)
         {
-            return Result.Failure<OutputCommitment>(OutputContractErrors.ContractAlreadyCompleted);
+            return Result.Failure<OutputCommitment>(OutputContract.NotOpenError(contract.Status));
         }
         var commitment = await commitments.GetByIdAsync(orchardId, id, ct);
         if (commitment is null)

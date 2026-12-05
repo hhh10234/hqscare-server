@@ -23,7 +23,7 @@ internal sealed class CreateSupplyRequestCommandHandler(IOutputContractRepositor
         }
         if (contract.Status != OutputContractStatus.Open)
         {
-            return Result.Failure<SupplyRequestMutationDto>(OutputContractErrors.ContractAlreadyCompleted);
+            return Result.Failure<SupplyRequestMutationDto>(OutputContract.NotOpenError(contract.Status));
         }
         if (command.Items.Any(i => !contract.ContractItems.Any(c => c.Id == i.ContractItemId)))
         {

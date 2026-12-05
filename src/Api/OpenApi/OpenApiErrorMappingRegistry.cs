@@ -410,6 +410,38 @@ public sealed partial class OpenApiErrorMappingRegistry
             mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode, OutputContractErrors.ContractNotOpenCode,
                 OutputContractErrors.ContractHasDeliveryLotsCode, CommonErrors.ConcurrencyConflict.Code);
         });
+        ForAction<OutputContractsController>(nameof(OutputContractsController.UpdateAsync), "OutputContracts_Update", mapping =>
+        {
+            mapping.ApplyProfile("common-content-negotiation");
+            mapping.ApplyProfile("common-model-binding-body");
+            mapping.ApplyProfile("common-validation-behaviour");
+            mapping.ApplyProfile("common-auth-challenge");
+            mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem,
+                OutputContractValidationCodes.RowVersionRequired, OutputContractValidationCodes.ReasonRequired, OutputContractValidationCodes.ReasonTooLong,
+                OutputContractValidationCodes.BuyerNameRequired, OutputContractValidationCodes.BuyerNameTooLong,
+                OutputContractValidationCodes.SigningDateRequired, OutputContractValidationCodes.ExpiryDateRequired,
+                OutputContractValidationCodes.ExpiryDatePrecedesSigning, OutputContractValidationCodes.ItemsRequired,
+                OutputContractValidationCodes.NotesTooLong, OutputContractValidationCodes.ItemsRequiredField,
+                OutputContractValidationCodes.ItemsInvalidValue, OutputContractValidationCodes.DeliveryDeadlineInPast,
+                OutputContractValidationCodes.UploadRowVersionsInvalidValue);
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, OutputContractErrors.NoChangesCode, ContractItemErrors.RequiredBelowAcceptedCode,
+                AttachmentErrors.InvalidUploadPurposeCode, AttachmentErrors.UploadExpiredCode, AttachmentErrors.InvalidFileContentCode);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OutputContractErrors.NotFoundCode, ContractItemErrors.NotFoundCode,
+                FruitTypeErrors.NotFoundCode, UnitErrors.NotFoundCode, VarietyErrors.NotFoundCode, AttachmentErrors.UploadNotFoundCode);
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode, OutputContractErrors.ContractNotOpenCode,
+                ContractItemErrors.InUseCode, CommonErrors.ConcurrencyConflict.Code, AttachmentErrors.UploadConflictCode);
+        });
+        ForAction<OutputContractsController>(nameof(OutputContractsController.GetAmendmentsAsync), "OutputContracts_GetAmendments", mapping =>
+        {
+            mapping.ApplyProfile("common-model-binding-query");
+            mapping.ApplyProfile("common-validation-behaviour");
+            mapping.ApplyProfile("common-auth-challenge");
+            mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, FulfillmentValidationCodes.ContractIdRequired,
+                CommonValidationCodes.PageNumberOutOfRange, CommonValidationCodes.PageSizeOutOfRange);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OutputContractErrors.NotFoundCode);
+        });
         ForAction<OutputContractsController>(nameof(OutputContractsController.GetAttachmentsAsync), "OutputContracts_GetAttachments", mapping =>
         {
             mapping.ApplyProfile("common-model-binding-query");

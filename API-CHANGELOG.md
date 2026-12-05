@@ -14,6 +14,30 @@
 
 ## [Chưa phát hành]
 
+### 2026-12-06 — FE-02 AMENDMENT-v0.5 §6: Sửa hợp đồng tiêu thụ, phụ lục và lịch sử sửa (UC-088, GBR-122)
+
+> **`openapi.json` SHA-256:** `CC461C0BE147F8539B60BD0A8AF2CCF84C57D8248C90C55945C266E08A3B64EF` (4,077,084 byte, 258 operation) — xếp chồng trên §5 bên dưới. **Thay thế** hash `88A04ECB…CBD1` của §5 cho nhánh này.
+
+- ➕ **ADDED** `PUT /api/output-contracts/{id}` (`OutputContracts_Update`, chỉ `CooperativeRepresentative`, chạy trong khóa hợp đồng, hợp đồng phải `Open`, trả `200 OutputContractDetailDto`):
+  body `rowVersion`, `reason` (1–500), `buyerName`, `signingDate`, `expiryDate`, `notes?`,
+  `items[] {id?, fruitTypeId, varietyId?, unitId, qualityCriteria, grade?, requiredQuantity, agreedUnitPrice, deliveryDeadline}` (có `id` = sửa, không `id` = thêm; ít nhất 1 dòng),
+  `removedItemIds[]`, `appendixUploadId?`, `uploadRowVersions` (rỗng khi không có phụ lục; đúng 1 khóa = `appendixUploadId` khi có). Mặt hàng không nêu và không xóa giữ nguyên; **không sửa mã hợp đồng**.
+  - Kiểm như tạo hợp đồng (UC-023). Hạn giao của dòng mới, hoặc dòng cũ bị đổi hạn, không được ở quá khứ (`OutputContract.DeliveryDeadline.InPast`).
+  - Mặt hàng đã có mặt hàng thông báo hoặc yêu cầu bổ sung: xóa, đổi loại quả/giống/đơn vị, hoặc dời hạn giao sớm hơn hạn giao của mặt hàng thông báo → `409 ContractItem.InUse` (MSG-14, H6).
+  - `requiredQuantity` nhỏ hơn lượng đạt của lô đã kiểm → `400 ContractItem.RequiredBelowAccepted` (MSG-96). Không đổi gì và không có phụ lục → `400 OutputContract.NoChanges`.
+  - Id dòng hoặc id xóa không thuộc hợp đồng → `404 ContractItem.NotFound`.
+  - Mỗi lần sửa ghi `ContractAmendment` (cũ/mới dạng JSON + lý do + phụ lục) và `ChangeHistory`. Nếu có mặt hàng đang được cung cấp bị đổi, chủ vườn có cam kết còn hiệu lực
+    hoặc phân bổ `> 0` trên mặt hàng đó nhận thông báo trong hệ thống `OutputContractAmended` (đích `OutputContract`).
+- ➕ **ADDED** `GET /api/output-contracts/{id}/amendments` (`OutputContracts_GetAmendments`, `CooperativeRepresentative`, phân trang `pageNumber`/`pageSize` 1–100, mới nhất trước):
+  `ContractAmendmentDto {id, actorId, actorName?, occurredAt, reason, previousValues, newValues, appendixAttachmentId?}` — `previousValues`/`newValues` là **chuỗi JSON** (header + items).
+- 🔧 **CHANGED — upload:** `POST /api/contract-document-uploads` nhận `purpose=Amendment` (bắt buộc `targetContractId`, hợp đồng phải `Open`; thiếu → `400 Attachment.InvalidUploadPurpose`).
+  Receipt `purpose` có thêm giá trị `Amendment`. Danh sách tệp `GET /api/output-contracts/{id}/attachments` có thêm `documentKind: "Amendment"`. **FE cần xử lý giá trị enum mới.**
+- ➕ **ADDED — mã lỗi:** Domain `ContractItem.RequiredBelowAccepted` (400), `ContractItem.InUse` (409), `OutputContract.NoChanges` (400). `OutputContract.Reason.*` dùng lại.
+- 📦 **Hợp đồng:** **`258` operations** (`256` + `2`), catalog **`1,185`** mã (`1,174` non-G6/non-staging: `486` Domain, `676` Application, `12` Api).
+  Migration `20261205185035_AddContractAmendments`: bảng `ContractAmendments` (3 FK Restrict), CHECK `Attachments.DocumentKind` thêm `ContractAmendment`,
+  CHECK `StagedUploads.Purpose` thêm `Amendment` + `CK_StagedUploads_AmendmentTarget`, CHECK `EventKind`/`Detail` thêm `OutputContractAmended`.
+  Test Live Azure opt-in `ContractAmendmentLiveTests` (chỉ chạy khi `HQSCARE_RUN_LIVE_AZURE=1`, chưa chạy).
+
 ### 2026-12-06 — FE-02 AMENDMENT-v0.5 §5: Phân bổ không thấp hơn lượng đã giao, thông báo khi vườn có chỉ tiêu đổi cam kết (UC-027, UC-025 6.1, GBR-127)
 
 > **`openapi.json` SHA-256:** `88A04ECB9DAA870F027521CEB0666CD40AC48BC43890D9219626CBFE21EACBD1` (4,041,114 byte, 256 operation) — xếp chồng trên §4 bên dưới. **Thay thế** hash `4596D6C2…EF53` của §4 cho nhánh này.

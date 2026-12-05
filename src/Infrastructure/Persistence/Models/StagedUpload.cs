@@ -1,7 +1,7 @@
 namespace HQSCare.Infrastructure.Persistence.Models;
 
 internal enum StagedUploadStatus { Uploading, Staged, Claimed, Deleting, Deleted }
-internal enum ContractUploadPurpose { Commercial, FinalDeliveryReceipt }
+internal enum ContractUploadPurpose { Commercial, FinalDeliveryReceipt, Amendment }
 
 // Infrastructure ledger, not a business attachment or a public upload receipt.
 internal sealed class StagedUpload

@@ -12,10 +12,11 @@ internal sealed class StagedUploadConfiguration : IEntityTypeConfiguration<Stage
         builder.ToTable("StagedUploads", table =>
         {
             table.HasCheckConstraint("CK_StagedUploads_Status", "[Status] IN ('Uploading','Staged','Claimed','Deleting','Deleted')");
-            table.HasCheckConstraint("CK_StagedUploads_Purpose", "[Purpose] IN ('Commercial','FinalDeliveryReceipt')");
+            table.HasCheckConstraint("CK_StagedUploads_Purpose", "[Purpose] IN ('Commercial','FinalDeliveryReceipt','Amendment')");
             table.HasCheckConstraint("CK_StagedUploads_FileSize", "[FileSize] > 0 AND [FileSize] <= 10000000");
             table.HasCheckConstraint("CK_StagedUploads_Expiry", "[ExpiresAt] > [CreatedAt]");
             table.HasCheckConstraint("CK_StagedUploads_FinalTarget", "[Purpose] <> 'FinalDeliveryReceipt' OR [TargetContractId] IS NOT NULL");
+            table.HasCheckConstraint("CK_StagedUploads_AmendmentTarget", "[Purpose] <> 'Amendment' OR [TargetContractId] IS NOT NULL");
             table.HasCheckConstraint("CK_StagedUploads_Claim", "([Status] = 'Claimed' AND [AttachmentId] IS NOT NULL AND [ClaimedAt] IS NOT NULL AND [TargetContractId] IS NOT NULL) OR ([Status] <> 'Claimed' AND [AttachmentId] IS NULL AND [ClaimedAt] IS NULL)");
         });
         builder.HasKey(x => x.Id);

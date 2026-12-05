@@ -23,8 +23,9 @@ internal sealed class ContractUploadClaims(ApplicationDbContext db, ICurrentUser
         var rows = await db.Set<StagedUpload>().Where(r => uploadIds.Contains(r.Id)).ToListAsync(ct);
         if (rows.Count != uploadIds.Count || rows.Any(r => r.UploadedBy != actor.Id))
         { return Fail(AttachmentErrors.UploadNotFound); }
-        var final = purpose == ContractDocumentPurpose.FinalDeliveryReceipt;
-        var expected = final ? ContractUploadPurpose.FinalDeliveryReceipt : ContractUploadPurpose.Commercial;
+        // Final receipts and amendment appendices are staged for this contract; commercial uploads are unbound.
+        var final = purpose is ContractDocumentPurpose.FinalDeliveryReceipt or ContractDocumentPurpose.Amendment;
+        var expected = StagedContractUploads.ToLedger(purpose);
         var options = configuration.GetSection("ContractStorage").Get<ContractStorageOptions>()
             ?? throw new InvalidOperationException("ContractStorage configuration is required.");
         options.Validate();
@@ -52,7 +53,12 @@ internal sealed class ContractUploadClaims(ApplicationDbContext db, ICurrentUser
         foreach (var row in rows.OrderBy(r => IndexOf(uploadIds, r.Id)))
         {
             var attachment = Attachment.Create("OutputContract", contractId, FileType.Document,
-                final ? DocumentKind.FinalDeliveryReceipt : DocumentKind.ContractDocument,
+                purpose switch
+                {
+                    ContractDocumentPurpose.FinalDeliveryReceipt => DocumentKind.FinalDeliveryReceipt,
+                    ContractDocumentPurpose.Amendment => DocumentKind.ContractAmendment,
+                    _ => DocumentKind.ContractDocument
+                },
                 row.BlobObjectKey, row.OriginalFileName, row.ContentType, row.FileSize, actor.Id, ActorType.User, now);
             db.Set<Attachment>().Add(attachment);
             db.Entry(row).Property(r => r.RowVersion).OriginalValue = Convert.FromBase64String(rowVersions[row.Id.ToString("D")]);

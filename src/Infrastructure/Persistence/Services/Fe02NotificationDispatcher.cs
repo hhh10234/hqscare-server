@@ -84,6 +84,7 @@ internal sealed class Fe02NotificationDispatcher(ApplicationDbContext db, TimePr
                         "OrchardSupplyRequest"),
                 Fe02NotificationEventKind.SupplyRequestChanged => ("SupplyRequestChanged", job.Detail!, "OrchardSupplyRequest"),
                 Fe02NotificationEventKind.DeliveryChanged => ("DeliveryChanged", job.Detail!, "DeliveryLot"),
+                Fe02NotificationEventKind.CommitmentChanged => ("CommitmentChanged", job.Detail!, "OutputCommitment"),
                 _ => ("DeliveryRecorded", "A delivery lot has been recorded.", "DeliveryLot")
             };
             var notification = Notification.Create(recipient.RecipientId, eventType, message, now, entityType, job.TargetId);

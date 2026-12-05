@@ -50,6 +50,8 @@ public sealed class SupplementaryRequest : BaseAuditableEntity
 
     public string? Notes { get; private set; }
 
+    public DateTimeOffset? ClosedAt { get; private set; }
+
     public ContractItem? ContractItem { get; private set; }
 
     public MemberOrchard? MemberOrchard { get; private set; }
@@ -100,5 +102,18 @@ public sealed class SupplementaryRequest : BaseAuditableEntity
             string.IsNullOrWhiteSpace(notes) ? null : notes.Trim());
 
         return Result.Success(request);
+    }
+
+    // GBR-121: ending the output contract closes every open supplementary request; delivered lots stay as history.
+    public Result Close(DateTimeOffset closedAt)
+    {
+        if (Status != SupplementaryRequestStatus.Open)
+        {
+            return Result.Failure(SupplementaryRequestErrors.AlreadyClosed);
+        }
+
+        Status = SupplementaryRequestStatus.Closed;
+        ClosedAt = closedAt;
+        return Result.Success();
     }
 }

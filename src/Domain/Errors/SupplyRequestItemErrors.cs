@@ -34,4 +34,55 @@ public static class SupplyRequestItemErrors
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error QualityCriteriaRequired =
         Error.Validation(QualityCriteriaRequiredCode, "Quality criteria is mandatory for supply request items.");
+
+    public const string ResponseDeadlineNotExtendedCode = "SupplyRequestItem.ResponseDeadlineNotExtended";
+    public const string ResponseDeadlineInPastCode = "SupplyRequestItem.ResponseDeadlineInPast";
+    public const string HasActiveCommitmentsCode = "SupplyRequestItem.HasActiveCommitments";
+    public const string MemberPurchasePriceInvalidCode = "SupplyRequestItem.MemberPurchasePriceInvalid";
+    public const string MemberPurchasePriceRequiredCode = "SupplyRequestItem.MemberPurchasePriceRequired";
+
+    [ErrorMetadata(
+        Description = "A published response deadline can only be extended.",
+        Conditions = "The new response deadline of a published item is earlier than the current one.",
+        Distinctions = "GBR-123; equal dates are not a change.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error ResponseDeadlineNotExtended =
+        Error.Validation(ResponseDeadlineNotExtendedCode, "The new response deadline must be later than the current one.");
+
+    [ErrorMetadata(
+        Description = "The new response deadline is in the past.",
+        Conditions = "The extended response deadline is earlier than today in Vietnam.",
+        Distinctions = "GBR-123; today is allowed.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error ResponseDeadlineInPast =
+        Error.Validation(ResponseDeadlineInPastCode, "The new response deadline must not be in the past.");
+
+    [ErrorMetadata(
+        Description = "The item has active commitments.",
+        Conditions = "Lowering the quantity or changing quality criteria or member purchase price of an item with a commitment that is not withdrawn (MSG-14).",
+        Distinctions = "Raising the quantity and extending the response deadline stay allowed.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error HasActiveCommitments =
+        Error.Conflict(HasActiveCommitmentsCode, "The item has active commitments; only raising the quantity or extending the deadline is allowed.");
+
+    [ErrorMetadata(
+        Description = "The member purchase price is invalid.",
+        Conditions = "Price is negative, has more than two decimals or exceeds decimal(18,2).",
+        Distinctions = "GBR-124; zero is allowed.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error MemberPurchasePriceInvalid =
+        Error.Validation(MemberPurchasePriceInvalidCode, "The member purchase price must be zero or positive with at most two decimals.");
+
+    [ErrorMetadata(
+        Description = "Every item needs a member purchase price before publishing.",
+        Conditions = "Publishing a draft that still has an item without a member purchase price (drafts created before AMENDMENT-v0.5).",
+        Distinctions = "GBR-124; edit the draft to set the price.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error MemberPurchasePriceRequired =
+        Error.Validation(MemberPurchasePriceRequiredCode, "Every item needs a member purchase price before publishing.");
 }

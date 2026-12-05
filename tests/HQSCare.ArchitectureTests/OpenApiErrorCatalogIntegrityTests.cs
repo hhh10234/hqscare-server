@@ -36,12 +36,14 @@ public class OpenApiErrorCatalogIntegrityTests
             // and Issue #48 (+9 codes: 3 Domain name conflicts + 5 Application InvalidUnicode + Common.FruitType.Unsupported),
             // and FE-05 inventory list sort (+2 Application codes: InventoryItem.SortBy.InvalidValue, Common.SortDirection.InvalidValue),
             // and FE-05 structured purchase package (+4 Domain: InventoryItem.InvalidPackageSize, ConversionFactorLocked, PackageUnitInactive, DuplicateName;
-            // +6 Application: PurchasePackageUnitId.InvalidValue, ConversionFactor.RequiresPackageUnit, PackageUnitId.InvalidValue/Required, QuantityPerPackage.Required/OutOfRange).
+            // +6 Application: PurchasePackageUnitId.InvalidValue, ConversionFactor.RequiresPackageUnit, PackageUnitId.InvalidValue/Required, QuantityPerPackage.Required/OutOfRange),
+            // and Issue #72 FE-02 closure (+7 codes: 5 Domain + 2 Application),
+            // and FE-02 supply request changes (+10 codes: 8 Domain + 2 Application).
             // Only the 4 reviewed G6 codes and 7 reviewed FE-02 staging codes are excluded from historical catalog counts.
-            Assert.That(fullCatalog, Has.Count.EqualTo(1123 + 9 + 4 + 9 + 2 + 10), "Merged error catalog must contain 1157 unique codes.");
-            Assert.That(catalog, Has.Count.EqualTo(1112 + 9 + 4 + 9 + 2 + 10), "Non-G6, non-staging error catalog must contain 1146 unique codes.");
-            Assert.That(domainCount, Is.EqualTo(452 + 3 + 2 + 3 + 4), "Non-G6, non-staging Domain layer must declare 464 error codes.");
-            Assert.That(appCount, Is.EqualTo(648 + 6 + 2 + 6 + 2 + 6), "Application layer must declare 670 validation codes.");
+            Assert.That(fullCatalog, Has.Count.EqualTo(1123 + 9 + 4 + 9 + 2 + 10 + 7 + 10), "Merged error catalog must contain 1174 unique codes.");
+            Assert.That(catalog, Has.Count.EqualTo(1112 + 9 + 4 + 9 + 2 + 10 + 7 + 10), "Non-G6, non-staging error catalog must contain 1163 unique codes.");
+            Assert.That(domainCount, Is.EqualTo(452 + 3 + 2 + 3 + 4 + 5 + 8), "Non-G6, non-staging Domain layer must declare 477 error codes.");
+            Assert.That(appCount, Is.EqualTo(648 + 6 + 2 + 6 + 2 + 6 + 2 + 2), "Application layer must declare 674 validation codes.");
             Assert.That(catalog.Single(c => c.Code == "Common.FruitType.Unsupported").Layer, Is.EqualTo("Application"));
             Assert.That(apiCount, Is.EqualTo(12), "Non-staging Api layer must declare 12 error codes.");
         });
@@ -111,7 +113,7 @@ public class OpenApiErrorCatalogIntegrityTests
             "SupplementaryRequest.NotFound", "SupplementaryRequest.ShortageConditionNotMet",
             "SupplementaryRequest.AdditionalQuantityMustBePositive", "SupplementaryRequest.ResponseInformationRequired",
             "SupplementaryRequest.ResponseInformationTooLong", "SupplementaryRequest.QuantityExceedsRemaining",
-            "SupplementaryRequest.Field.Required", "SupplementaryRequest.Field.InvalidValue"
+            "SupplementaryRequest.Field.Required", "SupplementaryRequest.Field.InvalidValue", "SupplementaryRequest.AlreadyClosed"
         ];
         Assert.That(catalog.Values.Where(entry => entry.Code.StartsWith("SupplementaryRequest.", StringComparison.Ordinal))
             .Select(entry => entry.Code), Is.EquivalentTo(expectedCodes));
@@ -133,6 +135,70 @@ public class OpenApiErrorCatalogIntegrityTests
     }
 
     [Test]
+    public void ErrorCatalog_Fe02ClosureCodes_MatchApprovedTypesAndMetadata()
+    {
+        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
+        (Error Error, ErrorType Type, int Status)[] expected =
+        [
+            (OutputContractErrors.ContractNotOpen, ErrorType.Conflict, 409),
+            (OutputContractErrors.ContractHasDeliveryLots, ErrorType.Conflict, 409),
+            (OutputContractErrors.DeliveryLotAwaitingInspection, ErrorType.Validation, 400),
+            (OutputContractErrors.BuyerDeliveriesMismatch, ErrorType.Validation, 400),
+            (SupplementaryRequestErrors.AlreadyClosed, ErrorType.Conflict, 409)
+        ];
+        foreach (var item in expected)
+        {
+            var entry = catalog[item.Error.Code];
+            Assert.Multiple(() =>
+            {
+                Assert.That(item.Error.Type, Is.EqualTo(item.Type), item.Error.Code);
+                Assert.That(entry.Layer, Is.EqualTo("Domain"), item.Error.Code);
+                Assert.That(entry.DefaultHttpStatus, Is.EqualTo(item.Status), item.Error.Code);
+                Assert.That(entry.DefaultLocation, Is.EqualTo("errorCode"), item.Error.Code);
+                Assert.That(entry.Description, Is.Not.Null.And.Not.Empty, item.Error.Code);
+                Assert.That(entry.Conditions, Is.Not.Null.And.Not.Empty, item.Error.Code);
+                Assert.That(entry.Distinctions, Is.Not.Null.And.Not.Empty, item.Error.Code);
+            });
+        }
+    }
+
+    [Test]
+    public void ErrorCatalog_Fe02SupplyRequestChangeCodes_MatchApprovedTypesAndMetadata()
+    {
+        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
+        (Error Error, ErrorType Type, int Status)[] expected =
+        [
+            (OrchardSupplyRequestErrors.AlreadyClosed, ErrorType.Conflict, 409),
+            (OrchardSupplyRequestErrors.NoChanges, ErrorType.Validation, 400),
+            (SupplyRequestItemErrors.ResponseDeadlineNotExtended, ErrorType.Validation, 400),
+            (SupplyRequestItemErrors.ResponseDeadlineInPast, ErrorType.Validation, 400),
+            (SupplyRequestItemErrors.HasActiveCommitments, ErrorType.Conflict, 409),
+            (SupplyRequestItemErrors.MemberPurchasePriceInvalid, ErrorType.Validation, 400),
+            (SupplyRequestItemErrors.MemberPurchasePriceRequired, ErrorType.Validation, 400),
+            (OutputCommitmentErrors.SupplyRequestClosed, ErrorType.Validation, 400)
+        ];
+        foreach (var item in expected)
+        {
+            var entry = catalog[item.Error.Code];
+            Assert.Multiple(() =>
+            {
+                Assert.That(item.Error.Type, Is.EqualTo(item.Type), item.Error.Code);
+                Assert.That(entry.Layer, Is.EqualTo("Domain"), item.Error.Code);
+                Assert.That(entry.DefaultHttpStatus, Is.EqualTo(item.Status), item.Error.Code);
+                Assert.That(entry.DefaultLocation, Is.EqualTo("errorCode"), item.Error.Code);
+                Assert.That(entry.Description, Is.Not.Null.And.Not.Empty, item.Error.Code);
+                Assert.That(entry.Conditions, Is.Not.Null.And.Not.Empty, item.Error.Code);
+                Assert.That(entry.Distinctions, Is.Not.Null.And.Not.Empty, item.Error.Code);
+            });
+        }
+        foreach (var code in (string[])[SupplyRequestValidationCodes.ReasonRequired, SupplyRequestValidationCodes.ReasonTooLong])
+        {
+            Assert.That(catalog[code].Layer, Is.EqualTo("Application"), code);
+            Assert.That(catalog[code].DefaultLocation, Is.EqualTo("validationErrorItem"), code);
+        }
+    }
+
+    [Test]
     public void ErrorCatalog_Fe02CompletionCodes_MatchApprovedIdentitiesAndMetadata()
     {
         var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
@@ -145,7 +211,9 @@ public class OpenApiErrorCatalogIntegrityTests
         [
             "OutputContract.CodeAlreadyExists", "OutputContract.NotFound", "OutputContract.ExpiryDatePrecedesSigning",
             "OutputContract.ContractAlreadyCompleted", "OutputContract.ContractCompletionConditionsNotMet",
-            "OutputContract.FinalHandoverDocumentRequired", "OutputContract.BuyerDeliveryExceedsAcceptedQuantity"
+            "OutputContract.FinalHandoverDocumentRequired", "OutputContract.BuyerDeliveryExceedsAcceptedQuantity",
+            "OutputContract.ContractNotOpen", "OutputContract.DeliveryLotAwaitingInspection", "OutputContract.ContractHasDeliveryLots",
+            "OutputContract.BuyerDeliveriesMismatch"
         ];
         var actualContractCodes = catalog.Values
             .Where(entry => entry.Layer == "Domain" && entry.Code.StartsWith("OutputContract.", StringComparison.Ordinal))

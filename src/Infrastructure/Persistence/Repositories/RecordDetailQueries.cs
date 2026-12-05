@@ -414,7 +414,7 @@ internal sealed class RecordDetailQueries(ApplicationDbContext context) : IRecor
 
     private Task<SafeRecordDetailDto?> GetSupplyRequestTargetAsync(Guid id, Guid actorId, bool isHtx, CancellationToken ct) =>
         context.OrchardSupplyRequests.AsNoTracking().Where(r => r.Id == id && (isHtx ||
-            r.Status == HQSCare.Domain.Enums.SupplyRequestStatus.Published && context.MemberOrchards.Any(o => o.OwnerId == actorId && o.Status == HQSCare.Domain.Enums.OrchardStatus.Active)))
+            (r.Status == HQSCare.Domain.Enums.SupplyRequestStatus.Published || r.Status == HQSCare.Domain.Enums.SupplyRequestStatus.Closed && r.PublishedDate != null) && context.MemberOrchards.Any(o => o.OwnerId == actorId && o.Status == HQSCare.Domain.Enums.OrchardStatus.Active)))
             .Select(r => new SafeRecordDetailDto(RecordTypeWhitelist.OrchardSupplyRequest, r.Id, r.RequestCode, r.Status.ToString(),
                 null, null, null, null, null, null, null, null, null, null,
                 new SafeSupplyRequestDetailDto(r.Id, r.RequestCode, r.Status.ToString(), r.PublishedDate), null)).SingleOrDefaultAsync(ct);

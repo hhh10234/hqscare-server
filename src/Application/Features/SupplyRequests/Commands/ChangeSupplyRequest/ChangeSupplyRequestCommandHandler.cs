@@ -1,0 +1,57 @@
+using System.Text.Json;
+using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Common.Time;
+using HQSCare.Application.Features.SupplyRequests.DTOs;
+using HQSCare.Domain.Common;
+using HQSCare.Domain.Entities;
+using HQSCare.Domain.Enums;
+using HQSCare.Domain.Repositories;
+using MediatR;
+
+namespace HQSCare.Application.Features.SupplyRequests.Commands.ChangeSupplyRequest;
+
+internal sealed class ChangeSupplyRequestCommandHandler(IOrchardSupplyRequestRepository requests,
+    IOutputContractRepository contracts, ISupplyRequestMutationStore store, IChangeHistoryRepository histories,
+    ICurrentUser actor, IClientIpProvider ip, TimeProvider clock, ISupplyRequestItemCatalog catalog)
+    : IRequestHandler<ChangeSupplyRequestCommand, Result<SupplyRequestMutationDto>>
+{
+    public async Task<Result<SupplyRequestMutationDto>> Handle(ChangeSupplyRequestCommand command, CancellationToken ct)
+    {
+        var loaded = await SupplyRequestPublishedGuard.LoadAsync(requests, contracts, command.SupplyRequestId, command.RowVersion, ct);
+        if (loaded.IsFailure)
+        {
+            return Result.Failure<SupplyRequestMutationDto>(loaded.Error);
+        }
+        var request = loaded.Value;
+        var committed = await store.GetItemIdsWithActiveCommitmentsAsync(request.Id, ct);
+        var changed = request.ApplyChanges(command.Items.Select(i => new SupplyRequestItemChange(i.Id!.Value, i.ResponseDeadline,
+            i.QuantityNeeded, i.QualityCriteria, i.MemberPurchasePrice)).ToArray(), clock.GetVietnamToday(), committed);
+        if (changed.IsFailure)
+        {
+            return Result.Failure<SupplyRequestMutationDto>(changed.Error);
+        }
+        requests.MarkUpdated(request);
+        var now = clock.GetUtcNow();
+        var reason = command.Reason!.Trim();
+        await histories.AddRangeAsync(changed.Value.Select(r => ChangeHistory.Create("SupplyRequestItem", r.ItemId, "Update",
+            ChangedFields(r), JsonSerializer.Serialize(r.Before), JsonSerializer.Serialize(r.After), reason, actor.Id, ActorType.User, now,
+            clientIp: ip.ClientIp)), ct);
+        var items = await catalog.GetAsync(request.SupplyRequestItems.Select(i => i.ContractItemId).Distinct().ToArray(), ct);
+        await store.StageChangedRecipientsAsync(request.Id, actor.Id, now,
+            SupplyRequestChangeMessage.ForRevisions(request.RequestCode, changed.Value, items), ct);
+        return Result.Success(new SupplyRequestMutationDto(request.Id, request.OutputContractId, request.RequestCode, request.Status,
+            request.PublishedDate, request.Notes, await SupplyRequestItemMapping.ToDtosAsync(request, catalog, ct), () => request.RowVersion));
+    }
+
+    private static string ChangedFields(SupplyRequestItemRevision revision)
+    {
+        var (before, after) = (revision.Before, revision.After);
+        return string.Join(',', new[]
+        {
+            after.ResponseDeadline != before.ResponseDeadline ? nameof(SupplyRequestItem.ResponseDeadline) : null,
+            after.QuantityNeeded != before.QuantityNeeded ? nameof(SupplyRequestItem.QuantityNeeded) : null,
+            after.QualityCriteria != before.QualityCriteria ? nameof(SupplyRequestItem.QualityCriteria) : null,
+            after.MemberPurchasePrice != before.MemberPurchasePrice ? nameof(SupplyRequestItem.MemberPurchasePrice) : null
+        }.OfType<string>());
+    }
+}

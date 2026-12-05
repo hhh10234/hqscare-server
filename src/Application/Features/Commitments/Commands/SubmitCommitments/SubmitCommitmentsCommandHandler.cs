@@ -34,7 +34,7 @@ internal sealed class SubmitCommitmentsCommandHandler(ICommitmentMutationContext
         }
         if (contract.Status != OutputContractStatus.Open)
         {
-            return Result.Failure<CommitmentBatchResultDto>(OutputContractErrors.ContractAlreadyCompleted);
+            return Result.Failure<CommitmentBatchResultDto>(OutputContract.NotOpenError(contract.Status));
         }
         var items = await context.LoadItemsAsync(((HQSCare.Application.Common.Messaging.ICommitmentMutationCommand)command).SupplyRequestItemIds, ct);
         var today = clock.GetVietnamToday();
@@ -43,10 +43,14 @@ internal sealed class SubmitCommitmentsCommandHandler(ICommitmentMutationContext
         foreach (var input in command.Items)
         {
             var item = items.SingleOrDefault(i => i.Id == input.SupplyRequestItemId && i.OrchardSupplyRequest!.OutputContractId == parent.Value &&
-                i.OrchardSupplyRequest.Status == SupplyRequestStatus.Published);
+                i.OrchardSupplyRequest.Status != SupplyRequestStatus.Draft);
             if (item is null)
             {
                 return Result.Failure<CommitmentBatchResultDto>(OutputCommitmentErrors.NotFound(Guid.Empty));
+            }
+            if (item.OrchardSupplyRequest!.Status == SupplyRequestStatus.Closed)
+            {
+                return Result.Failure<CommitmentBatchResultDto>(OutputCommitmentErrors.SupplyRequestClosed);
             }
             var created = OutputCommitment.Create(command.OrchardId, item.Id, input.Quantity!.Value, today, now, item.ResponseDeadline, input.Notes);
             if (created.IsFailure)

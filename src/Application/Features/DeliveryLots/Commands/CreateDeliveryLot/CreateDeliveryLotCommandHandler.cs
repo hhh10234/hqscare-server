@@ -29,7 +29,7 @@ internal sealed class CreateDeliveryLotCommandHandler(IDeliveryMutationContext c
         var source = loaded.Value;
         if (source.Contract.Status != OutputContractStatus.Open)
         {
-            return Result.Failure<CreatedDeliveryLotDto>(OutputContractErrors.ContractAlreadyCompleted);
+            return Result.Failure<CreatedDeliveryLotDto>(OutputContract.NotOpenError(source.Contract.Status));
         }
         if (source.Season.Variety!.FruitTypeId != source.ContractItem.FruitTypeId ||
             source.ContractItem.VarietyId.HasValue && source.Season.VarietyId != source.ContractItem.VarietyId)

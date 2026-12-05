@@ -154,6 +154,7 @@ public static class DependencyInjection
         services.AddScoped<IOutputContractQueries, OutputContractQueries>();
         services.AddScoped<IOutputContractAttachmentQueries, OutputContractAttachmentQueries>();
         services.AddScoped<IOutputContractCompletionReads, OutputContractCompletionReads>();
+        services.AddScoped<IOutputContractClosureStore, OutputContractClosureStore>();
         services.AddScoped<IFe02NotificationDispatcher, Fe02NotificationDispatcher>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<ISecurityOperationStore, SecurityOperationStore>();

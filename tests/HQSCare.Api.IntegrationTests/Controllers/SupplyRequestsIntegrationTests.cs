@@ -79,7 +79,7 @@ public class SupplyRequestsIntegrationTests
             requestCode = $"DC-{Guid.NewGuid():N}",
             notes = "Draft note",
             items = new[] { new { contractItemId = itemId, quantityNeeded = 50m, qualityCriteria = "Grade B",
-                responseDeadline = day.AddDays(2), deliveryDeadline = day.AddDays(10) } }
+                responseDeadline = day.AddDays(2), deliveryDeadline = day.AddDays(10), memberPurchasePrice = 9_000m } }
         });
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
         using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
@@ -170,8 +170,8 @@ public class SupplyRequestsIntegrationTests
             notes = "Updated draft",
             items = new[]
             {
-                new { id = (Guid?)itemId, contractItemId, quantityNeeded = 75m, qualityCriteria = "Updated grade", responseDeadline = day.AddDays(3), deliveryDeadline = day.AddDays(10) },
-                new { id = (Guid?)null, contractItemId, quantityNeeded = 10m, qualityCriteria = "New grade", responseDeadline = day.AddDays(3), deliveryDeadline = day.AddDays(10) }
+                new { id = (Guid?)itemId, contractItemId, quantityNeeded = 75m, qualityCriteria = "Updated grade", responseDeadline = day.AddDays(3), deliveryDeadline = day.AddDays(10), memberPurchasePrice = (decimal?)9_000m },
+                new { id = (Guid?)null, contractItemId, quantityNeeded = 10m, qualityCriteria = "New grade", responseDeadline = day.AddDays(3), deliveryDeadline = day.AddDays(10), memberPurchasePrice = (decimal?)9_000m }
             }
         };
         var response = await _client.PutAsJsonAsync($"/api/supply-requests/{id}", body);
@@ -344,7 +344,7 @@ public class SupplyRequestsIntegrationTests
         var code = $"INVALID-{Guid.NewGuid():N}";
         var day = HQSCare.Application.Common.Time.VietnamTime.GetVietnamToday(new FixtureClock());
         var items = new[] { new HQSCare.Application.Features.SupplyRequests.Commands.CreateSupplyRequest.CreateSupplyRequestItem(
-            itemId, variant == "quantity" ? 0m : 10m, "Grade A", day.AddDays(2), variant == "deadline" ? day : day.AddDays(3)) };
+            itemId, variant == "quantity" ? 0m : 10m, "Grade A", day.AddDays(2), variant == "deadline" ? day : day.AddDays(3), 9_000m) };
         var response = await _client.PostAsJsonAsync($"/api/output-contracts/{contractId}/supply-requests",
             new { requestCode = code, items = variant == "empty" ? [] : items });
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
@@ -365,7 +365,7 @@ public class SupplyRequestsIntegrationTests
         var row = root.GetProperty("items")[0];
         var day = HQSCare.Application.Common.Time.VietnamTime.GetVietnamToday(new FixtureClock());
         var foreign = new HQSCare.Application.Features.SupplyRequests.Commands.UpdateSupplyRequest.UpdateSupplyRequestItem(
-            Guid.NewGuid(), row.GetProperty("contractItemId").GetGuid(), 10m, "Grade A", day.AddDays(2), day.AddDays(3));
+            Guid.NewGuid(), row.GetProperty("contractItemId").GetGuid(), 10m, "Grade A", day.AddDays(2), day.AddDays(3), 9_000m);
         Assert.That((await _client.PutAsJsonAsync($"/api/supply-requests/{id}",
             new { rowVersion = token, notes = "Must not persist", items = new[] { foreign } })).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
         var existing = foreign with { Id = row.GetProperty("id").GetGuid() };
@@ -569,7 +569,7 @@ public class SupplyRequestsIntegrationTests
         var contract = OutputContract.Create($"CC-{suffix}", "Private Buyer", day, day.AddMonths(1)).Value;
         var item = contract.AddItem(fruit.Id, unit.Id, "Grade criteria", 100m, 1000m, day.AddDays(10), variety?.Id, grade).Value;
         var request = OrchardSupplyRequest.Create(contract.Id, $"CR-{suffix}").Value;
-        request.AddItem(item.Id, 100m, "Grade criteria", day.AddDays(2), day.AddDays(10));
+        request.AddItem(item.Id, 100m, "Grade criteria", day.AddDays(2), day.AddDays(10), 9_000m);
         if (published)
         {
             Assert.That(request.Publish(day).IsSuccess, Is.True);
@@ -652,7 +652,7 @@ public class SupplyRequestsIntegrationTests
         var contract = OutputContract.Create($"SC-{suffix}", "Private Buyer", day, day.AddMonths(1)).Value;
         var item = contract.AddItem(fruit.Id, unit.Id, "Grade A", 100m, 1000m, day.AddDays(10)).Value;
         var request = OrchardSupplyRequest.Create(contract.Id, $"SR-{suffix}").Value;
-        request.AddItem(item.Id, 100m, "Grade A", day.AddDays(2), day.AddDays(10));
+        request.AddItem(item.Id, 100m, "Grade A", day.AddDays(2), day.AddDays(10), 9_000m);
         if (published)
         {
             Assert.That(request.Publish(day).IsSuccess, Is.True);

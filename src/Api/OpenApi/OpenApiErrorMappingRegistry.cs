@@ -141,7 +141,8 @@ public sealed partial class OpenApiErrorMappingRegistry
             mapping.ApplyProfile("common-validation-behaviour"); mapping.ApplyProfile("common-auth-challenge"); mapping.ApplyProfile("common-authz-forbid");
             mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, MemberOrchardValidationCodes.OrchardIdRequired,
                 CommitmentValidationCodes.IdRequired, CommitmentValidationCodes.RowVersionRequired, CommitmentValidationCodes.UpdateInvalidValue);
-            mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, OutputCommitmentErrors.AlreadyWithdrawnCode, OutputCommitmentErrors.ResponseDeadlineExpiredCode);
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, OutputCommitmentErrors.AlreadyWithdrawnCode, OutputCommitmentErrors.ResponseDeadlineExpiredCode,
+                OutputCommitmentErrors.SupplyRequestClosedCode);
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, MemberOrchardErrors.NotFoundCode, OutputCommitmentErrors.NotFoundCode);
             mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, CommonErrors.ConcurrencyConflict.Code, OutputContractErrors.ContractAlreadyCompletedCode, OutputContractErrors.ContractNotOpenCode);
         });
@@ -151,7 +152,8 @@ public sealed partial class OpenApiErrorMappingRegistry
             mapping.ApplyProfile("common-validation-behaviour"); mapping.ApplyProfile("common-auth-challenge"); mapping.ApplyProfile("common-authz-forbid");
             mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, MemberOrchardValidationCodes.OrchardIdRequired,
                 CommitmentValidationCodes.IdRequired, CommitmentValidationCodes.RowVersionRequired, CommitmentValidationCodes.UpdateInvalidValue);
-            mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, OutputCommitmentErrors.AlreadyWithdrawnCode, OutputCommitmentErrors.ResponseDeadlineExpiredCode);
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, OutputCommitmentErrors.AlreadyWithdrawnCode, OutputCommitmentErrors.ResponseDeadlineExpiredCode,
+                OutputCommitmentErrors.SupplyRequestClosedCode);
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, MemberOrchardErrors.NotFoundCode, OutputCommitmentErrors.NotFoundCode);
             mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, CommonErrors.ConcurrencyConflict.Code, OutputContractErrors.ContractAlreadyCompletedCode, OutputContractErrors.ContractNotOpenCode);
         });
@@ -164,7 +166,8 @@ public sealed partial class OpenApiErrorMappingRegistry
             mapping.ApplyProfile("common-authz-forbid");
             mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, MemberOrchardValidationCodes.OrchardIdRequired,
                 CommitmentValidationCodes.ItemsRequired, CommitmentValidationCodes.ItemsInvalidValue);
-            mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, OutputCommitmentErrors.ResponseDeadlineExpiredCode);
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, OutputCommitmentErrors.ResponseDeadlineExpiredCode,
+                OutputCommitmentErrors.SupplyRequestClosedCode);
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, MemberOrchardErrors.NotFoundCode,
                 OutputCommitmentErrors.NotFoundCode, OutputContractErrors.NotFoundCode);
             mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputCommitmentErrors.AlreadyCommittedCode,
@@ -215,10 +218,44 @@ public sealed partial class OpenApiErrorMappingRegistry
             mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, SupplyRequestValidationCodes.IdRequired,
                 SupplyRequestValidationCodes.RowVersionRequired, SupplyRequestValidationCodes.RowVersionInvalidValue);
             mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, OrchardSupplyRequestErrors.InvalidStatusTransitionCode,
-                OrchardSupplyRequestErrors.ResponseDeadlineExpiredCode);
+                OrchardSupplyRequestErrors.ResponseDeadlineExpiredCode, SupplyRequestItemErrors.MemberPurchasePriceRequiredCode);
             mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OrchardSupplyRequestErrors.NotFoundCode);
             mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OutputContractErrors.ContractAlreadyCompletedCode, OutputContractErrors.ContractNotOpenCode,
                 CommonErrors.ConcurrencyConflict.Code);
+        });
+        ForAction<SupplyRequestsController>(nameof(SupplyRequestsController.ChangeAsync), "SupplyRequests_Change", mapping =>
+        {
+            mapping.ApplyProfile("common-content-negotiation");
+            mapping.ApplyProfile("common-model-binding-body");
+            mapping.ApplyProfile("common-validation-behaviour");
+            mapping.ApplyProfile("common-auth-challenge");
+            mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, SupplyRequestValidationCodes.IdRequired,
+                SupplyRequestValidationCodes.RowVersionRequired, SupplyRequestValidationCodes.RowVersionInvalidValue,
+                SupplyRequestValidationCodes.ReasonRequired, SupplyRequestValidationCodes.ReasonTooLong,
+                SupplyRequestValidationCodes.ItemsRequired, SupplyRequestValidationCodes.ItemsInvalidValue);
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, OrchardSupplyRequestErrors.InvalidStatusTransitionCode,
+                OrchardSupplyRequestErrors.NoChangesCode, SupplyRequestItemErrors.ResponseDeadlineNotExtendedCode,
+                SupplyRequestItemErrors.ResponseDeadlineInPastCode, SupplyRequestItemErrors.ResponseDeadlineExceedsDeliveryCode);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OrchardSupplyRequestErrors.NotFoundCode, SupplyRequestItemErrors.NotFoundCode);
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OrchardSupplyRequestErrors.AlreadyClosedCode,
+                SupplyRequestItemErrors.HasActiveCommitmentsCode, OutputContractErrors.ContractAlreadyCompletedCode, OutputContractErrors.ContractNotOpenCode,
+                CommonErrors.ConcurrencyConflict.Code);
+        });
+        ForAction<SupplyRequestsController>(nameof(SupplyRequestsController.CloseAsync), "SupplyRequests_Close", mapping =>
+        {
+            mapping.ApplyProfile("common-content-negotiation");
+            mapping.ApplyProfile("common-model-binding-body");
+            mapping.ApplyProfile("common-validation-behaviour");
+            mapping.ApplyProfile("common-auth-challenge");
+            mapping.ApplyProfile("common-authz-forbid");
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ValidationErrorItem, SupplyRequestValidationCodes.IdRequired,
+                SupplyRequestValidationCodes.RowVersionRequired, SupplyRequestValidationCodes.RowVersionInvalidValue,
+                SupplyRequestValidationCodes.ReasonRequired, SupplyRequestValidationCodes.ReasonTooLong);
+            mapping.AddOperationErrors(400, ErrorPayloadLocation.ErrorCode, OrchardSupplyRequestErrors.InvalidStatusTransitionCode);
+            mapping.AddOperationErrors(404, ErrorPayloadLocation.ErrorCode, OrchardSupplyRequestErrors.NotFoundCode);
+            mapping.AddOperationErrors(409, ErrorPayloadLocation.ErrorCode, OrchardSupplyRequestErrors.AlreadyClosedCode,
+                OutputContractErrors.ContractAlreadyCompletedCode, OutputContractErrors.ContractNotOpenCode, CommonErrors.ConcurrencyConflict.Code);
         });
         ForAction<SupplyRequestsController>(nameof(SupplyRequestsController.CreateAsync), "SupplyRequests_Create", mapping =>
         {

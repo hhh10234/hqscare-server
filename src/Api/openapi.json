@@ -1604,7 +1604,7 @@
             "x-applied-profiles": [ ]
           },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `ContractAllocation.ConfirmationRequired` (location: `errorCode`): Allocation warnings require explicit confirmation. Conditions: Below-target or above-commitment warning is not confirmed.\n- `ContractAllocation.SnapshotStale` (location: `errorCode`): The allocation preview snapshot is stale or invalid. Conditions: Protected snapshot differs from current relevant state or cannot be authenticated.\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `ContractAllocation.ConfirmationRequired` (location: `errorCode`): Allocation warnings require explicit confirmation. Conditions: Below-target or above-commitment warning is not confirmed.\n- `ContractAllocation.SnapshotStale` (location: `errorCode`): The allocation preview snapshot is stale or invalid. Conditions: Protected snapshot differs from current relevant state or cannot be authenticated.\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.\n- `OutputContract.ContractNotOpen` (location: `errorCode`): The output contract has been closed short or cancelled. Conditions: Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1636,6 +1636,12 @@
                 "location": "errorCode",
                 "source": "operation",
                 "conditions": "Attempting to create delivery lots, modify items, or issue requests on a completed contract."
+              },
+              {
+                "code": "OutputContract.ContractNotOpen",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Any FE-02 mutation targets a contract in Closed Short or Cancelled status."
               }
             ],
             "x-applied-profiles": [ ]
@@ -1839,7 +1845,7 @@
             "x-applied-profiles": [ ]
           },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.\n- `OutputContract.ContractNotOpen` (location: `errorCode`): The output contract has been closed short or cancelled. Conditions: Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1853,6 +1859,12 @@
                 "location": "errorCode",
                 "source": "operation",
                 "conditions": "Attempting to create delivery lots, modify items, or issue requests on a completed contract."
+              },
+              {
+                "code": "OutputContract.ContractNotOpen",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Any FE-02 mutation targets a contract in Closed Short or Cancelled status."
               }
             ],
             "x-applied-profiles": [ ]
@@ -9121,7 +9133,7 @@
             "x-applied-profiles": [ ]
           },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `OutputCommitment.AlreadyCommitted` (location: `errorCode`): An active commitment already exists for this orchard and supply item. Conditions: The filtered active-pair unique index rejects a duplicate.\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `OutputCommitment.AlreadyCommitted` (location: `errorCode`): An active commitment already exists for this orchard and supply item. Conditions: The filtered active-pair unique index rejects a duplicate.\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.\n- `OutputContract.ContractNotOpen` (location: `errorCode`): The output contract has been closed short or cancelled. Conditions: Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9147,6 +9159,12 @@
                 "location": "errorCode",
                 "source": "operation",
                 "conditions": "Attempting to create delivery lots, modify items, or issue requests on a completed contract."
+              },
+              {
+                "code": "OutputContract.ContractNotOpen",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Any FE-02 mutation targets a contract in Closed Short or Cancelled status."
               }
             ],
             "x-applied-profiles": [ ]
@@ -9562,7 +9580,7 @@
             "x-applied-profiles": [ ]
           },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.\n- `OutputContract.ContractNotOpen` (location: `errorCode`): The output contract has been closed short or cancelled. Conditions: Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9582,6 +9600,12 @@
                 "location": "errorCode",
                 "source": "operation",
                 "conditions": "Attempting to create delivery lots, modify items, or issue requests on a completed contract."
+              },
+              {
+                "code": "OutputContract.ContractNotOpen",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Any FE-02 mutation targets a contract in Closed Short or Cancelled status."
               }
             ],
             "x-applied-profiles": [ ]
@@ -9974,7 +9998,7 @@
             "x-applied-profiles": [ ]
           },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.\n- `OutputContract.ContractNotOpen` (location: `errorCode`): The output contract has been closed short or cancelled. Conditions: Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9994,6 +10018,12 @@
                 "location": "errorCode",
                 "source": "operation",
                 "conditions": "Attempting to create delivery lots, modify items, or issue requests on a completed contract."
+              },
+              {
+                "code": "OutputContract.ContractNotOpen",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Any FE-02 mutation targets a contract in Closed Short or Cancelled status."
               }
             ],
             "x-applied-profiles": [ ]
@@ -10537,7 +10567,7 @@
             "x-applied-profiles": [ ]
           },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Attachment.UploadConflict` (location: `errorCode`): The staged upload has changed or is no longer claimable. Conditions: CAS status or rowversion mismatch.\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Attachment.UploadConflict` (location: `errorCode`): The staged upload has changed or is no longer claimable. Conditions: CAS status or rowversion mismatch.\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.\n- `OutputContract.ContractNotOpen` (location: `errorCode`): The output contract has been closed short or cancelled. Conditions: Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10557,6 +10587,12 @@
                 "location": "errorCode",
                 "source": "operation",
                 "conditions": "Attempting to create delivery lots, modify items, or issue requests on a completed contract."
+              },
+              {
+                "code": "OutputContract.ContractNotOpen",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Any FE-02 mutation targets a contract in Closed Short or Cancelled status."
               }
             ],
             "x-applied-profiles": [ ]
@@ -15250,7 +15286,7 @@
             "x-applied-profiles": [ ]
           },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.\n- `OutputContract.ContractNotOpen` (location: `errorCode`): The output contract has been closed short or cancelled. Conditions: Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -15270,6 +15306,12 @@
                 "location": "errorCode",
                 "source": "operation",
                 "conditions": "Attempting to create delivery lots, modify items, or issue requests on a completed contract."
+              },
+              {
+                "code": "OutputContract.ContractNotOpen",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Any FE-02 mutation targets a contract in Closed Short or Cancelled status."
               }
             ],
             "x-applied-profiles": [ ]
@@ -15485,7 +15527,7 @@
             "x-applied-profiles": [ ]
           },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.\n- `OutputContract.ContractNotOpen` (location: `errorCode`): The output contract has been closed short or cancelled. Conditions: Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -15505,6 +15547,12 @@
                 "location": "errorCode",
                 "source": "operation",
                 "conditions": "Attempting to create delivery lots, modify items, or issue requests on a completed contract."
+              },
+              {
+                "code": "OutputContract.ContractNotOpen",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Any FE-02 mutation targets a contract in Closed Short or Cancelled status."
               }
             ],
             "x-applied-profiles": [ ]
@@ -38708,7 +38756,7 @@
             "x-applied-profiles": [ ]
           },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Attachment.UploadConflict` (location: `errorCode`): The staged upload has changed or is no longer claimable. Conditions: CAS status or rowversion mismatch.\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Attachment.UploadConflict` (location: `errorCode`): The staged upload has changed or is no longer claimable. Conditions: CAS status or rowversion mismatch.\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.\n- `OutputContract.ContractNotOpen` (location: `errorCode`): The output contract has been closed short or cancelled. Conditions: Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -38734,6 +38782,554 @@
                 "location": "errorCode",
                 "source": "operation",
                 "conditions": "Attempting to create delivery lots, modify items, or issue requests on a completed contract."
+              },
+              {
+                "code": "OutputContract.ContractNotOpen",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Any FE-02 mutation targets a contract in Closed Short or Cancelled status."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "415": {
+            "description": "Unsupported Media Type. Request body content type not supported.\n\n**Possible Error Codes:**\n- `Common.UnsupportedMediaType` (location: `errorCode`): Request Content-Type is not supported by the endpoint. Conditions: Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.UnsupportedMediaType",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-content-negotiation"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/output-contracts/{id}/close-short": {
+      "post": {
+        "tags": [
+          "OutputContracts"
+        ],
+        "operationId": "OutputContracts_CloseShort",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloseShortOutputContractBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutputContractDetailDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Attachment.InvalidFileContent` (location: `errorCode`): The file content is invalid. Conditions: Empty, malformed, incompatible signature or bounded OOXML violation.\n- `Attachment.InvalidUploadPurpose` (location: `errorCode`): The upload purpose is invalid. Conditions: Purpose and target binding do not match the operation.\n- `Attachment.UploadExpired` (location: `errorCode`): The staged upload has expired. Conditions: Expiry is at or before the current UTC instant.\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `OutputContract.BuyerDeliveries.InvalidValue` (location: `validationErrorItem`): Buyer delivery lines are invalid. Conditions: A line has an empty or duplicate item, or a missing, negative, out-of-range or over-precise quantity.\n- `OutputContract.BuyerDeliveries.Required` (location: `validationErrorItem`): Buyer deliveries are required. Conditions: The buyer delivery list is missing or empty.\n- `OutputContract.BuyerDeliveriesMismatch` (location: `errorCode`): Buyer delivery lines must cover every contract item exactly once. Conditions: Closing short with a missing contract item or a line for an item of another contract.\n- `OutputContract.BuyerDeliveryExceedsAcceptedQuantity` (location: `errorCode`): Buyer delivery quantity cannot exceed the accepted quantity. Conditions: A buyer delivery quantity is greater than the QC accepted total of its contract item.\n- `OutputContract.DeliveryLotAwaitingInspection` (location: `errorCode`): A delivery lot of the contract is still awaiting inspection. Conditions: Closing the contract short while at least one delivery lot is in Delivered status.\n- `OutputContract.FinalUploadIds.InvalidValue` (location: `validationErrorItem`): Final upload identifiers are invalid. Conditions: An identifier is empty or duplicated.\n- `OutputContract.HandoverDate.InFuture` (location: `validationErrorItem`): Handover date must not be in the future. Conditions: Handover date is after the current Vietnam business date.\n- `OutputContract.HandoverDate.Required` (location: `validationErrorItem`): Handover date is required. Conditions: Handover date is missing.\n- `OutputContract.PrimaryFinalUploadId.NotInFinalUploads` (location: `validationErrorItem`): The primary final upload must be one of the final uploads. Conditions: Primary upload is missing or not in the final upload list.\n- `OutputContract.Reason.Required` (location: `validationErrorItem`): A closure reason is required. Conditions: Reason is missing, empty or whitespace when closing short or cancelling.\n- `OutputContract.Reason.TooLong` (location: `validationErrorItem`): The closure reason must not exceed 500 characters. Conditions: Reason exceeds 500 characters.\n- `OutputContract.RowVersion.Required` (location: `validationErrorItem`): Contract row version is required. Conditions: Row version is missing or empty.\n- `OutputContract.UploadRowVersions.InvalidValue` (location: `validationErrorItem`): Upload row versions must match the upload identifier set. Conditions: Upload token keys are missing, extra, duplicated or malformed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Attachment.InvalidFileContent",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Empty, malformed, incompatible signature or bounded OOXML violation."
+              },
+              {
+                "code": "Attachment.InvalidUploadPurpose",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Purpose and target binding do not match the operation."
+              },
+              {
+                "code": "Attachment.UploadExpired",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Expiry is at or before the current UTC instant."
+              },
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.InvalidJsonFormat",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body cannot be parsed as valid JSON."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "OutputContract.BuyerDeliveries.InvalidValue",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "A line has an empty or duplicate item, or a missing, negative, out-of-range or over-precise quantity."
+              },
+              {
+                "code": "OutputContract.BuyerDeliveries.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "The buyer delivery list is missing or empty."
+              },
+              {
+                "code": "OutputContract.BuyerDeliveriesMismatch",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Closing short with a missing contract item or a line for an item of another contract."
+              },
+              {
+                "code": "OutputContract.BuyerDeliveryExceedsAcceptedQuantity",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "A buyer delivery quantity is greater than the QC accepted total of its contract item."
+              },
+              {
+                "code": "OutputContract.DeliveryLotAwaitingInspection",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Closing the contract short while at least one delivery lot is in Delivered status."
+              },
+              {
+                "code": "OutputContract.FinalUploadIds.InvalidValue",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "An identifier is empty or duplicated."
+              },
+              {
+                "code": "OutputContract.HandoverDate.InFuture",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Handover date is after the current Vietnam business date."
+              },
+              {
+                "code": "OutputContract.HandoverDate.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Handover date is missing."
+              },
+              {
+                "code": "OutputContract.PrimaryFinalUploadId.NotInFinalUploads",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Primary upload is missing or not in the final upload list."
+              },
+              {
+                "code": "OutputContract.Reason.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Reason is missing, empty or whitespace when closing short or cancelling."
+              },
+              {
+                "code": "OutputContract.Reason.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Reason exceeds 500 characters."
+              },
+              {
+                "code": "OutputContract.RowVersion.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Row version is missing or empty."
+              },
+              {
+                "code": "OutputContract.UploadRowVersions.InvalidValue",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Upload token keys are missing, extra, duplicated or malformed."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-body",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `Attachment.UploadNotFound` (location: `errorCode`): The staged upload was not found. Conditions: Missing upload or foreign actor/target scope.\n- `OutputContract.NotFound` (location: `errorCode`): The output contract was not found. Conditions: The specified output contract identifier does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Attachment.UploadNotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Missing upload or foreign actor/target scope."
+              },
+              {
+                "code": "OutputContract.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The specified output contract identifier does not exist."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Attachment.UploadConflict` (location: `errorCode`): The staged upload has changed or is no longer claimable. Conditions: CAS status or rowversion mismatch.\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.\n- `OutputContract.ContractNotOpen` (location: `errorCode`): The output contract has been closed short or cancelled. Conditions: Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Attachment.UploadConflict",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "CAS status or rowversion mismatch."
+              },
+              {
+                "code": "Common.ConcurrencyConflict",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              },
+              {
+                "code": "OutputContract.ContractAlreadyCompleted",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to create delivery lots, modify items, or issue requests on a completed contract."
+              },
+              {
+                "code": "OutputContract.ContractNotOpen",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Any FE-02 mutation targets a contract in Closed Short or Cancelled status."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "415": {
+            "description": "Unsupported Media Type. Request body content type not supported.\n\n**Possible Error Codes:**\n- `Common.UnsupportedMediaType` (location: `errorCode`): Request Content-Type is not supported by the endpoint. Conditions: Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.UnsupportedMediaType",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request payload Content-Type is missing or not supported (e.g. non-JSON body sent to JSON endpoint)."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-content-negotiation"
+            ]
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/output-contracts/{id}/cancel": {
+      "post": {
+        "tags": [
+          "OutputContracts"
+        ],
+        "operationId": "OutputContracts_Cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelOutputContractBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutputContractDetailDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `OutputContract.Reason.Required` (location: `validationErrorItem`): A closure reason is required. Conditions: Reason is missing, empty or whitespace when closing short or cancelling.\n- `OutputContract.Reason.TooLong` (location: `validationErrorItem`): The closure reason must not exceed 500 characters. Conditions: Reason exceeds 500 characters.\n- `OutputContract.RowVersion.Required` (location: `validationErrorItem`): Contract row version is required. Conditions: Row version is missing or empty.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.InvalidInput",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures."
+              },
+              {
+                "code": "Common.InvalidInputType",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "A field value in the JSON payload or query string cannot be bound to the target .NET data type."
+              },
+              {
+                "code": "Common.InvalidJsonFormat",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "Request body cannot be parsed as valid JSON."
+              },
+              {
+                "code": "Common.Validation",
+                "location": "validationErrorItem",
+                "source": "profile",
+                "conditions": "FluentValidation failure where error code was omitted or did not conform to the 3-segment convention."
+              },
+              {
+                "code": "Common.ValidationFailed",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "OutputContract.Reason.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Reason is missing, empty or whitespace when closing short or cancelling."
+              },
+              {
+                "code": "OutputContract.Reason.TooLong",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Reason exceeds 500 characters."
+              },
+              {
+                "code": "OutputContract.RowVersion.Required",
+                "location": "validationErrorItem",
+                "source": "operation",
+                "conditions": "Row version is missing or empty."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-model-binding-body",
+              "common-validation-behaviour"
+            ]
+          },
+          "401": {
+            "description": "Unauthorized. Authentication failed or credentials missing.\n\n**Possible Error Codes:**\n- `Auth.Unauthorized` (location: `errorCode`): Authentication is required and has failed or has not yet been provided. Conditions: Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Unauthorized",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Request lacks valid JWT Bearer token, signature is invalid, token expired, or session was revoked."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-auth-challenge"
+            ]
+          },
+          "403": {
+            "description": "Forbidden. Insufficient permissions or account locked.\n\n**Possible Error Codes:**\n- `Auth.Forbidden` (location: `errorCode`): The authenticated client does not have permission to access this resource. Conditions: Caller possesses valid authentication credentials but lacks the required role or authorization policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Auth.Forbidden",
+                "location": "errorCode",
+                "source": "profile",
+                "conditions": "Caller possesses valid authentication credentials but lacks the required role or authorization policy."
+              }
+            ],
+            "x-applied-profiles": [
+              "common-authz-forbid"
+            ]
+          },
+          "404": {
+            "description": "Not Found. The requested resource does not exist.\n\n**Possible Error Codes:**\n- `OutputContract.NotFound` (location: `errorCode`): The output contract was not found. Conditions: The specified output contract identifier does not exist.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "OutputContract.NotFound",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "The specified output contract identifier does not exist."
+              }
+            ],
+            "x-applied-profiles": [ ]
+          },
+          "409": {
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.\n- `OutputContract.ContractHasDeliveryLots` (location: `errorCode`): The contract already has delivery lots and cannot be cancelled. Conditions: Cancelling a contract for which at least one delivery lot has been recorded.\n- `OutputContract.ContractNotOpen` (location: `errorCode`): The output contract has been closed short or cancelled. Conditions: Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "x-error-codes": [
+              {
+                "code": "Common.ConcurrencyConflict",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation."
+              },
+              {
+                "code": "OutputContract.ContractAlreadyCompleted",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Attempting to create delivery lots, modify items, or issue requests on a completed contract."
+              },
+              {
+                "code": "OutputContract.ContractHasDeliveryLots",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Cancelling a contract for which at least one delivery lot has been recorded."
+              },
+              {
+                "code": "OutputContract.ContractNotOpen",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Any FE-02 mutation targets a contract in Closed Short or Cancelled status."
               }
             ],
             "x-applied-profiles": [ ]
@@ -43686,7 +44282,7 @@
             "x-applied-profiles": [ ]
           },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.\n- `OutputContract.ContractNotOpen` (location: `errorCode`): The output contract has been closed short or cancelled. Conditions: Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -43706,6 +44302,12 @@
                 "location": "errorCode",
                 "source": "operation",
                 "conditions": "Attempting to create delivery lots, modify items, or issue requests on a completed contract."
+              },
+              {
+                "code": "OutputContract.ContractNotOpen",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Any FE-02 mutation targets a contract in Closed Short or Cancelled status."
               }
             ],
             "x-applied-profiles": [ ]
@@ -45231,7 +45833,7 @@
             "x-applied-profiles": [ ]
           },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `Common.UniqueConstraintViolation` (location: `errorCode`): A record with the same unique key already exists. Conditions: Database unique constraint violation (SQL Server error 2601 or 2627) on insert or update.\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `Common.UniqueConstraintViolation` (location: `errorCode`): A record with the same unique key already exists. Conditions: Database unique constraint violation (SQL Server error 2601 or 2627) on insert or update.\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.\n- `OutputContract.ContractNotOpen` (location: `errorCode`): The output contract has been closed short or cancelled. Conditions: Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -45257,6 +45859,12 @@
                 "location": "errorCode",
                 "source": "operation",
                 "conditions": "Attempting to create delivery lots, modify items, or issue requests on a completed contract."
+              },
+              {
+                "code": "OutputContract.ContractNotOpen",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Any FE-02 mutation targets a contract in Closed Short or Cancelled status."
               }
             ],
             "x-applied-profiles": [ ]
@@ -45466,7 +46074,7 @@
             "x-applied-profiles": [ ]
           },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.\n- `OutputContract.ContractNotOpen` (location: `errorCode`): The output contract has been closed short or cancelled. Conditions: Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -45486,6 +46094,12 @@
                 "location": "errorCode",
                 "source": "operation",
                 "conditions": "Attempting to create delivery lots, modify items, or issue requests on a completed contract."
+              },
+              {
+                "code": "OutputContract.ContractNotOpen",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Any FE-02 mutation targets a contract in Closed Short or Cancelled status."
               }
             ],
             "x-applied-profiles": [ ]
@@ -45713,7 +46327,7 @@
             "x-applied-profiles": [ ]
           },
           "409": {
-            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.",
+            "description": "Conflict. State conflict or unique constraint violation.\n\n**Possible Error Codes:**\n- `Common.ConcurrencyConflict` (location: `errorCode`): The record was modified by another user. Conditions: Optimistic concurrency check failed on entity with RowVersion or concurrent token rotation.\n- `OutputContract.ContractAlreadyCompleted` (location: `errorCode`): The output contract has already been completed. Conditions: Attempting to create delivery lots, modify items, or issue requests on a completed contract.\n- `OutputContract.ContractNotOpen` (location: `errorCode`): The output contract has been closed short or cancelled. Conditions: Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -45733,6 +46347,12 @@
                 "location": "errorCode",
                 "source": "operation",
                 "conditions": "Attempting to create delivery lots, modify items, or issue requests on a completed contract."
+              },
+              {
+                "code": "OutputContract.ContractNotOpen",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "Any FE-02 mutation targets a contract in Closed Short or Cancelled status."
               }
             ],
             "x-applied-profiles": [ ]
@@ -58355,6 +58975,25 @@
           }
         }
       },
+      "CancelOutputContractBody": {
+        "required": [
+          "rowVersion",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "CareActionDto": {
         "type": "object",
         "properties": {
@@ -59194,6 +59833,63 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "CloseShortOutputContractBody": {
+        "required": [
+          "rowVersion",
+          "reason",
+          "handoverDate",
+          "buyerDeliveries",
+          "finalUploadIds",
+          "primaryFinalUploadId",
+          "uploadRowVersions"
+        ],
+        "type": "object",
+        "properties": {
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "handoverDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "buyerDeliveries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BuyerDeliveryInput"
+            }
+          },
+          "finalUploadIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "primaryFinalUploadId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "uploadRowVersions": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
           }
         }
       },
@@ -66363,6 +67059,19 @@
             ],
             "format": "date-time"
           },
+          "closureReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "closedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
           "primaryAttachmentId": {
             "type": [
               "null",
@@ -66458,7 +67167,9 @@
       "OutputContractStatus": {
         "enum": [
           "Open",
-          "Completed"
+          "Completed",
+          "ClosedShort",
+          "Cancelled"
         ]
       },
       "PagedAdjustmentsDto": {
@@ -71211,7 +71922,8 @@
       },
       "SupplementaryRequestStatus": {
         "enum": [
-          "Open"
+          "Open",
+          "Closed"
         ]
       },
       "SupplierDeliveryDto": {
@@ -71509,7 +72221,8 @@
       "SupplyRequestStatus": {
         "enum": [
           "Draft",
-          "Published"
+          "Published",
+          "Closed"
         ]
       },
       "TaskLaborCostDto": {
@@ -76333,6 +77046,42 @@
         "conditions": "SQL unique contract-code constraint rejects a duplicate code.",
         "distinctions": "Only the identified output contract code unique index maps to this conflict."
       },
+      "OutputContract.ContractNotOpen": {
+        "code": "OutputContract.ContractNotOpen",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "The output contract has been closed short or cancelled.",
+        "conditions": "Any FE-02 mutation targets a contract in Closed Short or Cancelled status.",
+        "distinctions": "Completed contracts keep OutputContract.ContractAlreadyCompleted; this code covers the other ended states."
+      },
+      "OutputContract.DeliveryLotAwaitingInspection": {
+        "code": "OutputContract.DeliveryLotAwaitingInspection",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "A delivery lot of the contract is still awaiting inspection.",
+        "conditions": "Closing the contract short while at least one delivery lot is in Delivered status.",
+        "distinctions": "Close short only; completion keeps OutputContract.ContractCompletionConditionsNotMet."
+      },
+      "OutputContract.ContractHasDeliveryLots": {
+        "code": "OutputContract.ContractHasDeliveryLots",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "The contract already has delivery lots and cannot be cancelled.",
+        "conditions": "Cancelling a contract for which at least one delivery lot has been recorded.",
+        "distinctions": "Such a contract can only be closed short."
+      },
+      "OutputContract.BuyerDeliveriesMismatch": {
+        "code": "OutputContract.BuyerDeliveriesMismatch",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "Buyer delivery lines must cover every contract item exactly once.",
+        "conditions": "Closing short with a missing contract item or a line for an item of another contract.",
+        "distinctions": "Quantity limits are reported by OutputContract.BuyerDeliveryExceedsAcceptedQuantity."
+      },
       "OutputContract.ExpiryDatePrecedesSigning": {
         "code": "OutputContract.ExpiryDatePrecedesSigning",
         "layer": "Domain",
@@ -77313,6 +78062,15 @@
         "description": "Response information must not exceed 500 characters.",
         "conditions": "Response information exceeds the nvarchar(500) storage limit.",
         "distinctions": "Input is rejected before trimming or persistence rather than silently truncated."
+      },
+      "SupplementaryRequest.AlreadyClosed": {
+        "code": "SupplementaryRequest.AlreadyClosed",
+        "layer": "Domain",
+        "defaultHttpStatus": 409,
+        "defaultLocation": "errorCode",
+        "description": "The supplementary request is already closed.",
+        "conditions": "Closing a supplementary request that is not open.",
+        "distinctions": "Contract closure skips closed requests, so this is not returned by the HTTP API."
       },
       "SupplementaryRequest.ShortageConditionNotMet": {
         "code": "SupplementaryRequest.ShortageConditionNotMet",
@@ -82434,6 +83192,24 @@
         "description": "The primary final upload must be one of the final uploads.",
         "conditions": "Primary upload is missing or not in the final upload list.",
         "distinctions": "Selects the primary handover document."
+      },
+      "OutputContract.Reason.Required": {
+        "code": "OutputContract.Reason.Required",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "A closure reason is required.",
+        "conditions": "Reason is missing, empty or whitespace when closing short or cancelling.",
+        "distinctions": "Stored trimmed with the ended contract."
+      },
+      "OutputContract.Reason.TooLong": {
+        "code": "OutputContract.Reason.TooLong",
+        "layer": "Application",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "validationErrorItem",
+        "description": "The closure reason must not exceed 500 characters.",
+        "conditions": "Reason exceeds 500 characters.",
+        "distinctions": "SQL storage boundary; 500 characters are allowed."
       },
       "PlantingRow.OrchardId.Required": {
         "code": "PlantingRow.OrchardId.Required",

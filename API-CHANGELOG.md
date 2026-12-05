@@ -14,6 +14,23 @@
 
 ## [Chưa phát hành]
 
+### 2026-12-05 — ADDED (Issue #72 / FE-02 AMENDMENT-v0.5 §0–§1): Đóng thiếu và hủy hợp đồng tiêu thụ (UC-031 Alt 1.1/1.2)
+
+- ➕ **ADDED** 2 endpoint trên `OutputContractsController` (chỉ `CooperativeRepresentative`, chạy trong khóa hợp đồng):
+  - `POST /api/output-contracts/{id}/close-short` (`OutputContracts_CloseShort`): body `rowVersion`, `reason` (1–500 ký tự), `handoverDate` (≤ hôm nay giờ VN),
+    `buyerDeliveries[] {contractItemId, quantity}` (đủ mọi mặt hàng, `0 ≤ quantity ≤` lượng đạt), `finalUploadIds[]` (có thể rỗng),
+    `primaryFinalUploadId?` (bắt buộc khi có tệp, phải nằm trong tập; phải `null` khi không có tệp), `uploadRowVersions`. Trả `200 OutputContractDetailDto` trạng thái `ClosedShort`.
+  - `POST /api/output-contracts/{id}/cancel` (`OutputContracts_Cancel`): body `rowVersion`, `reason`. Chỉ khi hợp đồng chưa có lô giao. Trả `200` trạng thái `Cancelled`.
+  - Kết thúc hợp đồng sẽ đóng các thông báo nhu cầu (Draft/Published → `Closed`) và yêu cầu bổ sung đang mở (`Open → Closed`) trong cùng giao dịch; giữ nguyên cam kết, phân bổ, lô; gửi thông báo trong hệ thống `OutputContractEnded` (đích `OrchardSupplyRequest`) tới chủ vườn có cam kết/phân bổ/bổ sung.
+- 🔧 **CHANGED — enum response (FE cần xử lý giá trị mới):** `OutputContractStatus` thêm `ClosedShort`, `Cancelled`; `SupplyRequestStatus` thêm `Closed`; `SupplementaryRequestStatus` thêm `Closed`.
+- 🔧 **CHANGED (tương thích ngược):** `OutputContractDetailDto` thêm `closureReason?`, `closedAt?`. Chủ vườn mở được thông báo nhu cầu `Closed` nếu nó từng được phát hành.
+- ➕ **ADDED — mã lỗi:** Domain `OutputContract.ContractNotOpen` (409), `OutputContract.DeliveryLotAwaitingInspection` (400), `OutputContract.ContractHasDeliveryLots` (409),
+  `OutputContract.BuyerDeliveriesMismatch` (400), `SupplementaryRequest.AlreadyClosed` (409, không trả qua HTTP); Application `OutputContract.Reason.Required`, `OutputContract.Reason.TooLong`.
+- 🔧 **CHANGED — 409 trên 13 operation FE-02 hiện có** (upload chứng từ, cam kết, lô giao, kiểm định, phân bổ, thông báo nhu cầu, bổ sung, hoàn tất): hợp đồng `ClosedShort`/`Cancelled` trả `OutputContract.ContractNotOpen`; hợp đồng `Completed` vẫn trả `OutputContract.ContractAlreadyCompleted` như cũ.
+- 📦 **Hợp đồng (rebase lên `origin/develop` `69cd79e`):** **`251` operations** (`249` + `2`), **`124` request-body operations** (`122` + `2`), **`1,152` catalog codes** (`1,141` non-G6/non-staging: `465` Domain, `664` Application, `12` Api; `4` G6; `7` FE-02 staging). Migration `20261205091906_AddOutputContractClosure` (sau `20261204185103_ExpandNormalizedNameKeys`) chỉ thêm cột/CHECK.
+
+> **`openapi.json` SHA-256:** `E0F113724E0FD0061D72939911E5286A658E2BCCF84AE06AEE23AB7EF4128567` (3,930,052 byte, 251 operations) — sinh qua build `src/Api` trên nhánh `feat/issue-72-fe02-contract-closure`.
+
 ### 2026-12-04 — Hợp nhất `origin/develop` (`291f8bf`, FE-06 Harvest & `improve-batch-1`) vào Issue #48 (B6)
 - Đồng bộ hợp đồng OpenAPI hợp nhất trên `feat/issue-48-business-codes-names` giữ nguyên B6 (bỏ năm mã danh mục khỏi hợp đồng công khai và FK) đồng thời tích hợp đầy đủ các endpoint/DTO mới từ `origin/develop` (`291f8bf`).
 - Quy mô hợp đồng hợp nhất đã kiểm chứng qua `HQSCare.ArchitectureTests` và OpenAPI build Release:

@@ -33,12 +33,13 @@ public class OpenApiErrorCatalogIntegrityTests
         Assert.Multiple(() =>
         {
             // Union of develop (1094 codes, including FE-02, FE-03 and FE-04), FE-06 (+29 codes), FE-01 follow-ups (+13 codes),
-            // and Issue #48 (+9 codes: 3 Domain name conflicts + 5 Application InvalidUnicode + Common.FruitType.Unsupported).
+            // and Issue #48 (+9 codes: 3 Domain name conflicts + 5 Application InvalidUnicode + Common.FruitType.Unsupported),
+            // and Issue #72 FE-02 closure (+7 codes: 5 Domain + 2 Application).
             // Only the 4 reviewed G6 codes and 7 reviewed FE-02 staging codes are excluded from historical catalog counts.
-            Assert.That(fullCatalog, Has.Count.EqualTo(1123 + 9 + 4 + 9), "Merged error catalog must contain 1145 unique codes.");
-            Assert.That(catalog, Has.Count.EqualTo(1112 + 9 + 4 + 9), "Non-G6, non-staging error catalog must contain 1134 unique codes.");
-            Assert.That(domainCount, Is.EqualTo(452 + 3 + 2 + 3), "Non-G6, non-staging Domain layer must declare 460 error codes.");
-            Assert.That(appCount, Is.EqualTo(648 + 6 + 2 + 6), "Application layer must declare 662 validation codes.");
+            Assert.That(fullCatalog, Has.Count.EqualTo(1123 + 9 + 4 + 9 + 7), "Merged error catalog must contain 1152 unique codes.");
+            Assert.That(catalog, Has.Count.EqualTo(1112 + 9 + 4 + 9 + 7), "Non-G6, non-staging error catalog must contain 1141 unique codes.");
+            Assert.That(domainCount, Is.EqualTo(452 + 3 + 2 + 3 + 5), "Non-G6, non-staging Domain layer must declare 465 error codes.");
+            Assert.That(appCount, Is.EqualTo(648 + 6 + 2 + 6 + 2), "Application layer must declare 664 validation codes.");
             Assert.That(catalog.Single(c => c.Code == "Common.FruitType.Unsupported").Layer, Is.EqualTo("Application"));
             Assert.That(apiCount, Is.EqualTo(12), "Non-staging Api layer must declare 12 error codes.");
         });
@@ -108,7 +109,7 @@ public class OpenApiErrorCatalogIntegrityTests
             "SupplementaryRequest.NotFound", "SupplementaryRequest.ShortageConditionNotMet",
             "SupplementaryRequest.AdditionalQuantityMustBePositive", "SupplementaryRequest.ResponseInformationRequired",
             "SupplementaryRequest.ResponseInformationTooLong", "SupplementaryRequest.QuantityExceedsRemaining",
-            "SupplementaryRequest.Field.Required", "SupplementaryRequest.Field.InvalidValue"
+            "SupplementaryRequest.Field.Required", "SupplementaryRequest.Field.InvalidValue", "SupplementaryRequest.AlreadyClosed"
         ];
         Assert.That(catalog.Values.Where(entry => entry.Code.StartsWith("SupplementaryRequest.", StringComparison.Ordinal))
             .Select(entry => entry.Code), Is.EquivalentTo(expectedCodes));
@@ -130,6 +131,34 @@ public class OpenApiErrorCatalogIntegrityTests
     }
 
     [Test]
+    public void ErrorCatalog_Fe02ClosureCodes_MatchApprovedTypesAndMetadata()
+    {
+        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
+        (Error Error, ErrorType Type, int Status)[] expected =
+        [
+            (OutputContractErrors.ContractNotOpen, ErrorType.Conflict, 409),
+            (OutputContractErrors.ContractHasDeliveryLots, ErrorType.Conflict, 409),
+            (OutputContractErrors.DeliveryLotAwaitingInspection, ErrorType.Validation, 400),
+            (OutputContractErrors.BuyerDeliveriesMismatch, ErrorType.Validation, 400),
+            (SupplementaryRequestErrors.AlreadyClosed, ErrorType.Conflict, 409)
+        ];
+        foreach (var item in expected)
+        {
+            var entry = catalog[item.Error.Code];
+            Assert.Multiple(() =>
+            {
+                Assert.That(item.Error.Type, Is.EqualTo(item.Type), item.Error.Code);
+                Assert.That(entry.Layer, Is.EqualTo("Domain"), item.Error.Code);
+                Assert.That(entry.DefaultHttpStatus, Is.EqualTo(item.Status), item.Error.Code);
+                Assert.That(entry.DefaultLocation, Is.EqualTo("errorCode"), item.Error.Code);
+                Assert.That(entry.Description, Is.Not.Null.And.Not.Empty, item.Error.Code);
+                Assert.That(entry.Conditions, Is.Not.Null.And.Not.Empty, item.Error.Code);
+                Assert.That(entry.Distinctions, Is.Not.Null.And.Not.Empty, item.Error.Code);
+            });
+        }
+    }
+
+    [Test]
     public void ErrorCatalog_Fe02CompletionCodes_MatchApprovedIdentitiesAndMetadata()
     {
         var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
@@ -142,7 +171,9 @@ public class OpenApiErrorCatalogIntegrityTests
         [
             "OutputContract.CodeAlreadyExists", "OutputContract.NotFound", "OutputContract.ExpiryDatePrecedesSigning",
             "OutputContract.ContractAlreadyCompleted", "OutputContract.ContractCompletionConditionsNotMet",
-            "OutputContract.FinalHandoverDocumentRequired", "OutputContract.BuyerDeliveryExceedsAcceptedQuantity"
+            "OutputContract.FinalHandoverDocumentRequired", "OutputContract.BuyerDeliveryExceedsAcceptedQuantity",
+            "OutputContract.ContractNotOpen", "OutputContract.DeliveryLotAwaitingInspection", "OutputContract.ContractHasDeliveryLots",
+            "OutputContract.BuyerDeliveriesMismatch"
         ];
         var actualContractCodes = catalog.Values
             .Where(entry => entry.Layer == "Domain" && entry.Code.StartsWith("OutputContract.", StringComparison.Ordinal))

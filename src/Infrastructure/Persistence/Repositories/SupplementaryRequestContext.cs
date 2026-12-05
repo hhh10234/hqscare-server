@@ -18,7 +18,7 @@ internal sealed class SupplementaryRequestContext(ApplicationDbContext db) : ISu
             .SumAsync(l => l.AcceptedQuantity, ct) ?? 0m;
         var reservations = await db.SupplementaryRequests.AsNoTracking().Where(s => s.ContractItemId == itemId)
             .Select(s => new SupplementaryReservationData(s.AdditionalQuantity,
-                db.DeliveryLots.Where(l => l.SupplementaryRequestId == s.Id).Sum(l => (decimal?)l.DeliveredQuantity) ?? 0m,
+                db.DeliveryLots.Where(l => l.SupplementaryRequestId == s.Id && l.Status != DeliveryLotStatus.Cancelled).Sum(l => (decimal?)l.DeliveredQuantity) ?? 0m,
                 db.DeliveryLots.Where(l => l.SupplementaryRequestId == s.Id && l.Status == DeliveryLotStatus.Delivered).Sum(l => (decimal?)l.DeliveredQuantity) ?? 0m,
                 s.DeliveryDeadline)).ToListAsync(ct);
         return new SupplementaryItemContext(item, item.OutputContract, accepted, reservations, owners);

@@ -26,4 +26,10 @@ public static class SupplyRequestValidationCodes
     [ValidationCodeMetadata(Description = "Supply request status is invalid.", Conditions = "Status is not Draft or Published.",
         Distinctions = "Optional filter; omitted means all visible statuses.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
     public const string StatusInvalidValue = "OrchardSupplyRequest.Status.InvalidValue";
+    [ValidationCodeMetadata(Description = "A change or closure reason is required.", Conditions = "Reason is missing, empty or whitespace when changing or closing a published supply request.",
+        Distinctions = "Stored trimmed in the change history; not shown to orchard owners.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string ReasonRequired = "OrchardSupplyRequest.Reason.Required";
+    [ValidationCodeMetadata(Description = "The change or closure reason must not exceed 500 characters.", Conditions = "Reason exceeds 500 characters.",
+        Distinctions = "SQL storage boundary; 500 characters are allowed.", DefaultHttpStatus = 400, Location = ErrorPayloadLocation.ValidationErrorItem)]
+    public const string ReasonTooLong = "OrchardSupplyRequest.Reason.TooLong";
 }

@@ -251,7 +251,7 @@ public sealed class OutputContractCompleteIntegrationTests
         {
             requestCode = "LATE-" + Guid.NewGuid().ToString("N")[..8],
             items = new[] { new { contractItemId = seed.FirstItemId, quantityNeeded = 1m, qualityCriteria = "A",
-                responseDeadline = seed.Today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), deliveryDeadline = seed.Today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) } }
+                responseDeadline = seed.Today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), deliveryDeadline = seed.Today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), memberPurchasePrice = 1m } }
         });
         await AssertProblemAsync(supply, HttpStatusCode.Conflict, "OutputContract.ContractAlreadyCompleted");
     }

@@ -67,7 +67,7 @@ public class CropSeasonEntityTests
             varietyId = baseLc.VarietyId;
         }
 
-        var zn = zone ?? Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zn = zone ?? Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
 
         return CropSeason.Create(
             zn.Id,
@@ -88,7 +88,7 @@ public class CropSeasonEntityTests
         var orchardId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
         var (baseline, lStage, sStage1, _, _, _) = CreateTestBaseline(orchardId, varietyId);
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
 
         var result = CropSeason.Create(
             zone.Id,
@@ -117,7 +117,7 @@ public class CropSeasonEntityTests
     public void Create_WithoutBaselineLifecycle_ShouldFailClosed()
     {
         var orchardId = Guid.NewGuid();
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
 
         var result = CropSeason.Create(
             zone.Id,
@@ -162,7 +162,7 @@ public class CropSeasonEntityTests
         var orchardId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
         var (baseline, lStage, sStage1, _, _, _) = CreateTestBaseline(orchardId, varietyId);
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
 
         var result = CropSeason.Create(
             zone.Id,
@@ -185,7 +185,7 @@ public class CropSeasonEntityTests
         var orchardId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
         var (baseline, lStage, sStage1, _, _, _) = CreateTestBaseline(orchardId, varietyId);
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
 
         var result = CropSeason.Create(
             zone.Id,
@@ -210,7 +210,7 @@ public class CropSeasonEntityTests
         var varietyId = Guid.NewGuid();
         var (baseline, lStage, sStage1, _, _, _) = CreateTestBaseline(orchardId, varietyId);
 
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
 
         var result = CropSeason.Create(
             zone.Id,
@@ -235,7 +235,7 @@ public class CropSeasonEntityTests
         var varietyId = Guid.NewGuid();
         var differentVarietyId = Guid.NewGuid();
         var (baseline, lStage, sStage1, _, _, _) = CreateTestBaseline(orchardId, varietyId);
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
 
         var result = CropSeason.Create(
             zone.Id,
@@ -258,7 +258,7 @@ public class CropSeasonEntityTests
         var orchardId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
         var (baseline, _, sStage1, _, _, _) = CreateTestBaseline(orchardId, varietyId);
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
         var foreignLifecycleStageId = Guid.NewGuid();
 
         var result = CropSeason.Create(
@@ -282,7 +282,7 @@ public class CropSeasonEntityTests
         var orchardId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
         var (baseline, lStage, _, _, _, _) = CreateTestBaseline(orchardId, varietyId);
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
         var foreignSeasonalStageId = Guid.NewGuid();
 
         var result = CropSeason.Create(
@@ -308,7 +308,7 @@ public class CropSeasonEntityTests
         var varietyId = Guid.NewGuid();
         var (baselineA, lStage, sStage1, _, _, _) = CreateTestBaseline(orchardA, varietyId);
 
-        var zoneB = Zone.Create(orchardB, "ZB", "Khu B", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zoneB = Zone.Create(orchardB, "Khu B", CreatePolygon(106.0, 10.0, 106.1, 10.1));
 
         var result = CropSeason.Create(
             zoneB.Id,
@@ -373,7 +373,7 @@ public class CropSeasonEntityTests
         var orchardId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
         var (baseline, lStage, sStage1, sStage2, _, _) = CreateTestBaseline(orchardId, varietyId);
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
 
         var season = CropSeason.Create(
             zone.Id,
@@ -402,7 +402,7 @@ public class CropSeasonEntityTests
         var orchardId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
         var (baseline, lStage, sStage1, sStage2, _, _) = CreateTestBaseline(orchardId, varietyId);
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
 
         var season = CropSeason.Create(
             zone.Id,
@@ -429,7 +429,7 @@ public class CropSeasonEntityTests
         var orchardId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
         var (baseline, lStage, sStage1, _, _, _) = CreateTestBaseline(orchardId, varietyId);
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
 
         var season = CropSeason.Create(
             zone.Id,
@@ -456,7 +456,7 @@ public class CropSeasonEntityTests
         var orchardId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
         var (baseline, lStage, sStage1, _, _, _) = CreateTestBaseline(orchardId, varietyId);
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
 
         var season = CropSeason.Create(
             zone.Id,
@@ -485,7 +485,7 @@ public class CropSeasonEntityTests
         var orchardId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
         var (baseline, lStage, sStage1, sStage2, recAction, oneTimeAction) = CreateTestBaseline(orchardId, varietyId);
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
 
         var season = CropSeason.Create(
             zone.Id,
@@ -540,7 +540,7 @@ public class CropSeasonEntityTests
         var orchardId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
         var (baseline, lStage, sStage1, _, _, _) = CreateTestBaseline(orchardId, varietyId);
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
 
         var season = CropSeason.Create(
             zone.Id,
@@ -569,7 +569,7 @@ public class CropSeasonEntityTests
         var orchardId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
         var (baseline, lStage, sStage1, _, _, oneTimeAction) = CreateTestBaseline(orchardId, varietyId);
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
 
         var season = CropSeason.Create(
             zone.Id,
@@ -600,7 +600,7 @@ public class CropSeasonEntityTests
         var orchardId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
         var (baseline, lStage, sStage1, _, recAction, oneTimeAction) = CreateTestBaseline(orchardId, varietyId);
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
 
         var season = CropSeason.Create(
             zone.Id,
@@ -643,7 +643,7 @@ public class CropSeasonEntityTests
         var orchardId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
         var (baseline, lStage, sStage1, _, recAction, oneTimeAction) = CreateTestBaseline(orchardId, varietyId);
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
 
         var season = CropSeason.Create(
             zone.Id,
@@ -685,7 +685,7 @@ public class CropSeasonEntityTests
         var orchardId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
         var (baseline, lStage, sStage1, _, recAction, oneTimeAction) = CreateTestBaseline(orchardId, varietyId);
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
 
         var season = CropSeason.Create(
             zone.Id,
@@ -728,7 +728,7 @@ public class CropSeasonEntityTests
         var orchardId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
         var (baseline, lStage, sStage1, _, recAction, oneTimeAction) = CreateTestBaseline(orchardId, varietyId);
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
 
         var season = CropSeason.Create(
             zone.Id,
@@ -789,7 +789,7 @@ public class CropSeasonEntityTests
         var orchardId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
         var (baseline, lStage, sStage1, _, recAction, oneTimeAction) = CreateTestBaseline(orchardId, varietyId);
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
 
         var season = CropSeason.Create(
             zone.Id,
@@ -840,7 +840,7 @@ public class CropSeasonEntityTests
         var orchardId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
         var (baseline, lStage, sStage1, sStage2, recAction1, oneTimeAction1) = CreateTestBaseline(orchardId, varietyId);
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
 
         var season = CropSeason.Create(
             zone.Id,
@@ -939,7 +939,7 @@ public class CropSeasonEntityTests
         var orchardId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
         var (baseline, lStage, sStage1, _, recAction, oneTimeAction) = CreateTestBaseline(orchardId, varietyId);
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
 
         var season = CropSeason.Create(
             zone.Id,
@@ -990,7 +990,7 @@ public class CropSeasonEntityTests
         var orchardId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
         var (baseline, lStage, sStage1, _, _, oneTimeAction) = CreateTestBaseline(orchardId, varietyId);
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
 
         var season = CropSeason.Create(
             zone.Id,
@@ -1023,7 +1023,7 @@ public class CropSeasonEntityTests
         var orchardId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
         var (baseline, lStage, sStage1, _, recAction, oneTimeAction) = CreateTestBaseline(orchardId, varietyId);
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
 
         var season = CropSeason.Create(
             zone.Id,
@@ -1055,7 +1055,7 @@ public class CropSeasonEntityTests
         var orchardId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
         var (baseline, lStage, sStage1, _, _, oneTimeAction) = CreateTestBaseline(orchardId, varietyId);
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
 
         var seasonResult = CropSeason.Create(
             zone.Id,
@@ -1102,7 +1102,7 @@ public class CropSeasonEntityTests
         var orchardId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
         var (baseline, lStage, sStage1, _, _, oneTimeAction) = CreateTestBaseline(orchardId, varietyId);
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
 
         var seasonResult = CropSeason.Create(
             zone.Id,
@@ -1144,7 +1144,7 @@ public class CropSeasonEntityTests
         var orchardId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
         var (baseline, lStage, sStage1, sStage2, _, oneTimeAction) = CreateTestBaseline(orchardId, varietyId);
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
 
         var seasonResult = CropSeason.Create(
             zone.Id,
@@ -1189,7 +1189,7 @@ public class CropSeasonEntityTests
         var orchardId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
         var (baseline, lStage, sStage1, sStage2, recAction, oneTimeAction) = CreateTestBaseline(orchardId, varietyId);
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
 
         var season = CropSeason.Create(
             zone.Id,
@@ -1249,7 +1249,7 @@ public class CropSeasonEntityTests
         var orchardId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
         var (baseline, lStage, sStage1, sStage2, _, oneTimeAction) = CreateTestBaseline(orchardId, varietyId);
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
 
         var seasonResult = CropSeason.Create(
             zone.Id,
@@ -1300,7 +1300,7 @@ public class CropSeasonEntityTests
         var orchardId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
         var (baseline, lStage, sStage1, sStage2, _, oneTimeAction) = CreateTestBaseline(orchardId, varietyId);
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
 
         var season = CropSeason.Create(
             zone.Id,
@@ -1351,7 +1351,7 @@ public class CropSeasonEntityTests
         var sStage2 = lStage.AddSeasonalStage(20, "Đậu trái").Value;
         var sStage3 = lStage.AddSeasonalStage(30, "Nuôi trái").Value;
 
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
 
         var seasonResult = CropSeason.Create(
             zone.Id,
@@ -1403,7 +1403,7 @@ public class CropSeasonEntityTests
         var orchardId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
         var (baseline, lStage, sStage1, _, _, oneTimeAction) = CreateTestBaseline(orchardId, varietyId);
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
 
         var seasonResult = CropSeason.Create(
             zone.Id,
@@ -1509,7 +1509,7 @@ public class CropSeasonEntityTests
         var orchardId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
         var (baseline, lStage, sStage1, sStage2, _, _) = CreateTestBaseline(orchardId, varietyId);
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
 
         var season = CropSeason.Create(
             zone.Id,
@@ -1567,7 +1567,7 @@ public class CropSeasonEntityTests
         var orchardId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
         var (baseline, lStage, sStage1, _, recAction, oneTimeAction) = CreateTestBaseline(orchardId, varietyId);
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
 
         var season = CropSeason.Create(
             zone.Id,
@@ -1650,7 +1650,7 @@ public class CropSeasonEntityTests
         var orchardId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
         var (baseline, lStage, sStage1, _, _, oneTimeAction) = CreateTestBaseline(orchardId, varietyId);
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
 
         var season = CropSeason.Create(
             zone.Id,
@@ -1690,7 +1690,7 @@ public class CropSeasonEntityTests
         var orchardId = Guid.NewGuid();
         var varietyId = Guid.NewGuid();
         var (baseline, lStage, sStage1, _, _, oneTimeAction) = CreateTestBaseline(orchardId, varietyId);
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
         var seasonEndDate = _today.AddDays(50);
 
         var season = CropSeason.Create(

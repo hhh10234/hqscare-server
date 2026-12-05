@@ -5,11 +5,6 @@ using HQSCare.Domain.Enums;
 using HQSCare.Infrastructure.Persistence;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Migrations;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Hosting;
 using NetTopologySuite.Geometries;
 using NUnit.Framework;
 
@@ -23,32 +18,14 @@ namespace HQSCare.Api.IntegrationTests.Persistence;
 [TestFixture]
 public class Phase7SupplyChainPersistenceIntegrationTests
 {
-    private sealed class MigrationTestWebApplicationFactory : CustomWebApplicationFactory
-    {
-        protected override void ConfigureWebHost(Microsoft.AspNetCore.Hosting.IWebHostBuilder builder)
-        {
-            base.ConfigureWebHost(builder);
-            builder.ConfigureServices(services =>
-            {
-                services.RemoveAll<IHostedService>();
-            });
-        }
-    }
-
-    private MigrationTestWebApplicationFactory _factory = null!;
+    private DbContextOptions<ApplicationDbContext> _options = null!;
     private static readonly DateOnly _today = new(2026, 10, 27);
     private static readonly DateTimeOffset _now = new(2026, 10, 27, 8, 0, 0, TimeSpan.FromHours(7));
 
     [SetUp]
     public void SetUp()
     {
-        _factory = new MigrationTestWebApplicationFactory();
-    }
-
-    [TearDown]
-    public async Task TearDownAsync()
-    {
-        await _factory.DisposeAsync();
+        _options = HistoricalMigrationDatabase.CreateOptions();
     }
 
     // The current model maps columns that older migrations do not have yet; seed a legacy contract with its legacy columns only
@@ -66,43 +43,14 @@ public class Phase7SupplyChainPersistenceIntegrationTests
         }
     }
 
-    public static async Task ResetAndMigrateToAsync(ApplicationDbContext db, string? targetMigration = null)
-    {
-        CustomWebApplicationFactory.AssertSafeIntegrationTestDatabase(db.Database.GetConnectionString()!);
-        await db.Database.ExecuteSqlRawAsync(@"
-            DECLARE @sql NVARCHAR(MAX) = N'';
-            SELECT @sql += N'ALTER TABLE ' + QUOTENAME(s.name) + N'.' + QUOTENAME(t.name) +
-                           N' DROP CONSTRAINT ' + QUOTENAME(fk.name) + N';' + CHAR(13)
-            FROM sys.foreign_keys fk
-            JOIN sys.tables t ON fk.parent_object_id = t.object_id
-            JOIN sys.schemas s ON t.schema_id = s.schema_id;
-
-            SELECT @sql += N'DROP TABLE ' + QUOTENAME(s.name) + N'.' + QUOTENAME(t.name) + N';' + CHAR(13)
-            FROM sys.tables t
-            JOIN sys.schemas s ON t.schema_id = s.schema_id;
-
-            EXEC sp_executesql @sql;");
-
-        var migrator = db.GetService<IMigrator>();
-        if (targetMigration != null)
-        {
-            await migrator.MigrateAsync(targetMigration);
-        }
-        else
-        {
-            await migrator.MigrateAsync();
-        }
-    }
-
     // =========================================================================
     // Group 1: Fresh Database Migration Verification (§5.3 Group 1)
     // =========================================================================
     [Test]
     public async Task Group1_FreshDatabase_ShouldApplyAllMigrationsIncludingAddSupplyChainModules()
     {
-        using var scope = _factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        await ResetAndMigrateToAsync(db);
+        await using var db = new ApplicationDbContext(_options);
+        await using var lease = await HistoricalMigrationDatabase.ResetAndMigrateAsync(db);
 
         var pending = await db.Database.GetPendingMigrationsAsync();
         Assert.That(pending, Is.Empty);
@@ -114,13 +62,13 @@ public class Phase7SupplyChainPersistenceIntegrationTests
     [Test]
     public async Task Group2_UpgradePath_ShouldPreserveBaselineAuthUsersAndRefreshTokensAcrossMigrations()
     {
-        using var scope = _factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await using var db = new ApplicationDbContext(_options);
 
         // Step A: Migrate to baseline auth migration (which predates Username column and uses legacy roles Admin / Customer)
-        await ResetAndMigrateToAsync(db, "20260929044954_RemoveRefreshTokenCreatedByIp");
+        await using var lease = await HistoricalMigrationDatabase.ResetAndMigrateAsync(db, "20260929044954_RemoveRefreshTokenCreatedByIp");
 
         // Seed baseline users (legacy roles) and active refresh token directly compatible with 20260929 schema
+        var ct = TestContext.CurrentContext.CancellationToken;
         var baselineAdminId = Guid.NewGuid();
         var baselineCustomerId = Guid.NewGuid();
         var tokenId = Guid.NewGuid();
@@ -143,13 +91,11 @@ public class Phase7SupplyChainPersistenceIntegrationTests
             tokenId, baselineAdminId, "tokenhash_abc", tokenExpiry, _now, sessionId);
 
         // Step B: Upgrade to Phase 7 migration (applies Phase1B auth evolution & role transitions)
-        var migrator = db.GetService<IMigrator>();
-        await migrator.MigrateAsync("20261027115632_AddSupplyChainModules");
+        await lease.MigrateAsync(ct, "20261027115632_AddSupplyChainModules");
 
         // Step C: Verify legacy roles migrated to new roles, username generated, and refresh token session preserved intact
-        using (var freshScope = _factory.Services.CreateScope())
+        await using (var freshDb = new ApplicationDbContext(_options))
         {
-            var freshDb = freshScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             // Project only columns present at this historical migration, not the current User entity.
             var reloadedAdmin = await freshDb.Users.AsNoTracking()
                 .Where(u => u.Id == baselineAdminId)
@@ -202,9 +148,9 @@ public class Phase7SupplyChainPersistenceIntegrationTests
         }
 
         // Step D: Rollback to prior migration and re-apply in pre-UC038 historical range, then upgrade to latest
-        await migrator.MigrateAsync("20261026142318_AddHarvestRevenueAndSummaries");
-        await migrator.MigrateAsync("20261027115632_AddSupplyChainModules");
-        await migrator.MigrateAsync();
+        await lease.MigrateAsync(ct, "20261026142318_AddHarvestRevenueAndSummaries");
+        await lease.MigrateAsync(ct, "20261027115632_AddSupplyChainModules");
+        await lease.MigrateAsync(ct);
 
         var pending = await db.Database.GetPendingMigrationsAsync();
         Assert.That(pending, Is.Empty);
@@ -216,9 +162,8 @@ public class Phase7SupplyChainPersistenceIntegrationTests
     [Test]
     public async Task Group3_EntityRelations_ShouldPreventCascadeCyclesAndSql1785InBatch7Graph()
     {
-        using var scope = _factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        await ResetAndMigrateToAsync(db);
+        await using var db = new ApplicationDbContext(_options);
+        await using var lease = await HistoricalMigrationDatabase.ResetAndMigrateAsync(db);
 
         var model = db.Model;
 
@@ -304,9 +249,8 @@ public class Phase7SupplyChainPersistenceIntegrationTests
     [Test]
     public async Task Group4_ForeignKeysHaveIndexes_9UniqueIndexes_AndDecimalPrecisionRoundTrip()
     {
-        using var scope = _factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        await ResetAndMigrateToAsync(db);
+        await using var db = new ApplicationDbContext(_options);
+        await using var lease = await HistoricalMigrationDatabase.ResetAndMigrateAsync(db);
 
         var model = db.Model;
 
@@ -352,9 +296,10 @@ public class Phase7SupplyChainPersistenceIntegrationTests
 
         // Check 3: Decimal Precision Round-Trip (18,2) Currency and (18,4) Quantities
         var unit = Unit.Create("UNIT-DEC-01", "Decimal Unit");
-        var fruitType = FruitType.Create("FT-DEC-01", $"Fruit {Guid.NewGuid():N}");
+        var fruitType = FruitType.Create($"Fruit {Guid.NewGuid():N}");
         await db.Units.AddAsync(unit);
         await db.FruitTypes.AddAsync(fruitType);
+        db.Entry(fruitType).Property<string>("Code").CurrentValue = "FT-DEC-01";
         await db.SaveChangesAsync();
 
         var contract = OutputContract.Create("HD-DECIMAL-RT-01", "Ben Mua RT", _today, _today.AddMonths(3)).Value;
@@ -363,8 +308,7 @@ public class Phase7SupplyChainPersistenceIntegrationTests
         await db.OutputContracts.AddAsync(contract);
         await db.SaveChangesAsync();
 
-        using var readScope = _factory.Services.CreateScope();
-        var readDb = readScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await using var readDb = new ApplicationDbContext(_options);
 
         var reloadedContract = await readDb.OutputContracts.AsNoTracking()
             .Include(c => c.ContractItems)
@@ -381,9 +325,8 @@ public class Phase7SupplyChainPersistenceIntegrationTests
     [Test]
     public async Task Group5_NoPendingModelChanges_AndRoundTrip15EntitiesWithMassConservationQC()
     {
-        using var scope = _factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        await ResetAndMigrateToAsync(db);
+        await using var db = new ApplicationDbContext(_options);
+        await using var lease = await HistoricalMigrationDatabase.ResetAndMigrateAsync(db);
 
         // Verification 1: No pending migrations
         var pending = await db.Database.GetPendingMigrationsAsync();
@@ -397,16 +340,20 @@ public class Phase7SupplyChainPersistenceIntegrationTests
         // A. Seed Master Data & Spatial Principals
         var unit = Unit.Create("KG-P7", "Kilogram P7");
         var inputProduct = InputProduct.Create("NPK-P7", "Phan bon", "Bao 50kg");
-        var fruitType = FruitType.Create("FT-P7", $"Fruit {Guid.NewGuid():N}");
+        var fruitType = FruitType.Create($"Fruit {Guid.NewGuid():N}");
         await db.Units.AddAsync(unit);
         await db.InputProducts.AddAsync(inputProduct);
         await db.FruitTypes.AddAsync(fruitType);
+        db.Entry(fruitType).Property<string>("Code").CurrentValue = "FT-P7";
         await db.SaveChangesAsync();
 
-        var variety = Variety.Create(fruitType.Id, "VAR-P7", "Xoai Cat Chu P7");
-        var orchard = MemberOrchard.Create("ORCH-P7-01", "Vuon P7", "Tien Giang");
+        var variety = Variety.Create(fruitType.Id, "Xoai Cat Chu P7");
+        var orchardLegacyCode = "ORCH-P7-01".Trim().ToUpperInvariant();
+        var orchard = MemberOrchard.Create("Vuon P7", "Tien Giang");
         await db.Varieties.AddAsync(variety);
+        db.Entry(variety).Property<string>("Code").CurrentValue = "VAR-P7";
         await db.MemberOrchards.AddAsync(orchard);
+        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = orchardLegacyCode;
         await db.SaveChangesAsync();
 
         var geom = new GeometryFactory(new PrecisionModel(), 4326).CreatePolygon([
@@ -416,7 +363,8 @@ public class Phase7SupplyChainPersistenceIntegrationTests
             new Coordinate(106.1, 10.2),
             new Coordinate(106.1, 10.1)
         ]);
-        var zone = Zone.Create(orchard.Id, "Z-P7-01", "Khu P7", geom);
+        var zoneLegacyCode = "Z-P7-01";
+        var zone = Zone.Create(orchard.Id, "Khu P7", geom);
         var lifecycle = VarietyLifecycle.Create(orchard.Id, variety.Id, new DateOnly(2026, 1, 1), 1).Value;
         var lStage = lifecycle.AddLifecycleStage(10, "Kinh doanh").Value;
         var sStage = lStage.AddSeasonalStage(10, "Thu hoach").Value;
@@ -432,6 +380,7 @@ public class Phase7SupplyChainPersistenceIntegrationTests
             zone: zone).Value;
 
         await db.Zones.AddAsync(zone);
+        db.Entry(zone).Property<string>("ZoneCode").CurrentValue = zoneLegacyCode;
         await db.VarietyLifecycles.AddAsync(lifecycle);
         await db.CropSeasons.AddAsync(season);
         await db.SaveChangesAsync();
@@ -521,8 +470,7 @@ public class Phase7SupplyChainPersistenceIntegrationTests
         await db.SaveChangesAsync();
 
         // D. Clean context reload verification with AsNoTracking()
-        using var readScope = _factory.Services.CreateScope();
-        var readDb = readScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await using var readDb = new ApplicationDbContext(_options);
 
         var reloadedCampaign = await readDb.InputCampaigns.AsNoTracking().Include(c => c.CampaignItems).FirstOrDefaultAsync(c => c.Id == campaign.Id);
         Assert.That(reloadedCampaign, Is.Not.Null);
@@ -570,9 +518,8 @@ public class Phase7SupplyChainPersistenceIntegrationTests
     [Test]
     public async Task Group6_AuthSchemaIntegrity_AndTransactionRollback_ShouldRollbackCleanly()
     {
-        using var scope = _factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        await ResetAndMigrateToAsync(db);
+        await using var db = new ApplicationDbContext(_options);
+        await using var lease = await HistoricalMigrationDatabase.ResetAndMigrateAsync(db);
 
         var model = db.Model;
 
@@ -626,8 +573,7 @@ public class Phase7SupplyChainPersistenceIntegrationTests
         Assert.That(caughtFault!.Message, Does.Contain("Simulated error to trigger rollback"),
             "Caught exception must be the intentional SQL fault exception, not a setup failure.");
 
-        using var verifyScope = _factory.Services.CreateScope();
-        var verifyDb = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await using var verifyDb = new ApplicationDbContext(_options);
         var rolledBackContract = await verifyDb.OutputContracts.AsNoTracking().FirstOrDefaultAsync(c => c.Id == contractId);
         Assert.That(rolledBackContract, Is.Null, "Entity added before database error must be rolled back and not exist in database.");
     }

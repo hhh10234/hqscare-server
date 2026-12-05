@@ -27,7 +27,7 @@ public class CreateLocalToolCommandHandlerTests
         _currentUser = new FakeCurrentUser(_ownerId);
         _clientIpProvider = new FakeClientIpProvider("198.51.100.42");
 
-        _orchard = MemberOrchard.Create("VO-01", "Vườn Thử Nghiệm", "Bến Tre");
+        _orchard = MemberOrchard.Create("Vườn Thử Nghiệm", "Bến Tre");
         _orchard.AssignOwner(_ownerId);
         _orchardRepository = new FakeMemberOrchardRepository();
         _orchardRepository.Orchards.Add(_orchard);
@@ -70,7 +70,7 @@ public class CreateLocalToolCommandHandlerTests
     public async Task WhenOrchardNotOwnedByCurrentUser_ShouldReturnOrchardNotFound()
     {
         var anotherOwnerId = Guid.NewGuid();
-        var anotherOrchard = MemberOrchard.Create("VO-02", "Vườn Khác", "Tiền Giang");
+        var anotherOrchard = MemberOrchard.Create("Vườn Khác", "Tiền Giang");
         anotherOrchard.AssignOwner(anotherOwnerId);
         _orchardRepository.Orchards.Add(anotherOrchard);
 
@@ -219,7 +219,7 @@ public class CreateLocalToolCommandHandlerTests
     [Test]
     public async Task WhenOrchardNotOwned_ShouldReturnOrchardNotFoundBeforeNameCheck()
     {
-        var otherOrchard = MemberOrchard.Create("VO-02", "Other Orchard", "Tien Giang");
+        var otherOrchard = MemberOrchard.Create("Other Orchard", "Tien Giang");
         otherOrchard.AssignOwner(Guid.NewGuid());
         _orchardRepository.Orchards.Add(otherOrchard);
         var existingInOther = InventoryItem.CreateConsumableMaterial(otherOrchard.Id, "Keo", _unit.Id).Value;

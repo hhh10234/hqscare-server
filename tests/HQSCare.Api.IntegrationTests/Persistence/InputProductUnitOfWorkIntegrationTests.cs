@@ -38,9 +38,11 @@ public class InputProductUnitOfWorkIntegrationTests
     {
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var orchard = MemberOrchard.Create($"IP-{Guid.NewGuid():N}"[..10], "Input Product Orchard", "Test Address", 1000m);
+        var orchardLegacyCode = $"IP-{Guid.NewGuid():N}"[..10].Trim().ToUpperInvariant();
+        var orchard = MemberOrchard.Create($"Input Product Orchard {Guid.NewGuid():N}", "Test Address", 1000m);
         var unit = Unit.Create($"U-{Guid.NewGuid():N}"[..8], Unique("Kilogram"), "kg");
         db.MemberOrchards.Add(orchard);
+        db.Entry(orchard).SetLegacyCatalogCode("OrchardCode", orchardLegacyCode);
         db.Units.Add(unit);
         var item = InventoryItem.CreateConsumableMaterial(orchard.Id, "Mapped material", unit.Id, 50m, inputProductId);
         Assert.That(item.IsSuccess, Is.True, "Test inventory item must be valid.");
@@ -103,9 +105,11 @@ public class InputProductUnitOfWorkIntegrationTests
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
-        var orchard = MemberOrchard.Create($"IP-{Guid.NewGuid():N}"[..10], "Missing Product Orchard", "Test Address", 1000m);
+        var orchardLegacyCode = $"IP-{Guid.NewGuid():N}"[..10].Trim().ToUpperInvariant();
+        var orchard = MemberOrchard.Create("Missing Product Orchard", "Test Address", 1000m);
         var unit = Unit.Create($"U-{Guid.NewGuid():N}"[..8], Unique("Litre"), "l");
         db.MemberOrchards.Add(orchard);
+        db.Entry(orchard).SetLegacyCatalogCode("OrchardCode", orchardLegacyCode);
         db.Units.Add(unit);
         var item = InventoryItem.CreateConsumableMaterial(orchard.Id, "Dangling material", unit.Id, 1m, Guid.NewGuid());
         Assert.That(item.IsSuccess, Is.True, "Test inventory item must be valid.");

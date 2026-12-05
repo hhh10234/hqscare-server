@@ -8,6 +8,15 @@
     <UserSecretsId>9458f73e-cbbd-4ad4-84e0-dd5fed916b50</UserSecretsId>
   </PropertyGroup>
 
+  <PropertyGroup Condition="'$(NameKeyReleaseProfile)' == 'Enforce'">
+    <DefineConstants>$(DefineConstants);NAME_KEY_ENFORCE</DefineConstants>
+  </PropertyGroup>
+
+  <Target Name="ValidateNameKeyReleaseProfile" BeforeTargets="PrepareForBuild">
+    <Error Condition="'$(NameKeyReleaseProfile)' != '' And '$(NameKeyReleaseProfile)' != 'Bridge' And '$(NameKeyReleaseProfile)' != 'Enforce' And '$(NameKeyReleaseProfile)' != 'Drop'"
+           Text="NameKeyReleaseProfile must be Bridge, Enforce or Drop." />
+  </Target>
+
   <ItemGroup>
     <ProjectReference Include="..\Application\HQSCare.Application.csproj" />
     <ProjectReference Include="..\Infrastructure\HQSCare.Infrastructure.csproj" />
@@ -45,7 +54,7 @@
       <_DecoderWorkerCopyDir>%(_DecoderWorkerItemTargetPath.RootDir)%(_DecoderWorkerItemTargetPath.Directory)</_DecoderWorkerCopyDir>
     </PropertyGroup>
     <ItemGroup Condition="Exists('$(_DecoderWorkerCopyDir)HQSCare.DecoderWorker.dll')">
-      <ContentWithTargetPath Include="$(_DecoderWorkerCopyDir)**\*" TargetPath="workers\decoder\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+      <ContentWithTargetPath Include="$(_DecoderWorkerCopyDir)**\*" TargetPath="workers\decoder\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
     </ItemGroup>
   </Target>
 

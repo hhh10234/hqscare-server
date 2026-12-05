@@ -9,19 +9,21 @@ internal sealed class AuditIpRetentionStore(ApplicationDbContext context) : IAud
 
     public Task<int> ClearExpiredBatchAsync(DateTimeOffset cutoffUtc, CancellationToken ct)
     {
-        var ids = context.ChangeHistories
-            .AsNoTracking()
-            .Where(history => history.ClientIp != null && history.ChangedAt <= cutoffUtc)
-            .OrderBy(history => history.ChangedAt)
-            .ThenBy(history => history.Id)
-            .Take(_batchSize)
-            .Select(history => history.Id);
-
-        // Repeat the guard on the UPDATE so another node clearing these rows is harmless.
-        return context.ChangeHistories
-            .Where(history => history.ClientIp != null && history.ChangedAt <= cutoffUtc
-                && ids.Contains(history.Id))
-            .ExecuteUpdateAsync(setters => setters.SetProperty(history => history.ClientIp, (string?)null), ct);
+        // Lock qualifying keys on IX_ChangeHistories_ChangedAt_Id in deterministic (ChangedAt, Id) order
+        // before seeking PK_ChangeHistories by Id, preventing cross-index lock inversion deadlocks (SQL 1205)
+        // across concurrent retention instances while leaving active audit INSERTs unblocked.
+        return context.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE [c]
+            SET [c].[ClientIp] = NULL
+            FROM [ChangeHistories] AS [c] WITH (ROWLOCK, FORCESEEK ([PK_ChangeHistories] ([Id])))
+            WHERE [c].[ClientIp] IS NOT NULL AND [c].[ChangedAt] <= {cutoffUtc} AND [c].[Id] IN (
+                SELECT TOP ({_batchSize}) [c0].[Id]
+                FROM [ChangeHistories] AS [c0] WITH (UPDLOCK, ROWLOCK, INDEX ([IX_ChangeHistories_ChangedAt_Id]))
+                WHERE [c0].[ClientIp] IS NOT NULL AND [c0].[ChangedAt] <= {cutoffUtc}
+                ORDER BY [c0].[ChangedAt], [c0].[Id]
+            )
+            OPTION (MAXDOP 1);
+            """, ct);
     }
 
     public Task<bool> HasExpiredAsync(DateTimeOffset cutoffUtc, CancellationToken ct)

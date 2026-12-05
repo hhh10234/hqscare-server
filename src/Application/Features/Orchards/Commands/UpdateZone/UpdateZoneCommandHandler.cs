@@ -104,7 +104,6 @@ internal sealed class UpdateZoneCommandHandler(
         return Result.Success(new ZoneDto(
             zone.Id,
             zone.MemberOrchardId,
-            zone.ZoneCode,
             zone.ZoneName,
             request.ZonePolygon,
             () => RowVersionHelper.ToBase64(zone.RowVersion)));

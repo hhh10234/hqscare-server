@@ -36,6 +36,9 @@ public sealed class InputCampaign : BaseAuditableEntity
     }
 
     public string CampaignName { get; private set; } = string.Empty;
+    public string CampaignCode { get; private set; } = string.Empty;
+    public DateOnly? RegistrationStartDate { get; private set; }
+    public DateOnly? ExpectedDeliveryDate { get; private set; }
 
     public InputCampaignMode Mode { get; private set; }
 
@@ -64,10 +67,17 @@ public sealed class InputCampaign : BaseAuditableEntity
         DateOnly registrationDeadline,
         string? deliveryWindowNote = null,
         string? notes = null,
-        Guid? id = null)
+        Guid? id = null,
+        DateOnly? registrationStartDate = null,
+        DateOnly? expectedDeliveryDate = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(campaignName);
         ArgumentException.ThrowIfNullOrWhiteSpace(supplierArrangement);
+
+        if (registrationStartDate > registrationDeadline)
+        {
+            return Result.Failure<InputCampaign>(InputCampaignErrors.InvalidRegistrationPeriod);
+        }
 
         var campaign = new InputCampaign(
             id ?? Guid.NewGuid(),
@@ -78,6 +88,10 @@ public sealed class InputCampaign : BaseAuditableEntity
             registrationDeadline,
             string.IsNullOrWhiteSpace(deliveryWindowNote) ? null : deliveryWindowNote.Trim(),
             string.IsNullOrWhiteSpace(notes) ? null : notes.Trim());
+
+        campaign.CampaignCode = "IC-" + campaign.Id.ToString("N").ToUpperInvariant();
+        campaign.RegistrationStartDate = registrationStartDate;
+        campaign.ExpectedDeliveryDate = expectedDeliveryDate;
 
         return Result.Success(campaign);
     }

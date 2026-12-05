@@ -165,8 +165,7 @@ internal sealed class CooperativeDashboardQueries(ApplicationDbContext context) 
             .Take(boundedLimit)
             .Select(o => new UnpublishedOrchardSummaryDto(
                 o.Id,
-                o.OrchardName,
-                o.OrchardCode))
+                o.OrchardName))
             .ToListAsync(ct);
 
         return new CooperativeCoordinationDashboardDto(
@@ -418,7 +417,7 @@ internal sealed class CooperativeDashboardQueries(ApplicationDbContext context) 
                 o.OrchardName,
                 "Unshared",
                 null,
-                o.OrchardCode,
+                null,
                 "No published summaries"))
             .ToListAsync(ct);
 

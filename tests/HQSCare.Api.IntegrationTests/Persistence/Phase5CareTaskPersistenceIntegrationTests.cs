@@ -56,27 +56,6 @@ public class Phase5CareTaskPersistenceIntegrationTests
         ]);
     }
 
-    private static async Task ResetAndMigrateToAsync(ApplicationDbContext db, string targetMigration)
-    {
-        CustomWebApplicationFactory.AssertSafeIntegrationTestDatabase(db.Database.GetConnectionString()!);
-        await db.Database.ExecuteSqlRawAsync(@"
-            DECLARE @sql NVARCHAR(MAX) = N'';
-            SELECT @sql += N'ALTER TABLE ' + QUOTENAME(s.name) + N'.' + QUOTENAME(t.name) +
-                           N' DROP CONSTRAINT ' + QUOTENAME(fk.name) + N';' + CHAR(13)
-            FROM sys.foreign_keys fk
-            JOIN sys.tables t ON fk.parent_object_id = t.object_id
-            JOIN sys.schemas s ON t.schema_id = s.schema_id;
-
-            SELECT @sql += N'DROP TABLE ' + QUOTENAME(s.name) + N'.' + QUOTENAME(t.name) + N';' + CHAR(13)
-            FROM sys.tables t
-            JOIN sys.schemas s ON t.schema_id = s.schema_id;
-
-            EXEC sp_executesql @sql;");
-
-        var migrator = db.GetService<IMigrator>();
-        await migrator.MigrateAsync(targetMigration);
-    }
-
     // =========================================================================
     // Group 1: Fresh DB test running entire migration chain to Batch 5
     // =========================================================================
@@ -113,10 +92,9 @@ public class Phase5CareTaskPersistenceIntegrationTests
         var tokenHash = $"hash_{Guid.NewGuid():N}";
         var sessionId = Guid.NewGuid();
 
-        using (var scope = _factory.Services.CreateScope())
+        await using var db = new ApplicationDbContext(HistoricalMigrationDatabase.CreateOptions());
         {
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            await ResetAndMigrateToAsync(db, "20260929044954_RemoveRefreshTokenCreatedByIp");
+            await using var lease = await HistoricalMigrationDatabase.ResetAndMigrateAsync(db, "20260929044954_RemoveRefreshTokenCreatedByIp");
 
             // Seed Auth baseline data using exact schema of 20260929044954 (Role='Customer' which Phase1B migrates to 'OrchardOwner')
             await db.Database.ExecuteSqlRawAsync(
@@ -125,14 +103,12 @@ public class Phase5CareTaskPersistenceIntegrationTests
                   INSERT INTO RefreshTokens (Id, UserId, TokenHash, ExpiresAt, CreatedAt, SessionId)
                   VALUES (@p3, @p0, @p4, @p5, @p2, @p6);",
                 userId, email, _now, Guid.NewGuid(), tokenHash, _now.AddDays(7), sessionId);
-        }
 
-        // Migrate forward to latest
-        using (var scope = _factory.Services.CreateScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var migrator = db.GetService<IMigrator>();
-            await migrator.MigrateAsync();
+            // Keep the historical reset lease through the forward migration.
+            var ct = TestContext.CurrentContext.CancellationToken;
+            await lease.VerifyAsync(ct);
+            await db.GetService<IMigrator>().MigrateAsync(cancellationToken: ct);
+            await lease.VerifyAsync(ct);
 
             var loadedUser = await db.Users.Include(u => u.RefreshTokens).FirstOrDefaultAsync(u => u.Id == userId);
             Assert.That(loadedUser, Is.Not.Null);
@@ -161,10 +137,9 @@ public class Phase5CareTaskPersistenceIntegrationTests
         var plantId = Guid.NewGuid();
         var plantingDate = _today.AddDays(-100);
 
-        using (var scope = _factory.Services.CreateScope())
+        await using var db = new ApplicationDbContext(HistoricalMigrationDatabase.CreateOptions());
         {
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            await ResetAndMigrateToAsync(db, "20261022153545_AddSpatialHierarchyAndPlants");
+            await using var lease = await HistoricalMigrationDatabase.ResetAndMigrateAsync(db, "20261022153545_AddSpatialHierarchyAndPlants");
 
             // Seed Spatial baseline data with exact schema and SRID 4326 geometries
             await db.Database.ExecuteSqlRawAsync(
@@ -186,21 +161,19 @@ public class Phase5CareTaskPersistenceIntegrationTests
                 fruitTypeId, $"FT-{Guid.NewGuid():N}"[..10],
                 varietyId, $"VR-{Guid.NewGuid():N}"[..10],
                 zoneId, rowId, positionId, plantId, plantingDate);
-        }
 
-        // Migrate forward to latest
-        using (var scope = _factory.Services.CreateScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var migrator = db.GetService<IMigrator>();
-            await migrator.MigrateAsync();
+            // Keep the historical reset lease through the forward migration.
+            var ct = TestContext.CurrentContext.CancellationToken;
+            await lease.VerifyAsync(ct);
+            await db.GetService<IMigrator>().MigrateAsync(cancellationToken: ct);
+            await lease.VerifyAsync(ct);
 
             // Assert Zone polygon geometry and SRID 4326
             var loadedZone = await db.Zones.FindAsync(zoneId);
             Assert.That(loadedZone, Is.Not.Null);
             Assert.Multiple(() =>
             {
-                Assert.That(loadedZone!.ZoneCode, Is.EqualTo("Z-01"));
+                Assert.That(db.Entry(loadedZone!).Property<string>("ZoneCode").CurrentValue, Is.EqualTo("Z-01"));
                 Assert.That(loadedZone.ZonePolygon.SRID, Is.EqualTo(4326));
                 Assert.That(loadedZone.ZonePolygon.IsValid, Is.True);
                 Assert.That(loadedZone.MemberOrchardId, Is.EqualTo(orchardId));
@@ -211,7 +184,7 @@ public class Phase5CareTaskPersistenceIntegrationTests
             Assert.That(loadedRow, Is.Not.Null);
             Assert.Multiple(() =>
             {
-                Assert.That(loadedRow!.RowCode, Is.EqualTo("R-01"));
+                Assert.That(db.Entry(loadedRow!).Property<string>("RowCode").CurrentValue, Is.EqualTo("R-01"));
                 Assert.That(loadedRow.ZoneId, Is.EqualTo(zoneId));
                 Assert.That(loadedRow.RowLineGeometry.SRID, Is.EqualTo(4326));
                 Assert.That(loadedRow.RowLineGeometry.IsValid, Is.True);
@@ -252,10 +225,9 @@ public class Phase5CareTaskPersistenceIntegrationTests
         var toolItemId = Guid.NewGuid();
         var expenseId = Guid.NewGuid();
 
-        using (var scope = _factory.Services.CreateScope())
+        await using var db = new ApplicationDbContext(HistoricalMigrationDatabase.CreateOptions());
         {
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            await ResetAndMigrateToAsync(db, "20261023052600_AddInventoryAndExpenses");
+            await using var lease = await HistoricalMigrationDatabase.ResetAndMigrateAsync(db, "20261023052600_AddInventoryAndExpenses");
 
             // Seed Inventory & Expenses baseline data:
             // Material and Tool with fractional decimal(18,4) and Expense with decimal(18,2)
@@ -274,14 +246,12 @@ public class Phase5CareTaskPersistenceIntegrationTests
                 unitKgId, $"U-{Guid.NewGuid():N}"[..8],
                 unitPcsId, $"U-{Guid.NewGuid():N}"[..8],
                 materialItemId, toolItemId, expenseId, _today);
-        }
 
-        // Migrate forward to latest
-        using (var scope = _factory.Services.CreateScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var migrator = db.GetService<IMigrator>();
-            await migrator.MigrateAsync();
+            // Keep the historical reset lease through the forward migration.
+            var ct = TestContext.CurrentContext.CancellationToken;
+            await lease.VerifyAsync(ct);
+            await db.GetService<IMigrator>().MigrateAsync(cancellationToken: ct);
+            await lease.VerifyAsync(ct);
 
             // Verify ConsumableMaterial decimal(18,4) fractional precision and semantics
             var loadedMaterial = await db.InventoryItems.FindAsync(materialItemId);
@@ -335,10 +305,9 @@ public class Phase5CareTaskPersistenceIntegrationTests
         var startDate = _today.AddDays(-30);
         var reviewDate = _today.AddDays(60);
 
-        using (var scope = _factory.Services.CreateScope())
+        await using var db = new ApplicationDbContext(HistoricalMigrationDatabase.CreateOptions());
         {
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            await ResetAndMigrateToAsync(db, "20261023155910_AddLifecycleAndCropSeasons");
+            await using var lease = await HistoricalMigrationDatabase.ResetAndMigrateAsync(db, "20261023155910_AddLifecycleAndCropSeasons");
 
             await db.Database.ExecuteSqlRawAsync(
                 @"INSERT INTO MemberOrchards (Id, OrchardCode, OrchardName, Address, ApproximateArea, Status)
@@ -363,14 +332,12 @@ public class Phase5CareTaskPersistenceIntegrationTests
                 zoneId, fruitTypeId, $"FT-{Guid.NewGuid():N}"[..10],
                 varietyId, $"VR-{Guid.NewGuid():N}"[..10],
                 lifecycleId, startDate, lStageId, sStageId, seasonId, seasonStageId, reviewDate);
-        }
 
-        // Migrate forward to latest
-        using (var scope = _factory.Services.CreateScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var migrator = db.GetService<IMigrator>();
-            await migrator.MigrateAsync();
+            // Keep the historical reset lease through the forward migration.
+            var ct = TestContext.CurrentContext.CancellationToken;
+            await lease.VerifyAsync(ct);
+            await db.GetService<IMigrator>().MigrateAsync(cancellationToken: ct);
+            await lease.VerifyAsync(ct);
 
             // Verify CropSeason preservation and relationships
             var loadedSeason = await db.CropSeasons.FindAsync(seasonId);
@@ -440,10 +407,9 @@ public class Phase5CareTaskPersistenceIntegrationTests
         var expenseId = Guid.NewGuid();
         var orchardId = Guid.NewGuid();
 
-        using (var scope = _factory.Services.CreateScope())
+        await using var db = new ApplicationDbContext(HistoricalMigrationDatabase.CreateOptions());
         {
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            await ResetAndMigrateToAsync(db, "20261023155910_AddLifecycleAndCropSeasons");
+            await using var lease = await HistoricalMigrationDatabase.ResetAndMigrateAsync(db, "20261023155910_AddLifecycleAndCropSeasons");
 
             // Seed Batch 4 data: MemberOrchard and OperationalExpense with RelatedCareTaskId NULL
             await db.Database.ExecuteSqlRawAsync(
@@ -458,14 +424,12 @@ public class Phase5CareTaskPersistenceIntegrationTests
                 6000.0000m,
                 expenseId,
                 _today);
-        }
 
-        // Upgrade forward to latest Batch 5
-        using (var scope = _factory.Services.CreateScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var migrator = db.GetService<IMigrator>();
-            await migrator.MigrateAsync();
+            // Keep the historical reset lease through the forward migration.
+            var ct = TestContext.CurrentContext.CancellationToken;
+            await lease.VerifyAsync(ct);
+            await db.GetService<IMigrator>().MigrateAsync(cancellationToken: ct);
+            await lease.VerifyAsync(ct);
 
             // 1. Verify table existence for 9 Batch 5 entities
             var tables = await db.Database.SqlQueryRaw<string>(
@@ -555,12 +519,16 @@ public class Phase5CareTaskPersistenceIntegrationTests
         var loginAt = utcNow.AddMinutes(-5);
         var expiresAt = utcNow.AddDays(tokenOptions.RefreshTokenDays);
 
-        using (var scope = _factory.Services.CreateScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            await ResetAndMigrateToAsync(db, "20261023155910_AddLifecycleAndCropSeasons");
+        var ct = TestContext.CurrentContext.CancellationToken;
+#if NAME_KEY_DROP || NAME_KEY_ENFORCE
+        await using var db = new ApplicationDbContext(HistoricalMigrationDatabase.CreateOptions(authContinuity: true));
+#else
+        using var migrationScope = _factory.Services.CreateScope();
+        var db = migrationScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+#endif
+        await using var lease = await HistoricalMigrationDatabase.ResetAndMigrateAsync(db, "20261023155910_AddLifecycleAndCropSeasons");
 
-            await db.Database.ExecuteSqlRawAsync(
+        await db.Database.ExecuteSqlRawAsync(
                 @"INSERT INTO Users (Id, Username, Email, PasswordHash, FullName, Role, IsActive, IsDeleted, CreatedAt)
                   VALUES (@p0, @p1, @p2, @p3, @p4, @p5, 1, 0, @p6);
                   INSERT INTO RefreshTokens (Id, UserId, TokenHash, ExpiresAt, CreatedAt, SessionId)
@@ -576,18 +544,17 @@ public class Phase5CareTaskPersistenceIntegrationTests
                 refreshTokenHash,
                 expiresAt,
                 sessionId);
-        }
 
-        // Upgrade to latest Batch 5 schema
-        using (var scope = _factory.Services.CreateScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var migrator = db.GetService<IMigrator>();
-            await migrator.MigrateAsync();
-        }
-
-        // Call HTTP endpoints with the pre-migration token using client from the same factory
-        var client = _factory.CreateClient();
+        // Upgrade the same database and retain the reset lease for the HTTP assertions.
+        await lease.VerifyAsync(ct);
+        await db.GetService<IMigrator>().MigrateAsync(cancellationToken: ct);
+        await lease.VerifyAsync(ct);
+#if NAME_KEY_DROP || NAME_KEY_ENFORCE
+        await using var authHost = await lease.BindAuthHostAsync(_factory, ct);
+#else
+        var authHost = _factory;
+#endif
+        using var client = authHost.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
 
         var meResponse = await client.GetAsync("/api/account/me");
@@ -615,13 +582,13 @@ public class Phase5CareTaskPersistenceIntegrationTests
             Assert.That(authResponse.Role, Is.EqualTo(user.Role), "Returned role must match user role.");
         });
 
-        // Verify token rotation and session continuity in database
-        using (var scope = _factory.Services.CreateScope())
+        // Verify rotation on the database used by the HTTP host.
+        using (var scope = authHost.Services.CreateScope())
         {
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var userTokens = await db.RefreshTokens
+            var authDb = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var userTokens = await authDb.RefreshTokens
                 .Where(t => t.UserId == user.Id)
-                .ToListAsync();
+                .ToListAsync(ct);
 
             Assert.That(userTokens, Has.Count.EqualTo(2), "Old token revoked and new rotated token added.");
             var oldToken = userTokens.FirstOrDefault(t => t.TokenHash == refreshTokenHash);
@@ -669,18 +636,19 @@ public class Phase5CareTaskPersistenceIntegrationTests
             ownerUserId = owner.Id;
 
             // 2. MemberOrchard & Zone
-            var orchard = MemberOrchard.Create($"VO-{Guid.NewGuid():N}"[..10], "Vườn Test RoundTrip", "Bến Tre", 5000m);
-            await db.MemberOrchards.AddAsync(orchard);
-
-            var zone = Zone.Create(orchard.Id, "Z01", "Khu 1", CreatePolygon(106, 10, 106.1, 10.1));
-            await db.Zones.AddAsync(zone);
+            var orchard = MemberOrchard.Create($"Round Trip Orchard {owner.Id:N}", "Bến Tre", 5000m);
+            var zone = Zone.Create(orchard.Id, "Khu 1", CreatePolygon(106, 10, 106.1, 10.1));
 
             // 3. VarietyLifecycle, CropSeason, CropSeasonStage
-            var fruitType = FruitType.Create($"FT-{Guid.NewGuid():N}"[..10], $"Fruit {Guid.NewGuid():N}");
-            await db.FruitTypes.AddAsync(fruitType);
-
-            var variety = Variety.Create(fruitType.Id, $"VR-{Guid.NewGuid():N}"[..10], "Bưởi DX Bến Tre");
-            await db.Varieties.AddAsync(variety);
+            var fruitType = FruitType.Create($"Fruit {Guid.NewGuid():N}");
+            var variety = Variety.Create(fruitType.Id, "Bưởi DX Bến Tre");
+            await db.AddRangeAsync(orchard, zone, fruitType, variety);
+#if !NAME_KEY_DROP
+            db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = $"VO-{Guid.NewGuid():N}"[..10].ToUpperInvariant();
+            db.Entry(zone).Property<string>("ZoneCode").CurrentValue = "Z01";
+            db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT-{Guid.NewGuid():N}"[..10]);
+            db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR-{Guid.NewGuid():N}"[..10]);
+#endif
 
             var lifecycle = VarietyLifecycle.Create(orchard.Id, variety.Id, _today, 1).Value;
             var lStage = lifecycle.AddLifecycleStage(10, "Kinh doanh").Value;
@@ -1083,10 +1051,9 @@ public class Phase5CareTaskPersistenceIntegrationTests
     // Group 6: Migration Cleanliness / Model Drift = False
     // =========================================================================
     [Test]
-    public void Group6_ModelSnapshot_ShouldHaveNoPendingModelChanges()
+    public async Task Group6_ModelSnapshot_ShouldHaveNoPendingModelChanges()
     {
-        using var scope = _factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await using var db = new ApplicationDbContext(HistoricalMigrationDatabase.CreateOptions());
 
         var migrationsAssembly = db.GetService<IMigrationsAssembly>();
         var snapshot = migrationsAssembly.ModelSnapshot;
@@ -1104,8 +1071,11 @@ public class Phase5CareTaskPersistenceIntegrationTests
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-        var orchard = MemberOrchard.Create($"VO-{Guid.NewGuid():N}"[..10], "Vườn Worker Test", "Tiền Giang", 5000m);
+        var orchard = MemberOrchard.Create($"Worker Orchard {Guid.NewGuid():N}", "Tiền Giang", 5000m);
         await db.MemberOrchards.AddAsync(orchard);
+#if !NAME_KEY_DROP
+        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = $"VO-{Guid.NewGuid():N}"[..10].ToUpperInvariant();
+#endif
         await db.SaveChangesAsync();
 
         var worker1 = Worker.Create(orchard.Id, "Nguyễn Văn X", "0909999999", _now).Value;

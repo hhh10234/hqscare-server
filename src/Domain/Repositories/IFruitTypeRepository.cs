@@ -4,8 +4,9 @@ namespace HQSCare.Domain.Repositories;
 
 public interface IFruitTypeRepository
 {
-    Task<FruitType?> GetByCodeAsync(string code, CancellationToken ct = default);
-    Task<FruitType?> GetByNameAsync(string name, Guid? excludedId = null, CancellationToken ct = default);
+#if NAME_KEY_DROP
+    Task AddAsync(FruitType fruitType, CancellationToken ct);
+    Task<string?> FindConflictingNameAsync(string name, Guid? excludedId, CancellationToken ct);
+#endif
     Task<FruitType?> GetForUpdateAsync(Guid id, byte[] originalRowVersion, CancellationToken ct = default);
-    Task AddAsync(FruitType fruitType, CancellationToken ct = default);
 }

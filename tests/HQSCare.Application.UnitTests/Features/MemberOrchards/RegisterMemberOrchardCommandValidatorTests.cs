@@ -19,10 +19,8 @@ public class RegisterMemberOrchardCommandValidatorTests
     public void Validate_WhenRequiredTextMissing_ReturnsFieldCodes(string? value)
     {
         var result = _validator.TestValidate(
-            new RegisterMemberOrchardCommand(value!, value!, value!, null, null, Guid.NewGuid()));
+            new RegisterMemberOrchardCommand(value!, value!, null, null, Guid.NewGuid()));
 
-        result.ShouldHaveValidationErrorFor(x => x.OrchardCode)
-            .WithErrorCode(MemberOrchardValidationCodes.OrchardCodeRequired);
         result.ShouldHaveValidationErrorFor(x => x.OrchardName)
             .WithErrorCode(MemberOrchardValidationCodes.OrchardNameRequired);
         result.ShouldHaveValidationErrorFor(x => x.Address)
@@ -30,16 +28,21 @@ public class RegisterMemberOrchardCommandValidatorTests
     }
 
     [Test]
+    public void Validate_WhenRequiredFieldsArePresent_AllowsRequest()
+    {
+        var command = new RegisterMemberOrchardCommand("Name", "Address", null, null, Guid.NewGuid());
+
+        _validator.TestValidate(command).ShouldNotHaveAnyValidationErrors();
+    }
+
+    [Test]
     public void Validate_WhenTextExceedsStorageLimits_ReturnsFieldCodes()
     {
-        var command = new RegisterMemberOrchardCommand(
-            new string('C', 51), new string('N', 151), new string('A', 251),
+        var command = new RegisterMemberOrchardCommand(new string('N', 151), new string('A', 251),
             null, new string('I', 251), Guid.NewGuid());
 
         var result = _validator.TestValidate(command);
 
-        result.ShouldHaveValidationErrorFor(x => x.OrchardCode)
-            .WithErrorCode(MemberOrchardValidationCodes.OrchardCodeTooLong);
         result.ShouldHaveValidationErrorFor(x => x.OrchardName)
             .WithErrorCode(MemberOrchardValidationCodes.OrchardNameTooLong);
         result.ShouldHaveValidationErrorFor(x => x.Address)
@@ -51,8 +54,7 @@ public class RegisterMemberOrchardCommandValidatorTests
     [Test]
     public void Validate_WhenTrimmedTextAtStorageLimits_AllowsRequest()
     {
-        var command = new RegisterMemberOrchardCommand(
-            $" {new string('C', 50)} ", $" {new string('N', 150)} ",
+        var command = new RegisterMemberOrchardCommand($" {new string('N', 150)} ",
             $" {new string('A', 250)} ", null, $" {new string('I', 250)} ", Guid.NewGuid());
 
         _validator.TestValidate(command).ShouldNotHaveAnyValidationErrors();
@@ -62,7 +64,7 @@ public class RegisterMemberOrchardCommandValidatorTests
     public void Validate_WhenTargetOwnerMissing_ReturnsRequiredCode()
     {
         var result = _validator.TestValidate(
-            new RegisterMemberOrchardCommand("CODE", "Name", "Address", null, null, Guid.Empty));
+            new RegisterMemberOrchardCommand("Name", "Address", null, null, Guid.Empty));
         result.ShouldHaveValidationErrorFor(x => x.TargetOwnerId)
             .WithErrorCode(MemberOrchardValidationCodes.TargetOwnerIdRequired);
     }
@@ -82,7 +84,7 @@ public class RegisterMemberOrchardCommandValidatorTests
     public void Validate_WhenAreaProvided_EnforcesDecimalStorage(decimal? area, bool valid)
     {
         var result = _validator.TestValidate(
-            new RegisterMemberOrchardCommand("CODE", "Name", "Address", area, null, Guid.NewGuid()));
+            new RegisterMemberOrchardCommand("Name", "Address", area, null, Guid.NewGuid()));
 
         if (valid)
         {

@@ -35,6 +35,11 @@ public sealed class UpdatePlantingRowCommandValidator : AbstractValidator<Update
                 .WithMessage($"Row name must not exceed {PlantingRow.MaxRowNameLength} characters.")
             .When(x => !string.IsNullOrWhiteSpace(x.RowName));
 
+        RuleFor(x => x.RowName)
+            .Must(name => name is null || !name.Contains('￾'))
+                .WithErrorCode(PlantingRowValidationCodes.RowNameInvalidUnicode)
+                .WithMessage("Row name must not contain U+FFFE.");
+
         RuleFor(x => x.RowLineGeometry)
             .NotNull()
                 .WithErrorCode(PlantingRowValidationCodes.RowLineGeometryRequired)

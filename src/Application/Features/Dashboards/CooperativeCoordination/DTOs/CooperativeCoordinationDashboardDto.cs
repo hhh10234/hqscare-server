@@ -70,8 +70,7 @@ public sealed record PublishedSeasonSummaryDto(
 
 public sealed record UnpublishedOrchardSummaryDto(
     Guid OrchardId,
-    string OrchardName,
-    string? OrchardCode);
+    string OrchardName);
 
 public sealed record CooperativeIndicatorItemDto(
     string Indicator,

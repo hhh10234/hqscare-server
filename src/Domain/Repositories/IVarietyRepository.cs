@@ -4,9 +4,9 @@ namespace HQSCare.Domain.Repositories;
 
 public interface IVarietyRepository
 {
-    Task<Variety?> GetByCodeAsync(Guid fruitTypeId, string code, CancellationToken ct = default);
-    Task<Variety?> GetByNameAsync(
-        Guid fruitTypeId, string name, Guid? excludedId = null, CancellationToken ct = default);
+#if NAME_KEY_DROP
+    Task AddAsync(Variety variety, CancellationToken ct);
+    Task<string?> FindConflictingNameAsync(Guid fruitTypeId, string name, Guid? excludedId, CancellationToken ct);
+#endif
     Task<Variety?> GetForUpdateAsync(Guid id, byte[] originalRowVersion, CancellationToken ct = default);
-    Task AddAsync(Variety variety, CancellationToken ct = default);
 }

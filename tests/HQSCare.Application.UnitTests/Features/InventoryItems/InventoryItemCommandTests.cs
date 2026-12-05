@@ -50,7 +50,7 @@ public class InventoryItemCommandTests
         _history = new FakeChangeHistoryRepository();
         _clock = new FakeTimeProvider(new DateTimeOffset(2026, 11, 6, 8, 0, 0, TimeSpan.Zero));
 
-        _orchard = MemberOrchard.Create("VO-INV-01", "Orchard one", "Ben Tre", ownerId: _owner);
+        _orchard = MemberOrchard.Create("Orchard one", "Ben Tre", ownerId: _owner);
         _orchards.Orchards.Add(_orchard);
         _kilogram = Unit.Create("KG", "Kilogram");
         _bottle = Unit.Create("BOTTLE", "Bottle");
@@ -177,7 +177,7 @@ public class InventoryItemCommandTests
     [Test]
     public async Task Create_WhenOrchardBelongsToAnotherOwner_ReturnsOrchardNotFound()
     {
-        var other = MemberOrchard.Create("VO-INV-02", "Orchard two", "Ben Tre", ownerId: Guid.NewGuid());
+        var other = MemberOrchard.Create("Orchard two", "Ben Tre", ownerId: Guid.NewGuid());
         _orchards.Orchards.Add(other);
 
         var result = await _create.Handle(CreateOf(orchardId: other.Id), CancellationToken.None);
@@ -326,7 +326,7 @@ public class InventoryItemCommandTests
     [Test]
     public async Task Create_DuplicateNameInAnotherOrchard_Succeeds()
     {
-        var otherOrchard = MemberOrchard.Create("VO-INV-02", "Orchard two", "Ben Tre", ownerId: _owner);
+        var otherOrchard = MemberOrchard.Create("Orchard two", "Ben Tre", ownerId: _owner);
         _orchards.Orchards.Add(otherOrchard);
         _items.Items.Add(WithVersion(Valid(
             InventoryItem.CreateConsumableMaterial(otherOrchard.Id, "Urea for trees", _kilogram.Id))));
@@ -339,7 +339,7 @@ public class InventoryItemCommandTests
     [Test]
     public async Task Create_WhenOrchardBelongsToAnotherOwner_DoesNotLookUpUnitsOrNames()
     {
-        var other = MemberOrchard.Create("VO-INV-02", "Orchard two", "Ben Tre", ownerId: Guid.NewGuid());
+        var other = MemberOrchard.Create("Orchard two", "Ben Tre", ownerId: Guid.NewGuid());
         _orchards.Orchards.Add(other);
 
         var result = await _create.Handle(
@@ -392,7 +392,7 @@ public class InventoryItemCommandTests
     [Test]
     public async Task Update_WhenOrchardBelongsToAnotherOwner_ReturnsOrchardNotFound()
     {
-        var other = MemberOrchard.Create("VO-INV-02", "Orchard two", "Ben Tre", ownerId: Guid.NewGuid());
+        var other = MemberOrchard.Create("Orchard two", "Ben Tre", ownerId: Guid.NewGuid());
         _orchards.Orchards.Add(other);
 
         var result = await _update.Handle(UpdateOf(name: "Renamed", orchardId: other.Id), CancellationToken.None);
@@ -403,7 +403,7 @@ public class InventoryItemCommandTests
     [Test]
     public async Task Update_WhenItemBelongsToAnotherOrchard_ReturnsItemNotFound()
     {
-        var otherOrchard = MemberOrchard.Create("VO-INV-03", "Orchard three", "Ben Tre", ownerId: _owner);
+        var otherOrchard = MemberOrchard.Create("Orchard three", "Ben Tre", ownerId: _owner);
         _orchards.Orchards.Add(otherOrchard);
 
         var result = await _update.Handle(UpdateOf(name: "Renamed", orchardId: otherOrchard.Id), CancellationToken.None);
@@ -727,7 +727,7 @@ public class InventoryItemCommandTests
     [Test]
     public async Task Update_WhenOrchardBelongsToAnotherOwner_DoesNotQueryReceiptsUnitsOrNames()
     {
-        var other = MemberOrchard.Create("VO-INV-02", "Orchard two", "Ben Tre", ownerId: Guid.NewGuid());
+        var other = MemberOrchard.Create("Orchard two", "Ben Tre", ownerId: Guid.NewGuid());
         _orchards.Orchards.Add(other);
 
         var result = await _update.Handle(
@@ -788,7 +788,7 @@ public class InventoryItemCommandTests
     [Test]
     public async Task Status_WhenOrchardBelongsToAnotherOwner_ReturnsOrchardNotFound()
     {
-        var other = MemberOrchard.Create("VO-INV-02", "Orchard two", "Ben Tre", ownerId: Guid.NewGuid());
+        var other = MemberOrchard.Create("Orchard two", "Ben Tre", ownerId: Guid.NewGuid());
         _orchards.Orchards.Add(other);
 
         var result = await _status.Handle(
@@ -804,7 +804,7 @@ public class InventoryItemCommandTests
     [Test]
     public async Task Status_WhenItemBelongsToAnotherOrchard_ReturnsItemNotFound()
     {
-        var otherOrchard = MemberOrchard.Create("VO-INV-03", "Orchard three", "Ben Tre", ownerId: _owner);
+        var otherOrchard = MemberOrchard.Create("Orchard three", "Ben Tre", ownerId: _owner);
         _orchards.Orchards.Add(otherOrchard);
 
         var result = await _status.Handle(

@@ -11,8 +11,6 @@ internal sealed class SetAllocationsInputValidator : AbstractValidator<SetAlloca
             .WithErrorCode(InputCoordinationValidationCodes.InputCampaignExpectedVersionRequired).WithMessage("The original version is required.");
         RuleFor(x => x.ExpectedVersion).Must(v => v is null || v.Length == 8)
             .WithErrorCode(InputCoordinationValidationCodes.InputCampaignExpectedVersionInvalidFormat).WithMessage("Version must contain exactly eight bytes.");
-        RuleFor(x => x.Reason).NotEmpty()
-            .WithErrorCode(InputCoordinationValidationCodes.InputCampaignReasonRequired).WithMessage("Reason is required.");
         RuleFor(x => x.Reason).Must(v => v is null || v.Trim().Length <= 500)
             .WithErrorCode(InputCoordinationValidationCodes.InputCampaignReasonTooLong).WithMessage("Reason must not exceed 500 characters.");
         RuleFor(x => x.Allocations).NotNull()

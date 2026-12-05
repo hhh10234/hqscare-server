@@ -3487,10 +3487,10 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
         var suffix = Guid.NewGuid().ToString("N")[..8];
-        var orchard = MemberOrchard.Create($"ORC_{suffix}", $"Orchard {suffix}", $"Address {suffix}", ownerId: owner.UserId);
-        var fruitType = FruitType.Create($"FT{suffix}", $"Fruit {Guid.NewGuid():N}");
+        var orchard = MemberOrchard.Create($"Orchard {suffix}", $"Address {suffix}", ownerId: owner.UserId);
+        var fruitType = FruitType.Create($"Fruit {Guid.NewGuid():N}");
         var varietyName = varietyPrefix.Contains('_', StringComparison.Ordinal) ? varietyPrefix : $"{varietyPrefix}_{suffix}";
-        var variety = Variety.Create(fruitType.Id, $"VR{suffix}", varietyName);
+        var variety = Variety.Create(fruitType.Id, varietyName);
 
         Unit unit;
         if (preferKgUnit)
@@ -3514,10 +3514,12 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
 
         var item = InventoryItem.CreateConsumableMaterial(orchard.Id, "Organic Fertilizer", unit.Id).Value;
 
-        db.MemberOrchards.Add(orchard);
-        db.FruitTypes.Add(fruitType);
-        db.Varieties.Add(variety);
-        db.InventoryItems.Add(item);
+        await db.AddRangeAsync(orchard, fruitType, variety, item);
+#if !NAME_KEY_DROP
+        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = $"ORC_{suffix}".ToUpperInvariant();
+        db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT{suffix}");
+        db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR{suffix}");
+#endif
         await db.SaveChangesAsync();
 
         return new VarietyLifecycleFixture(owner, orchard.Id, variety.Id, item.Id, unit.Code, unit.Name);
@@ -3541,16 +3543,17 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
             new Coordinate(106.6, 10.8), new Coordinate(106.7, 10.8), new Coordinate(106.7, 10.9),
             new Coordinate(106.6, 10.9), new Coordinate(106.6, 10.8)
         ]);
-        var zone = Zone.Create(fx.OrchardId, "ZN-01", "Reference Zone", zonePolygon);
-        var row = PlantingRow.Create(zone.Id, "ROW-01", "Row 1",
+        var zone = Zone.Create(fx.OrchardId, "Reference Zone", zonePolygon);
+        var row = PlantingRow.Create(zone.Id, "Row 1",
             _geometryFactory.CreateLineString([new Coordinate(106.62, 10.82), new Coordinate(106.68, 10.88)]));
         var pos = PlantPosition.Create(row.Id, 1, _geometryFactory.CreatePoint(new Coordinate(106.65, 10.85)));
         var plant = Plant.Create(pos.Id, fx.VarietyId, today.AddDays(-10), today).Value;
 
-        db.Zones.Add(zone);
-        db.PlantingRows.Add(row);
-        db.PlantPositions.Add(pos);
-        db.Plants.Add(plant);
+        await db.AddRangeAsync(zone, row, pos, plant);
+#if !NAME_KEY_DROP
+        db.Entry(zone).Property<string>("ZoneCode").CurrentValue = "ZN-01";
+        db.Entry(row).Property<string>("RowCode").CurrentValue = "ROW-01";
+#endif
         await db.SaveChangesAsync();
 
         return new VarietyLifecycleZoneFixture(fx.Owner, fx.OrchardId, zone.Id, fx.VarietyId, fx.InventoryItemId);
@@ -3560,11 +3563,14 @@ public sealed class SliceI3PlantMutationsAndVarietyLifecycleParityGapTests
     {
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var fruitType = FruitType.Create($"Fruit {Guid.NewGuid():N}");
+        var variety = Variety.Create(fruitType.Id, varietyName);
+        await db.AddRangeAsync(fruitType, variety);
+#if !NAME_KEY_DROP
         var suffix = Guid.NewGuid().ToString("N")[..8];
-        var fruitType = FruitType.Create($"FT{suffix}", $"Fruit {Guid.NewGuid():N}");
-        var variety = Variety.Create(fruitType.Id, $"VR{suffix}", varietyName);
-        db.FruitTypes.Add(fruitType);
-        db.Varieties.Add(variety);
+        db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT{suffix}");
+        db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR{suffix}");
+#endif
         await db.SaveChangesAsync();
         return variety.Id;
     }

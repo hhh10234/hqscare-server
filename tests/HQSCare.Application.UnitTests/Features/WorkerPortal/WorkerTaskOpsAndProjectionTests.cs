@@ -127,11 +127,11 @@ public sealed class WorkerTaskOpsAndProjectionTests
         _projectionQueries = new FakeWorkerCompletionProjectionQueries();
         _coordinator = new FakeWorkerPortalCoordinator();
 
-        var orchard = MemberOrchard.Create("OA-57B", "Orchard Alpha", "Ben Tre", ownerId: _ownerAlphaId);
+        var orchard = MemberOrchard.Create("Orchard Alpha", "Ben Tre", ownerId: _ownerAlphaId);
         typeof(MemberOrchard).GetProperty(nameof(MemberOrchard.Id))!.SetValue(orchard, _orchardId);
         _orchardRepo.Orchards.Add(orchard);
 
-        _zoneAlpha = Zone.Create(_orchardId, "Z01", "Zone 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        _zoneAlpha = Zone.Create(_orchardId, "Zone 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
         _taskA = CreateTask(_orchardId, _zoneAlpha, CareTaskExecutionMethod.Worker);
         _taskA.ActivateInvitation("hash-1", "prot-1");
         FakeCareTaskRepository.SetRowVersion(_taskA, _initialRowVersion);
@@ -162,7 +162,8 @@ public sealed class WorkerTaskOpsAndProjectionTests
     [Test]
     public async Task UT_WPT_016_UT_WPT_017_UT_WPT_018_GetWorkerTaskDetail_ProjectsScalarAllowlistBoundedTargetAndOmitsFinancialFields()
     {
-        var target = new WorkerTaskTargetDto("Row", _zoneAlpha.Id, "Zone 1", Guid.NewGuid(), "ROW-02", null, null);
+        var rowId = Guid.NewGuid();
+        var target = new WorkerTaskTargetDto("Row", _zoneAlpha.Id, "Zone 1", rowId, "Row 2", null, null);
         var expectedDetail = new WorkerTaskDetailDto(
             Id: _taskA.Id,
             TaskType: "RoutineCare",
@@ -197,7 +198,9 @@ public sealed class WorkerTaskOpsAndProjectionTests
             Assert.That(dto.RowVersion, Is.EqualTo(_initialRowVersionBase64));
             Assert.That(dto.Target.Scope, Is.EqualTo("Row"));
             Assert.That(dto.Target.ZoneName, Is.EqualTo("Zone 1"));
-            Assert.That(dto.Target.RowCode, Is.EqualTo("ROW-02"));
+            Assert.That(dto.Target.TargetRowId, Is.EqualTo(rowId));
+            Assert.That(dto.Target.RowName, Is.EqualTo("Row 2"));
+            Assert.That(root.GetProperty("target").TryGetProperty("rowCode", out _), Is.False);
 
             string[] allowlist =
             [

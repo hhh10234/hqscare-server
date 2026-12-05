@@ -101,10 +101,10 @@ public class HarvestRecordsValidationAccessIntegrationTests
         var suffix = Guid.NewGuid().ToString("N")[..8];
         var zone2 = Zone.Create(
             orchardId,
-            $"ZN_{suffix}"[..10],
             $"Khu 2 {suffix}",
             MonitoringReportingTestHelpers.CreatePolygon(106.3, 10.3, 106.4, 10.4));
         db.Zones.Add(zone2);
+        db.Entry(zone2).SetLegacyCatalogCode("ZoneCode", $"ZN_{suffix}"[..10]);
 
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var season2Res = CropSeason.Create(

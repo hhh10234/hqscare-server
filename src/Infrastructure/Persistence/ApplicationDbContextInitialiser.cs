@@ -3,6 +3,9 @@ using HQSCare.Application.Common.Logging;
 using HQSCare.Application.Common.Validation;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Entities;
+#if !NAME_KEY_DROP
+using HQSCare.Infrastructure.Services;
+#endif
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -17,6 +20,9 @@ public sealed class ApplicationDbContextInitialiser(
 {
     public async Task InitialiseAsync(CancellationToken cancellationToken = default)
     {
+#if !NAME_KEY_DROP
+        await NameKeyBridgeStartup.VerifyBeforeMigrateAsync(context, cancellationToken);
+#endif
         try
         {
             if (context.Database.IsSqlServer())
@@ -29,6 +35,9 @@ public sealed class ApplicationDbContextInitialiser(
             throw new InvalidOperationException("An error occurred while applying database migrations.", ex);
         }
 
+#if !NAME_KEY_DROP
+        await NameKeyBridgeStartup.VerifyAfterMigrateAsync(context, cancellationToken);
+#endif
         await SeedAsync(cancellationToken);
     }
 

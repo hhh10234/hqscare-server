@@ -97,6 +97,7 @@ Phân loại trạng thái kiểm tra:
 | [025](.sdd/rfcs/ADR-025-fe02-blob-staging-claim-reconciliation.md) | FE02 SQL staging ledger/CAS claim-cleanup, Azure reconciliation và completion staged IDs | `[Quy tắc tài liệu]` D04–D06/D08/D12/D13 và G0 được duyệt; Azure package/resources và runtime verification còn gate riêng |
 | [026](.sdd/rfcs/ADR-026-fe02-durable-notification-recipients.md) | FE02 committed recipient snapshot/job, fenced batch worker, reuse UC086 safe targets | `[Quy tắc tài liệu]` D10 và G0 được duyệt; chưa nghiệm thu restart/concurrency/SLA |
 | [027](.sdd/rfcs/ADR-027-fe02-persisted-audit-ip-scope.md) | Mở persisted audit-IP recording UC023–031/staging, giữ nguyên retention/restore/fail-closed ADR022 | `[Quy tắc tài liệu]` D09 và G0 được duyệt; chưa nghiệm thu FE02 recording/retention; không claim production |
+| [028](.sdd/rfcs/ADR-028-tach-goi-enforce-khoa-ten-v1-khoi-startup.md) | Tách gói Enforce khóa tên V1 khỏi startup API; runtime kiểm đúng schema, ưu tiên rollback ứng dụng không hạ schema | `[Quy tắc tài liệu]` Thiết kế B/D được người dùng duyệt 2026-11-29; chưa nghiệm thu các gói phát hành hay vận hành. |
 
 > Quyết định mới: copy [`.sdd/rfcs/_template.md`](.sdd/rfcs/_template.md), đánh số tiếp theo,
 > thêm một dòng vào bảng trên. **Số ADR là định danh bất biến** — nhiều file `.rules/`

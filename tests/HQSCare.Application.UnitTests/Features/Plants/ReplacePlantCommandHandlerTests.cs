@@ -63,7 +63,7 @@ public class ReplacePlantCommandHandlerTests
     private Guid SeedPosition(Guid? orchardOwnerId = null, bool orchardInactive = false)
     {
         var positionId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("ORC-01", "Test Orchard", "Test Address", ownerId: orchardOwnerId ?? _ownerId);
+        var orchard = MemberOrchard.Create("Test Orchard", "Test Address", ownerId: orchardOwnerId ?? _ownerId);
         if (orchardInactive)
         {
             orchard.Deactivate("Cooperative suspended the orchard.");

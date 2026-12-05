@@ -68,6 +68,10 @@ public sealed class FakeVarietyQueries : IVarietyQueries
         var items = Varieties.Values.ToList();
         return Task.FromResult(new PaginatedList<VarietyDto>(items, items.Count, pageNumber, pageSize));
     }
+
+    public Task<PaginatedList<VarietyNameOptionDto>> GetNameOptionsAsync(
+        int pageNumber, int pageSize, string? searchTerm, MasterDataStatus? status, Guid? fruitTypeId,
+        CancellationToken ct) => throw new NotSupportedException();
 }
 
 public sealed class FakeInventoryItemRepository : IInventoryItemRepository

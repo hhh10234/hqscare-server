@@ -4,5 +4,5 @@ using HQSCare.Domain.Common;
 
 namespace HQSCare.Application.Features.Varieties.Commands.CreateVariety;
 
-public sealed record CreateVarietyCommand(Guid FruitTypeId, string Code, string Name, string? Description)
+public sealed record CreateVarietyCommand(Guid FruitTypeId, string Name, string? Description)
     : ICommand<Result<CreateVarietyResponseDto>>;

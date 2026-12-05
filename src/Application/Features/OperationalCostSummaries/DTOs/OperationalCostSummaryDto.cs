@@ -34,7 +34,6 @@ public sealed record CostSummaryRowDto(
     CareTaskStatus? TaskStatus,
     DateOnly? ExecutionDate,
     Guid? ZoneId,
-    string? ZoneCode,
     string? ZoneName,
     Guid? CropSeasonId,
     string? CropSeasonName,

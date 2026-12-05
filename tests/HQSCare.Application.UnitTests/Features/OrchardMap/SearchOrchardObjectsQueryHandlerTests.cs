@@ -1,4 +1,5 @@
 using HQSCare.Application.Common.Interfaces;
+using HQSCare.Application.Common.Validation;
 using HQSCare.Application.Features.OrchardMap;
 using HQSCare.Application.Features.OrchardMap.DTOs;
 using HQSCare.Application.Features.OrchardMap.Queries.SearchOrchardObjects;
@@ -42,7 +43,7 @@ public class SearchOrchardObjectsQueryHandlerTests
     private void SeedOwnOrchard(GeoJsonPolygonDto? boundary)
     {
         _orchardMapQueries.OrchardsByOwnerId[_ownerId] =
-            new OrchardMapHeaderDto(_orchardId, "ORC-01", "Green Valley Orchard", OrchardStatus.Active, boundary);
+            new OrchardMapHeaderDto(_orchardId, "Green Valley Orchard", OrchardStatus.Active, boundary);
     }
 
     private static SearchOrchardObjectsQuery BySearchTerm(string? searchTerm) => new(searchTerm, null, null, null, null, null);
@@ -64,7 +65,7 @@ public class SearchOrchardObjectsQueryHandlerTests
     public async Task Handle_UsesCurrentUserIdToFindOrchard()
     {
         _orchardMapQueries.OrchardsByOwnerId[Guid.NewGuid()] =
-            new OrchardMapHeaderDto(Guid.NewGuid(), "ORC-99", "Other Owner Orchard", OrchardStatus.Active, _boundary);
+            new OrchardMapHeaderDto(Guid.NewGuid(), "Other Owner Orchard", OrchardStatus.Active, _boundary);
 
         var result = await CreateHandler().Handle(BySearchTerm("ROW"), CancellationToken.None);
 
@@ -121,6 +122,55 @@ public class SearchOrchardObjectsQueryHandlerTests
             Assert.That(criteria.VarietyId, Is.EqualTo(varietyId));
             Assert.That(criteria.SearchTerm, Is.Null);
             Assert.That(criteria.LifecycleStatuses, Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task Handle_WithFruitTypeId_ForwardsIdWithoutLegacyCode()
+    {
+        SeedOwnOrchard(_boundary);
+        var fruitTypeId = Guid.NewGuid();
+
+        var result = await CreateHandler().Handle(
+            BySearchTerm(null) with { FruitTypeId = fruitTypeId },
+            CancellationToken.None);
+
+        Assert.That(result.IsSuccess, Is.True);
+        var criteria = _orchardMapQueries.LastSearchCriteria;
+        Assert.That(criteria, Is.Not.Null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(criteria!.FruitTypeId, Is.EqualTo(fruitTypeId));
+            Assert.That(_orchardMapQueries.LastSearchOrchardId, Is.EqualTo(_orchardId));
+        });
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Handle_WithObsoleteFruitTypeKey_ChecksOwnershipBeforeRejecting(bool ownsOrchard)
+    {
+        if (ownsOrchard)
+        {
+            SeedOwnOrchard(boundary: null);
+        }
+
+        var result = await CreateHandler().Handle(
+            BySearchTerm(null) with { FruitTypeId = Guid.NewGuid(), HasObsoleteFruitTypeQuery = true },
+            CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFailure, Is.True);
+            Assert.That(_orchardMapQueries.SearchCallCount, Is.Zero);
+            if (ownsOrchard)
+            {
+                Assert.That(result.Error, Is.TypeOf<ValidationError>());
+                Assert.That(result.Error.Code, Is.EqualTo(ValidationErrorCodes.ValidationFailed));
+            }
+            else
+            {
+                Assert.That(result.Error, Is.EqualTo(MemberOrchardErrors.NotFoundForOwner));
+            }
         });
     }
 
@@ -197,21 +247,20 @@ public class SearchOrchardObjectsQueryHandlerTests
     public async Task Handle_ReturnsItemsAndTruncatedTypesFromQueries()
     {
         SeedOwnOrchard(_boundary);
-        var zone = new MapSearchZoneDto(Guid.NewGuid(), "ZN-A", "North Zone", _boundary);
+        var zone = new MapSearchZoneDto(Guid.NewGuid(), "North Zone", _boundary);
         var row = new MapSearchRowDto(
-            Guid.NewGuid(), zone.Id, "ZN-A", "ROW-A", "First Row", new GeoJsonLineStringDto("LineString", [[106.1, 10.1], [106.2, 10.2]]));
+            Guid.NewGuid(), zone.Id, zone.ZoneName, "First Row", new GeoJsonLineStringDto("LineString", [[106.1, 10.1], [106.2, 10.2]]));
         var position = new MapSearchPositionDto(
-            Guid.NewGuid(), zone.Id, "ZN-A", row.Id, "ROW-A", 1, new GeoJsonPointDto("Point", [106.15, 10.15]), null);
+            Guid.NewGuid(), zone.Id, zone.ZoneName, row.Id, row.RowName, 1, new GeoJsonPointDto("Point", [106.15, 10.15]), null);
         var plant = new MapSearchPlantDto(
             Guid.NewGuid(),
             zone.Id,
-            "ZN-A",
+            zone.ZoneName,
             row.Id,
-            "ROW-A",
+            row.RowName,
             position.Id,
             1,
             Guid.NewGuid(),
-            "VR-PT",
             "Phuc Trach Pomelo",
             PlantLifecycleStatus.Dead,
             new DateOnly(2026, 1, 10),

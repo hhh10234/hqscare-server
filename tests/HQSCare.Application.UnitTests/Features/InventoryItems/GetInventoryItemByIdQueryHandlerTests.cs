@@ -23,7 +23,7 @@ public class GetInventoryItemByIdQueryHandlerTests
         _ownerId = Guid.NewGuid();
         _currentUser = new FakeCurrentUser(_ownerId);
 
-        _orchard = MemberOrchard.Create("VO-01", "Vườn Thử Nghiệm", "Bến Tre");
+        _orchard = MemberOrchard.Create("Vườn Thử Nghiệm", "Bến Tre");
         _orchard.AssignOwner(_ownerId);
         _orchardRepository = new FakeMemberOrchardRepository();
         _orchardRepository.Orchards.Add(_orchard);
@@ -54,7 +54,7 @@ public class GetInventoryItemByIdQueryHandlerTests
     public async Task WhenOrchardNotOwnedByCurrentUser_ShouldReturnOrchardNotFound()
     {
         var anotherOwnerId = Guid.NewGuid();
-        var anotherOrchard = MemberOrchard.Create("VO-02", "Vườn Khác", "Tiền Giang");
+        var anotherOrchard = MemberOrchard.Create("Vườn Khác", "Tiền Giang");
         anotherOrchard.AssignOwner(anotherOwnerId);
         _orchardRepository.Orchards.Add(anotherOrchard);
 

@@ -16,20 +16,19 @@ internal sealed class FruitTypeConfiguration : IEntityTypeConfiguration<FruitTyp
 
         builder.HasKey(x => x.Id);
 
-        builder.Property(x => x.Code)
-            .HasMaxLength(FruitType.MaxCodeLength)
-            .IsUnicode(false)
-            .IsRequired();
-
-        builder.HasIndex(x => x.Code)
-            .IsUnique();
+#if NAME_KEY_DROP
+        NormalizedNameKeyConfiguration.Configure(builder, "UX_FruitTypes_NormalizedNameKey");
+        builder.HasIndex(x => x.Name);
+#else
+        LegacyCatalogCodeConfiguration.Configure(builder, LegacyCatalogCodeConfiguration.Code);
+        builder.HasIndex(LegacyCatalogCodeConfiguration.Code).IsUnique();
+        NormalizedNameKeyConfiguration.Configure(builder);
+        builder.HasIndex(x => x.Name).IsUnique();
+#endif
 
         builder.Property(x => x.Name)
             .HasMaxLength(FruitType.MaxNameLength)
             .IsRequired();
-
-        builder.HasIndex(x => x.Name)
-            .IsUnique();
 
         builder.Property(x => x.Description)
             .HasMaxLength(FruitType.MaxDescriptionLength);

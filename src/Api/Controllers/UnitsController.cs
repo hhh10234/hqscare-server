@@ -4,6 +4,7 @@ using HQSCare.Application.Features.Units.Commands.UpdateUnit;
 using HQSCare.Application.Features.Units.Commands.UpdateUnitStatus;
 using HQSCare.Application.Features.Units.DTOs;
 using HQSCare.Application.Features.Units.Queries.GetUnitById;
+using HQSCare.Application.Features.Units.Queries.GetUnitNameOptions;
 using HQSCare.Application.Features.Units.Queries.GetUnitsPaged;
 using HQSCare.Domain.Constants;
 using Microsoft.AspNetCore.Authorization;
@@ -62,6 +63,31 @@ public sealed class UnitsController : ApiControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status415UnsupportedMediaType)]
     public async Task<IActionResult> CreateAsync(
         [FromBody] CreateUnitCommand command, CancellationToken cancellationToken)
+    {
+        var result = await Sender.Send(command, cancellationToken);
+        var location = result.IsSuccess ? $"/api/units/{result.Value.Id}" : null;
+        return HandleCreatedResult(result, location);
+    }
+
+    [HttpGet("~/api/units/name-options")]
+    [ProducesResponseType<PaginatedList<UnitNameOptionDto>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> GetNameOptionsAsync(
+        [FromQuery] GetUnitNameOptionsQuery query, CancellationToken cancellationToken) =>
+        HandleResult(await Sender.Send(query, cancellationToken));
+
+    [HttpPost("~/api/units/by-name")]
+    [Authorize(Roles = Roles.CooperativeRepresentative)]
+    [ProducesResponseType<CreateUnitResponseDto>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status415UnsupportedMediaType)]
+    public async Task<IActionResult> CreateByNameAsync(
+        [FromBody] CreateUnitByNameCommand command, CancellationToken cancellationToken)
     {
         var result = await Sender.Send(command, cancellationToken);
         var location = result.IsSuccess ? $"/api/units/{result.Value.Id}" : null;

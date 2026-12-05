@@ -27,7 +27,7 @@ public class FindingEntityTests
     public void Create_WithValidParameters_ShouldInitializeWithOpenMonitoringStatus()
     {
         var orchardId = Guid.NewGuid();
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106, 10, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106, 10, 106.1, 10.1));
 
         var result = Finding.Create(
             orchardId,
@@ -76,7 +76,7 @@ public class FindingEntityTests
     {
         var orchardA = Guid.NewGuid();
         var orchardB = Guid.NewGuid();
-        var zoneB = Zone.Create(orchardB, "ZB", "Khu B", CreatePolygon(106, 10, 106.1, 10.1));
+        var zoneB = Zone.Create(orchardB, "Khu B", CreatePolygon(106, 10, 106.1, 10.1));
 
         var result = Finding.Create(
             orchardA,
@@ -94,7 +94,7 @@ public class FindingEntityTests
     public void Lifecycle_OpenToUnderTreatmentToResolved_ShouldTransitionCorrectly()
     {
         var orchardId = Guid.NewGuid();
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106, 10, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106, 10, 106.1, 10.1));
         var findingResult = Finding.Create(
             orchardId,
             _today,

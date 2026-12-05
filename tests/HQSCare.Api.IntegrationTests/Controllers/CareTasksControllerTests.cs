@@ -327,8 +327,11 @@ public sealed class CareTasksControllerTests
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var zone = await db.Zones.SingleAsync(z => z.Id == env.ZoneId);
             var fruitTypeId = await db.Varieties.Where(v => v.Id == env.VarietyId).Select(v => v.FruitTypeId).FirstAsync();
-            var secondVariety = Variety.Create(fruitTypeId, $"VR_{suffix}", $"Variety 2 {suffix}", "Second variety");
+            var secondVariety = Variety.Create(fruitTypeId, $"Variety 2 {suffix}", "Second variety");
             db.Varieties.Add(secondVariety);
+#if !NAME_KEY_DROP
+            db.Entry(secondVariety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR_{suffix}");
+#endif
 
             var secondLifecycleResult = VarietyLifecycle.Create(env.OrchardId, secondVariety.Id, matchDate, 1);
             Assert.That(secondLifecycleResult.IsSuccess, Is.True, () => $"Creating secondLifecycle failed: {secondLifecycleResult.Error.Code}");

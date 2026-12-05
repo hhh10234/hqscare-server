@@ -34,14 +34,13 @@ public sealed class CreateVarietyLifecycleCommandHandlerTests
         _inventoryRepo = new FakeInventoryItemRepository();
         _historyRepo = new FakeChangeHistoryRepository();
 
-        _orchard = MemberOrchard.Create("ORC-001", "Green Orchard", "123 Farm Rd", ownerId: _ownerId);
+        _orchard = MemberOrchard.Create("Green Orchard", "123 Farm Rd", ownerId: _ownerId);
         _orchardRepo.Orchards.Add(_orchard);
 
         _varietyQueries.Varieties[_varietyId] = new VarietyDto(
             _varietyId,
             Guid.NewGuid(),
             "Fruit",
-            "VAR-01",
             "Mango Variety",
             "Description",
             MasterDataStatus.Active,

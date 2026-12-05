@@ -94,11 +94,11 @@ public class CreateRoutineCareTaskCommandHandlerTests
         _inventoryRepo = new FakeInventoryItemRepository();
         _historyRepo = new FakeChangeHistoryRepository();
 
-        _orchard = MemberOrchard.Create("VO-01", "Vườn Thử Nghiệm", "Bến Tre");
+        _orchard = MemberOrchard.Create("Vườn Thử Nghiệm", "Bến Tre");
         _orchard.AssignOwner(_ownerId);
         _orchardRepo.Orchards.Add(_orchard);
 
-        _zone = Zone.Create(_orchard.Id, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        _zone = Zone.Create(_orchard.Id, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
         _zoneRepo.Zones.Add(_zone);
 
         var varietyId = Guid.NewGuid();
@@ -715,7 +715,7 @@ public class CreateRoutineCareTaskCommandHandlerTests
     public async Task WhenTargetScopeIsRow_ShouldCreateTaskWithTargetRow()
     {
         var handler = CreateHandler();
-        var row = PlantingRow.Create(_zone.Id, "R01", "Hàng 1", CreateLineString(106.01, 10.01, 106.02, 10.02));
+        var row = PlantingRow.Create(_zone.Id, "Hàng 1", CreateLineString(106.01, 10.01, 106.02, 10.02));
         typeof(PlantingRow).GetProperty(nameof(PlantingRow.Zone))!.SetValue(row, _zone);
         _plantingRowRepo.PlantingRows.Add(row);
 
@@ -746,7 +746,7 @@ public class CreateRoutineCareTaskCommandHandlerTests
     public async Task WhenTargetScopeIsPlant_ShouldCreateTaskWithTargetPlant()
     {
         var handler = CreateHandler();
-        var row = PlantingRow.Create(_zone.Id, "R01", "Hàng 1", CreateLineString(106.01, 10.01, 106.02, 10.02));
+        var row = PlantingRow.Create(_zone.Id, "Hàng 1", CreateLineString(106.01, 10.01, 106.02, 10.02));
         typeof(PlantingRow).GetProperty(nameof(PlantingRow.Zone))!.SetValue(row, _zone);
         var position = PlantPosition.Create(row.Id, 1, _geometryFactory.CreatePoint(new Coordinate(106.015, 10.015)));
         typeof(PlantPosition).GetProperty(nameof(PlantPosition.PlantingRow))!.SetValue(position, row);
@@ -781,7 +781,7 @@ public class CreateRoutineCareTaskCommandHandlerTests
     public async Task WhenTargetScopeIsSpecificPlants_ShouldCreateTaskWithSpecificPlants()
     {
         var handler = CreateHandler();
-        var row = PlantingRow.Create(_zone.Id, "R01", "Hàng 1", CreateLineString(106.01, 10.01, 106.02, 10.02));
+        var row = PlantingRow.Create(_zone.Id, "Hàng 1", CreateLineString(106.01, 10.01, 106.02, 10.02));
         typeof(PlantingRow).GetProperty(nameof(PlantingRow.Zone))!.SetValue(row, _zone);
         var position = PlantPosition.Create(row.Id, 1, _geometryFactory.CreatePoint(new Coordinate(106.015, 10.015)));
         typeof(PlantPosition).GetProperty(nameof(PlantPosition.PlantingRow))!.SetValue(position, row);

@@ -4,5 +4,5 @@ using HQSCare.Domain.Common;
 
 namespace HQSCare.Application.Features.FruitTypes.Commands.CreateFruitType;
 
-public sealed record CreateFruitTypeCommand(string Code, string Name, string? Description)
+public sealed record CreateFruitTypeCommand(string Name, string? Description)
     : ICommand<Result<CreateFruitTypeResponseDto>>;

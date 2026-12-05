@@ -27,16 +27,16 @@ public sealed record OrchardSpatialSummaryDto(
 public sealed record SpatialFilterAppliedDto(
     Guid? ZoneId,
     Guid? VarietyId,
-    string? FruitType);
+    Guid? FruitTypeId = null);
 
 public sealed record SpatialLocateCriteriaDto(
     Guid? ZoneId,
     Guid? RowId,
     Guid? VarietyId,
-    string? FruitType,
     bool? IsEmptyPosition,
     IReadOnlyList<PlantLifecycleStatus> LifecycleStatuses,
-    IReadOnlyList<OrchardObjectType> ObjectTypes);
+    IReadOnlyList<OrchardObjectType> ObjectTypes,
+    Guid? FruitTypeId = null);
 
 public sealed record SpatialPhysicalMetricsDto(
     int TotalZones,
@@ -63,16 +63,15 @@ public sealed record SpatialPlantsLifecycleBreakdownDto(
 
 public sealed record SpatialVarietyBreakdownDto(
     Guid VarietyId,
-    string VarietyCode,
     string VarietyName,
-    string FruitTypeCode,
+    Guid FruitTypeId,
     string FruitTypeName,
     int ActivePlantCount,
     decimal PercentageOfActivePlants,
     SpatialLocateCriteriaDto LocateCriteria);
 
 public sealed record SpatialFruitTypeBreakdownDto(
-    string FruitTypeCode,
+    Guid FruitTypeId,
     string FruitTypeName,
     int ActivePlantCount,
     decimal PercentageOfActivePlants,
@@ -81,7 +80,6 @@ public sealed record SpatialFruitTypeBreakdownDto(
 
 public sealed record SpatialZoneBreakdownDto(
     Guid ZoneId,
-    string ZoneCode,
     string ZoneName,
     int RowCount,
     int TotalPositions,
@@ -93,8 +91,7 @@ public sealed record SpatialZoneBreakdownDto(
 public sealed record SpatialRowBreakdownDto(
     Guid RowId,
     Guid ZoneId,
-    string ZoneCode,
-    string RowCode,
+    string ZoneName,
     string RowName,
     int TotalPositions,
     int OccupiedPositions,

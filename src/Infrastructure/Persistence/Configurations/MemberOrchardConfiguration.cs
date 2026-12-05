@@ -15,13 +15,13 @@ internal sealed class MemberOrchardConfiguration : IEntityTypeConfiguration<Memb
 
         builder.HasKey(x => x.Id);
 
-        builder.Property(x => x.OrchardCode)
-            .HasMaxLength(MemberOrchard.MaxOrchardCodeLength)
-            .IsUnicode(false)
-            .IsRequired();
-
-        builder.HasIndex(x => x.OrchardCode)
-            .IsUnique();
+#if NAME_KEY_DROP
+        NormalizedNameKeyConfiguration.Configure(builder, "UX_MemberOrchards_NormalizedNameKey");
+#else
+        LegacyCatalogCodeConfiguration.Configure(builder, LegacyCatalogCodeConfiguration.OrchardCode);
+        builder.HasIndex(LegacyCatalogCodeConfiguration.OrchardCode).IsUnique();
+        NormalizedNameKeyConfiguration.Configure(builder);
+#endif
 
         builder.Property(x => x.OrchardName)
             .HasMaxLength(MemberOrchard.MaxOrchardNameLength)

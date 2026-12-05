@@ -23,9 +23,11 @@ public static class UnitErrors
         Distinctions = "Comparison follows the current DB collation; no unique name constraint is added.",
         DefaultHttpStatus = 409,
         Location = ErrorPayloadLocation.ErrorCode)]
-    public static Error NameAlreadyExists(string name, string existingCode) =>
-        Error.Conflict(NameAlreadyExistsCode,
-            $"Unit name '{name}' is already used by unit with code '{existingCode}'. Please enter a different name.");
+    public static Error NameAlreadyExists(string name, string? existingCode) =>
+        Error.Conflict(NameAlreadyExistsCode, existingCode is null
+            ? $"Unit name '{name}' is already in use. Please enter a different name."
+            : $"Unit name '{name}' is already used by unit with code '{existingCode}'. Please enter a different name.");
+
     public const string NotFoundCode = "Unit.NotFound";
 
     [ErrorMetadata(NotFoundCode,

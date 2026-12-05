@@ -30,6 +30,11 @@ public sealed class UpdateZoneCommandValidator : AbstractValidator<UpdateZoneCom
                 .WithMessage($"Zone name must not exceed {Zone.MaxZoneNameLength} characters.")
             .When(x => !string.IsNullOrWhiteSpace(x.ZoneName));
 
+        RuleFor(x => x.ZoneName)
+            .Must(name => name is null || !name.Contains('￾'))
+                .WithErrorCode(ZoneValidationCodes.ZoneNameInvalidUnicode)
+                .WithMessage("Zone name must not contain U+FFFE.");
+
         RuleFor(x => x.ZonePolygon)
             .NotNull()
                 .WithErrorCode(ZoneValidationCodes.ZonePolygonRequired)

@@ -44,13 +44,12 @@ public class SpatialHierarchyEntityTests
         var orchardId = Guid.NewGuid();
         var poly = CreatePolygon(106.0, 10.0, 106.1, 10.1);
 
-        var zone = Zone.Create(orchardId, "  zn-01  ", "  Khu Vực 1  ", poly);
+        var zone = Zone.Create(orchardId, "  Khu Vực 1  ", poly);
 
         Assert.Multiple(() =>
         {
             Assert.That(zone.Id, Is.Not.EqualTo(Guid.Empty));
             Assert.That(zone.MemberOrchardId, Is.EqualTo(orchardId));
-            Assert.That(zone.ZoneCode, Is.EqualTo("ZN-01"));
             Assert.That(zone.ZoneName, Is.EqualTo("Khu Vực 1"));
             Assert.That(zone.ZonePolygon, Is.EqualTo(poly));
             Assert.That(zone.PlantingRows, Is.Empty);
@@ -65,10 +64,9 @@ public class SpatialHierarchyEntityTests
 
         Assert.Multiple(() =>
         {
-            Assert.Throws<ArgumentException>(() => Zone.Create(Guid.Empty, "Z01", "Zone 1", poly));
-            Assert.Throws<ArgumentException>(() => Zone.Create(Guid.NewGuid(), "", "Zone 1", poly));
-            Assert.Throws<ArgumentException>(() => Zone.Create(Guid.NewGuid(), "Z01", "", poly));
-            Assert.Throws<ArgumentException>(() => Zone.Create(Guid.NewGuid(), "Z01", "Zone 1", invalidSridPoly));
+            Assert.Throws<ArgumentException>(() => Zone.Create(Guid.Empty, "Zone 1", poly));
+            Assert.Throws<ArgumentException>(() => Zone.Create(Guid.NewGuid(), "", poly));
+            Assert.Throws<ArgumentException>(() => Zone.Create(Guid.NewGuid(), "Zone 1", invalidSridPoly));
         });
     }
 
@@ -117,13 +115,12 @@ public class SpatialHierarchyEntityTests
         var zoneId = Guid.NewGuid();
         var line = CreateLineString(106.05, 10.05, 106.08, 10.08);
 
-        var row = PlantingRow.Create(zoneId, "  row-01  ", "  Hàng Cam 1  ", line);
+        var row = PlantingRow.Create(zoneId, "  Hàng Cam 1  ", line);
 
         Assert.Multiple(() =>
         {
             Assert.That(row.Id, Is.Not.EqualTo(Guid.Empty));
             Assert.That(row.ZoneId, Is.EqualTo(zoneId));
-            Assert.That(row.RowCode, Is.EqualTo("ROW-01"));
             Assert.That(row.RowName, Is.EqualTo("Hàng Cam 1"));
             Assert.That(row.RowLineGeometry, Is.EqualTo(line));
             Assert.That(row.Positions, Is.Empty);
@@ -136,7 +133,7 @@ public class SpatialHierarchyEntityTests
         var zoneId = Guid.NewGuid();
         var emptyLine = _geometryFactory.CreateLineString([]);
 
-        Assert.Throws<ArgumentException>(() => PlantingRow.Create(zoneId, "R01", "Row 1", emptyLine));
+        Assert.Throws<ArgumentException>(() => PlantingRow.Create(zoneId, "Row 1", emptyLine));
     }
 
     [Test]
@@ -210,8 +207,8 @@ public class SpatialHierarchyEntityTests
     [Test]
     public void Zone_UpdatePolygon_WhenCoveringAllRows_ShouldSucceed()
     {
-        var zone = Zone.Create(Guid.NewGuid(), "ZN-01", "Zone 1", CreatePolygon(106.0, 10.0, 106.5, 10.5));
-        var row = PlantingRow.Create(zone.Id, "ROW-01", "Row 1", CreateLineString(106.1, 10.1, 106.3, 10.3));
+        var zone = Zone.Create(Guid.NewGuid(), "Zone 1", CreatePolygon(106.0, 10.0, 106.5, 10.5));
+        var row = PlantingRow.Create(zone.Id, "Row 1", CreateLineString(106.1, 10.1, 106.3, 10.3));
         zone.AddPlantingRow(row);
 
         var largerPoly = CreatePolygon(105.9, 9.9, 106.6, 10.6);
@@ -227,8 +224,8 @@ public class SpatialHierarchyEntityTests
     [Test]
     public void Zone_UpdatePolygon_WhenNotCoveringAllRows_ShouldFailPerTC02()
     {
-        var zone = Zone.Create(Guid.NewGuid(), "ZN-01", "Zone 1", CreatePolygon(106.0, 10.0, 106.5, 10.5));
-        var row = PlantingRow.Create(zone.Id, "ROW-01", "Row 1", CreateLineString(106.1, 10.1, 106.4, 10.4));
+        var zone = Zone.Create(Guid.NewGuid(), "Zone 1", CreatePolygon(106.0, 10.0, 106.5, 10.5));
+        var row = PlantingRow.Create(zone.Id, "Row 1", CreateLineString(106.1, 10.1, 106.4, 10.4));
         zone.AddPlantingRow(row);
 
         // Smaller polygon that does not cover the entire row
@@ -245,8 +242,8 @@ public class SpatialHierarchyEntityTests
     [Test]
     public void Zone_CanDelete_WhenHasRows_ShouldFailPerTC03()
     {
-        var zone = Zone.Create(Guid.NewGuid(), "ZN-01", "Zone 1", CreatePolygon(106.0, 10.0, 106.5, 10.5));
-        var row = PlantingRow.Create(zone.Id, "ROW-01", "Row 1", CreateLineString(106.1, 10.1, 106.3, 10.3));
+        var zone = Zone.Create(Guid.NewGuid(), "Zone 1", CreatePolygon(106.0, 10.0, 106.5, 10.5));
+        var row = PlantingRow.Create(zone.Id, "Row 1", CreateLineString(106.1, 10.1, 106.3, 10.3));
         zone.AddPlantingRow(row);
 
         var result = zone.CanDelete();
@@ -261,7 +258,7 @@ public class SpatialHierarchyEntityTests
     [Test]
     public void Zone_CanDelete_WhenNoRows_ShouldSucceed()
     {
-        var zone = Zone.Create(Guid.NewGuid(), "ZN-01", "Zone 1", CreatePolygon(106.0, 10.0, 106.5, 10.5));
+        var zone = Zone.Create(Guid.NewGuid(), "Zone 1", CreatePolygon(106.0, 10.0, 106.5, 10.5));
 
         var result = zone.CanDelete();
 
@@ -271,7 +268,7 @@ public class SpatialHierarchyEntityTests
     [Test]
     public void PlantingRow_CanDelete_WhenHasPositions_ShouldFailPerTC05()
     {
-        var row = PlantingRow.Create(Guid.NewGuid(), "ROW-01", "Row 1", CreateLineString(106.1, 10.1, 106.3, 10.3));
+        var row = PlantingRow.Create(Guid.NewGuid(), "Row 1", CreateLineString(106.1, 10.1, 106.3, 10.3));
         var position = PlantPosition.Create(row.Id, 1, CreatePoint(106.15, 10.15));
         row.AddPosition(position);
 
@@ -287,7 +284,7 @@ public class SpatialHierarchyEntityTests
     [Test]
     public void PlantingRow_CanDelete_WhenNoPositions_ShouldSucceed()
     {
-        var row = PlantingRow.Create(Guid.NewGuid(), "ROW-01", "Row 1", CreateLineString(106.1, 10.1, 106.3, 10.3));
+        var row = PlantingRow.Create(Guid.NewGuid(), "Row 1", CreateLineString(106.1, 10.1, 106.3, 10.3));
 
         var result = row.CanDelete();
 
@@ -297,7 +294,7 @@ public class SpatialHierarchyEntityTests
     [Test]
     public void PlantingRow_UpdateGeometry_Scenarios_ShouldEnforceInvariantsPerTC05()
     {
-        var row = PlantingRow.Create(Guid.NewGuid(), "ROW-01", "Row 1", CreateLineString(106.1, 10.1, 106.3, 10.3));
+        var row = PlantingRow.Create(Guid.NewGuid(), "Row 1", CreateLineString(106.1, 10.1, 106.3, 10.3));
         var validNewLine = CreateLineString(106.15, 10.15, 106.35, 10.35);
 
         var successResult = row.UpdateGeometry(validNewLine);

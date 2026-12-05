@@ -77,7 +77,7 @@ public class CarePlanAdjustmentSchedulingTests
             oneTimeAction = sStage1.CareActions.First(a => a.Recurrence == CareActionRecurrence.OneTime);
         }
 
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
 
         var season = CropSeason.Create(
             zone.Id,
@@ -1011,7 +1011,7 @@ public class CarePlanAdjustmentSchedulingTests
         var recAction2 = sStage1.AddCareAction("Bón phân", CareActionRecurrence.Recurring, 14, null).Value;
         var oneTimeAction = sStage1.AddCareAction("Tỉa cành", CareActionRecurrence.OneTime, null, "Sau thu hoạch").Value;
 
-        var zone = Zone.Create(orchardId, "Z01", "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(orchardId, "Khu 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
         var season = CropSeason.Create(
             zone.Id,
             varietyId,

@@ -9,6 +9,9 @@ using System.Text.Json;
 using HQSCare.Api.Controllers;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Common.Interfaces;
+#if !NAME_KEY_DROP
+using HQSCare.Application.Common.Models;
+#endif
 using HQSCare.Application.Features.Orchards;
 using HQSCare.Application.Features.Orchards.DTOs;
 using HQSCare.Domain.Common;
@@ -89,7 +92,6 @@ public class PlantPositionsIntegrationTests
 
         var suffix = Guid.NewGuid().ToString("N")[..8];
         var orchard = MemberOrchard.Create(
-            $"VO_{suffix}",
             $"Vườn {suffix}",
             "Bến Tre",
             approximateArea: 5000m,
@@ -97,13 +99,14 @@ public class PlantPositionsIntegrationTests
             ownerId: ownerId);
 
         orchard.UpdateBoundary(CreateNtsPolygon(105.70, 10.00, 105.80, 10.10));
-        db.MemberOrchards.Add(orchard);
-
-        var zone = Zone.Create(orchard.Id, $"ZN_{suffix}", $"Khu {suffix}", CreateNtsPolygon(105.71, 10.01, 105.75, 10.05));
-        db.Zones.Add(zone);
-
-        var row = PlantingRow.Create(zone.Id, $"ROW_{suffix}", $"Hàng {suffix}", CreateNtsLineString(105.72, 10.02, 105.74, 10.04));
-        db.PlantingRows.Add(row);
+        var zone = Zone.Create(orchard.Id, $"Khu {suffix}", CreateNtsPolygon(105.71, 10.01, 105.75, 10.05));
+        var row = PlantingRow.Create(zone.Id, $"Hàng {suffix}", CreateNtsLineString(105.72, 10.02, 105.74, 10.04));
+        await db.AddRangeAsync(orchard, zone, row);
+#if !NAME_KEY_DROP
+        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = $"VO_{suffix}".ToUpperInvariant();
+        db.Entry(zone).Property<string>("ZoneCode").CurrentValue = $"ZN_{suffix}".ToUpperInvariant();
+        db.Entry(row).Property<string>("RowCode").CurrentValue = $"ROW_{suffix}".ToUpperInvariant();
+#endif
 
         await db.SaveChangesAsync();
 
@@ -532,10 +535,13 @@ public class PlantPositionsIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var fruitType = FruitType.Create($"FT-{Guid.NewGuid():N}"[..10], "Grapefruit");
-            db.FruitTypes.Add(fruitType);
-            var variety = Variety.Create(fruitType.Id, $"VR-{Guid.NewGuid():N}"[..10], "Ruby Grapefruit");
-            db.Varieties.Add(variety);
+            var fruitType = FruitType.Create($"Grapefruit {positionId:N}");
+            var variety = Variety.Create(fruitType.Id, "Ruby Grapefruit");
+            await db.AddRangeAsync(fruitType, variety);
+#if !NAME_KEY_DROP
+            db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT-{Guid.NewGuid():N}"[..10]);
+            db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR-{Guid.NewGuid():N}"[..10]);
+#endif
 
             var endedPlant = Plant.CreateHistorical(
                 positionId,
@@ -967,10 +973,13 @@ public class PlantPositionsIntegrationTests
             posBId = posB.Id;
             posBRowVersion = Convert.ToBase64String(posB.RowVersion);
 
-            var fruitType = FruitType.Create("Sau Rieng Mask", "SRM", "Sau rieng");
-            db.FruitTypes.Add(fruitType);
-            var variety = Variety.Create(fruitType.Id, "Ri6 Mask", "R6M");
-            db.Varieties.Add(variety);
+            var fruitType = FruitType.Create($"SRM {posBId:N}", "Sau rieng");
+            var variety = Variety.Create(fruitType.Id, "R6M");
+            await db.AddRangeAsync(fruitType, variety);
+#if !NAME_KEY_DROP
+            db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize("Sau Rieng Mask");
+            db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize("Ri6 Mask");
+#endif
             await db.SaveChangesAsync();
 
             var plant = Plant.Create(
@@ -989,8 +998,11 @@ public class PlantPositionsIntegrationTests
             }
             coords[504] = coords[0];
             var complexPoly = GeometryFactory.CreatePolygon(coords);
-            var overBudgetZone = Zone.Create(orchardB.Id, "ZN_OVER", "Over Budget Zone", complexPoly);
+            var overBudgetZone = Zone.Create(orchardB.Id, "Over Budget Zone", complexPoly);
             db.Zones.Add(overBudgetZone);
+#if !NAME_KEY_DROP
+            db.Entry(overBudgetZone).Property<string>("ZoneCode").CurrentValue = "ZN_OVER";
+#endif
             await db.SaveChangesAsync();
         }
 
@@ -1155,6 +1167,10 @@ public class PlantPositionsIntegrationTests
         Action onExistsInZone)
         : IPlantingRowRepository
     {
+#if NAME_KEY_DROP
+        public Task AddAsync(PlantingRow plantingRow, CancellationToken ct) => inner.AddAsync(plantingRow, ct);
+#endif
+
         public Task<PlantingRow?> GetByIdAsync(Guid id, CancellationToken ct = default)
         {
             onGetById();
@@ -1173,14 +1189,8 @@ public class PlantPositionsIntegrationTests
         public Task<IReadOnlyList<PlantingRow>> GetByZoneIdAsync(Guid zoneId, CancellationToken ct = default) =>
             inner.GetByZoneIdAsync(zoneId, ct);
 
-        public Task<bool> ExistsByCodeAsync(Guid zoneId, string normalizedCode, CancellationToken ct = default) =>
-            inner.ExistsByCodeAsync(zoneId, normalizedCode, ct);
-
         public Task<bool> HasAssociatedHistoryAsync(Guid plantingRowId, CancellationToken ct = default) =>
             inner.HasAssociatedHistoryAsync(plantingRowId, ct);
-
-        public Task AddAsync(PlantingRow plantingRow, CancellationToken ct = default) =>
-            inner.AddAsync(plantingRow, ct);
 
         public void Remove(PlantingRow plantingRow) =>
             inner.Remove(plantingRow);

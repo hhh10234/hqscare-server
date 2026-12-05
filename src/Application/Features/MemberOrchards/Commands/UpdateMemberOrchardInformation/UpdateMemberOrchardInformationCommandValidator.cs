@@ -33,6 +33,11 @@ internal sealed class UpdateMemberOrchardInformationCommandValidator : AbstractV
             .WithErrorCode(MemberOrchardValidationCodes.OrchardNameTooLong)
             .WithMessage($"Orchard name must not exceed {MemberOrchard.MaxOrchardNameLength} characters.");
 
+        RuleFor(x => x.OrchardName)
+            .Must(name => name is null || !name.Contains('￾'))
+            .WithErrorCode(MemberOrchardValidationCodes.OrchardNameInvalidUnicode)
+            .WithMessage("Orchard name must not contain U+FFFE.");
+
         RuleFor(x => x.Address)
             .NotEmpty()
             .WithErrorCode(MemberOrchardValidationCodes.AddressRequired)

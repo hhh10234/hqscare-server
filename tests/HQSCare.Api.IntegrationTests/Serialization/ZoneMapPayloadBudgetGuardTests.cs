@@ -264,7 +264,6 @@ public sealed class ZoneMapPayloadBudgetGuardTests
         return new ZoneDto(
             zoneId,
             orchardId,
-            code,
             zoneName,
             new GeoJsonPolygonDto("Polygon", coordinates),
             "AAAAAAAAB9E=");

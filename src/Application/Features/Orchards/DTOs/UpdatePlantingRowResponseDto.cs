@@ -7,7 +7,6 @@ public sealed record UpdatePlantingRowResponseDto
 
     public Guid Id { get; init; }
     public Guid ZoneId { get; init; }
-    public string RowCode { get; init; } = string.Empty;
     public string RowName { get; init; } = string.Empty;
     public GeoJsonLineStringDto RowLineGeometry { get; init; } = null!;
 
@@ -27,7 +26,6 @@ public sealed record UpdatePlantingRowResponseDto
     public UpdatePlantingRowResponseDto(
         Guid id,
         Guid zoneId,
-        string rowCode,
         string rowName,
         GeoJsonLineStringDto rowLineGeometry,
         string rowVersion,
@@ -36,7 +34,6 @@ public sealed record UpdatePlantingRowResponseDto
     {
         Id = id;
         ZoneId = zoneId;
-        RowCode = rowCode;
         RowName = rowName;
         RowLineGeometry = rowLineGeometry;
         _rowVersion = rowVersion;
@@ -47,7 +44,6 @@ public sealed record UpdatePlantingRowResponseDto
     public UpdatePlantingRowResponseDto(
         Guid id,
         Guid zoneId,
-        string rowCode,
         string rowName,
         GeoJsonLineStringDto rowLineGeometry,
         Func<string> rowVersionProvider,
@@ -56,7 +52,6 @@ public sealed record UpdatePlantingRowResponseDto
     {
         Id = id;
         ZoneId = zoneId;
-        RowCode = rowCode;
         RowName = rowName;
         RowLineGeometry = rowLineGeometry;
         _rowVersionProvider = rowVersionProvider;

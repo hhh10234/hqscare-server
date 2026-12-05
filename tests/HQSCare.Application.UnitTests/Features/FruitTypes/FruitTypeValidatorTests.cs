@@ -19,8 +19,7 @@ public class FruitTypeValidatorTests
     public void Create_WhenRequiredTextMissing_ReturnsFieldCodes(string? value)
     {
         var result = new CreateFruitTypeCommandValidator()
-            .TestValidate(new CreateFruitTypeCommand(value!, value!, null));
-        result.ShouldHaveValidationErrorFor(x => x.Code).WithErrorCode(FruitTypeValidationCodes.CodeRequired);
+            .TestValidate(new CreateFruitTypeCommand(value!, null));
         result.ShouldHaveValidationErrorFor(x => x.Name).WithErrorCode(FruitTypeValidationCodes.NameRequired);
     }
 
@@ -28,8 +27,7 @@ public class FruitTypeValidatorTests
     public void Create_WhenTextTooLong_ReturnsFieldCodes()
     {
         var result = new CreateFruitTypeCommandValidator().TestValidate(
-            new CreateFruitTypeCommand(new string('C', 51), new string('N', 151), new string('D', 501)));
-        result.ShouldHaveValidationErrorFor(x => x.Code).WithErrorCode(FruitTypeValidationCodes.CodeTooLong);
+            new CreateFruitTypeCommand(new string('N', 151), new string('D', 501)));
         result.ShouldHaveValidationErrorFor(x => x.Name).WithErrorCode(FruitTypeValidationCodes.NameTooLong);
         result.ShouldHaveValidationErrorFor(x => x.Description).WithErrorCode(FruitTypeValidationCodes.DescriptionTooLong);
     }
@@ -37,8 +35,7 @@ public class FruitTypeValidatorTests
     [Test]
     public void Create_WhenTrimmedTextAtStorageLimits_IsValid()
     {
-        new CreateFruitTypeCommandValidator().TestValidate(new CreateFruitTypeCommand(
-            $" {new string('C', 50)} ", $" {new string('N', 150)} ", $" {new string('D', 500)} "))
+        new CreateFruitTypeCommandValidator().TestValidate(new CreateFruitTypeCommand($" {new string('N', 150)} ", $" {new string('D', 500)} "))
             .ShouldNotHaveAnyValidationErrors();
     }
 

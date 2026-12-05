@@ -34,6 +34,15 @@ public static class MemberOrchardErrors
         Error.Conflict(CodeAlreadyExistsCode,
             $"Orchard code '{code}' is already used by orchard '{existingName}'. Please enter a different code.");
 
+    [ErrorMetadata(
+        Description = "The member orchard name already exists.",
+        Conditions = "A create or rename conflicts with the normalized name of another member orchard under the enforced name key.",
+        Distinctions = "Name uniqueness is cooperative-wide, regardless of owner or status, and is separate from legacy code uniqueness.",
+        DefaultHttpStatus = 409,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error NameAlreadyExists =
+        Error.Conflict("MemberOrchard.NameAlreadyExists", "A member orchard with this name already exists.");
+
     public const string NotFoundCode = "MemberOrchard.NotFound";
 
     [ErrorMetadata(NotFoundCode,

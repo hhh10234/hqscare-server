@@ -9,8 +9,6 @@ public sealed record ZoneDto
 
     public Guid OrchardId { get; init; }
 
-    public string ZoneCode { get; init; } = string.Empty;
-
     public string ZoneName { get; init; } = string.Empty;
 
     public GeoJsonPolygonDto ZonePolygon { get; init; } = null!;
@@ -28,14 +26,12 @@ public sealed record ZoneDto
     public ZoneDto(
         Guid id,
         Guid orchardId,
-        string zoneCode,
         string zoneName,
         GeoJsonPolygonDto zonePolygon,
         string rowVersion)
     {
         Id = id;
         OrchardId = orchardId;
-        ZoneCode = zoneCode;
         ZoneName = zoneName;
         ZonePolygon = zonePolygon;
         _rowVersion = rowVersion;
@@ -44,14 +40,12 @@ public sealed record ZoneDto
     public ZoneDto(
         Guid id,
         Guid orchardId,
-        string zoneCode,
         string zoneName,
         GeoJsonPolygonDto zonePolygon,
         Func<string> rowVersionProvider)
     {
         Id = id;
         OrchardId = orchardId;
-        ZoneCode = zoneCode;
         ZoneName = zoneName;
         ZonePolygon = zonePolygon;
         _rowVersionProvider = rowVersionProvider;

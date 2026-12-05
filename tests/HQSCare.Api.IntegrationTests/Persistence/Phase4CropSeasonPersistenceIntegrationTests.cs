@@ -1,11 +1,12 @@
 using HQSCare.Api.IntegrationTests.Common;
+#if !NAME_KEY_DROP
+using HQSCare.Application.Common.Models;
+#endif
 using HQSCare.Domain.Entities;
 using HQSCare.Domain.Enums;
 using HQSCare.Infrastructure.Persistence;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
@@ -37,34 +38,6 @@ public class Phase4CropSeasonPersistenceIntegrationTests
     public void SetUp()
     {
         _factory = new MigrationTestWebApplicationFactory();
-    }
-
-    private static async Task ResetAndMigrateToAsync(ApplicationDbContext db, string? targetMigration = null)
-    {
-        CustomWebApplicationFactory.AssertSafeIntegrationTestDatabase(db.Database.GetConnectionString()!);
-        await db.Database.ExecuteSqlRawAsync(@"
-            DECLARE @sql NVARCHAR(MAX) = N'';
-            SELECT @sql += N'ALTER TABLE ' + QUOTENAME(s.name) + N'.' + QUOTENAME(t.name) +
-                           N' DROP CONSTRAINT ' + QUOTENAME(fk.name) + N';' + CHAR(13)
-            FROM sys.foreign_keys fk
-            JOIN sys.tables t ON fk.parent_object_id = t.object_id
-            JOIN sys.schemas s ON t.schema_id = s.schema_id;
-
-            SELECT @sql += N'DROP TABLE ' + QUOTENAME(s.name) + N'.' + QUOTENAME(t.name) + N';' + CHAR(13)
-            FROM sys.tables t
-            JOIN sys.schemas s ON t.schema_id = s.schema_id;
-
-            EXEC sp_executesql @sql;");
-
-        var migrator = db.GetService<IMigrator>();
-        if (targetMigration != null)
-        {
-            await migrator.MigrateAsync(targetMigration);
-        }
-        else
-        {
-            await migrator.MigrateAsync();
-        }
     }
 
     [TearDown]
@@ -111,15 +84,20 @@ public class Phase4CropSeasonPersistenceIntegrationTests
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-            var orchard = MemberOrchard.Create($"VO-{Guid.NewGuid():N}"[..10], "Vườn Quy Trình Test", "Tiền Giang", 10000m);
+            var orchard = MemberOrchard.Create($"Lifecycle Orchard {Guid.NewGuid():N}", "Tiền Giang", 10000m);
             await db.MemberOrchards.AddAsync(orchard);
+#if !NAME_KEY_DROP
+            db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = $"VO-{Guid.NewGuid():N}"[..10].ToUpperInvariant();
+#endif
             orchardId = orchard.Id;
 
-            var fruitType = FruitType.Create($"FT-{Guid.NewGuid():N}"[..10], $"Fruit {Guid.NewGuid():N}");
-            await db.FruitTypes.AddAsync(fruitType);
-
-            var variety = Variety.Create(fruitType.Id, $"VR-{Guid.NewGuid():N}"[..10], "Ri6");
-            await db.Varieties.AddAsync(variety);
+            var fruitType = FruitType.Create($"Fruit {Guid.NewGuid():N}");
+            var variety = Variety.Create(fruitType.Id, "Ri6");
+            await db.AddRangeAsync(fruitType, variety);
+#if !NAME_KEY_DROP
+            db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT-{Guid.NewGuid():N}"[..10]);
+            db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR-{Guid.NewGuid():N}"[..10]);
+#endif
             varietyId = variety.Id;
 
             var unit = Unit.Create($"U-{Guid.NewGuid():N}"[..8], "Lít", "L");
@@ -199,17 +177,17 @@ public class Phase4CropSeasonPersistenceIntegrationTests
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-            var orchard = MemberOrchard.Create($"VO-{Guid.NewGuid():N}"[..10], "Vườn Mùa Vụ Test", "Bến Tre", 12000m);
-            await db.MemberOrchards.AddAsync(orchard);
-
-            var fruitType = FruitType.Create($"FT-{Guid.NewGuid():N}"[..10], $"Fruit {Guid.NewGuid():N}");
-            await db.FruitTypes.AddAsync(fruitType);
-
-            var variety = Variety.Create(fruitType.Id, $"VR-{Guid.NewGuid():N}"[..10], "Da Xanh");
-            await db.Varieties.AddAsync(variety);
-
-            var zone = Zone.Create(orchard.Id, "ZN-01", "Khu Bưởi 1", CreatePolygon(106.1, 10.1, 106.3, 10.3));
-            await db.Zones.AddAsync(zone);
+            var orchard = MemberOrchard.Create($"Care Plan Orchard {Guid.NewGuid():N}", "Bến Tre", 12000m);
+            var fruitType = FruitType.Create($"Fruit {Guid.NewGuid():N}");
+            var variety = Variety.Create(fruitType.Id, "Da Xanh");
+            var zone = Zone.Create(orchard.Id, "Khu Bưởi 1", CreatePolygon(106.1, 10.1, 106.3, 10.3));
+            await db.AddRangeAsync(orchard, fruitType, variety, zone);
+#if !NAME_KEY_DROP
+            db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = $"VO-{Guid.NewGuid():N}"[..10].ToUpperInvariant();
+            db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT-{Guid.NewGuid():N}"[..10]);
+            db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR-{Guid.NewGuid():N}"[..10]);
+            db.Entry(zone).Property<string>("ZoneCode").CurrentValue = "ZN-01";
+#endif
 
             var lifecycle = VarietyLifecycle.Create(orchard.Id, variety.Id, _today, version: 1).Value;
             var lStage = lifecycle.AddLifecycleStage(10, "Kinh doanh").Value;
@@ -285,17 +263,17 @@ public class Phase4CropSeasonPersistenceIntegrationTests
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-        var orchard = MemberOrchard.Create($"VO-{Guid.NewGuid():N}"[..10], "Vườn Unique Test", "Đồng Tháp", 5000m);
-        await db.MemberOrchards.AddAsync(orchard);
-
-        var fruitType = FruitType.Create($"FT-{Guid.NewGuid():N}"[..10], $"Fruit {Guid.NewGuid():N}");
-        await db.FruitTypes.AddAsync(fruitType);
-
-        var variety = Variety.Create(fruitType.Id, $"VR-{Guid.NewGuid():N}"[..10], "Cát Chu");
-        await db.Varieties.AddAsync(variety);
-
-        var zone = Zone.Create(orchard.Id, "ZN-U1", "Khu Xoài 1", CreatePolygon(106.1, 10.1, 106.3, 10.3));
-        await db.Zones.AddAsync(zone);
+        var orchard = MemberOrchard.Create($"Season Uniqueness Orchard {Guid.NewGuid():N}", "Đồng Tháp", 5000m);
+        var fruitType = FruitType.Create($"Fruit {Guid.NewGuid():N}");
+        var variety = Variety.Create(fruitType.Id, "Cát Chu");
+        var zone = Zone.Create(orchard.Id, "Khu Xoài 1", CreatePolygon(106.1, 10.1, 106.3, 10.3));
+        await db.AddRangeAsync(orchard, fruitType, variety, zone);
+#if !NAME_KEY_DROP
+        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = $"VO-{Guid.NewGuid():N}"[..10].ToUpperInvariant();
+        db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT-{Guid.NewGuid():N}"[..10]);
+        db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR-{Guid.NewGuid():N}"[..10]);
+        db.Entry(zone).Property<string>("ZoneCode").CurrentValue = "ZN-U1";
+#endif
 
         var lifecycle = VarietyLifecycle.Create(orchard.Id, variety.Id, _today, 1).Value;
         var lStage = lifecycle.AddLifecycleStage(10, "Kinh doanh").Value;
@@ -320,17 +298,17 @@ public class Phase4CropSeasonPersistenceIntegrationTests
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-        var orchard = MemberOrchard.Create($"VO-{Guid.NewGuid():N}"[..10], "Vườn Stage Test", "Vĩnh Long", 5000m);
-        await db.MemberOrchards.AddAsync(orchard);
-
-        var fruitType = FruitType.Create($"FT-{Guid.NewGuid():N}"[..10], $"Fruit {Guid.NewGuid():N}");
-        await db.FruitTypes.AddAsync(fruitType);
-
-        var variety = Variety.Create(fruitType.Id, $"VR-{Guid.NewGuid():N}"[..10], "Ruột Đỏ");
-        await db.Varieties.AddAsync(variety);
-
-        var zone = Zone.Create(orchard.Id, "ZN-S1", "Khu Mít 1", CreatePolygon(106.1, 10.1, 106.3, 10.3));
-        await db.Zones.AddAsync(zone);
+        var orchard = MemberOrchard.Create($"Stage Uniqueness Orchard {Guid.NewGuid():N}", "Vĩnh Long", 5000m);
+        var fruitType = FruitType.Create($"Fruit {Guid.NewGuid():N}");
+        var variety = Variety.Create(fruitType.Id, "Ruột Đỏ");
+        var zone = Zone.Create(orchard.Id, "Khu Mít 1", CreatePolygon(106.1, 10.1, 106.3, 10.3));
+        await db.AddRangeAsync(orchard, fruitType, variety, zone);
+#if !NAME_KEY_DROP
+        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = $"VO-{Guid.NewGuid():N}"[..10].ToUpperInvariant();
+        db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT-{Guid.NewGuid():N}"[..10]);
+        db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR-{Guid.NewGuid():N}"[..10]);
+        db.Entry(zone).Property<string>("ZoneCode").CurrentValue = "ZN-S1";
+#endif
 
         var lifecycle = VarietyLifecycle.Create(orchard.Id, variety.Id, _today, 1).Value;
         var lStage = lifecycle.AddLifecycleStage(10, "Kinh doanh").Value;
@@ -365,17 +343,17 @@ public class Phase4CropSeasonPersistenceIntegrationTests
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-        var orchard = MemberOrchard.Create($"VO-{Guid.NewGuid():N}"[..10], "Vườn CK Test", "Cần Thơ", 5000m);
-        await db.MemberOrchards.AddAsync(orchard);
-
-        var fruitType = FruitType.Create($"FT-{Guid.NewGuid():N}"[..10], $"Fruit {Guid.NewGuid():N}");
-        await db.FruitTypes.AddAsync(fruitType);
-
-        var variety = Variety.Create(fruitType.Id, $"VR-{Guid.NewGuid():N}"[..10], "Nhãn");
-        await db.Varieties.AddAsync(variety);
-
-        var zone = Zone.Create(orchard.Id, "ZN-CK1", "Khu CK 1", CreatePolygon(106.1, 10.1, 106.3, 10.3));
-        await db.Zones.AddAsync(zone);
+        var orchard = MemberOrchard.Create($"Review Constraints Orchard {Guid.NewGuid():N}", "Cần Thơ", 5000m);
+        var fruitType = FruitType.Create($"Fruit {Guid.NewGuid():N}");
+        var variety = Variety.Create(fruitType.Id, "Nhãn");
+        var zone = Zone.Create(orchard.Id, "Khu CK 1", CreatePolygon(106.1, 10.1, 106.3, 10.3));
+        await db.AddRangeAsync(orchard, fruitType, variety, zone);
+#if !NAME_KEY_DROP
+        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = $"VO-{Guid.NewGuid():N}"[..10].ToUpperInvariant();
+        db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT-{Guid.NewGuid():N}"[..10]);
+        db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR-{Guid.NewGuid():N}"[..10]);
+        db.Entry(zone).Property<string>("ZoneCode").CurrentValue = "ZN-CK1";
+#endif
 
         var lifecycle = VarietyLifecycle.Create(orchard.Id, variety.Id, _today, 1).Value;
         var lStage = lifecycle.AddLifecycleStage(10, "Kinh doanh").Value;
@@ -424,17 +402,17 @@ public class Phase4CropSeasonPersistenceIntegrationTests
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-            var orchard = MemberOrchard.Create($"VO-{Guid.NewGuid():N}"[..10], "Vườn Expense Test", "An Giang", 8000m);
-            await db.MemberOrchards.AddAsync(orchard);
-
-            var fruitType = FruitType.Create($"FT-{Guid.NewGuid():N}"[..10], $"Fruit {Guid.NewGuid():N}");
-            await db.FruitTypes.AddAsync(fruitType);
-
-            var variety = Variety.Create(fruitType.Id, $"VR-{Guid.NewGuid():N}"[..10], "Xuồng Cơm Vàng");
-            await db.Varieties.AddAsync(variety);
-
-            var zone = Zone.Create(orchard.Id, "ZN-E1", "Khu Nhãn 1", CreatePolygon(106.1, 10.1, 106.3, 10.3));
-            await db.Zones.AddAsync(zone);
+            var orchard = MemberOrchard.Create($"Expense Orchard {Guid.NewGuid():N}", "An Giang", 8000m);
+            var fruitType = FruitType.Create($"Fruit {Guid.NewGuid():N}");
+            var variety = Variety.Create(fruitType.Id, "Xuồng Cơm Vàng");
+            var zone = Zone.Create(orchard.Id, "Khu Nhãn 1", CreatePolygon(106.1, 10.1, 106.3, 10.3));
+            await db.AddRangeAsync(orchard, fruitType, variety, zone);
+#if !NAME_KEY_DROP
+            db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = $"VO-{Guid.NewGuid():N}"[..10].ToUpperInvariant();
+            db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT-{Guid.NewGuid():N}"[..10]);
+            db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR-{Guid.NewGuid():N}"[..10]);
+            db.Entry(zone).Property<string>("ZoneCode").CurrentValue = "ZN-E1";
+#endif
 
             var lifecycle = VarietyLifecycle.Create(orchard.Id, variety.Id, _today, 1).Value;
             var lStage = lifecycle.AddLifecycleStage(10, "Kinh doanh").Value;
@@ -480,17 +458,17 @@ public class Phase4CropSeasonPersistenceIntegrationTests
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-        var orchard = MemberOrchard.Create($"VO-{Guid.NewGuid():N}"[..10], "Vườn Restrict Test", "Hậu Giang", 6000m);
-        await db.MemberOrchards.AddAsync(orchard);
-
-        var fruitType = FruitType.Create($"FT-{Guid.NewGuid():N}"[..10], $"Fruit {Guid.NewGuid():N}");
-        await db.FruitTypes.AddAsync(fruitType);
-
-        var variety = Variety.Create(fruitType.Id, $"VR-{Guid.NewGuid():N}"[..10], "Không Hạt");
-        await db.Varieties.AddAsync(variety);
-
-        var zone = Zone.Create(orchard.Id, "ZN-R1", "Khu Chanh 1", CreatePolygon(106.1, 10.1, 106.3, 10.3));
-        await db.Zones.AddAsync(zone);
+        var orchard = MemberOrchard.Create($"Restrict Delete Orchard {Guid.NewGuid():N}", "Hậu Giang", 6000m);
+        var fruitType = FruitType.Create($"Fruit {Guid.NewGuid():N}");
+        var variety = Variety.Create(fruitType.Id, "Không Hạt");
+        var zone = Zone.Create(orchard.Id, "Khu Chanh 1", CreatePolygon(106.1, 10.1, 106.3, 10.3));
+        await db.AddRangeAsync(orchard, fruitType, variety, zone);
+#if !NAME_KEY_DROP
+        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = $"VO-{Guid.NewGuid():N}"[..10].ToUpperInvariant();
+        db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT-{Guid.NewGuid():N}"[..10]);
+        db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR-{Guid.NewGuid():N}"[..10]);
+        db.Entry(zone).Property<string>("ZoneCode").CurrentValue = "ZN-R1";
+#endif
 
         var lifecycle = VarietyLifecycle.Create(orchard.Id, variety.Id, _today, 1).Value;
         var lStage = lifecycle.AddLifecycleStage(10, "Kinh doanh").Value;
@@ -522,17 +500,17 @@ public class Phase4CropSeasonPersistenceIntegrationTests
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-        var orchard = MemberOrchard.Create($"VO-{Guid.NewGuid():N}"[..10], "Vườn CK Season Test", "Bến Tre", 5000m);
-        await db.MemberOrchards.AddAsync(orchard);
-
-        var fruitType = FruitType.Create($"FT-{Guid.NewGuid():N}"[..10], $"Fruit {Guid.NewGuid():N}");
-        await db.FruitTypes.AddAsync(fruitType);
-
-        var variety = Variety.Create(fruitType.Id, $"VR-{Guid.NewGuid():N}"[..10], "Da Xanh");
-        await db.Varieties.AddAsync(variety);
-
-        var zone = Zone.Create(orchard.Id, "ZN-CKS1", "Khu CK Season 1", CreatePolygon(106.1, 10.1, 106.3, 10.3));
-        await db.Zones.AddAsync(zone);
+        var orchard = MemberOrchard.Create($"Season Constraints Orchard {Guid.NewGuid():N}", "Bến Tre", 5000m);
+        var fruitType = FruitType.Create($"Fruit {Guid.NewGuid():N}");
+        var variety = Variety.Create(fruitType.Id, "Da Xanh");
+        var zone = Zone.Create(orchard.Id, "Khu CK Season 1", CreatePolygon(106.1, 10.1, 106.3, 10.3));
+        await db.AddRangeAsync(orchard, fruitType, variety, zone);
+#if !NAME_KEY_DROP
+        db.Entry(orchard).Property<string>("OrchardCode").CurrentValue = $"VO-{Guid.NewGuid():N}"[..10].ToUpperInvariant();
+        db.Entry(fruitType).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"FT-{Guid.NewGuid():N}"[..10]);
+        db.Entry(variety).Property<string>("Code").CurrentValue = LegacyCatalogCode.Normalize($"VR-{Guid.NewGuid():N}"[..10]);
+        db.Entry(zone).Property<string>("ZoneCode").CurrentValue = "ZN-CKS1";
+#endif
 
         var lifecycle = VarietyLifecycle.Create(orchard.Id, variety.Id, _today, 1).Value;
         var lStage = lifecycle.AddLifecycleStage(10, "Kinh doanh").Value;
@@ -584,28 +562,25 @@ public class Phase4CropSeasonPersistenceIntegrationTests
         Guid? inventoryItemId = null;
         Guid? expenseId = null;
 
-        using var scope = _factory.Services.CreateScope();
-        var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var connStr = context.Database.GetConnectionString()!;
-        CustomWebApplicationFactory.AssertSafeIntegrationTestDatabase(connStr);
+        var ct = TestContext.CurrentContext.CancellationToken;
+        await using var context = new ApplicationDbContext(HistoricalMigrationDatabase.CreateOptions());
+        await using var lease = await HistoricalMigrationDatabase.ResetAndMigrateAsync(context, "20261023052600_AddInventoryAndExpenses");
 
         try
         {
-            // 1. Establish clean baseline schema and migrate UP to Batch 3 (AddInventoryAndExpenses)
-            await ResetAndMigrateToAsync(context, "20261023052600_AddInventoryAndExpenses");
-            var migrator = context.GetInfrastructure().GetRequiredService<IMigrator>();
 
             // 2. Seed representative Batch 1 (MasterData), Batch 2 (Spatial) and Batch 3 (Financial) entities
-            var orchard = MemberOrchard.Create($"VO-{Guid.NewGuid():N}"[..10], "Vườn Bảo Toàn", "Bến Tre", 5000.0000m);
-            await context.MemberOrchards.AddAsync(orchard);
+            var orchardLegacyCode = $"VO-{Guid.NewGuid():N}"[..10].Trim().ToUpperInvariant();
+            var orchard = MemberOrchard.Create("Vườn Bảo Toàn", "Bến Tre", 5000.0000m);
+            await HistoricalMigrationDatabase.InsertOrchardAsync(context, orchard, orchardLegacyCode, ct);
             orchardId = orchard.Id;
 
-            var fruitType = FruitType.Create($"FT-{Guid.NewGuid():N}"[..10], $"Fruit {Guid.NewGuid():N}");
-            await context.FruitTypes.AddAsync(fruitType);
+            var fruitType = FruitType.Create($"Fruit {Guid.NewGuid():N}");
+            await HistoricalMigrationDatabase.InsertFruitAsync(context, fruitType, $"FT-{Guid.NewGuid():N}"[..10].ToUpperInvariant(), ct);
             fruitTypeId = fruitType.Id;
 
-            var variety = Variety.Create(fruitType.Id, $"VR-{Guid.NewGuid():N}"[..10], "Da Xanh");
-            await context.Varieties.AddAsync(variety);
+            var variety = Variety.Create(fruitType.Id, "Da Xanh");
+            await HistoricalMigrationDatabase.InsertVarietyAsync(context, variety, $"VR-{Guid.NewGuid():N}"[..10].ToUpperInvariant(), ct);
             varietyId = variety.Id;
 
             var unit = Unit.Create($"U-{Guid.NewGuid():N}"[..8], "Kilogram");
@@ -618,13 +593,15 @@ public class Phase4CropSeasonPersistenceIntegrationTests
 
             // Batch 2 Spatial: Zone (Polygon), PlantingRow (LineString), PlantPosition (Point), Plant
             var expectedZonePolygon = CreatePolygon(106.1, 10.1, 106.3, 10.3);
-            var zone = Zone.Create(orchard.Id, "ZN-PR1", "Khu Bảo Toàn 1", expectedZonePolygon);
-            await context.Zones.AddAsync(zone);
+            var zoneLegacyCode = "ZN-PR1";
+            var zone = Zone.Create(orchard.Id, "Khu Bảo Toàn 1", expectedZonePolygon);
+            await HistoricalMigrationDatabase.InsertZoneAsync(context, zone, zoneLegacyCode, ct);
             zoneId = zone.Id;
 
             var expectedRowLine = CreateLineString(106.12, 10.12, 106.28, 10.28);
-            var row = PlantingRow.Create(zone.Id, "ROW-PR1", "Hàng 1", expectedRowLine);
-            await context.PlantingRows.AddAsync(row);
+            var rowLegacyCode = "ROW-PR1";
+            var row = PlantingRow.Create(zone.Id, "Hàng 1", expectedRowLine);
+            await HistoricalMigrationDatabase.InsertRowAsync(context, row, rowLegacyCode, ct);
             rowId = row.Id;
 
             var expectedPoint = CreatePoint(106.15, 10.15);
@@ -670,7 +647,7 @@ public class Phase4CropSeasonPersistenceIntegrationTests
             inventoryItemId = itemId;
 
             // 3. Upgrade database schema to latest migration (Batch 4: 20261023155910_AddLifecycleAndCropSeasons)
-            await context.Database.MigrateAsync();
+            await lease.MigrateAsync(ct);
 
             // 4. Assert all pre-existing data and relationships are preserved intact
             context.ChangeTracker.Clear();
@@ -743,7 +720,7 @@ public class Phase4CropSeasonPersistenceIntegrationTests
         finally
         {
             // Restore to latest migration and clean up seeded IDs (no catch swallowing exceptions)
-            await ResetAndMigrateToAsync(context);
+            await lease.ResetAndMigrateAsync();
 
             context.ChangeTracker.Clear();
             if (expenseId.HasValue)

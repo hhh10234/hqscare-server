@@ -68,11 +68,11 @@ public sealed class InventoryPackageSizeIntegrationTests
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var suffix = Guid.NewGuid().ToString("N")[..8];
         var orchard = MemberOrchard.Create(
-            $"PKG_{suffix}",
             $"Package orchard {suffix}",
             "Test Address",
             ownerId: ownerId);
         db.MemberOrchards.Add(orchard);
+        db.Entry(orchard).SetLegacyCatalogCode("OrchardCode", $"PKG_{suffix}".ToUpperInvariant());
         await db.SaveChangesAsync();
 
         return (client, orchard.Id, ownerId, token);

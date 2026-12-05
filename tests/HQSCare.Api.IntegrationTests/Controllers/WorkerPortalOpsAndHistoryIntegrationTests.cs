@@ -137,6 +137,59 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
     }
 
     [Test]
+    public async Task GetWorkerTaskDetail_WhenTargetIsRow_ReturnsNestedNamesAndIdsWithoutLegacyCode()
+    {
+        var ct = TestContext.CurrentContext.CancellationToken;
+        const string legacyRowCode = "ROW-WORKER-DETAIL";
+        var (_, _, _, zoneId, taskId, _) = await SeedTaskAsync(
+            CareTaskExecutionMethod.Worker, targetRowLegacyCode: legacyRowCode);
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var expected = await db.PlantingRows.AsNoTracking()
+            .Where(row => row.ZoneId == zoneId)
+#if NAME_KEY_DROP
+            .Select(row => new { row.Id, row.RowName, row.Zone!.ZoneName })
+#else
+            .Select(row => new { row.Id, row.RowName, row.Zone!.ZoneName, Code = EF.Property<string>(row, "RowCode") })
+#endif
+            .SingleAsync(ct);
+#if !NAME_KEY_DROP
+        Assert.That(expected.Code, Is.EqualTo(legacyRowCode));
+#endif
+
+        var (workerToken, _, _) = await JoinNewWorkerViaPortalAsync(taskId, "Worker Row Detail", "0901001099");
+        var rowVersion = await GetLatestTaskRowVersionAsync(taskId);
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/worker-portal/tasks/{taskId}");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", workerToken);
+        using var response = await _client.SendAsync(request, ct);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        AssertSecurityHeaders(response);
+
+        var rawBody = await response.Content.ReadAsStringAsync(ct);
+        using var document = JsonDocument.Parse(rawBody);
+        var root = document.RootElement;
+        var target = root.GetProperty("target");
+        string[] targetAllowlist = ["scope", "targetZoneId", "zoneName", "targetRowId", "rowName", "targetPlantId", "plantCode"];
+        Assert.Multiple(() =>
+        {
+            Assert.That(root.GetProperty("id").GetGuid(), Is.EqualTo(taskId));
+            Assert.That(response.Headers.TryGetValues("X-Task-RowVersion", out var versions), Is.True);
+            Assert.That(versions?.Single(), Is.EqualTo(rowVersion));
+            Assert.That(root.GetProperty("rowVersion").GetString(), Is.EqualTo(rowVersion));
+            Assert.That(target.EnumerateObject().Select(property => property.Name), Is.EquivalentTo(targetAllowlist));
+            Assert.That(target.GetProperty("scope").GetString(), Is.EqualTo("Row"));
+            Assert.That(target.GetProperty("targetZoneId").GetGuid(), Is.EqualTo(zoneId));
+            Assert.That(target.GetProperty("zoneName").GetString(), Is.EqualTo(expected.ZoneName));
+            Assert.That(target.GetProperty("targetRowId").GetGuid(), Is.EqualTo(expected.Id));
+            Assert.That(target.GetProperty("rowName").GetString(), Is.EqualTo(expected.RowName));
+            Assert.That(target.GetProperty("targetPlantId").ValueKind, Is.EqualTo(JsonValueKind.Null));
+            Assert.That(target.GetProperty("plantCode").ValueKind, Is.EqualTo(JsonValueKind.Null));
+            Assert.That(rawBody, Does.Not.Contain(legacyRowCode).IgnoreCase);
+        });
+    }
+
+    [Test]
     public async Task IT_WPT_016_GetWorkerTaskDetail_RejectsRevokedSession401_ForeignTask404_AndWrongSchemeOrPurpose()
     {
         var (_, ownerAId, ownerAToken, _, taskAId, rvA) = await SeedTaskAsync(CareTaskExecutionMethod.Worker);
@@ -608,6 +661,8 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
         using var plantsResp = await _client.SendAsync(plantsReq);
         var plantsRaw = await plantsResp.Content.ReadAsStringAsync();
         var plantsPage = JsonSerializer.Deserialize<PaginatedList<WorkerTargetPlantItemDto>>(plantsRaw, TestJsonOptions.CaseInsensitive);
+        using var plantDocument = JsonDocument.Parse(plantsRaw);
+        var plantItems = plantDocument.RootElement.GetProperty("items").EnumerateArray().ToArray();
 
         using var foreignResReq = new HttpRequestMessage(HttpMethod.Get, $"/api/worker-portal/tasks/{taskBId}/resources");
         foreignResReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", workerToken);
@@ -620,6 +675,8 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
         AssertSecurityHeaders(resResp);
         AssertSecurityHeaders(plantsResp);
         string[] expectedResourceKeys = ["inventoryItemId", "name", "unit", "plannedQuantity"];
+        string[] expectedPlantKeys = ["plantId", "plantCode", "rowName", "zoneName"];
+        string[] expectedPositionNumbers = ["1", "2"];
         Assert.Multiple(() =>
         {
             Assert.That(resResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
@@ -631,6 +688,13 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
 
             Assert.That(plantsResp.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             Assert.That(plantsPage!.Items.Select(p => p.PlantId), Is.EqualTo(orderedPlantIds));
+            Assert.That(plantItems.Select(p => p.GetProperty("plantCode").GetString()), Is.EquivalentTo(expectedPositionNumbers));
+            foreach (var item in plantItems)
+            {
+                Assert.That(item.EnumerateObject().Select(p => p.Name), Is.EquivalentTo(expectedPlantKeys));
+                Assert.That(item.GetProperty("rowName").GetString(), Is.EqualTo("Row 1"));
+                Assert.That(item.GetProperty("zoneName").GetString(), Is.EqualTo("Zone 1"));
+            }
             Assert.That(plantsRaw, Does.Not.Contain("coordinates").IgnoreCase);
             Assert.That(plantsRaw, Does.Not.Contain("ownerId").IgnoreCase);
         });
@@ -1816,14 +1880,19 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
             CareTaskExecutionMethod executionMethod,
             string? workInstructions = "Standard routine instructions",
             string? notes = null,
-            bool seedLaborAndResourceValuation = false)
+            bool seedLaborAndResourceValuation = false,
+            string? targetRowLegacyCode = null)
     {
         var (ownerToken, _, _, _, ownerId) = await _client.CreateAndLoginUserAsync(_baseFactory, Roles.OrchardOwner);
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var seeded = await PlantSpatialSeeder.SeedPlantAsync(scope.ServiceProvider, ownerId);
-        var zone = await db.Set<Zone>().FirstAsync(z => z.MemberOrchardId == seeded.OrchardId);
+        var seeded = await PlantSpatialSeeder.SeedPlantAsync(scope.ServiceProvider, ownerId, rowLegacyCode: targetRowLegacyCode);
+        var zone = await db.Set<Zone>().SingleAsync(z => z.Id == seeded.ZoneId);
+        var targetRow = targetRowLegacyCode is null
+            ? null
+            : await db.PlantingRows.SingleAsync(row => row.Id == seeded.RowId);
+
         var today = _timeProvider.GetVietnamToday();
 
         var lifecycle = VarietyLifecycle.Create(seeded.OrchardId, seeded.VarietyId, today, 1).Value;
@@ -1839,13 +1908,16 @@ public sealed class WorkerPortalOpsAndHistoryIntegrationTests
             seeded.OrchardId,
             season.Id,
             stage.Id,
-            CareTaskTargetScope.Zone,
+            targetRow is null ? CareTaskTargetScope.Zone : CareTaskTargetScope.Row,
             today.AddDays(1),
             executionMethod,
             cropSeason: season,
             cropSeasonStage: stage,
-            targetZoneId: zone.Id,
-            targetZone: zone,
+            targetZoneId: targetRow is null ? zone.Id : null,
+            targetZone: targetRow is null ? zone : null,
+            targetRowId: targetRow?.Id,
+            targetRow: targetRow,
+            targetRowZone: targetRow is null ? null : zone,
             workInstructions: workInstructions,
             notes: notes).Value;
 

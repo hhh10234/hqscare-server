@@ -112,6 +112,10 @@ internal static class OpenApiContractValidator
             ["get /api/input-campaigns/{campaignId}/items"] = new("get", "/api/input-campaigns/{campaignId}/items", false, 200, true),
             ["get /api/input-campaigns/{campaignId}/my-demands"] = new("get", "/api/input-campaigns/{campaignId}/my-demands", false, 200, true),
             ["get /api/input-campaigns/{campaignId}/demands"] = new("get", "/api/input-campaigns/{campaignId}/demands", false, 200, true),
+            ["get /api/input-campaigns/{campaignId}/demand-summary/export"] = new("get", "/api/input-campaigns/{campaignId}/demand-summary/export", false, 200, true, AllowedSuccessMediaTypes: ["text/csv"]),
+            ["post /api/input-documents/{targetType}/{targetId}"] = new("post", "/api/input-documents/{targetType}/{targetId}", true, 201, true),
+            ["get /api/input-documents/{targetType}/{targetId}"] = new("get", "/api/input-documents/{targetType}/{targetId}", false, 200, true),
+            ["get /api/input-documents/{targetType}/{targetId}/{id}"] = new("get", "/api/input-documents/{targetType}/{targetId}/{id}", false, 200, true, AllowedSuccessMediaTypes: ["application/pdf", "image/png", "image/jpeg"]),
             ["get /api/input-campaigns/{campaignId}/demand-summary"] = new("get", "/api/input-campaigns/{campaignId}/demand-summary", false, 200, true),
             ["get /api/input-campaigns/{campaignId}/allocations"] = new("get", "/api/input-campaigns/{campaignId}/allocations", false, 200, true),
             ["get /api/input-campaigns/{campaignId}/supplier-deliveries"] = new("get", "/api/input-campaigns/{campaignId}/supplier-deliveries", false, 200, true),
@@ -264,6 +268,15 @@ internal static class OpenApiContractValidator
             ["post /api/orchards/{orchardId}/findings/{findingId}/corrective-tasks"] = new("post", "/api/orchards/{orchardId}/findings/{findingId}/corrective-tasks", true, 201, true),
             ["post /api/orchards/{orchardId}/findings/{findingId}/photos"] = new("post", "/api/orchards/{orchardId}/findings/{findingId}/photos", true, 201, true, AllowedSuccessStatusCodes: [200, 201], RequestBodyMediaType: "multipart/form-data"),
             ["get /api/orchards/{orchardId}/findings/{findingId}/photos/{photoId}"] = new("get", "/api/orchards/{orchardId}/findings/{findingId}/photos/{photoId}", false, 200, true, AllowedSuccessMediaTypes: ["image/jpeg", "image/png", "image/webp"]),
+            ["post /api/fruit-types/by-name"] = new("post", "/api/fruit-types/by-name", true, 201, true),
+            ["get /api/fruit-types/name-options"] = new("get", "/api/fruit-types/name-options", false, 200, true),
+            ["get /api/orchards/{orchardId}/zones/name-options"] = new("get", "/api/orchards/{orchardId}/zones/name-options", false, 200, true),
+            ["post /api/orchards/{orchardId}/zones/{zoneId}/rows/by-name"] = new("post", "/api/orchards/{orchardId}/zones/{zoneId}/rows/by-name", true, 201, true),
+            ["get /api/orchards/{orchardId}/zones/{zoneId}/rows/name-options"] = new("get", "/api/orchards/{orchardId}/zones/{zoneId}/rows/name-options", false, 200, true),
+            ["post /api/units/by-name"] = new("post", "/api/units/by-name", true, 201, true),
+            ["get /api/units/name-options"] = new("get", "/api/units/name-options", false, 200, true),
+            ["post /api/varieties/by-name"] = new("post", "/api/varieties/by-name", true, 201, true),
+            ["get /api/varieties/name-options"] = new("get", "/api/varieties/name-options", false, 200, true),
         };
 
     // --- Detector v1 Implementation ---

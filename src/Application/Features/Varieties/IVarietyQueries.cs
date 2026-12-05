@@ -10,4 +10,8 @@ public interface IVarietyQueries
     Task<PaginatedList<VarietyDto>> GetPagedListAsync(
         int pageNumber, int pageSize, string? searchTerm, MasterDataStatus? status, Guid? fruitTypeId,
         CancellationToken ct = default);
+
+    Task<PaginatedList<VarietyNameOptionDto>> GetNameOptionsAsync(
+        int pageNumber, int pageSize, string? searchTerm, MasterDataStatus? status, Guid? fruitTypeId,
+        CancellationToken ct);
 }

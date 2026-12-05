@@ -72,7 +72,7 @@ public sealed class WorkerBootstrapJoinRecoveryTests
         _coordinator = new FakeWorkerPortalCoordinator();
         _currentUser = new FakeWorkerCurrentUser(ActorContext.Anonymous);
 
-        var zone = Zone.Create(_orchardId, "Z01", "Zone 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
+        var zone = Zone.Create(_orchardId, "Zone 1", CreatePolygon(106.0, 10.0, 106.1, 10.1));
         var varietyId = Guid.NewGuid();
         var lifecycle = VarietyLifecycle.Create(_orchardId, varietyId, _today, 1).Value;
         var lStage = lifecycle.AddLifecycleStage(10, "Productive").Value;

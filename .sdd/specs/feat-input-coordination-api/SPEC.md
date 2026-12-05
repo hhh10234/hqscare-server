@@ -58,6 +58,7 @@ Tên operationId là mục tiêu contract. Sau khi duyệt, mọi thay đổi ph
 - GET SHALL không mutate dữ liệu. Dashboard hiện hữu không thay thế các routes này và không bị đổi shape trong feature này.
 - Mọi list SHALL có pageNumber mặc định 1, pageSize mặc định 20, miền 1–100; không clamp input sai. Format items + metadata theo Constitution.
 - InputProducts filter searchTerm/status/category; searchTerm tối đa 100, category tối đa 50. Sort ProductName ASC, Id ASC. Field tìm kiếm cụ thể được chốt cùng oracle query trước code.
+- My-demands/demands/allocations và handovers dùng ID vườn để chọn/lọc và tên để hiển thị; không công khai mã vườn.
 - Campaigns filter searchTerm/status/mode, sort CreatedAt DESC, Id DESC. Owner không thấy Draft; detail Draft cho owner trả 404.
 - Demands/allocations filter campaignItemId/targetOrchardId; owner không thể mở rộng scope bằng filter. Sort Id ASC. Items và summary sort Id ASC. Handover/delivery sort CreatedAt DESC, Id DESC; lines sort Id ASC.
 - Handover list filter campaignId/targetOrchardId/status. Supplier list nằm dưới campaign, filter ngày chưa đưa vào baseline.
@@ -131,11 +132,11 @@ Tên operationId là mục tiêu contract. Sau khi duyệt, mọi thay đổi ph
 - InputProductDto: id, productName, category, purchasePackage, brand?, manufacturer?, activeIngredient?, status. Không bịa Code/UnitId/ConversionFactor chưa có trên entity.
 - Campaign summary/detail: id, campaignName, mode, storedStatus, effectiveStatus (nếu duyệt §9), registrationDeadline, supplierArrangement, deliveryWindowNote?, notes?, version, serverBusinessDate; detail không trả thông tin vườn khác.
 - CampaignItemDto: id, inputProductId/name, unitId/code/name, estimatedUnitPrice, offeredQuantity?, purchasedQuantity?, unitPrice?, supplierReference?, expectedDeliveryDate?. Giá trị null phân biệt chưa chốt với số 0 đã chốt.
-- InputDemandDto: id, campaignItemId, targetOrchardId/code/name, requestedQuantity, allocatedQuantity?, registrationDate, version; biểu diễn withdrawal chờ §9.
+- InputDemandDto: id, campaignItemId, targetOrchardId, orchardName, requestedQuantity, allocatedQuantity?, registrationDate, version; biểu diễn withdrawal chờ §9.
 - CampaignItemBalanceDto: item/product/unit, requestedTotal, allocatedTotal, purchasedQuantity?, supplierReceivedTotal, handedOverTotal, confirmedReceivedTotal, unallocatedQuantity?, remainingSupplierStock. Tổng thực nhận và tổng bàn giao là hai đại lượng độc lập.
 - Đề xuất remainingSupplierStock = supplierReceivedTotal - tổng HandoverQuantity mọi phiếu pending/confirmed; remainingAllocation = allocatedQuantity - tổng HandoverQuantity cho vườn/item. Thực nhận thiếu/0 không tự trả lại allocation hoặc HTX stock. Luồng xử lý thiếu cần người dùng xác nhận giới hạn tại §9.
 - Delivery DTO: id, campaignId, reference/date/note, lineCount. Line DTO có id, campaignItemId, receivedQuantity, note và thông tin product/unit để hiển thị.
-- Handover DTO: id, campaignId, targetOrchardId/code/name, handoverCode/date/notes, status, confirmedBy?, confirmedAt?, version, lineCount. Line DTO có item/product/unit, handoverQuantity, receivedQuantity?, discrepancyReason?, mappedInventoryItemId? và snapshot quy đổi sau confirm.
+- Handover DTO: id, campaignId, targetOrchardId, orchardName, handoverCode/date/notes, status, confirmedBy?, confirmedAt?, version, lineCount. Line DTO có item/product/unit, handoverQuantity, receivedQuantity?, discrepancyReason?, mappedInventoryItemId? và snapshot quy đổi sau confirm.
 - InventoryItemDto hiện có chưa trả InputProductId/WeightedAverageCost; baseline FE kiểm số tồn bằng API hiện có. Nếu cần giá vốn/link trong UI hoặc filter mapping, phải duyệt mở rộng contract riêng và ghi breaking/addition rõ, không giả định field đã tồn tại.
 - Money decimal(18,2), quantity/factor/WAC decimal(18,4) theo ADR-019. Validator kiểm overflow và meaningful precision, không round input âm thầm; JSON number strict. Ngày DateOnly dạng YYYY-MM-DD, thời điểm UTC ISO 8601; business date VN từ TimeProvider.
 - Enum public đề xuất giữ biểu diễn string theo convention OpenAPI hiện tại; schema chốt bằng generated contract, không bắt FE hard-code số enum.
@@ -225,6 +226,7 @@ Text limits bám config hiện tại: campaignName 200; supplierArrangement 250;
 - [ ] AC12: confirm lặp/đồng thời không ghi kho hai lần; lỗi trước commit sau persistence write rollback phiếu/movements/stock/audit; không dùng lỗi sau commit làm chứng minh rollback.
 - [ ] AC13: list hơn 20 dòng và nhiều trang duyệt đủ không trùng/bỏ sót; filters không mở rộng quyền; totals không chỉ cộng trang; owner không nhìn demand vườn khác.
 - [ ] AC14: mọi operation/schema/errors/status/Location theo contract matrix; FE generate client từ OpenAPI, không viết type tay; 401/403/404/409/validation UI có kịch bản.
+- [ ] B6 (AC13/14): kiểm JSON list/detail và schema lồng; giữ phân trang, `version`, `unitCode` và `handoverCode`, không trả `orchardCode`.
 - [ ] AC15: build 0 warnings, NUnit + ArchitectureTests + SQL integrations pass; coverage business mới >=80%; evidence runner/excerpts/finalCheck đúng policy; không claim deployment/CI/FE E2E khi chưa chạy.
 
 ## 8. Ngoài phạm vi

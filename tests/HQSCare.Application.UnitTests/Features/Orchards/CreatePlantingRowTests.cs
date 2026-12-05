@@ -30,7 +30,6 @@ public class CreatePlantingRowTests
         var command = new CreatePlantingRowCommand(
             Guid.NewGuid(),
             Guid.NewGuid(),
-            "ROW-01",
             "Hàng 1",
             CreateValidLineStringDto());
 
@@ -46,7 +45,6 @@ public class CreatePlantingRowTests
         var command = new CreatePlantingRowCommand(
             Guid.Empty,
             Guid.NewGuid(),
-            "ROW-01",
             "Hàng 1",
             CreateValidLineStringDto());
 
@@ -63,7 +61,6 @@ public class CreatePlantingRowTests
         var command = new CreatePlantingRowCommand(
             Guid.NewGuid(),
             Guid.Empty,
-            "ROW-01",
             "Hàng 1",
             CreateValidLineStringDto());
 
@@ -76,50 +73,12 @@ public class CreatePlantingRowTests
     [TestCase(null)]
     [TestCase("")]
     [TestCase("   ")]
-    public void Validator_WhenRowCodeEmpty_ShouldFailWithRowCodeRequired(string? code)
-    {
-        var validator = new CreatePlantingRowCommandValidator();
-        var command = new CreatePlantingRowCommand(
-            Guid.NewGuid(),
-            Guid.NewGuid(),
-            code!,
-            "Hàng 1",
-            CreateValidLineStringDto());
-
-        var result = validator.TestValidate(command);
-
-        result.ShouldHaveValidationErrorFor(x => x.RowCode)
-            .WithErrorCode(PlantingRowValidationCodes.RowCodeRequired);
-    }
-
-    [Test]
-    public void Validator_WhenRowCodeTooLong_ShouldFailWithRowCodeTooLong()
-    {
-        var validator = new CreatePlantingRowCommandValidator();
-        var longCode = new string('A', 51);
-        var command = new CreatePlantingRowCommand(
-            Guid.NewGuid(),
-            Guid.NewGuid(),
-            longCode,
-            "Hàng 1",
-            CreateValidLineStringDto());
-
-        var result = validator.TestValidate(command);
-
-        result.ShouldHaveValidationErrorFor(x => x.RowCode)
-            .WithErrorCode(PlantingRowValidationCodes.RowCodeTooLong);
-    }
-
-    [TestCase(null)]
-    [TestCase("")]
-    [TestCase("   ")]
     public void Validator_WhenRowNameEmpty_ShouldFailWithRowNameRequired(string? name)
     {
         var validator = new CreatePlantingRowCommandValidator();
         var command = new CreatePlantingRowCommand(
             Guid.NewGuid(),
             Guid.NewGuid(),
-            "ROW-01",
             name!,
             CreateValidLineStringDto());
 
@@ -137,7 +96,6 @@ public class CreatePlantingRowTests
         var command = new CreatePlantingRowCommand(
             Guid.NewGuid(),
             Guid.NewGuid(),
-            "ROW-01",
             longName,
             CreateValidLineStringDto());
 
@@ -154,7 +112,6 @@ public class CreatePlantingRowTests
         var command = new CreatePlantingRowCommand(
             Guid.NewGuid(),
             Guid.NewGuid(),
-            "ROW-01",
             "Hàng 1",
             null!);
 
@@ -172,7 +129,6 @@ public class CreatePlantingRowTests
         var command = new CreatePlantingRowCommand(
             Guid.NewGuid(),
             Guid.NewGuid(),
-            "ROW-01",
             "Hàng 1",
             invalidGeometry);
 
@@ -192,7 +148,7 @@ public class CreatePlantingRowTests
         var currentUser = new FakeCurrentUser(Guid.NewGuid());
         var handler = new CreatePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, historyRepo, currentUser, TimeProvider.System);
 
-        var command = new CreatePlantingRowCommand(Guid.NewGuid(), Guid.NewGuid(), "ROW-01", "Hàng 1", CreateValidLineStringDto());
+        var command = new CreatePlantingRowCommand(Guid.NewGuid(), Guid.NewGuid(), "Hàng 1", CreateValidLineStringDto());
         var result = await handler.Handle(command, CancellationToken.None);
 
         Assert.Multiple(() =>
@@ -206,7 +162,7 @@ public class CreatePlantingRowTests
     public async Task Handler_WhenZoneNotFound_ShouldReturnNotFound()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
         var orchardRepo = new FakeMemberOrchardRepository();
@@ -218,7 +174,7 @@ public class CreatePlantingRowTests
         var currentUser = new FakeCurrentUser(ownerId);
         var handler = new CreatePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, historyRepo, currentUser, TimeProvider.System);
 
-        var command = new CreatePlantingRowCommand(orchard.Id, Guid.NewGuid(), "ROW-01", "Hàng 1", CreateValidLineStringDto());
+        var command = new CreatePlantingRowCommand(orchard.Id, Guid.NewGuid(), "Hàng 1", CreateValidLineStringDto());
         var result = await handler.Handle(command, CancellationToken.None);
 
         Assert.Multiple(() =>
@@ -233,7 +189,7 @@ public class CreatePlantingRowTests
     {
         var actualOwnerId = Guid.NewGuid();
         var callerUserId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(actualOwnerId);
 
         var orchardRepo = new FakeMemberOrchardRepository();
@@ -245,7 +201,7 @@ public class CreatePlantingRowTests
         var currentUser = new FakeCurrentUser(callerUserId);
         var handler = new CreatePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, historyRepo, currentUser, TimeProvider.System);
 
-        var command = new CreatePlantingRowCommand(orchard.Id, Guid.NewGuid(), "ROW-01", "Hàng 1", CreateValidLineStringDto());
+        var command = new CreatePlantingRowCommand(orchard.Id, Guid.NewGuid(), "Hàng 1", CreateValidLineStringDto());
         var result = await handler.Handle(command, CancellationToken.None);
 
         Assert.Multiple(() =>
@@ -261,10 +217,10 @@ public class CreatePlantingRowTests
     public async Task Handler_WhenZoneExistsInDifferentOrchard_ShouldReturnNotFound()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
-        var otherOrchard = MemberOrchard.Create("VO-02", "Vườn 2", "Tiền Giang");
+        var otherOrchard = MemberOrchard.Create("Vườn 2", "Tiền Giang");
         otherOrchard.AssignOwner(ownerId);
 
         var zoneCoords = new[]
@@ -276,21 +232,21 @@ public class CreatePlantingRowTests
             new Coordinate(105.70, 10.00)
         };
         var zonePolygon = GeometryFactory.CreatePolygon(zoneCoords);
-        var zoneInOtherOrchard = Zone.Create(otherOrchard.Id, "ZN-01", "Khu A", zonePolygon);
+        var zoneInOtherOrchard = Zone.Create(otherOrchard.Id, "Khu A", zonePolygon);
 
         var orchardRepo = new FakeMemberOrchardRepository();
         orchardRepo.Orchards.Add(orchard);
         orchardRepo.Orchards.Add(otherOrchard);
 
         var zoneRepo = new FakeZoneRepository();
-        zoneRepo.Zones.Add(zoneInOtherOrchard);
+        zoneRepo.Seed(zoneInOtherOrchard, "ZN-01");
 
         var rowRepo = new FakePlantingRowRepository();
         var historyRepo = new FakeChangeHistoryRepository();
         var currentUser = new FakeCurrentUser(ownerId);
         var handler = new CreatePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, historyRepo, currentUser, TimeProvider.System);
 
-        var command = new CreatePlantingRowCommand(orchard.Id, zoneInOtherOrchard.Id, "ROW-01", "Hàng 1", CreateValidLineStringDto());
+        var command = new CreatePlantingRowCommand(orchard.Id, zoneInOtherOrchard.Id, "Hàng 1", CreateValidLineStringDto());
         var result = await handler.Handle(command, CancellationToken.None);
 
         Assert.Multiple(() =>
@@ -303,56 +259,10 @@ public class CreatePlantingRowTests
     }
 
     [Test]
-    public async Task Handler_WhenRowCodeAlreadyExists_ShouldReturnConflict()
-    {
-        var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
-        orchard.AssignOwner(ownerId);
-
-        var zoneCoords = new[]
-        {
-            new Coordinate(105.70, 10.00),
-            new Coordinate(105.80, 10.00),
-            new Coordinate(105.80, 10.10),
-            new Coordinate(105.70, 10.10),
-            new Coordinate(105.70, 10.00)
-        };
-        var zonePolygon = GeometryFactory.CreatePolygon(zoneCoords);
-        var zone = Zone.Create(orchard.Id, "ZN-01", "Khu A", zonePolygon);
-
-        var orchardRepo = new FakeMemberOrchardRepository();
-        orchardRepo.Orchards.Add(orchard);
-
-        var zoneRepo = new FakeZoneRepository();
-        zoneRepo.Zones.Add(zone);
-
-        var rowRepo = new FakePlantingRowRepository();
-        var existingLine = GeometryFactory.CreateLineString([
-            new Coordinate(105.72, 10.02),
-            new Coordinate(105.74, 10.04)
-        ]);
-        var existingRow = PlantingRow.Create(zone.Id, "ROW-01", "Hàng cũ", existingLine);
-        rowRepo.PlantingRows.Add(existingRow);
-
-        var historyRepo = new FakeChangeHistoryRepository();
-        var currentUser = new FakeCurrentUser(ownerId);
-        var handler = new CreatePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, historyRepo, currentUser, TimeProvider.System);
-
-        var command = new CreatePlantingRowCommand(orchard.Id, zone.Id, "ROW-01", "Hàng mới", CreateValidLineStringDto());
-        var result = await handler.Handle(command, CancellationToken.None);
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(result.IsFailure, Is.True);
-            Assert.That(result.Error, Is.EqualTo(PlantingRowErrors.RowCodeAlreadyExists));
-        });
-    }
-
-    [Test]
     public async Task Handler_WhenRowLineOutsideZonePolygon_ShouldReturnNotWithinZonePolygon()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
         var zoneCoords = new[]
@@ -364,13 +274,13 @@ public class CreatePlantingRowTests
             new Coordinate(105.70, 10.00)
         };
         var zonePolygon = GeometryFactory.CreatePolygon(zoneCoords);
-        var zone = Zone.Create(orchard.Id, "ZN-01", "Khu A", zonePolygon);
+        var zone = Zone.Create(orchard.Id, "Khu A", zonePolygon);
 
         var orchardRepo = new FakeMemberOrchardRepository();
         orchardRepo.Orchards.Add(orchard);
 
         var zoneRepo = new FakeZoneRepository();
-        zoneRepo.Zones.Add(zone);
+        zoneRepo.Seed(zone, "ZN-01");
 
         var rowRepo = new FakePlantingRowRepository();
         var historyRepo = new FakeChangeHistoryRepository();
@@ -385,7 +295,7 @@ public class CreatePlantingRowTests
                 [105.80, 10.10]
             ]);
 
-        var command = new CreatePlantingRowCommand(orchard.Id, zone.Id, "ROW-01", "Hàng 1", outsideLineDto);
+        var command = new CreatePlantingRowCommand(orchard.Id, zone.Id, "Hàng 1", outsideLineDto);
         var result = await handler.Handle(command, CancellationToken.None);
 
         Assert.Multiple(() =>
@@ -399,7 +309,7 @@ public class CreatePlantingRowTests
     public async Task Handler_WhenValid_ShouldCreateRowAndReturnDto()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
         var zoneCoords = new[]
@@ -411,26 +321,31 @@ public class CreatePlantingRowTests
             new Coordinate(105.70, 10.00)
         };
         var zonePolygon = GeometryFactory.CreatePolygon(zoneCoords);
-        var zone = Zone.Create(orchard.Id, "ZN-01", "Khu A", zonePolygon);
+        var zone = Zone.Create(orchard.Id, "Khu A", zonePolygon);
 
         var orchardRepo = new FakeMemberOrchardRepository();
         orchardRepo.Orchards.Add(orchard);
 
         var zoneRepo = new FakeZoneRepository();
-        zoneRepo.Zones.Add(zone);
+        zoneRepo.Seed(zone, "ZN-01");
 
         var rowRepo = new FakePlantingRowRepository();
         var historyRepo = new FakeChangeHistoryRepository();
         var currentUser = new FakeCurrentUser(ownerId);
         var handler = new CreatePlantingRowCommandHandler(orchardRepo, zoneRepo, rowRepo, historyRepo, currentUser, TimeProvider.System);
 
-        var command = new CreatePlantingRowCommand(orchard.Id, zone.Id, "row-01", "Hàng 1", CreateValidLineStringDto());
+        var command = new CreatePlantingRowCommand(orchard.Id, zone.Id, "Hàng 1", CreateValidLineStringDto());
         var result = await handler.Handle(command, CancellationToken.None);
 
         Assert.Multiple(() =>
         {
             Assert.That(result.IsSuccess, Is.True);
-            Assert.That(result.Value.RowCode, Is.EqualTo("ROW-01"));
+#if NAME_KEY_DROP
+            Assert.That(rowRepo.LegacyCodes, Is.Empty);
+#else
+            Assert.That(rowRepo.LegacyCodes[result.Value.Id], Does.Match("^ROW_[0-9A-F]{32}$"));
+#endif
+            Assert.That(result.Value.ZoneId, Is.EqualTo(zone.Id));
             Assert.That(result.Value.RowName, Is.EqualTo("Hàng 1"));
             Assert.That(rowRepo.PlantingRows, Has.Count.EqualTo(1));
             Assert.That(historyRepo.Histories, Has.Count.EqualTo(1));
@@ -443,7 +358,7 @@ public class CreatePlantingRowTests
     public async Task Handler_WhenInvalidGeometry_ShouldReturnInvalidGeometry()
     {
         var ownerId = Guid.NewGuid();
-        var orchard = MemberOrchard.Create("VO-01", "Vườn 1", "Bến Tre");
+        var orchard = MemberOrchard.Create("Vườn 1", "Bến Tre");
         orchard.AssignOwner(ownerId);
 
         var zoneCoords = new[]
@@ -455,13 +370,13 @@ public class CreatePlantingRowTests
             new Coordinate(105.70, 10.00)
         };
         var zonePolygon = GeometryFactory.CreatePolygon(zoneCoords);
-        var zone = Zone.Create(orchard.Id, "ZN-01", "Khu A", zonePolygon);
+        var zone = Zone.Create(orchard.Id, "Khu A", zonePolygon);
 
         var orchardRepo = new FakeMemberOrchardRepository();
         orchardRepo.Orchards.Add(orchard);
 
         var zoneRepo = new FakeZoneRepository();
-        zoneRepo.Zones.Add(zone);
+        zoneRepo.Seed(zone, "ZN-01");
 
         var rowRepo = new FakePlantingRowRepository();
         var historyRepo = new FakeChangeHistoryRepository();
@@ -475,7 +390,7 @@ public class CreatePlantingRowTests
                 [105.72, 10.02]
             ]);
 
-        var command = new CreatePlantingRowCommand(orchard.Id, zone.Id, "ROW-01", "Hàng 1", invalidLineDto);
+        var command = new CreatePlantingRowCommand(orchard.Id, zone.Id, "Hàng 1", invalidLineDto);
         var result = await handler.Handle(command, CancellationToken.None);
 
         Assert.Multiple(() =>

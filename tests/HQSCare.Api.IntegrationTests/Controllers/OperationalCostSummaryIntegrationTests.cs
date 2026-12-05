@@ -1,6 +1,9 @@
 using System.Globalization;
+using System.Net;
+using System.Text.Json;
 using HQSCare.Api.IntegrationTests.Common;
 using HQSCare.Application.Features.OperationalCostSummaries;
+using HQSCare.Application.Features.OperationalCostSummaries.DTOs;
 using HQSCare.Domain.Constants;
 using HQSCare.Domain.Enums;
 using NUnit.Framework;
@@ -158,14 +161,19 @@ public class OperationalCostSummaryIntegrationTests
             OperationalCostSummaryTestData.Day, seasonId, stageId, laborCost: 4000m);
 
         var query = OperationalCostSummaryTestData.PeriodQuery("Zone");
-        var summary = await OperationalCostSummaryTestData.GetSummaryAsync(client, o.OrchardId, query);
+        using var response = await client.GetAsync(OperationalCostSummaryTestData.SummaryUrl(o.OrchardId, query));
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var wireRows = json.RootElement.GetProperty("rows").GetProperty("items");
+        Assert.That(wireRows.GetArrayLength(), Is.EqualTo(1));
+        var summary = json.RootElement.Deserialize<OperationalCostSummaryDto>(OperationalCostSummaryTestData.JsonOptions)!;
 
         Assert.Multiple(() =>
         {
             Assert.That(summary.Rows.Items, Has.Count.EqualTo(1));
             var row = summary.Rows.Items[0];
             Assert.That(row.ZoneId, Is.EqualTo(o.ZoneId));
-            Assert.That(row.ZoneCode, Is.EqualTo("ZN-01"));
+            Assert.That(wireRows[0].TryGetProperty("zoneCode", out _), Is.False);
             Assert.That(row.ZoneName, Is.EqualTo(o.ZoneName));
             Assert.That(row.LaborCost, Is.EqualTo(10000m));
             Assert.That(row.TaskCount, Is.EqualTo(4));

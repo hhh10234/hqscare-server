@@ -15,38 +15,35 @@ public static class OrchardSpatialSummaryCalculator
     private static readonly PlantLifecycleStatus[] _removedLifecycleStatuses = [PlantLifecycleStatus.Removed];
     private static readonly PlantLifecycleStatus[] _endedLifecycleStatuses = [PlantLifecycleStatus.Ended];
 
-    public static string? NormalizeFruitType(string? fruitType) =>
-        string.IsNullOrWhiteSpace(fruitType) ? null : fruitType.Trim().ToUpperInvariant();
-
     public static decimal CalculatePercentage(int numerator, int denominator) =>
         denominator <= 0 ? 0m : Math.Round((decimal)numerator * 100m / denominator, 2, MidpointRounding.ToEven);
 
     public static SpatialLocateCriteriaDto BuildZoneLocateCriteria(Guid zoneId) =>
-        new(zoneId, null, null, null, null, [], _zoneObjectTypes);
+        new(zoneId, null, null, null, [], _zoneObjectTypes);
 
     public static SpatialLocateCriteriaDto BuildRowLocateCriteria(Guid zoneId, Guid rowId) =>
-        new(zoneId, rowId, null, null, null, [], _rowObjectTypes);
+        new(zoneId, rowId, null, null, [], _rowObjectTypes);
 
     public static SpatialLocateCriteriaDto BuildEmptyPositionsLocateCriteria(Guid? filterZoneId) =>
-        new(filterZoneId, null, null, null, true, [], _positionObjectTypes);
+        new(filterZoneId, null, null, true, [], _positionObjectTypes);
 
     public static SpatialLocateCriteriaDto BuildVarietyLocateCriteria(
         Guid? filterZoneId,
         Guid varietyId,
-        string fruitTypeCode) =>
-        new(filterZoneId, null, varietyId, fruitTypeCode, null, _activeLifecycleStatuses, _plantObjectTypes);
+        Guid? fruitTypeId = null) =>
+        new(filterZoneId, null, varietyId, null, _activeLifecycleStatuses, _plantObjectTypes, fruitTypeId);
 
     public static SpatialLocateCriteriaDto BuildFruitTypeLocateCriteria(
         Guid? filterZoneId,
         Guid? filterVarietyId,
-        string fruitTypeCode) =>
-        new(filterZoneId, null, filterVarietyId, fruitTypeCode, null, _activeLifecycleStatuses, _plantObjectTypes);
+        Guid? fruitTypeId = null) =>
+        new(filterZoneId, null, filterVarietyId, null, _activeLifecycleStatuses, _plantObjectTypes, fruitTypeId);
 
     public static SpatialLocateCriteriaDto BuildLifecyclePlantLocateCriteria(
         Guid? filterZoneId,
         Guid? filterVarietyId,
-        string? normalizedFruitType,
-        PlantLifecycleStatus status)
+        PlantLifecycleStatus status,
+        Guid? fruitTypeId = null)
     {
         IReadOnlyList<PlantLifecycleStatus> statuses = status switch
         {
@@ -61,10 +58,10 @@ public static class OrchardSpatialSummaryCalculator
             filterZoneId,
             null,
             filterVarietyId,
-            normalizedFruitType,
             null,
             statuses,
-            _plantObjectTypes);
+            _plantObjectTypes,
+            fruitTypeId);
     }
 
     public static OrchardSpatialSummaryDto BuildUnboundedSummary(
@@ -72,14 +69,14 @@ public static class OrchardSpatialSummaryCalculator
         string orchardName,
         Guid? zoneId,
         Guid? varietyId,
-        string? normalizedFruitType)
+        Guid? fruitTypeId = null)
     {
         return new OrchardSpatialSummaryDto(
             OrchardId: orchardId,
             OrchardName: orchardName,
             HasBoundary: false,
             HasSpatialData: false,
-            FilterApplied: new SpatialFilterAppliedDto(zoneId, varietyId, normalizedFruitType),
+            FilterApplied: new SpatialFilterAppliedDto(zoneId, varietyId, fruitTypeId),
             PhysicalMetrics: new SpatialPhysicalMetricsDto(
                 TotalZones: 0,
                 TotalPlantingRows: 0,
@@ -96,9 +93,9 @@ public static class OrchardSpatialSummaryCalculator
                     RemovedCount: 0,
                     EndedCount: 0,
                     TotalHistoricalPlantsCount: 0,
-                    DeadPlantsLocateCriteria: BuildLifecyclePlantLocateCriteria(zoneId, varietyId, normalizedFruitType, PlantLifecycleStatus.Dead),
-                    RemovedPlantsLocateCriteria: BuildLifecyclePlantLocateCriteria(zoneId, varietyId, normalizedFruitType, PlantLifecycleStatus.Removed),
-                    EndedPlantsLocateCriteria: BuildLifecyclePlantLocateCriteria(zoneId, varietyId, normalizedFruitType, PlantLifecycleStatus.Ended))),
+                    DeadPlantsLocateCriteria: BuildLifecyclePlantLocateCriteria(zoneId, varietyId, PlantLifecycleStatus.Dead, fruitTypeId),
+                    RemovedPlantsLocateCriteria: BuildLifecyclePlantLocateCriteria(zoneId, varietyId, PlantLifecycleStatus.Removed, fruitTypeId),
+                    EndedPlantsLocateCriteria: BuildLifecyclePlantLocateCriteria(zoneId, varietyId, PlantLifecycleStatus.Ended, fruitTypeId))),
             VarietyBreakdown: [],
             FruitTypeBreakdown: [],
             ZoneBreakdown: [],

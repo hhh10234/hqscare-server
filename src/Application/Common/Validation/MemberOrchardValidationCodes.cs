@@ -101,6 +101,12 @@ public static class MemberOrchardValidationCodes
     public const string OrchardNameTooLong = "MemberOrchard.OrchardName.TooLong";
 
     [ValidationCodeMetadata(
+        Description = "Orchard name contains a disallowed Unicode character.",
+        Conditions = "The bound orchard name contains U+FFFE.",
+        Distinctions = "Malformed JSON is handled by model binding instead.")]
+    public const string OrchardNameInvalidUnicode = "MemberOrchard.OrchardName.InvalidUnicode";
+
+    [ValidationCodeMetadata(
         Description = "Address is required.",
         Conditions = "Address is missing, empty, or whitespace.",
         Distinctions = "Validates presence of the administrative address.")]

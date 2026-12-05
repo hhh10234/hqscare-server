@@ -10,4 +10,8 @@ public interface IUnitQueries
     Task<PaginatedList<UnitDto>> GetPagedListAsync(
         int pageNumber, int pageSize, string? searchTerm, MasterDataStatus? status,
         CancellationToken ct = default);
+
+    Task<PaginatedList<UnitNameOptionDto>> GetNameOptionsAsync(
+        int pageNumber, int pageSize, string? searchTerm, MasterDataStatus? status,
+        CancellationToken ct = default);
 }

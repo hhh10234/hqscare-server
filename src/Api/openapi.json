@@ -1467,7 +1467,7 @@
             }
           },
           "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `ContractAllocation.Apply.InvalidValue` (location: `validationErrorItem`): Allocation concurrency and confirmation inputs are invalid. Conditions: Snapshot/token or required confirmation values are missing, or reason exceeds 500 characters.\n- `ContractAllocation.Pairs.InvalidValue` (location: `validationErrorItem`): Allocation pair is invalid. Conditions: Duplicate pair, empty target or invalid decimal(18,4) quantity.\n- `ContractAllocation.Pairs.Required` (location: `validationErrorItem`): Allocation pairs are required. Conditions: Pairs are null or empty.\n- `OutputContract.Id.Required` (location: `validationErrorItem`): Output contract identifier is required. Conditions: The route contract identifier is empty.",
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `ContractAllocation.Apply.InvalidValue` (location: `validationErrorItem`): Allocation concurrency and confirmation inputs are invalid. Conditions: Snapshot/token or required confirmation values are missing, or reason exceeds 500 characters.\n- `ContractAllocation.BelowDeliveredQuantity` (location: `errorCode`): The new allocation is below the quantity the orchard has already delivered (MSG-86). Conditions: A changed allocation pair is lower than the orchard's counted delivered quantity for the supply request item (pending lots by delivered quantity, inspected lots by accepted quantity, excluding cancelled and supplementary lots).\n- `ContractAllocation.Pairs.InvalidValue` (location: `validationErrorItem`): Allocation pair is invalid. Conditions: Duplicate pair, empty target or invalid decimal(18,4) quantity.\n- `ContractAllocation.Pairs.Required` (location: `validationErrorItem`): Allocation pairs are required. Conditions: Pairs are null or empty.\n- `OutputContract.Id.Required` (location: `validationErrorItem`): Output contract identifier is required. Conditions: The route contract identifier is empty.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1511,6 +1511,12 @@
                 "location": "validationErrorItem",
                 "source": "operation",
                 "conditions": "Snapshot/token or required confirmation values are missing, or reason exceeds 500 characters."
+              },
+              {
+                "code": "ContractAllocation.BelowDeliveredQuantity",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "A changed allocation pair is lower than the orchard's counted delivered quantity for the supply request item (pending lots by delivered quantity, inspected lots by accepted quantity, excluding cancelled and supplementary lots)."
               },
               {
                 "code": "ContractAllocation.Pairs.InvalidValue",
@@ -1714,7 +1720,7 @@
             }
           },
           "400": {
-            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `ContractAllocation.Pairs.InvalidValue` (location: `validationErrorItem`): Allocation pair is invalid. Conditions: Duplicate pair, empty target or invalid decimal(18,4) quantity.\n- `ContractAllocation.Pairs.Required` (location: `validationErrorItem`): Allocation pairs are required. Conditions: Pairs are null or empty.\n- `OutputContract.Id.Required` (location: `validationErrorItem`): Output contract identifier is required. Conditions: The route contract identifier is empty.",
+            "description": "Bad Request. Request validation or model binding failed.\n\n**Possible Error Codes:**\n- `Common.InvalidInput` (location: `validationErrorItem`): Empty request body, null input, or unclassified model binding error. Conditions: Request body is missing, null, or triggers unclassified ASP.NET Core model binding failures.\n- `Common.InvalidInputType` (location: `validationErrorItem`): Value could not be converted to the expected target type. Conditions: A field value in the JSON payload or query string cannot be bound to the target .NET data type.\n- `Common.InvalidJsonFormat` (location: `validationErrorItem`): Malformed JSON syntax in request body. Conditions: Request body cannot be parsed as valid JSON.\n- `Common.Validation` (location: `validationErrorItem`): Validation failed on a rule with unspecified error code. Conditions: FluentValidation failure where error code was omitted or did not conform to the 3-segment convention.\n- `Common.ValidationFailed` (location: `errorCode`): One or more validation errors occurred. Conditions: Request validation failed either through FluentValidation pipeline or model binding errors.\n- `ContractAllocation.BelowDeliveredQuantity` (location: `errorCode`): The new allocation is below the quantity the orchard has already delivered (MSG-86). Conditions: A changed allocation pair is lower than the orchard's counted delivered quantity for the supply request item (pending lots by delivered quantity, inspected lots by accepted quantity, excluding cancelled and supplementary lots).\n- `ContractAllocation.Pairs.InvalidValue` (location: `validationErrorItem`): Allocation pair is invalid. Conditions: Duplicate pair, empty target or invalid decimal(18,4) quantity.\n- `ContractAllocation.Pairs.Required` (location: `validationErrorItem`): Allocation pairs are required. Conditions: Pairs are null or empty.\n- `OutputContract.Id.Required` (location: `validationErrorItem`): Output contract identifier is required. Conditions: The route contract identifier is empty.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1752,6 +1758,12 @@
                 "location": "errorCode",
                 "source": "profile",
                 "conditions": "Request validation failed either through FluentValidation pipeline or model binding errors."
+              },
+              {
+                "code": "ContractAllocation.BelowDeliveredQuantity",
+                "location": "errorCode",
+                "source": "operation",
+                "conditions": "A changed allocation pair is lower than the orchard's counted delivered quantity for the supply request item (pending lots by delivered quantity, inspected lots by accepted quantity, excluding cancelled and supplementary lots)."
               },
               {
                 "code": "ContractAllocation.Pairs.InvalidValue",
@@ -76909,6 +76921,15 @@
         "description": "Allocated quantity cannot be negative.",
         "conditions": "Allocated quantity is strictly less than zero.",
         "distinctions": "Enforces non-negative allocation volume (allows zero for unallocated orchards)."
+      },
+      "ContractAllocation.BelowDeliveredQuantity": {
+        "code": "ContractAllocation.BelowDeliveredQuantity",
+        "layer": "Domain",
+        "defaultHttpStatus": 400,
+        "defaultLocation": "errorCode",
+        "description": "The new allocation is below the quantity the orchard has already delivered (MSG-86).",
+        "conditions": "A changed allocation pair is lower than the orchard's counted delivered quantity for the supply request item (pending lots by delivered quantity, inspected lots by accepted quantity, excluding cancelled and supplementary lots).",
+        "distinctions": "Checked by both preview and apply; the detail names the orchard and supply request item. Not a confirmable warning."
       },
       "ContractAllocation.NotFound": {
         "code": "ContractAllocation.NotFound",

@@ -14,6 +14,20 @@
 
 ## [Chưa phát hành]
 
+### 2026-12-06 — FE-02 AMENDMENT-v0.5 §5: Phân bổ không thấp hơn lượng đã giao, thông báo khi vườn có chỉ tiêu đổi cam kết (UC-027, UC-025 6.1, GBR-127)
+
+> **`openapi.json` SHA-256:** `88A04ECB9DAA870F027521CEB0666CD40AC48BC43890D9219626CBFE21EACBD1` (4,041,114 byte, 256 operation) — xếp chồng trên §4 bên dưới. **Thay thế** hash `4596D6C2…EF53` của §4 cho nhánh này.
+
+- 🔧 **CHANGED — phân bổ:** `POST /api/output-contracts/{id}/allocations/preview` (`Allocations_Preview`) và `PUT /api/output-contracts/{id}/allocations` (`Allocations_Apply`)
+  trả `400 ContractAllocation.BelowDeliveredQuantity` (MSG-86) khi một cặp vườn × mặt hàng thông báo **bị đổi** có chỉ tiêu mới nhỏ hơn lượng vườn đã giao
+  (lô chờ kiểm theo `deliveredQuantity`, lô đã kiểm theo `acceptedQuantity`; không tính lô hủy và lô theo yêu cầu bổ sung). `detail` nêu id vườn, id mặt hàng thông báo và lượng đã giao.
+  Không phải cảnh báo xác nhận được (khác `BelowTarget`/`AboveCommitment`). **FE cần xử lý mã này.**
+- 🔧 **CHANGED — cam kết:** `PUT /api/orchards/{orchardId}/output-commitments/{id}` (đổi số lượng) và `POST …/withdraw`: nếu vườn đã có chỉ tiêu `> 0` cho mặt hàng đó,
+  đại diện HTX nhận thông báo trong hệ thống `CommitmentChanged` (MSG-84, đích `OutputCommitment`) nêu lượng cũ/mới, chỉ tiêu hiện tại và lý do. Không tự đổi phân bổ. Request/response không đổi.
+- ➕ **ADDED — mã lỗi:** Domain `ContractAllocation.BelowDeliveredQuantity` (400).
+- 📦 **Hợp đồng:** **`256` operations**, catalog **`1,182`** mã (`1,171` non-G6/non-staging: `483` Domain, `676` Application, `12` Api).
+  Migration `20261205182801_AddCommitmentChangedNotification` chỉ cập nhật CHECK `EventKind`/`Detail` của `Fe02NotificationJobs`.
+
 ### 2026-12-06 — FE-02 AMENDMENT-v0.5 §4: Sửa kết quả kiểm định (UC-029 1.1, GBR-126)
 
 > **`openapi.json` SHA-256:** `4596D6C2DC3ABB37AA08403A17C8DC41A9AAB3DC1285D5D572523A9D9166EF53` (4,038,706 byte, 256 operation) — xếp chồng trên §3 bên dưới. **Thay thế** hash `58E2D850…F8A3` của §3 cho nhánh này.

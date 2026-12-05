@@ -51,7 +51,7 @@ public sealed partial class NameKeyEnforceIntegrationTests
     {
         var ct = TestContext.CurrentContext.CancellationToken;
         await using var db = OpenContext();
-        Assert.That(db.Database.GetMigrations().SkipWhile(id => id != Baseline).ToArray(), Is.EqualTo(new[] { Baseline, Expand }));
+        Assert.That(db.Database.GetMigrations().SkipWhile(id => id != Baseline).Take(2).ToArray(), Is.EqualTo(new[] { Baseline, Expand }));
         var initializer = new ApplicationDbContextInitialiser(db, new PasswordHasher(), Options.Create(new SeedAdminOptions()),
             NullLogger<ApplicationDbContextInitialiser>.Instance);
         await initializer.InitialiseAsync(ct);

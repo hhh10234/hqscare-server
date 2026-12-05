@@ -5,7 +5,17 @@ using HQSCare.Domain.Errors;
 namespace HQSCare.Domain.Entities;
 
 public sealed record SupplyRequestDraftItem(Guid? Id, Guid ContractItemId, decimal QuantityNeeded,
-    string QualityCriteria, DateOnly ResponseDeadline, DateOnly DeliveryDeadline);
+    string QualityCriteria, DateOnly ResponseDeadline, DateOnly DeliveryDeadline, decimal? MemberPurchasePrice = null);
+
+// A post-publish change to one item (GBR-123); null fields stay as they are.
+public sealed record SupplyRequestItemChange(Guid ItemId, DateOnly? ResponseDeadline, decimal? QuantityNeeded,
+    string? QualityCriteria, decimal? MemberPurchasePrice);
+
+public sealed record SupplyRequestItemTerms(DateOnly ResponseDeadline, decimal QuantityNeeded, string QualityCriteria,
+    decimal? MemberPurchasePrice);
+
+public sealed record SupplyRequestItemRevision(Guid ItemId, Guid ContractItemId, SupplyRequestItemTerms Before,
+    SupplyRequestItemTerms After);
 
 public sealed class OrchardSupplyRequest : BaseAuditableEntity
 {
@@ -75,7 +85,8 @@ public sealed class OrchardSupplyRequest : BaseAuditableEntity
         decimal quantityNeeded,
         string qualityCriteria,
         DateOnly responseDeadline,
-        DateOnly deliveryDeadline)
+        DateOnly deliveryDeadline,
+        decimal? memberPurchasePrice = null)
     {
         if (Status != SupplyRequestStatus.Draft)
         {
@@ -88,7 +99,8 @@ public sealed class OrchardSupplyRequest : BaseAuditableEntity
             quantityNeeded,
             qualityCriteria,
             responseDeadline,
-            deliveryDeadline);
+            deliveryDeadline,
+            memberPurchasePrice: memberPurchasePrice);
 
         if (itemResult.IsFailure)
         {
@@ -119,7 +131,7 @@ public sealed class OrchardSupplyRequest : BaseAuditableEntity
                 return Result.Failure(SupplyRequestItemErrors.QualityCriteriaRequired);
             }
             var created = SupplyRequestItem.Create(Id, input.ContractItemId, input.QuantityNeeded, input.QualityCriteria,
-                input.ResponseDeadline, input.DeliveryDeadline);
+                input.ResponseDeadline, input.DeliveryDeadline, memberPurchasePrice: input.MemberPurchasePrice);
             if (created.IsFailure)
             {
                 return Result.Failure(created.Error);
@@ -131,7 +143,7 @@ public sealed class OrchardSupplyRequest : BaseAuditableEntity
             if (existingId.HasValue)
             {
                 _requestItems.Single(i => i.Id == existingId.Value).ApplyDraftUpdate(item.ContractItemId, item.QuantityNeeded,
-                    item.QualityCriteria, item.ResponseDeadline, item.DeliveryDeadline);
+                    item.QualityCriteria, item.ResponseDeadline, item.DeliveryDeadline, item.MemberPurchasePrice);
             }
             else
             {
@@ -167,5 +179,96 @@ public sealed class OrchardSupplyRequest : BaseAuditableEntity
         ClosureReason = reason.Trim();
         ClosedAt = closedAt;
         return Result.Success();
+    }
+
+    // GBR-123: after publishing, a deadline may only move later (not before today, not past delivery) and a quantity may
+    // always grow. Lowering a quantity or changing criteria/price needs the item to have no active commitment.
+    // All changes are validated before any is applied.
+    public Result<IReadOnlyList<SupplyRequestItemRevision>> ApplyChanges(IReadOnlyList<SupplyRequestItemChange> changes,
+        DateOnly today, IReadOnlySet<Guid> itemsWithActiveCommitments)
+    {
+        var status = EnsurePublished();
+        if (status.IsFailure)
+        {
+            return Result.Failure<IReadOnlyList<SupplyRequestItemRevision>>(status.Error);
+        }
+        var revisions = new List<(SupplyRequestItem Item, SupplyRequestItemRevision Revision)>();
+        foreach (var change in changes)
+        {
+            var item = _requestItems.SingleOrDefault(i => i.Id == change.ItemId);
+            if (item is null)
+            {
+                return Result.Failure<IReadOnlyList<SupplyRequestItemRevision>>(SupplyRequestItemErrors.NotFound(change.ItemId));
+            }
+            var before = item.Terms;
+            var after = new SupplyRequestItemTerms(change.ResponseDeadline ?? before.ResponseDeadline,
+                change.QuantityNeeded ?? before.QuantityNeeded, change.QualityCriteria?.Trim() ?? before.QualityCriteria,
+                change.MemberPurchasePrice ?? before.MemberPurchasePrice);
+            var checkedChange = Check(item, before, after, today, itemsWithActiveCommitments.Contains(item.Id));
+            if (checkedChange.IsFailure)
+            {
+                return Result.Failure<IReadOnlyList<SupplyRequestItemRevision>>(checkedChange.Error);
+            }
+            revisions.Add((item, new SupplyRequestItemRevision(item.Id, item.ContractItemId, before, after)));
+        }
+        foreach (var (item, revision) in revisions)
+        {
+            item.ApplyPublishedChange(revision.After);
+        }
+        return Result.Success<IReadOnlyList<SupplyRequestItemRevision>>(revisions.Select(r => r.Revision).ToArray());
+    }
+
+    // UC-024 6.3: the cooperative closes a published request early; commitments and allocations stay as history.
+    public Result ClosePublished(string reason, DateTimeOffset closedAt)
+    {
+        var status = EnsurePublished();
+        return status.IsFailure ? status : Close(reason, closedAt);
+    }
+
+    private Result EnsurePublished() => Status switch
+    {
+        SupplyRequestStatus.Published => Result.Success(),
+        SupplyRequestStatus.Closed => Result.Failure(OrchardSupplyRequestErrors.AlreadyClosed),
+        _ => Result.Failure(OrchardSupplyRequestErrors.InvalidStatusTransition)
+    };
+
+    private static Result Check(SupplyRequestItem item, SupplyRequestItemTerms before, SupplyRequestItemTerms after, DateOnly today,
+        bool hasActiveCommitments)
+    {
+        if (after == before)
+        {
+            return Result.Failure(OrchardSupplyRequestErrors.NoChanges);
+        }
+        if (after.ResponseDeadline != before.ResponseDeadline)
+        {
+            if (after.ResponseDeadline < before.ResponseDeadline)
+            {
+                return Result.Failure(SupplyRequestItemErrors.ResponseDeadlineNotExtended);
+            }
+            if (after.ResponseDeadline < today)
+            {
+                return Result.Failure(SupplyRequestItemErrors.ResponseDeadlineInPast);
+            }
+            if (after.ResponseDeadline > item.DeliveryDeadline)
+            {
+                return Result.Failure(SupplyRequestItemErrors.ResponseDeadlineExceedsDelivery);
+            }
+        }
+        if (after.QuantityNeeded <= 0 || after.QuantityNeeded > 99_999_999_999_999.9999m ||
+            decimal.Round(after.QuantityNeeded, 4) != after.QuantityNeeded)
+        {
+            throw new ArgumentOutOfRangeException(nameof(after), "Quantity needed must be positive with at most four decimals.");
+        }
+        if (string.IsNullOrWhiteSpace(after.QualityCriteria))
+        {
+            return Result.Failure(SupplyRequestItemErrors.QualityCriteriaRequired);
+        }
+        if (after.MemberPurchasePrice is { } price && !SupplyRequestItem.IsValidMemberPurchasePrice(price))
+        {
+            return Result.Failure(SupplyRequestItemErrors.MemberPurchasePriceInvalid);
+        }
+        var restricted = after.QuantityNeeded < before.QuantityNeeded || after.QualityCriteria != before.QualityCriteria ||
+            after.MemberPurchasePrice != before.MemberPurchasePrice;
+        return restricted && hasActiveCommitments ? Result.Failure(SupplyRequestItemErrors.HasActiveCommitments) : Result.Success();
     }
 }

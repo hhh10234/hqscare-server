@@ -48,4 +48,15 @@ public static class OutputCommitmentErrors
         Location = ErrorPayloadLocation.ErrorCode)]
     public static readonly Error QuantityMustBePositive =
         Error.Validation(QuantityMustBePositiveCode, "Committed quantity must be greater than zero.");
+
+    public const string SupplyRequestClosedCode = "OutputCommitment.SupplyRequestClosed";
+
+    [ErrorMetadata(
+        Description = "The supply request is closed.",
+        Conditions = "Committing, revising or withdrawing on an item of a Closed supply request (MSG-82).",
+        Distinctions = "Checked after the contract status; an expired response deadline keeps ResponseDeadlineExpired.",
+        DefaultHttpStatus = 400,
+        Location = ErrorPayloadLocation.ErrorCode)]
+    public static readonly Error SupplyRequestClosed =
+        Error.Validation(SupplyRequestClosedCode, "The supply request has been closed and no longer accepts commitment changes.");
 }

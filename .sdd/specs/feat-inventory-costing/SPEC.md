@@ -1,6 +1,6 @@
 # SPEC — Kho Vật Tư & Quản Lý Chi Phí Vận Hành (Inventory & Operational Expenses - feat-inventory-costing)
 
-> Version: 1.11.0 (APPROVED) | Owner: Backend Team | Ngày: 2026-11-13 (§20 — API báo cáo tiêu hao vật tư, UC-077)
+> Version: 1.12.0 (APPROVED) | Owner: Backend Team | Ngày: 2026-12-02 (§21 — sắp xếp danh sách mặt hàng tồn kho, FE-05)
 > Status: APPROVED — Đặc tả kỹ thuật chính thức cho phân hệ Kho vật tư và Chi phí vận hành trực tiếp (Đợt 3 / Batch 3) đã được Navigator và Người dùng phê duyệt nghiệm thu (`BE-domain-batch3-decision-sync-acceptance-2026-10-23.md`).
 
 ## Lịch sử sửa đổi
@@ -19,6 +19,7 @@
 | 1.9.0 | 2026-11-11 | Claude (soạn SPEC/review), Gemini (triển khai/test) | Người dùng chốt D0–D14 của plan `2026-11-11-uc075-operational-expense` bằng phản hồi "chốt" ngày 2026-11-11. Bổ sung **Mục 18**: API ghi chi phí vận hành trực tiếp (UC-075) và hai GET chỉ đọc (danh sách, chi tiết); tối đa một liên kết Task/Zone/Crop Season; liên kết sai vườn hoặc không tồn tại → 404 theo từng đích; task `Cancelled` → 409. **Đổi Domain:** 6 lỗi tạo tại chỗ trong `OperationalExpense.Create()` chuyển vào catalog `OperationalExpenseErrors` (giữ nguyên chuỗi mã), thêm `OperationalExpense.RelatedCareTaskCancelled`. Ghi chú ⛔ tại các điều khoản "Đợt 3 chỉ cho liên kết mùa vụ/công việc = null" đã lỗi thời (§2, §3, §5, §7). `ExpenseCategory` thành enum công khai. Không migration, không package, không đổi contract cũ. Cập nhật trước code; chưa nghiệm thu implementation. |
 | 1.10.0 | 2026-11-12 | Claude (soạn SPEC/review), Gemini (triển khai/test) | Người dùng chốt D0–D15 của plan `2026-11-12-uc076-operational-cost-summary` bằng phản hồi "chốt" ngày 2026-11-12. Bổ sung **Mục 19**: một GET chỉ đọc tổng hợp chi phí vận hành ước tính theo phạm vi Task / Zone / Crop Season và khoảng ngày (UC-076, GBR-103), quy chi phí theo bảng §19.4, khối `unallocated` cho khoản không thuộc đích nào, tiền mua công cụ hiện riêng (GBR-99), Alt 4 = 200 + `hasCostData = false`. Công thức tiêu hao/nhân công/chi phí trực tiếp dẫn chiếu `feat-monitoring-reporting` §3.5 (không sửa SPEC đó). Enum công khai mới `CostSummaryScope`. §8 thêm ghi chú ⛔ cho UC-076. Không đổi Domain, persistence, dashboard hay contract cũ; không migration, không package. Cập nhật trước code; chưa nghiệm thu implementation. |
 | 1.11.0 | 2026-11-13 | Claude (soạn SPEC/review), Gemini (triển khai/test) | Người dùng chốt D0–D14 của plan `2026-11-13-uc077-material-consumption-report` bằng phản hồi "chot de xuat" ngày 2026-11-13. Bổ sung **Mục 20**: một GET chỉ đọc báo cáo lượng vật tư thực dùng (task `Verified`) và chi phí vật tư ước tính của vườn, lọc tuỳ chọn theo Crop Season / Zone / vật tư / khoảng ngày, một dòng một vật tư theo đơn vị tồn kho (UC-077, GBR-104); định nghĩa tiêu hao/đơn giá/kỳ dẫn chiếu §19.3/§19.5, tổng tiền khớp `consumableCost` của §19 cùng phạm vi; Alt 3 = 200 + `hasConsumption = false`. Không đổi Domain, persistence, migration, package hay contract cũ; không sửa truy vấn UC-076. Cập nhật trước code; chưa nghiệm thu implementation. |
+| 1.12.0 | 2026-12-02 | Claude (soạn SPEC/review), Gemini (triển khai/test) | Người dùng chọn 5 cột sắp xếp (AskUserQuestion 2026-12-02: "5 cột") và duyệt plan `2026-12-02-fe05-inventory-list-sort` bằng phản hồi "tạo nhánh mới, thực hiện các đề xuất của bạn" ngày 2026-12-02. Bổ sung **Mục 21**: query tuỳ chọn `sortBy`/`sortDirection` cho danh sách mặt hàng; §10.3 "sắp xếp tên → id" trở thành thứ tự mặc định. Không đổi Domain, persistence, migration, DTO hay mã lỗi cũ. Cập nhật trước code; chưa nghiệm thu implementation. |
 
 ---
 
@@ -1075,6 +1076,23 @@ Query — **mọi bộ lọc tuỳ chọn**, kết hợp theo **AND**: `cropSeas
 - Ma trận IT-UC077-01…25 của plan là tiêu chí đi kèm: gộp theo vật tư; chỉ tiêu hao thực tế của task `Verified`; loại điều chỉnh kho, công cụ, movement `Consumption`; đơn giá null; đơn vị riêng từng vật tư; từng bộ lọc và kết hợp AND (mùa vụ của zone khác → rỗng); biên kỳ hai đầu và kỳ mở một đầu; Alt 3; vật tư `Retired`; phân trang và thứ tự; khớp §19; cô lập vườn; validation từng mã và binding; 404 từng đích; 400 công cụ; 401/403/404 vườn; oracle OpenAPI chỉ thêm 1 operation; không đổi dữ liệu. Unit test: validator (mọi rule có mã), handler (mỗi nhánh `Result.Failure`). Mutation RED cho kiểm chủ vườn, lọc chỉ task `Verified`, loại điều chỉnh kho.
 
 ---
+
+## 21. Bổ sung tầng Application/API — Sắp xếp danh sách mặt hàng tồn kho (v1.12.0, 2026-12-02)
+
+- `GET /api/orchards/{orchardId}/inventory-items` nhận thêm hai query tuỳ chọn: `sortBy` (`InventoryItemSortField`: `ItemName`,
+  `ItemType`, `Status`, `OnHandQuantity`, `AvailableQuantity`) và `sortDirection` (`SortDirection`: `Asc`, `Desc`).
+- Thiếu `sortBy` → `ItemName`; thiếu `sortDirection` → `Asc`. Không gửi cả hai → thứ tự §10.3 (`ItemName ASC, Id ASC`), không đổi
+  hành vi client cũ.
+- Khoá phụ để phân trang ổn định: với cột khác `ItemName`, xếp tiếp `ItemName` tăng dần; cuối cùng luôn `Id` tăng dần — khoá phụ không
+  đổi theo `sortDirection`.
+- `AvailableQuantity` xếp theo đúng giá trị `availableQuantity` của DTO: vật tư `OnHandQuantity − ReservedQuantity`, công cụ cột
+  `AvailableQuantity`. `ItemType`/`Status` xếp theo tên giá trị lưu trong DB (chuỗi), trùng thứ tự khai báo enum.
+- Giá trị không chuyển được sang enum → 400 `Common.ValidationFailed` với `validationErrors[].code = Common.InvalidInputType`
+  (model binding). Validator giữ rule `IsInEnum`: `InventoryItem.SortBy.InvalidValue`, `Common.SortDirection.InvalidValue`.
+- Lọc, đếm, sắp xếp, phân trang và projection tại database (ADR-001b). Không migration, không index mới: danh sách đã lọc theo
+  `MemberOrchardId` có index, số mặt hàng mỗi vườn nhỏ, cột tính không index được.
+- Chỉ đổi endpoint danh sách; `InventoryItemDto`, quyền (chỉ chủ vườn, vườn người khác 404) và các endpoint khác giữ nguyên.
+  `feat-inventory-costing-api` §3.4 ("Order ổn định `ItemName ASC, Id ASC`") vẫn đúng cho thứ tự mặc định; SPEC đó không sửa.
 
 ## Tình trạng phê duyệt & Hoàn tất đặc tả
 

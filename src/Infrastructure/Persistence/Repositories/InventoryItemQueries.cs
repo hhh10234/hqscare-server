@@ -10,6 +10,12 @@ namespace HQSCare.Infrastructure.Persistence.Repositories;
 
 internal sealed class InventoryItemQueries(ApplicationDbContext context) : IInventoryItemQueries
 {
+    // Consumable material availability is on-hand minus reserved; tools keep the AvailableQuantity pool.
+    private static readonly Expression<Func<InventoryItem, decimal>> AvailableQuantityExpression = x =>
+        x.ItemType == InventoryItemType.ConsumableMaterial
+            ? x.OnHandQuantity - x.ReservedQuantity
+            : x.AvailableQuantity;
+
     private static readonly Expression<Func<InventoryItem, InventoryItemDto>> ToDto = x => new InventoryItemDto(
         x.Id,
         x.MemberOrchardId,
@@ -50,6 +56,8 @@ internal sealed class InventoryItemQueries(ApplicationDbContext context) : IInve
         string? searchTerm,
         InventoryItemType? itemType,
         InventoryItemStatus? status,
+        InventoryItemSortField sortBy,
+        SortDirection sortDirection,
         CancellationToken ct = default)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(pageNumber, 1);
@@ -82,9 +90,7 @@ internal sealed class InventoryItemQueries(ApplicationDbContext context) : IInve
         }
 
         var count = await query.CountAsync(ct);
-        var items = await query
-            .OrderBy(x => x.ItemName)
-            .ThenBy(x => x.Id)
+        var items = await ApplySort(query, sortBy, sortDirection)
             .Skip((int)offset)
             .Take(pageSize)
             .Select(ToDto)
@@ -102,7 +108,7 @@ internal sealed class InventoryItemQueries(ApplicationDbContext context) : IInve
         string? searchTerm,
         CancellationToken ct = default)
     {
-        return GetPagedListAsync(orchardId, pageNumber, pageSize, searchTerm, itemType, status, ct);
+        return GetPagedListAsync(orchardId, pageNumber, pageSize, searchTerm, itemType, status, InventoryItemSortField.ItemName, SortDirection.Asc, ct);
     }
 
     public async Task<PaginatedList<InventoryMovementDto>> GetMovementsPagedAsync(
@@ -161,4 +167,29 @@ internal sealed class InventoryItemQueries(ApplicationDbContext context) : IInve
 
         return new PaginatedList<InventoryMovementDto>(items, count, pageNumber, pageSize);
     }
+
+    // Secondary keys stay ascending whatever the direction, so rows with equal values keep a readable, stable page order (SPEC §21).
+    private static IOrderedQueryable<InventoryItem> ApplySort(
+        IQueryable<InventoryItem> query,
+        InventoryItemSortField sortBy,
+        SortDirection sortDirection)
+    {
+        var descending = sortDirection == SortDirection.Desc;
+        var ordered = sortBy switch
+        {
+            InventoryItemSortField.ItemName => OrderByDirection(query, x => x.ItemName, descending),
+            InventoryItemSortField.ItemType => OrderByDirection(query, x => x.ItemType, descending).ThenBy(x => x.ItemName),
+            InventoryItemSortField.Status => OrderByDirection(query, x => x.Status, descending).ThenBy(x => x.ItemName),
+            InventoryItemSortField.OnHandQuantity => OrderByDirection(query, x => x.OnHandQuantity, descending).ThenBy(x => x.ItemName),
+            InventoryItemSortField.AvailableQuantity => OrderByDirection(query, AvailableQuantityExpression, descending).ThenBy(x => x.ItemName),
+            _ => throw new ArgumentOutOfRangeException(nameof(sortBy), sortBy, "Unsupported inventory item sort field."),
+        };
+        return ordered.ThenBy(x => x.Id);
+    }
+
+    private static IOrderedQueryable<InventoryItem> OrderByDirection<TKey>(
+        IQueryable<InventoryItem> query,
+        Expression<Func<InventoryItem, TKey>> keySelector,
+        bool descending) =>
+        descending ? query.OrderByDescending(keySelector) : query.OrderBy(keySelector);
 }

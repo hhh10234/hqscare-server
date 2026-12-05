@@ -570,6 +570,43 @@ public class InventoryItemCommandTests
     }
 
     [Test]
+    public async Task GetItems_WhenSortOmitted_PassesItemNameAscendingToQueries()
+    {
+        var queries = new FakeInventoryItemQueries();
+        var handler = new GetInventoryItemsQueryHandler(new FakeOrchardQueries(), queries, new FakeCurrentUser(_owner));
+
+        var result = await handler.Handle(new GetInventoryItemsQuery(_orchard.Id), CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(queries.LastSortBy, Is.EqualTo(InventoryItemSortField.ItemName));
+            Assert.That(queries.LastSortDirection, Is.EqualTo(SortDirection.Asc));
+        });
+    }
+
+    [Test]
+    public async Task GetItems_WhenSortProvided_PassesSortToQueries()
+    {
+        var queries = new FakeInventoryItemQueries();
+        var handler = new GetInventoryItemsQueryHandler(new FakeOrchardQueries(), queries, new FakeCurrentUser(_owner));
+
+        var result = await handler.Handle(
+            new GetInventoryItemsQuery(
+                _orchard.Id,
+                SortBy: InventoryItemSortField.AvailableQuantity,
+                SortDirection: SortDirection.Desc),
+            CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(queries.LastSortBy, Is.EqualTo(InventoryItemSortField.AvailableQuantity));
+            Assert.That(queries.LastSortDirection, Is.EqualTo(SortDirection.Desc));
+        });
+    }
+
+    [Test]
     public async Task GetItem_WhenOrchardIsNotOwned_ReturnsOrchardNotFound()
     {
         var orchardQueries = new FakeOrchardQueries { OrchardBelongsToOwnerResult = false };
@@ -713,13 +750,21 @@ public class InventoryItemCommandTests
 
     private sealed class FakeInventoryItemQueries : IInventoryItemQueries
     {
+        public InventoryItemSortField? LastSortBy { get; private set; }
+        public SortDirection? LastSortDirection { get; private set; }
+
         public Task<InventoryItemDto?> GetByIdAsync(Guid orchardId, Guid itemId, CancellationToken ct = default) =>
             Task.FromResult<InventoryItemDto?>(null);
 
         public Task<PaginatedList<InventoryItemDto>> GetPagedListAsync(
             Guid orchardId, int pageNumber, int pageSize, string? searchTerm, InventoryItemType? itemType,
-            InventoryItemStatus? status, CancellationToken ct = default) =>
-            Task.FromResult(new PaginatedList<InventoryItemDto>([], 0, pageNumber, pageSize));
+            InventoryItemStatus? status, InventoryItemSortField sortBy, SortDirection sortDirection,
+            CancellationToken ct = default)
+        {
+            LastSortBy = sortBy;
+            LastSortDirection = sortDirection;
+            return Task.FromResult(new PaginatedList<InventoryItemDto>([], 0, pageNumber, pageSize));
+        }
 
         public Task<PaginatedList<InventoryItemDto>> GetPagedAsync(
             Guid orchardId,
@@ -729,7 +774,7 @@ public class InventoryItemCommandTests
             InventoryItemStatus? status,
             string? searchTerm,
             CancellationToken ct = default) =>
-            GetPagedListAsync(orchardId, pageNumber, pageSize, searchTerm, itemType, status, ct);
+            GetPagedListAsync(orchardId, pageNumber, pageSize, searchTerm, itemType, status, InventoryItemSortField.ItemName, SortDirection.Asc, ct);
 
         public Task<PaginatedList<InventoryMovementDto>> GetMovementsPagedAsync(
             Guid orchardId,

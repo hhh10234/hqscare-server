@@ -1013,7 +1013,9 @@ public sealed partial class OpenApiErrorMappingRegistry
                     CommonValidationCodes.PageSizeOutOfRange,
                     CommonValidationCodes.SearchTermTooLong,
                     InventoryItemValidationCodes.ItemTypeInvalidValue,
-                    InventoryItemValidationCodes.StatusInvalidValue);
+                    InventoryItemValidationCodes.StatusInvalidValue,
+                    InventoryItemValidationCodes.SortByInvalidValue,
+                    CommonValidationCodes.SortDirectionInvalidValue);
                 mapping.AddOperationError(
                     StatusCodes.Status404NotFound, MemberOrchardErrors.NotFoundCode,
                     ErrorPayloadLocation.ErrorCode,

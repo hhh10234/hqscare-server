@@ -38,12 +38,13 @@ public class OpenApiErrorCatalogIntegrityTests
             // and FE-05 structured purchase package (+4 Domain: InventoryItem.InvalidPackageSize, ConversionFactorLocked, PackageUnitInactive, DuplicateName;
             // +6 Application: PurchasePackageUnitId.InvalidValue, ConversionFactor.RequiresPackageUnit, PackageUnitId.InvalidValue/Required, QuantityPerPackage.Required/OutOfRange),
             // and Issue #72 FE-02 closure (+7 codes: 5 Domain + 2 Application),
-            // and FE-02 supply request changes (+10 codes: 8 Domain + 2 Application).
+            // and FE-02 supply request changes (+10 codes: 8 Domain + 2 Application),
+            // and FE-02 delivery lot changes (+6 codes: 4 Domain + 2 Application).
             // Only the 4 reviewed G6 codes and 7 reviewed FE-02 staging codes are excluded from historical catalog counts.
-            Assert.That(fullCatalog, Has.Count.EqualTo(1123 + 9 + 4 + 9 + 2 + 10 + 7 + 10), "Merged error catalog must contain 1174 unique codes.");
-            Assert.That(catalog, Has.Count.EqualTo(1112 + 9 + 4 + 9 + 2 + 10 + 7 + 10), "Non-G6, non-staging error catalog must contain 1163 unique codes.");
-            Assert.That(domainCount, Is.EqualTo(452 + 3 + 2 + 3 + 4 + 5 + 8), "Non-G6, non-staging Domain layer must declare 477 error codes.");
-            Assert.That(appCount, Is.EqualTo(648 + 6 + 2 + 6 + 2 + 6 + 2 + 2), "Application layer must declare 674 validation codes.");
+            Assert.That(fullCatalog, Has.Count.EqualTo(1123 + 9 + 4 + 9 + 2 + 10 + 7 + 10 + 6), "Merged error catalog must contain 1180 unique codes.");
+            Assert.That(catalog, Has.Count.EqualTo(1112 + 9 + 4 + 9 + 2 + 10 + 7 + 10 + 6), "Non-G6, non-staging error catalog must contain 1169 unique codes.");
+            Assert.That(domainCount, Is.EqualTo(452 + 3 + 2 + 3 + 4 + 5 + 8 + 4), "Non-G6, non-staging Domain layer must declare 481 error codes.");
+            Assert.That(appCount, Is.EqualTo(648 + 6 + 2 + 6 + 2 + 6 + 2 + 2 + 2), "Application layer must declare 676 validation codes.");
             Assert.That(catalog.Single(c => c.Code == "Common.FruitType.Unsupported").Layer, Is.EqualTo("Application"));
             Assert.That(apiCount, Is.EqualTo(12), "Non-staging Api layer must declare 12 error codes.");
         });
@@ -192,6 +193,38 @@ public class OpenApiErrorCatalogIntegrityTests
             });
         }
         foreach (var code in (string[])[SupplyRequestValidationCodes.ReasonRequired, SupplyRequestValidationCodes.ReasonTooLong])
+        {
+            Assert.That(catalog[code].Layer, Is.EqualTo("Application"), code);
+            Assert.That(catalog[code].DefaultLocation, Is.EqualTo("validationErrorItem"), code);
+        }
+    }
+
+    [Test]
+    public void ErrorCatalog_Fe02DeliveryLotChangeCodes_MatchApprovedTypesAndMetadata()
+    {
+        var catalog = OpenApiErrorCatalogDiscovery.DiscoverAllCodes();
+        (Error Error, ErrorType Type, int Status)[] expected =
+        [
+            (DeliveryLotErrors.NotEditable, ErrorType.Conflict, 409),
+            (DeliveryLotErrors.NoChanges, ErrorType.Validation, 400),
+            (DeliveryLotErrors.DeliveryTripReferenceTooLong, ErrorType.Validation, 400),
+            (DeliveryLotErrors.AllocationExceededConfirmationRequired, ErrorType.Validation, 400)
+        ];
+        foreach (var item in expected)
+        {
+            var entry = catalog[item.Error.Code];
+            Assert.Multiple(() =>
+            {
+                Assert.That(item.Error.Type, Is.EqualTo(item.Type), item.Error.Code);
+                Assert.That(entry.Layer, Is.EqualTo("Domain"), item.Error.Code);
+                Assert.That(entry.DefaultHttpStatus, Is.EqualTo(item.Status), item.Error.Code);
+                Assert.That(entry.DefaultLocation, Is.EqualTo("errorCode"), item.Error.Code);
+                Assert.That(entry.Description, Is.Not.Null.And.Not.Empty, item.Error.Code);
+                Assert.That(entry.Conditions, Is.Not.Null.And.Not.Empty, item.Error.Code);
+                Assert.That(entry.Distinctions, Is.Not.Null.And.Not.Empty, item.Error.Code);
+            });
+        }
+        foreach (var code in (string[])[DeliveryLotValidationCodes.ReasonRequired, DeliveryLotValidationCodes.ReasonTooLong])
         {
             Assert.That(catalog[code].Layer, Is.EqualTo("Application"), code);
             Assert.That(catalog[code].DefaultLocation, Is.EqualTo("validationErrorItem"), code);

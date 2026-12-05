@@ -42,6 +42,8 @@ public class OpenApiContractIntegrationTests
         ["post /api/output-contracts"] = "OutputContracts_Create",
         ["get /api/output-contracts/{id}"] = "OutputContracts_GetById",
         ["post /api/output-contracts/{id}/complete"] = "OutputContracts_Complete",
+        ["post /api/output-contracts/{id}/close-short"] = "OutputContracts_CloseShort",
+        ["post /api/output-contracts/{id}/cancel"] = "OutputContracts_Cancel",
         ["get /api/output-contracts/{id}/attachments"] = "OutputContracts_GetAttachments",
         ["get /api/output-contracts/{id}/attachments/{attachmentId}/content"] = "OutputContracts_GetAttachmentContent",
         ["get /api/orchards/{orchardId}/supply-contributions"] = "OrchardSupplyContributions_GetPaged",
